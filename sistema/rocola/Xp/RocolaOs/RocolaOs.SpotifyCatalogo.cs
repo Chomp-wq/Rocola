@@ -5,7 +5,7 @@
 //     SearchItem de XP: su tarjeta, su portada, su cubo). Elegir una cancion la pide por I6 (RocolaOsSpotifyPide, del nucleo); un disco lo
 //     abre en la vista de disco de XP; un artista abre SU PARED (RocolaOs.SpotifyCatalogoParedes.cs, grupo paredes-buscador).
 //   - LA PARED: una letra mas al final de la barra (U+266B, la nota doble del juego de simbolos de Windows XP, WGL4; la cabecera dice
-//     «SPOTIFY»), con portadas de discos de Spotify: lo de la cuenta (si hay refresh_token: «Tus favoritas», tus discos y tus listas) y
+//     «SPOTIFY»), con portadas de discos de Spotify:
 //     los discos abiertos o pedidos en esta sesion. Abrir uno es la vista de disco de XP; PONER pide por I6.
 //   - LAS PORTADAS se bajan a /run/rocola-xp/spotify/portadas/<id>.jpg al salir en pantalla (nunca al disco), y XP las lee como las suyas;
 //     su miniatura tambien va a /run (gancho g43), no a rocola_miniaturas.
@@ -47,7 +47,7 @@ namespace Rocola
         private Dictionary<string, RocolaOsSpotifyCatalogoCancion> rocolaOsSpCanciones;       // por uri
         private Dictionary<Album, RocolaOsSpotifyCatalogoDisco> rocolaOsSpDeDisco;            // de que disco de Spotify es cada Album
         private Dictionary<Album, RocolaOsSpotifyCatalogoArtista> rocolaOsSpDeArtista;        // (los «discos» de los artistas del buscador)
-        private List<Album> rocolaOsSpCuenta, rocolaOsSpRecientes, rocolaOsSpLetra;
+        private List<Album> rocolaOsSpRecientes, rocolaOsSpLetra;
         private List<SearchItem> rocolaOsSpXp;      // lo ultimo que dio XP en el buscador (para mezclar cuando llega lo de Spotify)
         private string rocolaOsSpConsulta;           // y su consulta (la clave)
         private string rocolaOsSpEscrito;            // (y tal cual se escribio: para la cuenta de XP)
@@ -60,7 +60,6 @@ namespace Rocola
         private List<SearchItem> rocolaOsSpVisto;    // lo ultimo que se ENSENO en el buscador (lista, cuenta y consulta de la casilla)
         private int rocolaOsSpVistoCuenta;
         private string rocolaOsSpVistoConsulta;
-        private bool rocolaOsSpCuentaPedida;
         private int rocolaOsSpAbriendo;              // el ultimo «abrir» pedido (si llega otro antes, el viejo no abre nada)
         private Album rocolaOsSpMirado;              // (g52) el disco de Spotify elegido en la pared, desde cuando, y los ya pedidos asi
         private int rocolaOsSpMiradoDesde;
@@ -83,7 +82,7 @@ namespace Rocola
             rocolaOsSpCanciones = new Dictionary<string, RocolaOsSpotifyCatalogoCancion>(StringComparer.Ordinal);
             rocolaOsSpDeDisco = new Dictionary<Album, RocolaOsSpotifyCatalogoDisco>();
             rocolaOsSpDeArtista = new Dictionary<Album, RocolaOsSpotifyCatalogoArtista>();
-            rocolaOsSpCuenta = new List<Album>(); rocolaOsSpRecientes = new List<Album>(); rocolaOsSpLetra = new List<Album>();
+            rocolaOsSpRecientes = new List<Album>(); rocolaOsSpLetra = new List<Album>();
             RocolaOs.Apunta("spotify_catalogo", "encendido: la API web con la app del dueno (" + (RocolaOsSpotifyCatalogoApi.HayLlave ? "con llave" : "SIN llave: " + RocolaOsSpotifyCatalogoApi.Archivo + " sin client_id o client_secret")
                 + (RocolaOsSpotifyCatalogoApi.HayCuenta ? ", con la cuenta" : ", sin la cuenta") + ")");
             RocolaOsSpotifyCatalogoApi.LeePlazo();   // (2-12-2026, C8) el plazo de un 429 de antes de abrir, ANTES de la primera busqueda (un archivo chico de /run): sin el, esa primera ensenaba casillas que no se iban a llenar
@@ -459,23 +458,6 @@ namespace Rocola
         {
             if (!RocolaOsSpotifyCatalogoVa) return deXp;
             deXp = RocolaOsPgLetras(deXp);   // (pared-generos) las letras que trae el catalogo
-            // (revision de mejoras del 24-11-2026, A1) lo de la cuenta (/me/tracks, /me/albums, /me/playlists) solo alimenta la letra ♫ de la pared:
-            // sin ella (RocolaOsSpotifyLetraEnLaPared = false) nada se ve, asi que ni se pide (3 peticiones y un hilo de reintentos de menos).
-            // Los atajos de SP9 (/me/top, recently-played) son otra cosa y siguen. Con la letra de vuelta, vuelve esto solo.
-            if (RocolaOsSpotifyLetraEnLaPared && !rocolaOsSpCuentaPedida && RocolaOsSpotifyCatalogoApi.HayCuenta)
-            {
-                rocolaOsSpCuentaPedida = true;
-                RocolaOsSpotifyCatalogoApi.PideCuenta(delegate (object r, string error)
-                {
-                    // (esto se pide en cuanto se arma la barra, que puede ser antes de que la ventana exista: el encargo espera a la ventana
-                    // en su propio hilo, hasta 2 minutos, sin detener al del catalogo)
-                    RocolaOs.Hilo("spotify_cuenta", delegate
-                    {
-                        for (int i = 0; i < 1200 && RocolaOs.LaRocola == null; i++) Thread.Sleep(100);
-                        RocolaOs.Encarga("spotify_catalogo:cuenta", delegate { RocolaOsSpotifyCatalogoLlegoCuenta(r as List<RocolaOsSpotifyCatalogoDisco>, error); });
-                    });
-                });
-            }
             if (letterAvailable == null) return deXp;
             if (rocolaOsSpLetra.Count > 0) letterAvailable.Add(RocolaOsSpotifyMarca); else letterAvailable.Remove(RocolaOsSpotifyMarca);
             if (rocolaOsSpLetra.Count == 0) return deXp;
@@ -760,20 +742,12 @@ namespace Rocola
             CloseSearch(); NavigateToAlbum(a); EnterAlbum(a);
             if (v != null) { rocolaOsSpVueltaDisco = v; rocolaOsSpVueltaAlbum = a; }
         }
-        // ================================================================= la cuenta y la letra =======================================
+        // ================================================================= la letra =====================================================
 
-        private void RocolaOsSpotifyCatalogoLlegoCuenta(List<RocolaOsSpotifyCatalogoDisco> l, string error)
-        {
-            if (l == null) { RocolaOs.Apunta("spotify_catalogo", "lo de la cuenta no llego: " + (error ?? "sin respuesta")); return; }
-            rocolaOsSpCuenta.Clear();
-            foreach (RocolaOsSpotifyCatalogoDisco d in l) rocolaOsSpCuenta.Add(RocolaOsSpotifyCatalogoAlbum(d));
-            RocolaOs.Apunta("spotify_catalogo", "lo de la cuenta: " + l.Count.ToString(CultureInfo.InvariantCulture) + " discos y listas");
-            RocolaOsSpotifyCatalogoRehaceLetra();
-        }
         // un disco abierto o pedido: al principio de los recientes de la letra
         private void RocolaOsSpotifyCatalogoReciente(Album a)
         {
-            if (a == null || rocolaOsSpCuenta.Contains(a)) return;
+            if (a == null) return;
             int i = rocolaOsSpRecientes.IndexOf(a);
             if (i == 0) return;
             if (i > 0) rocolaOsSpRecientes.RemoveAt(i);
@@ -782,19 +756,18 @@ namespace Rocola
             RocolaOsSpotifyCatalogoRehaceLetra();
         }
         // LA LETRA ♫ EN LA PARED (el dueno la quito el 22-11-2026, «cargan muy lento las caratulas», y el 24-11 dijo «voy a regresar la pared de
-        // discos de spotify la proxima semana»; vuelve el 27-11-2026 con las portadas a la mano, RocolaOs.ParedPortadas.cs): lo de la cuenta (tus
-        // favoritas, tus discos, tus listas) y lo reciente al final del abecedario, con el icono de Spotify en su casilla
+        // discos de spotify la proxima semana»; vuelve el 27-11-2026 con las portadas a la mano, RocolaOs.ParedPortadas.cs): lo reciente al
+        // final del abecedario, con el icono de Spotify en su casilla
         // (RocolaOs.ParedIcono.cs). false la vuelve a quitar (un disco de Spotify abierto desde el buscador vuelve al buscador con REGRESAR).
         internal const bool RocolaOsSpotifyLetraEnLaPared = false;   // (27-11-2026, el dueno: «Lo de la casilla final con icono de Spotify quitala, esa casilla no tiene utilidad realmente»)
-        // LA LETRA: lo de la cuenta y despues lo reciente. Si alguien esta mirando la letra, su disco sigue elegido.
+        // LA LETRA: lo reciente. Si alguien esta mirando la letra, su disco sigue elegido.
         private void RocolaOsSpotifyCatalogoRehaceLetra()
         {
             List<Album> antes = rocolaOsSpLetra;
             Album elegido = null;
             bool mirando = currentLetter == RocolaOsSpotifyMarca && albumView != null && albumView.Visible;
             if (mirando && selAlbumIndex >= 0 && selAlbumIndex < antes.Count) elegido = antes[selAlbumIndex];
-            List<Album> l = new List<Album>(rocolaOsSpCuenta.Count + rocolaOsSpRecientes.Count);
-            l.AddRange(rocolaOsSpCuenta);
+            List<Album> l = new List<Album>(rocolaOsSpRecientes.Count);
             foreach (Album a in rocolaOsSpRecientes) if (!l.Contains(a)) l.Add(a);
             if (!RocolaOsSpotifyLetraEnLaPared) l.Clear();   // (sin la letra ♫: lo de Spotify solo por el buscador)
             bool vacia = antes.Count == 0;
@@ -957,7 +930,6 @@ namespace Rocola
                 for (RocolaOsSpotifyVuelta v = rocolaOsSpVueltaDisco; v != null; v = v.Pared != null ? v.Pared.Vuelta : null) { if (v.Pared != null) { foreach (Album a in v.Pared.Lista) guarda(a); guarda(v.Pared.Canciones); } }
                 List<SearchItem> res = searchOverlay != null ? searchOverlay.Results : null;
                 if (res != null) foreach (SearchItem it in res) if (it != null) { guarda(it.AlbumRef); guardaT(it.TrackRef); if (it.Albums != null) foreach (Album a in it.Albums) guarda(a); }
-                foreach (Album a in rocolaOsSpCuenta) guarda(a);
                 foreach (Album a in rocolaOsSpRecientes) guarda(a);
                 foreach (Album a in rocolaOsSpLetra) guarda(a);
                 // los discos, del mas viejo al mas nuevo (el orden en que entraron: el diccionario no se ha borrado nunca, se reconstruye al podar)
