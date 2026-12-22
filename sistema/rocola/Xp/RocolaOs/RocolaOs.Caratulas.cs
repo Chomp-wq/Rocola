@@ -226,9 +226,4 @@ namespace Rocola
             finally { if (deXp) lock (coverLock) rosDecodificanXp--; }
         }
     }
-
-#if ROCOLA_GPU
-    // La llama RocolaOsCieloCuadro (RocolaOs.CieloEnchufes.cs). Era del instrumento de medir la pared, ya quitado: vacia hasta que se quite esa llamada.
-    internal sealed partial class GpuPanel { private void RocolaOsClMideCuadro() { } }
-#endif
 }
