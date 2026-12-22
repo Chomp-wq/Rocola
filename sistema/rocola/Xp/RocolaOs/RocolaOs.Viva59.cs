@@ -127,7 +127,7 @@ namespace Rocola
                     UnicaB.Os("La moneda da vueltas para invitar", null, "viva_moneda", nuevo: true)),
                 UnicaTarjeta.Nueva("EL BUSCADOR Y LA AYUDA", unicaCAmbar, 1,
                     UnicaB.Os("Fondo oscuro detrás de las letras", null, "viva_vidrio", nuevo: true),
-                    UnicaB.Os("Vidrio que parece vidrio", "La lista del disco y el buscador.", "vidrio_nuevo", nuevo: true),
+                    UnicaB.Os("Lista y buscador de vidrio", null, "vidrio_nuevo", nuevo: true),
                     UnicaB.Os("La luz se desliza de tecla en tecla", null, "viva_luz", nuevo: true),
                     UnicaB.Os("Los resultados suben suave", null, "viva_filas", nuevo: true),
                     UnicaB.Os("La portada vuela a la fila", null, "viva_vuela", nuevo: true),
