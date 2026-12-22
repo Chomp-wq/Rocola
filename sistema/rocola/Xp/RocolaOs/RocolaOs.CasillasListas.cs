@@ -186,11 +186,9 @@ namespace Rocola
                     deOriginal = true;
                 }
                 string ruta = Ruta(c, parte, identidad);
-                long m0 = RocolaOsClMide.Empieza();
                 SKBitmap b = LeeArchivo(ruta, largo, fecha, deOriginal);
                 if (b != null)
                 {
-                    RocolaOsClMide.Suma(ref RocolaOsClMide.CrudaN, ref RocolaOsClMide.CrudaNs, m0);
                     long n = Interlocked.Increment(ref Leidas);
                     Escritor.Usada(parte, ruta);
                     if (n <= 2 || (n & 255) == 0) Escritor.Comprueba(portada, identidad, deOriginal, ruta, b);
@@ -419,10 +417,7 @@ namespace Rocola
                     long ya; lock (cerrojo) bytes[p].TryGetValue(n, out ya);
                     if (!HaySitio(c, tam - ya)) { Interlocked.Increment(ref SinSitio); return; }
                     HazSitioEnParte(c, p, tam - ya, p == 0 ? TopeTuyas : TopeCatalogo);
-                    long m0 = RocolaOsClMide.Empieza();
                     if (!EscribeArchivo(ruta, t.A.Largo, t.A.Fecha, t.A.DeOriginal, (byte*)t.Puntos)) return;
-                    RocolaOsClMide.Suma(ref RocolaOsClMide.EscN, ref RocolaOsClMide.EscNs, m0);
-                    if (RocolaOsClMide.Activa) Interlocked.Add(ref RocolaOsClMide.EscBytes, tam);
                     lock (cerrojo) { bytes[p][n] = tam; uso[p][n] = DateTime.UtcNow.Ticks; }
                     total[p] += tam - ya;
                     Interlocked.Exchange(ref BytesTuyas, total[0]); Interlocked.Exchange(ref BytesCatalogo, total[1]);

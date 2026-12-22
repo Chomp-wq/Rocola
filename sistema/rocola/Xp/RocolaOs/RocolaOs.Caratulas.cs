@@ -194,10 +194,7 @@ namespace Rocola
             RocolaOsPortadasListas.Pendiente apuntar;
             SKBitmap lista = RocolaOsPortadaLista(key, identidad, out apuntar);
             if (lista != null) { pendiente = null; return lista; }
-            bool mini = RocolaOsClMide.Activa && identidad != null && MiniaturaGuardada(identidad) != null;   // (la 55, CL: solo con ROCOLA_CL_MIDE) lo que cuesta
-            long m0 = RocolaOsClMide.Empieza();                                                                   // descomprimir la portada, de su miniatura o de la original
             SKBitmap r = RocolaOsDecodificaPortadaDeXp(key, identidad, out pendiente);
-            if (mini) RocolaOsClMide.Suma(ref RocolaOsClMide.DecoMiniN, ref RocolaOsClMide.DecoMiniNs, m0); else RocolaOsClMide.Suma(ref RocolaOsClMide.DecoN, ref RocolaOsClMide.DecoNs, m0);
             if (apuntar != null) RocolaOsPortadasListas.Apunta(apuntar, r, pendiente);
             return r;
         }
@@ -229,4 +226,9 @@ namespace Rocola
             finally { if (deXp) lock (coverLock) rosDecodificanXp--; }
         }
     }
+
+#if ROCOLA_GPU
+    // La llama RocolaOsCieloCuadro (RocolaOs.CieloEnchufes.cs). Era del instrumento de medir la pared, ya quitado: vacia hasta que se quite esa llamada.
+    internal sealed partial class GpuPanel { private void RocolaOsClMideCuadro() { } }
+#endif
 }
