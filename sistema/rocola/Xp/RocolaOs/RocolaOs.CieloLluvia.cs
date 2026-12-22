@@ -278,6 +278,7 @@ namespace Rocola
     // CL4: LA NEBLINA
     internal sealed class RocolaOsCieloNeblina : RocolaOsCieloPintor
     {
+        internal override bool DeAntes { get { return true; } }   // (la 59) con el cielo nuevo no va
         internal RocolaOsCieloNeblina() { Quien = "CL4 la neblina"; Orden = RocolaOsCieloOrden.Clima; }
         internal const int Columnas = 24;
         private static readonly Tarjeta.Vtx[] buf = new Tarjeta.Vtx[Columnas * 12 + 12];

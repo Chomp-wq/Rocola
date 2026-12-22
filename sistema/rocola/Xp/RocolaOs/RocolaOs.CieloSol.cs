@@ -195,6 +195,7 @@ namespace Rocola
     // DN2: EL SOL
     internal sealed class RocolaOsCieloSol : RocolaOsCieloPintor
     {
+        internal override bool DeAntes { get { return true; } }   // (la 59) con el cielo nuevo no va
         internal RocolaOsCieloSol() { Quien = "DN2 el sol"; Orden = RocolaOsCieloOrden.Sol; }
         private double sEste, sAlt; private bool listo;   // lo que se ve (se desliza hacia la foto: «Ver como se veria» no da saltos)
         // el halo grande y el mediano de §5 y el nucleo

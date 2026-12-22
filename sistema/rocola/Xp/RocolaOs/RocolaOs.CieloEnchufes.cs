@@ -42,6 +42,7 @@ namespace Rocola
         internal string Quien = "?";         // la idea o el grupo, para la bitacora («DN2 el sol»)
         internal int Orden;                  // RocolaOsCieloOrden + lo suyo
         internal bool Caido;                 // lanzo: ya no se llama en esta sesion
+        internal virtual bool DeAntes { get { return false; } }   // (la 59) parte del cielo de antes: con el cielo nuevo no prepara ni pinta
         internal abstract void Pinta(GpuPanel p, int capa);
         // ANTES DEL CUADRO (gancho g120, fuera de Begin): aqui se hornea y se sube lo que haga falta (texturas: stars.CreateOverlay), una vez por
         // pintor y cuadro aunque pinte en varias capas. Dentro del cuadro (Pinta) solo se dibuja, como en XP (EnsureLuna, EnsureNieblas...).
@@ -129,7 +130,7 @@ namespace Rocola
             for (int i = 0; i < l.Length; i++)
             {
                 RocolaOsCieloPintor x = l[i];
-                if (x.Caido) continue;
+                if (x.Caido || (x.DeAntes && RocolaOsCn.Va)) continue;
                 try { x.Prepara(p); } catch (Exception ex) { x.Caido = true; Cayo(x.Quien, "preparar el cuadro", ex); }
             }
         }
@@ -164,7 +165,7 @@ namespace Rocola
             for (int i = 0; i < l.Length; i++)
             {
                 RocolaOsCieloPintor x = l[i];
-                if (x.Caido) continue;
+                if (x.Caido || (x.DeAntes && RocolaOsCn.Va)) continue;
                 try { x.Pinta(p, capa); } catch (Exception ex) { x.Caido = true; Cayo(x.Quien, "pintar " + RocolaOsCieloCapa.Nombres[capa], ex); }
             }
         }
@@ -175,7 +176,7 @@ namespace Rocola
             for (int i = 0; i < l.Length; i++)
             {
                 RocolaOsCieloPintor x = l[i];
-                if (x.Caido) continue;
+                if (x.Caido || (x.DeAntes && RocolaOsCn.Va)) continue;
                 try { if (x.TomaLaLuna(p)) return true; } catch (Exception ex) { x.Caido = true; Cayo(x.Quien, "tomar la luna", ex); }
             }
             return false;
@@ -184,7 +185,7 @@ namespace Rocola
         {
             get
             {
-                if (!Va) return false;
+                if (!Va || RocolaOsCn.Va) return false;
                 RocolaOsCieloTinte[] l = Volatile.Read(ref tintes);
                 for (int i = 0; i < l.Length; i++) { if (l[i].Caido) continue; try { if (l[i].Activo) return true; } catch (Exception ex) { l[i].Caido = true; Cayo(l[i].Quien, "tinte", ex); } }
                 return false;
@@ -305,6 +306,7 @@ namespace Rocola
             // de perder cada cuadro)
             try { RocolaOsCielo.Cuadro(stars, Width, Height, auCuadro.BaseY - AurLineaAlza, StatusTopY, sceneMode, ShowAlbum, idleBlend, ms); }
             catch (Exception ex) { RocolaOsCielo.CaeNucleo("el cuadro del cielo", ex); return; }
+            RocolaOsCnPrepara();   // (la 59) el cielo nuevo: si toca este cuadro, sus cuentas (antes de Prepara: los pintores de antes lo miran)
             RocolaOsCielo.Prepara(this);
         }
         // g123 (CieloMedioBase): si la imagen intermedia del cielo se tiene que volver a pintar por lo de Rocola OS (DN1, el velo, los tintes)
@@ -342,7 +344,7 @@ namespace Rocola
         private bool RocolaOsLuna()
         {
             if (!RocolaOs.Activo) return false;
-            if (!RocolaOsCielo.TomaLaLuna(this)) DibujaLunaCielo();
+            if (!RocolaOsCn.Va && !RocolaOsCielo.TomaLaLuna(this)) DibujaLunaCielo();
             RocolaOsCielo.PintaCapa(this, RocolaOsCieloCapa.ConLaLuna);
             return true;
         }
@@ -393,6 +395,7 @@ namespace Rocola
         internal bool RocolaOsEstrellasAlfa0()
         {
             if (!RocolaOs.Activo || !ReferenceEquals(this, RocolaOsCielo.Principal)) return false;
+            if (RocolaOsCn.Va) return true;   // (la 59) las estrellas van en el cielo nuevo
             RocolaOsCielo.PreparaEstrellas();
             return RocolaOsCielo.EstrellasTodasCero;
         }

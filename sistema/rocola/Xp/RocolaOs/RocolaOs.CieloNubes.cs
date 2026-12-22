@@ -171,6 +171,7 @@ namespace Rocola
     // DN6: LAS NUBES (y CL1)
     internal sealed partial class RocolaOsCieloNubes : RocolaOsCieloPintor
     {
+        internal override bool DeAntes { get { return true; } }   // (la 59) con el cielo nuevo no va
         internal RocolaOsCieloNubes() { Quien = "DN6 las nubes"; Orden = RocolaOsCieloOrden.Nubes; }
         internal const int Max = 14, Manchas = 8, Seg = 10;
         // los bultos de cada nube y su sitio (de un azar fijo: las mismas nubes cada vez): sitio x e y (fracciones), ancho (de la pantalla), capa

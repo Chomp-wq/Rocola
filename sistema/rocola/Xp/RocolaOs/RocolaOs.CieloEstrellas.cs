@@ -54,6 +54,7 @@ namespace Rocola
         // (el que pone EstrellasPorEstrella antes de cada cuadro: g126 lo lee al armar las estrellas)
         private sealed class CampoDe : RocolaOsCieloPintor
         {
+            internal override bool DeAntes { get { return true; } }   // (la 59) con el cielo nuevo no va
             internal CampoDe() { Quien = "DN4 (el campo de estrellas)"; Orden = RocolaOsCieloOrden.Estrellas; }
             internal override void Pinta(GpuPanel p, int capa) { }
             internal override void Prepara(GpuPanel p)
