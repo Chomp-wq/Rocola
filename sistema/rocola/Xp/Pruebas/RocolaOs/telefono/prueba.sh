@@ -8,7 +8,7 @@
 #            seguridad (sin llave, llave mala, provisional inventada, 10 fallos y el cierre de la puerta, la ruta no se apunta)
 #            inunda (la 59, telefono-1: otro aparato de la red abre 8 conexiones vacias cada 4 s y el telefono del dueno sigue entrando)
 #            ajustes (la 55, TA: el JSON de los ajustes de Ctrl+F3 en el telefono: recorre todas las secciones y cambia un mando de cada clase, ajustes.py)
-#            foto (la 53, Q6: la foto del estado solo se arma cada segundo si alguien la mira)
+#            foto (la 53, Q6 y la 59: la foto del estado se arma al pedirla; cabeceras de guardar; la pagina comprimida)
 #            caps (capturas de la seccion)
 #   W, DATOS0, CAPTURAS (donde se copian las capturas), PUERTO
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
@@ -277,7 +277,7 @@ fi
 
 # ====================================================================================================================================
 if [[ " $escenas " == *" foto "* ]]; then
-  echo "== foto (la 53, Q6: la foto del estado no se arma cada segundo si nadie la pide; con la pagina abierta, si; y la primera peticion sale fresca)"
+  echo "== foto (la 53, Q6: la foto del estado no se arma cada segundo si nadie la pide; con la pagina abierta, una por pregunta; y la primera peticion sale fresca)"
   d=$(datos foto); arranca foto "$d" 120
   fotos() { sed -n 's/^telefono_fotos=//p' "$W/foto/run/rocola-vivo.txt" 2>/dev/null | head -1; }
   if espera_puerto && espera_prov foto; then
@@ -288,10 +288,17 @@ if [[ " $escenas " == *" foto "* ]]; then
     si "foto: sin nadie mirando, en 20 s se arma la foto 1 vez como mucho (antes, 20)" test "$(( ${b:-999} - ${a:-0} ))" -le 1
     H "$B/t/$K/api/estado" > "$W/foto/estado-primera.json"
     si "foto: la primera peticion tras un rato sin mirar da un estado valido y lleva el telefono" bash -c "python3 -c 'import json,sys; json.load(open(sys.argv[1]))' '$W/foto/estado-primera.json' && grep -q 'Telefono de prueba' '$W/foto/estado-primera.json'"
-    for i in 1 2 3 4 5; do H "$B/t/$K/api/estado" > /dev/null; sleep 1; done
-    sleep 17; c=$(fotos)
-    echo "  (con la pagina abierta: $c fotos)"
-    si "foto: con la pagina abierta la foto se arma cada segundo (al menos 10 mas en esos 22 s)" test "$(( ${c:-0} - ${b:-0} ))" -ge 10
+    # (la 59) ya no se arma cada segundo: se arma cuando la pagina la pide, y la pagina pregunta cada 2,5 s
+    b=$(fotos); for i in 1 2 3 4 5 6 7 8; do H "$B/t/$K/api/estado" > /dev/null; sleep 2.5; done; sleep 4; c=$(fotos)
+    echo "  (preguntando cada 2,5 s durante 20 s: $(( ${c:-0} - ${b:-0} )) fotos)"
+    si "foto: con la pagina abierta se arma una por pregunta (entre 6 y 12; antes, unas 20)" bash -c "n=$(( ${c:-0} - ${b:-0} )); [ \$n -ge 6 ] && [ \$n -le 12 ]"
+    # (la 59) una sola orden de guardar por respuesta, y la pagina comprimida es la misma de siempre
+    cab() { H -o /dev/null -D - "$B/t/$K/$1" | tr -d '\r' | grep -i '^cache-control' | tr '\n' ' '; }
+    si "cabeceras: la pagina y el estado, UN «no-store»" test "$(cab '')|$(cab api/estado)" = "Cache-Control: no-store |Cache-Control: no-store "
+    si "cabeceras: los iconos y el manifiesto se guardan (una sola orden)" test "$(cab icono-192.png)|$(cab icono-512.png)|$(cab manifest.webmanifest)" = "Cache-Control: private, max-age=86400 |Cache-Control: private, max-age=86400 |Cache-Control: private, max-age=86400 "
+    H "$B/t/$K/" > "$W/foto/pagina.html"; H -H 'Accept-Encoding: gzip' -D "$W/foto/gz.cab" "$B/t/$K/" > "$W/foto/pagina.gz"
+    echo "  (pagina: $(wc -c < "$W/foto/pagina.html") bytes; comprimida: $(wc -c < "$W/foto/pagina.gz"))"
+    si "comprimida: descomprimida es byte a byte la normal, con su Content-Encoding" bash -c "grep -qi '^content-encoding: gzip' '$W/foto/gz.cab' && gzip -dc < '$W/foto/pagina.gz' | cmp - '$W/foto/pagina.html'"
   else echo "MAL   foto: la rocola no abrio el puerto o no dio la provisional"; mal=$((mal + 1)); fi
   wait $PID 2>/dev/null
 fi

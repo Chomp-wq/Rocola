@@ -281,7 +281,7 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
                         // (lo que no lleva nada del telefono va sin firma: la pagina, el manifiesto, los iconos y los numeros)
                         case "":
                             if (!barra) { Envia(ns, 301, "text/plain; charset=utf-8", Bytes(""), "Location: /s/\r\n"); return true; }
-                            Envia(ns, 200, "text/html; charset=utf-8", Bytes(RocolaOsTelSeguro.Pagina())); return true;
+                            EnviaPagina(ns, p, RocolaOsTelSeguro.Pagina()); return true;
                         case "manifest.webmanifest": Envia(ns, 200, "application/manifest+json; charset=utf-8", Bytes(RocolaOsTelSeguro.Manifiesto)); return true;
                         case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(192)); return true;
                         case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsTelefonoPagina.Icono(512)); return true;
