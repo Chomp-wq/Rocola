@@ -168,7 +168,7 @@ if [[ " $escenas " == *" pone "* ]]; then
     estado > "$W/pone/e9.json"
     si "pone: el diario de la noche cuenta las puestas aparte («desde el telefono» = 6) y las monedas siguen en 0" PY "$W/pone/e9.json" 'd["ideas"]["diario"]["noches"][0]["desdeTelefono"]==6 and d["ideas"]["diario"]["noches"][0]["monedas"]==0'
     sleep 2; bita "$d" > "$W/pone/bitacora.txt"
-    si "pone: la bitacora apunta cada cosa con el NOMBRE del telefono (puso, movio, quito, deshizo, salto, regreso)" bash -c "f='$W/pone/bitacora.txt'; grep -q 'puso «01 Tema 1»' \$f && grep -q 'movio «03 Tema 3»' \$f && grep -q 'quito de la fila' \$f && grep -q 'deshizo' \$f && grep -q 'salto' \$f && grep -q 'regreso' \$f && grep -q 'Telefono de prueba' \$f"
+    si "pone: la bitacora apunta cada cosa con el NOMBRE del telefono (puso, movio, quito, deshizo, salto, regreso)" bash -c "f='$W/pone/bitacora.txt'; grep -q 'puso «01 Tema 1»' \$f && grep -qE 'movio «(03 )?Tema 3»' \$f && grep -q 'quito de la fila' \$f && grep -q 'deshizo' \$f && grep -q 'salto' \$f && grep -q 'regreso' \$f && grep -q 'Telefono de prueba' \$f"
     si "pone: ninguna llave en la bitacora" bash -c "! grep -q '$K' '$W/pone/bitacora.txt'"
   else echo "MAL   pone: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin pone

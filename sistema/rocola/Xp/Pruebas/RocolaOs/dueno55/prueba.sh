@@ -136,7 +136,7 @@ if [[ " $escenas " == *" dueno "* ]]; then
     si "revision: los discos sin portada (y el que tiene folder.jpg no sale)" PY "$o/rev1.json" 'd["revision"]["nSin"]==3 and not any(x["n"]=="Disco Uno" for x in d["revision"]["sin"])'
     si "revision: con el disco bien, se puede borrar (sin motivo en gris)" PY "$o/rev1.json" 'd["revision"]["noBorra"]==""'
     # --- el MP3 danado: la rocola lo ve al intentar tocarlo (pedido desde el telefono: se crea el credito y se gasta)
-    cr0=$(H "$T/api/estado" | J 'd["pedir"]["creditos"]')
+    for i in $(seq 1 60); do cr0=$(H "$T/api/estado" | J 'd["pedir"]["creditos"]'); [ "$cr0" = 8 ] && break; sleep 1; done   # (las dos monedas ya cayeron: con la maquina lenta llegaban en medio)
     idr=$(H "$T/api/pedir/buscar?q=rota" | J 'next((x["id"] for x in d["busca"]["local"] if "Rota" in x["t"]),"")')
     [ -n "$idr" ] && H -X POST "$T/api/pedir/poner?id=$idr" > "$o/poner-rota.json"; sleep 6
     dp revisar > /dev/null
