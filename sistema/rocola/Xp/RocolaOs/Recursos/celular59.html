@@ -176,7 +176,7 @@ async function pide(ruta,metodo,q){
   const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ruta=='api/estado'?5000:12000);   /* la lectura de cada rato no se queda colgada */
   const s=qs(q);let r;
   try{r=await fetch(B+ruta+(s?(ruta.indexOf('?')<0?'?':'&')+s:''),{method:metodo||'GET',cache:'no-store',signal:ac.signal})}
-  catch(e){clearTimeout(t);conexion(false);if(!metodo||metodo=='GET')D.reintenta=true;return null}
+  catch(e){clearTimeout(t);conexion(false);if((!metodo||metodo=='GET')&&ruta!='api/estado')D.reintenta=true;return null}
   clearTimeout(t);
   if(r.status==401){quitado();return null}
   let j={};try{j=await r.json()}catch(e){}
@@ -192,7 +192,8 @@ async function lee(){
   const s=seq,r=await pide('api/estado');leyendo=false;
   if(r&&s==seq&&!vuelo)estado(r.j)
   /* volvio la red: la vista abierta que se quedo sin leer se vuelve a pedir */
-  if(r&&D.reintenta){D.reintenta=false;if(['disco','artista','diario','cambios','semana','papelera','escondidas','sec','ajustes'].includes(vista()))alEntrar()}}
+  if(r&&D.reintenta){D.reintenta=false;if(vista()=='escondidas')escCarga();   /* (sin borrar lo buscado) */
+    else if(['disco','artista','diario','cambios','semana','papelera','sec','ajustes'].includes(vista()))alEntrar()}}
 /* una orden: se pinta ya lo tocado y la rocola corrige */
 async function manda(ruta,q,ya){
   if(ya&&E){ya();pinta()}
