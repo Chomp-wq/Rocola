@@ -94,11 +94,13 @@ namespace Rocola
             float kf = listo ? 1f - (float)Math.Exp(-dt / 1.5) : 1f;
             float nubes, gris, lluvia, nieve, niebla, tormenta;
             Objetivo(f, out nubes, out gris, out lluvia, out nieve, out niebla, out tormenta);
+            if (f.ClimaReal) { RocolaOsCieloReal.Actualiza(f, dt); DeLoReal(out nubes, out gris, out lluvia, out nieve, out niebla, out tormenta); }   // (la 59) el clima en valores continuos
             Hay = f.ClimaVa && f.ClimaSabido;
             Nubes = Hacia(Nubes, nubes, kf); Gris = Hacia(Gris, gris, kf); Lluvia = Hacia(Lluvia, lluvia, kf); Nieve = Hacia(Nieve, nieve, kf);
             Niebla = Hacia(Niebla, niebla, kf); Tormenta = Hacia(Tormenta, tormenta, kf);
             RocolaOsClima c = f.Clima;
             float viento = Hay ? c.Viento : 0f, ve = Hay ? DireccionX(c.Direccion) : -1f;   // sin clima: de derecha a izquierda, despacio
+            if (Hay && f.ClimaReal) { viento = RocolaOsCieloReal.Viento; ve = DireccionX(RocolaOsCieloReal.Direccion); }
             Viento = Hacia(Viento, viento, kf); DirX = Hacia(DirX, ve, kf);
             VientoK = KDeViento(Viento);
             // la deriva: px de un viento de 1 (el sentido y la velocidad se ponen aparte); se frena con la calma (regla 5)
@@ -111,6 +113,17 @@ namespace Rocola
             Colores(f, Sol, Luna, Gris, out LitR, out LitG, out LitB, out ShadeR, out ShadeG, out ShadeB);
             AlfaNube = Math.Min(0.85f, 0.30f + 0.55f * Math.Max(Sol, Math.Min(1f, Luna * 3f)));
             listo = true;
+        }
+        // (la 59) LOS NUMEROS DE SIEMPRE, sacados del clima de verdad (continuos): con los de los nueve tipos de la 58 dan lo mismo
+        private static void DeLoReal(out float nubes, out float gris, out float lluvia, out float nieve, out float niebla, out float tormenta)
+        {
+            nubes = RocolaOsCieloReal.Total;
+            gris = RocolaOsCieloReal.Espesor * Math.Min(1f, nubes * 1.3f);
+            float mm = Math.Max(0f, RocolaOsCieloReal.LluviaMm), nmm = Math.Max(0f, RocolaOsCieloReal.NieveMm);
+            lluvia = mm <= 0.01f ? 0f : Math.Min(1f, 0.25f + 0.25f * (float)Math.Log(1.0 + 2.0 * mm)) * Math.Min(1f, mm * 5f);
+            nieve = Math.Min(1f, 0.5f + nmm * 0.1f) * Math.Min(1f, nmm * 4f);
+            niebla = RocolaOsCieloReal.Bruma;
+            tormenta = RocolaOsCieloReal.Tormenta;
         }
         // LA AURORA DE AHORA (la lee Prepara de las nubes: la de XP no se toca), suavizada en 1,5 s
         internal static void Aurora(GpuPanel p, double dt)
@@ -151,7 +164,7 @@ namespace Rocola
     }
 
     // DN6: LAS NUBES (y CL1)
-    internal sealed class RocolaOsCieloNubes : RocolaOsCieloPintor
+    internal sealed partial class RocolaOsCieloNubes : RocolaOsCieloPintor
     {
         internal RocolaOsCieloNubes() { Quien = "DN6 las nubes"; Orden = RocolaOsCieloOrden.Nubes; }
         internal const int Max = 14, Manchas = 8, Seg = 10;
@@ -239,7 +252,7 @@ namespace Rocola
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             RocolaOsCieloClimaVista.Actualiza();
             Tinte.SubeVersion();
-            if (f == null || !f.DN6) { Activa = false; Visibles = 0; return; }
+            if (f == null || !f.DN6) { Activa = false; Visibles = 0; Volumen = false; return; }
             RocolaOsCieloClimaVista.Aurora(p, RocolaOsCielo.Escena.Dt);
             RocolaOsCieloEscena e = RocolaOsCielo.Escena;
             if (e.Ancho < 64 || e.Alto < 64) { Activa = false; return; }
@@ -254,7 +267,8 @@ namespace Rocola
                 float cx, cy, cr;
                 if (RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out cr) && (!RocolaOsCieloLuna.EsB || cy < 0.7f * e.Horizonte)) LaneY = cy;
             }
-            Coloca(e.Ancho, e.Horizonte, e.Calma);
+            Volumen = f.NubesVolumen;
+            if (Volumen) PreparaVolumen(p, f, e); else Coloca(e.Ancho, e.Horizonte, e.Calma);
             Activa = Visibles > 0;
         }
 
@@ -368,6 +382,7 @@ namespace Rocola
         {
             nvL = 0;
             if (k < 0 || k >= Max || !(a > 0.002f)) return 0;
+            if (Volumen) return ArmaLuzVolumen(k, rgb, a, sesgo);
             float w = Rx[k] * 2f, ra = 0.55f;
             for (int j = 0; j < Manchas; j++)
             {
@@ -446,6 +461,7 @@ namespace Rocola
             RocolaOsCieloEscena e = RocolaOsCielo.Escena;
             GpuStarfield st = p.RocolaOsEstrellas;
             if (st == null) return;
+            if (Volumen) { PintaVolumen(st, e, f, capa); return; }
             int tris;
             if (capa == RocolaOsCieloCapa.TrasNieblas) tris = Arma(f, e, -1f, -1f, 0f);
             else if (capa == RocolaOsCieloCapa.ConLaLuna)
@@ -506,6 +522,7 @@ namespace Rocola
                 float c = (1f - d2) * cvW[n];
                 if (c > cov) cov = c;
             }
+            if (Volumen && mantoTapa > 0f && y < mantoHasta) cov = Math.Max(cov, mantoTapa * 0.8f);
             return 1f - 0.85f * Math.Min(1f, cov * 1.4f);
         }
 

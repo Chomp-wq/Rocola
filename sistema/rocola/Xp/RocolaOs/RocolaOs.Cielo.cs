@@ -53,6 +53,7 @@ namespace Rocola
         internal bool ClimaSabido;            // si hay un clima de verdad (vigente, o forzado)
         internal RocolaOsCieloMuestra Real = RocolaOsCieloMuestra.SinSaber;   // (la 59) lo que hay en el cielo, en valores continuos (RocolaOs.CieloReal.cs)
         internal bool ClimaReal;              // (la 59) la clave clima_real: los pintores usan RocolaOsCieloReal en vez de los nueve tipos
+        internal bool NubesVolumen;           // (la 59) la clave nubes_volumen: las nubes con volumen (RocolaOs.CieloNubesVolumen.cs)
         internal RocolaOsCalendarioHoy Hoy = RocolaOsCalendarioHoy.Nada;
         // LAS IDEAS, ya miradas (su funcion encendida y su clave): lo que lee cada grupo para saber si pinta
         internal bool DN1, DN2, DN3B, DN4, DN5, DN6, FI1, FI2, FI3, FI4, FI5, FI6, CL1, CL2, CL3, CL4, CL5, VI1, VI2, VI3, VI4, VI5, VI6;
@@ -137,6 +138,7 @@ namespace Rocola
                     RocolaOsClave.SiNo("estrellas_anochecer", true, true, "DN4: las estrellas se encienden de una en una al anochecer"),
                     RocolaOsClave.SiNo("horizonte_hora", true, true, "DN5: la raya del horizonte con la luz de la hora"),
                     RocolaOsClave.SiNo("nubes", true, true, "DN6: nubes pintadas con la luz del sol o de la luna"),
+                    RocolaOsClave.SiNo("nubes_volumen", true, true, "Nubes con volumen y sombra, cielo cerrado de verdad y relampago dentro de la nube (0: las de la 58)"),
                     RocolaOsClave.SiNo("nebulosas", false, true, "las nebulosas del cielo de XP (apagadas de fabrica con el cielo vivo: decision del dueno del 27-11-2026; 1 las vuelve a poner)"),
                     RocolaOsClave.SiNo("nebulosas_musica", true, true, "las nebulosas nuevas de la noche (una franja y nubes de gas) que toman el color y la fuerza de la cancion; con ellas las de XP no se dibujan (1-12-2026)"),
                     RocolaOsClave.Entero("nebulosas_reaccion", 2, 0, 2, true, "cuanto reaccionan a la musica: 0 suave, 1 media, 2 fuerte"),
@@ -353,6 +355,7 @@ namespace Rocola
             f.ClimaVa = RocolaOs.Encendida(FuncionClima); f.Vidrio = RocolaOs.Encendida(FuncionVidrio);
             f.DN1 = f.Cielo && RocolaOs.AjusteSiNo("cielo_sol"); f.DN2 = f.Cielo && RocolaOs.AjusteSiNo("sol"); f.DN3B = f.Cielo && RocolaOs.AjusteSiNo("luna_camino"); f.LunaReal = f.Cielo && RocolaOs.AjusteSiNo("luna_real");
             f.DN4 = f.Cielo && RocolaOs.AjusteSiNo("estrellas_anochecer"); f.DN5 = f.Cielo && RocolaOs.AjusteSiNo("horizonte_hora"); f.DN6 = f.Cielo && RocolaOs.AjusteSiNo("nubes");
+            f.NubesVolumen = f.DN6 && RocolaOs.AjusteSiNo("nubes_volumen");
             f.Nebulosas = !f.Cielo || RocolaOs.AjusteSiNo("nebulosas");   // (sin el cielo vivo, las de XP)
             f.FI1 = f.Fiestas && RocolaOs.AjusteSiNo("aurora_fiesta"); f.FI2 = f.Fiestas && RocolaOs.AjusteSiNo("horizonte_fiesta");
             f.FI3 = f.Fiestas && RocolaOs.AjusteSiNo("fugaz_fiesta"); f.FI4 = f.Fiestas && RocolaOs.AjusteSiNo("fuegos");

@@ -56,6 +56,21 @@
   </ItemGroup>
   <!-- (1-12-2026) los mapas de la luna real (RocolaOs.CieloLunaReal.cs), embebidos: se leen con GetManifestResourceStream (tambien con NativeAOT) -->
   <ItemGroup>
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-cirro.png" LogicalName="nube-cirro.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-cumulo1-a.png" LogicalName="nube-cumulo1-a.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-cumulo1-b.png" LogicalName="nube-cumulo1-b.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-cumulo2-a.png" LogicalName="nube-cumulo2-a.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-cumulo2-b.png" LogicalName="nube-cumulo2-b.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-cumulo3-a.png" LogicalName="nube-cumulo3-a.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-cumulo3-b.png" LogicalName="nube-cumulo3-b.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-cumulo4-a.png" LogicalName="nube-cumulo4-a.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-cumulo4-b.png" LogicalName="nube-cumulo4-b.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-cumulo5-a.png" LogicalName="nube-cumulo5-a.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-cumulo5-b.png" LogicalName="nube-cumulo5-b.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-manto1-a.png" LogicalName="nube-manto1-a.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-manto1-b.png" LogicalName="nube-manto1-b.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-manto2-a.png" LogicalName="nube-manto2-a.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/nube-manto2-b.png" LogicalName="nube-manto2-b.png" />
     <EmbeddedResource Include="RocolaOs/Recursos/luna-color.jpg" LogicalName="luna-color.jpg" />
     <EmbeddedResource Include="RocolaOs/Recursos/luna-relieve.png" LogicalName="luna-relieve.png" />
     <EmbeddedResource Include="RocolaOs/Recursos/eclipses.tsv" LogicalName="eclipses.tsv" />
