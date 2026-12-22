@@ -2718,7 +2718,7 @@ namespace Rocola
             UpdateMoonMusic(pulseCrudo);
             AvanzaAsistente(); // reloj fino de ESTE cuadro, independiente del timer de la UI
             double antesDibujo = AhoraMs();
-            HuecosDePortadas();   // donde las portadas opacas tapan el cielo: ahi no se pinta (DibujoLigeroGpu.cs)
+            RocolaOsVivaCs(cs); HuecosDePortadas();   // donde las portadas opacas tapan el cielo: ahi no se pinta (DibujoLigeroGpu.cs)   // ROCOLA OS g2200: (XP) HuecosDePortadas();   // donde las portadas opacas tapan el cielo: ahi no se pinta (DibujoLigeroGpu.cs) — (la 59, viva_cubos) los huecos del cielo saben que casillas no van a pintar su portada plana
             DecideAhorros(); RocolaOsCieloCuadro();   // ROCOLA OS g120: (XP) DecideAhorros();      // cielo a media resolucion y grano con vineta en una pasada (PerformanceGpu.cs) — el cuadro del cielo vivo: la escena (horizonte, pantalla, reposo), la calma y lo interpolado de la foto, antes de abrir el cuadro (RocolaOs/RocolaOs.CieloEnchufes.cs; sin ROCOLA_OS no hace nada)
             VigiaPantalla.Hace("dibujar fondo, aurora y estrella");
             bool fondoOk = stars.Begin(Width, Height, pulse, pulseCrudo);

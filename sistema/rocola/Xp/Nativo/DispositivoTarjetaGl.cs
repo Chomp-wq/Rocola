@@ -109,11 +109,14 @@ namespace Rocola
             destinoFbo = fbo; destAncho = ancho; destAlto = alto;
         }
         // BeginScene: lo soltado desde otros hilos se borra, la traza y, si otro toco OpenGL desde el ultimo cuadro, el estado otra vez.
+        // (pruebas) ROCOLA_PRUEBA_SINPINTAR=1: antes de cada cuadro la pantalla se borra de magenta; lo que quede magenta nadie lo pinto.
+        private static readonly bool pruebaSinPintar = Environment.GetEnvironmentVariable("ROCOLA_PRUEBA_SINPINTAR") == "1";
         private bool EmpiezaEscena()
         {
             TexturasGl.BorraPendientes();
             TrazaTarjeta.Cuadro(PantallaTarjeta.AhoraMs);
             if (generacionVista != PantallaTarjeta.Generacion) RestauraGl();
+            if (pruebaSinPintar) { GL.ClearColor(1f, 0f, 1f, 1f); GL.Clear(0x4000); }
             return true;
         }
         // Lo que el dispositivo tenia puesto, otra vez en OpenGL (las caches de XP no cambian). La textura no hace falta: XP olvida stTex en

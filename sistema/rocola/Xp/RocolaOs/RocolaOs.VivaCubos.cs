@@ -217,6 +217,13 @@ namespace Rocola
             return true;
         }
 
+        // g2200 y g2201: los huecos del cielo (lo que no se pinta) usan LA MISMA cuenta que la portada plana. Si una casilla no pinta
+        // su portada (g2101), bajo ella el cielo se pinta entero: si no, quedaban restos del cuadro anterior.
+        private GpuCubeState vivaCs;
+        private void RocolaOsVivaCs(GpuCubeState cs) { vivaCs = cs; }
+        private bool RocolaOsVivaSinHueco(ref GpuGridCell c)   // (c es una copia: RocolaOsVivaTapada le borra los contornos)
+        { return (c.Sel && RocolaOsViva.Cubos) || RocolaOsVivaTapada(ref c, vivaCs); }
+
         // g2182: con los cubos cuadrados el de la elegida es mas ancho que el contorno: se vuelve a pintar encima, como en la maqueta
         private void RocolaOsVivaMarcoEncima()
         {
