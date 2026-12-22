@@ -94,9 +94,14 @@ namespace Rocola
             int tasa = r.Tasa;
             bool hayEq = false; if (eq != null) foreach (int m in eq) if (m != 0) hayEq = true;
             double[] hzT = RocolaOsHzTercios();
+            // (la 59) con «grave limpio» o la nota, UNA sola curva (ecualizador + tono parejo + grave): sumar las partes por separado dejaria de mas
+            double[] junta = r.Cadena == 'B' && RocolaOsGrave.PicoDb(tercios, tasa) > 0.0 ? RocolaOsGrave.CurvaDb(tercios, tasa, hzT) : null;
+            double[] grave = junta != null ? (double[])junta.Clone() : null;
             if (hayEq)
             {
-                dl += RocolaOsDeltaL(tercios, EcualizadorDueno.Respuesta(eq, tasa, hzT), tasa, r.Cadena);
+                double[] ce = EcualizadorDueno.Respuesta(eq, tasa, hzT);
+                if (junta != null) for (int i = 0; i < junta.Length; i++) junta[i] += ce[i];
+                else dl += RocolaOsDeltaL(tercios, ce, tasa, r.Cadena);
                 float[] tt, tipicos = null;
                 if (picos == null) RocolaOsPicosEq.Tipico(r.Cadena, out tt, out tipicos);
                 dtp += RocolaOsPicosEq.SubeDb(eq, tasa, tpDb, picos, tipicos);
@@ -104,10 +109,23 @@ namespace Rocola
             if (r.TonoDb != null)
             {
                 double[] g = TonoParejoGanancias(r.TonoDb, tasa);
-                dl += RocolaOsDeltaL(tercios, TonoParejoRespuesta(g, tasa, hzT), tasa, r.Cadena);
+                double[] ct = TonoParejoRespuesta(g, tasa, hzT);
+                if (junta != null) for (int i = 0; i < junta.Length; i++) junta[i] += ct[i];
+                else dl += RocolaOsDeltaL(tercios, ct, tasa, r.Cadena);
                 otros += RocolaOsMaxSube(h => TonoParejoRespuesta(g, tasa, h), tasa);
             }
             if (r.Agudos) otros += RocolaOsAgudosMargenDb;
+            if (junta != null)
+            {
+                double con = RocolaOsDeltaL(tercios, junta, tasa, r.Cadena);
+                // DE NOCHE la ganancia no sube por lo que la pieza quita (vecinos): se cuenta lo mismo que sin ella
+                if (RocolaOsNocheAhora < 0.999f || RocolaOsNocheQuitaGrave())
+                {
+                    for (int i = 0; i < junta.Length; i++) junta[i] -= grave[i];
+                    con = Math.Max(con, RocolaOsDeltaL(tercios, junta, tasa, r.Cadena));
+                }
+                dl += con; otros += RocolaOsGrave.PicoDb(tercios, tasa);
+            }
             dtp += otros;
         }
         private static double RocolaOsG(double l, double tp)

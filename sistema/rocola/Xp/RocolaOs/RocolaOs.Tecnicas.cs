@@ -70,6 +70,7 @@ namespace Rocola
             };
             todas.AddRange(RocolaOsTecnicasB.ClavesB());   // (55, TEB)
             todas.AddRange(RocolaOsTecnicasC.ClavesC());   // (55, TEC) las tecnicas del equipo: 9, 10 y 11
+            todas.AddRange(RocolaOsGrave.Claves());   // (la 59) el grave del billar (RocolaOs.Grave.cs)
             lock (cerrojo) todas.AddRange(extras);
             return todas.ToArray();
         }

@@ -131,12 +131,13 @@ namespace Rocola
             if (t >= TonosHz.Length) return -1;
             return (s - TonoInicio) - t * (TonoSeg + TonoPausa) < TonoSeg ? t : -1;
         }
-        // el paso alto que se propone si el tono bueno mas grave es el numero «desde» (1 = 40 Hz ... 6 = 125; 7 = ninguno suena bien): el minimo es 50
+        // el paso alto que se propone si el tono bueno mas grave es el numero «desde» (1 = 40 Hz ... 6 = 125; 7 = ninguno suena bien): el minimo es 80
+        // (la 59: menos de 80 Hz aqui es mas «mmmm»)
         internal static int PasoAltoDeTono(int desde)
         {
             if (desde <= 0) return 0;
             if (desde >= 7) return 150;
-            return Math.Max((int)RocolaOsBillar2Curva.PasoAltoMin, TonosHz[desde - 1]);
+            return Math.Max((int)RocolaOsBillar2Curva.PasoAltoDeFabrica, TonosHz[desde - 1]);
         }
     }
 

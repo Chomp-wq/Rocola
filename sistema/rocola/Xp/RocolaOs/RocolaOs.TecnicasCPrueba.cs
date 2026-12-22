@@ -180,8 +180,8 @@ namespace Rocola
         // ---------------------------------------------------------------- la tecnica 11
         private static void Graves()
         {
-            Si("el paso alto que sale de cada eleccion: aun no sé 0; desde 40 -> 50; 50 -> 50; 63; 80; 100; 125; ninguno -> 150",
-                RocolaOsTecnicasSenal.PasoAltoDeTono(0) == 0 && RocolaOsTecnicasSenal.PasoAltoDeTono(1) == 50 && RocolaOsTecnicasSenal.PasoAltoDeTono(2) == 50 && RocolaOsTecnicasSenal.PasoAltoDeTono(3) == 63
+            Si("el paso alto que sale de cada eleccion: aun no sé 0; de 40 a 80 -> 80; 100; 125; ninguno -> 150",
+                RocolaOsTecnicasSenal.PasoAltoDeTono(0) == 0 && RocolaOsTecnicasSenal.PasoAltoDeTono(1) == 80 && RocolaOsTecnicasSenal.PasoAltoDeTono(2) == 80 && RocolaOsTecnicasSenal.PasoAltoDeTono(3) == 80
                 && RocolaOsTecnicasSenal.PasoAltoDeTono(4) == 80 && RocolaOsTecnicasSenal.PasoAltoDeTono(5) == 100 && RocolaOsTecnicasSenal.PasoAltoDeTono(6) == 125 && RocolaOsTecnicasSenal.PasoAltoDeTono(7) == 150);
             Si("el tono que suena a cada segundo: 40 Hz de 1 a 4 s, pausa, 50 Hz desde 5 s", RocolaOsTecnicasSenal.TonoDe(2.0) == 0 && RocolaOsTecnicasSenal.TonoDe(4.5) == -1 && RocolaOsTecnicasSenal.TonoDe(6.0) == 1);
             // el recorte suave solo baja

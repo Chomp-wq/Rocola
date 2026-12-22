@@ -48,7 +48,8 @@ namespace Rocola
         {
             Form1 f = this;
             Color cBillar = Color.FromArgb(120, 190, 255), cCurva = Color.FromArgb(120, 230, 165);
-            Func<string> sinBajo = () => RocolaOs.AjusteSiNo(RocolaOsBillar2.KBajo) ? null : "Con el bajo virtual apagado no actúa.";
+            Func<string> callado = () => RocolaOsGrave.CallaBajo ? UnicaGraveBajoCallado : null;   // (la 59)
+            Func<string> sinBajo = () => callado() ?? (RocolaOs.AjusteSiNo(RocolaOsBillar2.KBajo) ? null : "Con el bajo virtual apagado no actúa.");
             double[] ultimaClave = null;
             return new[]
             {
@@ -56,7 +57,7 @@ namespace Rocola
                     UnicaFilas.Interruptor("Modo billar", "Sonido hecho para las bocinas del billar. Vale desde la siguiente canción.", () => localAuto, v => { localAuto = v; f.UnicaAhora(); },
                         fabrica: false, claveConfig: "local_auto"),
                     UnicaFilas.Interruptor("Bajo virtual", "Hace que el bajo se note en bocinas chicas.", () => RocolaOs.AjusteSiNo(RocolaOsBillar2.KBajo),
-                        v => UnicaBillarPon(RocolaOsBillar2.KBajo, v ? "1" : "0"), fabrica: true, clave: RocolaOsBillar2.KBajo),
+                        v => UnicaBillarPon(RocolaOsBillar2.KBajo, v ? "1" : "0"), fabrica: true, clave: RocolaOsBillar2.KBajo, motivo: callado),
                     UnicaFilas.Deslizador("Cuánto bajo virtual", null, (int)RocolaOsBillar2Bajo.MezclaMinDb, (int)RocolaOsBillar2Bajo.MezclaMaxDb,
                         () => (int)Math.Round(RocolaOsBillar2.ParamsDeAjustes().BajoVirtualDb), v => UnicaBillarPon(RocolaOsBillar2.KBajoDb, v.ToString(CultureInfo.InvariantCulture)),
                         v => UnicaMen(v, "dB"), fabrica: (int)RocolaOsBillar2Bajo.MezclaDeFabricaDb, clave: RocolaOsBillar2.KBajoDb, motivo: sinBajo),
@@ -78,6 +79,7 @@ namespace Rocola
                                 fijo[i] = RocolaOsBillar2Curva.TotalDb(hz[i], p, false);
                                 suma[i] = fijo[i] + (dueno != null ? dueno[i] : 0.0);
                             }
+                            UnicaGraveSumaCurva(hz, fijo); UnicaGraveSumaCurva(hz, suma);   // (la 59)
                             if (ultimaClave != null && ultimaClave.Length == suma.Length) { bool igual = true; for (int i = 0; i < suma.Length && igual; i++) igual = ultimaClave[i] == suma[i]; if (igual) return; }
                             ultimaClave = suma; cv.Pon(fijo, dueno, suma);
                         };
@@ -88,11 +90,13 @@ namespace Rocola
                         double[] hz = EqCurvaHz, fijo = new double[hz.Length], suma = new double[hz.Length], dueno = null;
                         try { dueno = f.EqDuenoRespuesta(true, hz); } catch { }
                         for (int i = 0; i < hz.Length; i++) { fijo[i] = RocolaOsBillar2Curva.TotalDb(hz[i], p, false); suma[i] = fijo[i] + (dueno != null ? dueno[i] : 0.0); }
+                        UnicaGraveSumaCurva(hz, fijo); UnicaGraveSumaCurva(hz, suma);
                         return new[] { hz, fijo, dueno, suma };
                     }),
                     UnicaFilas.Deslizador("Quitar el grave hondo desde", null, (int)RocolaOsBillar2Curva.PasoAltoMin, (int)RocolaOsBillar2Curva.PasoAltoMax,
                         () => (int)Math.Round(RocolaOsBillar2.ParamsDeAjustes().PasoAltoHz / 5.0) * 5, v => UnicaBillarPon(RocolaOsBillar2.KPasoAlto, v.ToString(CultureInfo.InvariantCulture)),
-                        v => v + " Hz", fabrica: (int)RocolaOsBillar2Curva.PasoAltoDeFabrica, clave: RocolaOsBillar2.KPasoAlto, paso: 5),
+                        v => v + " Hz", fabrica: (int)RocolaOsBillar2Curva.PasoAltoDeFabrica, clave: RocolaOsBillar2.KPasoAlto, paso: 5,
+                        motivo: () => RocolaOsTecnicasC.PasoAltoOn ? "Lo manda la técnica «No pedirle a las bocinas lo que no aguantan»." : null),
                     // (la inclinacion va de -1,5 a 0 dB por octava de 0,25 en 0,25: el deslizador cuenta cuartos de dB, a la izquierda menos agudo)
                     UnicaFilas.Deslizador("Inclinación", "Hacia la izquierda, menos agudo.", -6, 0,
                         () => (int)Math.Round(RocolaOsBillar2.ParamsDeAjustes().Inclinacion / 0.25), v => UnicaBillarPon(RocolaOsBillar2.KInclinacion, RocolaOsBillar2.Decimal(0.25 * v)),
@@ -103,6 +107,7 @@ namespace Rocola
                     UnicaFilas.Deslizador("Claridad en agudos", null, 0, (int)(RocolaOsBillar2Curva.ClaridadMasMax * 2),
                         () => (int)Math.Round(RocolaOsBillar2.ParamsDeAjustes().ClaridadMas * 2), v => UnicaBillarPon(RocolaOsBillar2.KClaridadAgudos, RocolaOsBillar2.Decimal(0.5 * v)),
                         v => v == 0 ? "0 dB" : "+" + UnicaBillarDec(0.5 * v) + " dB", fabrica: (int)(RocolaOsBillar2Curva.ClaridadMasDeFabrica * 2))),
+                UnicaGraveTarjeta(),   // (la 59) el grave limpio y la nota que retumba (RocolaOs.GraveUnica.cs)
             };
         }
 

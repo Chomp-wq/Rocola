@@ -114,7 +114,7 @@ namespace Rocola
             if (celular != null) { p.Celular = celular; p.Afinacion = null; }
             p.NocheForma = RocolaOs.AjusteEntero(RocolaOsNocheForma.KForma) == 1 ? 1 : 0;   // (55, NA) la cuna de la noche (encendida de fabrica desde el 14-12-2026)
             p.MonoBandas = RocolaOsTecnicas.Mono;   // (55, TEA) la tecnica 3: apagada, la huella y la cadena son las de siempre
-            p.BajoVirtual = RocolaOs.AjusteSiNo(KBajo);
+            p.BajoVirtual = RocolaOs.AjusteSiNo(KBajo) && (modo == 1 || !RocolaOsGrave.CallaBajo);   // (la 59) con «callar el bajo virtual» no suena; la medida (modo 1) lo sigue contando: la huella no cambia
             p.BajoModo = RocolaOsBillar2Bajo.ModoDe(RocolaOs.Ajuste(KBajoModo));
             int db = RocolaOs.AjusteEntero(KBajoDb);
             p.BajoVirtualDb = db >= RocolaOsBillar2Bajo.MezclaMinDb && db <= RocolaOsBillar2Bajo.MezclaMaxDb ? db : RocolaOsBillar2Bajo.MezclaDeFabricaDb;

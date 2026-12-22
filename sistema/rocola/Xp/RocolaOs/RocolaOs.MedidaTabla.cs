@@ -709,6 +709,7 @@ namespace Rocola
             bool conArreglos = r.CanalMudo >= 0 || r.Invertido || r.ContinuaL != 0f || r.ContinuaR != 0f;
             int zumb = r.ZumbidoHz;
             string huella0 = cadena == 'B' ? RocolaOsCadenaB.HuellaAhora : "-";   // (30-11-2026, revision) la de AL EMPEZAR, con la que se armo la B
+            bool noche0 = cadena == 'B' && RocolaOsNocheQuitaGrave();   // (la 59)
             RocolaOsPiezaEntrada ent = arm.Entrada;
             if (ent != null && ent.Crudo == null) ent.Crudo = new RocolaOsCrudo(r.Tasa);
             // (la 59, sonido-3) en la A el DSEE de los agudos y el tono parejo van ANTES de este medidor: su medida ya los traeria dentro y la ganancia
@@ -723,6 +724,8 @@ namespace Rocola
                 double dura = 0; try { dura = fuente.TotalTime.TotalSeconds; } catch { }
                 double sonado = v.Medidor.Cuadros / (double)Math.Max(1, v.Medidor.Tasa);
                 if (sonado < 30.0 || (dura > 0 && sonado < 0.97 * dura)) return;
+                // (la 59) EL MEDIDOR VA DETRAS DEL TRAMO QUE DE NOCHE QUITA EL GRAVE: si la noche actuo al empezar o al acabar, lo oido no es como de dia y no se guarda
+                if (cadena == 'B' && (noche0 || RocolaOsNocheQuitaGrave())) return;
                 if (tonoVivo != null) { RocolaOsTonoAcum tv = tonoVivo; RocolaOs.Hilo("tono-guarda", delegate { RocolaOsTonoTabla.Guarda(ruta, largo, creada, escrita, tv); }); }   // (55, TEA)
                 if (conLoDeDespues) return;   // (la 59, sonido-3)
                 if (cadena == 'B' && RocolaOsCadenaB.HuellaAhora != huella0) return;   // cambio un ajuste del billar mientras sonaba: no se guarda
@@ -749,6 +752,9 @@ namespace Rocola
                 RocolaOsMedidaTrabajo.Despierta();
             };
         }
+
+        // (la 59) ¿la noche le esta quitando grave a lo que suena? (la mezcla del corte o los dB del estante de 120 Hz)
+        private static bool RocolaOsNocheQuitaGrave() { float m, g; RocolaOsNocheGraves(out m, out g); return m > 0f || g > 0f; }
 
         // ---------------------------------------------------------------- el latido: la cola y la foto para el repaso
         private int rocolaOsMedidaCuenta = -1;

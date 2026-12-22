@@ -95,7 +95,7 @@ namespace Rocola
             {
                 Id = "paso_alto_bocinas", Orden = 110, Clave = KPasoAlto, Nombre = "No pedirle a las bocinas lo que no aguantan", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Corta el grave que las bocinas del techo no dan.",
-                Ayuda = "Usa el corte de grave que mediste (Ctrl+F3 → Bocinas → Graves): lo de abajo no gasta potencia ni raspa; el bajo virtual lo sustituye. También puede recortar suave los agudos. Nunca sube nada.",
+                Ayuda = "Usa el corte de grave que mediste (Ctrl+F3 → Bocinas → Graves): lo de abajo no gasta potencia ni raspa. También puede recortar suave los agudos. Nunca sube nada.",
                 Falta = () => RocolaOs.AjusteGuardado(KPasoAltoHz) ? null : "Falta medir el grave que dan tus bocinas: sin medirlo, corta en 80 Hz.", MedirBoton = "Medir los graves…", MedirHoja = "graves",   // (la 57)
             });
         }

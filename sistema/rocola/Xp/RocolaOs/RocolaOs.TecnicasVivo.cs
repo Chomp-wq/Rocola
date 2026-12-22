@@ -238,12 +238,14 @@ namespace Rocola
         internal static string RocolaOsBillar2FirmaVivo(float nocheHz)
         {
             RocolaOsBillar2Params p = RocolaOsBillar2.ParamsDeAjustes(1);
+            if (RocolaOsGrave.CallaBajo) p.BajoVirtual = false;   // (la 59) al sonar, callado (la medida lo sigue contando)
             p.NocheHz = nocheHz;
             return p.Clave();
         }
         internal static ISampleProvider RocolaOsBillar2ArmaVivo(ISampleProvider entrada, float nocheHz)
         {
             RocolaOsBillar2Params p = RocolaOsBillar2.ParamsDeAjustes(1);
+            if (RocolaOsGrave.CallaBajo) p.BajoVirtual = false;   // (la 59)
             p.NocheHz = nocheHz;
             RocolaOsBillar2Diseno d = RocolaOsBillar2Diseno.Para(entrada.WaveFormat.SampleRate, p);
             return new RocolaOsBillar2Tramo(entrada, d, false, (Func<double>)RocolaOsBillar2MezclaNoche, (Func<double>)RocolaOsBillar2GravesNoche, true);
