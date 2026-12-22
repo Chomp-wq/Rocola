@@ -453,7 +453,6 @@ namespace Rocola
         internal int Vista;                       // 0 iconos, 1 lista
         internal HashSet<string> Marcas;          // las rutas marcadas (null: sin casillas)
         internal Func<RocolaOsEntrada, bool> Tenue;   // lo que se ve apagado (en la USB, lo que no es musica: se mira, no se copia)
-        internal Func<bool> HaySitioParaCrear;
         internal Func<RocolaOsEntrada, List<GMenuItem>> MenuFn;   // el menu de un archivo (null: el del fondo)
         internal string TituloFecha = "Fecha", Vacia = "(vacía)";
         internal event Action Elegido, Abre, Marca, Foco2;

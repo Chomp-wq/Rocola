@@ -128,7 +128,7 @@ namespace Rocola
         {
             internal Form1 F;
             internal Hoja Dlg;
-            internal Rocola.Nativo.Letra FTit, FSub, FNom, FVal, FDes, FBot, FRiel;
+            internal Rocola.Nativo.Letra FTit, FSub, FNom, FVal, FDes, FBot;
             internal Color CTexto = Color.FromArgb(222, 230, 250), CTenue = Color.FromArgb(138, 149, 182), CApagado = Color.FromArgb(96, 104, 128),
                 CFondo = Color.FromArgb(11, 14, 32), CAviso = Color.FromArgb(255, 196, 96), COk = Color.FromArgb(120, 230, 165), CCorrido = Color.FromArgb(170, 180, 212);
             internal Action<string> AbreFn;

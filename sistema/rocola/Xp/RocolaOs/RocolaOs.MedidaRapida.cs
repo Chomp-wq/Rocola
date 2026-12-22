@@ -140,7 +140,7 @@ namespace Rocola
         internal static volatile object Armada;     // la ultima que se armo para sonar (con esto «Preparando» se va)
 
         // ---------- lo que paso (el vivo, la bitacora, las pruebas) ----------
-        internal static long Esperas, Hechas, ATiempo, NoCupo, Tarde, Canceladas, Fallidas, Usadas, YaMedida;
+        internal static long Esperas, Hechas, ATiempo, NoCupo, Tarde, Canceladas, Fallidas, Usadas;
         internal static double UltimaMs, UltimaSeg, UltimaCpuMs;
         internal static string UltimaLinea = "";
     }

@@ -133,8 +133,7 @@ namespace Rocola
         }
 
         // ---------- lo que se ve en /run/rocola-vivo.txt ----------
-        internal static long Busquedas, BusquedasTicks, BusquedasMax; internal static double UltimaMs;
-        internal static long ArmadoMs; internal static int LocalCosas, LocalPalabras;
+        internal static long Busquedas, BusquedasMax; internal static double UltimaMs;
         private static void Vivo(StringBuilder sb)
         {
             B2Indice l = Local, c = Catalogo;

@@ -31,7 +31,7 @@ namespace Rocola
         internal const double F1 = 40.0, F2 = 16000.0;        // el barrido
         internal const double DuraBarrido = 10.0;             // s
         internal const double Entrada = 1.5;                  // silencio de delante
-        internal const double MarcaDura = 0.30, MarcaSep = 0.30, MarcaF1 = 1500.0, MarcaF2 = 5000.0;
+        internal const double MarcaDura = 0.30, MarcaF1 = 1500.0, MarcaF2 = 5000.0;
         internal const double Marca1 = 1.5, Marca2 = 2.1;     // donde empiezan los dos barridos de la marca
         internal const double Escalera1 = 2.9, EscaleraPaso = 0.6, EscaleraDura = 0.30, EscaleraHz = 1000.0;
         internal static readonly double[] EscaleraDb = { -18.0, -9.0, 0.0 };

@@ -79,7 +79,6 @@ namespace Rocola
 
             // ================================================================== el estado, leido
             private static RocolaOsActualizaEstado cache; private static long cacheMs = -1000;
-            private static string vistoTexto = "";
             internal static RocolaOsActualizaEstado Estado()
             {
                 long ahora = Environment.TickCount64;

@@ -103,7 +103,6 @@ namespace Rocola
         private const int RocolaOsInfSaltoSeg = 45, RocolaOsInfRechazoMs = 2 * 3600 * 1000;
         private int rocolaOsInfDesdeNavidena = -1;
         private int rocolaOsInfPuestas, rocolaOsInfQuitadas;
-        private long rocolaOsInfUltimoAvisoMs;
 
         // ================================================================== lo compartido con el hilo del cerebro
         private readonly object rocolaOsInfCerrojo = new object();

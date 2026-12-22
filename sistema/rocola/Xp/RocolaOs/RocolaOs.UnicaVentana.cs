@@ -100,7 +100,7 @@ namespace Rocola
         internal sealed partial class UnicaVentana : IDisposable   // (FV4) partial: F8 y F9 en RocolaOs.UnicaBusca.cs y RocolaOs.UnicaVistazo.cs
         {
             // la maqueta (966x764 con su marco; por dentro 960x732)
-            internal const int AnchoRail = 168, AltoCuerpo = 680, AltoPie = 52, XPag = 188, AnchoPag = 752, AnchoCol = 369, Sep = 14, YTitulo = 12, YContenido = 72, YConTabs = 114, YFinal = 668;
+            internal const int AnchoRail = 168, AltoCuerpo = 680, XPag = 188, AnchoPag = 752, AnchoCol = 369, Sep = 14, YTitulo = 12, YContenido = 72, YConTabs = 114, YFinal = 668;
             internal readonly Form1 F;
             internal readonly Hoja Dlg;
             internal readonly UnicaCtx Ctx;
