@@ -983,7 +983,12 @@ document.addEventListener('click',e=>{
   if(e.target.id=='som'){cierraHoja();return}
   const el=e.target.closest&&e.target.closest('[data-a]');
   if(!el||el.disabled||D.arrastro&&Date.now()-D.arrastro<120)return;
-  const f=A[el.dataset.a];if(f&&(E||el.dataset.a=='atras'))f(el)});
+  const da=el.dataset.a,ahora=Date.now();
+  /* el segundo toque de un doble toque no salta dos canciones ni pone dos veces (solo estas tres: repetir o el infinito si admiten toques seguidos),
+     y justo al cerrarse una hoja no cae en lo que habia detras */
+  if(ahora-(D.cerro||0)<350)return;
+  if(/^(saltar|poner|pon-disco)$/.test(da)){const cl=da+'|'+(el.dataset.ref||el.dataset.v||'');if(cl==D.ulToque&&ahora-D.ulEn<1500)return;D.ulToque=cl;D.ulEn=ahora}
+  const hb=!!hojaAct(),f=A[da];if(f&&(E||da=='atras'))f(el);if(hb&&!hojaAct())D.cerro=Date.now()});
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id=='q')escrito(t.value);
   else if(t.id=='ajq'){D.ajQ=t.value;pinta()}

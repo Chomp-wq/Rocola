@@ -150,6 +150,8 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
     await boton('#av button', /pedir\/deshacer/, 'deshacer'); await espera(200); ok(await p.locator('#lista .ca').count() == n, 'vuelve con Deshacer');
     nada(); const c = await caja(p, '#lista .ca', 1); await desliza(p, 270, c.y + 33, 220, c.y + 33); ok(!R.ordenes.length, 'un deslizon corto no quita');
   }
+  // doble toque: una sola orden (saltar, el + de una cancion, poner el disco)
+  { await espera(1600); const b = await caja(p, '#mini [data-a="saltar"], #v .con [data-a="saltar"]'); nada(); for (let i = 0; i < 2; i++) { await desliza(p, b.x + b.width / 2, b.y + b.height / 2, b.x + b.width / 2, b.y + b.height / 2, 1); } await espera(400); ok(R.ordenes.filter(o => /pedir\/saltar/.test(o)).length == 1, 'doble toque en Saltar salta una: ' + R.ordenes); await espera(1600); }
   // la fila cambia con el dedo puesto (el encargado sube otra al principio): se quita y se mueve LA QUE SE TOCO, no la que quedo en ese lugar
   for (const [que, asa] of [['quitar', false], ['mover', true]]) {
     const a = await caja(p, asa ? '#lista .asa' : '#lista .ca', 1), tocada = +(await p.locator('#lista .ca').nth(1).getAttribute('data-k')).slice(1); nada();
