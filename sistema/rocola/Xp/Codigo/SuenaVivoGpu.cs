@@ -570,7 +570,7 @@ namespace Rocola
                 x.TituloCaja = caja;
                 if (!x.TituloFuera) TextoGdiPlus.Escribe(g, title ?? "", big, ajuste, white, caja, line, copia, medio);   // EN LINUX: g.DrawString
             }
-            float artistY = caja.Bottom + 6f, hArt = normal.AltoRenglon + 2f;   // EN LINUX: Font.GetHeight(g)
+            if (x.TituloFuera) caja = RocolaOsRep59DosRenglones(g, ajuste, x, title, big, white, tx, tw, caja); float artistY = caja.Bottom + 6f, hArt = normal.AltoRenglon + 2f;   // EN LINUX: Font.GetHeight(g)   // ROCOLA OS g1943: (XP) float artistY = caja.Bottom + 6f, hArt = normal.AltoRenglon + 2f;   // EN LINUX: Font.GetHeight(g) — (la 59, reposo_59) el titulo completo en dos renglones (RocolaOs/RocolaOs.Reposo59.cs)
             string gen = x.Genero ?? "";
             float gw = 0f, gh = 0f;
             if (gen.Length > 0) { gh = small.AltoRenglon + 8f; gw = TextoGdiPlus.Mide(gen, small, ajuste, SizeF.Empty, null).Width + gh * .9f; }   // EN LINUX: Font.GetHeight(g) y g.MeasureString(gen, small): sin caja ni formato (el de fabrica)
