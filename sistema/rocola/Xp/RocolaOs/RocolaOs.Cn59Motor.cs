@@ -24,6 +24,7 @@ namespace Rocola
             internal Tarjeta.Vtx[] Trozos; internal int Vertices;       // la pantalla menos las portadas
             internal uint LunaTex; internal float LunaU, LunaV, LunaEscala, Oro;
             internal int Modo; internal float Dt;
+            internal float Base;   // (uv desde abajo) por debajo van las letras sin vidrio: el cielo se oscurece; -1 nada
         }
         private struct Nivel { internal int Nw, Nh, Pasos, Luces, Fr, Div; }
         private static readonly Nivel[] Niveles = {
@@ -377,7 +378,7 @@ namespace Rocola
             float mx = 2f / d.W, my = 2f / d.H;
             // el cielo estirado, opaco, con los huecos de las portadas
             Ata(0, GL.TEXTURE_2D, texC[de]); Ata(1, GL.TEXTURE_2D, texC[a]);
-            GL.UseProgram(progEstira.P); GL.Uniform2f(progEstira.U("m"), mx, my); GL.Uniform1f(progEstira.U("uK"), k);
+            GL.UseProgram(progEstira.P); GL.Uniform2f(progEstira.U("m"), mx, my); GL.Uniform1f(progEstira.U("uK"), k); GL.Uniform1f(progEstira.U("uBase"), d.Base);
             fixed (Tarjeta.Vtx* p = d.Trozos)
             {
                 GL.VertexAttribPointer(0, 2, GL.FLOAT, 0, sizeof(Tarjeta.Vtx), (IntPtr)p);

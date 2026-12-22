@@ -87,6 +87,8 @@ namespace Rocola
             d.LunaTex = (uint)lunaCieloTex; d.LunaU = lunaCieloU; d.LunaV = lunaCieloV; d.LunaEscala = Form1.RocolaOsLunaEscala();
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             d.Oro = f != null && f.Esp != null ? f.Esp.Oro : 0f;
+            RocolaOsCieloEscena es = RocolaOsCielo.Escena;
+            d.Base = sceneMode == 1 && es.EstadoArriba > h * .5f && es.EstadoArriba < h ? 1f - es.EstadoArriba / h : -1f;
             d.Modo = sceneMode; d.Dt = (float)RocolaOsCielo.Escena.Dt;
             bool ok;
             try { ok = stars.CnPinta(d, cnNivel, RocolaOsCn.Va); }
