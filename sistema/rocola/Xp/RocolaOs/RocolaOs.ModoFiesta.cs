@@ -4,7 +4,7 @@
 //     prender en otro dia del negocio) todo queda como estaba.
 //   - MIENTRAS DURA: la noche no baja (RocolaOsNocheEnRango da false), el infinito va encendido con animo «Fiesta» (lo que el dueno toque en el
 //     celular vale solo para la fiesta), y si deja «canciones libres», VERDE pone sin credito: el credito se crea y se gasta en el mismo paso (como
-//     lo del telefono), va marcada «no devuelve» y no cuenta como moneda ni en lo mas pedido. Los creditos que hubiera no se tocan. Tope de 30.
+//     lo del telefono), va marcada «no devuelve» y no cuenta como moneda ni en lo mas pedido. Los creditos que hubiera no se tocan. Tope de 30 libres esperando.
 //   - El celular del dueno pone hasta 80 en la fila y 20 por minuto.
 //   - AL AMANECER: si la rocola se apago con su boton (o desde el celular) y se prende en otro dia del negocio (7 AM), el infinito y la fiesta
 //     empiezan apagados. Un apagon esa noche no quita nada (no deja la marca).
@@ -158,11 +158,9 @@ namespace Rocola
         {
             r = AddResult.Repeat;
             if (rocolaOsFiestaPoniendo || yaEnColaTel > 0 || it.IsVideo || !RocolaOsFiestaLibreVa) return false;
-            if (queue.Count >= RocolaOsTelefonoPedir.FilaMaxima)   // (el tope es para los invitados; quien tiene creditos pone como siempre)
-            {
-                if (credits > 0) return false;
-                rocolaOsFiestaLlena = true; return true;
-            }
+            // con canciones libres VERDE nunca cobra: con la fila llena solo avisa, haya o no creditos. El tope de 30 es de las libres que
+            // esperan (lo que carga el dueno desde su celular no les quita lugar); la fila entera, hasta 80
+            if (queue.Count >= RocolaOsFiestaFilaDueno || RocolaOsFiestaLibresEsperando() >= RocolaOsTelefonoPedir.FilaMaxima) { rocolaOsFiestaLlena = true; return true; }
             int antes = credits;
             TfDe(it, true).NoDevuelve = true;   // (si falla, se salta o se quita: nada se devuelve)
             rocolaOsFiestaPoniendo = true; credits++;
@@ -175,6 +173,13 @@ namespace Rocola
             if (r != AddResult.Added && !queue.Contains(it) && !ReferenceEquals(nowPlaying, it)) tfMarcas.Remove(it);
             else RocolaOs.Apunta(RocolaOsFiestaFuncion, "cancion libre: «" + TfTitulo(it) + "»; creditos " + credits);
             return true;
+        }
+        // las libres de los invitados que esperan: no devuelven, no son de un telefono ni del infinito
+        private int RocolaOsFiestaLibresEsperando()
+        {
+            int n = 0; TfMarca m;
+            for (int i = 0; i < queue.Count; i++) if (tfMarcas.TryGetValue(queue[i], out m) && m.NoDevuelve && !m.Tel && !RocolaOsInfEs(queue[i])) n++;
+            return n;
         }
         // (RocolaOsYaEnColaAvisa) el aviso de la fila llena
         private bool RocolaOsFiestaAvisaLlena(bool buscador)

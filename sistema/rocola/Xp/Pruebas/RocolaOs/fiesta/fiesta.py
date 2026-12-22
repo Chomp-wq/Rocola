@@ -15,7 +15,9 @@ def aj(r, clave):
 def fiesta(): return A.c59().get('fiesta', {})
 def inf(): return A.c59().get('inf', {})
 def cuando(**d): return (datetime.datetime.now() + datetime.timedelta(**d)).strftime('%Y-%m-%d %H:%M')
-def fiesta_puesta(min=300, libre=1): return 'telefono_pedir=1\r\nfiesta_hasta=%s\r\nfiesta_libre=%d\r\nfiesta_inf=0\r\n' % (cuando(minutes=min), libre)
+# la fiesta del dia del negocio de hoy (empieza a las 7): hasta las 8 AM del dia siguiente, como la pone la rocola (a cualquier hora que se pruebe)
+def hasta_hoy(): return (datetime.datetime.now() - datetime.timedelta(hours=7) + datetime.timedelta(days=1)).strftime('%Y-%m-%d 08:00')
+def fiesta_puesta(libre=1): return 'telefono_pedir=1\r\nfiesta_hasta=%s\r\nfiesta_libre=%d\r\nfiesta_inf=0\r\n' % (hasta_hoy(), libre)
 # las pulsaciones de api.pagadas, sin las monedas: abre discos y pide canciones con VERDE
 def sin_monedas(b): return ','.join('%g:%s' % (b + x, k) for x, k in [(0, '39'), (1.0, '13'), (2.5, '13'), (3.5, '40'), (4.0, '13'), (5.0, '27'), (5.6, '39'), (6.6, '13'), (8.0, '13')])
 def monedas(b, n): return ','.join('%g:67' % (b + i * 0.4) for i in range(n))
@@ -49,6 +51,32 @@ def escena_libres():
     lista = fiesta().get('lista', [])
     A.si('«¿Lista?»: de 5 a 6 renglones (internet, Spotify, volumen, horas, reloj)', 5 <= len(lista) <= 6 and any('internet' in x['texto'] for x in lista) and any('reloj' in x['texto'] for x in lista), lista)
     A.pide('POST', 'api/c59/fiesta', on=0)
+    r.cierra()
+
+def escena_llena():
+    print('== llena (30 libres esperando y creditos: VERDE no cobra; lo del celular no les quita lugar)')
+    r = A.Rocola('llena', ajustes=fiesta_puesta())
+    if not r.arranca(sin_monedas(14)): return
+    A.espera(lambda: len(A.fila()) >= 2, 60); time.sleep(2)
+    r.cierra(signal.SIGKILL)
+    ruta = os.path.join(r.d, 'rocola_estado.txt')
+    l = open(ruta, newline='').read().splitlines(keepends=True)
+    cola = [x for x in l if x.startswith('cola=N|')]
+    otras = [x for x in l if not x.startswith('cola=')]
+    def con(tipo): open(ruta, 'w', newline='').write(''.join(otras + [cola[i % len(cola)].replace('cola=N|', 'cola=%s|' % tipo) for i in range(34)]))
+    con('N')
+    if not r.arranca(monedas(16, 1) + ',' + sin_monedas(20)): return
+    A.si('la moneda da 4 creditos', A.espera(lambda: A.creditos() == 4, 40), A.creditos())
+    n = len(A.fila()) + A.estado()['pedir'].get('mas', 0)
+    time.sleep(14)
+    n2 = len(A.fila()) + A.estado()['pedir'].get('mas', 0)
+    A.si('con 30 libres o mas esperando, VERDE no cobra ni mete nada', A.creditos() == 4 and n2 <= n, (A.creditos(), n, n2))
+    r.cierra(signal.SIGKILL)
+    l = open(ruta, newline='').read().splitlines(keepends=True); otras = [x for x in l if not x.startswith('cola=')]
+    con('T')
+    if not r.arranca(sin_monedas(14)): return
+    cr = A.creditos(); n = len(A.fila()) + A.estado()['pedir'].get('mas', 0)
+    A.si('con 30 o mas del celular, el invitado aun pone libres y no cobra', A.espera(lambda: any(x['por'] == 'nada' for x in A.fila()) or len(A.fila()) + A.estado()['pedir'].get('mas', 0) > n, 60) and A.creditos() == cr, (n, cr, A.creditos(), len(A.fila())))
     r.cierra()
 
 def escena_tope():
@@ -152,7 +180,7 @@ def escena_amanece():
     r.cierra()
 
 if __name__ == '__main__':
-    for e in os.environ['ESCENAS'].split() or ['libres', 'tope', 'infinito', 'amanece']:
+    for e in os.environ['ESCENAS'].split() or ['libres', 'llena', 'tope', 'infinito', 'amanece']:
         try: globals()['escena_' + e]()
         except Exception as ex:
             import traceback; traceback.print_exc(); A.si('la escena %s termina' % e, False, ex)
