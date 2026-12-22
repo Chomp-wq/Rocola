@@ -441,7 +441,7 @@ namespace Rocola
                 monedaMas = Mapas.Nuevo(tm.Width, tm.Height);   // EN LINUX: new Bitmap(w, h, Format32bppPArgb): un SKBitmap premultiplicado y transparente (Nativo/Mapas.cs)
             }
             PintaMas(monedaMas, txt, fMonedaMas);
-            moneda.Mas = monedaMas; moneda.MasVer = ++monedaMasVer;
+            moneda.Mas = RocolaOsVista59.Textos ? null : monedaMas; moneda.MasVer = ++monedaMasVer;   // ROCOLA OS g2162: (XP) moneda.Mas = monedaMas; moneda.MasVer = ++monedaMasVer; — (la 59, textos_59) un solo aviso de creditos: el de arriba, con la suma
             moneda.MasX = Math.Min(ClientSize.Width - tm.Width - 6f, xn + h * .2f); moneda.MasY = pc.Top - tm.Height * .6f;
             CierraInvita();   // quien estaba mirando la invitacion ya tiene su moneda
         }
