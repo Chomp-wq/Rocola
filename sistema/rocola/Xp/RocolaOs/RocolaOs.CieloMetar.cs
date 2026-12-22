@@ -25,6 +25,7 @@ namespace Rocola
         internal float Lluvia;             // mm/h (lluvia, chubascos y nieve)
         internal double? VientoKmh, Direccion, Temp, VisibilidadM;
         internal string Tiempo = "";       // el wxString tal cual (para la bitacora)
+        internal RocolaOsCieloObs Cielo;   // (la 59) las capas, las torres, los truenos y la bruma
         internal int EdadMin(DateTime utcAhora) { return (int)Math.Round((utcAhora - Cuando).TotalMinutes); }
         internal bool Fresco(DateTime utcAhora) { double m = (utcAhora - Cuando).TotalMinutes; return m >= -10 && m <= RocolaOsMetar.FrescoMin; }
 
@@ -37,7 +38,8 @@ namespace Rocola
             float temp = Temp.HasValue ? (float)Temp.Value : hayOm ? om.Temperatura : float.NaN;
             float vis = VisibilidadM.HasValue ? (float)VisibilidadM.Value : hayOm ? om.Visibilidad : float.NaN;
             double alt, az; RocolaOsAstro.Sol(Cuando, Lat, Lon, out alt, out az);
-            return new RocolaOsClima(RocolaOsClima.DeCodigo(Codigo, Nubes), Codigo, Nubes, Lluvia, viento, dir, temp, vis, alt > -0.83, Cuando, false, "metar", Id, km);
+            return new RocolaOsClima(RocolaOsClima.DeCodigo(Codigo, Nubes), Codigo, Nubes, Lluvia, viento, dir, temp, vis, alt > -0.83, Cuando, false, "metar", Id, km)
+                { Obs = Cielo, Serie = om != null && !om.Forzado && om.Vigente(utcAhora) ? om.Serie : null };
         }
     }
 
@@ -159,6 +161,7 @@ namespace Rocola
                     if (double.TryParse(s.TrimEnd('+'), NumberStyles.Float, CultureInfo.InvariantCulture, out d) && double.IsFinite(d)) o.VisibilidadM = d * 1609.34;
                 }
             }
+            o.Cielo = RocolaOsCieloObs.De(r, o);
             return o;
         }
 

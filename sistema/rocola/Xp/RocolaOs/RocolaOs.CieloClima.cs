@@ -41,6 +41,10 @@ namespace Rocola
         internal readonly string Fuente;         // «metar» (observado en un aeropuerto) o «» (Open-Meteo, forzado)
         internal readonly string Estacion;       // el id de la estacion del METAR («MMGL»)
         internal readonly float Km;              // su distancia al bar
+        // (la 59) los datos de verdad (RocolaOs.CieloSerie.cs): la serie de 15 en 15 y lo observado; se ponen antes de publicar el clima y ya no cambian
+        internal RocolaOsCieloSerie Serie;
+        internal RocolaOsCieloObs Obs;
+        internal RocolaOsCieloMuestra Muestra;   // solo «Ver como se veria»: unos numeros fijos
         internal const double ValeHoras = 3;
         internal static readonly RocolaOsClima Despejado0 = new RocolaOsClima(RocolaOsClimaTipo.Despejado, -1, 0f, 0f, 0f, 0f, float.NaN, float.NaN, true, DateTime.MinValue, false);
         internal RocolaOsClima(RocolaOsClimaTipo tipo, int codigo, float nubes, float lluvia, float viento, float direccion, float temperatura, float visibilidad,
@@ -64,7 +68,12 @@ namespace Rocola
             double mins = (utcAhora - Medida).TotalMinutes;
             return mins >= -10 && mins <= ValeHoras * 60;
         }
-        internal RocolaOsClima AClimaConMedida(DateTime medida) { return new RocolaOsClima(Tipo, Codigo, Nubes, Lluvia, Viento, Direccion, Temperatura, Visibilidad, DeDia, medida, Forzado, Fuente, Estacion, Km); }   // (las pruebas)
+        // (la 59) lo que se ensena: el mismo dato con el nombre, las nubes y la lluvia de lo que pinta el cielo
+        internal RocolaOsClima Mostrado(RocolaOsClimaTipo tipo, RocolaOsCieloMuestra m)
+        {
+            return new RocolaOsClima(tipo, Codigo, m.Total, m.LluviaMm + m.NieveMm, Viento, Direccion, Temperatura, Visibilidad, DeDia, Medida, Forzado, Fuente, Estacion, Km) { Serie = Serie, Obs = Obs };
+        }
+        internal RocolaOsClima AClimaConMedida(DateTime medida) { return new RocolaOsClima(Tipo, Codigo, Nubes, Lluvia, Viento, Direccion, Temperatura, Visibilidad, DeDia, medida, Forzado, Fuente, Estacion, Km) { Serie = Serie, Obs = Obs, Muestra = Muestra }; }   // (las pruebas)
         internal string Nombre { get { return NombreDe(Tipo); } }
         internal static string NombreDe(RocolaOsClimaTipo t)
         {
@@ -113,15 +122,26 @@ namespace Rocola
             if (string.IsNullOrWhiteSpace(s)) return null;
             string[] p = s.Split(',');
             RocolaOsClimaTipo t = TipoDe(p[0]);
+            // (la 59) unas muestras que los nueve tipos no dicen: cuantas nubes y de cuales
+            string numeros = null; float suyas = 0f;
+            switch (p[0].Trim().ToLowerInvariant())
+            {
+                case "pocas": t = RocolaOsClimaTipo.PocoNublado; suyas = 0.2f; numeros = "bajas=0.18;medias=0;altas=0.15;espesor=0;total=0.22"; break;
+                case "medio": t = RocolaOsClimaTipo.PocoNublado; suyas = 0.55f; numeros = "bajas=0.5;medias=0.1;altas=0.2;espesor=0.12;total=0.55"; break;
+                case "claro": t = RocolaOsClimaTipo.Nublado; suyas = 0.9f; numeros = "bajas=0.05;medias=0.35;altas=0.95;espesor=0.1;total=0.9"; break;
+                case "oscuro": t = RocolaOsClimaTipo.Nublado; suyas = 1f; numeros = "bajas=0.95;medias=0.75;altas=0.3;espesor=0.75;desarrollo=0.2;total=1"; break;
+            }
             if (t == RocolaOsClimaTipo.SinSaber) return null;
-            float nubes = NubesDe(t), lluvia = LluviaDe(t), viento = 12f, dir = 270f, temp = 18f;
+            float nubes = numeros != null ? suyas : NubesDe(t), lluvia = LluviaDe(t), viento = 12f, dir = 270f, temp = 18f;
             float v;
             if (p.Length > 1 && Num(p[1], out v)) nubes = v / 100f;
             if (p.Length > 2 && Num(p[2], out v)) lluvia = v;
             if (p.Length > 3 && Num(p[3], out v)) viento = v;
             if (p.Length > 4 && Num(p[4], out v)) dir = v;
             if (p.Length > 5 && Num(p[5], out v)) temp = v;
-            return new RocolaOsClima(t, -1, nubes, lluvia, viento, dir, temp, t == RocolaOsClimaTipo.Neblina ? 800f : float.NaN, true, DateTime.UtcNow, true);
+            RocolaOsClima c = new RocolaOsClima(t, -1, nubes, lluvia, viento, dir, temp, t == RocolaOsClimaTipo.Neblina ? 800f : float.NaN, true, DateTime.UtcNow, true);
+            if (numeros != null) c.Muestra = RocolaOsCieloMuestra.Encima(RocolaOsCieloMuestra.De(c), numeros);
+            return c;
         }
         private static bool Num(string s, out float v) { return float.TryParse(s.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !float.IsNaN(v) && !float.IsInfinity(v); }
         private static float NubesDe(RocolaOsClimaTipo t)
@@ -159,6 +179,8 @@ namespace Rocola
             if (Fuente.Length > 0) sb.Append("fuente=").Append(Fuente).Append("\nestacion=").Append(Estacion).Append("\nkm=").Append(F(Km)).Append('\n');
             sb.Append("lat=").Append(lat.ToString("0.00", CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("lon=").Append(lon.ToString("0.00", CultureInfo.InvariantCulture)).Append('\n');
+            if (Obs != null) sb.Append(Obs.Texto());
+            if (Serie != null) Serie.Escribe(sb, Medida);
             return sb.ToString();
         }
         private static string F(float v) { return float.IsNaN(v) ? "NaN" : v.ToString("0.##", CultureInfo.InvariantCulture); }
@@ -189,7 +211,8 @@ namespace Rocola
                 }
             }
             if (medida == DateTime.MinValue || codigo < 0 || float.IsNaN(nubes)) return null;
-            return new RocolaOsClima(DeCodigo(codigo, nubes), codigo, nubes, lluvia, viento, dir, temp, vis, dia, DateTime.SpecifyKind(medida, DateTimeKind.Utc), false, fuente, est, km);
+            return new RocolaOsClima(DeCodigo(codigo, nubes), codigo, nubes, lluvia, viento, dir, temp, vis, dia, DateTime.SpecifyKind(medida, DateTimeKind.Utc), false, fuente, est, km)
+                { Serie = RocolaOsCieloSerie.DeTexto(texto), Obs = RocolaOsCieloObs.DeTexto(texto) };
         }
         // LA RESPUESTA DE OPEN-METEO (/v1/forecast?...&current=...); null si no trae lo necesario
         internal static RocolaOsClima DeOpenMeteo(JsonElement raiz, DateTime utcAhora)
@@ -201,7 +224,8 @@ namespace Rocola
             float nubes = (float)(Leer(cur, "cloud_cover", 0) / 100.0);
             double lluvia = Math.Max(Leer(cur, "precipitation", 0), Leer(cur, "rain", 0) + Leer(cur, "showers", 0)) + Leer(cur, "snowfall", 0);
             return new RocolaOsClima(DeCodigo((int)codigo, nubes), (int)codigo, nubes, (float)lluvia, (float)Leer(cur, "wind_speed_10m", 0), (float)Leer(cur, "wind_direction_10m", 0),
-                (float)Leer(cur, "temperature_2m", double.NaN), (float)Leer(cur, "visibility", double.NaN), Leer(cur, "is_day", 1) != 0, utcAhora, false);
+                (float)Leer(cur, "temperature_2m", double.NaN), (float)Leer(cur, "visibility", double.NaN), Leer(cur, "is_day", 1) != 0, utcAhora, false)
+                { Serie = RocolaOsCieloSerie.DeJson(raiz, utcAhora) };
         }
         internal static double Leer(JsonElement e, string nombre, double siNo)
         {
@@ -269,6 +293,7 @@ namespace Rocola
         internal const int ClimaCadaMin = 15;
         private static RocolaOsClima climaGuardado;          // el ultimo de Open-Meteo (o el de rocola_clima.txt): lo lee el latido
         private static RocolaOsClima climaForzado;           // ROCOLA_CLIMA
+        private static RocolaOsCieloMuestra muestraApuntada;  // lo ultimo que dijo la bitacora (hilo del cielo)
         private static RocolaOsLugar lugar;                  // el lugar por internet
         private static RocolaOsFechasArchivo fechas = RocolaOsFechasArchivo.Vacio;
         private static volatile string climaFallo = "";      // lo ultimo que fallo al pedir el clima (sin secretos: no hay)
@@ -487,12 +512,18 @@ namespace Rocola
             if (c == null) return false;
             Interlocked.Increment(ref climaBien);
             RocolaOsClima antes = ClimaGuardado;
+            if (c.Obs != null) c.Obs.Enlaza(antes != null ? antes.Obs : null, RocolaOsCieloSerie.Unix(ahora));
             Volatile.Write(ref climaGuardado, c);
             try { Form1.RocolaOsEscribeSeguro(RocolaOs.Datos(ArchivoClima), c.Texto(la, lo)); } catch (Exception ex) { RocolaOs.Falla("cielo", "guardar " + ArchivoClima, ex); }
-            if (antes == null || antes.Tipo != c.Tipo || antes.Fuente != c.Fuente || antes.Estacion != c.Estacion)
+            // el renglon de la bitacora: cuando cambia de verdad (no cada 15 minutos), con las capas, el espesor, la bruma, las rafagas y de donde salio
+            RocolaOsCieloMuestra m = RocolaOsCieloMuestra.De(c, ahora);
+            if (antes == null || antes.Tipo != c.Tipo || antes.Fuente != c.Fuente || antes.Estacion != c.Estacion || RocolaOsCieloDatos.Cambio(muestraApuntada, m))
+            {
+                muestraApuntada = m;
                 RocolaOs.Apunta("cielo", "el clima de afuera: " + c.Nombre + " (codigo " + c.Codigo + ", nubes " + (int)Math.Round(c.Nubes * 100) + " %, "
                     + c.Temperatura.ToString("0", CultureInfo.InvariantCulture) + " C; " + (c.Fuente == "metar" ? "observado en " + c.Estacion + " a " + c.Km.ToString("0.#", CultureInfo.InvariantCulture) + " km"
-                    + (ob != null && ob.Tiempo.Length > 0 ? ", «" + ob.Tiempo + "»" : "") : "pronostico de Open-Meteo") + ")");
+                    + (ob != null && ob.Tiempo.Length > 0 ? ", «" + ob.Tiempo + "»" : "") + (c.Serie != null ? " y pronostico" : "") : "pronostico de Open-Meteo") + "); " + RocolaOsCieloDatos.Describe(m));
+            }
             OtraFoto();
             return true;
         }
@@ -503,7 +534,13 @@ namespace Rocola
             string baseUrl = string.IsNullOrEmpty(b) ? "https://api.open-meteo.com" : b.TrimEnd('/');
             // (las coordenadas con hasta 4 decimales, unos 11 m: la rejilla del modelo es de 9 a 25 km, pero Open-Meteo ajusta la temperatura a la altura del punto)
             string url = baseUrl + "/v1/forecast?latitude=" + Cuatro(la) + "&longitude=" + Cuatro(lo)
-                + "&current=weather_code,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,temperature_2m,visibility,is_day";
+                + "&current=weather_code,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,temperature_2m,visibility,is_day"
+;
+            // (la 59, clima_real) en la misma peticion: las capas, las rafagas..., y siete horas de 15 en 15 minutos (con la hora y media de atras, para comparar con lo observado)
+            if (RocolaOs.AjusteSiNo(RocolaOsCieloReal.Clave))
+                url += ",cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_gusts_10m,wind_speed_80m,wind_direction_80m,relative_humidity_2m,cape"
+                    + "&minutely_15=weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation,snowfall,visibility,wind_speed_80m,wind_direction_80m"
+                    + ",wind_gusts_10m,relative_humidity_2m,cape,wind_speed_10m&forecast_minutely_15=28&past_minutely_15=6&timeformat=unixtime";
             Interlocked.Increment(ref climaPedidos);
             string e;
             RocolaOsClima c;

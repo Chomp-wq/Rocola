@@ -330,6 +330,7 @@ namespace Rocola
 
         private static int version;
         // HACE UNA FOTO (en la pantalla: cuentas y lo que el hilo ya dejo en memoria)
+        private static RocolaOsClimaTipo nombreAntes;
         internal static RocolaOsCieloFoto HazFoto(bool salto)
         {
             RocolaOsCieloFoto f = new RocolaOsCieloFoto();
@@ -368,7 +369,13 @@ namespace Rocola
             // (sin saber el lugar no se ensena el clima de la Ciudad de Mexico; el de ROCOLA_CLIMA y el de «Ver como se veria» si)
             bool lugarOk = f.LugarSabido || climaForzado != null || (verHasta > 0 && verClima != null);
             if (c != null && lugarOk && c.Vigente(DateTime.UtcNow)) { f.Clima = c; f.ClimaSabido = true; }
-            if (f.ClimaSabido) f.Real = RocolaOsCieloMuestra.De(f.Clima);
+            if (f.ClimaSabido || RocolaOsCieloMuestra.Forzado.Length > 0) f.Real = RocolaOsCieloMuestra.De(f.Clima);
+            // (la 59) con capas u observado, el nombre y los numeros que se ensenan salen de la misma muestra que pinta el cielo
+            if (f.ClimaReal && f.ClimaSabido && !f.Clima.Forzado && (f.Clima.Serie != null || f.Clima.Obs != null))
+            {
+                nombreAntes = RocolaOsCieloNombre.De(f.Real, nombreAntes);
+                f.Clima = f.Clima.Mostrado(nombreAntes, f.Real);
+            }
             // el calendario (lo de hoy, con rocola_fechas.txt ya leido por el hilo)
             f.Hoy = RocolaOsCalendario.De(f.Local, Fechas);
             f.Esp = RocolaOsCieloLunaEsp.Calcula(f);
@@ -473,7 +480,7 @@ namespace Rocola
         {
             if (!Va) return "mal: el cielo vivo no va (ROCOLA_OS o las cuatro funciones apagadas)";
             RocolaOsClima c = string.IsNullOrWhiteSpace(clima) ? null : RocolaOsClima.Forzar(clima);
-            if (!string.IsNullOrWhiteSpace(clima) && c == null) return "mal: el clima «" + clima + "» no es ninguno (despejado, poco, nublado, neblina, llovizna, lluvia, aguacero, tormenta, nieve)";
+            if (!string.IsNullOrWhiteSpace(clima) && c == null) return "mal: el clima «" + clima + "» no es ninguno (despejado, poco, nublado, neblina, llovizna, lluvia, aguacero, tormenta, nieve, pocas, medio, claro, oscuro)";
             verLocal = local.HasValue ? DateTime.SpecifyKind(local.Value, DateTimeKind.Local) : (DateTime?)null;
             verDesde = DateTime.Now; verClima = c;
             Form1 r = RocolaOs.LaRocola;

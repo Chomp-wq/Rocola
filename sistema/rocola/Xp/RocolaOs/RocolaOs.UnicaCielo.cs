@@ -417,7 +417,8 @@ namespace Rocola
 
         // ================================================================== 5. PROBAR («Ver como se veria»: hora, fecha, clima; 30 s; no se guarda nada)
         // -1 = «el de ahora» (no se cambia); lo demas, lo que se elige
-        private static readonly string[] UnicaClimasCortos = { "despejado", "parcial", "nublado", "neblina", "llovizna", "lluvia", "aguacero", "tormenta", "nieve" };
+        private static readonly string[] UnicaClimasCortos = { "despejado", "parcial", "nublado", "neblina", "llovizna", "lluvia", "aguacero", "tormenta", "nieve", "pocas", "medio", "claro", "oscuro" };
+        private static readonly string[] UnicaClimasClave = { "despejado", "poco", "nublado", "neblina", "llovizna", "lluvia", "aguacero", "tormenta", "nieve", "pocas", "medio", "claro", "oscuro" };
         private static int unicaVerH = -1, unicaVerD = -1, unicaVerC = -1;
         private static string unicaVerNota = "";
         private static readonly string[] UnicaMesesCortos = { "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic" };
@@ -449,7 +450,7 @@ namespace Rocola
                 TimeSpan h = unicaVerH >= 0 ? new TimeSpan(unicaVerH / 2, unicaVerH % 2 * 30, 0) : ahora.TimeOfDay;
                 local = d + h;
             }
-            string clima = unicaVerC >= 0 ? ImagenClimasClave[unicaVerC] : null;
+            string clima = unicaVerC >= 0 ? UnicaClimasClave[unicaVerC] : null;
             string r = RocolaOsCielo.VerComo(local, clima);   // (no «desde la hoja»: un boton de la rocola lo quita)
             if (r.StartsWith("bien", StringComparison.Ordinal)) { unicaVerNota = ""; if (u.Dlg != null) u.Dlg.Close(); }
             else unicaVerNota = r;
@@ -469,7 +470,7 @@ namespace Rocola
                     UnicaFilas.Botones(
                         UnicaFilas.Boton("« Fiesta anterior", () => { unicaVerD = UnicaFiestaDesde(-1); }, () => !RocolaOsCielo.Va),
                         UnicaFilas.Boton("Fiesta siguiente »", () => { unicaVerD = UnicaFiestaDesde(1); }, () => !RocolaOsCielo.Va)),
-                    UnicaFilas.Deslizador("Clima", null, -1, ImagenClimas.Length - 1, () => unicaVerC, v => unicaVerC = v, v => v < 0 ? "Ahora" : UnicaClimasCortos[v],
+                    UnicaFilas.Deslizador("Clima", null, -1, UnicaClimasClave.Length - 1, () => unicaVerC, v => unicaVerC = v, v => v < 0 ? "Ahora" : UnicaClimasCortos[v],
                         noDeFabrica: true, motivo: sinCielo),
                     UnicaFilas.Botones(UnicaFilas.Boton(() => !RocolaOsCielo.Va ? "Necesita el cielo vivo andando" : UnicaVerAlgo ? "Verlo " + RocolaOsCielo.VerComoSegundos + " segundos" : "Elige algo que cambiar",
                         () => f.UnicaVerlo(u), () => !RocolaOsCielo.Va || !UnicaVerAlgo)),
