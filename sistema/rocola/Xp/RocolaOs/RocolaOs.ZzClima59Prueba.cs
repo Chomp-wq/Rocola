@@ -66,6 +66,18 @@ namespace Rocola
         }
         private static bool Cerca(float a, float b) { return Math.Abs(a - b) < 0.02f; }
 
+        private static double Area(bool nieve, float cuanta, double dt, float largo, float vel, float alfa, float soplo)
+        {
+            double suma = 0;
+            for (int q = 0; q < 200; q++)
+            {
+                int t = RocolaOsCieloLluvia.Arma(1280, 884f, 1024f, nieve ? 0f : cuanta, nieve ? cuanta : 0f, -1f, 12f, 1f, 0f, 0.137, largo, vel, alfa, soplo);
+                Tarjeta.Vtx[] v = RocolaOsCieloLluvia.Malla;
+                for (int i = 0; i < t * 3; i += 3) suma += Math.Abs((v[i + 1].X - v[i].X) * (v[i + 2].Y - v[i].Y) - (v[i + 2].X - v[i].X) * (v[i + 1].Y - v[i].Y)) * 0.5;
+            }
+            return suma / 200 / 1e6;
+        }
+
         internal static int Prueba(string[] a)
         {
             // ---- las respuestas ----
@@ -160,6 +172,17 @@ namespace Rocola
                 if (!va && ini >= 0) { if (s - ini < 1.8 || s - ini > 4.1) bien = false; ini = -1; }
             }
             Si("las rafagas: cada 10 a 25 s y de 2 a 4 s (" + veces + " en una hora)", bien && veces > 150);
+
+            // ---- lo que rellena la lluvia (Mpx por cuadro a 1280x1024, media de 200 cuadros): la de la 58 por su tipo frente a la continua con los mismos mm ----
+            RocolaOsClimaLuces.Limpia();
+            foreach (var (que, mm, deAntes, nieve) in new[] { ("llovizna", 0.3f, 0.30f, false), ("lluvia", 2f, 0.61f, false), ("aguacero", 8f, 1f, false), ("tormenta", 10f, 0.9f, false), ("nieve", 1f, 0.6f, true) })
+            {
+                float k = Math.Min(1f, mm / 6f), incl = Math.Abs(RocolaOsCieloLluvia.Inclina(-1f, 12f) - 0.35f);   // (con la rafaga mas fuerte)
+                double va = Area(nieve, deAntes, 0f, 1f, 1f, 1f, 0f);
+                double nu = Area(nieve, nieve ? RocolaOsCieloAgua.CuantaNieve(mm) : RocolaOsCieloAgua.CuantaLluvia(mm), 0f,
+                                 (0.55f + 0.45f * k) / (float)Math.Sqrt(1f + incl * incl), 0.7f + 0.3f * k, 1f, 0.35f);
+                Si(que + " de " + N(mm) + " mm/h: rellena " + N(va) + " Mpx la de la 58 y " + N(nu) + " la continua", nu <= va * 1.01 + 0.0005);
+            }
 
             Console.WriteLine(malas == 0 ? "TODO BIEN" : malas + " MAL");
             return malas == 0 ? 0 : 1;
