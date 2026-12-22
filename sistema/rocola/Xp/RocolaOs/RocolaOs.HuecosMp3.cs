@@ -511,7 +511,9 @@ namespace Rocola
         }
 
         // ---------- LA LECTURA RAPIDA (la 59): las mismas cuentas que LeeHuffman y Recuantiza, con lo de cada granulo en variables y la tabla de
-        // codigos de corrido. Los de antes se quedan para compararlos (`rocola-xp --prueba-huecos rapido`); ninguna instruccion especial.
+        // codigos de corrido. Los de antes se quedan para compararlos (`rocola-xp --prueba-vec59`); ninguna instruccion especial.
+        // DeAntes vuelve a la lectura, la recuantizacion y las sumas de antes, NO a la busqueda de tonos: esa es la nueva en los dos casos (se
+        // compara con el programa de antes).
         internal bool DeAntes;                               // (la prueba)
         private static readonly ushort[] RapidaPlana = ArmaPlana();   // Rapida, un arbol detras de otro
         private static ushort[] ArmaPlana()

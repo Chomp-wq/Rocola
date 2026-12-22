@@ -11,8 +11,8 @@
 // suma por su cuenta (solo con FusedMultiplyAdd, que aqui no se usa), y el A4 ni siquiera la tiene (el programa va con «x86-64-v2,avx»). Las
 // mariposas de un grupo no se tocan entre si (cada una lee y escribe sus dos puntos): hacerlas de cuatro en cuatro no cambia nada.
 // Avx.IsSupported y NO Vector256.IsHardwareAccelerated: esa pide AVX2, que no tienen ni el A4 ni el A10 (con ella el bar iria por la escalar;
-// como las sondas del medidor, RocolaOs.Medida.cs). Las cargas y los guardados son los de AVX y SSE2 (Avx.LoadVector256, Sse2.Store...): sin
-// AVX2 tambien van en los registros de 256 bits.
+// como las sondas del medidor, RocolaOs.Medida.cs). Las cargas y las cuentas van en registros de 256 bits (tambien sin AVX2); los GUARDADOS van
+// en dos mitades de 128 (Guarda, la 59): en el A4 (Piledriver) un guardado de 256 bits de golpe sale muy caro. No se ha medido en el A4.
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
@@ -45,8 +45,8 @@ namespace Rocola
                         Mariposa(ref r0, ref m0, ref r1, ref m1, w0r, w0i); Mariposa(ref r2, ref m2, ref r3, ref m3, w0r, w0i);
                         Mariposa(ref r0, ref m0, ref r2, ref m2, w1r, w1i); Mariposa(ref r1, ref m1, ref r3, ref m3, w2r, w2i);
                         Traspone(ref r0, ref r1, ref r2, ref r3); Traspone(ref m0, ref m1, ref m2, ref m3);
-                        Avx.Store(r, r0); Avx.Store(r + 4, r1); Avx.Store(r + 8, r2); Avx.Store(r + 12, r3);
-                        Avx.Store(m, m0); Avx.Store(m + 4, m1); Avx.Store(m + 8, m2); Avx.Store(m + 12, m3);
+                        Guarda(r, r0); Guarda(r + 4, r1); Guarda(r + 8, r2); Guarda(r + 12, r3);
+                        Guarda(m, m0); Guarda(m + 4, m1); Guarda(m + 8, m2); Guarda(m + 12, m3);
                     }
                     return true;
                 }
@@ -62,13 +62,16 @@ namespace Rocola
                         Mariposa(ref r0, ref m0, ref r1, ref m1, wr, wi); Mariposa(ref r2, ref m2, ref r3, ref m3, wr, wi);
                         Mariposa(ref r0, ref m0, ref r2, ref m2, Avx.LoadVector256(c2 + k), Avx.LoadVector256(s2 + k));
                         Mariposa(ref r1, ref m1, ref r3, ref m3, Avx.LoadVector256(c2 + half + k), Avx.LoadVector256(s2 + half + k));
-                        Avx.Store(r + k, r0); Avx.Store(r + half + k, r1); Avx.Store(r + 2 * half + k, r2); Avx.Store(r + 3 * half + k, r3);
-                        Avx.Store(m + k, m0); Avx.Store(m + half + k, m1); Avx.Store(m + 2 * half + k, m2); Avx.Store(m + 3 * half + k, m3);
+                        Guarda(r + k, r0); Guarda(r + half + k, r1); Guarda(r + 2 * half + k, r2); Guarda(r + 3 * half + k, r3);
+                        Guarda(m + k, m0); Guarda(m + half + k, m1); Guarda(m + 2 * half + k, m2); Guarda(m + 3 * half + k, m3);
                     }
                 }
             }
             return true;
         }
+        // cuatro dobles en dos guardados de 128 bits: los mismos bytes en el mismo sitio que Avx.Store
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private static unsafe void Guarda(double* p, Vector256<double> v) { Sse2.Store(p, v.GetLower()); Sse2.Store(p + 2, v.GetUpper()); }
         // una mariposa de 4 en 4: la misma cuenta y en el mismo orden que la de una etapa
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         private static void Mariposa(ref Vector256<double> ar, ref Vector256<double> ai, ref Vector256<double> br, ref Vector256<double> bi, Vector256<double> wr, Vector256<double> wi)
@@ -110,8 +113,8 @@ namespace Rocola
                             Vector256<double> tr = Avx.Subtract(Avx.Multiply(xr, wr), Avx.Multiply(xi, wi));
                             Vector256<double> ti = Avx.Add(Avx.Multiply(xr, wi), Avx.Multiply(xi, wr));
                             Vector256<double> yr = Avx.LoadVector256(ra + k), yi = Avx.LoadVector256(ia + k);
-                            Avx.Store(rb + k, Avx.Subtract(yr, tr)); Avx.Store(ib + k, Avx.Subtract(yi, ti));
-                            Avx.Store(ra + k, Avx.Add(yr, tr)); Avx.Store(ia + k, Avx.Add(yi, ti));
+                            Guarda(rb + k, Avx.Subtract(yr, tr)); Guarda(ib + k, Avx.Subtract(yi, ti));
+                            Guarda(ra + k, Avx.Add(yr, tr)); Guarda(ia + k, Avx.Add(yi, ti));
                         }
                     }
                 }
