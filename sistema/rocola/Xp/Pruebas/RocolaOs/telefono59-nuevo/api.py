@@ -147,6 +147,16 @@ def escena_fila():
     si('fila: 2 pagadas y 5 «celular», minutos en orden', [x['por'] for x in f] == ['moneda'] * 2 + ['celular'] * 5 and [x['min'] for x in f] == sorted(x['min'] for x in f), f)
     orden = [x['id'] for x in f]
 
+    # la misma orden repetida (mismo numero de toque): no se hace dos veces
+    n0 = len(fila()); ref = locales('Amanecer Contigo')
+    r1 = pide('POST', 'api/pedir/poner', id=ref[0]['ref'], tq='toque-1') if ref else (0, {})
+    r2 = pide('POST', 'api/pedir/poner', id=ref[0]['ref'], tq='toque-1') if ref else (0, {})
+    time.sleep(1.2)
+    si('poner repetido con el mismo numero: contesta lo mismo y entra UNA vez', r1[0] == r2[0] == 200 and r1[1].get('id') == r2[1].get('id') and len(fila()) == n0 + 1 and creditos() == cr0, (r1[0], r2[0], r1[1].get('error'), n0, len(fila())))
+    q1 = pide('POST', 'api/c59/quita-varias', ids=str(r1[1].get('id')), tq='toque-2'); q2 = pide('POST', 'api/c59/quita-varias', ids=str(r1[1].get('id')), tq='toque-2')
+    time.sleep(1.2)
+    si('quitar repetido: lo mismo las dos veces y se quita una sola', q1[0] == q2[0] == 200 and len(fila()) == n0, (q1[0], q2[0], len(fila()), n0))
+
     s, j = pide('POST', 'api/c59/aleatorio', on=1); f = fila()
     si('aleatorio: las pagadas en su lugar exacto, las 5 del telefono revueltas', s == 200 and [x['id'] for x in f[:2]] == orden[:2] and sorted(x['id'] for x in f[2:]) == sorted(orden[2:]) and [x['id'] for x in f[2:]] != orden[2:] and j.get('c59', {}).get('aleatorio') == 1, (orden, [x['id'] for x in f]))
     post('api/c59/quita-varias', ids=str(ids[1]))

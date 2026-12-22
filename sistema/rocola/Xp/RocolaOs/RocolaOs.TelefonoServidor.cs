@@ -474,7 +474,9 @@ namespace Rocola
             // la pagina toma la respuesta de una orden como el estado nuevo y, sin el, hasta la siguiente lectura (2,5 s) el encargado veia Ajustes,
             // «Y más» y el volumen (y al tocarlos, 403) y al dueno se le escondia la tarjeta del QR del encargado que acababa de pedir
             int codigo; string mal;
-            string c = RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out codigo, out mal, out despues);
+            string tq = null; if (RocolaOsC59.Activa) p.Q.TryGetValue("tq", out tq);   // (la 59) el numero del toque: la misma orden repetida no se hace dos veces
+            string c = RocolaOsC59Repetida.Una(tel.Hash, resto, tq, Environment.TickCount64,
+                (out int co, out string ma, out Action de) => RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out co, out ma, out de), out codigo, out mal, out despues);
             if (c == null) { Envia(ns, codigo, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(mal ?? "") + "}")); return; }
             Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, RocolaOsTelSeguro.DelTelefono(tel, porS) + c));
         }

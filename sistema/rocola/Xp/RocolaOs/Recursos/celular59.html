@@ -194,10 +194,14 @@ async function lee(){
   /* volvio la red: la vista abierta que se quedo sin leer se vuelve a pedir */
   if(r&&D.reintenta){D.reintenta=false;if(['disco','artista','diario','cambios','semana','papelera','escondidas','sec','ajustes'].includes(vista()))alEntrar()}}
 /* una orden: se pinta ya lo tocado y la rocola corrige */
+/* poner, saltar, mover, quitar y el disco llevan el numero del toque: si la respuesta se pierde se manda otra vez con el MISMO y la rocola no lo repite */
+let nTq=0;const conTq=/^api\/(pedir\/(poner|saltar|regresar|mover|quitar|deshacer)|c59\/(pon-disco|siguiente|quita-varias))$/;
 async function manda(ruta,q,ya){
   if(ya&&E){ya();pinta()}
   seq++;vuelo++;
-  const r=await pide(ruta,'POST',q);
+  const unaVez=conTq.test(ruta);if(unaVez)q=Object.assign({},q,{tq:Date.now().toString(36)+'-'+(++nTq)});
+  let r=await pide(ruta,'POST',q);
+  if(!r&&unaVez&&!fuera){await new Promise(f=>setTimeout(f,1500));r=await pide(ruta,'POST',q)}
   vuelo--;seq++;
   if(!r){if(!fuera)avisa(SINRESP);$('#tel').classList.add('sinred');lee();return null}
   if(r.st!=200||r.j.error){avisa(esc(r.j.error||'No se pudo.'));lee();return null}

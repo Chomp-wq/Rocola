@@ -39,6 +39,18 @@ namespace Rocola
             foreach (string r in de) { string[] p = r.Split(' '); si("encargado: " + r + " sí", RocolaOsTelSeguro.LeToca(p[0], "api/c59/" + p[1])); }
             foreach (string r in no) { string[] p = r.Split(' '); si("encargado: " + r + " no", !RocolaOsTelSeguro.LeToca(p[0], "api/c59/" + p[1])); }
 
+            // ------------------------------------------------------------ la misma orden no se hace dos veces
+            int hechas = 0, cod; string m9; Action d9;
+            RocolaOsC59Repetida.Hace pon = (out int co, out string ma, out Action de) => { hechas++; co = hechas == 1 ? 200 : 409; ma = null; de = () => { }; return "\"n\":" + hechas; };
+            string r1 = RocolaOsC59Repetida.Una("tel", "api/pedir/saltar", "t1", 1000, pon, out cod, out m9, out d9);
+            string r2 = RocolaOsC59Repetida.Una("tel", "api/pedir/saltar", "t1", 2000, pon, out cod, out m9, out d9);
+            si("la misma orden (mismo numero) a 1 s: se hace una vez, contesta lo mismo y sin lo de despues", hechas == 1 && r1 == r2 && cod == 200 && d9 == null);
+            RocolaOsC59Repetida.Una("otro", "api/pedir/saltar", "t1", 2100, pon, out cod, out m9, out d9);
+            RocolaOsC59Repetida.Una("tel", "api/pedir/regresar", "t1", 2200, pon, out cod, out m9, out d9);
+            RocolaOsC59Repetida.Una("tel", "api/pedir/saltar", null, 2300, pon, out cod, out m9, out d9);
+            RocolaOsC59Repetida.Una("tel", "api/pedir/saltar", "t1", 1000 + RocolaOsC59Repetida.Dura, pon, out cod, out m9, out d9);
+            si("otro telefono, otra ruta, sin numero o pasados 60 s: se hace", hechas == 5);
+
             // ------------------------------------------------------------ las fechas y las parejas
             DateTime hoy = new DateTime(2026, 12, 21, 21, 14, 0);
             si("«Hoy 9:14 PM», «Ayer 12:05 AM», «15 dic 1:00 PM»", C59Cuando(hoy, hoy) == "Hoy 9:14 PM" && C59Cuando(new DateTime(2026, 12, 20, 0, 5, 0), hoy) == "Ayer 12:05 AM" && C59Cuando(new DateTime(2026, 12, 15, 13, 0, 0), hoy) == "15 dic 1:00 PM");
