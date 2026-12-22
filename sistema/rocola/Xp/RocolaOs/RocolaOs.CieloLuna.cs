@@ -68,8 +68,8 @@ namespace Rocola
             else
             {
                 RocolaOsCieloAstros.Proyecta(sEste, sAlt, e.Ancho, hz, out x, out y);
-                // (la 59) al crecer no se sube mas sobre la guirnalda de arriba
-                if (grande > rr) { y = Math.Max(y, Math.Min(y - rr, e.Alto * (140f / 1024f)) + grande); rr = grande; }
+                // (la 59) al crecer no se sube mas sobre la guirnalda de arriba (borde de arriba a 118 px de 1024: tapa de ella menos que la luna chica)
+                if (grande > rr) { y = Math.Max(y - rr, e.Alto * (118f / 1024f)) + grande; rr = grande; }
             }
             return true;
         }
