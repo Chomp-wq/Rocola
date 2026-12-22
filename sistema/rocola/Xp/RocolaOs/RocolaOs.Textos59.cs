@@ -83,6 +83,15 @@ namespace Rocola
         private string RocolaOsT59Nada() { return RocolaOsT59.Titulo("Nada reproduciendose", RocolaOsCredVe > 0); }
         private string RocolaOsT59NadaSub() { return !RocolaOsT59.SpCaido && RocolaOsFiestaLibreVa && RocolaOsVista59.Textos ? "Hoy todas son libres, sin moneda" : RocolaOsT59.Sub("", RocolaOsCredVe > 0); }
 
+        // g2210 (AcabadoGpu.cs, TituloSinPista): «04 Cancion» (dos cifras, la primera cero) es la pista, igual que en el reposo y en el disco
+        internal static bool RocolaOsT59SinCero(ref string titulo)
+        {
+            if (!RocolaOsVista59.Textos) return false;
+            string sin = RocolaOsRep59SinCero(titulo);
+            if (sin.Length == titulo.Length) return false;
+            titulo = sin; return true;
+        }
+
         // g1904 (Form1.Datos.cs, UpdateCredits): la pastilla y, si no suena nada, lo que dice la franja
         private void RocolaOsT59Pastilla()
         {

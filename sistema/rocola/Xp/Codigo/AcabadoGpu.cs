@@ -8,7 +8,7 @@ namespace Rocola
         // Solo presentacion: nunca cambia rutas, etiquetas, orden ni claves de busqueda.
         internal static string TituloSinPista(string title)
         {
-            if (string.IsNullOrEmpty(title)) return title;
+            if (string.IsNullOrEmpty(title) || RocolaOsT59SinCero(ref title)) return title;   // ROCOLA OS g2210: (XP) if (string.IsNullOrEmpty(title)) return title; — (la 59, textos_59) «04 Cancion» tambien pierde su numero en el aviso, en lo que suena y en lo que sigue (RocolaOs/RocolaOs.Textos59.cs)
             int i = 0;
             while (i < title.Length && char.IsWhiteSpace(title[i])) i++;
             if (i < title.Length && title[i] == '-') i++;

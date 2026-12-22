@@ -1175,7 +1175,7 @@ PY
     np=$(pedidos $o); p1=$(pedido $o 1)
     si "dorado: la de Spotify se pidio (1 sola pedida: $np) y la tuya sono de su MP3 (no es una pedida de Spotify)" test "$np" = 1 -a "$p1" = "$(printf 'pedida\tspotify:track:can6491')"
     si "dorado: las dos cobraron 1 credito cada una (la de Spotify: quedan 3 de 4)" bash -c "cobradas $o | sed -n 1p | grep -qF 'quedan 3 creditos'"
-    pun=$(colores "$ca/dorado-pedida-tuya.png" 118 200 50 446 245 548 44)
+    pun=$(colores "$ca/dorado-pedida-tuya.png" 85 156 52 446 245 548 44)   # (la 59: el verde de la fila elegida con el disco nuevo)
     si "dorado: la tuya quedo EN COLA en su sitio de la lista (la fila verde de la lista: $pun puntos) y suena ya la de Spotify (cobro 2: quedan 2)" test "$pun" -gt 600
     si "dorado: ni el secreto ni las llaves en los datos ni en /run" sinsecretos "$d" "$o/run" ;;
   aura)

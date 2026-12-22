@@ -274,10 +274,10 @@ def escena_amanece():
     A.si('una fiesta apagada con el boton y otro dia: se acaba', A.espera(lambda: fiesta().get('on') == 0, 20), (hasta, fiesta()))
     r.cierra()
     # la hora de fin llega con la rocola prendida
-    r = A.Rocola('ocho', ajustes='telefono_pedir=1\r\nfiesta_hasta=%s\r\n' % cuando(minutes=2))
+    r = A.Rocola('ocho', ajustes='telefono_pedir=1\r\nfiesta_hasta=%s\r\n' % cuando(minutes=3))   # (con la maquina cargada arrancar tarda mas de un minuto)
     if not r.arranca(): return
-    A.si('con 2 minutos por delante: hay fiesta', A.espera(lambda: fiesta().get('on') == 1, 20), fiesta())
-    A.si('al llegar la hora se acaba sola', A.espera(lambda: fiesta().get('on') == 0 and (aj(r, 'fiesta_hasta') or '') == '', 140), (fiesta(), aj(r, 'fiesta_hasta')))
+    A.si('con 3 minutos por delante: hay fiesta', A.espera(lambda: fiesta().get('on') == 1, 20), fiesta())
+    A.si('al llegar la hora se acaba sola', A.espera(lambda: fiesta().get('on') == 0 and (aj(r, 'fiesta_hasta') or '') == '', 200), (fiesta(), aj(r, 'fiesta_hasta')))
     r.cierra()
 
 if __name__ == '__main__':

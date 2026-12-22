@@ -88,10 +88,12 @@ namespace Rocola
             string n = RocolaOsDoradoNombre(a);
             RocolaOsDoradoAbierto = n != null;
             if (lblAlbum != null) lblAlbum.ForeColor = n != null ? RocolaOsDoradoClaro : RocolaOsD59Va(a) ? Color.Transparent : Color.White;   // (la 59, disco_59: su titulo lo pinta RocolaOs.Disco59.cs)
-            return n == null ? deXp : "★ Lo mejor de " + n;
+            // (la 59) la letra nueva no trae la ★ y el titulo entero salia con la de antes: con ella la estrella se dibuja (abajo) y aqui se le deja su sitio
+            return n == null ? deXp : (Rocola.Nativo.LetraNueva.Va ? RocolaOsDoradoSitio : "★ ") + "Lo mejor de " + n;
         }
         // g678 (Form1.Video.cs, al lado de la etiqueta del disco): el renglon de debajo del titulo del disco dorado
         private RotuloVista rocolaOsDoradoSub;
+        private const string RocolaOsDoradoSitio = "      ";   // el hueco de la estrella dibujada
         private void RocolaOsDoradoSubtitulo(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio)
         {
             RocolaOsD59PintaTitulo(g);   // (la 59, disco_59: el titulo con sus datos)
@@ -102,6 +104,21 @@ namespace Rocola
                 rocolaOsDoradoSub.Font = Bold(12f); rocolaOsDoradoSub.TextAlign = lblAlbum.TextAlign;
             }
             Rectangle b = lblAlbum.Bounds;
+            if (Rocola.Nativo.LetraNueva.Va && lblAlbum.Text.StartsWith(RocolaOsDoradoSitio, StringComparison.Ordinal))
+            {
+                float r = lblAlbum.Font.AltoEntero * .34f, cx = b.X + r + 3, cy = b.Y + lblAlbum.Font.AltoEntero * .5f + 1;
+                using (SKPath e = new SKPath())
+                using (SKPaint oro = new SKPaint { Color = RocolaOsDoradoClaro.Sk(), IsAntialias = true })
+                {
+                    for (int i = 0; i < 10; i++)
+                    {
+                        double ang = -Math.PI / 2 + i * Math.PI / 5; float q = (i & 1) == 0 ? r : r * .42f;
+                        SKPoint pt = new SKPoint(cx + q * (float)Math.Cos(ang), cy + q * (float)Math.Sin(ang));
+                        if (i == 0) e.MoveTo(pt); else e.LineTo(pt);
+                    }
+                    e.Close(); g.DrawPath(e, oro);
+                }
+            }
             DrawLabelOverlay(g, ajuste, copia, medio, rocolaOsDoradoSub, Color.FromArgb(0xa6, 0xb4, 0xdc), new RectangleF(b.X + 2, b.Y + 30, b.Width, 20));
         }
         // g676 (CaratulasSeparadasGpu.cs, el rotulo de la casilla): el pincel del rotulo; el del disco dorado, en dorado
