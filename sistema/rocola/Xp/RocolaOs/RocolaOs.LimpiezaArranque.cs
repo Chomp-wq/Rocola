@@ -68,7 +68,7 @@ namespace Rocola
             if (RocolaOsCadenasNuevas.Suena && !RocolaOsMedidaTabla.Cargada) return "la medida";
             if (RocolaOsCadenasNuevas.Suena && !RocolaOsFichas.Cargada) return "las fichas";
             if (RocolaOsCopias.Va && !RocolaOsCopias.Leida) return "las copias";
-            if (RocolaOs.Encendida(RocolaOsHuecos.Mide) && RocolaOsHuecos.Sirve && !RocolaOsHuecos.Leida) return "los huecos";   // (como su latido: sin agudos ni relleno no se lee)
+            if (RocolaOs.Encendida(RocolaOsHuecos.Mide) && RocolaOsHuecos.Sirve && !RocolaOsHuecos.Leida) return "los huecos";   // (como su latido: sin agudos_mp3 no se lee)
             if (RocolaOs.Encendida("letras_mp3") && !RocolaOsLetrasMp3.Leida) return "las letras";
             return null;
         }

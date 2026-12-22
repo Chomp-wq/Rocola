@@ -16,6 +16,11 @@ namespace Rocola
 {
     public partial class Form1
     {
+        // el procesador que lleva ESTE hilo, en ns (CLOCK_THREAD_CPUTIME_ID)
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private struct ClTiempo { public long Segundos, Nanos; }
+        [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "clock_gettime")] private static extern int ClReloj(int reloj, out ClTiempo t);
+        private static long ClCpuHilo() { ClTiempo t; return ClReloj(3, out t) == 0 ? t.Segundos * 1000000000L + t.Nanos : 0; }
+
         internal static unsafe int PruebaCasillas(string[] a)
         {
             if (a.Length < 1) { Console.Error.WriteLine("uso: rocola-xp --prueba-casillas-listas CARPETA_DE_MINIATURAS [N] [CARPETA_DE_TRABAJO]"); return 2; }
@@ -35,15 +40,15 @@ namespace Rocola
             {
                 long largo, fecha;
                 if (!RocolaOsPortadasListas.EstadoPng(png, out largo, out fecha)) { sinMini++; continue; }
-                long c0 = RocolaOsClMide.CpuHilo();
+                long c0 = ClCpuHilo();
                 SKBitmap pend; SKBitmap xp = DecodeCoverCore(png, png, true, false, out pend);   // lo de XP: el lector de portadas con su miniatura (DecodeCoverForPublication)
-                long c1 = RocolaOsClMide.CpuHilo();
+                long c1 = ClCpuHilo();
                 if (xp == null || pend != null) { sinMini++; if (xp != null) xp.Dispose(); if (pend != null) pend.Dispose(); continue; }
                 string ruta = Path.Combine(w, Path.GetFileNameWithoutExtension(png) + ".rc1");
                 bool escrito = RocolaOsPortadasListas.EscribeArchivo(ruta, largo, fecha, false, (byte*)xp.GetPixels());
-                long c2 = RocolaOsClMide.CpuHilo();
+                long c2 = ClCpuHilo();
                 SKBitmap leido = escrito ? RocolaOsPortadasListas.LeeArchivo(ruta, largo, fecha, false) : null;
-                long c3 = RocolaOsClMide.CpuHilo();
+                long c3 = ClCpuHilo();
                 tDeco.Add((c1 - c0) / 1e6); tEsc.Add((c2 - c1) / 1e6); tLee.Add((c3 - c2) / 1e6);
                 bool igual = leido != null && leido.Width == xp.Width && leido.Height == xp.Height && leido.RowBytes == xp.RowBytes && leido.ColorType == xp.ColorType
                     && leido.AlphaType == xp.AlphaType && leido.Info.ColorSpace == xp.Info.ColorSpace
@@ -97,16 +102,16 @@ namespace Rocola
                     long largo, fecha;
                     if (!RocolaOsPortadasListas.EstadoPng(jpg, out largo, out fecha)) continue;
                     string ident = Path.Combine(w, "no-hay-miniatura", Path.GetFileNameWithoutExtension(jpg) + "_256_v2.png");
-                    long c0 = RocolaOsClMide.CpuHilo();
+                    long c0 = ClCpuHilo();
                     SKBitmap pend; SKBitmap xp = DecodeCoverCore(jpg, ident, true, false, out pend);
-                    long c1 = RocolaOsClMide.CpuHilo();
+                    long c1 = ClCpuHilo();
                     if (pend != null) pend.Dispose();
                     if (xp == null) continue;
                     string ruta = Path.Combine(w, Path.GetFileNameWithoutExtension(jpg) + ".rc1");
                     RocolaOsPortadasListas.EscribeArchivo(ruta, largo, fecha, true, (byte*)xp.GetPixels());
-                    long c2 = RocolaOsClMide.CpuHilo();
+                    long c2 = ClCpuHilo();
                     SKBitmap leido = RocolaOsPortadasListas.LeeArchivo(ruta, largo, fecha, true);
-                    long c3 = RocolaOsClMide.CpuHilo();
+                    long c3 = ClCpuHilo();
                     d2.Add((c1 - c0) / 1e6); l2.Add((c3 - c2) / 1e6);
                     bool igual = leido != null && leido.RowBytes == xp.RowBytes && leido.Height == xp.Height && leido.ColorType == xp.ColorType && leido.AlphaType == xp.AlphaType
                         && new ReadOnlySpan<byte>((void*)leido.GetPixels(), xp.RowBytes * xp.Height).SequenceEqual(new ReadOnlySpan<byte>((void*)xp.GetPixels(), xp.RowBytes * xp.Height));

@@ -82,7 +82,6 @@ namespace Rocola
             RocolaOsC59.Orden("inf/mas-asi", false, (f, p) => f.C59InfMasAsi(p));
             RocolaOsC59.Orden("inf/esta-no", false, (f, p) => f.C59InfEstaNo(p));
             RocolaOsC59.Orden("inf/otras", false, (f, p) => f.C59InfOtras(p));
-            RocolaOsC59.Orden("inf/rumbo", false, (f, p) => f.C59InfOtras(p));
             RocolaOsC59.Orden("inf/sube", false, (f, p) => f.C59InfSube(p));
             RocolaOsC59.Orden("inf/quita", false, (f, p) => f.C59InfQuita(p));
             RocolaOsC59.Orden("inf/empieza", false, (f, p) => f.C59InfEmpieza(p));

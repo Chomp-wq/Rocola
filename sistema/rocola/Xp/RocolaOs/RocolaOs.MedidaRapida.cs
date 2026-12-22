@@ -133,7 +133,6 @@ namespace Rocola
             if (!RocolaOsMedidaTabla.Sello(ruta, out l, out c, out e) || l != m.Largo || c != m.Creada || e != m.Escrita) return null;
             return m;
         }
-        internal static void Olvida() { lock (cerrojo) hechas.Clear(); }
 
         // ---------- LA QUE SE PREPARA (para «Preparando canción…»; la pantalla lo lee en su reloj de 125 ms) ----------
         internal static volatile object Item;       // la que suena (PlayItem) que se esta preparando o se preparo
@@ -141,7 +140,7 @@ namespace Rocola
         internal static volatile object Armada;     // la ultima que se armo para sonar (con esto «Preparando» se va)
 
         // ---------- lo que paso (el vivo, la bitacora, las pruebas) ----------
-        internal static long Esperas, Hechas, ATiempo, NoCupo, Tarde, Canceladas, Fallidas, Usadas, YaMedida;
+        internal static long Esperas, Hechas, ATiempo, NoCupo, Tarde, Canceladas, Fallidas, Usadas;
         internal static double UltimaMs, UltimaSeg, UltimaCpuMs;
         internal static string UltimaLinea = "";
     }

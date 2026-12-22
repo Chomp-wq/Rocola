@@ -58,7 +58,6 @@ namespace Rocola
                 return a;
             }
         }
-        internal static void Olvida() { lock (cerrojo) { a = null; b = null; aMs = long.MinValue; bMs = long.MinValue; na = null; nb = null; naMs = long.MinValue; nbMs = long.MinValue; } }
 
         // ---------- (la 58) lo de Spotify llega a una sonoridad casi fija ----------
         internal const string ClaveFija = "sustituida_nivel_fija";

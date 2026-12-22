@@ -33,12 +33,6 @@ namespace Rocola
             if (it.AlbumRef != null && RocolaOsEsSpotify(it.AlbumRef)) return true;
             return it.Kind == 2 && it.TrackRef != null && RocolaOsEsSpotify(it.TrackRef);
         }
-        // lo que se ve de una tarjeta o casilla de Spotify (1 = entera). Sin Rocola OS o con Spotify bien, 1
-        private static float RocolaOsAlfaSpotify(bool esSpotify)
-        {
-            if (!esSpotify || !RocolaOs.Activo) return 1f;
-            return RocolaOsSpDisp.Alfa;
-        }
 
         // g850 (BuscadorPortadasGpu.cs, TextoCuenta): arriba, donde iba «N resultados», el aviso de que Spotify no esta disponible
         private static string RocolaOsAvisoCuenta(string deXp)
@@ -269,8 +263,6 @@ namespace Rocola
         }
         // el anillo (como el de la tarjeta de carga del buscador: una pista tenue y un arco que gira) y «Cargando de Spotify…», con la letra en x y el centro en cy;
         // devuelve donde acaba (para saber si cabe, se mide antes con limite)
-        private static void RocolaOsCargandoDibuja(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, float x, float cy, int px, float limite, Color tinta)
-        { RocolaOsCargandoDibuja(g, ajuste, copia, medio, x, cy, px, limite, tinta, RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora())); }
         // (con el cuadro del giro dado: la prueba de la 53 gira el anillo a mano)
         internal static void RocolaOsCargandoDibuja(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, float x, float cy, int px, float limite, Color tinta, int cuadro)
         { RocolaOsCargandoDibuja(g, ajuste, copia, medio, x, cy, px, limite, tinta, cuadro, RocolaOsTextoCargando); }

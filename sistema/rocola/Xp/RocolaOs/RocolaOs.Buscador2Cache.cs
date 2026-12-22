@@ -19,7 +19,7 @@ namespace Rocola
         private const int Formato = 1;
         private const uint Marca = 0x31434452u;   // «RDC1»
         private const uint Fin = 0xB2CAFE01u;
-        internal static long UltimoLeerMs, UltimoGuardarMs, UltimoBytes;   // (pruebas y bitacora)
+        internal static long UltimoGuardarMs, UltimoBytes;   // (pruebas y bitacora)
 
         // la firma de las reglas de texto: lo que dan Normaliza, Suena, Ingles y Mascara con unas frases fijas
         internal static ulong Firma()
@@ -86,7 +86,6 @@ namespace Rocola
                     if (r.ReadString() != sha || r.ReadInt32() != bytesCatalogo) return null;
                     B2Indice ix = B2Indice.Lee(r, fs);
                     if (ix == null || r.ReadUInt32() != Fin || fs.Position != fs.Length) return null;
-                    UltimoLeerMs = (long)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
                     return ix;
                 }
             }

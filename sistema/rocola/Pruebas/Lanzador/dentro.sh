@@ -198,10 +198,10 @@ apaga)   # (la 59, sistema-2) apagar y reiniciar SIEMPRE terminan: un sync que n
 	ROCOLA_APAGA_FUERZA=1 rocola-apaga apagar; ok "$(n 'poweroff: -n$')/$(n 'poweroff: -f -n$')/$(n 'reboot:')" "1/1/0" "apagar: poweroff, y forzado"
 	limpia; mkdir /run/rocola-boton; ROCOLA_APAGA_FUERZA=1 rocola-apaga reiniciar; ok "$(n 'reboot: -n$')/$(n 'reboot: -f -n$')" "1/0" "si tocan el boton mientras tanto, no se fuerza el reinicio (manda el boton)"
 	rocola-apaga basura 2>/dev/null; ok "$?" 2 "otra palabra: uso y nada"
-	echo "  -- el lanzador, con el codigo 43 (sistema nuevo) y un sync que no acaba: llega al forzado"
-	limpia; printf '#!/bin/sh\nexec sleep 60\n' > /usr/bin/sync; chmod 755 /usr/bin/sync; echo "43 2" > /tmp/falso.sale
+	echo "  -- el lanzador, con el reinicio que pide la rocola (sistema nuevo) y un sync que no acaba: llega al forzado"
+	limpia; printf '#!/bin/sh\nexec sleep 60\n' > /usr/bin/sync; chmod 755 /usr/bin/sync; echo "0 2" > /tmp/falso.sale; echo "sistema nuevo" > /run/rocola-reinicia-equipo-ya
 	lanza ROCOLA_APAGA_SYNC=1 ROCOLA_APAGA_FUERZA=1; hasta '[ "$(n "reboot: -f -n\$")" = 1 ]' 100; log
-	ok "$(n 'reboot: -n$')/$(n 'reboot: -f -n$')/$(n 'Reinicio para el sistema nuevo' /rocola/datos/rocola_actualizaciones.txt)" "1/1/1" "pide el reinicio, lo fuerza y queda apuntado"
+	ok "$(n 'reboot: -n$')/$(n 'reboot: -f -n$')/$(n 'Reinicio del equipo pedido por la rocola (sistema nuevo)' /rocola/datos/rocola_actualizaciones.txt)" "1/1/1" "pide el reinicio, lo fuerza y queda apuntado"
 	killall -KILL sleep 2>/dev/null; rm -f /usr/bin/sync ;;
 pegada)   # (la 59, sistema-3) cortada y SIGUE VIVA (un «kill» de mentira que no mata, como un proceso en estado D): a los 60 s (aqui 3) se reinicia el equipo, con tope de 2 por hora
 	R=/rocola/datos/rocola_reinicios_cuelgue

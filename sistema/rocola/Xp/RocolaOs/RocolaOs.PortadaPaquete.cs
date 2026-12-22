@@ -166,7 +166,7 @@ namespace Rocola
         private static object ppCatHecho; private static int ppPaqHecho = -1;
         private static volatile bool ppTrabajando;
         private static readonly HashSet<Album> ppPuestas = new HashSet<Album>();   // los discos a los que se les puso una (hilo de la pantalla)
-        internal static long PpMs, PpMemoria, PpSacadas; internal static RocolaOsPortadaPaquete.Cuenta PpCuenta;   // lo medido en la ultima vuelta
+        internal static long PpMs, PpMemoria; internal static RocolaOsPortadaPaquete.Cuenta PpCuenta;   // lo medido en la ultima vuelta
         // el hilo lee y escribe con la prioridad de disco mas baja (IOPRIO_CLASS_IDLE: con el planificador bfq, solo cuando nadie mas usa el disco;
         // mq-deadline no la mira y no estorba). Medido con 2 nucleos (INFORME.md de pantalla55): sacar las 5 125 portadas de una vez no traba la pantalla.
         [DllImport("libc", EntryPoint = "syscall")] private static extern long PpLlamada(long numero, long a, long b, long c);
@@ -305,7 +305,7 @@ namespace Rocola
                 RocolaOsPgDescarga.EscribeAtomico(Path.Combine(carpeta, RocolaOsPortadaPaquete.Indice), Encoding.UTF8.GetBytes(RocolaOsPortadaPaquete.TextoIndice(nuevo, firma)));
                 lock (ppCerrojo) { ppIndice = nuevo; ppFirma = firma; }
                 sw.Stop();
-                PpMs = sw.ElapsedMilliseconds; PpMemoria = GC.GetAllocatedBytesForCurrentThread() - mem0; PpSacadas = sacadas; PpCuenta = c;
+                PpMs = sw.ElapsedMilliseconds; PpMemoria = GC.GetAllocatedBytesForCurrentThread() - mem0; PpCuenta = c;
                 RocolaOs.Apunta(RocolaOsPantalla55.F, "portadas del paquete: " + c.Tuyos + " discos tuyos sin portada mirados en " + PpMs + " ms (" + msBusca + " ms en el catalogo, lo demas sacando y comparando portadas; " + (PpMemoria / 1024) + " KB pedidos); "
                     + c.Hallados + " con portada (" + sacadas + " sacadas ahora), " + c.Dudosos + " con duda, " + c.SinPortada + " sin portada en el paquete, "
                     + c.SinDisco + " sin ese disco, " + c.SinArtista + " sin el artista, " + c.SinClave + " sin artista o disco en el nombre; catalogo: "

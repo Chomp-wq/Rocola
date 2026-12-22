@@ -103,7 +103,6 @@ namespace Rocola
         private const int RocolaOsInfSaltoSeg = 45, RocolaOsInfRechazoMs = 2 * 3600 * 1000;
         private int rocolaOsInfDesdeNavidena = -1;
         private int rocolaOsInfPuestas, rocolaOsInfQuitadas;
-        private long rocolaOsInfUltimoAvisoMs;
 
         // ================================================================== lo compartido con el hilo del cerebro
         private readonly object rocolaOsInfCerrojo = new object();
@@ -207,16 +206,7 @@ namespace Rocola
             lock (rocolaOsInfCerrojo) { rocolaOsInfPensadas.Clear(); rocolaOsInfPensadasVez++; if (tambienElPedido) rocolaOsInfPedido = null; }
         }
 
-        // (infinito-3) para el celular (la pagina va despues): leer las pensadas, quitar una y tomar una (subirla a la fila)
-        internal sealed class InfSiguiente { internal string Clave = "", Titulo = "", Artista = "", Llave = "", Motivo = ""; }
-        internal List<InfSiguiente> RocolaOsInfSiguientes()
-        {
-            List<InfSiguiente> l = new List<InfSiguiente>(RocolaOsInfPensadasMax);
-            lock (rocolaOsInfCerrojo)
-                foreach (InfEleccion e in rocolaOsInfPensadas)
-                    l.Add(new InfSiguiente { Clave = e.Pieza.Clave, Titulo = e.Pieza.Titulo, Artista = e.Pieza.Artista, Llave = e.Pieza.Ruta ?? e.Pieza.Uri ?? "", Motivo = e.Por });
-            return l;
-        }
+        // (infinito-3) para el celular: quitar una de las pensadas y tomar una (subirla a la fila)
         internal bool RocolaOsInfSiguienteQuita(string clave)
         {
             lock (rocolaOsInfCerrojo)

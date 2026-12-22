@@ -133,8 +133,7 @@ namespace Rocola
         }
 
         // ---------- lo que se ve en /run/rocola-vivo.txt ----------
-        internal static long Busquedas, BusquedasTicks, BusquedasMax; internal static double UltimaMs;
-        internal static long ArmadoMs; internal static int LocalCosas, LocalPalabras;
+        internal static long Busquedas, BusquedasMax; internal static double UltimaMs;
         private static void Vivo(StringBuilder sb)
         {
             B2Indice l = Local, c = Catalogo;
@@ -380,7 +379,6 @@ namespace Rocola
         }
 
         // =========================================================== Aprende ===========================================================
-        internal static void Aprende(params B2Aprendido[] nombres) { RocolaOsBuscador2Dic.Aprende(nombres); }
         internal static void Aprende(IList<B2Aprendido> nombres)
         {
             if (nombres == null) return;

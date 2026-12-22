@@ -146,9 +146,6 @@ namespace Rocola
                 }
             }
         }
-
-        // (solo la prueba) vacia todo lo de la memoria
-        internal static void Olvida() { lock (cj) { ids.Clear(); hechas.Clear(); ordenChicas.Clear(); ordenGrandes.Clear(); fallos.Clear(); esperan.Clear(); } }
     }
 
     public partial class Form1

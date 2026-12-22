@@ -19,7 +19,8 @@ namespace Rocola
             public bool Nuevo, NoDeFabrica;
             public int Separacion = 11;
             // (1-12-2026) una fila que a veces no hay (por ejemplo, el renglon y el boton que proponen otro nivel solo si hace falta): mientras esta oculta
-            // no ocupa alto ni separacion y sus piezas no se ven. Solo la entienden el texto y los botones (Esconde); el marco la mira cada 0,5 s.
+            // no ocupa alto ni separacion y sus piezas no se ven. La entienden las que tienen su Esconde (interruptor, deslizador, texto, botones, pieza); el marco
+            // la mira cada 0,5 s. Una tarjeta con todas sus filas ocultas tampoco sale.
             public Func<bool> OcultaFn;
             internal bool OcultaVista;
             internal bool Oculta { get { try { return OcultaFn != null && OcultaFn(); } catch { return false; } } }
@@ -103,7 +104,8 @@ namespace Rocola
                 sw.Pon(Nombre, gris ? m : (Desc ?? ""), gris ? U.CApagado : U.CTexto, gris ? U.CAviso : U.CTenue, Nuevo);
                 motivoVisto = m;
             }
-            internal override int AltoPara(int w) { ancho = w; return sw.Mide(w); }
+            internal override int AltoPara(int w) { ancho = w; return OcultaVista ? 0 : sw.Mide(w); }
+            internal override void Esconde(bool si) { OcultaVista = si; if (sw != null) ((IPieza)sw).Caja.Visible = !si; }
             internal override void Coloca(int x, int y, int w) { sw.SetBounds(x, y, w, AltoPara(w)); }
             internal override bool Refresca()
             {
@@ -115,6 +117,7 @@ namespace Rocola
             internal override List<string> Problemas()
             {
                 List<string> p = new List<string>();
+                if (OcultaVista) return p;
                 PalabrasAnchas(p, "«" + Nombre + "» (nombre)", Nombre, U.FNom, ancho - UnicaInterruptorPieza.Sangria);
                 PalabrasAnchas(p, "«" + Nombre + "» (descripcion)", Desc, U.FDes, ancho - UnicaInterruptorPieza.Sangria);
                 if (Desc != null && Desc.Contains("\n")) p.Add("«" + Nombre + "»: la descripcion debe ser UN renglon (sin saltos)");
@@ -176,10 +179,18 @@ namespace Rocola
             internal override int AltoPara(int w)
             {
                 ancho = w;
+                if (OcultaVista) return 0;
                 if (Compacto) { altoNm = 20; altoDs = 0; return 22; }
                 string m = motivoVisto != null ? motivoVisto : (Desc ?? "");
                 altoNm = 20; altoDs = AltoTexto(m, U.FDes, w);
                 return 42 + (altoDs > 0 ? 2 + altoDs : 0);
+            }
+            internal override void Esconde(bool si)
+            {
+                OcultaVista = si;
+                if (sl == null) return;
+                ((IPieza)sl).Caja.Visible = !si; nm.Visible = !si; vl.Visible = !si; ds.Visible = !si;
+                if (tag != null) ((IPieza)tag).Caja.Visible = !si;
             }
             internal override void Coloca(int x, int y, int w)
             {
@@ -221,6 +232,7 @@ namespace Rocola
             internal override List<string> Problemas()
             {
                 List<string> p = new List<string>();
+                if (OcultaVista) return p;
                 PalabrasAnchas(p, "«" + Nombre + "» (nombre)", Nombre, U.FNom, Compacto ? AnchoNombreCompacto : ancho - AnchoValor);
                 int cajaNombre = (Compacto ? AnchoNombreCompacto : ancho - AnchoValor) - (Nuevo && !Compacto ? 0 : 0);
                 if (TextoGdi.Mide(Nombre, U.FNom).Width + 6 > cajaNombre) p.Add("«" + Nombre + "»: el nombre no cabe en UN renglon (" + TextoGdi.Mide(Nombre, U.FNom).Width + " px de " + cajaNombre + ")");

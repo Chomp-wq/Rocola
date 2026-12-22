@@ -5,8 +5,8 @@
 // LA LLAVE (I7): /rocola/datos/xp/rocola_spotify_api.txt (0600; lo copia de la memoria USB el vigilante), lineas «clave=valor»:
 //   client_id=...        la app del dueno                     \  Client Credentials: buscar, abrir discos y los discos de un artista
 //   client_secret=...    (SECRETO)                            /  (sin usuario: lo que la documentacion permite sin cuenta)
-//   refresh_token=...    (opcional, SECRETO) la cuenta del dueno autorizada con PKCE desde su laptop: «tus favoritas», tus discos y tus
-//                        listas. Spotify puede dar una nueva al renovar: se guarda encima, de un tiron (.t y cambio de nombre, 0600)
+//   refresh_token=...    (opcional, SECRETO) la cuenta del dueno autorizada con PKCE desde su laptop (para los atajos:
+//                        lo mas escuchado y lo reciente). Spotify puede dar una nueva al renovar: se guarda encima, de un tiron (.t y cambio de nombre, 0600)
 //   mercado=MX           (opcional) el pais de las canciones que se pueden tocar (sin usuario hay que decirlo); de fabrica MX
 // NADA de esto se apunta, ni sale en el estado, ni en la bitacora, ni en la pantalla. Sin client_id o client_secret no se pregunta nada.
 //
@@ -14,7 +14,6 @@
 //   POST {cuentas}/api/token                         la llave (client_credentials o refresh_token), renovada 60 s antes de vencer
 //   GET  /search?q=..&type=track,album,artist&limit=10&market=MX           UNA por busqueda (el tope de hoy es 10 por tipo)
 //   GET  /albums/{id}?market=MX                      un disco con sus canciones (hasta 50; si tiene mas, /albums/{id}/tracks?offset=50)
-//   GET  /me/tracks?limit=50, /me/albums?limit=50, /me/playlists?limit=50     lo de la cuenta (solo con refresh_token; una vez por sesion)
 //   GET  /playlists/{id}/items?limit=50&market=MX    una lista propia, al abrirla (ya no es /tracks; las de Spotify dan 404)
 // LAS PAREDES DEL BUSCADOR (grupo paredes-buscador, FASE11_paredes-buscador.md), de 10 en 10 y solo la pagina que se mira:
 //   GET  /artists/{id}/albums?include_groups=album,single&limit=10&offset=N&market=MX   la pared de un artista
@@ -22,12 +21,11 @@
 //   GET  /search?q=artist:"NOMBRE"&type=track&limit=10&offset=N&market=MX «Canciones de ARTISTA» (hasta 50: 5 peticiones, al entrar)
 //   GET  /me/top/tracks?limit=40, /me/player/recently-played?limit=40   los atajos de SP9 (solo con refresh_token; una vez por sesion)
 // LA CUOTA (por cuenta de desarrollador; con 429 hay bloqueos de horas): UNA peticion a la vez, en su hilo; lo que alguien espera (buscar,
-// abrir) antes que lo de la cuenta; nada de recorridos de fondo; todo lo contestado se guarda en memoria toda la sesion; una busqueda se pide
+// abrir) antes que lo demas; nada de recorridos de fondo; todo lo contestado se guarda en memoria toda la sesion; una busqueda se pide
 // a los 300 ms de dejar de escribir (y solo la ultima); con 429 no se pregunta NADA hasta que pase su Retry-After («Spotify frena» en la
 // bitacora y en el estado; el plazo se guarda en /run y vale tambien si rocola-xp se vuelve a abrir); con 401 se pide otra llave y se
 // intenta una vez mas; con 5xx o sin red, una vez mas al segundo. Una llave que Spotify rechaza (client_id/client_secret malos, o la
-// autorizacion de la cuenta vencida) no se vuelve a pedir hasta que cambie el archivo. Lo de la cuenta que no llego por la red (sin red al
-// arrancar, 5xx o 429) se vuelve a intentar solo: a los 30 s, o al acabar el plazo del 429 (3 peticiones, una vez que llegue).
+// autorizacion de la cuenta vencida) no se vuelve a pedir hasta que cambie el archivo.
 //
 // PARA LAS PRUEBAS (solo ahi): ROCOLA_SPOTIFY_API (en lugar de https://api.spotify.com/v1) y ROCOLA_SPOTIFY_CUENTAS (en lugar de
 // https://accounts.spotify.com): la API falsa de Pruebas/RocolaOs/catalogo.
@@ -100,7 +98,6 @@ namespace Rocola
         internal const int EsperaBuscadorNuevoMs = 400;
         private static long ultimaBusquedaTeclaMs = -1;
         internal static readonly long VidaBusquedaNuevaMs = 7L * 24 * 3600 * 1000;
-        internal const int ReintentoCuentaMs = 30000;
         internal const long SinNadaVidaMs = 10 * 60 * 1000L;   // (la 53, A4) lo contestado sin nada vale 10 min
         internal const int PorPaginaPared = 10;      // lo que da Spotify por peticion (el tope de hoy en search y artists/{id}/albums)
         internal const int TopeTodos = 1000;         // search: offset de 0 a 1000 (documentacion de search del 14-11-2026)
@@ -111,7 +108,7 @@ namespace Rocola
         // ---------- los pedidos ----------
         private sealed class Pedido
         {
-            internal string Que;              // «busca», «disco», «lista», «cuenta», las paginas de las paredes y los atajos
+            internal string Que;              // «busca», «disco», «lista», las paginas de las paredes y los atajos
             internal string Clave;            // la consulta o el id
             internal bool Alguien;            // lo espera alguien (va antes que lo de la cuenta)
             internal int Nivel = 1;           // (spotify-7) 0 lo que alguien acaba de abrir o buscar; 1 lo del cursor (la ficha); 2 lo que solo se previene (ver Elige)
@@ -122,7 +119,6 @@ namespace Rocola
             internal bool Perezosa;           // (27-11-2026, revision) una busqueda cuyo NoAntesDe aun no se decide: si su respuesta esta en el disco de la
                                               // rocola no espera; eso lo mira el HILO DEL CATALOGO (CorreUna), nunca el de la pantalla (que llama a Busca en cada tecla)
             internal Action<object, string> Listo;   // (resultado o null, error o null), en ESTE hilo: quien lo pide lo encarga a la pantalla
-            internal int Reintentos;          // (23-11-2026) lo de la cuenta: cuantas veces se volvio a intentar solo (la espera crece)
             internal Func<bool> Sigue;        // (revision cuota-hilos-y-fallos; las paginas de las paredes) null = siempre; si no, se pregunta en
                                               // este hilo al tocarle: false = ya nadie mira esa pagina, y se deja sin preguntar a la red
             internal int EsperaTecla;         // (2-12-2026, C12) lo que se espera tras la ULTIMA tecla (0 = EsperaBuscadorNuevoMs): quien teclea despacio, mas
@@ -164,7 +160,7 @@ namespace Rocola
         }
 
         // ---------- lo que se sabe (para el estado y las pruebas: sin secretos) ----------
-        private static long peticiones, peticionesBusqueda, peticionesDisco, peticionesArtista, peticionesCuenta, peticionesLlave, frenadas, fallos, peticionesPared, peticionesAtajos, dejadas;
+        private static long peticiones, peticionesBusqueda, peticionesDisco, peticionesArtista, peticionesLlave, frenadas, fallos, peticionesPared, peticionesAtajos, dejadas;
         private static int ultimoCodigo;
         private static long frenaHastaMs;          // (Environment.TickCount64) con 429: nada hasta entonces
         private static string frenaRazon = "";
@@ -339,8 +335,6 @@ namespace Rocola
             lock (cerrojo) { List<RocolaOsSpotifyCatalogoCancion> l; return atajos.TryGetValue(que, out l) ? l : null; }
         }
         internal static void PideAtajo(string que, Action<object, string> listo) { Encola(new Pedido { Que = que, Clave = "", Alguien = false, Listo = listo }); }
-        // LO DE LA CUENTA (solo con refresh_token): una vez por sesion, detras de lo que alguien espera
-        internal static void PideCuenta(Action<object, string> listo) { Encola(new Pedido { Que = "cuenta", Clave = "", Alguien = false, Listo = listo }); }
 
         // (rapido-spotify) CALENTAR, AL ABRIRSE EL BUSCADOR (el latido de la pantalla lo ve; como mucho cada 20 s): lo que la primera busqueda
         // tendria que esperar se hace mientras se escribe (escribir 3 letras y los 300 ms de espera dan mas de un segundo).
@@ -517,7 +511,7 @@ namespace Rocola
                     else
                     {
                         int i = Elige(cola, ahora);
-                        if (i < 0 && b == null) i = cola.FindIndex(x => x.NoAntesDe <= ahora);   // lo de la cuenta, solo si nadie espera nada
+                        if (i < 0 && b == null) i = cola.FindIndex(x => x.NoAntesDe <= ahora);   // lo que nadie espera (los atajos), solo si no hay otra cosa
                         if (i >= 0) { p = cola[i]; cola.RemoveAt(i); }
                         else
                         {
@@ -543,20 +537,6 @@ namespace Rocola
                 try { r = Atiende(p, out error); }
                 catch (Exception ex) { error = "fallo: " + ex.GetType().Name; RocolaOs.Falla("spotify_catalogo", "pedido «" + p.Que + "»", ex); }
                 if (r == null && error == null) error = "sin respuesta";
-                // LO DE LA CUENTA que no llego por la red (sin red al arrancar, 5xx, 429): otra vez a los 30 s o al acabar el plazo del 429,
-                // sin contestar todavia (nadie lo espera mirando: la letra lo pone cuando llegue)
-                if (r == null && p.Que == "cuenta" && error != null && Pasajero(error))
-                {
-                    long ahora = Environment.TickCount64, hasta = Volatile.Read(ref frenaHastaMs);
-                    // (23-11-2026, revision) la espera crece (30 s, 1, 2, 4... hasta 30 min): con Spotify caido horas, no una peticion cada 30 s
-                    long otraVez = Math.Min(30L * 60 * 1000, (long)ReintentoCuentaMs << Math.Min(6, p.Reintentos));
-                    p.Reintentos++;
-                    p.NoAntesDe = Math.Max(ahora + otraVez, hasta + 1000);
-                    ApuntaCallado("lo de la cuenta no llego (" + error + "): se vuelve a intentar solo");
-                    lock (cerrojo) cola.Add(p);
-                    EscribeEstado();
-                    return;
-                }
                 try { if (p.Listo != null) p.Listo(r, error); }
                 catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "al contestar «" + p.Que + "»", ex); }
                 EscribeEstado();
@@ -708,73 +688,6 @@ namespace Rocola
                         }
                 }
                 lock (cerrojo) { atajos[p.Que] = l; }
-                return l;
-            }
-            if (p.Que == "cuenta")
-            {
-                if (!c.TieneCuenta) { error = "sin cuenta"; return null; }
-                List<RocolaOsSpotifyCatalogoDisco> l = new List<RocolaOsSpotifyCatalogoDisco>();
-                string e;
-                // tus favoritas: las ultimas 50 canciones que guardaste, como un disco
-                JsonDocument d = Pide(c, true, "/me/tracks?limit=50&market=" + m, ref peticionesCuenta, false, out e);
-                if (d != null)
-                {
-                    RocolaOsSpotifyCatalogoDisco f = new RocolaOsSpotifyCatalogoDisco { Id = "favoritas", Uri = "spotify:favoritas", Nombre = "Tus favoritas", Artista = "Spotify", Tipo = "favoritas", Canciones = new List<RocolaOsSpotifyCatalogoCancion>() };
-                    using (d) LeeItems(d.RootElement, f.Canciones);
-                    if (f.Canciones.Count > 0) { f.PortadaUrl = f.Canciones[0].PortadaUrl; l.Add(f); }
-                }
-                else if (e != null) error = e;
-                if (!Frena)
-                {
-                    d = Pide(c, true, "/me/albums?limit=50&market=" + m, ref peticionesCuenta, false, out e);
-                    if (d != null)
-                        using (d)
-                        {
-                            JsonElement items;
-                            if (d.RootElement.TryGetProperty("items", out items) && items.ValueKind == JsonValueKind.Array)
-                                foreach (JsonElement it in items.EnumerateArray())
-                                {
-                                    JsonElement a;
-                                    if (!it.TryGetProperty("album", out a) || a.ValueKind != JsonValueKind.Object) continue;
-                                    RocolaOsSpotifyCatalogoDisco x = LeeDisco(a, null);
-                                    if (x == null) continue;
-                                    JsonElement t;
-                                    if (a.TryGetProperty("tracks", out t) && t.ValueKind == JsonValueKind.Object && Entero(t, "total") <= 50)
-                                    { x.Canciones = new List<RocolaOsSpotifyCatalogoCancion>(); LeeCancionesDeDisco(t, x); }
-                                    l.Add(x);
-                                }
-                        }
-                    else if (e != null && error == null) error = e;
-                }
-                if (!Frena)
-                {
-                    d = Pide(c, true, "/me/playlists?limit=50", ref peticionesCuenta, false, out e);
-                    if (d != null)
-                        using (d)
-                        {
-                            JsonElement items;
-                            if (d.RootElement.TryGetProperty("items", out items) && items.ValueKind == JsonValueKind.Array)
-                                foreach (JsonElement it in items.EnumerateArray())
-                                {
-                                    if (it.ValueKind != JsonValueKind.Object) continue;
-                                    string id = Texto(it, "id");
-                                    if (string.IsNullOrEmpty(id)) continue;
-                                    // solo las PROPIAS o colaborativas: de las demas Spotify ya no da las canciones (febrero de 2026)
-                                    bool colaborativa = it.TryGetProperty("collaborative", out JsonElement col) && col.ValueKind == JsonValueKind.True;
-                                    string dueno = it.TryGetProperty("owner", out JsonElement ow) && ow.ValueKind == JsonValueKind.Object ? Texto(ow, "id") : null;
-                                    if (!colaborativa && c.Usuario != null && dueno != null && dueno != c.Usuario) continue;
-                                    RocolaOsSpotifyCatalogoDisco x = new RocolaOsSpotifyCatalogoDisco { Id = id, Uri = Texto(it, "uri"), Nombre = Texto(it, "name") ?? "", Artista = "Spotify", Tipo = "playlist", PortadaUrl = Portada(it) };
-                                    l.Add(x);
-                                }
-                        }
-                    else if (e != null && error == null) error = e;
-                }
-                lock (cerrojo) { foreach (RocolaOsSpotifyCatalogoDisco x in l) { RocolaOsSpotifyCatalogoDisco y; if (!discos.TryGetValue(x.Id, out y) || (y.Canciones == null && x.Canciones != null)) Pon(discos, ordenDiscos, x.Id, x, TopeDiscos, true); } }
-                if (l.Count == 0 && error != null) return null;
-                // (23-11-2026, revision) si una parte no llego por algo pasajero (sin red, 5xx, 429), todo se pide otra vez despues: antes lo que si
-                // llego se daba por bueno y tus discos o tus listas faltaban hasta reiniciar
-                if (error != null && Pasajero(error)) return null;
-                error = null;
                 return l;
             }
             if (p.Que == "pareja") return AtiendePareja(c, p.Clave, out error);   // (la sustitucion invisible: RocolaOs.CalidadApi.cs)
@@ -1216,7 +1129,7 @@ namespace Rocola
         // ---------- el archivo de la llave ----------
         private sealed class Config
         {
-            internal string Id, Secreto, Refresco, Mercado = "MX", Usuario;
+            internal string Id, Secreto, Refresco, Mercado = "MX";
             internal string[] Lineas;
             internal bool Listo { get { return !string.IsNullOrEmpty(Id) && !string.IsNullOrEmpty(Secreto); } }
             internal bool TieneCuenta { get { return !string.IsNullOrEmpty(Refresco); } }
@@ -1253,7 +1166,6 @@ namespace Rocola
                             else if (k == "client_secret") c.Secreto = v;
                             else if (k == "refresh_token") c.Refresco = v;
                             else if (k == "mercado" && v.Length == 2) c.Mercado = v.ToUpperInvariant();
-                            else if (k == "usuario") c.Usuario = v;
                         }
                     }
                     catch (Exception ex) { RocolaOs.Apunta("spotify_catalogo", "no se pudo leer " + Archivo + " (" + ex.GetType().Name + ")"); }
@@ -1490,7 +1402,6 @@ namespace Rocola
                 sb.Append("busqueda_desde_tecla_ms=").Append(Interlocked.Read(ref ultimaBusquedaTeclaMs).ToString(CultureInfo.InvariantCulture)).Append('\n');   // (buscador nuevo) la ultima pregunta a Spotify: ms desde la ultima tecla (-1: ninguna)
                 sb.Append("dejadas=").Append(Interlocked.Read(ref dejadas).ToString(CultureInfo.InvariantCulture)).Append('\n');   // (paginas que ya nadie miraba: sin peticion)
                 sb.Append("busquedas_ahorradas_teclas=").Append(Interlocked.Read(ref ahorradasPorTeclaLenta).ToString(CultureInfo.InvariantCulture)).Append('\n');   // (2-12-2026, C12) preguntas a Spotify que la espera larga de quien teclea despacio se ahorro
-                sb.Append("cuenta_peticiones=").Append(Interlocked.Read(ref peticionesCuenta).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("llaves=").Append(Interlocked.Read(ref peticionesLlave).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("frenadas=").Append(Interlocked.Read(ref frenadas).ToString(CultureInfo.InvariantCulture)).Append('\n');
                 sb.Append("frena_s=").Append((hasta > ahora ? (hasta - ahora + 999) / 1000 : 0).ToString(CultureInfo.InvariantCulture)).Append(frenaRazon.Length > 0 && hasta > ahora ? " cuota" : "").Append('\n');

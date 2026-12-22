@@ -164,7 +164,6 @@ namespace Rocola
                 return "Set-Cookie: rp=" + nuevo + "; Path=/s/; Max-Age=" + PaseSeg.ToString(CultureInfo.InvariantCulture) + "; HttpOnly; SameSite=Strict\r\n";
             }
         }
-        internal static void OlvidaPases() { lock (pases) pases.Clear(); }
 
         // ================================================================== lo de la pagina
         // el script que firma (va ANTES del de la pagina: envuelve fetch y XMLHttpRequest para lo que va a /s/ y /e/, y deja la llave en el «#»)

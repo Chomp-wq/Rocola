@@ -73,7 +73,7 @@ namespace Rocola
         //  F18: «¿Necesitas ayuda?» en el globo de la estrella
         // ======================================================================================================
         private static bool rocolaOsF18;                       // la estrella esta preguntando «¿Necesitas ayuda?»
-        private int rocolaOsF18Desde, rocolaOsF18Base, rocolaOsF18Prev = -1, rocolaOsF18Arranque;
+        private int rocolaOsF18Base, rocolaOsF18Prev = -1, rocolaOsF18Arranque;
         private long rocolaOsF18T0; private bool rocolaOsF18Espera, rocolaOsF18Tanda;
         internal static bool RocolaOsF18Pregunta { get { return rocolaOsF18; } }
 
@@ -107,7 +107,7 @@ namespace Rocola
             if ((DateTime.Now - lastInput).TotalMilliseconds < RocolaOsFv3.AyudaQuietoMs) return;
             try
             {
-                rocolaOsF18 = true; rocolaOsF18Desde = Environment.TickCount; rocolaOsF18Tanda = true; rocolaOsF18Espera = false;
+                rocolaOsF18 = true; rocolaOsF18Tanda = true; rocolaOsF18Espera = false;
                 AbreAsistente();
                 if (!asistenteVisible) { rocolaOsF18 = false; return; }
                 RocolaOsAvisoGrande.Pone("ayuda", true);

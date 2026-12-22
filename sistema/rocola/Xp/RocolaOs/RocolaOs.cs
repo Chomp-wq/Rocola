@@ -274,7 +274,7 @@ namespace Rocola
         internal const double LatidoLentoMs = 50;   // un latido (o un arranque) que tarda esto o mas en la pantalla se apunta
         private static int enElLatido;
         private static long latidos, saltados;
-        private static double latidoUltimoMs, latidoMaxMs;
+        private static double latidoMaxMs;
         private static long lentoApuntado = long.MinValue / 2;
         internal static long Latidos { get { return Interlocked.Read(ref latidos); } }
         // (2-12-2026, F3) UN TURNO POR LATIDO para rehacer una lista de la biblioteca en el hilo de la pantalla: la de la medida, la de las copias,
@@ -314,7 +314,6 @@ namespace Rocola
             finally { enElLatido = 0; }
             double total = Ms(t0);
             Interlocked.Increment(ref latidos);
-            latidoUltimoMs = total;
             if (total > latidoMaxMs) latidoMaxMs = total;
             if (total >= LatidoLentoMs && Environment.TickCount64 - lentoApuntado >= 60000)
             {

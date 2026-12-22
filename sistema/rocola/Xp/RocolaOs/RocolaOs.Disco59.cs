@@ -94,7 +94,7 @@ namespace Rocola
         private partial class SongListView
         {
             private readonly Dictionary<int, Rocola.Nativo.Letra> rocolaOsD59Letras = new Dictionary<int, Rocola.Nativo.Letra>();
-            private Rocola.Nativo.Letra rocolaOsD59Dur; private float rocolaOsD59DurDe;
+            private float rocolaOsD59DurDe;
 
             private Rocola.Nativo.Letra RocolaOsD59A(int centesimas)   // la letra de la lista, al tanto por ciento pedido
             {

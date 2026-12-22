@@ -22,7 +22,7 @@ namespace Rocola
         // ---------- el catalogo ----------
         private static object catDe; private static bool catArmando;
         private static object catFallo; private static long catFalloMs; // LA 53 (B1): el catalogo que fallo al indexarse no se reintenta en cada consulta
-        internal static long CatalogoMs; internal static long CatalogoBytes; internal static string CatalogoEstado = "sin catalogo";
+        internal static long CatalogoMs; internal static long CatalogoBytes;
         // se llama seguido y es barato: si el catalogo de la pared cambio (o llego), lo indexa
         internal static void Mira()
         {
@@ -30,7 +30,7 @@ namespace Rocola
             try { c = Form1.RocolaOsPgDescarga.Actual; } catch { }
             if (ReferenceEquals(c, Volatile.Read(ref catDe))) { MiraAprendido(); return; }
             if (c != null && ReferenceEquals(c, Volatile.Read(ref catFallo)) && Environment.TickCount64 - Volatile.Read(ref catFalloMs) < 600000) { MiraAprendido(); return; }
-            if (c == null) { Volatile.Write(ref catDe, null); RocolaOsBuscador2.PonCatalogo(null); CatalogoEstado = "sin catalogo"; MiraAprendido(); return; }
+            if (c == null) { Volatile.Write(ref catDe, null); RocolaOsBuscador2.PonCatalogo(null); MiraAprendido(); return; }
             lock (typeof(RocolaOsBuscador2Dic))
             {
                 if (catArmando) { MiraAprendido(); return; }
@@ -58,7 +58,6 @@ namespace Rocola
             RocolaOsBuscador2.PonCatalogo(ix);
             CatalogoMs = (long)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
             CatalogoBytes = ix.Bytes();
-            CatalogoEstado = ix.N + " cosas, " + ix.NPal + " palabras";
             RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el catalogo en el diccionario: " + ix.N + " cosas (artistas y discos), " + ix.NPal + " palabras, " + CatalogoMs + " ms" + (deCache ? " (leido ya armado del disco)" : "") + ", unos "
                 + (CatalogoBytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB");
             if (!deCache && !RocolaOsBuscador2.Sincrono && cat.Sha != null && cat.Sha.Length > 0 && !DatosGrandes.Contenida) RocolaOsBuscador2Cache.Guarda(Cache(), cat.Sha, cat.Datos.Length, ix);

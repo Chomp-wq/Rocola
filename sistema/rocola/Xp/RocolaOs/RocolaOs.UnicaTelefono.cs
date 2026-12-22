@@ -20,7 +20,7 @@ namespace Rocola
     {
         private static readonly Color unicaTelColor = Color.FromArgb(120, 222, 206);
         private static int unicaTelSel;             // el renglon elegido de la lista de telefonos
-        private static string unicaTelAviso, unicaTelAvisoQr; private static long unicaTelAvisoHasta;
+        private static string unicaTelAviso; private static long unicaTelAvisoHasta;
 
         // EL QR: un cuadrado blanco con el codigo negro; sin texto no dibuja nada
         internal sealed class UnicaQrPieza : IPieza

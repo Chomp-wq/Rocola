@@ -345,7 +345,7 @@ namespace Rocola
         private int letraAncho, letraAlto; private float letraK = RocolaOsFv2.LetraXp;   // (la 55, FV2, F7) el tamano del verso con que se hornearon las lineas
         private IntPtr letraCreditoTex; private float letraCreditoU, letraCreditoV; private int letraCreditoW, letraCreditoH; private string letraCreditoTexto;
         private GpuStarfield letraCreditoDe;
-        private IntPtr letraPuntoTex; private float letraPuntoU, letraPuntoV; private int letraPuntoW; private GpuStarfield letraPuntoDe;
+        private IntPtr letraPuntoTex; private float letraPuntoU, letraPuntoV; private int letraPuntoW;
         // lo de cada cosa de la columna (indice k + 1: el -1 es el sitio vacio de antes del primer verso)
         private string[][] letraRen; private float[] letraY, letraVel; private bool[] letraOk;
         private int letraCurNew = int.MinValue, letraCurOld; private double letraCambioMs = -1e9;
@@ -681,7 +681,7 @@ namespace Rocola
             GpuStarfield st = letraEstrellas; if (st == null) return;
             int d = Math.Max(8, (int)Math.Round(Height * .02f));
             SKBitmap bmp = RocolaOsLetraHornea.Punto(d);
-            letraPuntoTex = st.CreateOverlay(bmp, out letraPuntoU, out letraPuntoV); letraPuntoW = bmp.Width; letraPuntoDe = st; bmp.Dispose(); letraHorneados++;
+            letraPuntoTex = st.CreateOverlay(bmp, out letraPuntoU, out letraPuntoV); letraPuntoW = bmp.Width; bmp.Dispose(); letraHorneados++;
         }
         private string letraCreditoProv = "";
         private static string LetraCreditoTexto(RocolaOsLetra l) { return "Letra: " + (l.Proveedor ?? ""); }

@@ -68,11 +68,6 @@ namespace Rocola
             PlayItem n = nowPlaying;
             cancion = n != null ? n.PathKey() : ""; cola = queue.Count; creditos = credits;
         }
-        internal string RocolaOsVidaFirma()
-        {
-            PlayItem n = nowPlaying;
-            return (n != null ? n.PathKey() : "") + "|" + queue.Count.ToString(CultureInfo.InvariantCulture) + "|" + credits.ToString(CultureInfo.InvariantCulture);
-        }
 
         // «libre» como XP (CheckBusinessDayReset): sin musica, sin cola, creditos en 0 y DayResetIdleMins (10) sin botones; y la rocola no esta en
         // medio de la ventana de ajustes ni de un diagnostico (reiniciarla alli le quitaria la ventana al dueno)

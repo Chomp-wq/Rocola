@@ -37,7 +37,7 @@ namespace Rocola
         // una accion (un boton y su renglon del menu)
         private sealed class GAccion
         {
-            internal string Texto, TextoMenu; internal GIco Ico; internal int Estilo; internal bool Puede = true; internal Action Haz; internal bool Peligro;
+            internal string Texto; internal GIco Ico; internal int Estilo; internal bool Puede = true; internal Action Haz;
         }
 
         internal sealed class UnicaGestor
@@ -408,8 +408,8 @@ namespace Rocola
                 {
                     l.Add(new GAccion { Texto = "Ver", Ico = GIco.Ver, Puede = PuedeAbrir(), Haz = Abre });
                     l.Add(new GAccion { Texto = "Devolver a su sitio", Ico = GIco.Devolver, Puede = PuedeDevolver(), Haz = Devuelve });
-                    l.Add(new GAccion { Texto = "Borrar ya", Ico = GIco.Borrar, Estilo = 3, Puede = PuedeBorrar(), Haz = Borra, Peligro = true });
-                    l.Add(new GAccion { Texto = "Vaciar la papelera", Ico = GIco.Papelera, Estilo = 3, Puede = PuedeVaciar(), Haz = Vacia, Peligro = true });
+                    l.Add(new GAccion { Texto = "Borrar ya", Ico = GIco.Borrar, Estilo = 3, Puede = PuedeBorrar(), Haz = Borra });
+                    l.Add(new GAccion { Texto = "Vaciar la papelera", Ico = GIco.Papelera, Estilo = 3, Puede = PuedeVaciar(), Haz = Vacia });
                 }
                 else if (EsUsb)
                 {
@@ -440,7 +440,7 @@ namespace Rocola
                 {
                     l.Add(new GAccion { Texto = TextoAbrir(), Ico = GIco.Abrir, Puede = PuedeAbrir(), Haz = Abre });
                     l.Add(new GAccion { Texto = "Renombrar", Ico = GIco.Renombrar, Puede = PuedeRenombrar(), Haz = Renombra });
-                    l.Add(new GAccion { Texto = "A la papelera", Ico = GIco.Papelera, Estilo = 3, Puede = PuedeBorrar(), Haz = Borra, Peligro = true });
+                    l.Add(new GAccion { Texto = "A la papelera", Ico = GIco.Papelera, Estilo = 3, Puede = PuedeBorrar(), Haz = Borra });
                     l.Add(new GAccion { Texto = "Archivo nuevo", Ico = GIco.Nuevo, Puede = PuedeNuevo(), Haz = Nuevo });
                 }
                 return l;

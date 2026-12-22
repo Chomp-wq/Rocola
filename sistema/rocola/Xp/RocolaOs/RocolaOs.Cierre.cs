@@ -7,8 +7,6 @@
 //   Alt+F4, Close                                UserClosing          XP borra el estado
 //   SIGUSR1 (los reinicios propios de Rocola OS)  TaskManagerClosing   XP lo conserva
 //   un apagon (kill -9, la luz)                  nada corre
-// Las salidas propias de Rocola OS (42 a 46: las hace 1a) ponen Environment.ExitCode y van por esas mismas vias (PantallaRocola.CierreDeFuera
-// conserva el estado; PantallaRocola.FinDeSesion lo borra).
 //
 // LO QUE HACE, UNA VEZ (el apagado avisa dos veces, WM_QUERYENDSESSION y WM_ENDSESSION: la segunda ya no hace nada):
 //   1. apunta la razon (RazonDelCierre) y para el latido;

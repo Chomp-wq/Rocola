@@ -243,7 +243,7 @@ namespace Rocola
                 catch { g = RocolaOsG(-8.0, RocolaOsEstimaPicoDb); r.Como = "sin poder estimar: -8 LUFS y +3 dBTP supuestos"; }
                 r.GananciaDb = g;
                 CadenaCancion c = new CadenaCancion();
-                c.Cancion = t; c.Lector = source; c.IaMejorada = false; c.MedidaRuta = null; c.EqRuta = null;
+                c.Cancion = t; c.Lector = source; c.MedidaRuta = null; c.EqRuta = null;
                 try { c.Fuente = FuenteDeLector(t.Path, source); } catch { }
                 RocolaOsArmada arm = new RocolaOsArmada { Receta = r, Respaldo = true, Fuente = "respaldo minimo (" + porque + ")" };
                 if (x.WaveFormat.Channels == 2) { try { arm.Entrada = r.Anota(new RocolaOsPiezaEntrada(x, this, false)); x = arm.Entrada; } catch { } }
@@ -382,7 +382,7 @@ namespace Rocola
             if (!sombra) t = RocolaOsCopiaCancion(t, source);
             bool copia = !sombra && !ReferenceEquals(t, original);
             CadenaCancion c = new CadenaCancion();
-            c.Cancion = t; c.Lector = source; c.IaMejorada = false;
+            c.Cancion = t; c.Lector = source;
             c.Fuente = FuenteDeLector(t.Path, source);
             c.MedidaRuta = null; c.EqRuta = null;   // la cadena nueva no le ensena nada a las tablas de XP (tiene la suya)
             // SPOTIFY: sin el nivelado en vivo de los primeros 30 s (lo que mide para las tablas de XP sigue)

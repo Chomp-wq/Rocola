@@ -100,7 +100,7 @@ namespace Rocola
         internal sealed partial class UnicaVentana : IDisposable   // (FV4) partial: F8 y F9 en RocolaOs.UnicaBusca.cs y RocolaOs.UnicaVistazo.cs
         {
             // la maqueta (966x764 con su marco; por dentro 960x732)
-            internal const int AnchoRail = 168, AltoCuerpo = 680, AltoPie = 52, XPag = 188, AnchoPag = 752, AnchoCol = 369, Sep = 14, YTitulo = 12, YContenido = 72, YConTabs = 114, YFinal = 668;
+            internal const int AnchoRail = 168, AltoCuerpo = 680, XPag = 188, AnchoPag = 752, AnchoCol = 369, Sep = 14, YTitulo = 12, YContenido = 72, YConTabs = 114, YFinal = 668;
             internal readonly Form1 F;
             internal readonly Hoja Dlg;
             internal readonly UnicaCtx Ctx;
@@ -331,18 +331,21 @@ namespace Rocola
                 foreach (UnicaTarjeta t in Tarjetas)
                 {
                     int ancho = t.Col < 0 ? AnchoPag : AnchoCol, inner = t.Plana ? ancho : ancho - 32, y = t.Plana ? 0 : 40;
-                    bool primera = true;
+                    bool primera = true, todasOcultas = false;
                     foreach (UnicaFila fila in t.Filas)
                     {
                         if (fila == null) continue;
                         bool oculta = fila.Oculta; if (oculta != fila.OcultaVista) fila.Esconde(oculta);   // (1-12-2026) una fila condicional que hoy no hay: sin alto ni separacion
-                        if (oculta) continue;
+                        if (oculta) { todasOcultas = primera; continue; }
+                        todasOcultas = false;
                         if (!primera) y += fila.Separacion;
                         primera = false;
                         int h = fila.AltoPara(inner);
                         fila.Coloca(t.Plana ? 0 : 16, y, inner);
                         y += h;
                     }
+                    t.Pieza.Visible = !todasOcultas;
+                    if (todasOcultas) { t.Alto = 0; continue; }   // (una tarjeta sin ninguna fila a la vista no sale, ni su titulo)
                     t.Alto = y + (t.Plana ? 0 : 14);
                     int x, ty;
                     if (t.Col < 0) { ty = Math.Max(y0, y1); x = 0; y0 = y1 = ty + t.Alto + Sep; }

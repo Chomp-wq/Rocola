@@ -553,7 +553,6 @@ namespace Rocola
         internal bool Cancelada;
         private readonly long inicioMs = Environment.TickCount64;
         private long finMs;
-        private Thread hilo;
         private long bytesSinSync, ultimoSyncMs = Environment.TickCount64;   // (revision 51, D3) un sync cada ~64 MB o ~5 s dentro del hilo de la copia
 
         internal RocolaOsMusicaCopia(RocolaOsMusicaPlan plan) { Plan = plan; }
@@ -564,9 +563,8 @@ namespace Rocola
         internal void Empieza()
         {
             Actual = this;
-            hilo = RocolaOs.Hilo("archivos-musica", delegate { Corre(); });
+            RocolaOs.Hilo("archivos-musica", delegate { Corre(); });
         }
-        internal void Espera() { Thread t = hilo; if (t != null) t.Join(); }
 
         // «Copiando canción 12 de 310 · 45 MB de 1,4 GB · faltan unos 3 min»
         internal string TextoProgreso()
@@ -743,32 +741,6 @@ namespace Rocola
                     sb.Append('.');
                 }
             return sb.ToString();
-        }
-    }
-
-    // LA BARRA DE LO QUE LLEVA LA COPIA (una pieza de 10 px bajo los botones; sin copia en marcha no pinta nada)
-    internal sealed class RocolaOsBarraCopia : IPieza
-    {
-        private readonly CajaPieza caja;
-        CajaPieza IPieza.Caja { get { return caja; } }
-        internal Color Acento = Color.FromArgb(150, 190, 255);
-        private int pintada = -2;
-        internal RocolaOsBarraCopia() { caja = new CajaPieza(this, 0, 0); caja.RepintaConMedida = true; caja.Transparente = true; caja.BackColor = Color.Transparent; }
-        // lo que pinta ahora: -1 nada (sin copia), 0 a 1000 la parte hecha
-        private static int Ahora()
-        {
-            RocolaOsMusicaCopia c = RocolaOsMusicaCopia.Actual;
-            return c != null && c.Corriendo ? (int)Math.Round(c.Fraccion * 1000) : -1;
-        }
-        internal void Mira() { int a = Ahora(); if (a != pintada) caja.Invalidate(); }
-        void IPieza.PintaContenido(SKCanvas g)
-        {
-            pintada = Ahora();
-            if (pintada < 0) return;
-            Rectangle b = caja.Bounds; int w = b.Width, h = b.Height;
-            RocolaOsPinta.Caja(g, new Rectangle(0, 0, w - 1, h - 1), Color.FromArgb(22, 28, 56), Color.FromArgb(46, 58, 104), 1f);
-            int ancho = (int)((w - 4) * (pintada / 1000.0));
-            if (ancho > 0) PinturaXp.Rellena(g, new Rectangle(2, 2, ancho, h - 4), Acento);
         }
     }
 

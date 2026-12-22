@@ -990,7 +990,6 @@ namespace Rocola
         private static SKBitmap RocolaOsParedGenerosPastillaCasilla(Album a, int side, string familia)
         {
             System.Threading.Interlocked.Increment(ref RocolaOsPalomitoFuera.Hornadas);   // (la 55, PQ) cuenta las casillas que se hornean (BakeSeparatedCell la llama una vez por casilla)
-            RocolaOsClMide.HornEmpieza();   // (la 55, CL: solo con ROCOLA_CL_MIDE) lo que cuesta hornear la casilla, desde aqui hasta g1267
             string p = RocolaOsPgPastillaDe(a);
             SKBitmap nuevo = RocolaOsFv2PastillaNuevo(a, side, familia);   // (la 55, FV2) la marquita «NUEVO», encima de la pastilla del genero (si la hay)
             if (p == null) return nuevo;

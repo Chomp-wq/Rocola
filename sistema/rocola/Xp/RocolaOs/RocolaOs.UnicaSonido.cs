@@ -149,10 +149,9 @@ namespace Rocola
                         v => { RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveAgudos, v ? "1" : "0"); RocolaOsCadenasNuevas.Apunta("Ctrl+F3 (ventana única): agudos_mp3=" + (v ? "1" : "0")); },
                         fabrica: false, clave: RocolaOsCadenasNuevas.ClaveAgudos,
                         motivo: () => localAuto ? "Con el modo billar no actúa." : null),   // (la 59: solo en la cadena normal; antes no lo decia)
-                    UnicaFilas.Interruptor("Tono parejo entre canciones", "Corrige un poco las muy opacas o muy chillonas.", () => RocolaOsCadenasNuevas.Tono,
+                    UnicaFilas.ConCondicion(UnicaFilas.Interruptor("Tono parejo entre canciones", "Corrige un poco las muy opacas o muy chillonas.", () => RocolaOsCadenasNuevas.Tono,
                         v => { RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveTono, v ? "1" : "0"); RocolaOsCadenasNuevas.Apunta("Ctrl+F3 (ventana única): tono_parejo=" + (v ? "1" : "0")); },
-                        fabrica: false, clave: RocolaOsCadenasNuevas.ClaveTono,
-                        motivo: () => localAuto ? "Con el modo billar no actúa. Usa «Tono parejo con la medida nueva», en Billar." : null)),
+                        fabrica: false, clave: RocolaOsCadenasNuevas.ClaveTono), () => localAuto)),   // (solo actua en la cadena normal)
                 UnicaTarjeta.Nueva("ECUALIZADOR Y BIBLIOTECA", unicaNaranja, 1,
                     UnicaFilas.Texto(() => f.UnicaEqResumen()),
                     UnicaFilas.Botones(UnicaFilas.Boton("Ecualizador…", () => u.Abre("eq"))),
@@ -202,7 +201,8 @@ namespace Rocola
         {
             Form1 f = this;
             Func<bool> viva = () => nocheOn || f.SegundosPruebaNoche > 0;
-            Func<string> sinFinde = () => RocolaOsNocheFindeLee() ? null : "Se usa cuando enciendes «Otro horario viernes y sábado».";
+            Func<bool> sinFinde = () => !RocolaOsNocheFindeLee();   // con «Otro horario» apagado, sus horas no salen
+
             Func<bool> madViva = () => (nocheOn && nocheMadrugada) || (f.SegundosPruebaNoche > 0 && f.ProbandoMadrugada);
             return new UnicaHoja
             {
@@ -222,11 +222,11 @@ namespace Rocola
                     // (U2, 2-12-2026) las horas del otro horario de viernes y sabado (el interruptor esta en la pagina, junto a «Empieza a las»; con las dos filas en la
                     // pagina esta pedia 665 px de 596 y se desplazaba: aqui caben sin desplazar)
                     UnicaTarjeta.Nueva("NOCHES DE VIERNES Y SÁBADO", unicaNaranja, 0,
-                        UnicaFilas.Deslizador("Viernes y sábado desde las", "Con «Otro horario viernes y sábado» encendido.", 40, 50, () => UnicaFindeInicio(), v => { f.UnicaFindePonInicio(v); f.UnicaAhora(); },
-                            UnicaHora, fabrica: 47, clave: RocolaOsNocheHorario.ClaveDesdeMin, motivo: sinFinde),
-                        UnicaFilas.Deslizador("…y la madrugada desde las", "Nunca antes de que empiece la noche.", 22, 30, () => Math.Max(UnicaFindeMadMin(), UnicaFindeMad()),
+                        UnicaFilas.ConCondicion(UnicaFilas.Deslizador("Viernes y sábado desde las", "Con «Otro horario viernes y sábado» encendido.", 40, 50, () => UnicaFindeInicio(), v => { f.UnicaFindePonInicio(v); f.UnicaAhora(); },
+                            UnicaHora, fabrica: 47, clave: RocolaOsNocheHorario.ClaveDesdeMin), sinFinde),
+                        UnicaFilas.ConCondicion(UnicaFilas.Deslizador("…y la madrugada desde las", "Nunca antes de que empiece la noche.", 22, 30, () => Math.Max(UnicaFindeMadMin(), UnicaFindeMad()),
                             v => { f.UnicaFindePonMad(v); f.UnicaAhora(); }, v => (v % 24) + " h", fabrica: 26, clave: RocolaOsNocheHorario.ClaveMadrugada,
-                            minFn: UnicaFindeMadMin, motivo: sinFinde)),
+                            minFn: UnicaFindeMadMin), sinFinde)),
                     UnicaTarjeta.Nueva("DE MADRUGADA", unicaLila, 1,
                         UnicaFilas.Interruptor("Más bajo de madrugada", "Otra bajada de una hora, con menos grave todavía.", () => nocheMadrugada, v => { nocheMadrugada = v; },
                             fabrica: true, claveConfig: "noche_madrugada"),
@@ -298,7 +298,6 @@ namespace Rocola
         private static readonly List<string[]> unicaPeorVacia = new List<string[]>();
         private volatile List<string[]> unicaPeor;      // lo ultimo que se supo (null: aun nada)
         private long unicaPeorHuella, unicaPeorCuando; private int unicaPeorHaciendo;
-        internal Thread UnicaPeorHilo;                  // (para las pruebas)
 
         // en el hilo de la pantalla: rapido. Se vuelve a ordenar solo si cambio el numero de fichas o las veces pedidas (o cada minuto)
         private void UnicaPeorPide()
@@ -307,7 +306,7 @@ namespace Rocola
             {
                 if (Interlocked.CompareExchange(ref unicaPeorHaciendo, 1, 0) != 0) return;
                 Dictionary<string, int> veces = new Dictionary<string, int>(songCounts, songCounts.Comparer);
-                UnicaPeorHilo = RocolaOs.Hilo("unica:peor", delegate
+                RocolaOs.Hilo("unica:peor", delegate
                 {
                     try
                     {

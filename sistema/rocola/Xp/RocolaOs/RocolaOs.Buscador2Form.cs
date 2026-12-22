@@ -37,7 +37,7 @@ namespace Rocola
             return rocolaOsB2Mando && si != null && rocolaOsB2Filas.TryGetValue(si, out f);
         }
         private bool rocolaOsB2Hizo; private long rocolaOsB2FamaMs; private int rocolaOsB2FamaCuentas = -1, rocolaOsB2FamaSemana = -1;
-        internal const int RocolaOsB2Mostrar = 40, RocolaOsB2Pide = 64, RocolaOsB2Suyas = 7;
+        internal const int RocolaOsB2Mostrar = 40, RocolaOsB2Pide = 64;
 
         // g662: el indice de XP se esta rehaciendo
         private void RocolaOsBuscador2Invalida()
@@ -75,7 +75,6 @@ namespace Rocola
                     RocolaOsBuscador2.PonLocal(ix);
                 }
                 long ms = (long)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
-                RocolaOsBuscador2.ArmadoMs = ms; RocolaOsBuscador2.LocalCosas = ix.N; RocolaOsBuscador2.LocalPalabras = ix.NPal;
                 RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el indice del buscador nuevo: " + ix.N + " cosas, " + ix.NPal + " palabras, " + ms + " ms, unos "
                     + (ix.Bytes() / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB");
                 RocolaOsBuscador2Dic.Mira();   // (y de paso el catalogo, para que sugerir no espere al primer uso)

@@ -1,5 +1,5 @@
-// ROCOLA OS (fase 11): LAS DOS PIEZAS PROPIAS DEL GESTOR DE ARCHIVOS (Ctrl+F3 -> Archivos) (FASE11_navegador-archivos.md): la lista de una carpeta y el
-// editor de texto. XP no tiene ni la una ni la otra en sus hojas (Ctrl+F2 usa una ListBox blanca de Windows), asi que se pintan como las
+// ROCOLA OS (fase 11): EL EDITOR DE TEXTO DEL GESTOR DE ARCHIVOS (Ctrl+F3 -> Archivos) (FASE11_navegador-archivos.md) y el pintado comun
+// (RocolaOsPinta, que usa el gestor). XP no tiene editor en sus hojas, asi que se pinta como las
 // piezas de Ctrl+F3 (las tarjetas, los botones planos y los deslizadores de Form1.Ajustes.cs): el fondo azul oscuro de la tarjeta, el
 // contorno redondo con su borde, el renglon elegido en el color de acento, la letra de la hoja (y la de ancho fijo de XP, Courier New, en
 // el editor), con el teclado y el raton de la hoja nativa (Nativo/Pieza.cs: la caja, el foco, el tabulador, el clic y el doble clic).
@@ -14,131 +14,6 @@ using SkiaSharp;
 
 namespace Rocola
 {
-    // ======================================================================= LA LISTA DE UNA CARPETA
-    internal sealed class RocolaOsListaArchivos : IPieza, IDisposable
-    {
-        private readonly CajaPieza caja;
-        CajaPieza IPieza.Caja { get { return caja; } }
-        internal List<RocolaOsEntrada> Renglones = new List<RocolaOsEntrada>();
-        private int sel = -1, top;
-        internal const int Alto = 24, Cabecera = 26;
-        internal Color Acento = Color.FromArgb(150, 205, 255);
-        internal string TituloFecha = "Fecha";   // (la papelera: «Se tiró el»)
-        internal Letra Letra, LetraChica;
-        internal event Action Elegido;     // cambio el elegido
-        internal event Action Abre;        // doble clic o Intro
-        internal event Action Sube;        // Retroceso
-        internal RocolaOsListaArchivos() { caja = new CajaPieza(this, 0, 0); caja.RepintaConMedida = true; caja.Seleccionable = true; caja.Transparente = true; caja.BackColor = Color.Transparent; }
-        public void Dispose() { caja.Desecha(null); }
-        internal bool Focus() { return caja.Focus(); }
-        internal int Elegida { get { return sel; } set { sel = Math.Max(-1, Math.Min(value, Renglones.Count - 1)); AVista(); caja.Invalidate(); } }
-        internal RocolaOsEntrada LaElegida { get { return sel >= 0 && sel < Renglones.Count ? Renglones[sel] : null; } }
-        internal void Pon(List<RocolaOsEntrada> l, int elegida) { Renglones = l ?? new List<RocolaOsEntrada>(); top = 0; sel = -1; Elegida = elegida; }
-        private int Visibles { get { return Math.Max(1, (caja.Bounds.Height - Cabecera - 4) / Alto); } }
-        private void AVista()
-        {
-            if (sel < 0) { top = 0; return; }
-            if (sel < top) top = sel;
-            if (sel >= top + Visibles) top = sel - Visibles + 1;
-            top = Math.Max(0, Math.Min(top, Math.Max(0, Renglones.Count - Visibles)));
-        }
-        private string busca = ""; private long ultimaLetra;
-        private void Elige(int i) { int a = sel; Elegida = i; if (a != sel) { Action h = Elegido; if (h != null) h(); } }
-
-        bool IPieza.QuiereTecla(Tecla k)
-        {
-            Tecla c = k & Tecla.KeyCode;
-            return (k & (Tecla.Control | Tecla.Alt)) == 0 && (c == Tecla.Up || c == Tecla.Down || c == Tecla.PageUp || c == Tecla.PageDown || c == Tecla.Home || c == Tecla.End || c == Tecla.Enter || c == Tecla.Back);
-        }
-        void IPieza.TeclaAbajo(PulsoTecla e)
-        {
-            if (!caja.Enabled || (e.KeyData & (Tecla.Control | Tecla.Alt)) != 0) return;
-            int n = Renglones.Count; if (n == 0 && e.KeyCode != Tecla.Back) return;
-            switch (e.KeyCode)
-            {
-                case Tecla.Up: Elige(sel <= 0 ? 0 : sel - 1); break;
-                case Tecla.Down: Elige(sel < 0 ? 0 : Math.Min(n - 1, sel + 1)); break;
-                case Tecla.PageUp: Elige(Math.Max(0, sel - Visibles)); break;
-                case Tecla.PageDown: Elige(Math.Min(n - 1, Math.Max(0, sel) + Visibles)); break;
-                case Tecla.Home: Elige(0); break;
-                case Tecla.End: Elige(n - 1); break;
-                case Tecla.Enter: { Action h = Abre; if (h != null && sel >= 0) h(); } break;
-                case Tecla.Back: { Action h = Sube; if (h != null) h(); } break;
-                default:
-                    {
-                        // ESCRIBIR EL PRINCIPIO DEL NOMBRE salta a el (como el Explorador de Windows): lo escrito se junta mientras no pase 1,5 s
-                        char ch = RocolaOsEditor.CaracterUs(e.KeyCode, (e.KeyData & Tecla.Shift) != 0);
-                        if (ch == '\0' || n == 0) return;
-                        long ahora = Environment.TickCount64;
-                        if (ahora - ultimaLetra > 1500) busca = "";
-                        ultimaLetra = ahora; busca += ch;
-                        for (int i = 0; i < n; i++)
-                            if (!Renglones[i].Subir && Renglones[i].Nombre.StartsWith(busca, StringComparison.OrdinalIgnoreCase)) { Elige(i); break; }
-                        break;
-                    }
-            }
-            e.SuppressKeyPress = true;
-        }
-        private int RenglonEn(int y) { int i = (y - Cabecera - 2) / Alto; return y < Cabecera + 2 ? -1 : top + i; }
-        void IPieza.RatonAbajo(Raton e)
-        {
-            caja.Focus();
-            if (e.Button != BotonRaton.Left) return;
-            int i = RenglonEn(e.Y);
-            if (i >= 0 && i < Renglones.Count) Elige(i);
-        }
-        void IPieza.DobleClic(Raton e) { int i = RenglonEn(e.Y); if (i >= 0 && i < Renglones.Count && i == sel) { Action h = Abre; if (h != null) h(); } }
-        void IPieza.Rueda(Raton e)
-        {
-            e.Handled = true;
-            top = Math.Max(0, Math.Min(top - Math.Sign(e.Delta) * 3, Math.Max(0, Renglones.Count - Visibles)));
-            caja.Invalidate();
-        }
-        void IPieza.AlRecibirFoco() { caja.Invalidate(); }
-        void IPieza.AlPerderFoco() { caja.Invalidate(); }
-
-        void IPieza.PintaContenido(SKCanvas g)
-        {
-            Rectangle b = caja.Bounds; int w = b.Width, h = b.Height;
-            AjusteLetra aj = AjusteLetra.ClearTypeAjustada;
-            bool foco = caja.Focused;
-            RocolaOsPinta.Caja(g, new Rectangle(0, 0, w - 1, h - 1), Color.FromArgb(22, 28, 56), foco ? Color.FromArgb(110, 140, 210) : Color.FromArgb(46, 58, 104), foco ? 2f : 1f);
-            Letra f = Letra ?? caja.Font, fc = LetraChica ?? f;
-            int cTam = w - 300, cFecha = w - 166;
-            Color tenue = Color.FromArgb(138, 149, 182);
-            RocolaOsPinta.Texto(g, "Nombre", fc, tenue, 40, 6, aj);
-            RocolaOsPinta.TextoDerecha(g, "Tamaño", fc, tenue, cFecha - 24, 6, aj);
-            RocolaOsPinta.Texto(g, TituloFecha, fc, tenue, cFecha, 6, aj);
-            PinturaXp.Rellena(g, new Rectangle(10, Cabecera, w - 20, 1), Color.FromArgb(46, 58, 104));
-            if (Renglones.Count == 0) { RocolaOsPinta.Texto(g, "(vacía)", f, tenue, 40, Cabecera + 8, aj); return; }
-            int vis = Visibles;
-            for (int k = 0; k < vis && top + k < Renglones.Count; k++)
-            {
-                int i = top + k; RocolaOsEntrada en = Renglones[i];
-                int y = Cabecera + 2 + k * Alto;
-                if (i == sel)
-                {
-                    Color rel = foco ? Color.FromArgb(28, 62, 104) : Color.FromArgb(30, 38, 70);
-                    RocolaOsPinta.Caja(g, new Rectangle(4, y, w - 20, Alto - 1), rel, foco ? Acento : Color.FromArgb(60, 72, 118), 1f);
-                }
-                RocolaOsPinta.Icono(g, 14, y + 4, en);
-                Color c = en.Subir ? tenue : Color.FromArgb(222, 230, 250);
-                string nom = en.Subir ? ".. (subir)" : en.Nombre + (en.Carpeta ? "/" : "") + (en.Enlace ? "  (enlace)" : "");
-                RocolaOsPinta.Texto(g, RocolaOsPinta.Recorta(nom, f, cTam - 60, aj), f, c, 40, y + 3, aj);
-                if (!en.Carpeta) RocolaOsPinta.TextoDerecha(g, RocolaOsArchivos.Medida(en.Tamano), f, c, cFecha - 24, y + 3, aj);
-                if (!en.Subir) RocolaOsPinta.Texto(g, en.Fecha.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), f, tenue, cFecha, y + 3, aj);
-            }
-            // la barrita de donde se esta (sin flechas: la rueda, las teclas y el clic)
-            if (Renglones.Count > vis)
-            {
-                int alto = h - Cabecera - 8;
-                int pul = Math.Max(20, alto * vis / Renglones.Count);
-                int py = Cabecera + 4 + (alto - pul) * top / Math.Max(1, Renglones.Count - vis);
-                RocolaOsPinta.Caja(g, new Rectangle(w - 12, py, 6, pul), Color.FromArgb(70, 84, 132), Color.FromArgb(70, 84, 132), 1f);
-            }
-        }
-    }
-
     // ======================================================================= EL EDITOR DE TEXTO
     internal sealed class RocolaOsEditor : IPieza, IDisposable
     {
@@ -352,27 +227,6 @@ namespace Rocola
             int lo = 0, hi = s.Length;
             while (lo < hi) { int m = (lo + hi + 1) / 2; if (TextoGdiPlus.Mide(s.Substring(0, m) + "...", f, aj, new SizeF(0, 0), FormatoTexto.SinFormato).Width <= ancho) lo = m; else hi = m - 1; }
             return s.Substring(0, lo) + "...";
-        }
-        // una carpeta (amarilla), un archivo (una hoja) o una llave (un circulo con su vastago), dibujados
-        internal static void Icono(SKCanvas g, int x, int y, RocolaOsEntrada e)
-        {
-            if (e.Subir) { PinturaXp.Linea(g, x + 8, y + 3, x + 8, y + 14, Color.FromArgb(138, 149, 182), 2f, true); PinturaXp.Linea(g, x + 3, y + 8, x + 8, y + 3, Color.FromArgb(138, 149, 182), 2f, true); PinturaXp.Linea(g, x + 13, y + 8, x + 8, y + 3, Color.FromArgb(138, 149, 182), 2f, true); return; }
-            if (e.Carpeta)
-            {
-                Caja(g, new Rectangle(x, y + 1, 7, 4), Color.FromArgb(230, 186, 90), Color.FromArgb(230, 186, 90), 1f);
-                Caja(g, new Rectangle(x, y + 4, 17, 11), Color.FromArgb(240, 200, 100), Color.FromArgb(200, 160, 70), 1f);
-                return;
-            }
-            if (e.Llave)
-            {
-                using (SKPaint p = PinturaXp.Pluma(Color.FromArgb(255, 196, 96), 2f)) { p.IsAntialias = true; g.DrawCircle(x + 5, y + 8, 4, p); }
-                PinturaXp.Linea(g, x + 9, y + 8, x + 17, y + 8, Color.FromArgb(255, 196, 96), 2f, true);
-                PinturaXp.Linea(g, x + 14, y + 8, x + 14, y + 12, Color.FromArgb(255, 196, 96), 2f, true);
-                return;
-            }
-            Caja(g, new Rectangle(x + 2, y, 12, 16), Color.FromArgb(200, 210, 235), Color.FromArgb(150, 160, 190), 1f);
-            PinturaXp.Linea(g, x + 5, y + 6, x + 11, y + 6, Color.FromArgb(120, 130, 160), 1f, false);
-            PinturaXp.Linea(g, x + 5, y + 9, x + 11, y + 9, Color.FromArgb(120, 130, 160), 1f, false);
         }
     }
 }

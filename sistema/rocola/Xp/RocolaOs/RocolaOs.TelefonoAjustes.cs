@@ -101,11 +101,6 @@ namespace Rocola
             foreach (string[] b in telAjBotones) if (texto.StartsWith(b[1], StringComparison.Ordinal)) return b[0];
             return null;
         }
-        private static string TelAjAviso(string texto)
-        {
-            foreach (string[] b in telAjBotones) if (b[0].StartsWith("aviso:", StringComparison.Ordinal) && texto.StartsWith(b[1], StringComparison.Ordinal)) return b[0].Substring(6);
-            return null;
-        }
         // las hojas que no van en el telefono (la lectura de la grabacion de una USB)
         private static bool TelAjHojaFuera(string sid, string h) { return false; }   // (la 57) «Corregir las bocinas con el celular…» ya va en el telefono (las grabaciones se suben desde el)
         // las filas de una lista que cambian la salida de sonido (lo que pregunta «¿Se oye bien?» y reabre) no se eligen desde el telefono: se miran

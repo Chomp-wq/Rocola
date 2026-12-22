@@ -30,7 +30,7 @@
 #     equipo-madrugada  (en Actualizaciones) «Instalar las actualizaciones de madrugada»: el interruptor se guarda (actualiza_madrugada=0) y el aviso de que hay un sistema nuevo
 #     diag        «Diagnóstico completo»: la ventana se cierra, empieza el diagnostico y una tecla lo corta (la ventana no vuelve)
 #     sonidonoche (U2, 2-12-2026) Sonido > De noche: «Otro horario viernes y sábado» se enciende (noche_finde=1), sus dos horas en «Graves y madrugada…» se
-#                 mueven y se guardan al momento, y con el interruptor apagado esas filas dicen por que estan en gris; capturas de la pagina y de la hoja
+#                 mueven y se guardan al momento, y con el interruptor apagado esas filas no salen; capturas de la pagina y de la hoja
 #     sonidobib   (U2, 2-12-2026) Sonido > La biblioteca: el renglon de cuanto falta por medir y «Medir canciones solo con la rocola callada» (medida_solo_callada=1)
 #   W (/root/rocola-trabajo/fase11/unica-e4b/prueba), DATOS0 (los de partida de las escenas de ventanas), CAPTURAS (donde se copian las capturas
 #   de cada escena, si se pide), MEDIR_TOPE (segundos que se espera a que vuelva la ventana tras medir; 300)
@@ -843,7 +843,8 @@ if [[ " $escenas " == *" sonidonoche "* ]]; then
   corre sonidonoche "$d" KILL 90
   e=$W/sonidonoche
   revisa_espera sonidonoche
-  si "sonidonoche: con el interruptor apagado las dos horas dicen por que estan en gris (volcado de la hoja)" contiene "$e/estado-hoja-apagada.txt" "Otro horario viernes y s"
+  si "sonidonoche: con el interruptor apagado las dos horas no salen (volcado de la hoja: sin colocar)" contiene "$e/estado-hoja-apagada.txt" "Viernes y sábado desde las' @0,0,"
+  si "sonidonoche: con el interruptor encendido las dos horas salen (colocadas)" nocontiene "$e/estado-hoja-encendida.txt" "Viernes y sábado desde las' @0,0,"
   si "sonidonoche: «Otro horario viernes y sábado» quedo encendido en rocola_os.txt (noche_finde=1)" test "$(valor "$d/rocola_os.txt" noche_finde)" = 1
   nd=$(valor "$d/rocola_os.txt" noche_finde_desde); nm=$(valor "$d/rocola_os.txt" noche_finde_desde_min); mad=$(valor "$d/rocola_os.txt" noche_finde_madrugada)
   si "sonidonoche: «Viernes y sábado desde las» se guardo al momento (noche_finde_desde=$nd, noche_finde_desde_min=$nm: no las 23:30 de fabrica)" test -n "$nd" -a -n "$nm" -a "$nd$nm" != 2330

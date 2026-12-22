@@ -82,8 +82,6 @@ namespace Rocola
         private static volatile bool parar;
         // lo ultimo que se pidio al sonar (para el interruptor encendido con la cancion ya sonando)
         private static string pedidaRuta; private static bool pedidaSust, pedidaIntentada; private static RocolaOsLetra pedidaLetra;
-        private static long medidas, seguras, deTabla;
-        internal static long Medidas { get { return Interlocked.Read(ref medidas); } }
         internal static bool Midiendo { get { return midiendo != null; } }
 
         // ---------------------------------------------------------------- (pruebas) la demora y el reloj de los cuadros
@@ -154,7 +152,7 @@ namespace Rocola
             lock (cerrojo)
             {
                 Hecha h = Busca(l.Ruta, huella);
-                if (h != null) { if (h.Segura) Interlocked.Increment(ref deTabla); return h.De(l) ?? l; }
+                if (h != null) return h.De(l) ?? l;
                 if (midiendo == l.Ruta) return l;   // (se esta midiendo como la siguiente: al acabar se pone)
                 ahora = new Trabajo { Ruta = l.Ruta, Mp3 = l.Ruta, Letra = l, Sust = sust };
             }
@@ -274,7 +272,7 @@ namespace Rocola
             if (clave == null) return;
             Hecha h;
             lock (cerrojo) h = Busca(t.Ruta, huella);
-            if (h != null) { if (h.Segura) Interlocked.Increment(ref deTabla); Publica(t.Ruta, huella, h); return; }
+            if (h != null) { Publica(t.Ruta, huella, h); return; }
             if (!Sigue(t.Ruta)) return;
             if (DemoraS > 0)
             {   // (pruebas)
@@ -291,12 +289,10 @@ namespace Rocola
             RocolaOsAlineado r;
             try { r = RocolaOsAlineaCalcula.Alinea(c, l, total); }
             finally { c.Dispose(); }
-            Interlocked.Increment(ref medidas);
             double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
             long pidio = GC.GetAllocatedBytesForCurrentThread() - antesMem;
             string texto = RocolaOsAlineaCalcula.Texto(l, r);
             RocolaOsLetraAlineaTabla.Pon(clave, texto);
-            if (r.Seguro) Interlocked.Increment(ref seguras);
             RocolaOs.Apunta(Nombre, Path.GetFileName(t.Ruta) + (t.Siguiente ? " (la siguiente)" : "") + ": "
                 + (r.Seguro ? "alineada: desfase " + Math.Round(r.Global * 1000).ToString("0", CultureInfo.InvariantCulture) + " ms, " + r.Movidos + " versos movidos a la voz, "
                     + r.ConPalabras + " con sus palabras a sus silabas (confianza " + r.Confianza + ", " + r.Cuadran + " de " + r.Versos + " versos cuadran)"
@@ -318,13 +314,6 @@ namespace Rocola
                     return h.De(actual);
                 }
             });
-        }
-
-        // (la prueba y el estado) lo que lleva la sesion
-        internal static string Resumen()
-        {
-            return "medidas=" + Medidas.ToString(CultureInfo.InvariantCulture) + " seguras=" + Interlocked.Read(ref seguras).ToString(CultureInfo.InvariantCulture)
-                + " de_la_tabla=" + Interlocked.Read(ref deTabla).ToString(CultureInfo.InvariantCulture);
         }
     }
 

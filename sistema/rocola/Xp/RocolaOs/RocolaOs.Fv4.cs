@@ -30,7 +30,7 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = FAjustes,
-                Que = "ayudas de Ctrl+F3: buscar un ajuste (F8) y el estado de un vistazo (F9); las dos con su clave, apagadas de fabrica",
+                Que = "ayudas de Ctrl+F3: buscar un ajuste (F8) y el estado de un vistazo (F9); las dos con su clave, encendidas de fabrica",
                 DeFabrica = true,
                 Claves = new[]
                 {
@@ -81,7 +81,6 @@ namespace Rocola
         private UnicaTarjeta UnicaTarjetaPedidas(UnicaCtx u)
         {
             return UnicaTarjeta.Nueva("LO QUE SE PIDE AQUÍ", Color.FromArgb(255, 196, 120), 0,
-                UnicaB.Os("Guardar lo que se pide junto", "Canción, hora y día; nada de los clientes.", RocolaOsFv4.KGuardar, nuevo: true),
                 UnicaB.Os("«También pidieron…»", "Al pedir en el buscador, 3 que se piden junto.", RocolaOsFv4.KJuntas,
                     motivo: () => RocolaOsSugerencias.Activa ? null : "Necesita «Sugerencias al buscar».", nuevo: true),
                 UnicaB.Os("«Pedida N veces esta semana»", "En el disco y en el buscador, desde 3 veces.", RocolaOsFv4.KSemana, nuevo: true),
