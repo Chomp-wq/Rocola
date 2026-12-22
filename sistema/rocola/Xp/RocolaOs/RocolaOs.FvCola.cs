@@ -181,7 +181,7 @@ namespace Rocola
             {
                 rocolaOsFvVisto = np;
                 rocolaOsFvFestejo = null;
-                if (np != null && rocolaOsFvVistoListo && !np.IsVideo && !RocolaOsCasaReg.Es(np) && !ReferenceEquals(np, rocolaOsFvInmediato)
+                if (np != null && rocolaOsFvVistoListo && !np.IsVideo && !RocolaOsCasaReg.Es(np) && !RocolaOsInfEs(np) && !ReferenceEquals(np, rocolaOsFvInmediato)
                     && unchecked(Environment.TickCount - rocolaOsFvInicio) >= RocolaOsFv.FestejoArranqueMs)
                 { rocolaOsFvFestejo = np; rocolaOsFvFestejoDesde = Environment.TickCount; }
             }
