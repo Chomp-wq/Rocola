@@ -192,7 +192,7 @@ async function lee(){
   const s=seq,r=await pide('api/estado');leyendo=false;
   if(r&&s==seq&&!vuelo)estado(r.j)
   /* volvio la red: la vista abierta que se quedo sin leer se vuelve a pedir */
-  if(r&&D.reintenta){D.reintenta=false;if(vista()=='escondidas')escCarga();   /* (sin borrar lo buscado) */
+  if(r&&D.reintenta){D.reintenta=false;if(vista()=='escondidas'){escCarga();if(D.escQ&&!D.halla)escBusca(D.escQ)}   /* (sin borrar lo buscado; lo escrito sin red se busca ya) */
     else if(['disco','artista','diario','cambios','semana','papelera','sec','ajustes'].includes(vista()))alEntrar()}}
 /* una orden: se pinta ya lo tocado y la rocola corrige */
 async function manda(ruta,q,ya){

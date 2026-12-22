@@ -122,6 +122,63 @@ def escena_cae():
     A.si('... y los creditos igual', A.creditos() == cr, (cr, A.creditos()))
     r.cierra(); ap.kill()
 
+def escena_vuelve():
+    # (la 59, segunda vuelta) solo hay de Spotify en la fila. Cortado desde antes de intentarlo: a los 45 s queda puesto «Spotify no disponible». Al volver
+    # Spotify suena en un minuto como mucho, tambien despues del tercer fallo y aunque su conexion haya parpadeado varias veces antes
+    print('== vuelve (Spotify regresa: suena en menos de un minuto; el aviso fijo sale tambien sin sesion)')
+    import atexit, glob, subprocess
+    api, falso = os.environ.get('API', '/tmp/g1tel-api'), os.environ.get('FALSO', '/tmp/g1tel-falso')
+    if not (os.path.exists(api + '/api-falsa.dll') and os.path.exists(falso + '/soloist-falso.dll')):
+        A.si('estan la API falsa y el Soloist falso compilados', False, (api, falso)); return
+    r = A.Rocola('vuelve', ajustes='telefono_pedir=1\r\nspotify=1\r\n')
+    with open(os.path.join(r.d, 'rocola_spotify_api.txt'), 'w') as f: f.write('client_id=id-de-prueba\nclient_secret=secreto-de-prueba\n')
+    os.chmod(os.path.join(r.d, 'rocola_spotify_api.txt'), 0o600)
+    puerto = A.PUERTO + 9; od = os.path.join(r.dir, 'api'); so = os.path.join(r.dir, 'soloist'); os.makedirs(od); os.makedirs(so)
+    ap = subprocess.Popen(['dotnet', api + '/api-falsa.dll', str(puerto), od, 'id-de-prueba', 'secreto-de-prueba', 'refresco-1'], stdout=open(od + '/salida.txt', 'w'), stderr=subprocess.STDOUT)
+    atexit.register(ap.kill)
+    A.espera(lambda: os.path.exists(od + '/listo'), 20)
+    # el vigilante falso de siempre, leyendo su modo de un archivo cada vez que vuelve a abrir el Soloist
+    vig = os.path.join(r.dir, 'vigila.sh'); t = open(os.path.join(G, '..', 'spotify-xp', 'vigilante-falso.sh'), encoding='utf-8').read()
+    ancla = '  dotnet "$SOLOIST_FALSO_BIN/soloist-falso.dll"'; assert t.count(ancla) == 1
+    open(vig, 'w', encoding='utf-8').write(t.replace(ancla, '  set -a; unset SOLOIST_FALSO_SOLO_CARGA SOLOIST_FALSO_SESION; [ -f "$ROCOLA_SOLOIST_DATOS/modo.env" ] && . "$ROCOLA_SOLOIST_DATOS/modo.env"; set +a\n' + ancla)); os.chmod(vig, 0o755)
+    def modo(x):
+        open(so + '/modo.env', 'w').write(x + '\n')
+        for c in glob.glob('/proc/[0-9]*/cmdline'):
+            try: l = open(c, 'rb').read().split(b'\0')
+            except OSError: continue
+            if any(b'soloist-falso.dll' in x for x in l) and so.encode() in l: os.kill(int(c.split('/')[2]), signal.SIGKILL)
+    B = 'http://127.0.0.1:%d' % puerto
+    r.extra = {'ROCOLA_SPOTIFY_API': B + '/v1', 'ROCOLA_SPOTIFY_CUENTAS': B, 'ROCOLA_CATALOGO_URL': B + '/catalogo', 'ROCOLA_PORTADAS_CATALOGO': B, 'ROCOLA_SOLOIST_DATOS': so,
+               'ROCOLA_SOLOIST_BIN': vig, 'SOLOIST_FALSO_BIN': falso, 'SOLOIST_FALSO_LOG': r.dir + '/falso.txt', 'VIGILANTE_FALSO_LOG': r.dir + '/vigilante.txt'}
+    if not r.arranca(): return
+    j = {}
+    def busca():
+        j.clear(); j.update(A.get('api/c59/buscar', q='inventad')); return len(j.get('spotify', [])) >= 3
+    A.si('tres de Spotify para pedir', A.espera(busca, 90), j)
+    if not j.get('spotify'): r.cierra(); ap.kill(); return
+    suena = lambda: (A.estado().get('suena') or {})
+    toca = lambda: suena().get('hay') and suena().get('pos', 0) > 1
+    def bita(): return ''.join(open(f, encoding='utf-8', errors='replace').read() for f in glob.glob(r.d + '/rocola_os_bitacora*.txt'))
+    cola = lambda: len(A.estado()['pedir']['cola'])
+    # 1. «cargando» sin sonido: dos fallos y vuelve
+    modo('SOLOIST_FALSO_SOLO_CARGA=1'); time.sleep(8); cr = A.creditos()
+    for x in j['spotify'][:3]: A.pide('POST', 'api/pedir/poner', id=x['ref']); time.sleep(1)
+    A.si('no empieza y las tres esperan', A.espera(lambda: bita().count('no empezo: espera en la fila') >= 1 and cola() == 3, 60), cola())
+    A.si('sin nada mas que tocar se vuelve a probar al minuto (tres fallos)', A.espera(lambda: bita().count('no empezo: espera en la fila') >= 3, 230), bita().count('no empezo'))
+    modo(''); t0 = time.time()
+    A.si('vuelve despues del tercer fallo: suena en menos de 75 s', A.espera(toca, 75), (suena(), cola()))
+    print('      tardo %.0f s' % (time.time() - t0))
+    A.si('los creditos igual', A.creditos() == cr, (cr, A.creditos()))
+    # 2. sin sesion desde antes de intentarla: el aviso fijo a los 45 s
+    n = bita().count('queda puesto'); modo('SOLOIST_FALSO_SESION=0'); time.sleep(3)
+    A.pide('POST', 'api/pedir/saltar')
+    A.si('sin sesion: a los 45 s de silencio queda puesto el aviso', A.espera(lambda: bita().count('queda puesto') > n, 90), bita()[-600:])
+    A.si('... y las que faltan siguen en la fila', cola() >= 1, cola())
+    modo(''); t0 = time.time()
+    A.si('vuelve la sesion: suena en menos de 75 s', A.espera(toca, 75), (suena(), cola()))
+    print('      tardo %.0f s' % (time.time() - t0))
+    r.cierra(); ap.kill()
+
 def escena_tope():
     print('== tope (el celular del dueno en la fiesta: 20 por minuto y mas de 30 en la fila)')
     r = A.Rocola('tope', ajustes='telefono_pedir=1\r\n')
