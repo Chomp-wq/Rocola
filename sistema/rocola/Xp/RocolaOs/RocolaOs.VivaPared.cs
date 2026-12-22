@@ -17,6 +17,9 @@ namespace Rocola
     internal static class RocolaOsVpa
     {
         internal const int MarcoMs = 150, OlaMs = 360, FilaMs = 140;
+        // SOLO para fotografiar el movimiento: ROCOLA_VIVA_LENTO=20 lo hace 20 veces mas lento (sin la variable, 1)
+        internal static readonly double Lento = double.TryParse(Environment.GetEnvironmentVariable("ROCOLA_VIVA_LENTO"),
+            System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double l) && l >= 1 ? l : 1;
 
         // EL MARCO: de donde viene (x, y, w, h de lo que se ve) a donde va (el de la elegida, que puede estar creciendo)
         internal struct Viaje
@@ -41,7 +44,7 @@ namespace Rocola
                     t0 = ms;
                 }
                 tx = bx; ty = by;
-                float k = (float)((ms - t0) / MarcoMs);
+                float k = (float)((ms - t0) / (MarcoMs * Lento));
                 if (k < 1f)
                 {
                     k = RocolaOsViva.Frena(k);
@@ -50,18 +53,18 @@ namespace Rocola
                 vx = x; vy = y; vw = w; vh = h;
             }
             // cuanto respira el halo: despacio, y algo menos recien movido
-            internal float Respira(double ms) { return (.72f + .3f * (float)Math.Sin(ms * .0019) + .29f) * (ms - t0 < 400 ? .85f : 1f); }
+            internal float Respira(double ms) { return (.72f + .3f * (float)Math.Sin(ms * .0019) + .29f) * (ms - t0 < 400 * Lento ? .85f : 1f); }
         }
 
         // LA OLA: una casilla a los dtMs de cambiar de pagina (dir 1 = la nueva llega por la derecha)
         internal static void Ola(int col, int fila, int dir, float dtMs, bool vieja, out float ox, out float oy, out float esc, out float alfa)
         {
-            float v = dtMs / 1000f - (dir > 0 ? col + fila : 5 - col + 2 - fila) * .016f;
+            float v = dtMs / (float)(1000 * Lento) - (dir > 0 ? col + fila : 5 - col + 2 - fila) * .016f;
             oy = 0f;
             if (vieja)
             {
                 float o = RocolaOsViva.Lim(1f - v / .12f);
-                if (dtMs >= 200f) o = 0f;
+                if (dtMs >= 200 * Lento) o = 0f;
                 alfa = o * .9f; ox = -dir * 26f * (1f - o); esc = .94f + .06f * o;
                 return;
             }
@@ -86,13 +89,14 @@ namespace Rocola
         internal object RocolaOsVpaPagina() { return albumView == null ? null : albumView.Page; }
 
         // el puesto, en la pagina de la pared, del disco que tiene lo que suena; -1 si ninguno. Se busca solo al cambiar algo.
-        private object rocolaOsVpaPag; private string rocolaOsVpaKey; private int rocolaOsVpaPuesto = -1;
+        private object rocolaOsVpaPag, rocolaOsVpaPri; private string rocolaOsVpaKey; private int rocolaOsVpaPuesto = -1;
         internal int RocolaOsVpaSuena()
         {
             List<Album> p = albumView == null ? null : albumView.Page;
             if (p == null || sonandoKey.Length == 0) return -1;
-            if (ReferenceEquals(p, rocolaOsVpaPag) && ReferenceEquals(sonandoKey, rocolaOsVpaKey)) return rocolaOsVpaPuesto;
-            rocolaOsVpaPag = p; rocolaOsVpaKey = sonandoKey; rocolaOsVpaPuesto = -1;
+            object pri = p.Count > 0 ? p[0] : null;
+            if (ReferenceEquals(p, rocolaOsVpaPag) && ReferenceEquals(pri, rocolaOsVpaPri) && ReferenceEquals(sonandoKey, rocolaOsVpaKey)) return rocolaOsVpaPuesto;
+            rocolaOsVpaPag = p; rocolaOsVpaPri = pri; rocolaOsVpaKey = sonandoKey; rocolaOsVpaPuesto = -1;
             for (int i = 0; i < p.Count && rocolaOsVpaPuesto < 0; i++)
             {
                 Album a = p[i];
@@ -120,7 +124,7 @@ namespace Rocola
         private partial class AlbumView
         {
             // el tiempo que dura el cambio de pagina: el de la ola o el de deslizar
-            internal static int RocolaOsVpaMs { get { return RocolaOsViva.Ola ? RocolaOsVpa.OlaMs : SlideMs; } }
+            internal static int RocolaOsVpaMs { get { return RocolaOsViva.Ola ? (int)(RocolaOsVpa.OlaMs * RocolaOsVpa.Lento) : SlideMs; } }
 
             // mueve una casilla de la pagina que llega (o de la que se va) segun la ola; corrido = lo que ya le puso el deslizamiento
             private void RocolaOsVpaOla(ref GpuGridCell c, int i, float dt, float corrido, bool vieja)
@@ -164,15 +168,15 @@ namespace Rocola
         {
             if (!RocolaOsViva.Brillo || gridN < 2) return;
             double ms = AhoraMs();
-            double t = ms % VpaReflejoCada;
+            double t = ms % (VpaReflejoCada * RocolaOsVpa.Lento) / RocolaOsVpa.Lento;
             if (t > VpaReflejoDura) return;
-            int i = (int)(RocolaOsVpa.Azar((int)(ms / VpaReflejoCada)) * gridN) % gridN;
+            int i = (int)(RocolaOsVpa.Azar((int)(ms / (VpaReflejoCada * RocolaOsVpa.Lento))) * gridN) % gridN;
             if (gridBuf[i].Sel) i = (i + 1) % gridN;
             GpuGridCell c = gridBuf[i];
             if (c.Sel || c.A < .99f || !c.HasCover || c.CoverRect.Width < 24f) return;
             Rectangle cara = StaticFace(new RectangleF(0, 0, c.CoverRect.Width, c.CoverRect.Height));
             float fx = c.CoverRect.X + cara.X, fy = c.CoverRect.Y, fw = cara.Width, fh = cara.Height;
-            float s = (float)(t / VpaReflejoDura) * 2.6f - .3f, pico = 87f * WallOpacity * (.35f + .65f * RocolaOsCielo.Escena.Calma);
+            float s = (float)(t / VpaReflejoDura) * 2.6f - .3f, pico = 87f * WallOpacity * RocolaOsCielo.Escena.Calma;
             const float bw = .3f;
             int v = FranjaRecortada(0, s - bw, s, 0f, pico, fx, fy, fw, fh);
             v = FranjaRecortada(v, s, s + bw, pico, 0f, fx, fy, fw, fh);
@@ -222,7 +226,7 @@ namespace Rocola
         private void RocolaOsVpaChispas(double ms)
         {
             if (!RocolaOsViva.Chispas) return;
-            float t = (float)((ms - Form1.MonedaCaeMs) / 1000.0), k = t / .75f;
+            float t = (float)((ms - Form1.MonedaCaeMs) / (1000.0 * RocolaOsVpa.Lento)), k = t / .75f;
             if (t < 0f || k >= 1f) return;
             float e = Height / 1024f, x = monedaCuadro.GolpeX, y = monedaCuadro.GolpeY - 13f * e;
             float al = (1f - k) * (1f - k * .3f);
@@ -266,9 +270,9 @@ namespace Rocola
                 { vpaDisco = vpaLista.Disco; vpaAbre = ms; vpaFila = vpaLista.Fila; vpaPrimera = vpaLista.PrimeraDe; vpaFilaVe = vpaLista.Fila; vpaFilaMs = -1e9; }
                 else if (vpaPrimera != vpaLista.PrimeraDe) { vpaPrimera = vpaLista.PrimeraDe; vpaFila = vpaLista.Fila; vpaFilaMs = -1e9; }
                 else if (vpaFila != vpaLista.Fila) { vpaFila = vpaLista.Fila; vpaFilaDe = vpaFilaVe; vpaFilaMs = ms; }
-                vpaEntrando = ms - vpaAbre < RocolaOsVpa.EntraS * 1000;
-                vpaFilaVe = RocolaOsViva.Mez(vpaFilaDe, vpaFila, RocolaOsViva.Frena((float)((ms - vpaFilaMs) / RocolaOsVpa.FilaMs)));
-                if (ms - vpaFilaMs >= RocolaOsVpa.FilaMs) vpaFilaVe = vpaFila;
+                vpaEntrando = ms - vpaAbre < RocolaOsVpa.EntraS * 1000 * RocolaOsVpa.Lento;
+                vpaFilaVe = RocolaOsViva.Mez(vpaFilaDe, vpaFila, RocolaOsViva.Frena((float)((ms - vpaFilaMs) / (RocolaOsVpa.FilaMs * RocolaOsVpa.Lento))));
+                if (ms - vpaFilaMs >= RocolaOsVpa.FilaMs * RocolaOsVpa.Lento) vpaFilaVe = vpaFila;
                 int w = vpaLista.Lista.Width, h = vpaLista.Filas, col = vpaLista.Acento.ToArgb();
                 if (vpaFilaTex == IntPtr.Zero || w != vpaFilaW || h != vpaFilaH || col != vpaFilaColor)
                 {
@@ -300,7 +304,7 @@ namespace Rocola
             if (y1 <= y0 || x1 <= 0) return false;
             uint c = (alfa << 24) | 0x00FFFFFFu;
             VpaUiTrozo(0, 0, uiBmpW, y0, 0, c); VpaUiTrozo(x1, y0, uiBmpW, y1, 0, c); VpaUiTrozo(0, y1, uiBmpW, uiBmpH, 0, c);
-            float z = RocolaOsVpa.Entra(0, vpaLista.Cuantas, (float)((AhoraMs() - vpaAbre) / 1000.0));
+            float z = RocolaOsVpa.Entra(0, vpaLista.Cuantas, (float)((AhoraMs() - vpaAbre) / (1000.0 * RocolaOsVpa.Lento)));
             VpaUiTrozo(0, y0, x1, y1, 14f * k * (1f - z), ((uint)(alfa * z) << 24) | 0x00FFFFFFu);
             return true;
         }
@@ -316,8 +320,8 @@ namespace Rocola
         {
             if (!vpaEnDisco || i > 2) return false;
             double ms = AhoraMs();
-            float s = (float)((ms - vpaAbre) / 1000.0);
-            bool viaja = ms - vpaFilaMs < RocolaOsVpa.FilaMs;
+            float s = (float)((ms - vpaAbre) / (1000.0 * RocolaOsVpa.Lento));
+            bool viaja = ms - vpaFilaMs < RocolaOsVpa.FilaMs * RocolaOsVpa.Lento;
             if (!vpaEntrando && !viaja) return false;
             uint a = ink >> 24;
             float k = Height / 1024f;
