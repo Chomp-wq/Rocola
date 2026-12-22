@@ -268,6 +268,8 @@ namespace Rocola
             int anchoTxt = (int)Math.Ceiling(Math.Max(mT.Width, mD.Width)) + 4;
             int ancho = Math.Min(libre, Math.Max(320, padX + dIcono + entreIc + anchoTxt + padDer));
             int alto = Math.Max(dIcono + 2 * padY - 4, (int)Math.Ceiling(mT.Height) + entreRen + (int)Math.Ceiling(mD.Height) + 2 * padY);
+            // (la 59) con textos_59 la nota de abajo tiene dos renglones: el letrero los tapa enteros (sin 0:00 ni barra, no hay que subirlo)
+            if (RocolaOsVista59.Textos) alto = Math.Max(alto, 2 * (lblNow.Top + lblNow.Height + 18 - (lblNowTop.Top + lblNow.Top + lblNow.Height) / 2));
             Size tam = new Size(ancho, alto);
             SKBitmap bmp = Mapas.Nuevo(tam.Width, tam.Height);
             {
@@ -300,7 +302,7 @@ namespace Rocola
             if (t.Bmp != null) t.Bmp.Dispose();
             t.Bmp = bmp; t.Ver++;
             int yMed = (lblNowTop.Top + lblNow.Top + lblNow.Height) / 2;
-            t.X = x0; t.Y = Math.Max(0, Math.Min(yMed - tam.Height / 2, (progress != null ? progress.Top : int.MaxValue / 2) - 14 - tam.Height));   // (sube lo que haga falta para no quedar pegado a la barra)
+            t.X = x0; t.Y = Math.Max(0, Math.Min(yMed - tam.Height / 2, (progress != null && !RocolaOsVista59.Textos ? progress.Top : int.MaxValue / 2) - 14 - tam.Height));   // (sube lo que haga falta para no quedar pegado a la barra)
             t.Desde = GpuPanel.AhoraMs(); t.Salida = -1; t.Tick = Environment.TickCount; t.Entrada = lastInput; t.Has = true;
             RocolaOsAvisoGrande.Pone("elige_todas", true);
         }
