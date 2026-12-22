@@ -206,6 +206,14 @@ namespace Rocola
             return c;
         }
 
+        // g2036: la casilla elegida no pinta su portada plana ni su contorno: quedaban a la vista cuando el cubo se encoge en la esquina
+        private bool RocolaOsVivaTapada(ref GpuGridCell c, bool hayCubo)
+        {
+            if (!RocolaOsViva.Cubos || !c.Sel || !hayCubo || selTexA == IntPtr.Zero) return false;
+            c.Layout.TopAt = c.Layout.BottomAt = c.Layout.LeftAt = c.Layout.RightAt = Rectangle.Empty;
+            return true;
+        }
+
         // g2021: antes del cubo elegido. true = ya se dibujo (el giro), no dibujar el de XP.
         private bool RocolaOsVivaSel(ref GpuCubeState cs)
         {

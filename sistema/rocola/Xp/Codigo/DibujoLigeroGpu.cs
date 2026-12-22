@@ -375,7 +375,7 @@ namespace Rocola
             for (int i = 0; i < gridN; i++)
             {
                 GpuGridCell c = gridBuf[i];
-                if (!c.Direct || c.FullCover == null || nativeGridTex[i] == IntPtr.Zero) continue;
+                if (!c.Direct || (c.Sel && RocolaOsViva.Cubos) || c.FullCover == null || nativeGridTex[i] == IntPtr.Zero) continue;   // ROCOLA OS g2037: (XP) if (!c.Direct || c.FullCover == null || nativeGridTex[i] == IntPtr.Zero) continue; — (la 59, viva_cubos) bajo la casilla elegida el cielo si se pinta: ahi ya no hay portada plana y el cubo puede verse mas chico
                 if (c.X + c.W <= 0f || c.X >= Width) continue;
                 int ca = (int)(Math.Max(0f, Math.Min(1f, c.A * WallOpacity)) * 255f + 0.5f);
                 if (ca < 255) continue;

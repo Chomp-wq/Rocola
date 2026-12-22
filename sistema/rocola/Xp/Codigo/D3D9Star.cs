@@ -2762,7 +2762,7 @@ namespace Rocola
                         int ca = (int)(Math.Max(0f, Math.Min(1f, c.A * WallOpacity)) * 255f + 0.5f);
                         if (ca <= 0) continue;
                         float apagada = atenua[i];   // portada enfocada: las demas, un poco mas oscuras (0 = como siempre)
-                        if (c.Direct && !(c.Sel && RocolaOsViva.Cubos && cs.Sel.Has && selTexA != IntPtr.Zero)) DrawNativeCover(i, c, ColorCelda(ca, apagada));   // ROCOLA OS g2036: (XP) if (c.Direct) DrawNativeCover(i, c, ColorCelda(ca, apagada)); — (la 59, viva_cubos) debajo del cubo elegido no queda la portada plana: al pasar la esquina el cubo se encoge y asomaba
+                        if (c.Direct && !RocolaOsVivaTapada(ref c, cs.Sel.Has)) DrawNativeCover(i, c, ColorCelda(ca, apagada));   // ROCOLA OS g2036: (XP) if (c.Direct) DrawNativeCover(i, c, ColorCelda(ca, apagada)); — (la 59, viva_cubos) debajo del cubo elegido no queda la portada plana: al pasar la esquina el cubo se encoge y asomaba
                         if (gridTex[i] == IntPtr.Zero) continue;
                         if (c.Layout.Width > 0)
                         { DrawAtlasCell(gridTex[i], c, gridU[i], gridV[i], ColorCelda(ca, apagada)); continue; }
