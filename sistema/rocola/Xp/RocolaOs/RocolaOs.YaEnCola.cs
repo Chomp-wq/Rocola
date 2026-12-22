@@ -86,6 +86,7 @@ namespace Rocola
         // g1632 y g1633 (AddSong y ChooseSearchResult), y RocolaOs.SpotifyPide.cs: si el freno paro la cancion, su aviso en vez de «Esa ya va seguida»
         private bool RocolaOsYaEnColaAvisa(bool buscador)
         {
+            if (RocolaOsFiestaAvisaLlena(buscador)) return true;
             if (yaEnColaFrenada == null) return RocolaOsYaSuenaAvisa(buscador);
             yaEnColaFrenada = null;
             string t, d; YaEnColaTexto(yaEnColaLugar, yaEnColaSeg, out t, out d);

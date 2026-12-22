@@ -35,6 +35,7 @@ namespace Rocola
         internal static bool? RocolaOsNocheEnRango(DateTime t, int desdeHora, int hastaHora)
         {
             if (!RocolaOs.Activo) return null;
+            if (RocolaOsFiestaVa) return false;   // (la 59, F1: en la fiesta la noche no baja)
             int min = RocolaOsNocheAlDia();
             return RocolaOsNocheHorario.EnNoche(t, rocolaOsNocheFinde, desdeHora, min, rocolaOsNocheFindeDesde, rocolaOsNocheFindeMin, hastaHora);
         }

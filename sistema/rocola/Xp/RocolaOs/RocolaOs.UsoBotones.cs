@@ -113,11 +113,11 @@ namespace Rocola
 
         // ================================================================ g1884 y g1885: el disco abierto de quien ya pago
         private int RocolaOsUsoDiscoSecs(int deSiempre)
-        { return credits > 0 && RocolaOsUso.Detalles ? RocolaOsUso.DiscoConCreditosSecs : deSiempre; }
+        { return RocolaOsCredVe > 0 && RocolaOsUso.Detalles ? RocolaOsUso.DiscoConCreditosSecs : deSiempre; }
         // la atraccion espera a que el disco se cierre
         private int RocolaOsUsoAtraccionSecs(int deSiempre)
         {
-            if (credits <= 0 || panelSongs == null || !panelSongs.Visible || !RocolaOsUso.Detalles) return deSiempre;
+            if (RocolaOsCredVe <= 0 || panelSongs == null || !panelSongs.Visible || !RocolaOsUso.Detalles) return deSiempre;
             return RocolaOsUso.DiscoConCreditosSecs + 5;
         }
 
@@ -135,7 +135,7 @@ namespace Rocola
         {
             RocolaOsRejaLatido();
             // la pared regresa a «Lo mas sonado» (o a la primera letra) 60 s despues de quedar sola y sin creditos
-            if (credits > 0 || !RocolaOsUso.Detalles) { rocolaOsSinCreditosDesde = 0; return; }
+            if (RocolaOsCredVe > 0 || !RocolaOsUso.Detalles) { rocolaOsSinCreditosDesde = 0; return; }
             long ahora = Environment.TickCount64;
             if (rocolaOsSinCreditosDesde == 0) rocolaOsSinCreditosDesde = ahora;
             if (ahora - rocolaOsSinCreditosDesde < RocolaOsUso.ParedRegresaMs || (DateTime.Now - lastInput).TotalMilliseconds < RocolaOsUso.ParedRegresaMs) return;

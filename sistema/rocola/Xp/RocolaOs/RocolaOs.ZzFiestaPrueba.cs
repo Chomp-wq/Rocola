@@ -1,0 +1,58 @@
+// LA PRUEBA DEL MODO FIESTA Y LAS 12 (la 59): rocola-xp --prueba-fiesta. Cuentas sin pantalla; los creditos con la rocola entera, en
+// Pruebas/RocolaOs/fiesta/prueba.sh.
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+
+namespace Rocola
+{
+    public partial class Form1
+    {
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void RocolaOsFiestaPruebaRegistra() { RocolaOsOrdenes.Si("--prueba-fiesta", RocolaOsFiestaPrueba); }
+
+        private static int RocolaOsFiestaPrueba(string[] args)
+        {
+            int mal = 0;
+            Action<string, bool> si = (que, v) => { Console.WriteLine((v ? "BIEN  " : "MAL   ") + que); if (!v) mal++; };
+            DateTime d(int dia, int h, int m) => new DateTime(2026, 12, dia, h, m, 0);
+            si("hasta: empieza el 24 a las 21 -> el 25 a las 8", RocolaOsFiestaHastaDe(d(24, 21, 0)) == d(25, 8, 0));
+            si("hasta: empieza el 25 a las 2 (mismo dia del negocio) -> el 25 a las 8", RocolaOsFiestaHastaDe(d(25, 2, 0)) == d(25, 8, 0));
+            si("hasta: empieza a las 7:30 -> la manana siguiente", RocolaOsFiestaHastaDe(d(25, 7, 30)) == d(26, 8, 0));
+
+            string antes = RocolaOs.Ajuste(RocolaOsFiestaClaveHasta) ?? "";
+            RocolaOs.PonAjuste(RocolaOsFiestaClaveHasta, "");
+            si("sin fiesta: la noche de las 23:45 es de noche", RocolaOsNocheEnRango(d(21, 23, 45), 22, 7) == true && !RocolaOsFiestaVa);
+            RocolaOs.PonAjuste(RocolaOsFiestaClaveHasta, DateTime.Now.AddHours(3).ToString("yyyy-MM-dd HH:mm"));
+            si("con fiesta: ni a las 23:45 ni a la 1:30 es de noche", RocolaOsFiestaVa && RocolaOsNocheEnRango(d(21, 23, 45), 22, 7) == false && RocolaOsNocheEnRango(d(22, 1, 30), 22, 7) == false);
+            RocolaOs.PonAjuste(RocolaOsFiestaClaveHasta, DateTime.Now.AddMinutes(-2).ToString("yyyy-MM-dd HH:mm"));
+            si("con la hora pasada ya no hay fiesta", !RocolaOsFiestaVa && RocolaOsNocheEnRango(d(21, 23, 45), 22, 7) == true);
+            RocolaOs.PonAjuste(RocolaOsFiestaClaveHasta, antes);
+
+            // el animo Fiesta: sube dos horas y despues va por olas, sin salirse
+            double[] sube = new double[5]; for (int i = 0; i < 5; i++) sube[i] = RocolaOsInfObjetivoFiesta(0.5, i * 0.5, 0, 0);
+            si("animo Fiesta: sube en las primeras 2 horas (" + string.Join(" ", Array.ConvertAll(sube, x => x.ToString("0.00"))) + ")", sube[4] > sube[2] && sube[2] > sube[0] && sube[4] - sube[0] > 0.1);
+            double[] ola = new double[12]; for (int i = 0; i < 12; i++) ola[i] = RocolaOsInfObjetivoFiesta(0.5, 3, i, 0);
+            bool olas = true; for (int i = 0; i < 12; i += 6) olas &= ola[i] < ola[i + 1] && ola[i + 1] < ola[i + 2] && ola[i + 2] < ola[i + 3] && ola[i + 4] < ola[i + 3] - 0.15 && ola[i + 4] < ola[i];
+            si("animo Fiesta: olas de 4 subiendo y 2 de descanso (" + string.Join(" ", Array.ConvertAll(ola, x => x.ToString("0.00"))) + ")", olas);
+            bool dentro = true; foreach (double b in new[] { -1.0, 0.05, 0.95 }) for (int i = 0; i < 12; i++) { double t = RocolaOsInfObjetivoFiesta(b, 5, i, 0.25); dentro &= t >= 0.35 && t <= 0.92; }
+            si("animo Fiesta: siempre entre 0.35 y 0.92", dentro);
+
+            // las 12 de Nochebuena
+            DateTime doce = new DateTime(2026, 12, 25, 0, 0, 0); int cuenta;
+            si("las 12: los fuegos del 25-12 a las 00:00 duran 40 s; los de Ano Nuevo, 4 min", RocolaOsDoce.Dura(doce) == 40 && RocolaOsDoce.Dura(new DateTime(2027, 1, 1)) == 240);
+            si("las 12: el 24 a las 23:59:50 ya estan anunciados", RocolaOsCalendario.ProximosFuegos(new DateTime(2026, 12, 24, 23, 59, 50), null, out cuenta) == doce && cuenta == 0);
+            si("las 12: a las 00:00:39 siguen; a las 00:00:41 ya no", RocolaOsCalendario.ProximosFuegos(doce.AddSeconds(39), null, out cuenta) == doce && RocolaOsCalendario.ProximosFuegos(doce.AddSeconds(41), null, out cuenta) != doce);
+            si("las 12: la navidena solo de 00:00 a 03:00 del 25", RocolaOsDoceHora(doce) && RocolaOsDoceHora(doce.AddHours(2.9)) && !RocolaOsDoceHora(doce.AddMinutes(-1)) && !RocolaOsDoceHora(doce.AddHours(3)));
+
+            // los topes del celular del dueno
+            int q; bool todas = true;
+            for (int i = 0; i < 20; i++) todas &= RocolaOsTelefonoPedir.PasaTope("Fiesta", out q, 20);
+            si("tope: 20 por minuto en la fiesta y la 21 no", todas && !RocolaOsTelefonoPedir.PasaTope("Fiesta", out q, 20));
+            Console.WriteLine(mal == 0 ? "PRUEBA FIESTA: TODO BIEN" : "PRUEBA FIESTA: " + mal + " MAL");
+            return mal;
+        }
+    }
+}

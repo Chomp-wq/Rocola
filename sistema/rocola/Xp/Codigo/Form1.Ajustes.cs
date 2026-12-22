@@ -354,7 +354,7 @@ namespace Rocola
             // entraba, fallaba al llegarle el turno y devolvia el credito, una y otra vez). Va antes que los creditos:
             // de nada sirve pedir una moneda para algo que no va a sonar.
             if (!it.IsVideo && it.Song != null && EstaDanada(it.Song.Path)) return AddResult.Danada;
-            if (credits <= 0)
+            if (RocolaOsFiestaPone(it, out AddResult libre)) return libre; if (credits <= 0)   // ROCOLA OS g1960: (XP) if (credits <= 0) — (la 59, modo fiesta) en la fiesta con canciones libres se crea y se gasta un credito aqui mismo (RocolaOs/RocolaOs.ModoFiesta.cs); sin fiesta, false
             {   // sin creditos no se puede poner nada, y ademas la capsula se SACUDE: a las dos de la
                 // manana nadie lee el letrero, pero un movimiento si se ve.
                 if (pastCred != null) { pastCred.Aviso(); pastCred.Invalidate(); }

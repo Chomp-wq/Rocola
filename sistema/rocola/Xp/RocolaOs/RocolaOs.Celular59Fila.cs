@@ -74,7 +74,7 @@ namespace Rocola
             C59ModosLee();   // (tras una reapertura la primera foto sale antes del primer latido)
             double resta = C59Resta(), seg = resta;
             b.Append("\"fila\":[");
-            int mostrar = Math.Min(queue.Count, RocolaOsTelefonoPedir.ListaMaxima), n = 0;
+            int mostrar = Math.Min(queue.Count, TfFilaMax), n = 0;
             for (int i = 0; i < mostrar; i++)
             {
                 PlayItem q = queue[i]; if (q == null) continue;
@@ -138,7 +138,7 @@ namespace Rocola
             int entraron = 0; List<long> ids = new List<long>(); PlayItem primera = null; string porque = null;
             foreach (C59Cancion c in d.Canciones)
             {
-                if (queue.Count >= RocolaOsTelefonoPedir.FilaMaxima) { porque = "La fila está llena."; break; }
+                if (queue.Count >= TfFilaMax) { porque = "La fila está llena."; break; }
                 if (credits >= int.MaxValue - 4) { porque = "Hay demasiados créditos en la rocola."; break; }
                 PlayItem it; string m;
                 bool ok = c.Spotify != null ? TfPoneSpotify(p.Nombre, c.Spotify, out it, out m) : TfPoneLocal(p.Nombre, c.Pista, d.Album, out it, out m);

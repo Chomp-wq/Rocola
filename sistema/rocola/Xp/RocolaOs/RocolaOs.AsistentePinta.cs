@@ -118,7 +118,7 @@ namespace Rocola
             else
             {
                 RocolaOsAsistenteTextos(asistentePaso, out titulo, out texto, out teclas);
-                int total, numero = RocolaOsAsistenteNumero(m, asistentePaso, credits > 0, out total);
+                int total, numero = RocolaOsAsistenteNumero(m, asistentePaso, RocolaOsCredVe > 0, out total);
                 arriba = GuiaBienAhora ? "¡MUY BIEN! SIGUIENTE PASO" : numero > 0 ? "PASO " + numero + " DE " + total : "SIGAMOS";
             }
             return PintaGuiaAsistente(w, h, arriba, titulo, texto, teclas, asistenteLogroTick != 0);

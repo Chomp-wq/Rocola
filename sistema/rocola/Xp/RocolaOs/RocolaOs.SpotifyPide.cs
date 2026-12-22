@@ -243,8 +243,8 @@ namespace Rocola
             if (r == AddResult.Added)
             {
                 RocolaOsSpotifyPublicaSiguiente();   // (rapido-spotify: por si es la siguiente, sin esperar al latido)
-                Interlocked.Increment(ref RocolaOsSpotify.Cobradas); RocolaOsSpotifyDiario.Pedida();   // (2-12-2026, el diario)
-                RocolaOsSpSemanaApunta(p);   // (4-12-2026, encargo SV) lo mas pedido de la semana: se recuerda 7 dias (RocolaOs.SpotifyVistaForm.cs)
+                if (TfDe(it, false)?.NoDevuelve != true) { Interlocked.Increment(ref RocolaOsSpotify.Cobradas); RocolaOsSpSemanaApunta(p); }   // (la libre de la fiesta no cuenta como cobrada)
+                RocolaOsSpotifyDiario.Pedida();   // (2-12-2026, el diario)   // (4-12-2026, encargo SV) lo mas pedido de la semana: se recuerda 7 dias (RocolaOs.SpotifyVistaForm.cs)
                 int puesto = queue.IndexOf(it) + 1;   // 0: ya suena
                 RocolaOsSpotify.Apunta("COBRADA " + p.Uri + " «" + (p.Titulo ?? "") + "» de «" + (p.Artista ?? "") + "»: 1 credito, "
                     + (puesto > 0 ? "turno " + puesto.ToString(CultureInfo.InvariantCulture) + " en la cola" : "suena ya") + "; quedan " + credits.ToString(CultureInfo.InvariantCulture) + " creditos"
@@ -312,6 +312,7 @@ namespace Rocola
         // g20 (Codigo/Form1.Datos.cs, RecordPlay): lo de Spotify no cuenta (R6). false = lo de XP (cuenta).
         private bool RocolaOsSpotifyNoCuenta(PlayItem it)
         {
+            if (rocolaOsFiestaPoniendo) return true;   // (la 59: una cancion libre de la fiesta no cuenta en lo mas pedido)
             return RocolaOs.Activo && it != null && !it.IsVideo && it.Song != null && RocolaOs.Encendida(RocolaOsSpotify.Nombre) && RocolaOsSpotify.EsUriDeCancion(it.Song.Path);
         }
     }

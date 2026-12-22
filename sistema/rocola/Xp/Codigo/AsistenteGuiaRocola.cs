@@ -95,7 +95,7 @@ namespace Rocola
             if (RocolaOsAsistenteEvalua()) return; if (asistenteMision == MisionCancion || asistenteMision == MisionBuscar)   // ROCOLA OS g81: (XP) if (asistenteMision == MisionCancion || asistenteMision == MisionBuscar) — el latido de una guia de Spotify: el paso que toca, mirando lo que pasa de verdad (RocolaOs/RocolaOs.Asistente.cs; las de XP, false)
             {
                 if (asistentePedidos != asistentePedidosBase) { Logro(); return; }
-                PonPaso(PasoParaCancion(asistenteMision, searchOpen, EnResultados, EnDisco, credits));
+                PonPaso(PasoParaCancion(asistenteMision, searchOpen, EnResultados, EnDisco, RocolaOsCredVe));   // ROCOLA OS g1962: (XP) EnDisco, credits)); — (la 59) en la fiesta libre la guia no pide moneda; sin fiesta, los creditos
                 return;
             }
             // Aprender a moverse: cinco pasos seguidos; cada uno se da por hecho al verlo pasar.

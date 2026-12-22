@@ -240,7 +240,7 @@ namespace Rocola
             {
                 nocheAvisada = esNoche;
                 // Al EMPEZAR la noche no hay aviso: baja una hora, tan despacio que los clientes no lo noten. El de cuando acaba se queda.
-                if (!esNoche) ShowToast("Se acabo el modo noche: vuelve el volumen de siempre", Color.FromArgb(38, 78, 132));
+                if (!esNoche && !RocolaOsFiestaVa) ShowToast("Se acabo el modo noche: vuelve el volumen de siempre", Color.FromArgb(38, 78, 132));   // ROCOLA OS g1961: (XP) if (!esNoche) ShowToast — (la 59) al empezar la fiesta no se dice que se acabo el modo noche; sin fiesta, igual
             }
             // Lo que toca ahora: la noche baja por su avance (una hora, pareja en dB), y de madrugada la madrugada por el suyo (otra hora); «Probar»
             // va directo al nivel entero (de la noche o de la madrugada) con su rampa rapida.

@@ -41,11 +41,13 @@ namespace Rocola
         internal override void Pinta(GpuPanel p, int capa)
         {
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
-            if (f == null || !f.FI4 || !f.Hoy.ProximosFuegos.HasValue) { Alto(); return; }
+            bool doce = f != null && f.Hoy.ProximosFuegos.HasValue && RocolaOsDoce.Es(f.Hoy.ProximosFuegos.Value);
+            if (f == null || (!f.FI4 && !doce) || !f.Hoy.ProximosFuegos.HasValue) { Alto(); return; }
+            double dura = RocolaOsDoce.Dura(f.Hoy.ProximosFuegos.Value);
             RocolaOsCieloEscena e = RocolaOsCielo.Escena;
             double t = (RocolaOsCielo.AhoraLocal() - f.Hoy.ProximosFuegos.Value).TotalSeconds;   // <0: falta para empezar (la cuenta)
             int cuenta = f.Hoy.CuentaFuegos;
-            if (t < -cuenta || t >= RocolaOsCalendario.FuegosMinutos * 60) { Alto(); return; }
+            if (t < -cuenta || t >= dura) { Alto(); return; }
             // donde hay cielo libre de texto en esta escena
             float ymax, ytop, xmin, xmax, vis = 1f;
             if (e.Modo == 4)
@@ -80,7 +82,7 @@ namespace Rocola
             if (double.IsNaN(inicioFuegos)) inicioFuegos = t;
             // ---- los nacimientos (a lo mas 3 por segundo, y con la calma, mas espaciados)
             if (proximoS < 0) proximoS = ahoraS;
-            if (ahoraS >= proximoS && t < RocolaOsCalendario.FuegosMinutos * 60 - 3)
+            if (ahoraS >= proximoS && t < dura - (doce ? 1.5 : 3))
             {
                 if (ahoraS - ultimos[ult] >= 1.0)
                 {
@@ -110,6 +112,8 @@ namespace Rocola
                 for (int i = 0; i < gn; i++) st.GlowBatchAdd(gx[i], gy[i], gr[i], gc[i]);
                 st.GlowBatchEnd();
             }
+            // (las 12: «¡Feliz Navidad!» en medio del cielo libre, entra en 1 s y sale en los 3 ultimos)
+            if (doce) RocolaOsDoceLetrero.Pinta(st, e.Ancho * 0.5f, ytop + (ymax - ytop) * 0.56f, e.Ancho, (float)Math.Min(1.0, Math.Min(t, (dura - t) / 3.0)) * vis);
         }
 
         private static void RectangleFCubo(int w, int h, out float ymax)

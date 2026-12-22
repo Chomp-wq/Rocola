@@ -253,7 +253,7 @@ namespace Rocola
         {
             try
             {
-                if (!RocolaOsFv4.Guardar && !RocolaOsFv4.Juntas) return;
+                if (rocolaOsFiestaPoniendo || !RocolaOsFv4.Guardar && !RocolaOsFv4.Juntas) return;
                 if (it == null || it.IsVideo || it.Song == null || string.IsNullOrEmpty(it.Song.Path)) return;
                 DateTime ahora = DateTime.Now;
                 RocolaOsPedidasCarga();
