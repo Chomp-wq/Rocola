@@ -90,6 +90,14 @@ namespace Rocola
         // ---------------------------------------------------------------- tocar la senal de la prueba
         private SalidaNuevaPruebaSonido rocolaOsTecPrueba;
         private string rocolaOsTecQue = "";
+        private int rocolaOsTecDesde;                                    // cuando empezo (para dejar «¡Ya raspa!» vivo un poco despues de acabar)
+        internal const double TecGraciaSeg = 3.0;
+        internal bool RocolaOsTecPuedeRaspar()
+        {
+            SalidaNuevaPruebaSonido p = rocolaOsTecPrueba;
+            if (p == null || rocolaOsTecQue != "tope") return false;
+            return p.Sonando || (!p.Cortada && unchecked(Environment.TickCount - rocolaOsTecDesde) < (int)((RocolaOsTecnicasSenal.RafagasSegundos + 0.5 + TecGraciaSeg) * 1000));
+        }
         internal static volatile string RocolaOsTecDice = "";
         internal bool RocolaOsTecSonando(string que) { SalidaNuevaPruebaSonido p = rocolaOsTecPrueba; return p != null && p.Sonando && rocolaOsTecQue == que; }
         internal string RocolaOsTecToca(string que)
@@ -103,7 +111,7 @@ namespace Rocola
             // (la 59) la del tope suena sin el volumen del dueno, o sea como con el volumen en 0 (arriba del todo): se mide el amplificador, no el volumen puesto
             SalidaNuevaPruebaSonido p = SalidaNueva.EmpiezaPrueba(new RocolaOsTecnicasFuente(y), "tecnica del equipo: " + que, 1f, que != "tope");
             if (p == null) return "No se pudo: la salida está ocupada o cerrada.";
-            rocolaOsTecPrueba = p; rocolaOsTecQue = que; RocolaOsTecDice = "";
+            rocolaOsTecPrueba = p; rocolaOsTecQue = que; RocolaOsTecDice = ""; rocolaOsTecDesde = Environment.TickCount;
             RocolaOs.Apunta("tecnicas_equipo", "prueba «" + que + "» por la salida nueva sola, " + (que == "tope" ? "con el volumen en 0" : "con el volumen del dueño puesto"));
             return "";
         }
@@ -111,9 +119,13 @@ namespace Rocola
         internal int RocolaOsTecYaRaspa()
         {
             SalidaNuevaPruebaSonido p = rocolaOsTecPrueba;
-            if (p == null || !p.Sonando || rocolaOsTecQue != "tope") return 0;
+            if (!RocolaOsTecPuedeRaspar()) return 0;
             int n = RocolaOsTecnicasSenal.EscalonQueRaspo(p.SegundosOidos);
-            if (n > 0) { RocolaOsTecPara(); RocolaOsTecDice = "Apuntado: raspó en el escalón " + n + "."; }
+            if (n > 0)
+            {
+                RocolaOsTecPara(); rocolaOsTecPrueba = null;
+                RocolaOsTecDice = "Apuntado: raspó en el escalón " + n + " (pico " + RocolaOsTecnicasAnalisis.Niveles(n - 1) + " dBFS). Si fue el anterior, baja uno.";
+            }
             return n;
         }
         internal void RocolaOsTecPara()
@@ -126,7 +138,11 @@ namespace Rocola
         {
             SalidaNuevaPruebaSonido p = rocolaOsTecPrueba;
             if (p == null || rocolaOsTecQue != que) return RocolaOsTecDice;
-            if (!p.Sonando) { rocolaOsTecPrueba = null; return RocolaOsTecDice = p.Cortada ? "Se cortó porque empezó una canción: repite la prueba." : "Acabó."; }
+            if (!p.Sonando)
+            {
+                if (RocolaOsTecPuedeRaspar()) return "Acabó. Si raspó, toca «¡Ya raspa!» ahora.";
+                rocolaOsTecPrueba = null; return RocolaOsTecDice = p.Cortada ? "Se cortó porque empezó una canción: repite la prueba." : "Acabó.";
+            }
             double o = p.SegundosOidos;
             if (que == "retardo")
             {
@@ -225,7 +241,7 @@ namespace Rocola
                         UnicaFilas.Texto(() => "Primero «Ajustar el amplificador» (la otra hoja); si ya lo ajustaste, no muevas las perillas. Suenan ráfagas que suben 1 dB por escalón, con el volumen en 0 (arriba del todo). En cuanto raspe o prenda la luz de recorte, toca «¡Ya raspa!»."),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => f.RocolaOsTecSonando("tope") ? "Parar las ráfagas" : "Tocar las ráfagas (40 s)",
                             () => { if (f.RocolaOsTecSonando("tope")) f.RocolaOsTecPara(); else aviso = f.RocolaOsTecToca("tope"); }, () => !f.RocolaOsTecSonando("tope") && ocupada()),
-                            UnicaFilas.Boton("¡Ya raspa!", () => { int n = f.RocolaOsTecYaRaspa(); if (n > 0) { malDesde = n; puesto = false; } }, () => !f.RocolaOsTecSonando("tope"))),
+                            UnicaFilas.Boton("¡Ya raspa!", () => { int n = f.RocolaOsTecYaRaspa(); if (n > 0) malDesde = n; }, () => !f.RocolaOsTecPuedeRaspar())),
                         UnicaFilas.Texto(() => { string e = f.RocolaOsTecEstado("tope"); return RocolaOsTecnicasLector.Leyendo ? RocolaOsTecnicasLector.Progreso : e.Length > 0 ? e : aviso; }),
                         UnicaFilas.Botones(UnicaFilas.Boton("Leer la grabación de la USB (opcional)", () => RocolaOsTecnicasLector.Empieza("tope"), ocupada)),
                         UnicaFilas.Texto(() => RocolaOsTecnicasLector.Aviso.Length > 0 ? RocolaOsTecnicasLector.Aviso : RocolaOsTecnicasLector.Escalera != null ? RocolaOsTecnicasLector.Escalera.Mensaje

@@ -167,6 +167,10 @@ namespace Rocola
             Si("las rafagas suben 1 dB por escalon y la ultima es -5 dBFS", RocolaOsTecnicasSenal.NivelDelEscalon(0) == -18 && RocolaOsTecnicasSenal.NivelDelEscalon(13) == -5);
             Si("«¡Ya raspa!»: antes de los escalones no apunta; a medio escalon 3, el 3; recien empezado el 3, todavia el 2; al final, el 14",
                 RocolaOsTecnicasSenal.EscalonQueRaspo(3.0) == 0 && RocolaOsTecnicasSenal.EscalonQueRaspo(10.5) == 3 && RocolaOsTecnicasSenal.EscalonQueRaspo(9.1) == 2 && RocolaOsTecnicasSenal.EscalonQueRaspo(100) == 14);
+            // tarde: tocar hasta 2,9 s despues de que raspo la rafaga de 1 kHz del escalon 3 (empieza en el segundo 10) sigue apuntando el 3
+            bool tarde = true; for (double dt = 0.6; dt <= 2.9; dt += 0.1) tarde &= RocolaOsTecnicasSenal.EscalonQueRaspo(10.0 + dt) == 3;
+            Si("«¡Ya raspa!» tocado hasta 2,9 s tarde apunta el escalon que raspo, nunca uno mas alto; en la primera pausa no apunta nada", tarde
+                && RocolaOsTecnicasSenal.EscalonQueRaspo(12.9) == 3 && RocolaOsTecnicasSenal.EscalonQueRaspo(4.5) == 0);
             int k; int e = RocolaOsTecnicasSenal.EscaloDe(4.1, out k); int e2 = RocolaOsTecnicasSenal.EscaloDe(5.1, out k);
             Si("el reloj de la hoja: a los 4,1 s la rafaga de 80 Hz del escalon 1; a los 5,1 la de 1 kHz", e == 0 && QueEn(4.1) == 1 && QueEn(5.1) == 2 && QueEn(4.8) == 0 && e2 == 0);
             // el techo con la tecnica 10: el menor

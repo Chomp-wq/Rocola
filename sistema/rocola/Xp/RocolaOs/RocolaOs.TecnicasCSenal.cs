@@ -92,12 +92,14 @@ namespace Rocola
                 y[(a + i) * 2] += v; y[(a + i) * 2 + 1] += v;
             }
         }
-        // el escalon (1..14) que se apunta al apretar «¡Ya raspa!» en el segundo s: la mano llega tarde, asi que si el escalon acaba de empezar es el anterior (0: ninguno)
+        // el escalon (1..14) que se apunta al apretar «¡Ya raspa!» en el segundo s: la mano llega tarde (flechas o telefono), asi que hasta que la rafaga de 1 kHz
+        // del nuevo sono y paso un rato todavia cuenta el anterior: ante la duda, el mas bajo (0: ninguno)
+        internal const double ReaccionSeg = 1.5;
         internal static int EscalonQueRaspo(double s)
         {
             if (s < EscaloInicio) return 0;
             int k, e = EscaloDe(s, out k);
-            if (e > 0 && s - EscaloInicio - e * EscaloCada < 0.3) e--;
+            if (s - EscaloInicio - e * EscaloCada < ReaccionSeg) e--;
             return e + 1;
         }
         // en el segundo s de las rafagas: que escalon (0..13), y que suena (0 nada, 1 la de 80 Hz, 2 la de 1 kHz); -1 antes de los escalones
