@@ -60,6 +60,7 @@ namespace Rocola
             }
             public NAudio.Wave.WaveFormat WaveFormat { get { return sp.WaveFormat; } }
             public float Volume { set { sp.Volume = value; } }
+            internal RocolaOsFuenteSpotify Nucleo { get { return sp; } }   // (la 59: la letra mira por donde va la de Spotify)
             public TimeSpan CurrentTime { get { return sp.CurrentTime; } }
             public TimeSpan TotalTime
             {

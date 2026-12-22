@@ -42,6 +42,7 @@ namespace Rocola
         // (la 55, encargo L) la letra ALINEADA CON LA VOZ es otra foto con los MISMOS versos y sus tiempos corregidos: esta es la de LRCLIB de la que
         // sale (null en una sin alinear). Se pone una sola vez, antes de publicarla (RocolaOs.LetraAlinea.cs)
         internal RocolaOsLetra Original;
+        internal double Ritmo = -1;   // (la 59: segundos por silaba de la cancion, se calcula una vez; RocolaOs.LetraPalabras.cs)
         internal RocolaOsLetra(string ruta, string proveedor, bool sincronizada, double[] tiempos, string[] versos)
         { Ruta = ruta; Proveedor = proveedor; Sincronizada = sincronizada; Tiempos = tiempos; Versos = versos; }
         // EL VERSO QUE SE CANTA en pos (s): su numero (-1 antes del primero o sin tiempos) y el siguiente que dice algo (-1 si no hay)
@@ -68,6 +69,9 @@ namespace Rocola
 
     internal static class RocolaOsLetraSuena
     {
+        // (la 59) LA LETRA A SU TIEMPO: sin clave nueva en pantalla; apagada (letra_a_tiempo=0), como antes
+        internal const string ClaveATiempo = "letra_a_tiempo";
+        internal static bool ATiempo { get { return RocolaOs.Activo && RocolaOs.AjusteSiNo(ClaveATiempo); } }
         internal const string UserAgent = "rocola-xp/1 (Rocola OS)";
         internal const int CacheMax = 64;
         internal static readonly int FrenoRedMs = FrenoDe(Environment.GetEnvironmentVariable("ROCOLA_LETRA_FRENO_MS"));   // (2 min; las pruebas lo acortan)
@@ -98,7 +102,7 @@ namespace Rocola
         {
             lock (cerrojo)
             {
-                pendiente = p; Volatile.Write(ref pidiendo, p.Ruta);
+                pendiente = p; Volatile.Write(ref pidiendo, p.Ruta); Volatile.Write(ref posAhora, 0);
                 RocolaOsLetra l;
                 Volatile.Write(ref actual, cache.TryGetValue(p.Ruta, out l) ? RocolaOsLetraAlinea.EnMemoria(l) : null);   // (la 55: la alineada si ya se tiene; apagado, la misma)
                 if (hilo == null) hilo = RocolaOs.Hilo("letra_cielo", Bucle);
@@ -111,8 +115,10 @@ namespace Rocola
             despierta.Set();
         }
         // el verso de la posicion de lo que suena (cada latido)
+        private static double posAhora;   // (la 59: por donde va lo que suena, para no cambiar de letra a media cancion)
         internal static void Mira(string ruta, double pos)
         {
+            if (Volatile.Read(ref pidiendo) == ruta) Volatile.Write(ref posAhora, pos);
             RocolaOsLetra l = Actual;
             if (l == null || l.Ruta != ruta) { if (Verso != null) Volatile.Write(ref verso, null); return; }
             // (la 55) la letra alineada con la voz: apagado el interruptor, vuelve la de LRCLIB al momento; encendido con la cancion ya sonando, se pide
@@ -135,9 +141,11 @@ namespace Rocola
                 lock (cerrojo) { p = pendiente; pendiente = null; }
                 if (p != null)
                 {
-                    RocolaOsLetra l = Busca(p);
-                    l = RocolaOsLetraAlinea.AlEmpezar(l, p);   // (la 55: la alineada con la voz si ya se tiene, o se encarga medirla; apagado, la misma)
-                    lock (cerrojo) { if (Volatile.Read(ref pidiendo) == p.Ruta) Volatile.Write(ref actual, l); }
+                    bool mejorable;
+                    RocolaOsLetra l = Busca(p, out mejorable);
+                    RocolaOsLetra puesta = RocolaOsLetraAlinea.AlEmpezar(l, p);   // (la 55: la alineada con la voz si ya se tiene, o se encarga medirla; apagado, la misma)
+                    lock (cerrojo) { if (Volatile.Read(ref pidiendo) == p.Ruta) Volatile.Write(ref actual, puesta); }
+                    if (mejorable) PideMejor(p, l);
                 }
                 string e = Estado();
                 if (e != escrito) { escrito = e; EscribeEstado(e); }
@@ -191,13 +199,130 @@ namespace Rocola
             lock (cerrojo) { if (cache.TryGetValue(p.Ruta, out l)) return l; if (sinLetra.Contains(p.Ruta)) return null; }
             l = DeRun(p.Ruta);
             if (l != null) return l;
-            string sinTiempos; bool contesto;
-            return DeLrclib(p, out sinTiempos, out contesto);
+            string sinTiempos; bool contesto, mejorable;
+            l = DeLrclib(p, out sinTiempos, out contesto, out mejorable);
+            return mejorable ? Mejora(p, l) ?? l : l;   // (la 59: la misma que se pondra al sonar)
+        }
+
+        // (la 59, letra_a_tiempo) LA MEJOR: se pide la lista, y la que salga mejor queda para la proxima vez; ahora solo se cambia si aun no empezo a
+        // cantarse un verso (que la letra no brinque a media cancion)
+        private static void PideMejor(Pedido p, RocolaOsLetra l)
+        {
+            RocolaOsLetra m = Mejora(p, l);
+            if (m == null) return;
+            lock (cerrojo)
+            {
+                sinLetra.Remove(p.Ruta);
+                if (!cache.ContainsKey(p.Ruta)) { orden.Enqueue(p.Ruta); while (orden.Count > CacheMax) cache.Remove(orden.Dequeue()); }
+                cache[p.Ruta] = m;
+            }
+            ARun(m, p.Ruta);
+            if (Volatile.Read(ref pidiendo) != p.Ruta || !SePuedeCambiar(Actual, m, Volatile.Read(ref posAhora))) return;
+            RocolaOsLetra puesta = RocolaOsLetraAlinea.AlEmpezar(m, p);
+            lock (cerrojo) { if (Volatile.Read(ref pidiendo) == p.Ruta) Volatile.Write(ref actual, puesta); }
+        }
+        // ¿se puede cambiar la que se ve? si no hay ninguna, si; una sin tiempos, solo al principio; con tiempos, antes del primer verso de las dos (la
+        // posicion vista es de hace a lo mas un latido)
+        internal const double MargenCambioS = 1.5;
+        internal static bool SePuedeCambiar(RocolaOsLetra vista, RocolaOsLetra nueva, double pos)
+        {
+            if (vista == null) return true;
+            if (!vista.Sincronizada) return pos < 5;
+            return pos + MargenCambioS < Math.Min(PrimerVerso(vista), PrimerVerso(nueva));
+        }
+        private static double PrimerVerso(RocolaOsLetra l)
+        {
+            if (l != null && l.Sincronizada) for (int i = 0; i < l.Versos.Length; i++) if (l.Versos[i].Length > 0) return l.Tiempos[i];
+            return double.MaxValue;
+        }
+        // la busqueda (/api/search) por titulo y artista, y la mejor de la lista; null si ninguna es mejor que la que se tiene
+        private static RocolaOsLetra Mejora(Pedido p, RocolaOsLetra tengo)
+        {
+            if (Environment.TickCount64 < Interlocked.Read(ref frenoHasta)) return null;
+            string api = Api, titulo = p.DeSpotify ? TituloLimpio(p.Titulo) : p.Titulo.Trim();
+            string primero = p.DeSpotify ? ArtistaPrimero(p.Artista) : p.Artista.Trim();
+            foreach (string ar in primero.Equals(p.Artista.Trim(), StringComparison.Ordinal) ? new[] { primero } : new[] { primero, p.Artista.Trim() })
+            {
+                int cod;
+                string lista = Pide(api, api + "/api/search?track_name=" + Uri.EscapeDataString(titulo) + "&artist_name=" + Uri.EscapeDataString(ar), out cod);
+                if (lista == null) return null;
+                RocolaOsLetra m = LaMejor(p, lista, titulo, ar, tengo);
+                if (m != null) return m;
+            }
+            return null;
+        }
+        // LA MEJOR DE LA LISTA: la misma cancion (titulo, artista y las marcas de otra grabacion de los dos lados), a 2 s como mucho; entre esas, primero
+        // con palabras sanas, despues con versos y la duracion mas cercana. Solo si le gana a la que se tiene (palabras, o versos con tiempo)
+        private static readonly string[] MarcasQueCuentan = { "vivo", "mezcla", "acustica", "karaoke" };
+        private static string Marcas(string s)
+        {
+            string m = "," + RocolaOsCalidad.MarcasDe(s) + ",", r = "";
+            foreach (string x in MarcasQueCuentan) if (m.IndexOf("," + x + ",", StringComparison.Ordinal) >= 0) r += x + " ";
+            return r;
+        }
+        internal static RocolaOsLetra LaMejor(Pedido p, string lista, string titulo, string artista, RocolaOsLetra tengo)
+        {
+            string tt = RocolaOsCalidad.Normaliza(TituloLimpio(titulo)), aa = " " + RocolaOsCalidad.Normaliza(artista) + " ", marcas = Marcas(p.Titulo + " | " + p.Disco);
+            try
+            {
+                using (JsonDocument d = JsonDocument.Parse(lista))
+                {
+                    if (d.RootElement.ValueKind != JsonValueKind.Array) return null;
+                    RocolaOsLetra mejor = null; double puntos = double.MaxValue;
+                    foreach (JsonElement e in d.RootElement.EnumerateArray())
+                    {
+                        if (e.ValueKind != JsonValueKind.Object) continue;
+                        JsonElement v;
+                        string t = e.TryGetProperty("trackName", out v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+                        string a = e.TryGetProperty("artistName", out v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+                        string disco = e.TryGetProperty("albumName", out v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+                        if (RocolaOsCalidad.Normaliza(TituloLimpio(t)) != tt || Marcas(t + " | " + disco) != marcas) continue;
+                        string an = " " + RocolaOsCalidad.Normaliza(a) + " ";
+                        if (an.Trim().Length == 0 || (an.IndexOf(aa, StringComparison.Ordinal) < 0 && aa.IndexOf(an, StringComparison.Ordinal) < 0)) continue;
+                        double dur = e.TryGetProperty("duration", out v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
+                        double dif = p.Duracion > 0 && dur > 0 ? Math.Abs(dur - p.Duracion) : 0;
+                        if (dif > 2) continue;
+                        string sinTiempos;
+                        RocolaOsLetra l = DeRegistro(p.Ruta, e, out sinTiempos);
+                        if (l == null) continue;
+                        double pts = dif + (l.Palabras != null ? 0 : 100);
+                        if (pts < puntos) { puntos = pts; mejor = l; }
+                    }
+                    if (mejor == null) return null;
+                    bool gana = tengo == null || !tengo.Sincronizada || (mejor.Palabras != null && tengo.Palabras == null);
+                    return gana ? mejor : null;
+                }
+            }
+            catch { return null; }
+        }
+        // LA LETRA CON TIEMPOS DE UN REGISTRO DE LRCLIB (o null; sinTiempos: su plainLyrics). (4-12-2026) si trae el tiempo de CADA PALABRA (hasWordSync)
+        // sale de su lyricsfile (YAML); si no se entiende, de syncedLyrics
+        internal static RocolaOsLetra DeRegistro(string ruta, JsonElement e, out string sinTiempos)
+        {
+            sinTiempos = null;
+            if (e.ValueKind != JsonValueKind.Object) return null;
+            JsonElement s;
+            string yaml = null; bool conPalabras = false;
+            if (e.TryGetProperty("hasWordSync", out s) && s.ValueKind == JsonValueKind.True
+                && e.TryGetProperty("lyricsfile", out s) && s.ValueKind == JsonValueKind.String) { yaml = s.GetString(); conPalabras = true; }
+            string lrc = e.TryGetProperty("syncedLyrics", out s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
+            if (e.TryGetProperty("plainLyrics", out s) && s.ValueKind == JsonValueKind.String) sinTiempos = s.GetString();
+            RocolaOsLetra l = conPalabras ? RocolaOsLetraPalabras.DeLyricsfile(ruta, "LRCLIB", yaml) : null;
+            // (la 59, letra_a_tiempo) palabras que no son de fiar: se usan los versos del registro y se reparten por silabas
+            if (l != null && ATiempo)
+            {
+                RocolaOsLetra v = DeLrc(ruta, "LRCLIB", lrc);
+                if (!RocolaOsLetraPalabras.Sanas(l, v)) { if (v != null) l = v; else l.Palabras = null; }
+            }
+            return l ?? DeLrc(ruta, "LRCLIB", lrc);
         }
 
         // LA LETRA DE UNA CANCION: de memoria, de /run, de LRCLIB, de su MP3 (en este orden). Tambien la usa la orden de prueba (sin hilo).
-        internal static RocolaOsLetra Busca(Pedido p)
+        // mejorable: LRCLIB acaba de contestar algo sin tiempos por palabra (PideMejor)
+        internal static RocolaOsLetra Busca(Pedido p) { bool m; return Busca(p, out m); }
+        private static RocolaOsLetra Busca(Pedido p, out bool mejorable)
         {
+            mejorable = false;
             RocolaOsLetra l;
             lock (cerrojo) { if (cache.TryGetValue(p.Ruta, out l)) return l; }
             l = DeRun(p.Ruta);
@@ -205,7 +330,7 @@ namespace Rocola
             {
                 lock (cerrojo) { if (sinLetra.Contains(p.Ruta)) return null; }   // (LRCLIB ya dijo que no en la sesion: nada, sin otra peticion)
                 string sinTiempos; bool contesto;
-                l = DeLrclib(p, out sinTiempos, out contesto);
+                l = DeLrclib(p, out sinTiempos, out contesto, out mejorable);
                 if (l == null && p.Mp3 != null)
                 {
                     string uslt = null;
@@ -240,9 +365,9 @@ namespace Rocola
         }
         // LRCLIB: la sincronizada (o null), y en sinTiempos la que no trae tiempos, si la dio
         // contesto: LRCLIB dijo algo (200 o un 4xx que no es 429); false si no se pregunto (el freno) o no contesto (sin red, 5xx, 429)
-        private static RocolaOsLetra DeLrclib(Pedido p, out string sinTiempos, out bool contesto)
+        private static RocolaOsLetra DeLrclib(Pedido p, out string sinTiempos, out bool contesto, out bool mejorable)
         {
-            sinTiempos = null; contesto = true;
+            sinTiempos = null; contesto = true; mejorable = false;
             if (string.IsNullOrWhiteSpace(p.Titulo) || string.IsNullOrWhiteSpace(p.Artista)) return null;
             if (Environment.TickCount64 < Interlocked.Read(ref frenoHasta)) { contesto = false; return null; }   // (la red fallo hace poco: nada)
             string api = Api;
@@ -256,6 +381,7 @@ namespace Rocola
             if (p.Duracion > 0) u.Append("&duration=").Append(p.Duracion.ToString(CultureInfo.InvariantCulture));
             int cod;
             string cuerpo = Pide(api, u.ToString(), out cod);
+            bool deGet = cuerpo != null;
             if (cuerpo == null && cod == 0) { contesto = false; return null; }
             // (2-12-2026) tras un 404 (o un 400) SIEMPRE una busqueda por titulo y artista, tambien con disco y duracion: /api/get solo acepta la
             // duracion a 2 s y el disco tal cual, y antes un 404 con los dos dejaba la cancion «sin letra» toda la sesion. Es una peticion a LRCLIB
@@ -278,16 +404,9 @@ namespace Rocola
             {
                 using (JsonDocument d = JsonDocument.Parse(cuerpo))
                 {
-                    JsonElement s;
-                    // (4-12-2026) si el registro trae el tiempo de CADA PALABRA (hasWordSync) la letra sale de su lyricsfile (YAML); si no se entiende, de syncedLyrics
-                    string yaml = null; bool conPalabras = false;
-                    if (d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("hasWordSync", out s) && s.ValueKind == JsonValueKind.True
-                        && d.RootElement.TryGetProperty("lyricsfile", out s) && s.ValueKind == JsonValueKind.String) { yaml = s.GetString(); conPalabras = true; }
-                    string lrc = d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("syncedLyrics", out s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
-                    if (d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("plainLyrics", out s) && s.ValueKind == JsonValueKind.String) sinTiempos = s.GetString();
-                    RocolaOsLetra l = conPalabras ? RocolaOsLetraPalabras.DeLyricsfile(p.Ruta, "LRCLIB", yaml) : null;
-                    if (l == null) l = DeLrc(p.Ruta, "LRCLIB", lrc);
+                    RocolaOsLetra l = DeRegistro(p.Ruta, d.RootElement, out sinTiempos);
                     if (l == null && sinTiempos == null) Interlocked.Increment(ref fallidas);
+                    mejorable = deGet && ATiempo && (l == null || l.Palabras == null);
                     return l;
                 }
             }
@@ -593,10 +712,13 @@ namespace Rocola
             for (int v = 0; v < vueltas.Count; v++)
             {
                 if (v > 0 && pausas[v - 1] > 0) Thread.Sleep(pausas[v - 1]);
-                RocolaOsLetra l = Busca(vueltas[v]);
+                // como el hilo: si LRCLIB contesto algo sin palabras, se pide la lista (y la mejor queda en memoria y en /run)
+                bool mejorable;
+                RocolaOsLetra l = Busca(vueltas[v], out mejorable);
+                if (mejorable) { PideMejor(vueltas[v], l); l = Busca(vueltas[v]); }
                 Console.WriteLine("vuelta=" + (v + 1).ToString(CultureInfo.InvariantCulture) + " letra=" + (l == null ? "ninguna" : l.Sincronizada ? "sincronizada" : "sin_tiempos")
                     + " proveedor=" + (l != null ? l.Proveedor : "") + " versos=" + (l != null ? l.Versos.Length : 0).ToString(CultureInfo.InvariantCulture)
-                    + " peticiones=" + Peticiones.ToString(CultureInfo.InvariantCulture) + " fallidas=" + Fallidas.ToString(CultureInfo.InvariantCulture) + " cancion=" + vueltas[v].Titulo);
+                    + " peticiones=" + Peticiones.ToString(CultureInfo.InvariantCulture) + " fallidas=" + Fallidas.ToString(CultureInfo.InvariantCulture) + " cancion=" + vueltas[v].Titulo + " palabras=" + (l != null && l.Palabras != null ? "si" : "no"));
                 if (l == null || v > 0) continue;
                 foreach (double x in pos)
                 {
@@ -628,6 +750,7 @@ namespace Rocola
                 // (4-12-2026) la letra palabra por palabra: encendida de fabrica; apagada, el verso que se canta se enciende entero como antes. Vale al momento
                 Claves = new RocolaOsClave[]
                 {
+                    RocolaOsClave.SiNo(RocolaOsLetraSuena.ClaveATiempo, true, true, "la letra va con la voz: en Spotify sin contar la espera ni los cortes de la red, los versos sin tiempos por palabra no se estiran en los solos y se pide la mejor letra (1), o como antes (0)"),
                     RocolaOsClave.SiNo("letra_palabras", true, true, "la letra del cielo se enciende palabra por palabra mientras se dice (1) o el verso entero (0)"),
                     // (la 55, encargo L) la letra alineada con la voz y el pequeno adelanto (RocolaOs.LetraAlinea.cs): apagada, ni se mide ni se adelanta
                     RocolaOsClave.SiNo(RocolaOsLetraAlinea.Clave, true, true, "la letra de LRCLIB se alinea con la voz de la cancion (sin IA) y cada verso se ilumina un poco antes (1) o tal cual viene (0)"),
@@ -645,12 +768,14 @@ namespace Rocola
             });
             RocolaOsOrdenes.Si("--prueba-letra-cielo", RocolaOsLetraSuena.Prueba);
             RocolaOsOrdenes.Si("--prueba-letra-alinea", RocolaOsLetraAlineaPrueba.Corre);
+            RocolaOsOrdenes.Si("--prueba-letra-a-tiempo", RocolaOsLetraATiempoPrueba);
         }
 
         // EL LATIDO (1 s, en la pantalla): si empezo a sonar otra cancion, se pide su letra (con su duracion, en cuanto se sepa); y el verso de ahora
         private void RocolaOsLetraLatido()
         {
             PlayItem np = nowPlaying;
+            RocolaOsLetraApunta(np == null || np.IsVideo ? null : reader);
             if (np == null || np.IsVideo || np.Song == null || string.IsNullOrEmpty(np.Song.Path))
             {
                 if (rocolaOsLetraRuta != null) { rocolaOsLetraRuta = null; RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(null); }
@@ -687,7 +812,7 @@ namespace Rocola
                     Duracion = dur, Mp3 = mp3 ? ruta : null, DeSpotify = deSp, Sustituida = sust,
                 });
             }
-            RocolaOsLetraSuena.Mira(ruta, PosicionActual());
+            RocolaOsLetraSuena.Mira(ruta, RocolaOsLetraPos());
             if (RocolaOsLetraAlinea.Va) RocolaOsLetraAlineaSiguiente();
         }
         // (la 55, encargo L) LA SIGUIENTE DE LA COLA, para alinear su letra antes de que suene (solo un MP3 tuyo; su duracion la pone el hilo)

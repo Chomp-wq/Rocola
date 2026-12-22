@@ -4,7 +4,7 @@
 #                                  (sin mayusculas); otra llave: 401; sin llave: 401
 #   GET /api/get?track_name&artist_name&album_name&duration   (LRCLIB): lo de DATOS.lrclib["titulo|artista"] ({synced, plain}); si no, 404;
 #                                  sin album_name o sin duration, 400 (como lo documenta LRCLIB: los cuatro obligatorios); «Cae Con 503»: 503
-#   GET /api/search?track_name&artist_name   (LRCLIB): una lista con lo de DATOS.lrclib de ese titulo y artista (duracion 30 s), o []
+#   GET /api/search?track_name&artist_name   (LRCLIB): una lista con lo de DATOS.lrclib de ese titulo y artista (duracion 30 s; o su «lista» tal cual), o []
 # Escribe CARPETA/peticiones.txt (una linea por peticion: «ruta consulta-decodificada | ua=USER-AGENT | auth=bien|mal|no») y CARPETA/listo.
 import json, os, sys, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -35,6 +35,7 @@ class H(BaseHTTPRequestHandler):
             k = q.get("track_name", [""])[0] + "|" + q.get("artist_name", [""])[0]
             x = datos.get("lrclib", {}).get(k)
             if x is None: return self.manda(200, [])
+            if "lista" in x: return self.manda(200, x["lista"])   # (la 59: los registros tal cual, para escoger la mejor)
             return self.manda(200, [{"id": 2, "trackName": k.split("|")[0], "artistName": k.split("|")[1], "duration": 30.0, "instrumental": False,
                                      "plainLyrics": x.get("plain"), "syncedLyrics": x.get("synced")}])
         if u.path == "/api/get":
