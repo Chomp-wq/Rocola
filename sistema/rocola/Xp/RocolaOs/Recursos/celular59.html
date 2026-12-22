@@ -236,12 +236,14 @@ function cambia(nodo){
 const ve=(v,x)=>{if(hojaAct())cambia({v:v,x:x,y:0});else entra({v:v,x:x,y:0})};
 const hoja=(h,x)=>{if(hojaAct())cambia({h:h,x:x});else entra({h:h,x:x})};
 const atras=()=>{if(dep>0)history.back()};
-function cierraHoja(){if(hojaAct())history.back()}
+/* D.cerro: la hoja se quita un instante despues (history.back); el segundo toque no cae en lo que habia detras */
+function cierraHoja(){if(hojaAct()){D.cerro=Date.now();history.back()}}
 function pestana(v){
   if(v=='inicio'){if(dep>0)history.go(-dep);else{$('#v').scrollTop=0}return}
   const va=()=>{if(dep==0)entra({v:v,y:0});else{pila[1]={v:v,y:0};anima='fu';alEntrar();pintaYa()}};
   if(dep>1){pend=va;history.go(1-dep)}else if(dep==1&&pila[1].h){pend=va;history.go(-1)}else va()}
 addEventListener('popstate',e=>{
+  if(hojaAct())D.cerro=Date.now();
   const n=e.state&&e.state.n||0,antes=nodoVista();
   dep=Math.min(n,pila.length-1);
   const cambio=nodoVista()!==antes;
@@ -1016,7 +1018,7 @@ document.addEventListener('click',e=>{
      y justo al cerrarse una hoja no cae en lo que habia detras */
   if(ahora-(D.cerro||0)<350)return;
   if(/^(saltar|poner|pon-disco)$/.test(da)){const cl=da+'|'+(el.dataset.ref||el.dataset.v||'');if(cl==D.ulToque&&ahora-D.ulEn<1500)return;D.ulToque=cl;D.ulEn=ahora}
-  const hb=!!hojaAct(),f=A[da];if(f&&(E||da=='atras'))f(el);if(hb&&!hojaAct())D.cerro=Date.now()});
+  const f=A[da];if(f&&(E||da=='atras'))f(el)});
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id=='q')escrito(t.value);
   else if(t.id=='ajq'){D.ajQ=t.value;pinta()}
