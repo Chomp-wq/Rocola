@@ -91,7 +91,7 @@ namespace Rocola
             new[] { "aviso:Se borra la corrección guardada y el billar vuelve a la afinación de 8 bandas. ¿Quitarla?", "Quitar la corrección guardada" },
             new[] { "aviso:Suenan clics por las bocinas durante 17 segundos, primero por la izquierda y luego por la derecha, con el volumen puesto. Baja las perillas del amplificador antes de empezar y súbelas poco a poco. ¿Tocar los clics?", "Tocar los clics" },
             new[] { "aviso:Suenan ráfagas FUERTES de 80 Hz y 1 kHz por las bocinas durante 40 segundos, subiendo de 1 dB en 1 dB, con el volumen puesto. Primero haz «Ajustar el amplificador»; si no lo has hecho, baja las perillas del amplificador antes de empezar. ¿Tocar las ráfagas?", "Tocar las ráfagas" },
-            new[] { "aviso:Suenan 6 tonos graves por las bocinas durante 25 segundos, con el volumen puesto. Baja las perillas del amplificador antes de empezar y súbelas poco a poco. ¿Tocar los tonos?", "Tocar los tonos" },
+            new[] { "aviso:Suenan 3 tonos graves por las bocinas durante 13 segundos, con el volumen puesto. Si ya ajustaste el amplificador, no muevas las perillas; si no, baja las perillas del amplificador antes de empezar y súbelas poco a poco. ¿Tocar los tonos?", "Tocar los tonos" },
             new[] { "ok", "Parar los clics" }, new[] { "ok", "Parar las ráfagas" }, new[] { "ok", "Parar los tonos" },
             new[] { "ok", "Poner el retraso propuesto" }, new[] { "ok", "Usar este tope" }, new[] { "ok", "Usar este paso alto" },
         };

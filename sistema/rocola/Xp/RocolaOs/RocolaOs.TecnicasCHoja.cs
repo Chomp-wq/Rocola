@@ -243,7 +243,7 @@ namespace Rocola
         }
 
         // ---------------------------------------------------------------- la hoja de la tecnica 11
-        private static readonly string[] TecDesde = { "?", "40 Hz", "50 Hz", "63 Hz", "80 Hz", "100 Hz", "125 Hz", "ninguno" };
+        private static readonly string[] TecDesde = { "?", "80 Hz", "100 Hz", "125 Hz", "ninguno" };
         private UnicaHoja UnicaTecHojaGraves(UnicaCtx u)
         {
             Form1 f = this;
@@ -257,14 +257,14 @@ namespace Rocola
                 Tarjetas = new[]
                 {
                     UnicaTarjeta.Nueva("LA PRUEBA DE GRAVES", cNaranja, 0,
-                        UnicaFilas.Texto(() => "Suenan 6 tonos graves, uno por uno y al mismo nivel, con el volumen puesto y el amplificador ya ajustado. Escucha desde cuál hacia abajo suenan rasposos o ya no suenan. Si un tono retumba, no cuenta como bueno."),
-                        UnicaFilas.Botones(UnicaFilas.Boton(() => f.RocolaOsTecSonando("graves") ? "Parar los tonos" : "Tocar los tonos (25 s)",
+                        UnicaFilas.Texto(() => "Suenan 3 tonos graves, uno por uno y al mismo nivel, con el volumen puesto y el amplificador ya ajustado. Escucha desde cuál hacia abajo suenan rasposos o ya no suenan. Si un tono retumba, no cuenta como bueno."),
+                        UnicaFilas.Botones(UnicaFilas.Boton(() => f.RocolaOsTecSonando("graves") ? "Parar los tonos" : "Tocar los tonos (13 s)",
                             () => { if (f.RocolaOsTecSonando("graves")) f.RocolaOsTecPara(); else aviso = f.RocolaOsTecToca("graves"); }, () => !f.RocolaOsTecSonando("graves") && ocupada())),
                         UnicaFilas.Texto(() => { string e = f.RocolaOsTecEstado("graves"); return e.Length > 0 ? e : aviso; }),
                         UnicaFilas.Texto(() => "El micrófono del celular no mide bien por debajo de 100 Hz: aquí manda el oído."),
                         UnicaFilas.Texto(() => { float n = NocheCorteHz(); int pa = (int)RocolaOsBillar2.ParamsDeAjustes().PasoAltoHz; return n > 0 && n <= pa ? "El corte de noche (" + (int)n + " Hz) queda dentro del paso alto: de noche no cambia nada más ahí." : "El corte de noche es " + (int)n + " Hz."; })),
                     UnicaTarjeta.Nueva("EL CORTE", cVerde, 1,
-                        UnicaFilas.Deslizador("Buenos desde", "El tono más grave que suena limpio y se oye.", 0, 7, () => desde, v => desde = v, v => TecDesde[Math.Max(0, Math.Min(7, v))], fabrica: 0, noDeFabrica: true),
+                        UnicaFilas.Deslizador("Buenos desde", "El tono más grave que suena limpio y se oye.", 0, 4, () => desde, v => desde = v, v => TecDesde[Math.Max(0, Math.Min(4, v))], fabrica: 0, noDeFabrica: true),
                         UnicaFilas.Texto(() => { int h = RocolaOsTecnicasSenal.PasoAltoDeTono(desde); return h == 0 ? "Elige el tono y se propone el paso alto." : "Paso alto propuesto: " + h + " Hz."; }),
                         UnicaFilas.Botones(UnicaFilas.Boton("Usar este paso alto", () =>
                         {

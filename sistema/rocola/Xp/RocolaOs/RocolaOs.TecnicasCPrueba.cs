@@ -173,6 +173,9 @@ namespace Rocola
             RocolaOsTecnicasC.ForzarTope = null;
             // los picos de la senal de las rafagas no pasan de -1 dBFS (la prueba no es mas fuerte que lo que la rocola puede mandar)
             float[] s = RocolaOsTecnicasSenal.Rafagas(); float mx = 0; foreach (float v in s) mx = Math.Max(mx, Math.Abs(v));
+            float m80 = 0, m1k = 0; int ini = (int)(RocolaOsTecnicasSenal.EscaloInicio * tasa) * 2, medio = (int)(0.5 * tasa) * 2;
+            for (int q = 0; q < medio; q++) { m80 = Math.Max(m80, Math.Abs(s[ini + q])); m1k = Math.Max(m1k, Math.Abs(s[ini + 2 * medio + q])); }
+            Si("la rafaga de 80 Hz va 10 dB por debajo de la de 1 kHz (" + N(20 * Math.Log10(m80 / m1k), "0.00") + " dB)", Math.Abs(20 * Math.Log10(m80 / m1k) + 10.0) < 0.1);
             Si("la senal no pasa de -1 dBFS (" + N(20 * Math.Log10(mx), "0.00") + ")", mx <= 0.9f);
         }
         private static int QueEn(double s) { int k; RocolaOsTecnicasSenal.EscaloDe(s, out k); return k; }
@@ -180,10 +183,12 @@ namespace Rocola
         // ---------------------------------------------------------------- la tecnica 11
         private static void Graves()
         {
-            Si("el paso alto que sale de cada eleccion: aun no sé 0; de 40 a 80 -> 80; 100; 125; ninguno -> 150",
-                RocolaOsTecnicasSenal.PasoAltoDeTono(0) == 0 && RocolaOsTecnicasSenal.PasoAltoDeTono(1) == 80 && RocolaOsTecnicasSenal.PasoAltoDeTono(2) == 80 && RocolaOsTecnicasSenal.PasoAltoDeTono(3) == 80
-                && RocolaOsTecnicasSenal.PasoAltoDeTono(4) == 80 && RocolaOsTecnicasSenal.PasoAltoDeTono(5) == 100 && RocolaOsTecnicasSenal.PasoAltoDeTono(6) == 125 && RocolaOsTecnicasSenal.PasoAltoDeTono(7) == 150);
-            Si("el tono que suena a cada segundo: 40 Hz de 1 a 4 s, pausa, 50 Hz desde 5 s", RocolaOsTecnicasSenal.TonoDe(2.0) == 0 && RocolaOsTecnicasSenal.TonoDe(4.5) == -1 && RocolaOsTecnicasSenal.TonoDe(6.0) == 1);
+            Si("el paso alto que sale de cada eleccion: aun no se 0; 80; 100; 125; ninguno -> 150",
+                RocolaOsTecnicasSenal.PasoAltoDeTono(0) == 0 && RocolaOsTecnicasSenal.PasoAltoDeTono(1) == 80 && RocolaOsTecnicasSenal.PasoAltoDeTono(2) == 100
+                && RocolaOsTecnicasSenal.PasoAltoDeTono(3) == 125 && RocolaOsTecnicasSenal.PasoAltoDeTono(4) == 150);
+            Si("el tono que suena a cada segundo: 80 Hz de 1 a 4 s, pausa, 100 Hz desde 5 s", RocolaOsTecnicasSenal.TonoDe(2.0) == 0 && RocolaOsTecnicasSenal.TonoDe(4.5) == -1 && RocolaOsTecnicasSenal.TonoDe(6.0) == 1);
+            float[] tn = RocolaOsTecnicasSenal.Tonos(); float mt = 0; foreach (float v in tn) mt = Math.Max(mt, Math.Abs(v));
+            Si("los tonos no pasan de -24 dBFS (" + N(20 * Math.Log10(mt), "0.00") + ")", mt <= 0.0632f && mt > 0.06f);
             // el recorte suave solo baja
             bool soloBaja = true, menos3 = Math.Abs(RocolaOsTecnicasC.RecorteDb(10000, 10000) + 3.0103) < 0.001, poco = RocolaOsTecnicasC.RecorteDb(1000, 10000) > -0.01;
             for (double f = 20; f < 20000; f *= 1.05) soloBaja &= RocolaOsTecnicasC.RecorteDb(f, 9000) <= 0.0;
