@@ -493,7 +493,7 @@ namespace Rocola
             f.NebEmpuje = nebEmpuje; f.HazEmpuje = hazEmpuje; f.Top = top; f.Mid = mid; f.Bot = bot; f.Neb1 = NebColor; f.Neb2 = NebColor2;
             f.Cine = NebulosasCine; f.Capa = capa; f.Suave = stars.CieloSuave; f.Prof = stars.ColoresProfundos; f.NebTex = nebTex; f.HazTex = hazTex; f.RuidoTex = ruido; f.VinetaTex = vineta;
             bool repinta = RocolaOsCieloRepinta() | !firmaValida || !f.Igual(firmaHecha) || firmaHecha.Gen != stars.MediaGen || stars.MediaTW <= 0;   // ROCOLA OS g123: (XP) bool repinta = !firmaValida || !f.Igual(firmaHecha) || firmaHecha.Gen != stars.MediaGen || stars.MediaTW <= 0; — la imagen intermedia del cielo se vuelve a pintar si cambio lo de Rocola OS (DN1, el velo, los tintes); sin ROCOLA_OS, false
-            if (repinta)
+            if (repinta && !RocolaOsCieloEspera(w, h, div, capa))   // ROCOLA OS g2191: (XP) if (repinta) — (la 59) con el buscador de vidrio o el cubo que gira, la imagen chica del cielo se repinta menos seguido (RocolaOs/RocolaOs.CieloEspera.cs; si no, igual)
             {
                 firmaValida = false;
                 if (!stars.EmpiezaMedia(w, h, div)) return false;
