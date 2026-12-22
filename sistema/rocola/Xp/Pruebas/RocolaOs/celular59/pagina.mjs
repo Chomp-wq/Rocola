@@ -113,7 +113,7 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
   await boton('.con [data-a="saltar"]', /^api\/pedir\/saltar/);
   nada(); await p.locator('.con [data-a="regresar"]').click({ force: true }); await espera(150); ok(!R.ordenes.length && /No hay canción anterior/.test(await p.locator('#av').textContent()), 'regresar apagado: dice por que y no manda');
   await boton('[data-a="aleatorio"]', /aleatorio\?on=1/); ok(await p.locator('[data-a="aleatorio"].s').count() == 1, 'aleatorio queda encendido');
-  await boton('[data-a="repetir"]', /repetir\?modo=1/); await boton('[data-a="repetir"]', /repetir\?modo=2/); await boton('[data-a="repetir"]', /repetir\?modo=0/);
+  await boton('[data-a="repetir"]', /repetir\?modo=1/); await boton('[data-a="repetir"]', /repetir\?modo=0/); /* con pagadas esperando no se ofrece repetir una sola */
   await boton('[data-a="infinito"]', /infinito\?on=0/); await boton('[data-a="infinito"]', /infinito\?on=1/);
   await boton('[data-a="animo"][data-v="2"]', /infinito\?animo=2/);
   await boton('[data-a="vol"][data-v="5"]', /volumen\?pct=75/); await boton('[data-a="vol"][data-v="-5"]', /volumen\?pct=70/);
@@ -289,7 +289,7 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
 }
 // ---------------------------------------------------------------- lo que sale pocas veces
 {
-  const p = await abre(390, 844, r => { r.sistema = Object.assign(r.sistema, { puedeBajar: true, lista: true }); r.rojos = [{ id: 'x1', t: 'La memoria está fallando', d: 'Apunta la hora.', q: 'Reabre la rocola.' }]; });
+  const p = await abre(390, 844, r => { r.sistema = Object.assign(r.sistema, { puedeBajar: true, lista: true }); r.c59.avisos.push({ id: 'x1', tono: 'mal', texto: 'La memoria está fallando', mas: 'Apunta la hora.' }); });   // (la rocola ya mete los de antes en c59.avisos)
   nada(); await p.goto(URL_ + '?nuevo=1'); await p.waitForSelector('#ayuda'); ok(!p.url().includes('nuevo'), 'quita ?nuevo=1'); await toca(p, '[data-a="ayuda-so"][data-v="1"]'); ok(/Safari/.test(await p.locator('#ayuda').textContent()), 'ayuda de iPhone'); await revisa(p, 'ayuda'); ok(/La memoria está fallando/.test(await p.locator('#v').textContent()), 'aviso en rojo arriba del Inicio'); await toca(p, '[data-a="ayuda-no"]'); ok(!(await p.locator('#ayuda').count()), 'cierra la ayuda');
   await toca(p, '#nav [data-v="mas"]'); ok(/Hay una nueva/.test(await p.locator('#v').textContent()), 'avisa de la version nueva');
   await toca(p, '#v [data-v="actualizar"]'); nada(); await toca(p, '[data-a="sis"][data-v="bajar"]'); await mandado(p, /sistema\/bajar/, 'descargar');

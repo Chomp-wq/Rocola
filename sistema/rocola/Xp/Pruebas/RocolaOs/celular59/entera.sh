@@ -13,4 +13,7 @@ export PATH=$PATH:/root/.dotnet
 if [ "${prog#aot:}" != "$prog" ]; then export RX="$(cd "${prog#aot:}" && pwd)/rocola-xp"; else export RX="dotnet $(cd "$prog" && pwd)/rocola-xp.dll"; fi
 rm -rf "$W"; mkdir -p "$W/alsa" "$FOTOS"
 gcc -shared -fPIC -DPIC -O2 -o "$W/alsa/libasound_module_pcm_reloj.so" "$XP/Pruebas/Windows/alsa/reloj.c" -lasound || { echo "MAL   no compila la tarjeta con reloj"; exit 1; }
+# las canciones de prueba duran segundos: se alargan a 4 minutos (copiadas) para que la fila no se vacie sola mientras el navegador toca
+cp -r "$D0" "$W/d0"; find "$W/d0/musica" -name '*.mp3' -print0 | while IFS= read -r -d '' f; do ffmpeg -nostdin -v error -y -stream_loop -1 -i "$f" -t 240 -map 0 -c copy "$W/largo.mp3" && mv "$W/largo.mp3" "$f"; done
+export D0="$W/d0"
 exec python3 "$G/entera.py"

@@ -62,7 +62,7 @@ async function principal() {
     else si('el aviso del disco ofrece deshacer', false, await txt(p, '#av'));
     await atras(p); si('regresar del disco vuelve a la busqueda', await hay(p, '#q'));
   } else si('discos de verdad en la busqueda', false, await txt(p));
-  await toca(p, '[data-a="tipo"][data-v="artistas"]'); await espera(1800);
+  await toca(p, '[data-a="tipo"][data-v="artistas"]'); await p.fill('#q', 'banda'); await espera(2500);
   if (await hay(p, '#v [data-a="artista"]')) { await toca(p, '#v [data-a="artista"]'); await espera(1800); await foto(p, 'artista'); si('artista: lo suyo (canciones o discos)', await p.locator('#v [data-k="m"], #v [data-k="d"]').count() > 0, await txt(p)); await atras(p); }
   else si('artistas de verdad en la busqueda', false, await txt(p));
   await atras(p); si('regresar de Buscar vuelve al Inicio', await hasta(async () => await hay(p, '#v [data-a="saltar"]'), 3000));
@@ -90,11 +90,11 @@ async function principal() {
   si('aleatorio apagado: regresa el orden', await hasta(async () => (await c59(p)).aleatorio == 0 && (await titulos(p)).join() == antes.join()), [antes, await titulos(p)]);
   await toca(p, '#v [data-a="repetir"]'); si('repetir 1: la lista', await hasta(async () => (await c59(p)).repetir == 1));
   await toca(p, '#v [data-a="repetir"]'); await espera(1500);
-  const rp = (await c59(p)).repetir, avr = await txt(p, '#av');
-  si('repetir la que suena: con pagadas esperando no se puede y lo dice (o queda en 2)', rp == 2 || (rp == 1 && avr.length > 5), [rp, avr]);
-  for (let i = 0; i < 3 && (await c59(p)).repetir != 0; i++) await toca(p, '#v [data-a="repetir"]');
-  if ((await c59(p)).repetir != 0) await p.evaluate(async () => { await fetch('api/c59/repetir?modo=0', { method: 'POST' }) });
+  si('otro toque con pagadas esperando: se apaga (no se atora en «repetir»)', await hasta(async () => (await c59(p)).repetir == 0), [(await c59(p)).repetir, await txt(p, '#av')]);
   si('repetir apagado', await hasta(async () => (await c59(p)).repetir == 0));
+  const inf = async () => { const E = await est(p); return +((E.c59.inf || E.pedir.inf || {}).on || 0); };
+  const i0 = await inf(); await toca(p, '#v [data-a="infinito"]'); si('infinito: se enciende o apaga desde el Inicio', await hasta(async () => await inf() != i0), [i0, await inf(), await txt(p, '#av')]);
+  await toca(p, '#v [data-a="infinito"]'); si('... y regresa', await hasta(async () => await inf() == i0));
   const v0 = (await est(p)).volumen.pct;
   await toca(p, '#v .vol [data-a="vol"][data-v="-5"]'); si('volumen -5', await hasta(async () => (await est(p)).volumen.pct == v0 - 5), [v0, (await est(p)).volumen]);
   await toca(p, '#v .vol [data-a="vol"][data-v="5"]'); si('volumen +5', await hasta(async () => (await est(p)).volumen.pct == v0));
@@ -107,9 +107,11 @@ async function principal() {
   await toca(p, '#v [data-a="saltar"]');
   si('saltar: suena la siguiente y la fila baja en una', await hasta(async () => (await est(p)).suena.titulo != s0 && await nFila(p) == q0 - 1), [s0, (await est(p)).suena.titulo, q0, await nFila(p), await txt(p, '#av')]);
   await espera(2500);
+  const crs = (await est(p)).creditos;
+  si('saltar: los creditos quedan, o vuelve 1 si era de un cliente y no llevaba la mitad', crs == cr || crs == cr + 1, [cr, crs]);
   if ((await est(p)).pedir.regresa) { const s1 = (await est(p)).suena.titulo; await toca(p, '#v [data-a="regresar"]'); si('regresar: vuelve la anterior', await hasta(async () => (await est(p)).suena.titulo != s1), [s1, await txt(p, '#av')]); }
   else console.log('regresar: la rocola dice que no se puede (' + (await est(p)).pedir.motivoRegresa + ')');
-  si('saltar y regresar no mueven creditos', (await est(p)).creditos == cr, [(await est(p)).creditos, cr]);
+  si('regresar no cobra ni devuelve', (await est(p)).creditos == crs, [(await est(p)).creditos, crs]);
 
   // ---- noche de hoy
   const nn = (await est(p)).noche;
@@ -171,6 +173,8 @@ async function principal() {
   await toca(e, '#v [data-a="poner-ir"]'); await e.fill('#q', 'luna'); await espera(2500); await foto(e, 'encargado-buscar');
   await toca(e, '#v [data-a="poner"]'); si('encargado pone una: una mas en la fila, mismos creditos', await hasta(async () => await nFila(e) == ne + 1) && (await est(e)).creditos == ce, [ne, await nFila(e), await txt(e, '#av')]);
   await atras(e); await espera(1500); await foto(e, 'encargado-fila');
+  await toca(e, '#v [data-a="hoja"][data-v="algo"]'); await toca(e, '#hoja [data-a="algo"] >> nth=0');
+  si('encargado: «Algo paso» queda apuntado', await hasta(async () => /Apuntado/.test(await txt(e, '#hoja'))), await txt(e, '#hoja')); await atras(e);
   const cod = await e.evaluate(async () => { const r = {}; for (const [m, u] of [['GET', 'api/ajustes'], ['POST', 'api/volumen?pct=10'], ['POST', 'api/noche?on=0'], ['POST', 'api/pedir/infinito?on=1'], ['POST', 'api/pedir/quitar?k=1'], ['POST', 'api/c59/apagar'], ['POST', 'api/c59/reiniciar'], ['POST', 'api/c59/aleatorio?on=1'], ['POST', 'api/c59/pon-disco?clave=x'], ['GET', 'api/c59/cambios'], ['GET', 'api/c59/noche-hoy'], ['POST', 'api/mudo?on=1']]) { r[u] = (await fetch(u, { method: m })).status; await new Promise(x => setTimeout(x, 250)); } return r; });
   si('lo demas le contesta 403 en el servidor', Object.values(cod).every(c => c == 403), cod);
 
@@ -214,7 +218,7 @@ async function enlazar(url, segura) {
   si('... y ofrece ponerla como aplicacion', await hay(p, '#ayuda'));
   await foto(p, 'enlazado' + segura);
   await toca(p, '#v [data-a="poner-ir"]'); await p.fill('#q', 'noche'); await espera(2500);
-  await toca(p, '#v [data-a="poner"]'); si('... poner una con esa llave', await hasta(async () => /Va en el lugar|Puesta/.test(await txt(p, '#av'))), [await txt(p, '#av'), p.pet]);
+  await toca(p, '#v [data-a="poner"]'); si('... poner una con esa llave', await hasta(async () => /Va en el lugar|Puesta|Suena ya/.test(await txt(p, '#av'))), [await txt(p, '#av'), p.pet]);
   const tapas = await p.evaluate(() => [...document.images].filter(i => /portada/.test(i.src)).map(i => i.complete && i.naturalWidth > 0));
   console.log('portadas en pantalla: ' + tapas.length + ', cargadas ' + tapas.filter(Boolean).length);
   si('sin errores de JavaScript', !p.err.length, p.err);
@@ -227,7 +231,7 @@ async function spotify() {
   const n0 = await nFila(p);
   await toca(p, '#v [data-k="sp"] [data-a="poner"]');
   si('poner una de Spotify: entra, mismos creditos', await hasta(async () => await nFila(p) == n0 + 1 || (await est(p)).suena.hay, 15000) && (await est(p)).creditos == cr, await txt(p, '#av'));
-  await toca(p, '[data-a="tipo"][data-v="discos"]'); await espera(2000);
+  await toca(p, '[data-a="tipo"][data-v="discos"]'); await hasta(async () => await hay(p, '#v [data-a="disco"]'), 30000);
   if (await hay(p, '#v [data-a="disco"]')) {
     await toca(p, '#v [data-a="disco"]'); si('disco de Spotify: llegan sus canciones', await hasta(async () => await p.locator('#v [data-k="l"] [data-a="poner"]').count() > 0, 30000), await txt(p)); await foto(p, 'spotify-disco');
     const n1 = await nFila(p); await toca(p, '#v [data-a="pon-disco"]'); si('... entero: entran, mismos creditos', await hasta(async () => await nFila(p) > n1, 15000) && (await est(p)).creditos == cr, await txt(p, '#av'));
@@ -238,7 +242,7 @@ async function spotify() {
   else si('artistas de Spotify', false, await txt(p));
   si('Spotify frenado (429)', await pide('frena') == 'ok');
   await toca(p, '[data-a="tipo"][data-v="todo"]'); await p.fill('#q', 'tonos');
-  si('... la pagina lo dice y lo de la rocola sigue saliendo', await hasta(async () => /Spotify (pide esperar|no disponible)/.test(await txt(p)) && await p.locator('#v [data-k="loc"] [data-a="poner"]').count() > 0, 20000), await txt(p));
+  si('... la pagina lo dice y lo de la rocola sigue saliendo', await hasta(async () => /Spotify no disponible/.test(await txt(p)) && await p.locator('#v [data-k="loc"] [data-a="poner"]').count() > 0, 20000), await txt(p));
   await foto(p, 'spotify-frenado');
   si('sin errores de JavaScript', !p.err.length, p.err);
 }

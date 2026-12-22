@@ -42,6 +42,7 @@ namespace Rocola
         }
 
         // b9, diseno-bug-1 y bug-3: la fila que se manda al telefono
+        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "solo la prueba: son listas que la rocola ya construye")]
         private static void TelPag59Fila(Action<string, bool> si)
         {
             Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
