@@ -65,8 +65,9 @@ namespace Rocola
         }
         internal static string Pagina { get { return RocolaOsVista59.Textos ? "Página " : "Pagina "; } }
         internal static string PaginaChica { get { return RocolaOsVista59.Textos ? "página " : "pagina "; } }
-        internal static string Titulo(string xp, bool hayCreditos) { return !RocolaOsVista59.Textos ? xp : hayCreditos ? "Elige tu canción" : "Echa una moneda"; }
-        internal static string Sub(string xp, bool hayCreditos) { return !RocolaOsVista59.Textos ? xp : hayCreditos ? "y aprieta el botón verde" : "y elige las canciones que quieras"; }
+        internal static bool SpCaido;   // (D1) callada esperando a Spotify: la franja dice solo eso (RocolaOs.SpotifyEspera.cs)
+        internal static string Titulo(string xp, bool hayCreditos) { return SpCaido ? RocolaOsSpDisp.AvisoCorto : !RocolaOsVista59.Textos ? xp : hayCreditos ? "Elige tu canción" : "Echa una moneda"; }
+        internal static string Sub(string xp, bool hayCreditos) { return SpCaido ? "" : !RocolaOsVista59.Textos ? xp : hayCreditos ? "y aprieta el botón verde" : "y elige las canciones que quieras"; }
     }
 
     public partial class Form1
@@ -80,7 +81,7 @@ namespace Rocola
 
         // g1903 (Form1.Video.cs, UpdateNowPlayingUI)
         private string RocolaOsT59Nada() { return RocolaOsT59.Titulo("Nada reproduciendose", RocolaOsCredVe > 0); }
-        private string RocolaOsT59NadaSub() { return RocolaOsFiestaLibreVa && RocolaOsVista59.Textos ? "Hoy todas son libres, sin moneda" : RocolaOsT59.Sub("", RocolaOsCredVe > 0); }
+        private string RocolaOsT59NadaSub() { return !RocolaOsT59.SpCaido && RocolaOsFiestaLibreVa && RocolaOsVista59.Textos ? "Hoy todas son libres, sin moneda" : RocolaOsT59.Sub("", RocolaOsCredVe > 0); }
 
         // g1904 (Form1.Datos.cs, UpdateCredits): la pastilla y, si no suena nada, lo que dice la franja
         private void RocolaOsT59Pastilla()
@@ -113,7 +114,7 @@ namespace Rocola
             using (Rocola.Nativo.Letra fs = Rocola.Nativo.Letra.EnPixeles(lblNowTop.Font.Familia, 19f * k, true))
             {
                 RocolaOsTextoSombra(g, ajuste, RocolaOsT59.Titulo("", cr), ft, Color.FromArgb(125, 240, 168), tx - 2f, lblNowTop.Top, 600f * k);
-                RocolaOsTextoSombra(g, ajuste, RocolaOsFiestaLibreVa ? "Hoy todas son libres, sin moneda" : RocolaOsT59.Sub("", cr), fs, Color.FromArgb(223, 232, 255), tx, lblNowTop.Top + 40f * k, 600f * k);
+                RocolaOsTextoSombra(g, ajuste, RocolaOsFiestaLibreVa && !RocolaOsT59.SpCaido ? "Hoy todas son libres, sin moneda" : RocolaOsT59.Sub("", cr), fs, Color.FromArgb(223, 232, 255), tx, lblNowTop.Top + 40f * k, 600f * k);
             }
             return true;
         }

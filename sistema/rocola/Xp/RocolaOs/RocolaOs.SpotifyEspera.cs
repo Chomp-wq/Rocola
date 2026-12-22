@@ -1,9 +1,10 @@
 // ROCOLA OS (la 59, decision D1 del dueno): SI SPOTIFY SE CAE, SUS CANCIONES ESPERAN. Clave `spotify_espera` (encendida de fabrica; con 0, como antes).
 //   - Una de Spotify que no empieza a sonar (sin internet, sin sesion, Soloist trabado) ya no se tira: vuelve a su lugar de la fila. Mientras Spotify no
 //     pueda, pasan primero las de tu musica (las demas siguen en su orden); con solo de Spotify en la fila, el infinito entra con tu musica.
-//   - Se vuelve a probar una cada tanto (1 min, 3 min y ya nada: como mucho 45 s callada en total por cada caida) o en cuanto vuelve el internet o la
-//     sesion. A los 10 minutos esperando se quitan; la pagada devuelve su credito (lo del telefono y lo del infinito no se cobro: nada).
-//   - En pantalla, solo «Spotify no disponible».
+//   - Se vuelve a probar una cada tanto (1 min, 3 min y ya 10) y UNA vez antes, si vuelve el internet o la sesion. Spotify solo vuelve a contar como
+//     bueno cuando una cancion suya SONO de verdad (reiniciar Soloist no basta). A los 10 minutos esperando se quitan; la pagada devuelve su credito
+//     (lo del telefono y lo del infinito no se cobro: nada). Mientras tanto el infinito escoge de tu musica sin preguntar a Spotify.
+//   - En pantalla, solo «Spotify no disponible»: el aviso al fallar y, con 45 s de silencio juntos sin nada mas que tocar, fijo abajo mientras esperan.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -41,7 +42,8 @@ namespace Rocola
         private static volatile bool rocolaOsSpSono;       // una de Spotify sono: se acabo la caida
         private long spNoHastaMs; private int spFallos; private bool spCaidaAntes, spParada;
         private bool spAdelantado;                        // ya se uso el intento de antes de tiempo en esta caida
-        private long spFalloMs;                           // cuando fallo la ultima
+        private long spFalloMs, spLatidoMs, spCalladaMs;  // cuando fallo la ultima, el latido de antes y lo callado junto en esta caida
+        internal const long RocolaOsSpAvisoFijoMs = 45000;
         private static volatile bool rocolaOsSpCaido;     // (la mira tambien el hilo del infinito) D1 sabe que Spotify no toca
 
         private bool RocolaOsSinCobro(PlayItem it) { return RocolaOs.Activo && it != null && (RocolaOsTfNoDevuelve(it) || RocolaOsInfEs(it)); }
@@ -145,12 +147,12 @@ namespace Rocola
         {
             if (RocolaOs.Encendida("spotify")) SpDatosGuarda();
             rocolaOsSpEsperaVa = RocolaOs.Encendida(RocolaOsSpEsperaFuncion) && RocolaOsSpotify.Encendido;
-            if (!rocolaOsSpEsperaVa) { rocolaOsSpCaido = false; return; }
+            if (!rocolaOsSpEsperaVa) { rocolaOsSpCaido = false; RocolaOsSpAvisoFijo(false); return; }
             long ahora = Environment.TickCount64;
             // una ya sono: se acabo la caida. Volvio el internet o la sesion: un intento antes de tiempo, sin olvidar los fallos
             RocolaOsSpotifyEstado e = RocolaOsSpotify.Estado;
             bool caida = RocolaOsRedVigila.SinInternet || !e.Ws || !e.Sesion;
-            if (rocolaOsSpSono) { rocolaOsSpSono = false; spFallos = 0; spNoHastaMs = 0; spAdelantado = false; }
+            if (rocolaOsSpSono) { rocolaOsSpSono = false; spFallos = 0; spNoHastaMs = 0; spAdelantado = false; spCalladaMs = 0; }
             else if (spCaidaAntes && !caida && spFallos < 3 && !spAdelantado) { spNoHastaMs = 0; spAdelantado = queue.Exists(SpEsDeSpotify); }
             spCaidaAntes = caida;
             // las que llevan 10 minutos sin poder sonar se quitan (la pagada devuelve su credito)
@@ -169,11 +171,26 @@ namespace Rocola
                 if (pagada) RocolaOsSpotifyDevuelve();
             }
             if (quito) { RefrescaCola(); SaveState(); }
+            // lo callado: nada sonando (o una de Spotify que aun no suena) con alguna suya esperando
+            long paso = spLatidoMs == 0 ? 0 : Math.Min(5000, ahora - spLatidoMs); spLatidoMs = ahora;
+            RocolaOsFuenteSpotify fu = reader as RocolaOsFuenteSpotify;
+            bool espera = spFallos > 0 && queue.Exists(SpEsDeSpotify);
+            if (!espera && !(fu != null && fu.CuadrosSonido == 0)) spCalladaMs = 0;
+            else if (spFallos > 0 && (nowPlaying == null || (fu != null && fu.CuadrosSonido == 0))) spCalladaMs += paso;
             // el infinito no pregunta a Spotify mientras se sabe caido (sin nada suyo esperando, el dato caduca a los 10 minutos del ultimo fallo)
-            rocolaOsSpCaido = spFallos > 0 && (queue.Exists(SpEsDeSpotify) || ahora - spFalloMs < RocolaOsSpEsperaTopeMs);
+            rocolaOsSpCaido = spFallos > 0 && (espera || ahora - spFalloMs < RocolaOsSpEsperaTopeMs);
+            RocolaOsSpAvisoFijo(espera && nowPlaying == null && spCalladaMs >= RocolaOsSpAvisoFijoMs);
             // estaban todas esperando y ya se puede con alguna (o entro tu musica): sigue
             if (nowPlaying != null || queue.Count == 0) spParada = false;
             else if (spParada && !RocolaOsSpEsperaPrimero()) { spParada = false; PlayNext(); }
+        }
+        // «Spotify no disponible» fijo abajo, en lugar de «Elige tu cancion», mientras la rocola calla esperandolo
+        private void RocolaOsSpAvisoFijo(bool va)
+        {
+            if (RocolaOsT59.SpCaido == va) return;
+            RocolaOsT59.SpCaido = va;
+            RocolaOs.Apunta(RocolaOsSpEsperaFuncion, va ? "45 s callada: «Spotify no disponible» queda puesto" : "se quita el aviso fijo");
+            UpdateNowPlayingUI();
         }
     }
 }
