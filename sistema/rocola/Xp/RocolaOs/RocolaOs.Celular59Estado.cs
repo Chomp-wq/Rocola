@@ -76,7 +76,13 @@ namespace Rocola
                     if (quien) { TfMarca m = TfDe(it, false); if (m != null && m.Tel) m.Quien = s.Substring(raya + 1); }
                     else if (int.TryParse(s.Substring(raya + 1), out k)) orden[k] = it;
                 }
-                if (orden.Count > 0) c59Orden = new List<PlayItem>(orden.Values);
+                if (orden.Count > 0)
+                {
+                    c59Orden = new List<PlayItem>(orden.Values);
+                    // tras un apagon /run viene vacio: hay orden guardado porque el aleatorio estaba encendido; sin esto no habria como regresarlo
+                    C59ModosLee();
+                    if (c59Aleatorio == 0) { c59Aleatorio = 1; C59ModosGuarda(); }
+                }
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "devolver quien puso cada una", ex); }
         }

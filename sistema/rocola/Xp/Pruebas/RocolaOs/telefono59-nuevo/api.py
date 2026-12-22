@@ -389,6 +389,18 @@ def escena_reabre():
     pide('POST', 'api/c59/aleatorio', on=0); time.sleep(1.2)
     ord1 = titulos()
     si('reapertura y apagar el aleatorio: vuelve el orden de antes', ord1 == [t for t in orden0 if t in ord1] and len(ord1) >= 3, (orden0, ord1))
+    pide('POST', 'api/c59/aleatorio', on=1); time.sleep(2)
+    # como un apagon: se mata y /run (memoria) se pierde; lo guardado en datos queda
+    r.cierra(signal.SIGKILL)
+    for f in os.listdir(r.run):
+        ruta = os.path.join(r.run, f)
+        if os.path.isdir(ruta): shutil.rmtree(ruta, ignore_errors=True)
+        else: os.remove(ruta)
+    if not r.arranca(): return
+    hay = espera(lambda: len(fila()) >= n - 1, 30); ca = c59()
+    pide('POST', 'api/c59/aleatorio', on=0); time.sleep(1.2)
+    ord2 = titulos()
+    si('apagon (/run vacio): el aleatorio vuelve encendido y al apagarlo regresa el orden de antes', hay and ca.get('aleatorio') == 1 and ord2 == [t for t in orden0 if t in ord2] and len(ord2) >= 3, (ca.get('aleatorio'), orden0, ord2))
     pide('POST', 'api/c59/aleatorio', on=1)
     si('reapertura: sin aviso de caida', not any(a['id'].startswith('caida-') for a in c.get('avisos', [])), c.get('avisos'))
     r.cierra(signal.SIGTERM)
