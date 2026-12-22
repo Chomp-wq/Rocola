@@ -321,7 +321,7 @@ namespace Rocola
             double ilum = Form1.LunaIluminada(faseLuna);
             if (ilum < Form1.LunaMinima) return;
             float cx, cy, r; Form1.SitioLuna(Width, Height, out cx, out cy, out r);
-            float atenua = 0.6f + 0.4f * Math.Max(0f, Math.Min(1f, Dim));   // como las estrellas al navegar, pero menos
+            float atenua = (0.6f + 0.4f * Math.Max(0f, Math.Min(1f, Dim))) * Form1.RocolaOsTopVela();   // ROCOLA OS g2161: (XP) float atenua = 0.6f + 0.4f * Math.Max(0f, Math.Min(1f, Dim));   // como las estrellas al navegar, pero menos — (la 59, repaso) la luna se atenua con la lista de la semana (RocolaOs.EstrellaAparte.cs)
             uint ha = (uint)Math.Max(0, Math.Min(255, (int)(70.0 * ilum * atenua)));
             stars.DrawGlow(cx, cy, r * 2.6f, (ha << 24) | 0x00C8D2EBu);
             uint a = (uint)Math.Max(0, Math.Min(255, (int)(255f * atenua)));

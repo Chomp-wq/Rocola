@@ -43,7 +43,7 @@ namespace Rocola
         // el alfa de la estrella 2D sale de aqui y el de la estrella 3D de g821
         internal static uint RocolaOsLetraEstrellaColor(uint color)
         {
-            float f = RocolaOsLetraEstrella.Factor;
+            float f = RocolaOsLetraEstrella.Factor * GpuPanel.RocolaOsEstrellaVela;
             if (f >= 0.999f) return color;
             uint a = (uint)(((color >> 24) & 255u) * Math.Max(0f, f) + 0.5f);
             return (a << 24) | (color & 0xFFFFFFu);

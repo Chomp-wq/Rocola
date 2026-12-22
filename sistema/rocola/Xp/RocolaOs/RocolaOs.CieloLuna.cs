@@ -163,7 +163,8 @@ namespace Rocola
             if (!LunaDelCielo || lunaCieloTex == IntPtr.Zero || stars == null || Width < 64 || Height < 64) return;
             double ilum = Form1.LunaIluminada(faseLuna);
             if (ilum < Form1.LunaMinima) return;
-            float atenua = 0.6f + 0.4f * Math.Max(0f, Math.Min(1f, Dim));   // como XP: menos que las estrellas al navegar
+            float vela = Form1.RocolaOsTopVela();   // (la 59, repaso) 1 salvo con la lista de la semana
+            float atenua = (0.6f + 0.4f * Math.Max(0f, Math.Min(1f, Dim))) * vela;   // como XP: menos que las estrellas al navegar
             // (4-12-2026, la calma) el halo baja ademas al 35 % mientras alguien elige y el disco, si la calma de Rocola OS ya paso de lo que dio XP, a
             // 0,6 + 0,4 x calma; con calma 1 (nadie elige) las dos cuentas dan lo de antes exacto
             float calmaLuna = RocolaOsCielo.CalmaDe(RocolaOsCielo.Escena.Calma);
