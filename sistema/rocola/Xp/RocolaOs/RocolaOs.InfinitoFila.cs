@@ -305,7 +305,7 @@ namespace Rocola
         private static bool RocolaOsInfSinSpotify()
         {
             long t = Volatile.Read(ref rocolaOsInfNoSonoMs);
-            return RocolaOsSpotifyCatalogoApi.SinRed || (t != 0 && Environment.TickCount64 - t < RocolaOsInfSinSpotifyMs);
+            return rocolaOsSpCaido || RocolaOsSpotifyCatalogoApi.SinRed || (t != 0 && Environment.TickCount64 - t < RocolaOsInfSinSpotifyMs);
         }
         private static volatile string rocolaOsInfFalloUri;
         internal static void RocolaOsInfFalloSpotify(string uri) { rocolaOsInfFalloUri = uri; }
@@ -648,7 +648,7 @@ namespace Rocola
                 if (ped == null && !RocolaOsInfEncendido && rocolaOsInfIx != null) { rocolaOsInfIx = null; rocolaOsInfPorPedir = new List<InfArtista>(); }   // (apagado: el indice se suelta; ~7 MB)
                 if (ped == null)
                 {   // sin pedido: con el infinito encendido, se adelanta «lo mejor» de un artista que convendria tener (despacio)
-                    if (RocolaOsInfEncendido && rocolaOsInfPorPedir.Count > 0 && RocolaOsInfPuedePedir(8)) { InfArtista a = rocolaOsInfPorPedir[0]; rocolaOsInfPorPedir.RemoveAt(0); RocolaOsInfPideArtista(a); }
+                    if (RocolaOsInfEncendido && rocolaOsInfPorPedir.Count > 0 && !RocolaOsInfSinSpotify() && RocolaOsInfPuedePedir(8)) { InfArtista a = rocolaOsInfPorPedir[0]; rocolaOsInfPorPedir.RemoveAt(0); RocolaOsInfPideArtista(a); }
                     continue;
                 }
                 try
@@ -673,6 +673,7 @@ namespace Rocola
                         // las mejores de tu musica sin su intensidad medida: se miden (una vez por cancion) y se vuelve a elegir con lo medido
                         if (!medidas && e.Medir.Count > 0) { medidas = true; if (RocolaOsInfMideDelPedido(ped, ix, e.Medir, ped.Extra ? 3 : 10, ped.Extra ? 3000 : 8000) > 0) continue; }
                         // lo que convendria tener de Spotify: los primeros de una vez si no hay nada que poner; si no, poco a poco
+                        if (ped.SpotifyOk && RocolaOsInfSinSpotify()) { ped.SpotifyOk = false; continue; }   // (D1: se supo caido mientras se pensaba: de tu musica, sin preguntar)
                         if (ped.SpotifyOk && e.Pedir.Count > 0 && (ped.PideSpotify || e.Pieza == null))
                         {
                             rocolaOsInfPorPedir = new List<InfArtista>(e.Pedir);

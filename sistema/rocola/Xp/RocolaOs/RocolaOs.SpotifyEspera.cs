@@ -41,9 +41,11 @@ namespace Rocola
         private static volatile bool rocolaOsSpSono;       // una de Spotify sono: se acabo la caida
         private long spNoHastaMs; private int spFallos; private bool spCaidaAntes, spParada;
         private bool spAdelantado;                        // ya se uso el intento de antes de tiempo en esta caida
+        private long spFalloMs;                           // cuando fallo la ultima
+        private static volatile bool rocolaOsSpCaido;     // (la mira tambien el hilo del infinito) D1 sabe que Spotify no toca
 
         private bool RocolaOsSinCobro(PlayItem it) { return RocolaOs.Activo && it != null && (RocolaOsTfNoDevuelve(it) || RocolaOsInfEs(it)); }
-        internal static void RocolaOsSpEsperaSono() { rocolaOsSpSono = true; }
+        internal static void RocolaOsSpEsperaSono() { rocolaOsSpSono = true; rocolaOsSpCaido = false; }
 
         private static bool SpEsDeSpotify(PlayItem it) { return it != null && !it.IsVideo && it.Song != null && RocolaOsSpotify.EsUriDeCancion(it.Song.Path); }
         // ¿esta de la fila no puede sonar ahora?
@@ -73,7 +75,7 @@ namespace Rocola
             PlayItem it = nowPlaying;
             if (f == null || !f.Aparta || !SpEsDeSpotify(it) || RocolaOsInfEs(it)) return false;
             long ahora = Environment.TickCount64;
-            spFallos++;
+            spFallos++; spFalloMs = ahora; rocolaOsSpCaido = true;
             spNoHastaMs = ahora + (spFallos == 1 ? 60000 : spFallos == 2 ? 180000 : RocolaOsSpEsperaTopeMs);
             spEsperas.GetValue(it, k => new SpEspera { Desde = ahora });
             queue.Insert(0, it);
@@ -143,7 +145,7 @@ namespace Rocola
         {
             if (RocolaOs.Encendida("spotify")) SpDatosGuarda();
             rocolaOsSpEsperaVa = RocolaOs.Encendida(RocolaOsSpEsperaFuncion) && RocolaOsSpotify.Encendido;
-            if (!rocolaOsSpEsperaVa) return;
+            if (!rocolaOsSpEsperaVa) { rocolaOsSpCaido = false; return; }
             long ahora = Environment.TickCount64;
             // una ya sono: se acabo la caida. Volvio el internet o la sesion: un intento antes de tiempo, sin olvidar los fallos
             RocolaOsSpotifyEstado e = RocolaOsSpotify.Estado;
@@ -167,6 +169,8 @@ namespace Rocola
                 if (pagada) RocolaOsSpotifyDevuelve();
             }
             if (quito) { RefrescaCola(); SaveState(); }
+            // el infinito no pregunta a Spotify mientras se sabe caido (sin nada suyo esperando, el dato caduca a los 10 minutos del ultimo fallo)
+            rocolaOsSpCaido = spFallos > 0 && (queue.Exists(SpEsDeSpotify) || ahora - spFalloMs < RocolaOsSpEsperaTopeMs);
             // estaban todas esperando y ya se puede con alguna (o entro tu musica): sigue
             if (nowPlaying != null || queue.Count == 0) spParada = false;
             else if (spParada && !RocolaOsSpEsperaPrimero()) { spParada = false; PlayNext(); }
