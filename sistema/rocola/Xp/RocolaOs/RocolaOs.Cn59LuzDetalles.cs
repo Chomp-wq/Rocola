@@ -98,7 +98,7 @@ namespace Rocola
             RocolaOsCnLuz z = RocolaOsCn.Luz;
             if (z.K <= .03f && z.Rayo <= .02f) return;
             float px = RocolaOsCnLz.Lim(z.X * Width, p.X, p.X + p.W), py = RocolaOsCnLz.Lim(z.Y * Height, p.Y, p.Y + p.H);
-            float R = RocolaOsCnLz.Lim(p.W * .5f, 90f, 230f), Ry = Math.Min(R, Math.Max(40f, p.H * .9f));
+            float R = RocolaOsCnLz.Lim(p.W * .5f, 90f, 180f), Ry = Math.Min(R, Math.Max(40f, p.H * .9f));
             uint c0 = RocolaOsCnLz.Argb(.30f * z.K * p.Al, z.R, z.G, z.B), c1 = c0 & 0x00FFFFFFu;
             float ax = 0f, ay = 0f;
             for (int i = 0; i <= 16; i++)
@@ -109,7 +109,6 @@ namespace Rocola
                 ax = bx; ay = by;
             }
             if (z.Rayo > .02f) { uint f = RocolaOsCnLz.Argb(z.Rayo * .16f * p.Al, .78f, .84f, 1f); CnRect(p.X + 3, p.Y + 3, p.X + p.W - 3, p.Y + p.H - 3, f, f); }
-            CnManda(false);
         }
         internal void RocolaOsCnPiezas(int capa)
         {
@@ -122,11 +121,13 @@ namespace Rocola
                     float w = fichaCuadro.Bmp.Width, h = fichaCuadro.Bmp.Height, u = h / 230f;
                     CnAnota(fichaCuadro.X + 1f, fichaCuadro.Y + 1f, w - 3f, h - 3f, 16f * u, fichaCuadro.Alpha * WallOpacity);
                 }
+                CnManda(false);
                 return;
             }
             if (capa == RocolaOsCieloCapa.AntesDelEstado)
             {
                 if (idleBlend > .004f && idleTex != IntPtr.Zero) CnAnota(-20f, StatusTopY, Width + 40f, idleH + 20f, 0f, idleBlend);
+                CnManda(false);
                 return;
             }
             float al = ControlsOpacity * SceneAlpha();
@@ -136,13 +137,14 @@ namespace Rocola
                 Rectangle r = GetPiezaRect(0);
                 if (r.Width >= 90 && r.Height >= 40) CnAnota(r.X + 1f, r.Y + 1f, r.Width - 3f, r.Height - 3f, Math.Min(28f, Math.Min(r.Width, r.Height) / 4f), al);
             }
-            // las pastillas (las anoto el vidrio de antes) y la franja de abajo de la pared
+            // las pastillas (las anoto el vidrio de antes) y la franja de abajo (no en el buscador: sus dos paneles ya gastan lo suyo)
             for (int i = 0; i < RocolaOsVidrio.Cuantas; i++)
             {
                 RocolaOsVidrio.Pieza q = RocolaOsVidrio.Dame(i);
                 if (q.Tipo == RocolaOsVidrio.Pastillas) CnAnota(q.X, q.Y, q.W, q.H, q.R, q.Alfa);
             }
-            if (uiBotTex != IntPtr.Zero && uiBotH > 0 && idleBlend < .99f) CnAnota(-20f, Height - uiBotH, Width + 40f, uiBotH + 20f, 0f, 1f - idleBlend);
+            if (v59N < 2 && uiBotTex != IntPtr.Zero && uiBotH > 0 && idleBlend < .99f) CnAnota(-20f, Height - uiBotH, Width + 40f, uiBotH + 20f, 0f, 1f - idleBlend);
+            CnManda(false);
         }
 
         // ---------------------------------------------------------------- al final: el canto, las gotas y las salpicaduras
@@ -156,8 +158,7 @@ namespace Rocola
             CnManda(false);
             if (z.Lluvia > .08f)
             {
-                for (int k = 0; k < cnPzN; k++) if (cnPz[k].H > 45f && cnPz[k].Al > .5f) CnGotas(cnPz[k], z.Lluvia, T);
-                CnManda(false);
+                for (int k = 0; k < cnPzN; k++) if (cnPz[k].H > 45f && cnPz[k].Al > .5f) { CnGotas(cnPz[k], z.Lluvia, T); CnManda(false); }   // (un lote por pieza)
                 for (int k = 0; k < cnPzN; k++) if (cnPz[k].H > 45f && cnPz[k].Al > .5f) CnSalpica(cnPz[k].X + cnPz[k].R, cnPz[k].Y, cnPz[k].W - 2f * cnPz[k].R, k * 100, z.Lluvia, T);
                 for (int k = 0; k < DispositivoTarjeta.CnCuboN; k++) CnSalpica(DispositivoTarjeta.CnCuboX[k] + DispositivoTarjeta.CnCuboW[k] * .15f, DispositivoTarjeta.CnCuboY[k], DispositivoTarjeta.CnCuboW[k] * .7f, k + 1, z.Lluvia, T);
                 CnManda(false);
