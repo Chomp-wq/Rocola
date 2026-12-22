@@ -313,6 +313,7 @@ namespace Rocola
                 DateTime dia = local.Date.AddDays(k);
                 TimeSpan? h = null; int c = 0;
                 if (dia.Month == 9 && dia.Day == 15) h = GritoHora;
+                if (RocolaOsDoce.Va && dia.Month == 12 && dia.Day == 25) h = TimeSpan.Zero;   // (las 12 de Nochebuena: RocolaOs.LasDoce.cs)
                 if (dia.Month == 1 && dia.Day == 1) { h = TimeSpan.Zero; c = CuentaAnioNuevo; }
                 if (archivo != null)
                     foreach (RocolaOsFechasArchivo.Renglon r in archivo.Renglones)
@@ -323,7 +324,7 @@ namespace Rocola
                         }
                 if (!h.HasValue) continue;
                 DateTime inicio = dia + h.Value;
-                if (local >= inicio.AddMinutes(FuegosMinutos)) continue;
+                if (local >= inicio.AddSeconds(RocolaOsDoce.Dura(inicio))) continue;
                 if (inicio - local > TimeSpan.FromHours(24)) continue;
                 cuenta = c;
                 return inicio;

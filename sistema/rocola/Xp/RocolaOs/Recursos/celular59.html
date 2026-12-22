@@ -357,7 +357,7 @@ V.inicio=()=>{
   h+=`<div data-k="tapa">${poS(s,0,'gra'+(porque||(fi&&+fi.on)?' chi':''),1)}</div>`;
   h+=`<div class="f" data-k="tit" style="margin-top:14px;gap:10px"><div class="e"><div class="tit">${s?esc(s.t):'No suena nada'}</div><div class="pq" style="font-size:17px">${s?esc(s.a):'Pon una canción cuando quieras.'}</div>${s?`<div class="ch">${esc(DEQ[s.de]||DEQ.cliente)}</div>`:''}</div>${s&&E.c59?`<button type="button" class="red" data-a="ve" data-v="letra" aria-label="Letra">${ic('let')}</button>`:''}</div>`;
   h+=barraCancion(s);
-  if(porque)h+=`<div class="f" data-k="porque" style="gap:8px;margin:8px 0 4px;flex-wrap:wrap"><span class="e pq" style="font-size:14px;line-height:1.25;min-width:120px">∞ Porque pusiste<br><b style="color:var(--tx)">«${esc(porque)}»</b></span><button type="button" class="pil" data-a="mas-asi">${gi('ok','ve_')}Más así</button><button type="button" class="pil" data-a="hoja" data-v="estano">${gi('x','ro_')}Esta no</button></div>`;
+  if(porque)h+=`<div class="f" data-k="porque" style="gap:8px;margin:8px 0 4px;flex-wrap:wrap"><span class="e pq" style="font-size:14px;line-height:1.25;min-width:120px">∞ ${inf.antes?esc(inf.antes)+'<br><b style="color:var(--tx)">«'+esc(porque)+'»</b>':'<b style="color:var(--tx)">'+esc(porque)+'</b>'}</span><button type="button" class="pil" data-a="mas-asi">${gi('ok','ve_')}Más así</button><button type="button" class="pil" data-a="hoja" data-v="estano">${gi('x','ro_')}Esta no</button></div>`;
   if(p){
     h+=`<div class="con" data-k="con"><button type="button" data-a="regresar"${p.regresa?'':' class="off" aria-disabled="true"'}><b>${ic('reg')}</b>Regresar</button><button type="button" class="gd" data-a="poner-ir"><b>${ic('mm')}</b>Poner</button><button type="button" data-a="saltar"${p.salta?'':' class="off" aria-disabled="true"'}><b>${ic('sal')}</b>Saltar</button></div>`;
     let m='';
@@ -418,6 +418,7 @@ V.fila=()=>{
     h+=`<p class="ch" data-k="ayu">${p?'Arrastra ≡ para mover. Desliza a la izquierda para quitar. Quitar una pedida por un cliente le regresa su crédito a la rocola.':'Solo se ve.'}</p>`}
   else h+=vacio('La fila está vacía. Pon algo, o deja que siga el infinito.');
   if(p)h+=`<button type="button" class="bt" data-k="poner" data-a="poner-ir">${ic('mm')}Poner una canción</button>`;
+  if(inf&&inf.nunca&&inf.nunca.length){h+=`<h3 data-k="nvh">No salen en el infinito</h3><div class="t" data-k="nv">${inf.nunca.map(x=>`<div class="r" data-k="n${x.id}"><span class="e sube_">${esc(x.texto)}</span><button type="button" class="pil" data-a="nunca-quita" data-id="${x.id}">Regresar</button></div>`).join('')}</div>`}
   if(inf&&+inf.on&&inf.cinco){h+=`<div class="f" data-k="inf" style="margin-top:24px"><h2 class="e" style="margin:0;display:flex;gap:9px;align-items:center">${gi('inf','am_')}Sigue sonando</h2><span class="pq">${ANIMOS[inf.animo]||''}</span></div><div class="f" data-k="infb" style="gap:8px;margin:8px 0 2px"><button type="button" class="pil" data-a="otras">Otras 5</button><button type="button" class="pil" data-a="hoja" data-v="empieza">Cambiar de rumbo</button></div><div data-k="cinco">${inf.cinco.map(x=>`<div class="ca" data-k="f${esc(x.id)}"><div class="ro">${po(url('','',0,x.tapa),50)}<div class="e"><b class="n2">${esc(x.titulo)}</b><div class="d">${+x.spotify?ic('spo'):''}<span>${esc(x.artista)}${x.porque?' · '+esc(x.porque):''}</span></div></div><button type="button" class="ma" data-a="sube" data-id="${esc(x.id)}" aria-label="Subir a la fila"><b>${ic('arr')}</b></button><button type="button" class="as" data-a="inf-quita" data-id="${esc(x.id)}" aria-label="Que no suene">${ic('x')}</button></div></div>`).join('')}</div>`}
   else if(p&&p.inf&&+p.inf.on&&p.inf.sigue)h+=`<p class="pq" data-k="desp" style="border:1px dashed var(--bd);border-radius:14px;padding:12px">∞ Después: ${esc(p.inf.sigue)}</p>`;
   return h};
@@ -894,6 +895,7 @@ const A={
   'ayuda-so':el=>{D.iphone=el.dataset.v=='1';pinta()},
   'mas-asi':()=>manda('api/c59/inf/mas-asi').then(j=>{if(j)avisa('<b>Anotado.</b> Vienen más como esta')}),
   'esta-no':el=>{const q=el.dataset.v;cierraHoja();manda('api/c59/inf/esta-no',{que:q}).then(j=>{if(j)avisa('Listo')})},
+  'nunca-quita':el=>manda('api/c59/inf/nunca-quita',{id:el.dataset.id}),
   otras:()=>manda('api/c59/inf/otras'),
   sube:el=>manda('api/c59/inf/sube',{id:el.dataset.id}).then(j=>{if(j)avisa('<b>Subió a la fila</b>')}),
   'inf-quita':el=>manda('api/c59/inf/quita',{id:el.dataset.id}),

@@ -183,7 +183,7 @@ namespace Rocola
             {
                 if (!EnResultados) return artista ? RocolaOsPasoEscribeArtista : RocolaOsPasoEscribe;
                 int t = RocolaOsAsTarjeta();
-                if (t == 1) return credits <= 0 ? RocolaOsPasoMoneda : RocolaOsPasoCancionSpotify;
+                if (t == 1) return RocolaOsCredVe <= 0 ? RocolaOsPasoMoneda : RocolaOsPasoCancionSpotify;
                 if (t == 0) return artista ? RocolaOsPasoBuscaTarjeta : RocolaOsPasoBuscaSpotify;
                 return RocolaOsPasoDeTarjeta[t];
             }
@@ -192,7 +192,7 @@ namespace Rocola
                 if (RocolaOsAsEnDiscoSpotify)
                 {
                     if (artista && rocolaOsAsVioPared) return RocolaOsPasoVuelveDisco;
-                    return credits <= 0 ? RocolaOsPasoMoneda : RocolaOsPasoCancionDisco;
+                    return RocolaOsCredVe <= 0 ? RocolaOsPasoMoneda : RocolaOsPasoCancionDisco;
                 }
                 return PasoVolver;   // (un disco de la rocola: primero volver, como XP)
             }

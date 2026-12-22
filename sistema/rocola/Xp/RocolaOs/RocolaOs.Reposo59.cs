@@ -11,7 +11,7 @@ namespace Rocola
 {
     internal static class RocolaOsRep59
     {
-        internal static bool HayCreditos;   // para la fila vacia; los pone la firma del panel
+        internal static bool HayCreditos, Libre;   // para la fila vacia; los pone la firma del panel
         internal static int PorMoneda = 4;
         internal static float MonedaX, MonedaY, MonedaLado;   // (viva_moneda) donde va la moneda que da vueltas; lado 0: no hay
 
@@ -33,13 +33,13 @@ namespace Rocola
         {
             if (f == null || !RocolaOsVista59.Reposo) return "";
             f.RocolaOsRep59Lee();
-            return "R" + (HayCreditos ? "1" : "0") + PorMoneda + (RocolaOsViva.Moneda ? "g" : "") + (RocolaOsViva.Relevo && RocolaOsVs.YaCasi ? "c" : "");
+            return "R" + (HayCreditos ? "1" : "0") + (Libre ? "L" : "") + PorMoneda + (RocolaOsViva.Moneda ? "g" : "") + (RocolaOsViva.Relevo && RocolaOsVs.YaCasi ? "c" : "");
         }
     }
 
     public partial class Form1
     {
-        internal void RocolaOsRep59Lee() { RocolaOsRep59.HayCreditos = credits > 0; RocolaOsRep59.PorMoneda = CreditsPerCoin; }
+        internal void RocolaOsRep59Lee() { RocolaOsRep59.HayCreditos = RocolaOsCredVe > 0; RocolaOsRep59.Libre = RocolaOsFiestaLibreVa; RocolaOsRep59.PorMoneda = CreditsPerCoin; }
 
         // g1945: el titulo que no cabe en un renglon se parte en dos (con la misma letra o hasta un 72 %); si ni asi, se desliza
         internal static RectangleF RocolaOsRep59DosRenglones(SKCanvas g, AjusteLetra ajuste, ReposoGrande x, string title, Rocola.Nativo.Letra big, SKPaint white, int tx, int tw, RectangleF caja)
@@ -108,7 +108,7 @@ namespace Rocola
             else if (RocolaOsViva.Moneda) { RocolaOsRep59.MonedaX = x; RocolaOsRep59.MonedaY = y; RocolaOsRep59.MonedaLado = lado; }   // la dibuja la tarjeta, dando vueltas
             else RocolaOsDibujaMoneda(g, x, y, lado);
             float tx = x + lado + 30, ancho = w - tx - 12;
-            string uno = cr ? "Elige tu canción" : "Echa una moneda", dos = cr ? "y aprieta el botón verde" : "y elige tu canción";
+            string uno = cr ? "Elige tu canción" : "Echa una moneda", dos = RocolaOsRep59.Libre ? "Hoy todas son libres, sin moneda" : cr ? "y aprieta el botón verde" : "y elige tu canción";
             string pie = cr ? "" : "1 moneda = " + RocolaOsRep59.PorMoneda + (RocolaOsRep59.PorMoneda == 1 ? " crédito" : " créditos");
             float px = 34f * scale / 1.25f;
             string familia = Letras.Resuelve("Trebuchet MS");

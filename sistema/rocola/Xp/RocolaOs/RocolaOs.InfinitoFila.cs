@@ -45,7 +45,8 @@ namespace Rocola
                     RocolaOsClave.SiNo(RocolaOsInfClaveOn, false, true, "el modo infinito encendido (lo cambia el boton ∞ del telefono del dueno; se recuerda tras un reinicio)"),
                     RocolaOsClave.Entero(RocolaOsInfClaveNavidad, 10, 0, 100, true, "en diciembre, una navidena del estilo de «Last Christmas» cada tantas canciones del infinito (0 = ninguna)"),
                     RocolaOsClave.SiNo(RocolaOsInfClaveSpotify, true, true, "el infinito tambien con canciones de Spotify (con su tope por hora); 0 = solo tu musica"),
-                    RocolaOsClave.Entero(RocolaOsInfClaveAnimo, 0, 0, 2, true, "el animo del infinito (el boton del telefono): 0 sigue la intensidad de lo que suena, 1 mas tranquilo, 2 mas movido"),
+                    RocolaOsClave.Entero(RocolaOsInfClaveAnimo, 0, 0, 3, true, "el animo del infinito (el boton del telefono): 0 sigue la intensidad de lo que suena, 1 mas tranquilo, 2 mas movido, 3 fiesta (sube y descansa)"),
+                    RocolaOsClave.Texto(RocolaOsInfClaveRumbo, "", null, true, "el rumbo que escogio el dueno («¿Con que empezamos?»): ambiente|hora"),
                 },
                 Latido = f => f.RocolaOsInfLatido(),
                 Vivo = (f, sb) => f.RocolaOsInfVivo(sb),
@@ -59,7 +60,7 @@ namespace Rocola
         // Con F12 apagado en Ctrl+F3 -> Telefono la pagina ya no lo ensena y la orden da 404, y antes el ∞ seguia poniendo canciones sin creditos para
         // siempre (tambien tras un reinicio, porque infinito_on se recuerda). Ahora cuenta como apagado (lo suyo sale de la fila); infinito_on no se toca:
         // al volver a prender F12 sigue como lo dejo el dueno.
-        private static bool RocolaOsInfOnConF12 { get { return RocolaOs.AjusteSiNo(RocolaOsInfClaveOn) && RocolaOsTelefonoPedir.Activa; } }
+        private static bool RocolaOsInfOnConF12 { get { return RocolaOsInfOn && RocolaOsTelefonoPedir.Activa; } }
         private bool rocolaOsInfSinF12Dicho;
 
         // ================================================================== las marcas
@@ -131,7 +132,7 @@ namespace Rocola
             if (!rocolaOsInfHistLeido) { rocolaOsInfHistLeido = true; RocolaOsInfLeeHistorial(); }
             RocolaOsInfMiraLoQueSuena();
             bool on = RocolaOsInfOnConF12;
-            bool sinF12 = RocolaOs.AjusteSiNo(RocolaOsInfClaveOn) && !RocolaOsTelefonoPedir.Activa;
+            bool sinF12 = RocolaOsInfOn && !RocolaOsTelefonoPedir.Activa;
             if (sinF12 != rocolaOsInfSinF12Dicho)
             {
                 rocolaOsInfSinF12Dicho = sinF12;
@@ -247,7 +248,7 @@ namespace Rocola
         {
             long manual = 0;
             for (int i = rocolaOsInfVistos.Count - 1; i >= 0; i--) if (rocolaOsInfVistos[i].Manual) { manual = rocolaOsInfVistos[i].Ms; break; }
-            return manual + "|" + RocolaOs.AjusteEntero(RocolaOsInfClaveAnimo) + "|" + DateTime.Now.Month;
+            return manual + "|" + RocolaOsInfAnimo + "|" + RocolaOs.Ajuste(RocolaOsInfClaveRumbo) + "|" + DateTime.Now.Month;
         }
 
         // ================================================================== lo que suena: al historial
@@ -450,8 +451,10 @@ namespace Rocola
             }
             string no;
             ped.SpotifyOk = RocolaOs.AjusteSiNo(RocolaOsInfClaveSpotify) && RocolaOsSpotify.Encendido && RocolaOsSpotify.PuedePedir(out no) && !RocolaOsInfSinSpotify();
-            ped.Diciembre = DateTime.Now.Month == 12;
-            ped.Animo = RocolaOs.AjusteEntero(RocolaOsInfClaveAnimo); ped.Sesgo = rocolaOsInfSesgo;
+            ped.Diciembre = DateTime.Now.Month == 12 && DateTime.Now.Day <= 26;   // (la 59, F6: navidenas solo del 1 al 26)
+            ped.Animo = RocolaOsInfAnimo; ped.Sesgo = rocolaOsInfSesgo;
+            ped.OlaN = rocolaOsInfOlaN + pensadas.Count; ped.OlaHoras = (Environment.TickCount64 - rocolaOsInfOlaDesde) / 3600000.0;
+            RocolaOsInfProhibe(ped);
             if (rocolaOsInfRechazados.Count > 0)
             {
                 long ya = Environment.TickCount64; List<string> caducos = null;
@@ -463,6 +466,7 @@ namespace Rocola
             int desde = rocolaOsInfDesdeNavidena;
             foreach (InfEleccion pe in pensadas) desde = pe.Pieza.Navidena ? 0 : desde + 1;
             ped.TocaNavidad = ped.Diciembre && cada > 0 && desde >= cada;
+            RocolaOsDocePide(ped, pensadas);
             // la foto de la biblioteca y de lo mas sonado (solo si cambio la biblioteca o cada 6 h)
             SearchItem[] items = rocolaOsB2Items; int ver = Volatile.Read(ref rocolaOsB2Ver);
             long ahora = Environment.TickCount64;
@@ -488,10 +492,12 @@ namespace Rocola
         {
             Dictionary<string, int> anios = RocolaOsAnios.Publicado;
             int manuales = 0, suyas = 0;
+            // («¿Con que empezamos?»: lo de antes del rumbo ya no guia, solo lo que se puso despues)
+            long desdeRumbo; if (RocolaOsInfRumboDe(out ped.Ambiente, out desdeRumbo) && ped.Ambiente == "aqui") ped.Ambiente = null;
             for (int i = vistos.Count - 1; i >= 0 && (manuales < RocolaOsInfManualMax || suyas < RocolaOsInfSuyasMax); i--)
             {
                 InfVisto v = vistos[i];
-                if (ahora - v.Ms > RocolaOsInfHistorialMs) break;
+                if (ahora - v.Ms > RocolaOsInfHistorialMs || v.Ms < desdeRumbo) break;
                 if (v.Manual ? manuales >= RocolaOsInfManualMax : suyas >= RocolaOsInfSuyasMax) continue;
                 InfPieza p = new InfPieza { Titulo = v.Titulo, Artista = v.Artista, ArtKey = v.ArtKey, TitKey = v.TitKey, GeneroCrudo = v.GeneroCrudo };
                 if (v.Spotify) p.Uri = v.Llave; else if (v.Llave.Length > 0) p.Ruta = v.Llave;
@@ -504,6 +510,7 @@ namespace Rocola
             {
                 if (ahora - v.Ms > RocolaOsInfHistorialMs) continue;
                 ped.Recientes.Add(v.Clave); if (v.Llave.Length > 0) ped.Recientes.Add(v.Llave);
+                ped.Edad[v.Clave] = ahora - v.Ms; if (v.Llave.Length > 0) ped.Edad[v.Llave] = ahora - v.Ms;
                 if (ahora - v.Ms <= RocolaOsInfRecientesMs) { ped.Recientes3.Add(v.Clave); if (v.Llave.Length > 0) ped.Recientes3.Add(v.Llave); }
                 int n; if (v.ArtKey.Length > 0) { ped.VecesNoche.TryGetValue(v.ArtKey, out n); ped.VecesNoche[v.ArtKey] = n + 1; }
             }
@@ -543,7 +550,8 @@ namespace Rocola
             queue.Add(it);
             rocolaOsInfPuestas++;
             rocolaOsInfDebePedir = true;
-            if (x.Navidena) rocolaOsInfDesdeNavidena = 0;
+            if (x.Navidena) { rocolaOsInfDesdeNavidena = 0; RocolaOsDocePuso(); }
+            rocolaOsInfOlaN++;
             bool callada = nowPlaying == null;
             if (callada) PlayNext();
             else { RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente(); UpdateNowPlayingUI(); }
@@ -562,10 +570,10 @@ namespace Rocola
             string v, an;
             if (q.TryGetValue("animo", out an) && an != null)
             {   // EL ANIMO (como el «afinar» de las radios de las plataformas): 0 sigue lo que suena, 1 mas tranquilo, 2 mas movido
-                if (an != "0" && an != "1" && an != "2") { codigo = 400; mal = "Ese ánimo no existe."; return null; }
-                RocolaOs.PonAjuste(RocolaOsInfClaveAnimo, an);
-                RocolaOs.Apunta(RocolaOsInfFuncion, "«" + nombre + "» puso el animo del infinito en " + (an == "1" ? "mas tranquilo" : an == "2" ? "mas movido" : "seguir lo que suena"));
-                RocolaOsInfTiraPensadas(false);
+                if (an != "0" && an != "1" && an != "2" && an != "3") { codigo = 400; mal = "Ese ánimo no existe."; return null; }
+                RocolaOs.PonAjuste(RocolaOsFiestaVa ? RocolaOsFiestaClaveAnimo : RocolaOsInfClaveAnimo, an);
+                RocolaOs.Apunta(RocolaOsInfFuncion, "«" + nombre + "» puso el animo del infinito en " + (an == "1" ? "mas tranquilo" : an == "2" ? "mas movido" : an == "3" ? "fiesta" : "seguir lo que suena"));
+                RocolaOsInfAnimoCambio();
                 if (!RocolaOsInfQuitaLaElegida()) { }
                 RocolaOsInfLatido();
                 return TfRespuesta("\"resultado\":{\"ok\":true}");
@@ -573,7 +581,8 @@ namespace Rocola
             q.TryGetValue("on", out v);
             if (v != "1" && v != "0") { codigo = 400; mal = "Falta si se enciende o se apaga."; return null; }
             bool on = v == "1";
-            RocolaOs.PonAjuste(RocolaOsInfClaveOn, on ? "1" : "0");
+            RocolaOs.PonAjuste(RocolaOsFiestaVa ? RocolaOsFiestaClaveInf : RocolaOsInfClaveOn, on ? "1" : "0");
+            if (!on) RocolaOs.PonAjuste(RocolaOsInfClaveRumbo, "");
             RocolaOs.Apunta(RocolaOsInfFuncion, "«" + nombre + "» " + (on ? "encendio" : "apago") + " el infinito");
             if (!on) { RocolaOsInfQuitaDeLaFila(false, "se apago el infinito"); RocolaOsInfTiraPensadas(true); }
             else { RocolaOsInfDespierta(); RocolaOsInfLatido(); }
@@ -596,7 +605,7 @@ namespace Rocola
         private string RocolaOsInfEstado()
         {
             if (!RocolaOsInfVa) return "";
-            bool on = RocolaOs.AjusteSiNo(RocolaOsInfClaveOn);
+            bool on = RocolaOsInfOn;
             string sigue = "", de = "";
             foreach (PlayItem q in queue) if (RocolaOsInfEs(q) && q.Song != null) { sigue = RocolaOsVida.Limpia(TelTitulo(q.Song.Title, q.Song.Path)) + " · " + RocolaOsVida.Limpia(q.Song.Artist); de = RocolaOsSpotify.EsUriDeCancion(q.Song.Path) ? "spotify" : "local"; break; }
             if (sigue.Length == 0)
@@ -607,12 +616,12 @@ namespace Rocola
             string aviso; lock (rocolaOsInfCerrojo) aviso = rocolaOsInfAviso ?? "";
             bool manual = false; foreach (PlayItem q in queue) if (q != null && !RocolaOsInfEs(q)) { manual = true; break; }
             if (on && manual) aviso = "Primero suena lo que está en la fila; después sigue el infinito.";
-            return ",\"inf\":{\"on\":" + TelB(on) + ",\"animo\":" + TelN(RocolaOs.AjusteEntero(RocolaOsInfClaveAnimo)) + ",\"sigue\":" + RocolaOsTelefonoServidor.Q(sigue) + ",\"de\":" + RocolaOsTelefonoServidor.Q(de) + ",\"aviso\":" + RocolaOsTelefonoServidor.Q(aviso) + "}";
+            return ",\"inf\":{\"on\":" + TelB(on) + ",\"animo\":" + TelN(RocolaOsInfAnimo) + ",\"sigue\":" + RocolaOsTelefonoServidor.Q(sigue) + ",\"de\":" + RocolaOsTelefonoServidor.Q(de) + ",\"aviso\":" + RocolaOsTelefonoServidor.Q(aviso) + "}";
         }
         private void RocolaOsInfVivo(StringBuilder sb)
         {
             if (!RocolaOsInfVa) return;
-            sb.Append("infinito_on=").Append(RocolaOs.AjusteSiNo(RocolaOsInfClaveOn) ? 1 : 0).Append('\n');
+            sb.Append("infinito_on=").Append(RocolaOsInfOn ? 1 : 0).Append('\n');
             sb.Append("infinito_puestas=").Append(rocolaOsInfPuestas).Append('\n');
             sb.Append("infinito_quitadas=").Append(rocolaOsInfQuitadas).Append('\n');
             sb.Append("infinito_spotify_pedidas=").Append(Interlocked.Read(ref rocolaOsInfPedidasSpotify)).Append('\n');

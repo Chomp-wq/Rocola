@@ -37,7 +37,7 @@ namespace Rocola
 
         // el tope por minuto de cada telefono
         private static readonly Dictionary<string, Queue<long>> recientes = new Dictionary<string, Queue<long>>(StringComparer.Ordinal);
-        internal static bool PasaTope(string nombre, out int quedan)
+        internal static bool PasaTope(string nombre, out int quedan, int porMinuto = PorMinuto)
         {
             long ahora = Environment.TickCount64;
             lock (recientes)
@@ -45,8 +45,8 @@ namespace Rocola
                 Queue<long> q; string k = nombre ?? "";
                 if (!recientes.TryGetValue(k, out q)) { if (recientes.Count >= 32) recientes.Clear(); q = new Queue<long>(); recientes[k] = q; }
                 while (q.Count > 0 && ahora - q.Peek() >= 60000) q.Dequeue();
-                quedan = Math.Max(0, PorMinuto - q.Count);
-                if (q.Count >= PorMinuto) return false;
+                quedan = Math.Max(0, porMinuto - q.Count);
+                if (q.Count >= porMinuto) return false;
                 q.Enqueue(ahora); quedan--; return true;
             }
         }
@@ -218,7 +218,7 @@ namespace Rocola
                     .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(n))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(n))).Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(TfTapa(n))).Append('}');
             }
             s.Append(",\"cola\":[");
-            int hay = queue.Count, mostrar = Math.Min(hay, RocolaOsTelefonoPedir.ListaMaxima);
+            int hay = queue.Count, mostrar = Math.Min(hay, 80);
             for (int i = 0; i < mostrar; i++)
             {
                 PlayItem q = queue[i]; if (q == null) continue;
@@ -240,7 +240,7 @@ namespace Rocola
             s.Append(",\"deshacer\":{\"hay\":").Append(TelB(d != null)).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(d != null ? TelTitulo(d.It, d.Titulo) : ""))
                 .Append(",\"seg\":").Append(TelN(d != null ? Math.Max(1, (d.Hasta - ahora + 999) / 1000) : 0)).Append('}');
             s.Append(RocolaOsInfEstado());   // (la 59: el infinito; vacio con su funcion apagada)
-            s.Append(",\"tope\":").Append(TelN(RocolaOsTelefonoPedir.PorMinuto)).Append('}');
+            s.Append(",\"tope\":").Append(TelN(TfMinutoMax)).Append('}');
             return s.ToString();
         }
 
@@ -490,10 +490,10 @@ namespace Rocola
             codigo = 200; mal = null;
             TfResultado res;
             if (!tfRes.TryGetValue(id, out res) || res.Hasta < Environment.TickCount64) { codigo = 404; mal = "Esa búsqueda ya caducó. Busca otra vez."; return null; }
-            if (queue.Count >= RocolaOsTelefonoPedir.FilaMaxima) { codigo = 409; mal = "La fila está llena (" + RocolaOsTelefonoPedir.FilaMaxima + "). Espera a que suene alguna."; return null; }
+            if (queue.Count >= TfFilaMax) { codigo = 409; mal = "La fila está llena (" + TfFilaMax + "). Espera a que suene alguna."; return null; }
             if (credits >= int.MaxValue - 4) { codigo = 409; mal = "Hay demasiados créditos en la rocola."; return null; }
             int quedan;
-            if (!RocolaOsTelefonoPedir.PasaTope(nombre, out quedan)) { codigo = 429; mal = "Ya pusiste " + RocolaOsTelefonoPedir.PorMinuto + " canciones en este minuto. Espera un poco."; return null; }
+            if (!RocolaOsTelefonoPedir.PasaTope(nombre, out quedan, TfMinutoMax)) { codigo = 429; mal = "Ya pusiste " + TfMinutoMax + " canciones en este minuto. Espera un poco."; return null; }
             string titulo, artista; PlayItem puesta;
             if (res.Spotify)
             {
@@ -581,7 +581,7 @@ namespace Rocola
             codigo = 200; mal = null;
             TfDeshacer d = tfDeshacer;
             if (d == null || Environment.TickCount64 > d.Hasta) { tfDeshacer = null; codigo = 409; mal = "Ya pasó el tiempo para deshacer."; return null; }
-            if (queue.Count >= RocolaOsTelefonoPedir.FilaMaxima + 1) { codigo = 409; mal = "La fila está llena."; return null; }
+            if (queue.Count >= TfFilaMax + 1) { codigo = 409; mal = "La fila está llena."; return null; }
             if (d.Indice <= 0 && !RocolaOsTfSueltaRelevo()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
             if (d.Devuelto)
             {

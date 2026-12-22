@@ -74,15 +74,18 @@ namespace Rocola
         private partial class PastillaView
         {
             private static bool RocolaOsT59EsMoneda(string e) { return e != null && e.StartsWith("1 moneda = ", StringComparison.Ordinal); }
+            // lo lleno de la pastilla: la dorada de la moneda, la morada de la fiesta (RocolaOs.ModoFiesta.cs) y las demas
+            private static int RocolaOsT59Alfa(string e) { return RocolaOsT59EsMoneda(e) ? 120 : e != null && (e.StartsWith("Fiesta:", StringComparison.Ordinal) || e.StartsWith("Libres", StringComparison.Ordinal)) ? 205 : 52; }
         }
 
         // g1903 (Form1.Video.cs, UpdateNowPlayingUI)
-        private string RocolaOsT59Nada() { return RocolaOsT59.Titulo("Nada reproduciendose", credits > 0); }
-        private string RocolaOsT59NadaSub() { return RocolaOsT59.Sub("", credits > 0); }
+        private string RocolaOsT59Nada() { return RocolaOsT59.Titulo("Nada reproduciendose", RocolaOsCredVe > 0); }
+        private string RocolaOsT59NadaSub() { return RocolaOsFiestaLibreVa && RocolaOsVista59.Textos ? "Hoy todas son libres, sin moneda" : RocolaOsT59.Sub("", RocolaOsCredVe > 0); }
 
         // g1904 (Form1.Datos.cs, UpdateCredits): la pastilla y, si no suena nada, lo que dice la franja
         private void RocolaOsT59Pastilla()
         {
+            if (RocolaOsFiestaPastilla()) { if (nowPlaying == null && lblNowTop != null && RocolaOsVista59.Textos) { nowFullText = RocolaOsT59Nada(); nowArtista = RocolaOsT59NadaSub(); PositionMejorada(); } return; }
             if (!RocolaOsVista59.Textos) return;
             if (credits <= 0) pastCred.Etiqueta = "1 moneda = " + CreditsPerCoin + (CreditsPerCoin == 1 ? " crédito" : " créditos");
             else pastCred.Etiqueta = "Créditos";
@@ -100,7 +103,7 @@ namespace Rocola
         {
             if (!RocolaOsT59Sola) return false;
             float k = Math.Max(.82f, Math.Min(1.4f, ClientSize.Height / 1024f));
-            bool cr = credits > 0;
+            bool cr = RocolaOsCredVe > 0;
             Rectangle cubo = miniCube.Bounds;
             float lado = Math.Min(cubo.Width, 62f * k);
             float x = cubo.Left + Math.Max(0f, (cubo.Width - lado) / 2f), y = lblNowTop.Top + 4f * k;
@@ -110,7 +113,7 @@ namespace Rocola
             using (Rocola.Nativo.Letra fs = Rocola.Nativo.Letra.EnPixeles(lblNowTop.Font.Familia, 19f * k, true))
             {
                 RocolaOsTextoSombra(g, ajuste, RocolaOsT59.Titulo("", cr), ft, Color.FromArgb(125, 240, 168), tx - 2f, lblNowTop.Top, 600f * k);
-                RocolaOsTextoSombra(g, ajuste, RocolaOsT59.Sub("", cr), fs, Color.FromArgb(223, 232, 255), tx, lblNowTop.Top + 40f * k, 600f * k);
+                RocolaOsTextoSombra(g, ajuste, RocolaOsFiestaLibreVa ? "Hoy todas son libres, sin moneda" : RocolaOsT59.Sub("", cr), fs, Color.FromArgb(223, 232, 255), tx, lblNowTop.Top + 40f * k, 600f * k);
             }
             return true;
         }
