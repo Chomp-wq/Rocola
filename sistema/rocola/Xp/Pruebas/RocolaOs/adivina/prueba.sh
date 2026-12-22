@@ -35,16 +35,32 @@ corre() {
 }
 # moneda, ROJO (el menu), tres abajo y VERDE: la partida
 ABRE="7:67,9:27~150,10:40,10.4:40,10.8:40,11.2:13"
-# y tres respuestas (la primera cada vez): salen las 8 portadas
-OCHO="$ABRE,13.5:13,16:13,19:13"
+# cuantas respuestas (la primera cada vez) hacen falta para las 8 portadas, y cuantas ternas «abajo, abajo, VERDE» para rendirse, cambia con la
+# tabla: se SONDEA primero. K = respuestas, D = lo que se corren los tiempos (segundos), N = ternas.
+sonda() {
+  local p="$ABRE" e="" i t
+  for i in 1 2 3 4 5 6 7 8 9 10; do t=$(python3 -c "print(13.5+2.5*($i-1))"); p="$p,$t:13"; e="$e $(python3 -c "print($t+2)"):s$i"; done
+  corre son "$p" 42 "$e"
+  for i in 1 2 3 4 5 6 7 8 9 10; do [ "$(adv son-s$i)" = Ocho ] && break; done
+  K=$i; D=$(python3 -c "print(2.5*($K-3))"); OCHO="$ABRE"
+  for i in $(seq 1 $K); do OCHO="$OCHO,$(python3 -c "print(13.5+2.5*($i-1))"):13"; done
+  p="$OCHO"; e=""
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do t=$(mas $((19 + 3 * i))); p="$p,$t:40,$(python3 -c "print($t+.4)"):40,$(python3 -c "print($t+.8)"):13"; e="$e $(python3 -c "print($t+2.5)"):n$i"; done
+  corre son "$p" $(mas 62 | cut -d. -f1) "$e"
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do [ "$(adv son-n$i)" = Rendida ] && break; done
+  N=$i
+  echo "   (sonda: $K respuestas hasta las 8 portadas y $N ternas hasta rendirse)"
+}
+mas() { python3 -c "print(round($1 + ${D:-0}, 1))"; }
+D=0; case " $escenas " in *" completa "*|*" ninguno "*) sonda ;; esac
 for e in $escenas; do
   echo "== $e"
   case "$e" in
   completa)
-    corre com "$OCHO,23:13,28:27~150,31:13,35:13" 40 "10:menu 12.5:q1 21.5:ocho 26.5:disco 30:vuelta 34:otra 39:fin"
+    corre com "$OCHO,$(mas 23):13,$(mas 28):27~150,$(mas 31):13,$(mas 35):13" $(mas 40 | cut -d. -f1) "10:menu 12.5:q1 $(mas 21.5):ocho $(mas 26.5):disco $(mas 30):vuelta $(mas 34):otra $(mas 39):fin"
     si "el menu del ROJO con la cuarta opcion" es opciones "$(de com-menu menu)" 1
     si "VERDE en «No me acuerdo»: la primera pregunta, 3 respuestas y «No se»" es q "$(adv com-q1)/$(de com-q1 opciones)" Pregunta/4
-    si "a la tercera respuesta: las 8 portadas" es ocho "$(adv com-ocho)/$(grep -c '^ocho=' $W/com-ocho.txt)" Ocho/8
+    si "tras las respuestas: las 8 portadas" es ocho "$(adv com-ocho)/$(grep -c '^ocho=' $W/com-ocho.txt)" Ocho/8
     si "VERDE en una: se abre su disco y la estrella se guarda" es disco "$(adv com-disco)/$(campo com-disco '^t=' abierto)$(linea com-disco '^t=' | grep -o 'abierto:1')" "0/abierto:1"
     si "abrirlo no cobra" es creditos "$(cred com-disco)" 4
     si "REGRESAR: otra vez las 8" es vuelta "$(adv com-vuelta)" Ocho
@@ -60,13 +76,14 @@ for e in $escenas; do
     si "ROJO: una pregunta atras, con lo que se habia elegido" es atras "$(adv atr-una)/$(de atr-una preguntas)/$(de atr-una sel)" Pregunta/1/0
     si "otro ROJO: la primera, con «Una mujer» marcada" es atras "$(de atr-cero preguntas)/$(de atr-cero sel)" 0/1 ;;
   ninguno)
-    # cada terna «abajo, abajo, VERDE» es «Ninguno» en las 8 portadas, o contesta si sale otra pregunta; con esta biblioteca, cinco hasta rendirse
-    P="$OCHO"; for t in 22 25 28 31 34; do P="$P,$t:40,$t.4:40,$t.8:13"; done
-    corre nin "$P,38:13" 45 "27:r1 36.5:rendida 41:busca"
-    si "«Ninguno»: otras 8 («¿Y de estos?»)" es ronda "$(de nin-r1 ronda)/$(adv nin-r1)" 1/Ocho
+    # cada terna «abajo, abajo, VERDE» es «Ninguno» en las 8 portadas, o contesta si sale otra pregunta; la sonda dijo cuantas hasta rendirse
+    P="$OCHO"; for i in $(seq 1 $N); do t=$(mas $((19 + 3 * i))); P="$P,$t:40,$(python3 -c "print($t+.4)"):40,$(python3 -c "print($t+.8)"):13"; done
+    F=$(mas $((19 + 3 * N + 4)))
+    corre nin "$P,$(python3 -c "print($F+1.5)"):13" $(python3 -c "print(int($F+8))") "$(mas 24.5):r1 $F:rendida $(python3 -c "print($F+4.5)"):busca"
+    si "«Ninguno»: se pasa a la segunda ronda" es ronda "$(de nin-r1 ronda)" 1
     si "tres veces «Ninguno»: me ganaste" es rendida "$(adv nin-rendida)/$(de nin-rendida ronda)/$(de nin-rendida opciones)" Rendida/3/2
     si "«Buscarlo por su nombre» abre el buscador, sin cobrar" es busca "$(campo nin-busca '^t=' buscador | cut -c1)/$(cred nin-busca)" 1/4
-    corre otra "$P,38:40,38.4:13" 45 "41:fin"
+    corre otra "$P,$(python3 -c "print($F+1)"):40,$(python3 -c "print($F+1.5)"):13" $(python3 -c "print(int($F+8))") "$(python3 -c "print($F+4.5)"):fin"
     si "«Empezar otra vez»: la primera pregunta" es otra "$(adv otra-fin)/$(de otra-fin preguntas)/$(de otra-fin ronda)" Pregunta/0/0 ;;
   quieta)
     corre qui "$ABRE" 64 "40:antes 61:despues"

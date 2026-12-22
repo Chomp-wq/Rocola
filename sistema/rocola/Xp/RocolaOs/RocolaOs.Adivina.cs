@@ -335,7 +335,7 @@ namespace Rocola
     // ---------------------------------------------------------------- UNA PARTIDA
     internal sealed class RocolaOsAdivinaPartida
     {
-        internal const int TopeDeFabrica = 7;   // preguntas antes de las primeras 8 portadas (--prueba-adivina dice cuanto acierta cada tope)
+        internal const int TopeDeFabrica = 8;   // preguntas antes de las primeras 8 portadas (--prueba-adivina dice cuanto acierta cada tope)
         internal const float Seguro = 0.85f, Cabe = 0.03f;
         internal const int MasRespuestas = 7, Portadas = 8, Rondas = 3;
 
