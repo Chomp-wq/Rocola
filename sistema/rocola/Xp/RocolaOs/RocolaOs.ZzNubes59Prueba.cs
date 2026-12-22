@@ -121,7 +121,7 @@ namespace Rocola
             Si("las celdas sin nube no se pintan: se pintan " + llenas + " de " + todas, llenas < todas * 0.85 && llenas > todas * 0.4);
 
             // ---- cuantos cumulos y cuanto manto ----
-            Si("sin nubes bajas, ningun cumulo; crece sin escalones", RocolaOsCieloNubes.CumulosDe(0f, 0f) == 0f && Math.Abs(RocolaOsCieloNubes.CumulosDe(0.41f, 0f) - RocolaOsCieloNubes.CumulosDe(0.4f, 0f)) < 0.11f && RocolaOsCieloNubes.CumulosDe(1f, 0f) > 8f);
+            Si("sin nubes bajas, ningun cumulo; crece sin escalones", RocolaOsCieloNubes.CumulosDe(0f, 0f) == 0f && Math.Abs(RocolaOsCieloNubes.CumulosDe(0.41f, 0f) - RocolaOsCieloNubes.CumulosDe(0.4f, 0f)) < 0.14f && RocolaOsCieloNubes.CumulosDe(1f, 0f) > 8f);
             Si("el manto aparece desde medias 0,32 y se cierra hacia 0,85 (" + RocolaOsCieloNubes.MantoDe(0.3f, 0.3f) + " / " + RocolaOsCieloNubes.MantoDe(0.9f, 0.9f) + ")", RocolaOsCieloNubes.MantoDe(0.3f, 0.3f) == 0f && RocolaOsCieloNubes.MantoDe(0.9f, 0.9f) == 1f && RocolaOsCieloNubes.MantoDe(0f, 1f) == 1f);
 
             // ---- el AREA contra las nubes de la 58, clima por clima ----

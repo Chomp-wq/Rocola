@@ -298,7 +298,7 @@ namespace Rocola
         // cuanto manto (0 nada, 1 cerrado): de las nubes medias o de un cielo casi todo tapado
         internal static float MantoDe(float medias, float total) { return Math.Max(RocolaOsCieloAstros.Paso(medias, 0.32, 0.85) * RocolaOsCieloAstros.Paso(total, 0.55, 0.85), RocolaOsCieloAstros.Paso(total, 0.74, 0.98)); }
         // cuantos cumulos (continuo): el manto los va sustituyendo
-        internal static float CumulosDe(float bajas, float manto) { return Math.Min(Cumulos, bajas * 10.5f) * (1f - 0.95f * manto); }
+        internal static float CumulosDe(float bajas, float manto) { return Math.Min(Cumulos, bajas < 0.35f ? bajas * 13f : 4.55f + (bajas - 0.35f) * 8.4f) * (1f - 0.95f * manto); }
 
         private static void LoDelCielo(RocolaOsCieloFoto f, out float bajas, out float medias, out float altas, out float total, out float espesor, out float desarrollo)
         {
@@ -327,7 +327,7 @@ namespace Rocola
             double deriva = RocolaOsCieloClimaVista.Deriva;
             float alfa = 0.95f * (0.5f + 0.5f * calma) * alfaEntra;
             Visibles = 0;
-            float grande = 1.45f - 0.65f * RocolaOsCieloAstros.Paso(CumulosDe(bajas, 0f), 2.5, 6.0);   // pocas nubes, grandes; muchas, mas chicas (el area no pasa de la de la 58)
+            float grande = 1.4f - 0.64f * RocolaOsCieloAstros.Paso(CumulosDe(bajas, 0f), 3.5, 6.0);   // pocas nubes, grandes; muchas, mas chicas (el area no pasa de la de la 58)
             for (int k = 0; k < Cumulos; k++)
             {
                 float vis = RocolaOsCieloAstros.Paso(cuantos - k, 0.0, 1.0);
