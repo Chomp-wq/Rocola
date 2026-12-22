@@ -143,7 +143,7 @@ namespace Rocola
             if (startupReadPending || libBuilding) return;
             // 1. LO PAGADO MANDA: lo del infinito que espera delante de algo puesto a mano sale de la fila
             bool hayManual = false, hayInf = false;
-            foreach (PlayItem q in queue) { if (q == null) continue; if (RocolaOsInfEs(q)) hayInf = true; else hayManual = true; }
+            foreach (PlayItem q in queue) { if (q == null) continue; if (RocolaOsInfEs(q)) hayInf = true; else if (!RocolaOsSpEsperaBloqueada(q)) hayManual = true; }   // (D1: las de Spotify que esperan no detienen al infinito)
             if (hayManual && hayInf) { RocolaOsInfQuitaDeLaFila(true, "lo puesto a mano va antes"); hayInf = false; foreach (PlayItem q in queue) if (RocolaOsInfEs(q)) hayInf = true; }
             if (hayManual || hayInf) return;
             if (RocolaOsC59Repitiendo()) return;   // (la 59) con repetir encendido el infinito espera

@@ -79,6 +79,43 @@ def escena_llena():
     A.si('con 30 o mas del celular, el invitado aun pone libres y no cobra', A.espera(lambda: any(x['por'] == 'nada' for x in A.fila()) or len(A.fila()) + A.estado()['pedir'].get('mas', 0) > n, 60) and A.creditos() == cr, (n, cr, A.creditos(), len(A.fila())))
     r.cierra()
 
+def escena_cae():
+    # (D1) Spotify no empieza (el Soloist FALSO «cargando» y sin sonido): sus canciones esperan en la fila, pasa antes tu musica y no se toca ningun credito
+    print('== cae (Spotify no suena: esperan y pasa antes tu musica)')
+    import atexit, subprocess
+    api, falso = os.environ.get('API', '/tmp/g1tel-api'), os.environ.get('FALSO', '/tmp/g1tel-falso')
+    sx = os.path.join(G, '..', 'spotify-xp')
+    if not (os.path.exists(api + '/api-falsa.dll') and os.path.exists(falso + '/soloist-falso.dll')):
+        A.si('estan la API falsa y el Soloist falso compilados', False, (api, falso)); return
+    r = A.Rocola('cae', ajustes='telefono_pedir=1\r\nspotify=1\r\n')
+    with open(os.path.join(r.d, 'rocola_spotify_api.txt'), 'w') as f: f.write('client_id=id-de-prueba\nclient_secret=secreto-de-prueba\n')
+    os.chmod(os.path.join(r.d, 'rocola_spotify_api.txt'), 0o600)
+    puerto = A.PUERTO + 9; od = os.path.join(r.dir, 'api'); os.makedirs(od); os.makedirs(os.path.join(r.dir, 'soloist'))
+    ap = subprocess.Popen(['dotnet', api + '/api-falsa.dll', str(puerto), od, 'id-de-prueba', 'secreto-de-prueba', 'refresco-1'], stdout=open(od + '/salida.txt', 'w'), stderr=subprocess.STDOUT)
+    atexit.register(ap.kill)
+    A.espera(lambda: os.path.exists(od + '/listo'), 20)
+    B = 'http://127.0.0.1:%d' % puerto
+    r.extra = {'ROCOLA_SPOTIFY_API': B + '/v1', 'ROCOLA_SPOTIFY_CUENTAS': B, 'ROCOLA_CATALOGO_URL': B + '/catalogo', 'ROCOLA_PORTADAS_CATALOGO': B, 'ROCOLA_SOLOIST_DATOS': os.path.join(r.dir, 'soloist'),
+               'ROCOLA_SOLOIST_BIN': sx + '/vigilante-falso.sh', 'SOLOIST_FALSO_BIN': falso, 'SOLOIST_FALSO_LOG': r.dir + '/falso.txt', 'VIGILANTE_FALSO_LOG': r.dir + '/vigilante.txt', 'SOLOIST_FALSO_SOLO_CARGA': '1'}
+    if not r.arranca(): return
+    j = {}
+    def busca():
+        j.clear(); j.update(A.get('api/c59/buscar', q='inventad')); return len(j.get('spotify', [])) >= 3
+    A.si('tres de Spotify para pedir', A.espera(busca, 90), j)
+    if not j.get('spotify'): r.cierra(); ap.kill(); return
+    cr = A.creditos()
+    for x in j['spotify'][:3]: A.pide('POST', 'api/pedir/poner', id=x['ref']); time.sleep(1)
+    A.pon('Ruido de Fondo')
+    nombre = lambda: (A.estado().get('suena') or {}).get('titulo', '')
+    A.si('la primera de Spotify no empieza y pasa tu musica', A.espera(lambda: 'Ruido' in nombre(), 70), (nombre(), A.fila()))
+    cola = A.estado()['pedir']['cola']
+    A.si('las tres de Spotify siguen en la fila, sin creditos de mas', len(cola) == 3 and A.creditos() == cr, (cola, cr, A.creditos()))
+    A.pide('POST', 'api/pedir/saltar')
+    time.sleep(8)
+    A.si('sin mas de tu musica: esperan calladas, no se tiran una tras otra', len(A.estado()['pedir']['cola']) == 3 and not (A.estado().get('suena') or {}).get('hay'), (A.estado().get('suena'), len(A.estado()['pedir']['cola'])))
+    A.si('el infinito entra con tu musica aunque haya de Spotify esperando', A.pide('POST', 'api/pedir/infinito', on=1)[0] == 200 and A.espera(lambda: (A.estado().get('suena') or {}).get('hay') and len(A.estado()['pedir']['cola']) >= 3, 60), (A.estado().get('suena'), A.estado()['pedir']['cola']))
+    r.cierra(); ap.kill()
+
 def escena_tope():
     print('== tope (el celular del dueno en la fiesta: 20 por minuto y mas de 30 en la fila)')
     r = A.Rocola('tope', ajustes='telefono_pedir=1\r\n')

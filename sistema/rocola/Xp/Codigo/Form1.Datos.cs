@@ -2483,7 +2483,7 @@ namespace Rocola
             DisposePlaybackNow();      // detiene cualquier cancion (se desuscribe antes; no re-dispara)
             StopVideoPlayback();       // detiene cualquier video
 
-            if (queue.Count == 0)
+            if (queue.Count == 0 || RocolaOsSpEsperaPrimero())   // ROCOLA OS g2180: (XP) if (queue.Count == 0) — (la 59, D1) las de Spotify que no pueden sonar esperan en la fila y pasa antes la primera que si puede (RocolaOs/RocolaOs.SpotifyEspera.cs; apagado no hace nada)
             {
                 RocolaOsTfAntes(nowPlaying); nowPlaying = null;   // ROCOLA OS g1530: (XP) nowPlaying = null; — (la 55, TF) con la fila vacia, lo que acaba de sonar queda apuntado para «regresar» desde el telefono (RocolaOs/RocolaOs.TelefonoPedir.cs; solo apunta, no cambia nada)
                 RefrescaCola();   // que se borre la marca de "SONANDO" de la lista del disco

@@ -86,6 +86,7 @@ namespace Rocola
             // (calidad_spotify, la sustitucion invisible: RocolaOs.CalidadFuente.cs) una de tus canciones que suena desde Spotify NO se cobro
             // como de Spotify: si falla, su credito no se devuelve (suena tu MP3 en su lugar). Se pone antes de la primera lectura.
             internal bool SinDevolver;
+            internal volatile bool Aparta;   // (D1) no llego a sonar: vuelve a la fila a esperar (RocolaOs.SpotifyEspera.cs); su credito no se devuelve aqui
             internal bool EsSustituida;     // (2-12-2026, el diario) la de una tuya que suena desde Spotify (la pone RocolaOs.CalidadFuente.cs): no cuenta como pedida de Spotify
             // (22-11-2026, spotify_eq y spotify_brillo: RocolaOs.SpotifyEq.cs) el corte de agudos de lo que llega, para su huella; null: como antes
             // (la 59, letra a su tiempo) POR DONDE VA LA CANCION: el silencio de espera del principio y los huecos de la red no son cancion
@@ -254,7 +255,8 @@ namespace Rocola
                             Volatile.Write(ref p.SuenaTrasMs, (int)Math.Min(int.MaxValue, Math.Max(0, ahora - inicioMs)));
                             subdesbAlSonar = a.Subdesbordes;
                             Form1.RocolaOsInfSpotifyBien();   // (fiesta-4) Spotify vuelve a sonar
-                            RocolaOsSpotifySono.PrimerSonido(uri);   // (4-12-2026, SV) el primer sonido: «Cargando de Spotify…» se va
+                            RocolaOsSpotifySono.PrimerSonido(uri);
+                            Form1.RocolaOsSpEsperaSono();   // (4-12-2026, SV) el primer sonido: «Cargando de Spotify…» se va
                         }
                         Interlocked.Add(ref cuadrosSonido, n);
                         LetraNota(n);
@@ -408,6 +410,10 @@ namespace Rocola
                 bool antesDeLaMitad = durRefMs > 0 && enCancion * 1000 < durRefMs * MitadDeLaCancion;   // (27-11-2026)
                 // (2-12-2026, N4) Rechazada: Soloist contesto con error al play (no se puede tocar): el credito vuelve, como un «no empezo» pero sin esperar 15 s
                 bool devolver = !SinDevolver && (motivo == RocolaOsSpotifyPeticion.NoEmpezo || motivo == RocolaOsSpotifyPeticion.Rechazada || (!natural && motivo != RocolaOsSpotifyPeticion.Cierre && (enCancion < PocoSonidoSeg || antesDeLaMitad)));
+                // (D1) nunca sono y no es por la cancion (no la rechazo): no se tira, espera
+                if (rocolaOsSpEsperaVa && !EsSustituida && !p.DeLaCasa && desdeMs == 0 && seg < 1.0
+                    && (motivo == RocolaOsSpotifyPeticion.NoEmpezo || motivo == RocolaOsSpotifyPeticion.SinSesion || motivo == RocolaOsSpotifyPeticion.WsCaido || motivo == RocolaOsSpotifyPeticion.SinSonido))
+                { Aparta = true; devolver = false; }
                 p.DevueltaPorMitad = devolver && motivo != RocolaOsSpotifyPeticion.NoEmpezo && motivo != RocolaOsSpotifyPeticion.Rechazada && enCancion >= PocoSonidoSeg;
                 p.EnCancionMs = (int)Math.Min(int.MaxValue, enCancion * 1000);
                 if (motivo == RocolaOsSpotifyPeticion.NoEmpezo) RocolaOsSpotify.NotaNoEmpezo();   // (30-11-2026, revision) Soloist con sesion que no toca

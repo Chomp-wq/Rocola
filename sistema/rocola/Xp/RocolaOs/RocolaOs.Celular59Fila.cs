@@ -270,6 +270,7 @@ namespace Rocola
         // g1950 y g1951: la que suena esta por dejar de sonar porque acabo (no por saltarla ni por fallar)
         private void RocolaOsC59Acabo()
         {
+            if (RocolaOsSpEsperaAcabo()) return;   // (D1: la de Spotify que no empezo vuelve a la fila; no se «repite»)
             if (!RocolaOsC59.Activa || c59Repetir == 0) return;
             try
             {
