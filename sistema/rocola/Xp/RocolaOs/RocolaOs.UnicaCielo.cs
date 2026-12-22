@@ -36,7 +36,7 @@ namespace Rocola
             {
                 Id = "cielo", Nombre = "Cielo", Orden = 50, Color = unicaCAqua,
                 Subtitulo = "El fondo de la rocola: la hora, el clima y las fiestas.",
-                Pestanas = new[] { "Día y noche", "Aurora y nebulosas", "Clima y fiestas", "Colores", "Probar" },
+                Pestanas = new[] { "Día y noche", "Aurora y nebulosas", "Clima y fiestas", "Colores", "Probar", "Cielo nuevo" },
                 Hojas = new[] { "bar" },
                 Tarjetas = (f, u, p) => f.UnicaCieloTarjetas(u, p),
                 Hoja = (f, u, n) => n == "bar" ? f.UnicaHojaBar(u) : null,
@@ -51,8 +51,25 @@ namespace Rocola
                 case 1: return UnicaCieloAurora(u);
                 case 2: return UnicaCieloClimaFiestas(u);
                 case 3: return UnicaCieloColores(u);
-                default: return UnicaCieloProbar(u);
+                case 4: return UnicaCieloProbar(u);
+                default: return UnicaCieloVivo(u);
             }
+        }
+
+        // ================================================================== 6. (la 59, «El cielo vivo») EL CIELO CALCULADO EN LA TARJETA
+        private UnicaTarjeta[] UnicaCieloVivo(UnicaCtx u)
+        {
+            Func<string> sinCielo = UnicaB.Idea("cielo", "Cielo vivo");
+            Func<string> sinNuevo = UnicaB.Primero(sinCielo, UnicaB.Idea("cielo_nuevo", "El cielo nuevo"));
+            return new[]
+            {
+                UnicaTarjeta.Nueva("EL CIELO DE VERDAD", unicaCAqua, -1,
+                    UnicaB.Os("El cielo nuevo", "Nubes, sol, luna y estrellas como de verdad. Apagado: el de antes.", "cielo_nuevo", sinCielo, nuevo: true),
+                    UnicaB.Os("Su luz en los discos y el vidrio", "El sol o la luna alumbran lo demás.", "cielo_nuevo_luz", sinNuevo, nuevo: true),
+                    UnicaFilas.Eleccion("Detalle", "Auto: la rocola se mide y deja el que no le pese.", new[] { "Auto", "Ligero", "Medio", "Alto" },
+                        () => Math.Max(0, Math.Min(3, RocolaOs.AjusteEntero("cielo_nuevo_nivel"))), k => RocolaOs.PonAjuste("cielo_nuevo_nivel", k.ToString(CultureInfo.InvariantCulture)),
+                        fabrica: 0, clave: "cielo_nuevo_nivel", motivo: sinNuevo)),
+            };
         }
 
         // ================================================================== 1. DIA Y NOCHE
@@ -74,7 +91,7 @@ namespace Rocola
                     UnicaB.Os("La luna de verdad", "El mapa real de la luna, con su relieve.", "luna_real", sinCielo),
                     UnicaB.Os("Nubes pintadas", "Con la luz del sol o de la luna.", "nubes", sinCielo)),
                 // (la 59) dos interruptores, cada uno con sus dos claves (cielo_colores + astro_luz y sol_nuevo + luna_nueva)
-                UnicaTarjeta.Nueva("CIELO NUEVO", unicaCAqua, 0,
+                UnicaTarjeta.Nueva("COLORES Y ASTROS", unicaCAqua, 0,
                     UnicaDos("Colores de cada hora", "Con las nubes y neblina de afuera.", "cielo_colores", "astro_luz", sinCielo),
                     UnicaDos("Sol y luna nuevos", "Más grande la luna, con su luz.", "sol_nuevo", "luna_nueva", sinCielo),
                     UnicaB.Os("Nubes con volumen", "Con sombra y luz; el cielo se cierra de verdad.", "nubes_volumen", UnicaB.Primero(sinCielo, UnicaB.Idea("nubes", "Nubes pintadas")), nuevo: true)),
