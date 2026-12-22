@@ -215,6 +215,9 @@ namespace Rocola
             desde -= desde % ch;
             if (desde > salidos) { Interlocked.Increment(ref RocolaOsVivo.Fallos); return; }   // (el anillo ya no tiene lo que suena: sigue la de antes)
             li.L.Pos = desde;
+            // (la 59) comparar sin que se mueva el volumen: la tecnica 1 nueva sigue con lo que ya sabia la que suena (antes empezaba de cero al
+            // tocar otra de su tramo, y el nivel brincaba 1 dB o mas en 1 de cada 3 toques)
+            { RocolaOsRadio nueva = li.P as RocolaOsRadio, suena = actual as RocolaOsRadio; if (nueva != null && suena != null) nueva.SigueConLoDe(suena); }
             long falta = salidos - desde;
             if (calienta == null) calienta = new float[8192 - 8192 % ch];
             while (falta > 0)
