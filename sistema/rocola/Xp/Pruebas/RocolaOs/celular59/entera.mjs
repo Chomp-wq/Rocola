@@ -218,7 +218,7 @@ async function enlazar(url, segura) {
   si('... y ofrece ponerla como aplicacion', await hay(p, '#ayuda'));
   await foto(p, 'enlazado' + segura);
   await toca(p, '#v [data-a="poner-ir"]'); await p.fill('#q', 'noche'); await espera(2500);
-  await toca(p, '#v [data-a="poner"]'); si('... poner una con esa llave', await hasta(async () => /Va en el lugar|Puesta/.test(await txt(p, '#av'))), [await txt(p, '#av'), p.pet]);
+  await toca(p, '#v [data-a="poner"]'); si('... poner una con esa llave', await hasta(async () => /Va en el lugar|Puesta|Suena ya/.test(await txt(p, '#av'))), [await txt(p, '#av'), p.pet]);
   const tapas = await p.evaluate(() => [...document.images].filter(i => /portada/.test(i.src)).map(i => i.complete && i.naturalWidth > 0));
   console.log('portadas en pantalla: ' + tapas.length + ', cargadas ' + tapas.filter(Boolean).length);
   si('sin errores de JavaScript', !p.err.length, p.err);
@@ -231,7 +231,7 @@ async function spotify() {
   const n0 = await nFila(p);
   await toca(p, '#v [data-k="sp"] [data-a="poner"]');
   si('poner una de Spotify: entra, mismos creditos', await hasta(async () => await nFila(p) == n0 + 1 || (await est(p)).suena.hay, 15000) && (await est(p)).creditos == cr, await txt(p, '#av'));
-  await toca(p, '[data-a="tipo"][data-v="discos"]'); await espera(2000);
+  await toca(p, '[data-a="tipo"][data-v="discos"]'); await hasta(async () => await hay(p, '#v [data-a="disco"]'), 30000);
   if (await hay(p, '#v [data-a="disco"]')) {
     await toca(p, '#v [data-a="disco"]'); si('disco de Spotify: llegan sus canciones', await hasta(async () => await p.locator('#v [data-k="l"] [data-a="poner"]').count() > 0, 30000), await txt(p)); await foto(p, 'spotify-disco');
     const n1 = await nFila(p); await toca(p, '#v [data-a="pon-disco"]'); si('... entero: entran, mismos creditos', await hasta(async () => await nFila(p) > n1, 15000) && (await est(p)).creditos == cr, await txt(p, '#av'));

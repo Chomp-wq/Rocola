@@ -380,7 +380,7 @@ def escena_reabre():
 
 def escena_spotify():
     print('== spotify (la API web FALSA y el Soloist FALSO: nunca los de verdad)')
-    api, falso, sx = os.environ.get('API', '/tmp/g1tel-api'), os.environ.get('FALSO', '/tmp/g1tel-falso'), os.path.join(os.path.dirname(os.path.abspath('api.py')), '..', 'spotify-xp')
+    api, falso, sx = os.environ.get('API', '/tmp/g1tel-api'), os.environ.get('FALSO', '/tmp/g1tel-falso'), os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'spotify-xp')
     if not (os.path.exists(api + '/api-falsa.dll') and os.path.exists(falso + '/soloist-falso.dll')):
         si('estan la API falsa y el Soloist falso compilados', False, (api, falso)); return
     r = Rocola('spotify', ajustes='spotify=1\n')
