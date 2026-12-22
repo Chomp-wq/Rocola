@@ -33,11 +33,11 @@ namespace Rocola
             // 2: a 60 cuadros por segundo, cuantas veces se copia el cielo en 10 s
             double ultima = -1e9; int veces = 0, cuadros = 0;
             for (int i = 0; i < 600; i++) if (RocolaOsVidrio59.Toca(i * 1000.0 / 60.0, ref ultima, true, ref cuadros)) veces++;
-            Ve(veces >= 18 && veces <= 21, "se rehace " + veces + " veces en 10 segundos");
+            Ve(veces >= 9 && veces <= 11, "se rehace " + veces + " veces en 10 segundos");
             // (un equipo lento, a 2 cuadros por segundo: tampoco copia en cada cuadro)
             ultima = -1e9; veces = 0; cuadros = 0;
             for (int i = 0; i < 100; i++) if (RocolaOsVidrio59.Toca(i * 500.0, ref ultima, true, ref cuadros)) veces++;
-            Ve(veces <= 7, "a 2 cuadros por segundo copia " + veces + " de 100 cuadros");
+            Ve(veces <= 5, "a 2 cuadros por segundo copia " + veces + " de 100 cuadros");
             // 3: huecos: dos portadas lejos y una bajo el panel
             int[] h = new int[4 * 37];
             RocolaOsVidrio59.Panel[] v = new RocolaOsVidrio59.Panel[1];
@@ -58,7 +58,7 @@ namespace Rocola
                 }
             }
             Ve(dentro && area > 0.97 * 706 * 674, "los huecos del panel: dentro de sus esquinas y casi todo el panel (" + (100 * area / (706 * 674)) + " %)");
-            // las 8 franjas de la copia: ningun hueco las pisa, juntas cubren la region y en cada cuadro se pinta poco de mas
+            // las 16 franjas de la copia: ningun hueco las pisa, juntas cubren la region y en cada cuadro se pinta poco de mas
             int rx0, ry0, rx1, ry1;
             RocolaOsVidrio59.Region(v, 1, 1280, 1024, out rx0, out ry0, out rx1, out ry1);
             bool libre = true; long peor = 0; int alto = ry1 - ry0, cubierto = ry0;
@@ -74,7 +74,7 @@ namespace Rocola
                 peor = Math.Max(peor, cambio - c);
             }
             Ve(libre && cubierto == ry1, "las franjas de la copia quedan sin huecos y cubren todo lo que se copia");
-            Ve(peor < 0.19 * 706 * 674, "en el peor cuadro de la copia se pinta de mas el " + (100 * peor / (706 * 674)) + " % del panel");
+            Ve(peor < 0.10 * 706 * 674, "en el peor cuadro de la copia se pinta de mas el " + (100 * peor / (706 * 674)) + " % del panel");
             v[0].Alfa = 0.6f; Portadas(h);
             Ve(RocolaOsVidrio59.Recorta(h, 3, 37, v, 1, 0, 0, 0, 0, 1280, 1024, 8, out cambio) == 3, "un panel a medio aparecer no deja hueco");
             // 4: sin memoria nueva por cuadro

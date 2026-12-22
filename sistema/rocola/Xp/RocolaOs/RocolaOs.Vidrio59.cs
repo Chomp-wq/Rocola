@@ -2,8 +2,8 @@
 //   - La tarjeta guarda UNA imagen borrosa del cielo (RocolaOs.Vidrio59Gl.cs) y le hornea ahi mismo, a 1/8, el tinte, el brillo de
 //     arriba y las dos franjas de reflejo. Cada panel la estira OPACA (la orilla la muestra corrida: el grosor) y encima solo va
 //     la raya de la orilla (Horneada): ningun panel entero se mezcla dos veces.
-//   - Como es opaco, el cielo de abajo no se pinta (un hueco, como las portadas). Para refrescar la borrosa (2 veces por segundo,
-//     y solo con vidrio a la vista) se deja sin hueco UNA franja (un octavo) en cada cuadro: no hay ningun cuadro que pinte todo.
+//   - Como es opaco, el cielo de abajo no se pinta (un hueco, como las portadas). Para refrescar la borrosa (1 vez por segundo,
+//     y solo con vidrio a la vista) se deja sin hueco UNA franja (un dieciseisavo) en cada cuadro: no hay ningun cuadro que pinte todo.
 //   - La barra de abajo se queda como estaba: con vidrio costaba mas que hoy (no tenia panel que sustituir).
 // Con la clave en 0, todo como antes. Si la tarjeta no puede, tambien.
 using System;
@@ -14,8 +14,8 @@ namespace Rocola
 {
     internal static class RocolaOsVidrio59
     {
-        internal const double CadaMs = 500.0;               // una imagen borrosa nueva como mucho 2 veces por segundo
-        internal const int Franjas = 8, Margen = 32;        // en cuantos cuadros se copia y cuanto se copia de mas alrededor
+        internal const double CadaMs = 1000.0;              // una imagen borrosa nueva como mucho 1 vez por segundo
+        internal const int Franjas = 16, Margen = 32;        // en cuantos cuadros se copia y cuanto se copia de mas alrededor
         internal static volatile bool SinSoporte;
         internal static volatile bool Puesto;               // la clave (RocolaOs.Viva59.cs, el latido)
         internal static bool Va { get { return Puesto && !SinSoporte && RocolaOsCielo.Va; } }   // (sin el cielo nuevo no hay de donde copiar)
@@ -53,7 +53,7 @@ namespace Rocola
         }
 
         internal struct Panel { internal float X, Y, W, H, R, Alfa; }
-        internal const int CadaCuadros = 16;                // y nunca en menos cuadros (las franjas y las copias chicas caben)
+        internal const int CadaCuadros = 24;                // y nunca en menos cuadros (las franjas y las copias chicas caben)
         // si toca copiar el cielo otra vez (y apunta el reloj y el cuadro)
         internal static bool Toca(double ahora, ref double ultima, bool lista, ref int cuadros)
         {
@@ -164,7 +164,8 @@ namespace Rocola
         private bool v59Copiar, v59Hornear;                  // este cuadro: hay franja que copiar; hay que rehornear los reflejos
         private int v59Fx0, v59Fy0, v59Fx1, v59Fy1;          // la franja de este cuadro
         private int v59Rx0, v59Ry0, v59Rx1, v59Ry1;          // lo que ya esta copiado
-        private readonly Tarjeta.Vtx[] v59V = new Tarjeta.Vtx[RocolaOsVidrio.MaxPuntos * 9];
+        private readonly Tarjeta.Vtx[] v59V = new Tarjeta.Vtx[RocolaOsVidrio.MaxPuntos * 9 * 4];   // los triangulos de todos los paneles
+        private readonly Tarjeta.Vtx[] v59Raya = new Tarjeta.Vtx[48];
         private readonly float[] v59X = new float[RocolaOsVidrio.MaxPuntos], v59Y = new float[RocolaOsVidrio.MaxPuntos], v59Xi = new float[RocolaOsVidrio.MaxPuntos], v59Yi = new float[RocolaOsVidrio.MaxPuntos];
 
         private static float V59Radio(float w, float h) { return Math.Min(28f, Math.Min(w, h) / 4f); }
@@ -270,6 +271,7 @@ namespace Rocola
         {
             if (v59N == 0 || !stars.V59Lista) return;
             float s = Math.Max(0.8f, Height / 1024f);
+            Tarjeta.Vtx[] v = v59V; int t = 0; bool mezcla = false;
             for (int q = 0; q < v59N; q++)
             {
                 RocolaOsVidrio59.Panel p = v59[q];
@@ -281,7 +283,7 @@ namespace Rocola
                 uint a = (uint)(p.Alfa * 255f + 0.5f) << 24, g = (uint)(RocolaOsVidrio59.Dentro * 255f + 0.5f);
                 uint dentro = a | g * 0x010101u, orilla = a | 0x00FFFFFFu;
                 float cx = p.X + p.W * 0.5f, cy = p.Y + p.H * 0.5f;
-                Tarjeta.Vtx[] v = v59V; int t = 0;
+                if (p.Alfa < 1f) mezcla = true;
                 for (int i = 0; i < n; i++)
                 {
                     int j = (i + 1) % n;
@@ -290,8 +292,8 @@ namespace Rocola
                     V59V(ref v[t++], v59X[i], v59Y[i], cx, cy, 0.86f, orilla); V59V(ref v[t++], v59X[j], v59Y[j], cx, cy, 0.86f, orilla); V59V(ref v[t++], v59Xi[j], v59Yi[j], cx, cy, 1f, dentro);
                     V59V(ref v[t++], v59X[i], v59Y[i], cx, cy, 0.86f, orilla); V59V(ref v[t++], v59Xi[j], v59Yi[j], cx, cy, 1f, dentro); V59V(ref v[t++], v59Xi[i], v59Yi[i], cx, cy, 1f, dentro);
                 }
-                stars.V59Malla(v, t / 3, p.Alfa < 1f);
             }
+            stars.V59Malla(v, t / 3, mezcla);
         }
         private void V59V(ref Tarjeta.Vtx v, float x, float y, float cx, float cy, float corre, uint c)
         {
@@ -307,15 +309,17 @@ namespace Rocola
             uint c = (ink & 0x00FFFFFFu) | ((uint)((ink >> 24) * z) << 24);
             float e = V59Radio(pr.Width, pr.Height) + 3f, g = 4f, w = pr.Width, h = pr.Height;
             if (w < 2 * e || h < 2 * e) return false;
-            V59Trozo(pr, dx, 0, 0, e, e, c); V59Trozo(pr, dx, w - e, 0, w, e, c); V59Trozo(pr, dx, 0, h - e, e, h, c); V59Trozo(pr, dx, w - e, h - e, w, h, c);
-            V59Trozo(pr, dx, e, 0, w - e, g, c); V59Trozo(pr, dx, e, h - g, w - e, h, c); V59Trozo(pr, dx, 0, e, g, h - e, c); V59Trozo(pr, dx, w - g, e, w, h - e, c);
+            int t = 0;
+            V59Trozo(ref t, pr, dx, 0, 0, e, e, c); V59Trozo(ref t, pr, dx, w - e, 0, w, e, c); V59Trozo(ref t, pr, dx, 0, h - e, e, h, c); V59Trozo(ref t, pr, dx, w - e, h - e, w, h, c);
+            V59Trozo(ref t, pr, dx, e, 0, w - e, g, c); V59Trozo(ref t, pr, dx, e, h - g, w - e, h, c); V59Trozo(ref t, pr, dx, 0, e, g, h - e, c); V59Trozo(ref t, pr, dx, w - g, e, w, h - e, c);
+            stars.DrawTexturedBatch(piezaTex[0], v59Raya, t / 3);
             return true;
         }
-        private void V59Trozo(Rectangle pr, float dx, float x0, float y0, float x1, float y1, uint c)
+        private void V59Trozo(ref int t, Rectangle pr, float dx, float x0, float y0, float x1, float y1, uint c)
         {
             float u = piezaU[0] / pr.Width, v = piezaV[0] / pr.Height;
             VpaQuad(pr.X + dx + x0, pr.Y + y0, pr.X + dx + x1, pr.Y + y1, x0 * u, y0 * v, x1 * u, y1 * v, c);
-            stars.DrawQuad(piezaTex[0], vpaQuad);
+            Array.Copy(vpaQuad, 0, v59Raya, t, 6); t += 6;
         }
     }
 
