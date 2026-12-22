@@ -91,7 +91,7 @@ namespace Rocola
         {
             while (true)
             {
-                if (!aviso.WaitOne(20000)) { planoA = null; planoB = null; continue; }   // sin usarse 20 s: se sueltan
+                aviso.WaitOne();   // (los PNG abiertos, unos 6 MB, se quedan: volver a abrirlos en cada cambio de color adelantaba la limpieza de memoria)
                 if (Volatile.Read(ref estado) != 1) continue;
                 try
                 {

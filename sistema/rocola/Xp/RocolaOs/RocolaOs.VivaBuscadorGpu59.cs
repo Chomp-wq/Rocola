@@ -35,7 +35,7 @@ namespace Rocola
         {
             if (!(RocolaOsViva.Luz || RocolaOsViva.Filas)) return pr;
             Form1 f = RocolaOs.LaRocola;
-            if (f == null) return pr;
+            if (f == null || !f.RocolaOsBusAbierto) return pr;   // (solo en el buscador: la pieza 0 del disco es su cristal y se encendia entero)
             double ahora = AhoraMs();
             if (i == 0 && RocolaOsViva.Luz)
             {
@@ -247,6 +247,7 @@ namespace Rocola
             e.Query = o.Query;
             return true;
         }
+        internal bool RocolaOsBusAbierto { get { return searchOpen && searchOverlay != null && searchOverlay.Nuevo; } }
         internal float RocolaOsBusFilaDyAhora(double ahora) { return searchOpen && searchOverlay != null && searchOverlay.Nuevo ? searchOverlay.RocolaOsBusFilaDy(ahora) : 0f; }
         internal int RocolaOsBusBarrasAhora(RectangleF[] barras, float[] alfas, RectangleF[] cartas, out int nc, double ahora)
         {
