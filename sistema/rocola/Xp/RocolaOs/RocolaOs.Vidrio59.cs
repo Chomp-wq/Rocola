@@ -159,7 +159,7 @@ namespace Rocola
     {
         private readonly RocolaOsVidrio59.Panel[] v59 = new RocolaOsVidrio59.Panel[4], v59Bus = new RocolaOsVidrio59.Panel[2];
         private int v59N, v59BusN;
-        private double v59Ultima = -1e9, v59Vista = -1e9, v59BusMs = -1e9;
+        private double v59Ultima = -1e9, v59Vista = -1e9;
         private int v59Cuadros, v59Franja = -1, v59Firma;
         private bool v59Copiar, v59Hornear;                  // este cuadro: hay franja que copiar; hay que rehornear los reflejos
         private int v59Fx0, v59Fy0, v59Fx1, v59Fy1;          // la franja de este cuadro
@@ -202,7 +202,7 @@ namespace Rocola
             if (fo != null && fo.RocolaOsVidrio59Buscador(out izq, out der, out radio))
             {
                 float al = ui * PaletteAlpha() * AtrUiAlfa;
-                v59BusN = 0; v59BusMs = ahora;
+                v59BusN = 0;
                 foreach (bool otro in V59Dos)
                 {
                     Rectangle q = otro ? der : izq;
@@ -211,7 +211,7 @@ namespace Rocola
                     v59Bus[v59BusN++] = p;
                 }
             }
-            else if (!gw.Has || ahora - v59BusMs > 500) v59BusN = 0;
+            else if (!gw.Has) v59BusN = 0;   // (al cerrarse ya no hay buscador, pero su ventana sigue en la pantalla: los mismos de antes)
             for (int i = 0; i < v59BusN; i++)
             {
                 RocolaOsVidrio59.Panel p = v59Bus[i];
