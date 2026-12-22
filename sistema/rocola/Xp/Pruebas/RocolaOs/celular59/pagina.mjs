@@ -150,6 +150,17 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
     await boton('#av button', /pedir\/deshacer/, 'deshacer'); await espera(200); ok(await p.locator('#lista .ca').count() == n, 'vuelve con Deshacer');
     nada(); const c = await caja(p, '#lista .ca', 1); await desliza(p, 270, c.y + 33, 220, c.y + 33); ok(!R.ordenes.length, 'un deslizon corto no quita');
   }
+  // la fila cambia con el dedo puesto (el encargado sube otra al principio): se quita y se mueve LA QUE SE TOCO, no la que quedo en ese lugar
+  for (const [que, asa] of [['quitar', false], ['mover', true]]) {
+    const a = await caja(p, asa ? '#lista .asa' : '#lista .ca', 1), tocada = +(await p.locator('#lista .ca').nth(1).getAttribute('data-k')).slice(1); nada();
+    const x0 = asa ? a.x + 22 : 270, y0 = a.y + (asa ? 22 : 33), x1 = asa ? x0 : 60, y1 = asa ? y0 + 90 : y0 + 4;
+    await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: punto(x0, y0) });
+    for (let i = 1; i <= 6; i++) { await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: punto(x0 + (x1 - x0) * i / 6, y0 + (y1 - y0) * i / 6) }); await espera(16); }
+    R.cola.unshift({ k: 990 + (asa ? 1 : 0), t: 'La que subio el encargado', a: 'x', de: 'telefono', pv: '', cv: '', por: 'encargado' }); await espera(6000);
+    await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await espera(300);
+    await mandado(p, new RegExp('pedir/' + que + '\\?k=' + tocada + '(&|$)'), 'la fila cambio con el dedo puesto: ' + que + ' la tocada (' + tocada + ')');
+    R.cola = R.cola.filter(q => q.k < 990); await espera(3000);
+  }
   await toca(p, '[data-a="opc-fila"][data-i="2"]'); await boton('[data-a="f-sig"]', /c59\/siguiente\?id=/); ok(await hojaDe(p) == '', 'la hoja se cierra');
   await toca(p, '[data-a="opc-fila"][data-i="2"]'); await boton('[data-a="f-mueve"][data-v="1"]', /pedir\/mover\?k=\d+&a=3/);
   await toca(p, '[data-a="opc-fila"][data-i="2"]'); await boton('[data-a="f-quita"]', /pedir\/quitar/);

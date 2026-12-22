@@ -905,9 +905,9 @@ const A={
   ab:el=>{const l=el.dataset.v;manda('api/c59/ab',{lado:l},()=>{C().ab.lado=l})},
   'ab-queda':()=>manda('api/c59/ab-queda',{lado:C().ab.lado}).then(j=>{if(j){avisa('Listo');ajCarga(true)}}),
   'opc-fila':el=>{const q=cola()[+el.dataset.i];if(q&&q.k!=null&&P())hoja('opc-fila',{i:q.i,k:q.k})},
-  'f-sig':()=>{const x=actual().x,q=cola()[x.i];cierraHoja();if(q&&q.x)siguiente(q.x.id);else if(q)mueve(q.i,0)},
-  'f-mueve':el=>{const d=+el.dataset.v,x=actual().x;cierraHoja();mueve(x.i,x.i+d)},
-  'f-quita':()=>{const x=actual().x;cierraHoja();quita(x.i)},
+  'f-sig':()=>{const x=actual().x,q=cola()[lugarDe(x.k)];cierraHoja();if(q&&q.x)siguiente(q.x.id);else if(q)mueve(q.i,0)},
+  'f-mueve':el=>{const d=+el.dataset.v,i=lugarDe(actual().x.k);cierraHoja();if(i>=0)mueve(i,i+d)},
+  'f-quita':()=>{const i=lugarDe(actual().x.k);cierraHoja();if(i>=0)quita(i)},
   poner:el=>poner(el.dataset.ref),
   pt:el=>{const x=hallado(el.dataset.ref);if(x){const a=document.activeElement;if(a&&a.blur)a.blur();hoja('pt',x)}},
   'pt-sig':()=>{const r=actual().x.ref;cierraHoja();poner(r,true)},
@@ -995,6 +995,8 @@ document.addEventListener('change',e=>{const t=e.target;
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='q'){e.target.blur();recuerda(S.q)}if(e.key=='Enter'&&e.target.id=='campo')A['campo-si']();if(e.key=='Escape')atras()});
 
 /* ---------------------------------------------------------------- mover, quitar y las barras con el dedo */
+/* el lugar de ahora de una cancion, por su clave: la fila puede cambiar entre que se toca y se suelta */
+function lugarDe(k){const p=P();return p&&k!=null?p.cola.findIndex(q=>q.k===k):-1}
 function mueve(de,a){
   const p=P();if(!p||de==a||a<0||a>=p.cola.length)return;const q=p.cola[de];if(!q)return;
   manda('api/pedir/mover',{k:q.k,a:a},()=>{p.cola.splice(a,0,p.cola.splice(de,1)[0]);const c=C().fila;if(c&&c[de])c.splice(a,0,c.splice(de,1)[0])})}
@@ -1011,7 +1013,7 @@ document.addEventListener('pointerdown',e=>{
   const ca=e.target.closest('#lista .ca');if(!ca||!P())return;
   const asa=!!e.target.closest('.asa');
   if(!asa&&!ca.dataset.quita)return;
-  arrastre={ca:ca,asa:asa,x:e.clientX,y:e.clientY,i:+ca.dataset.i,dx:0,dy:0,s0:$('#v').scrollTop,id:e.pointerId,va:asa};
+  arrastre={ca:ca,asa:asa,x:e.clientX,y:e.clientY,i:+ca.dataset.i,ks:P().cola.map(q=>q.k),dx:0,dy:0,s0:$('#v').scrollTop,id:e.pointerId,va:asa};
   if(asa){try{ca.setPointerCapture(e.pointerId)}catch(x){}ca.classList.add('ag');e.preventDefault()}});
 function barraPon(e){
   const a=arrastre,r=a.br.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
@@ -1035,8 +1037,9 @@ function suelta(cancelado){
   const alto=a.ca.offsetHeight||67;
   a.ca.classList.remove('ag','mv');a.ca.style.transform='';const ro=a.ca.querySelector('.ro');if(ro)ro.style.transform='';
   if(!cancelado&&P()){
-    if(a.asa){const n=Math.max(0,Math.min(P().cola.length-1,a.i+Math.round(a.dy/alto)));if(n!=a.i){mueve(a.i,n);return}}
-    else if(a.va&&a.dx<-110){quita(a.i);return}}
+    const i=lugarDe(a.ks[a.i]);
+    if(i>=0&&a.asa){const d=Math.max(0,Math.min(a.ks.length-1,a.i+Math.round(a.dy/alto)));if(d!=a.i){let n=lugarDe(a.ks[d]);if(n<0)n=Math.min(d,P().cola.length-1);if(n!=i){mueve(i,n);return}}}
+    else if(i>=0&&a.va&&a.dx<-110){quita(i);return}}
   pinta()}
 document.addEventListener('pointerup',()=>suelta(false));
 document.addEventListener('pointercancel',()=>suelta(true));
