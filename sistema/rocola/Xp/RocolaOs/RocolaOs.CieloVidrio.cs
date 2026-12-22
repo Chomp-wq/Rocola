@@ -279,6 +279,7 @@ namespace Rocola
             if (!RocolaOs.Activo) return;
             RocolaOsVidrioDibujadas = 0;
             RocolaOsVidrioEncimaDesde();
+            RocolaOsCnEncima();   // (cielo nuevo) canto con la luz, gotas y salpicaduras
         }
         private void RocolaOsVidrioEncimaDesde()
         {

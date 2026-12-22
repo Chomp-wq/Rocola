@@ -92,7 +92,7 @@ namespace Rocola
     {
         // g300 (UpdateAndDrawShoots, el alfa de cada fugaz): la luz de las fugaces al azar (1 sin ROCOLA_OS)
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private float RocolaOsFugazAzar(uint col) { return RocolaOs.Activo && ReferenceEquals(this, RocolaOsCielo.Principal) ? RocolaOsCielo.FugazAzar(col) : 1f; }
+        private float RocolaOsFugazAzar(uint col) { return RocolaOs.Activo && ReferenceEquals(this, RocolaOsCielo.Principal) ? ((col & RocolaOsCieloEstrellasMarca.Bit) != 0 ? RocolaOsCnLz.Fugaz(RocolaOsCielo.FugazAzar(col)) : 1f) : 1f; }
         // g301 (al sacar una fugaz al azar): su marca (el bit 31 del color, que XP no mira: solo usa los 24 de abajo); 0 sin ROCOLA_OS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private uint RocolaOsMarcaAzar() { return RocolaOs.Activo ? RocolaOsCieloEstrellasMarca.Bit : 0u; }
