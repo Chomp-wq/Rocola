@@ -486,6 +486,7 @@ namespace Rocola
                 queHace = "Soltando la memoria…";
                 string suelto = RocolaOsGuardaUsb.Suelta(mo); mo = null;
                 if (h.Error != null) { Dice("No se guardó: " + h.Error + (suelto != null ? " Además, " + suelto + "." : ""), false, 300); RocolaOs.Apunta(RocolaOsDueno.Bitacora, "respaldo en la USB " + m.Dev + ": no se guardo: " + h.Error); return; }
+                Form1.C59RespaldoHecho(DateTime.Now);   // (la 59) el celular nuevo dice de cuando es el ultimo respaldo
                 RocolaOs.Apunta(RocolaOsDueno.Bitacora, "respaldo en la USB " + m.Dev + ": " + h.Archivos + " archivos, " + RocolaOsGuardaUsb.Tam(h.Bytes) + " (carpeta " + h.Carpeta + ")"
                     + (h.Saltados.Count > 0 ? "; no van " + string.Join(", ", h.Saltados) : "") + (h.Quitados > 0 ? "; " + h.Quitados + " renglones con llave fuera" : "") + (suelto != null ? "; " + suelto : ""));
                 Dice(suelto != null

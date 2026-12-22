@@ -118,6 +118,7 @@ namespace Rocola
             foreach (PlayItem q in queue) { if (q == null) continue; if (RocolaOsInfEs(q)) hayInf = true; else hayManual = true; }
             if (hayManual && hayInf) { RocolaOsInfQuitaDeLaFila(true, "lo puesto a mano va antes"); hayInf = false; foreach (PlayItem q in queue) if (RocolaOsInfEs(q)) hayInf = true; }
             if (hayManual || hayInf) return;
+            if (RocolaOsC59Repitiendo()) return;   // (la 59) con repetir encendido el infinito espera
             // 2. CUANTO LE FALTA A LA QUE SUENA
             double resta = RocolaOsInfResta();
             PlayItem n = nowPlaying;

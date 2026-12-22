@@ -58,6 +58,7 @@ namespace Rocola
                     if (miran || cuerpo.Length == 0 || ahora - Interlocked.Read(ref cuerpoMs) >= SinMirarMs) Refresca(f);
                 }
                 RocolaOsTelefonoMas.Late(f);
+                RocolaOsC59.Late(f);   // (la 59) el celular nuevo
                 Form1.RocolaOsTelefonoAjustesLate(f);
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "el latido del servidor del telefono", ex); }
