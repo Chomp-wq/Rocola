@@ -26,6 +26,7 @@ namespace Rocola
         {
             if (!RocolaOs.Activo) { Console.Error.WriteLine("falta ROCOLA_OS=1"); return 2; }
             if (a.Length >= 2 && a[0] == "elige") return RocolaOsEscuchaEligeB(a[1]);
+            if (a.Length >= 2 && a[0] == "grave") return RocolaOsEscuchaGraveB(a[1]);   // (la 59)
             if (a.Length < 5) { Console.Error.WriteLine("uso: rocola-xp --escucha-tecnicas-b SALIDA.wav CANCION.mp3 DESDE_S DURA_S BANDERAS|elige DIR   (con ROCOLA_OS=1 y ROCOLA_DATOS)"); return 2; }
             string salida = a[0], ruta = a[1];
             double desde = double.Parse(a[2], CultureInfo.InvariantCulture), dura = double.Parse(a[3], CultureInfo.InvariantCulture);
@@ -99,6 +100,37 @@ namespace Rocola
         }
 
         // para elegir las canciones de la prueba: lo dinamica que es cada una, su intro y lo que haria la 4 y la 1 en sus primeros 90 s
+        // (la 59) lo que le hace «grave limpio» a la ganancia de cada cancion, con el nivel, el techo y el ecualizador de ROCOLA_DATOS
+        private static int RocolaOsEscuchaGraveB(string dir)
+        {
+            string cfg = Path.Combine(CarpetaDatos, "rocola_config.txt");
+            if (File.Exists(cfg))
+                foreach (string l in File.ReadAllLines(cfg)) { string s = l.Trim(); if (s.StartsWith("eq_dueno_billar=")) EqDuenoLee(s.Substring(16), eqDuenoBillar); }
+            int[] eq = (int[])eqDuenoBillar.Clone();
+            CultureInfo ci = CultureInfo.InvariantCulture;
+            foreach (string ruta in Directory.GetFiles(dir, "*.mp3"))
+            {
+                RocolaOsFicha ficha;
+                RocolaOsMedidaNueva m = RocolaOsMideCancion(ruta, 'B', 0, null, null, out ficha);
+                if (m == null || m.Muda) continue;
+                RocolaOsReceta r = new RocolaOsReceta { Cadena = 'B', Ruta = ruta, Tasa = 44100 };
+                string linea = "GRAVE " + Path.GetFileName(ruta) + "\t" + m.Lufs.ToString("0.00", ci) + "\t" + m.TpDb.ToString("0.00", ci);
+                GraveMono.NocheMezcla = 0f; SalaLocal.GravesNocheDb = 0f; RocolaOsPublicaNoche(1f);
+                for (int g = -1; g < 3; g++)
+                {
+                    RocolaOsGrave.ForzarLimpio = g >= 0; RocolaOsGrave.ForzarGrado = Math.Max(0, g); RocolaOsGrave.ForzarNota = false; RocolaOsGrave.ForzarNotaHz = 0;
+                    double dl, dtp, ot;
+                    RocolaOsDespuesCon(r, eq, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
+                    double porNivel = RocolaOsCadenasNuevas.T - (m.Lufs + dl), porTecho = RocolaOsCadenasNuevas.C - (m.TpDb + dtp);
+                    linea += "\t" + RocolaOsG(m.Lufs + dl, m.TpDb + dtp).ToString("0.00", ci) + "\t" + (porTecho < porNivel ? 1 : 0) + "\t" + dl.ToString("0.00", ci)
+                        + "\t" + (g < 0 ? 0.0 : RocolaOsGrave.BajaEstante(m.Tercios, g, 44100)).ToString("0.00", ci);
+                }
+                Console.WriteLine(linea);
+            }
+            RocolaOsGrave.Suelta();
+            return 0;
+        }
+
         private static int RocolaOsEscuchaEligeB(string dir)
         {
             foreach (string ruta in Directory.GetFiles(dir, "*.mp3"))

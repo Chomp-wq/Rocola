@@ -384,11 +384,11 @@ namespace Rocola
                     ISampleProvider x = arma(); float[] b = new float[2048];
                     for (int i = 0; i < 100; i++) x.Read(b, 0, b.Length);
                     long m0 = GC.GetAllocatedBytesForCurrentThread();
-                    Stopwatch s = Stopwatch.StartNew();
+                    long t0 = Stopwatch.GetTimestamp();
                     for (int i = 0; i < 2000; i++) x.Read(b, 0, b.Length);
-                    s.Stop();
+                    double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
                     bytes = GC.GetAllocatedBytesForCurrentThread() - m0;
-                    mejor = Math.Min(mejor, s.Elapsed.TotalMilliseconds * 1000.0 / 2000.0);
+                    mejor = Math.Min(mejor, ms * 1000.0 / 2000.0);
                 }
                 return mejor;
             }
