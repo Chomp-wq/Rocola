@@ -219,6 +219,10 @@ namespace Rocola
                    && RocolaOsSonoMal.Ruta("algo-paso-../../x-sono_mal.wav") == null && RocolaOsSonoMal.Ruta(null) == null);
                 Si("al encargado, 403: ni la lista ni la grabacion estan en lo que le toca", !RocolaOsTelSeguro.LeToca("GET", "api/sonomal") && !RocolaOsTelSeguro.LeToca("GET", "descarga/sonomal.wav"));
                 Si("la grabacion entra con el pase de las descargas", RocolaOsTelSeguro.EsDePase("descarga/sonomal.wav"));
+                string medias = Path.Combine(RocolaOsAlgoPaso.Dir, "algo-paso-2026-12-22-214230-sono_mal.wav");
+                File.WriteAllBytes(medias, new byte[44]);
+                Si("con el .wav y todavia sin el .txt (se esta guardando), la lista no la trae", !RocolaOsSonoMal.ListaJson().Contains("214230") && RocolaOsSonoMal.ListaJson().Contains(bas + ".wav"));
+                File.Delete(medias);
                 RocolaOsAlgoPaso.Guarda(ahora.AddMinutes(1), "Teléfono del Dueño", 2, "\"suena\":{}", "vivo");
                 Si("sin los datos (clave en 0) el archivo queda como antes, sin la seccion", RocolaOsSonoMal.Seccion(Path.Combine(RocolaOsAlgoPaso.Dir, "algo-paso-2026-12-22-214300-sono_mal.txt")) == "");
             }

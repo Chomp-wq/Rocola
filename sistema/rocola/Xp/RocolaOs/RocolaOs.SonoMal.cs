@@ -135,6 +135,7 @@ namespace Rocola
                 {
                     string nombre = Path.GetFileName(w);
                     if (!NombreDeGrabacion(nombre)) continue;
+                    if (!File.Exists(Path.ChangeExtension(w, ".txt"))) continue;   // el .txt se escribe al final: sin el todavia se esta guardando
                     DateTime f;
                     string cuando = nombre.Length >= 27 && DateTime.TryParseExact(nombre.Substring(10, 17), "yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out f)
                         ? f.ToString("dd/MM HH:mm", CultureInfo.InvariantCulture) : "";

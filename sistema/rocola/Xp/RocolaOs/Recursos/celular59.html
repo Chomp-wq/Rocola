@@ -847,10 +847,11 @@ H.algo=()=>D.algo?titH('Apuntado','Guardado a las '+esc(D.algo)+' con lo que pas
 function sonoMalHtml(){const l=D.sm;if(!l||!l.length)return `<p class="ch" data-k="sm0">${l?'':'Preparando la grabación…'}</p>`;const x=l[0];
   return `<div class="t" data-k="sm"><p style="white-space:pre-line;text-align:left;font-size:17px;line-height:1.35">${esc(x.texto)}</p>${D.smUrl?`<audio controls data-k="sma" data-fijo="${esc(x.f)}" src="${esc(D.smUrl)}" style="width:100%;min-height:48px"></audio>`:`<button type="button" class="bt s" data-k="smb" data-a="sm-oir">Oír la grabación (20 segundos)</button>`}</div>`}
 async function sonoMalLee(vez){
-  for(let i=0;i<8;i++){const j=await trae('api/sonomal');if(D.smVez!=vez)return;
+  for(let i=0;i<20;i++){const j=await trae('api/sonomal');if(D.smVez!=vez)return;
     if(!j||j._mal){D.sm=[];break}
     if(j.lista&&j.lista.length&&j.lista[0].f!=D.smAntes){D.sm=j.lista;break}
     await new Promise(r=>setTimeout(r,700))}
+  if(!D.sm)D.sm=[];
   pinta()}
 H.revisa=x=>{const r=D.rv;if(!r)return titH('Revisando «'+esc(x.n)+'»','La rocola está revisando…')+cancela;
   return titH('Revisando «'+esc(x.n)+'»')+`<div class="t">${(r.pasos||[]).map(p=>`<div class="r" style="min-height:48px">${+p.ok?gi('ok','ve_'):gi('x','ro_')}<span class="e sube_">${esc(p.texto)}</span></div>`).join('')}</div><p style="font-size:18px;font-weight:650;line-height:1.35">${esc(r.final||'')}</p>${r.boton&&r.ruta?`<button type="button" class="bt" data-a="revisa-boton">${esc(r.boton)}</button>`:''}<button type="button" class="bt s" data-a="cierra">Cerrar</button>`};
