@@ -97,9 +97,9 @@ namespace Rocola
         }
 
         // EL CUADRO (una vez por cuadro, en el hilo de la pantalla, despues de RocolaOsCielo.Cuadro)
-        internal static void Calcula(GpuPanel p, in RocolaOsCieloEscena e)
+        internal static void Calcula(GpuPanel p, in RocolaOsCieloEscena e) { CalculaCon(p, e, RocolaOsCielo.Foto); }
+        internal static void CalculaCon(GpuPanel p, in RocolaOsCieloEscena e, RocolaOsCieloFoto f)
         {
-            RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             RocolaOsCnCuadro c = Cuadro;
             if (f == null || e.Ancho <= 0 || e.Alto <= 0) { Luz.Hay = false; c.Listo = false; return; }
             double dt = e.Dt;

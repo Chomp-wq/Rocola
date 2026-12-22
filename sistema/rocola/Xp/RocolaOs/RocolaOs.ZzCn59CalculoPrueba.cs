@@ -50,6 +50,7 @@ namespace Rocola
             SinEscalones();
             Cuestas();
             HiloYMusica();
+            Vivo();
             Console.WriteLine(malas == 0 ? "TODO BIEN" : "FALLAN " + malas);
             return malas == 0 ? 0 : 1;
         }
@@ -231,6 +232,31 @@ namespace Rocola
             r.Restart(); aire.Calcula(k, .31, .2, 1.0); double sol = r.Elapsed.TotalMilliseconds;
             r.Restart(); aire.Calcula(k, .31, .21, 1.0); double luna = r.Elapsed.TotalMilliseconds;
             Di(todo < 1000, "el hilo de fondo aqui: tablas y las dos bovedas " + F(todo) + " ms; solo la del sol " + F(sol) + " ms; solo la de la luna " + F(luna) + " ms");
+        }
+
+        // el camino entero, como lo llama el motor: la foto del cielo (con tormenta), la escena, el hilo de fondo
+        private static void Vivo()
+        {
+            RocolaOsCieloReal.Reinicia();
+            RocolaOsCieloFoto f = RocolaOsCielo.HazFoto(false);
+            f.DN6 = f.CL2 = f.CL3 = f.CL4 = true; f.ClimaSabido = true; f.ClimaReal = true; f.Real = RocolaOsCieloMuestra.De(RocolaOsClima.Forzar("tormenta"));
+            var e = new RocolaOsCieloEscena { Ancho = 1280, Alto = 1024, Horizonte = 834, Modo = 1, Calma = 1, Dt = .0166 };
+            RocolaOsCnCuadro c = RocolaOsCn.Cuadro;
+            var r = Stopwatch.StartNew(); int i = 0, saltos = 0;
+            while (r.ElapsedMilliseconds < 20000 && !c.Listo) { e.Ms = ++i * 16.6; RocolaOsCn.CalculaCon(null, e, f); if (c.Salto) saltos++; Thread.Sleep(2); }
+            Di(c.Listo && saltos == 1 && c.Boveda[0] != null && c.BovedaVer[0] == 1, "vivo: listo a los " + r.ElapsedMilliseconds + " ms, un solo aviso de salto, bovedas en su version 1");
+            int rayos = 0; bool antes = false; float mayor = 0;
+            for (int k = 0; k < 3600; k++)   // un minuto de cuadros (se gasta lo que se pida de memoria la primera vez)
+            {
+                e.Ms = ++i * 16.6; RocolaOsCn.CalculaCon(null, e, f);
+                bool hay = c.Rayo > .3f; if (hay && !antes) rayos++; antes = hay; mayor = Math.Max(mayor, c.Rayo);
+            }
+            long m0 = GC.GetAllocatedBytesForCurrentThread();
+            for (int k = 0; k < 600; k++) { e.Ms = ++i * 16.6; RocolaOsCn.CalculaCon(null, e, f); }
+            long mem = GC.GetAllocatedBytesForCurrentThread() - m0;
+            Di(rayos >= 8 && mayor > .9f && RocolaOsCn.Luz.Hay && RocolaOsCn.Luz.Lluvia > .9f, "vivo con tormenta: " + rayos + " relampagos en un minuto de cuadros (brillo hasta " + F(mayor) + "), lluvia " + F(RocolaOsCn.Luz.Lluvia));
+            Di(mem == 0, "vivo: memoria nueva en 600 cuadros: " + mem + " bytes");
+            Console.WriteLine("     el cuadro de ahora: exposicion " + F(c.Ex[0]) + ", nubes " + F(c.Nube[0]) + " cerradas " + F(c.Nube[1]) + ", horizonte " + F(c.Horizonte) + ", oscuro " + F(c.Ex[3]));
         }
 
         private static void HiloYMusica()
