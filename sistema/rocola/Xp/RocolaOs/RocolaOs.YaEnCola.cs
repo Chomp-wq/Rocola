@@ -15,6 +15,8 @@ namespace Rocola
     public partial class Form1
     {
         internal const int YaEnColaOtraVezMs = 3000;
+        // (la 59) con avisos_arriba el aviso dura 5 s: «VERDE otra vez» vale lo mismo, para que no mienta
+        private static int RocolaOsYaEnColaPlazoMs { get { return RocolaOsUso.Avisos ? RocolaOsAvisoLargoMs : YaEnColaOtraVezMs; } }
         private long yaEnColaTick; private PlayItem yaEnColaPend;   // el primer VERDE: que cancion y cuando
         private PlayItem yaEnColaFrenada; private int yaEnColaLugar; private double yaEnColaSeg;   // lo que dira el aviso (lo pinta el que llamo)
         private int yaEnColaTel;                                                                   // > 0: lo pide el telefono (no cambia nada)
@@ -52,7 +54,7 @@ namespace Rocola
                 for (int i = 0; i < queue.Count - 1 && lugar < 0; i++) if (RocolaOsYaEnColaMisma(queue[i], it)) lugar = i;   // la ultima ya la vio XP
                 long ahora = Environment.TickCount64;
                 if (lugar < 0) { yaEnColaPend = null; return false; }
-                if (yaEnColaPend != null && ahora - yaEnColaTick <= YaEnColaOtraVezMs && RocolaOsYaEnColaMisma(yaEnColaPend, it))
+                if (yaEnColaPend != null && ahora - yaEnColaTick <= RocolaOsYaEnColaPlazoMs && RocolaOsYaEnColaMisma(yaEnColaPend, it))
                 {   // el segundo VERDE: se pide y se cobra como siempre
                     yaEnColaPend = null;
                     RocolaOs.Apunta(RocolaOsPantalla55.F, "«" + (it.Song.Title ?? "") + "» ya estaba en la cola (lugar " + (lugar + 1) + ") y la pidieron otra vez: entra y se cobra");

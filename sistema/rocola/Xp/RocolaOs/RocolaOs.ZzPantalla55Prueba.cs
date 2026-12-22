@@ -122,7 +122,7 @@ namespace Rocola
             P55Si("y su aviso sale una sola vez", f.RocolaOsYaEnColaAvisaSinPintar() && !f.RocolaOsYaEnColaAvisaSinPintar());
             P55Si("VERDE otra vez en 3 s sobre la misma: pasa (entra y se cobra como siempre)", !f.RocolaOsYaEnColaFrena(P55Cancion("/m/b.mp3")));
             P55Si("y una tercera ya no tiene el permiso: se frena otra vez", f.RocolaOsYaEnColaFrena(P55Cancion("/m/b.mp3")));
-            f.yaEnColaTick -= YaEnColaOtraVezMs + 1;
+            f.yaEnColaTick -= RocolaOsYaEnColaPlazoMs + 1;
             P55Si("pasados los 3 s: se frena otra vez", f.RocolaOsYaEnColaFrena(P55Cancion("/m/b.mp3")));
             f.RocolaOsYaEnColaFrena(P55Cancion("/m/a.mp3"));
             P55Si("VERDE sobre otra cancion que tambien espera no la deja pasar", f.RocolaOsYaEnColaFrena(P55Cancion("/m/b.mp3")) && f.yaEnColaLugar == 2);

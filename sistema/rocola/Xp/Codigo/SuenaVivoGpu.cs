@@ -102,7 +102,7 @@ namespace Rocola
         //  AVISOS QUE SE ENTIENDEN
         // ======================================================================================================
         internal enum TipoAviso { Hecho, Cuidado, Error, Novedad }
-        internal const int AvisoMs = 2800, AvisoEntraMs = 220, AvisoSaleMs = 320;
+        internal static int AvisoMs = 2800; internal const int AvisoEntraMs = 220, AvisoSaleMs = 320;   // ROCOLA OS g1886: (XP) internal const int AvisoMs = 2800, AvisoEntraMs = 220, AvisoSaleMs = 320; — (la 59) lo que dura el aviso lo pone RocolaOsAvisoAcomoda (5 s con avisos_arriba; RocolaOs/RocolaOs.UsoAvisos.cs)
         internal const float AvisoCorre = 64f;      // lo que entra desde la derecha
         internal const float AvisoAire = 2f;        // aire transparente alrededor (la tarjeta lo dibuja con filtro)
         internal const float AvisoArriba = 80f;     // a la misma altura que el aviso de siempre
@@ -191,7 +191,7 @@ namespace Rocola
             PintaAviso(avisoBmp, tipo, tit, det, fAvisoTit, fAvisoDet); RocolaOsAvisoSobre(avisoBmp, tit);   // ROCOLA OS g1451: (XP) PintaAviso(avisoBmp, tipo, tit, det, fAvisoTit, fAvisoDet); — (la 55, FV1, F1 y F24) con una portada apuntada para este aviso se pinta en el sitio del icono (RocolaOs/RocolaOs.FvCola.cs); sin ella no hace nada
             aviso.Has = true; aviso.Bmp = avisoBmp; aviso.Ver = ++avisoVer;
             aviso.Desde = GpuPanel.AhoraMs();
-            aviso.X = Math.Max(8f, borde - 18f - tam.Width); aviso.Y = AvisoArriba;
+            aviso.X = Math.Max(8f, borde - 18f - tam.Width); aviso.Y = AvisoArriba; RocolaOsAvisoAcomoda(tipo, tit, det, borde);   // ROCOLA OS g1887: (XP) aviso.X = Math.Max(8f, borde - 18f - tam.Width); aviso.Y = AvisoArriba; — (la 59) en la pared el aviso sube a la esquina sin tapar las letras ni el buscador; apagada, nada
             Color c = ColorAviso(tipo);
             aviso.Color = 0xFF000000u | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B;
             toastTick = -1;   // el aviso de siempre no sale
