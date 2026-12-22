@@ -267,10 +267,11 @@ namespace Rocola
             for (int i = 0; i < v.Tarjetas.Count; i++)
             {
                 Form1.UnicaTarjeta t = v.Tarjetas[i];
+                if (!((IPieza)t.Pieza).Caja.VisiblePropio) continue;   // (una tarjeta sin filas a la vista no sale)
                 Rectangle b = ((IPieza)t.Pieza).Caja.Bounds;
                 if (b.X < 0 || b.Y < 0 || b.Right > cont.Width || b.Bottom > cont.Height) { dentro = false; dice += " [tarjeta «" + t.Titulo + "» " + b + " fuera de la zona]"; }
                 for (int j = i + 1; j < v.Tarjetas.Count; j++)
-                    if (b.IntersectsWith(((IPieza)v.Tarjetas[j].Pieza).Caja.Bounds)) { sinTraslape = false; dice += " [«" + t.Titulo + "» se traslapa con «" + v.Tarjetas[j].Titulo + "»]"; }
+                    if (((IPieza)v.Tarjetas[j].Pieza).Caja.VisiblePropio && b.IntersectsWith(((IPieza)v.Tarjetas[j].Pieza).Caja.Bounds)) { sinTraslape = false; dice += " [«" + t.Titulo + "» se traslapa con «" + v.Tarjetas[j].Titulo + "»]"; }
                 if (!string.IsNullOrEmpty(t.Titulo) && 28 + v.AnchoTituloTarjeta(t.Titulo) + 16 > b.Width) cortes.Add("el titulo de la tarjeta «" + t.Titulo + "» no cabe en " + b.Width + " px");
                 arbol.Append("    tarjeta «").Append(t.Titulo).Append("» col ").Append(t.Col).Append(' ').Append(b.Width).Append('x').Append(b.Height).Append(" en (").Append(b.X).Append(',').Append(b.Y).Append(")\n");
                 for (int k = 0; k < t.Pieza.Controls.Count; k++)
