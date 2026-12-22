@@ -346,7 +346,7 @@ namespace Rocola
                 case RocolaOsPasoArtistaSpotify: titulo = "Un artista de Spotify"; texto = "No está en la rocola. Pulsa VERDE y verás sus discos en su propia pared."; teclas = "V"; break;
                 case RocolaOsPasoMasSpotify: titulo = "Sus discos"; texto = "Pulsa VERDE y verás sus discos juntos en su propia pared."; teclas = "V"; break;
                 case RocolaOsPasoTodos: titulo = "Todos los discos"; texto = "Pulsa VERDE y verás todos los discos que salen con lo que escribiste."; teclas = "V"; break;
-                case RocolaOsPasoMoneda: titulo = "Mete una moneda"; texto = "Sin créditos no se pide: cada canción, también las de Spotify, cuesta 1 crédito."; teclas = "M"; break;
+                case RocolaOsPasoMoneda: titulo = RocolaOsVista59.Textos ? "Echa una moneda" : "Mete una moneda"; texto = "Sin créditos no se pide: cada canción, también las de Spotify, cuesta 1 crédito."; teclas = "M"; break;
                 case RocolaOsPasoCancionDisco: titulo = "Elige tu canción"; texto = "Sube o baja con las flechas y pulsa VERDE para pedirla. El ROJO te regresa."; teclas = "U/D V"; break;
                 case RocolaOsPasoLetra: titulo = "Ve a la letra ♫"; texto = "Mantén ROJO y pulsa IZQUIERDA o DERECHA: en la ♫ están los discos y listas de Spotify."; teclas = "B+L/R"; break;
                 case RocolaOsPasoEntraDisco: titulo = "Elige un disco o lista"; texto = "Muévete con las flechas y pulsa VERDE para ver sus canciones."; teclas = "L/R U/D V"; break;

@@ -310,7 +310,7 @@ namespace Rocola
             private int AnchoDuracion(SKCanvas g, AjusteLetra ajuste)   // EN LINUX: el lienzo y su modo de letra (con el que mide AnchoTexto); PintaPagina (Form1.Vistas.cs, ya traducido) lo llama directo con su lienzo
             {
                 float c = Font.Puntos;   // EN LINUX: Font.SizeInPoints -> Letra.Puntos (Nativo/Letras.cs): la letra de la vista ya es la nativa
-                if (Math.Abs(c - durCuerpo) > 0.01f) { durAncho = Math.Max(58, AnchoTexto(ajuste, "00:00", Font) + 4); durCuerpo = c; }   // EN LINUX: AnchoTexto(g, t, f) (Form1.Ajustes.cs, ya traducida), directo: del Graphics solo mira su modo de letra, el del lienzo; la letra es la de la vista: su Letra, directo
+                if (Math.Abs(c - durCuerpo) > 0.01f) { durAncho = Math.Max(58, AnchoTexto(ajuste, "00:00", RocolaOsD59LetraDur()) + 4); durCuerpo = c; }   // EN LINUX: AnchoTexto(g, t, f) (Form1.Ajustes.cs, ya traducida), directo: del Graphics solo mira su modo de letra, el del lienzo; la letra es la de la vista: su Letra, directo   // ROCOLA OS g1933: (XP) if (Math.Abs(c - durCuerpo) > 0.01f) { durAncho = Math.Max(58, AnchoTexto(ajuste, "00:00", Font) + 4); durCuerpo = c; }   // EN LINUX: AnchoTexto(g, t, f) (Form1.Ajustes.cs, ya traducida), directo: del Graphics solo mira su modo de letra, el del lienzo; la letra es la de la vista: su Letra, directo — (la 59, disco_59) y su hueco, del mismo tamano
                 return durAncho;
             }
             // EL REPARTO DE UNA FILA, cuando la dibuja la tarjeta. Manda el TITULO: es lo que se lee de lejos.

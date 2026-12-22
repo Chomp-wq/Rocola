@@ -537,7 +537,7 @@ namespace Rocola
 #endif
                 nowFullText = tit; nowArtista = art;
             }
-            else { nowFullText = "Nada reproduciendose"; nowArtista = ""; }
+            else { nowFullText = RocolaOsT59Nada(); nowArtista = RocolaOsT59NadaSub(); }   // ROCOLA OS g1903: (XP) else { nowFullText = "Nada reproduciendose"; nowArtista = ""; } — (la 59, textos_59) sin nada sonando invita
             iaBadgeKind = MejActivo() ? 2 : 0;   // dorado = el DSEE espectral reconstruyendo DE VERDAD
             CambioElPanelDeReposo();   // la insignia sale tambien en el panel de reposo
             ActualizaGenero();    // la pastilla del genero, antes de acomodar: manda en el ancho del artista
@@ -821,7 +821,7 @@ namespace Rocola
                 gpuPanel.GetCubeState = delegate { return CubosDelCuadro(); };   // movimiento GPU a 24/50/60, sin depender del timer de controles
                 gpuPanel.GetProgress = delegate {
                     GpuProgress p = new GpuProgress();
-                    if (progress == null || !progress.Visible || attractOn) return p;
+                    if (progress == null || !progress.Visible || attractOn || RocolaOsT59Sola) return p;   // ROCOLA OS g1905: (XP) if (progress == null || !progress.Visible || attractOn) return p; — (la 59, textos_59) sin nada sonando, sin barra vacia (la de la tarjeta)
                     p.Has = true; p.Rect = progress.Bounds; p.Value = progress.Value;
                     p.Neon = progress.Neon; p.Color = ToD3D(progress.Accent); p.Key = reader != null ? (object)reader : (object)nowPlaying;
                     if (!videoOn && reader != null && reader.TotalTime.TotalSeconds > 0)
@@ -1221,7 +1221,7 @@ namespace Rocola
                         FormatoTexto sfc = new FormatoTexto(); sfc.Horizontal = Alinea.Centro; sfc.Vertical = Alinea.Centro;   // EN LINUX: new StringFormat() (Nativo/TextoGdiPlus.cs) con Alignment y LineAlignment en Center
                         TextoGdiPlus.Escribe(g, line1, fBig, ajuste, tb, new RectangleF(0, cubeBottom + 18, w, 36), sfc, copia, medio);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs) con el modo de letra, la copia y el medio pixel
                         tb.Color = Color.FromArgb(235, 255, 220, 120).Sk();   // FIJO: el "respiro" lo pone un halo por GPU (FillUiGlows) -> esta textura no se rehace nunca en atraccion   // EN LINUX: el color del pincel, en el de Skia
-                        TextoGdiPlus.Escribe(g, "toca un boton para elegir", fSmall, ajuste, tb, new RectangleF(0, cubeBottom + 58, w, 28), sfc, copia, medio);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs)
+                        TextoGdiPlus.Escribe(g, RocolaOsT59.Texto("toca un boton para elegir"), fSmall, ajuste, tb, new RectangleF(0, cubeBottom + 58, w, 28), sfc, copia, medio);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs)   // ROCOLA OS g1919: (XP) TextoGdiPlus.Escribe(g, "toca un boton para elegir", fSmall, ajuste, tb, new RectangleF(0, cubeBottom + 58, w, 28), sfc, copia, medio);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs) — (la 59, textos_59) «botón»
                     }
                 }
                 else
@@ -1275,7 +1275,7 @@ namespace Rocola
                     bool suave = true, copia = false, medio = false; Filtro filtro = Filtro.Bilineal;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable; la copia, el medio pixel y el filtro, los de fabrica de un Graphics (la franja no los cambia)
                     AjusteLetra ajuste = AjusteLetra.SuaveAjustada;   // gris: ClearType deja flecos sobre transparente   // EN LINUX: g.TextRenderingHint = AntiAliasGridFit, en una variable
                     g.Translate(0, -top);   // las etiquetas estan en coords del form; la tira empieza en 'top'   // EN LINUX: g.TranslateTransform
-                    if (!FranjaLejos(g, suave, ajuste, copia, medio))   // la letra para leer de lejos (EstiloGpu.cs): el titulo grande y lo que sigue a la derecha   // EN LINUX: la traducida con el lienzo y su estado
+                    if (!RocolaOsT59Invita(g, ajuste) && !FranjaLejos(g, suave, ajuste, copia, medio))   // la letra para leer de lejos (EstiloGpu.cs): el titulo grande y lo que sigue a la derecha   // EN LINUX: la traducida con el lienzo y su estado   // ROCOLA OS g1906: (XP) if (!FranjaLejos(g, suave, ajuste, copia, medio))   // la letra para leer de lejos (EstiloGpu.cs): el titulo grande y lo que sigue a la derecha   // EN LINUX: la traducida con el lienzo y su estado — (la 59, textos_59) la moneda o la nota con su invitacion
                     {
                         PintaTituloCompacto(g, suave, ajuste, copia, medio, false);   // EN LINUX: la traducida (EstiloGpu.cs) con el lienzo y su estado
                         PintaArtistaCompacto(g, ajuste, copia, medio);   // EN LINUX: la traducida (TextoMovilGpu.cs) con el lienzo y lo que pesa del estado en el texto
@@ -1283,10 +1283,10 @@ namespace Rocola
                         if (pastGenero != null && pastGenero.Visible) DrawCtrlOverlay(g, suave, ajuste, copia, filtro, medio, pastGenero);   // EN LINUX: con el lienzo y su estado
                         PintaSiguienteCompacto(g, suave, ajuste, copia, medio);   // EN LINUX: la traducida (EstiloGpu.cs) con el lienzo y su estado
                     }
-                    DrawLabelOverlay(g, ajuste, copia, medio, lblTime);   // EN LINUX: con el lienzo y su estado
+                    if (!RocolaOsT59Sola) DrawLabelOverlay(g, ajuste, copia, medio, lblTime);   // EN LINUX: con el lienzo y su estado   // ROCOLA OS g1907: (XP) DrawLabelOverlay(g, ajuste, copia, medio, lblTime);   // EN LINUX: con el lienzo y su estado — (la 59, textos_59) sin nada sonando, sin 0:00
                     DrawCtrlOverlay(g, suave, ajuste, copia, filtro, medio, pastCred);   // EN LINUX: con el lienzo y su estado
                     DrawCtrlOverlay(g, suave, ajuste, copia, filtro, medio, pastCola);   // EN LINUX: con el lienzo y su estado
-                    if (!progresoFluido && !(neonIntenso && progresoNeon)) DrawCtrlOverlay(g, suave, ajuste, copia, filtro, medio, progress);   // EN LINUX: con el lienzo y su estado
+                    if (!RocolaOsT59Sola && !progresoFluido && !(neonIntenso && progresoNeon)) DrawCtrlOverlay(g, suave, ajuste, copia, filtro, medio, progress);   // EN LINUX: con el lienzo y su estado   // ROCOLA OS g1908: (XP) if (!progresoFluido && !(neonIntenso && progresoNeon)) DrawCtrlOverlay(g, suave, ajuste, copia, filtro, medio, progress);   // EN LINUX: con el lienzo y su estado — (la 59, textos_59) sin barra vacia (la horneada)
                 }
             }
             uiBotLastSig = sig; uiBotVer++;

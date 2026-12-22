@@ -1300,7 +1300,7 @@ namespace Rocola
                 if (SeparateGpu && it.Kind == 2 && it.TrackRef != null)
                     display = it.TrackRef.Artist + " - " + TituloSinPista(it.TrackRef.Title);
 #endif
-                string tag = (it.Kind == 0) ? "ARTISTA" : (it.Kind == 1) ? "ALBUM" : "CANCION";
+                string tag = RocolaOsT59.Texto((it.Kind == 0) ? "ARTISTA" : (it.Kind == 1) ? "ALBUM" : "CANCION");   // ROCOLA OS g1917: (XP) string tag = (it.Kind == 0) ? "ARTISTA" : (it.Kind == 1) ? "ALBUM" : "CANCION"; — (la 59, textos_59) «ÁLBUM» y «CANCIÓN»
 #if ROCOLA_GPU
                 if (SeparateGpu && it.Kind == 3) tag = "SERVICIO";
 #endif

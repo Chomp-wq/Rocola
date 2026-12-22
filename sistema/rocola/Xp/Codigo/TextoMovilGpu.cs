@@ -374,7 +374,7 @@ namespace Rocola
                     cintaQuad[k].U = cintaQuad[k].U == 0 ? u0 : u1;
                     cintaQuad[k].V = cintaQuad[k].V == 0 ? v0 : v1;
                 }
-                stars.DrawQuad(tile.Tex, cintaQuad);
+                if (!RocolaOsCintaSuave(tile.Tex, cintaQuad, x, r.Width, off, run.Width - r.Width)) stars.DrawQuad(tile.Tex, cintaQuad);   // ROCOLA OS g1949: (XP) stars.DrawQuad(tile.Tex, cintaQuad); — (la 59, textos_59) el nombre que se desliza, con las orillas suaves (RocolaOs/RocolaOs.Orillas59.cs)
             }
         }
         private void SueltaCintasGpu()

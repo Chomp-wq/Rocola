@@ -127,7 +127,7 @@ namespace Rocola
                 TextoGdiPlus.Escribe(g, line1, fBig, ajuste, sb, new RectangleF(0, area.Bottom + 18, w, 36), sfCen, copia, medio);   // EN LINUX: g.DrawString en esa caja con ese formato (Nativo/TextoGdiPlus.cs)
                 double pz = 0.5 + 0.5 * Math.Sin(Phase * 3.0);
                 sb.Color = Color.FromArgb((int)(150 + 105 * pz), 255, 220, 120).Sk();   // EN LINUX: el color del pincel, en el SKPaint
-                TextoGdiPlus.Escribe(g, "toca un boton para elegir", fSmall, ajuste, sb, new RectangleF(0, area.Bottom + 58, w, 28), sfCen, copia, medio);   // EN LINUX: g.DrawString
+                TextoGdiPlus.Escribe(g, RocolaOsT59.Texto("toca un boton para elegir"), fSmall, ajuste, sb, new RectangleF(0, area.Bottom + 58, w, 28), sfCen, copia, medio);   // EN LINUX: g.DrawString   // ROCOLA OS g1918: (XP) TextoGdiPlus.Escribe(g, "toca un boton para elegir", fSmall, ajuste, sb, new RectangleF(0, area.Bottom + 58, w, 28), sfCen, copia, medio);   // EN LINUX: g.DrawString — (la 59, textos_59) «botón»
             }
         }
 

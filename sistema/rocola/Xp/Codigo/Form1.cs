@@ -1183,7 +1183,7 @@ namespace Rocola
             {
                 string title = (i >= 0 && i < songItems.Count) ? songItems[i].ToString() : "";
 #if ROCOLA_GPU
-                if (gpuEnabled) title = TituloSinPista(title);
+                if (gpuEnabled) title = RocolaOsD59Nombre(i, TituloSinPista(title));   // ROCOLA OS g1930: (XP) if (gpuEnabled) title = TituloSinPista(title); — (la 59, disco_59) sin el numero de pista repetido (RocolaOs/RocolaOs.Disco59.cs)
 #endif
                 return title;
             };
@@ -1463,7 +1463,7 @@ namespace Rocola
             lblTime.SetBounds(txtX + progW + 12, filaY - (24 - progH) / 2, timeW, 24);
             mejRowW = txtW; PositionMejorada();   // acomoda el letrero MEJORADA tras el artista
 
-            int albumY = lettersY + lettersH + 10;
+            int albumY = lettersY + lettersH + 10 + RocolaOsT59Aire();   // ROCOLA OS g1909: (XP) int albumY = lettersY + lettersH + 10; — (la 59, textos_59, cliente-diseno-14) la pared un poco mas abajo: la tarjeta elegida no pisa las letras
             // EL AVISO DE ESTADO ya no ocupa sitio propio en la fila de arriba: durante el uso normal esta
             // VACIO (solo habla al escanear o si algo falla), y le estabamos guardando 200 px al lado de las
             // instrucciones para nada. Ahora se pone encima del borde de la rejilla, que esta justo vacia en
@@ -1544,7 +1544,7 @@ namespace Rocola
             if (roots.Count > 0) StartScan(roots);
             else
             {
-                lblStatus.Text = "No encontre musica. Conecta el disco donde este y eligelo en la ventana que se abre.";
+                lblStatus.Text = RocolaOsT59.Texto("No encontre musica. Conecta el disco donde este y eligelo en la ventana que se abre.");   // ROCOLA OS g1920: (XP) lblStatus.Text = "No encontre musica. Conecta el disco donde este y eligelo en la ventana que se abre."; — (la 59, textos_59) con acentos
                 VigilaRaicesAusentes();
                 PideElegirMusica();
             }
@@ -1607,7 +1607,7 @@ namespace Rocola
             tracks.Clear(); albums.Clear(); byLetter.Clear(); letterAvailable.Clear(); searchIndex.Clear();
             BackToAlbums();
             scanRoots = roots;
-            lblStatus.Text = "Buscando musica en: " + roots[0] + (roots.Count > 1 ? (" (+" + (roots.Count - 1) + " carpetas mas)") : "") + " ...";
+            lblStatus.Text = RocolaOsT59.Texto("Buscando musica en: " + roots[0] + (roots.Count > 1 ? (" (+" + (roots.Count - 1) + " carpetas mas)") : "") + " ...");   // ROCOLA OS g1921: (XP) lblStatus.Text = "Buscando musica en: " + roots[0] + (roots.Count > 1 ? (" (+" + (roots.Count - 1) + " carpetas mas)") : "") + " ..."; — (la 59, textos_59) con acentos
 
             scanner = new BackgroundWorker();
             scanner.WorkerReportsProgress = true;
@@ -2209,7 +2209,7 @@ namespace Rocola
         private void ShowToast(string text) { ShowToast(text, Color.FromArgb(40, 165, 90)); }
         private void ShowToast(string text, Color back)
         {
-            toastKind = ToastKind.Other;   // por defecto NO acumulable; moneda/cancion lo re-marcan tras llamar
+            toastKind = ToastKind.Other; text = RocolaOsT59.Texto(text);   // por defecto NO acumulable; moneda/cancion lo re-marcan tras llamar   // ROCOLA OS g1900: (XP) toastKind = ToastKind.Other;   // por defecto NO acumulable; moneda/cancion lo re-marcan tras llamar — (la 59, textos_59) los avisos con acentos y «Echa una moneda» (RocolaOs/RocolaOs.Textos59.cs)
             int tw = ToastW, th = ToastH;
 #if ROCOLA_GPU
             // Con el panel GPU el aviso es un cuadro mas de la GPU, no una etiqueta de Windows encima: entra
@@ -2610,7 +2610,7 @@ namespace Rocola
         }
 
         // Barra de ayuda: instrucciones con FORMAS y COLORES de los botones fisicos. Sin nombres de teclas.
-        private class HelpBar : IVista, IDisposable   // EN LINUX: : Control -> sin herencia (port nativo, armado-vistas: W3e): una vista de la pantalla nativa (Nativo/IVista.cs) con su CajaVista; la pantalla la tiene en la lista de su ventana (Nativo/PantallaRocola.Vistas.cs), la pinta con Pinta y le da el raton como WinForms al control
+        private partial class HelpBar : IVista, IDisposable   // EN LINUX: : Control -> sin herencia (port nativo, armado-vistas: W3e): una vista de la pantalla nativa (Nativo/IVista.cs) con su CajaVista; la pantalla la tiene en la lista de su ventana (Nativo/PantallaRocola.Vistas.cs), la pinta con Pinta y le da el raton como WinForms al control   // ROCOLA OS g1939: (XP) private class HelpBar : IVista, IDisposable   // EN LINUX: : Control -> sin herencia (port nativo, armado-vistas: W3e): una vista de la pantalla nativa (Nativo/IVista.cs) con su CajaVista; la pantalla la tiene en la lista de su ventana (Nativo/PantallaRocola.Vistas.cs), la pinta con Pinta y le da el raton como WinForms al control — (la 59, disco_59) partial: los botones grandes van en RocolaOs/RocolaOs.Botones59.cs
         {
             // BUSCAR ya no esta aqui: tiene su propia casilla grande y parpadeante en medio de la fila, con
             // los dos botones dibujados. Aqui se quedan los tres que se usan a cada rato.
@@ -2663,8 +2663,8 @@ namespace Rocola
             public bool Justa { get; set; }
             private static float Hueco(bool justa) { return justa ? 5f : 7f; }
             private static float Grupo(bool justa) { return justa ? 12f : 20f; }
-            public static int Ancho(int alto) { return Medida(alto, false); }
-            public static int AnchoJusta(int alto) { return Medida(alto, true); }
+            public static int Ancho(int alto) { int w = RocolaOsB59Ancho(alto, false); return w > 0 ? w : Medida(alto, false); }   // ROCOLA OS g1940: (XP) public static int Ancho(int alto) { return Medida(alto, false); } — (la 59, disco_59) lo que miden los botones grandes
+            public static int AnchoJusta(int alto) { int w = RocolaOsB59Ancho(alto, true); return w > 0 ? w : Medida(alto, true); }   // ROCOLA OS g1941: (XP) public static int AnchoJusta(int alto) { return Medida(alto, true); } — (la 59, disco_59) lo mismo en la pantalla angosta
             private static int Medida(int alto, bool justa)
             {
                 if (!justa && anchoAlto == alto) return anchoCache;
@@ -2691,7 +2691,7 @@ namespace Rocola
             // forGpu=true: NO hornea el halo del boton pulsado (lo pone la GPU via GetFlashGlow); solo guarda posiciones.
             public void RenderContent(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, bool forGpu)   // EN LINUX: el lienzo de Skia y el estado del que llama que pesa aqui (modo de letra, copia y medio pixel); el suavizado lo pone ella; la llaman directo DrawCtrlOverlay (Form1.Video.cs) y su Pinta (lo que era su OnPaint)
             {
-                bool suave = true;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable
+                if (RocolaOsB59Dibuja(g, ajuste, copia, medio, forGpu)) return; bool suave = true;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable   // ROCOLA OS g1942: (XP) bool suave = true;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable — (la 59, disco_59) las instrucciones grandes (pared y disco)
                 int cy = Height / 2;
                 Color txt = Color.FromArgb(228, 234, 250);
                 int d = Math.Min(20, Height - 8); if (d < 12) d = 12;

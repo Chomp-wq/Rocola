@@ -382,10 +382,10 @@ namespace Rocola
                     }
                 }
                 RocolaOsCargandoReposo(g, ajuste, w, h, extra, artist, big, normal, tx, tw); progressStart = DrawIdleClock(g, ajuste, w, h, time);   // EN LINUX: con el lienzo y su modo de letra   // ROCOLA OS g856: (XP) progressStart = DrawIdleClock(g, ajuste, w, h, time);   // EN LINUX: con el lienzo y su modo de letra — «Cargando de Spotify…» en el panel AHORA SUENA del reposo, a la derecha del artista (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); sin el, nada se dibuja
-                string heading = "A CONTINUACION  /  " + count + (count == 1 ? " CANCION" : " CANCIONES");
-                TextoGdiPlus.Escribe(g, heading, small, ajuste, color, new RectangleF(split, 12, w - split - 24, 26 * scale), line, false, false);   // EN LINUX: g.DrawString
-                if (count == 0)
-                    TextoGdiPlus.Escribe(g, "La siguiente cancion la eliges tu", normal, ajuste, muted, new RectangleF(split + 14, 62, w - split - 45, 64), null, false, false);   // EN LINUX: g.DrawString sin formato (null: el de fabrica)
+                string heading = RocolaOsT59.Encabezado(count);   // ROCOLA OS g1915: (XP) string heading = "A CONTINUACION  /  " + count + (count == 1 ? " CANCION" : " CANCIONES"); — (la 59, textos_59) «A CONTINUACIÓN»
+                if (!RocolaOsRep59Encabezado(g, ajuste, w, h, count, small, color, line)) TextoGdiPlus.Escribe(g, heading, small, ajuste, color, new RectangleF(split, 12, w - split - 24, 26 * scale), line, false, false);   // EN LINUX: g.DrawString   // ROCOLA OS g1944: (XP) TextoGdiPlus.Escribe(g, heading, small, ajuste, color, new RectangleF(split, 12, w - split - 24, 26 * scale), line, false, false);   // EN LINUX: g.DrawString — (la 59, reposo_59) «A CONTINUACIÓN» con las letras separadas y el total a la derecha
+                if (count == 0 && !RocolaOsRep59Vacia(g, ajuste, w, h))   // ROCOLA OS g1945: (XP) if (count == 0) — (la 59, reposo_59) sin fila, la moneda grande
+                    TextoGdiPlus.Escribe(g, RocolaOsT59.Texto("La siguiente cancion la eliges tu"), normal, ajuste, muted, new RectangleF(split + 14, 62, w - split - 45, 64), null, false, false);   // EN LINUX: g.DrawString sin formato (null: el de fabrica)   // ROCOLA OS g1916: (XP) TextoGdiPlus.Escribe(g, "La siguiente cancion la eliges tu", normal, ajuste, muted, new RectangleF(split + 14, 62, w - split - 45, 64), null, false, false);   // EN LINUX: g.DrawString sin formato (null: el de fabrica) — (la 59, textos_59) con acentos
                 Rectangle sample = IdleQueueCellCount(w, h, 0, qt.Length, dozen);
                 using (Rocola.Nativo.Letra queueTitle = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), dozen ? Math.Max(9, Math.Min(21 * scale, (sample.Height - 8) * .52f)) : normal.Tamano, true))   // EN LINUX: new Font("Trebuchet MS", px, Bold, Pixel); normal.Size es su Tamano
                 using (Rocola.Nativo.Letra queueArtist = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), dozen ? Math.Max(8, Math.Min(16 * scale, (sample.Height - 8) * .40f)) : small.Tamano, true))   // EN LINUX: igual; small.Size es su Tamano
@@ -395,7 +395,7 @@ namespace Rocola
                 int numberWidth = (int)Math.Ceiling(TextoGdiPlus.Mide("12", queueArtist, ajuste, SizeF.Empty, null).Width) + 4;   // EN LINUX: g.MeasureString sin caja ni formato (Nativo/TextoGdiPlus.cs)
                 numberFormat.Horizontal = Alinea.Centro; numberFormat.Vertical = Alinea.Centro;   // EN LINUX: Alignment = Center; LineAlignment = Center, en el tipografico COMPARTIDO: lo heredan los demas, esten traducidos o no, como en XP
                 numberFormat.Banderas |= BanderasTexto.SinPartir;   // EN LINUX: FormatFlags |= NoWrap (tambien en el compartido)
-                for (int i = 0; i < qt.Length && i < (dozen ? 12 : 3); i++)
+                if (!RocolaOsRep59Cola(g, suave, ajuste, w, h, qt, qa, covers, extra, white, muted, color, line)) for (int i = 0; i < qt.Length && i < (dozen ? 12 : 3); i++)   // ROCOLA OS g1946: (XP) for (int i = 0; i < qt.Length && i < (dozen ? 12 : 3); i++) — (la 59, reposo_59) hasta tres en la fila, con tarjetas grandes
                 {
                     Rectangle r = IdleQueueCellCount(w, h, i, qt.Length, dozen);
                     using (SKPath shape = ContornoRedondo(r, Math.Min(10, r.Height / 3))) Pixel.Rellena(g, shape, card, suave, false, false);   // EN LINUX: RoundedPath da un GraphicsPath: aqui su SKPath (ContornoRedondo, Form1.Fondo.cs: el mismo trazo) y g.FillPath (Nativo/Pixel.cs)
