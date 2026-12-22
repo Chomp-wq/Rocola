@@ -60,7 +60,8 @@ namespace Rocola
             foreach (string k in new[] { RocolaOsTecnicasB.KReactivoEses, RocolaOsTecnicasB.KRadioEstantes, RocolaOsTecnicasB.KRadioBaja, RocolaOsSonoMal.Clave })
             {
                 RocolaOsClave c = RocolaOs.ClaveDe(k);
-                Si("la clave " + k + " esta declarada y de fabrica en 1", c != null && c.DeFabrica == "1");
+                string de = k == RocolaOsTecnicasB.KRadioEstantes ? "0" : "1";
+                Si("la clave " + k + " esta declarada y de fabrica en " + de, c != null && c.DeFabrica == de);
             }
         }
 
@@ -135,7 +136,7 @@ namespace Rocola
             for (int v = 0; v < 2; v++)
             {
                 RocolaOsRadio r = null; int k = v; double llega = 0, a0 = 0;
-                Pasa(o => r = Arma1(o, true, k == 1), z, RocolaOsRadio.Trozo * 4, c =>
+                Pasa(o => r = Arma1(o, false, k == 1), z, RocolaOsRadio.Trozo * 4, c =>
                 {
                     double t = (double)c / Tasa;
                     if (t <= 12) a0 = r.NivelDb; else if (llega == 0 && r.NivelDb <= 0.5) llega = t - 12;
@@ -163,9 +164,9 @@ namespace Rocola
             }
             return x;
         }
-        private static void Cadena(bool arreglos, double[] m, out double msPorSeg, out long memoria)
+        private static void Cadena(bool arreglos, bool estantes, double[] m, out double msPorSeg, out long memoria)
         {
-            ISampleProvider p = new RocolaOsRadio(new RocolaOsReactivoEq(new Origen(Estereo(m)), arreglos), 2, () => 1.0, -24.0, -1.0, arreglos, arreglos);
+            ISampleProvider p = new RocolaOsRadio(new RocolaOsReactivoEq(new Origen(Estereo(m)), arreglos), 2, () => 1.0, -24.0, -1.0, estantes, arreglos);
             float[] b = new float[2048];
             for (int i = 0; i < 100; i++) p.Read(b, 0, b.Length);
             Stopwatch s = Stopwatch.StartNew(); long m0 = GC.GetAllocatedBytesForCurrentThread(); long cuadros = 0; int n;
@@ -175,15 +176,15 @@ namespace Rocola
         }
         private static void SinMemoria()
         {
-            double[] m = Mezcla(30); double ms; long a0, a1;
-            Cadena(false, m, out ms, out a0); Cadena(true, m, out ms, out a1);
-            Si("las tecnicas 4 y 1 no piden memoria por bloque en marcha (sin arreglos " + a0 + " bytes, con ellos " + a1 + ")", a0 == 0 && a1 == 0);
+            double[] m = Mezcla(30); double ms; long a0, a1, a2;
+            Cadena(false, false, m, out ms, out a0); Cadena(true, false, m, out ms, out a1); Cadena(true, true, m, out ms, out a2);
+            Si("las tecnicas 4 y 1 no piden memoria por bloque en marcha (como la 58 " + a0 + " bytes, de fabrica " + a1 + ", con estantes " + a2 + ")", a0 == 0 && a1 == 0 && a2 == 0);
         }
         private static void Cuesta()
         {
-            double[] m = Mezcla(60); double[] mejor = { 1e9, 1e9 }; double ms; long mem;
-            for (int v = 0; v < 7; v++) for (int k = 0; k < 2; k++) { Cadena(k == 1, m, out ms, out mem); mejor[k] = Math.Min(mejor[k], ms); }
-            Console.WriteLine("      coste de las tecnicas 4 y 1 juntas, el mejor de 7: " + N(mejor[0]) + " ms por segundo de musica sin arreglos, " + N(mejor[1]) + " con ellos");
+            double[] m = Mezcla(60); double[] mejor = { 1e9, 1e9, 1e9 }; double ms; long mem;
+            for (int v = 0; v < 7; v++) for (int k = 0; k < 3; k++) { Cadena(k > 0, k == 2, m, out ms, out mem); mejor[k] = Math.Min(mejor[k], ms); }
+            Console.WriteLine("      coste de las tecnicas 4 y 1 juntas, el mejor de 7, ms por segundo de musica: como la 58 " + N(mejor[0]) + ", de fabrica " + N(mejor[1]) + ", con estantes " + N(mejor[2]));
         }
 
         // ------------------------------------------------------------------ «Sono mal»

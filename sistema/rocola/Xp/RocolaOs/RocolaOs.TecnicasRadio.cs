@@ -68,7 +68,7 @@ namespace Rocola
         internal readonly double[] SumaBajada = new double[3], MaxBajada = new double[3];   // lo que bajo cada banda (dB), para la prueba y la eleccion de canciones
         internal double MediaBajadaDb(int b) { return Trozos > 0 ? SumaBajada[b] / Trozos : 0.0; }
 
-        // (la 59) los dos arreglos, cada uno con su clave. Estantes (tecnica_radio_estantes): las bajadas de los tres tramos se ponen con un estante grave y
+        // (la 59) los dos arreglos, cada uno con su clave. Estantes (tecnica_radio_estantes, APAGADA: con 32 canciones el pico baja 1 dB de mediana, pero 3 suben mas de 0,3): las bajadas de los tres tramos se ponen con un estante grave y
         // uno agudo sobre la musica entera, en vez de sumar las tres bandas filtradas (sumarlas gira la fase y sube los picos). Bajada rapida
         // (tecnica_radio_baja_rapida): con la ganancia por encima de cero, si la musica de ahora (0,3 s) ya pide 1 dB o mas de bajada, baja en 0,35 s
         private readonly bool estantes, bajaRapida;
