@@ -233,7 +233,10 @@ namespace Rocola
                     UnicaB.Funcion("Teclado fácil en el buscador", "Letras en orden ABC, más grandes, y sugerencias grandes.", RocolaOsFv3.F14, nuevo: true)),
                 // (la 59) como se usa con los botones (RocolaOs.UsoBotones.cs)
                 UnicaTarjeta.Nueva("LOS BOTONES", unicaCAzul2, 1,
-                    UnicaB.Os("Menú con el botón rojo", "Rojo solo, en los discos: buscar, ir a una letra o aprender.", RocolaOsUso.KMenu, nuevo: true),
+                    // (el dueno, 22-12-2026: «un seleccionador que me permita elegir entre abrir el buscador y asistente con el rojo o la version anterior»)
+                    // la opcion es el valor de la clave: 0 = como en la 58 (ROJO + flecha), 1 = el menu del ROJO solo. Con el menu, ROJO + flecha sigue sirviendo.
+                    UnicaFilas.Eleccion("Buscar y pedir ayuda", "Solo rojo: sale un menú. Rojo + flecha: como antes.", new[] { "Rojo + flecha", "Solo rojo" },
+                        () => RocolaOs.AjusteSiNo(RocolaOsUso.KMenu) ? 1 : 0, k => RocolaOs.PonAjuste(RocolaOsUso.KMenu, k == 1 ? "1" : "0"), fabrica: 1, clave: RocolaOsUso.KMenu),
                     UnicaB.Os("Avisos arriba, sin tapar", "Salen en la esquina, sobre la letra, y duran 5 segundos.", RocolaOsUso.KAvisos, nuevo: true),
                     UnicaB.Os("Detalles al usarla", "Las flechas pasan de página, el rojo sale del buscador y más.", RocolaOsUso.KDetalles, nuevo: true)),
             };
