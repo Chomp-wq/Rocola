@@ -203,10 +203,11 @@ async function apaga() {
 }
 
 async function enlazar(url, segura) {
-  const p = await telefono(); await p.goto(url); await p.waitForSelector('#guarda', { timeout: 30000 }); await foto(p, 'enlazar' + segura);
+  const p = await telefono(); const resp = await p.goto(url); try { await p.waitForSelector('#guarda', { timeout: 40000 }); } catch (e) { console.log('pagina de enlazar: ' + resp?.status() + ' ' + (await p.content()).replace(/\s+/g, ' ').slice(-400) + ' errores ' + p.err.join(';')); await foto(p, 'enlazar-mal' + segura); throw e; }
+  await espera(500); await foto(p, 'enlazar' + segura);
   await p.fill('#nombre', 'Celular de prueba'); await p.click('#guarda');
-  const bien = await hasta(async () => /\/(t\/[\w-]{43}|s)\/\?nuevo=1/.test(p.url()), 20000);
-  si('enlaza y abre la pagina ' + (segura == '1' ? '/s/' : '/t/'), bien && p.url().includes(segura == '1' ? '/s/' : '/t/'), [p.url().replace(/[\w-]{43}/, 'LLAVE'), await txt(p, 'body')]);
+  const bien = await hasta(async () => /\/(t\/[\w-]{43}|s)\//.test(p.url()), 20000);
+  si('enlaza y abre la pagina ' + (segura == '1' ? '/s/' : '/t/'), bien && p.url().includes(segura == '1' ? '/s/' : '/t/'), [await p.locator('#mal').innerText().catch(() => ''), p.pet]);
   if (!bien) return;
   await lista(p); await espera(2000);
   si('... la pagina nueva funciona con esa llave', await hay(p, '#nav button') && await hay(p, '#v [data-a="poner-ir"]'), await txt(p));

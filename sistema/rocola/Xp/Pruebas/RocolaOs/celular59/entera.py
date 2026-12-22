@@ -84,7 +84,7 @@ def escena_enlazar():
         prov = os.path.join(r.dir, 'prov.txt')
         r.extra = {'ROCOLA_TELEFONO_PROV_ARCHIVO': prov}
         F3 = '17+114'
-        if not r.arranca('6:%s,8.5:toca:UnicaSeccion:telefono,14:toca:UnicaListo' % F3): continue
+        if not r.arranca('6:%s,8.5:toca:UnicaSeccion:telefono' % F3): continue   # (la ventana del QR se queda abierta: al cerrarla el QR ya no vale)
         if not A.espera(lambda: os.path.exists(prov) and os.path.getsize(prov) > 0, 60):
             A.si('la rocola ensena el QR de enlazar', False); r.cierra(); continue
         p = open(prov).read().strip()
