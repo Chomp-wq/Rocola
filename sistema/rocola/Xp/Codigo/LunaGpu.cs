@@ -105,7 +105,7 @@ namespace Rocola
             float cx=center.X, cy=center.Y;
             cx=Math.Max(radius,Math.Min(Width-radius,cx));
             cy=Math.Max(radius,Math.Min(StatusTopY-radius,cy));
-            float visibility=LunaActiva ? .40f+.60f*idleBlend : .72f+.28f*emphasis;
+            float visibility=LunaActiva ? .40f+.60f*idleBlend : .72f+.28f*emphasis; visibility*=RocolaOsEstrellaAparte(cx,cy,radius);   // ROCOLA OS g2160: (XP) float visibility=LunaActiva ? .40f+.60f*idleBlend : .72f+.28f*emphasis; — (la 59, repaso) la estrella se hace a un lado (RocolaOs.EstrellaAparte.cs)
             DrawLunarDust(cx,cy,radius,visibility,false);
             // La superficie es solida: solo el borde antialias y el halo llevan transparencia.
             uint color=Form1.RocolaOsLetraEstrellaColor(StarColorAt(cx,cy));   // ROCOLA OS g820: (XP) uint color=StarColorAt(cx,cy); — la estrella un poco mas tenue (alfa de su color; la 3D lo lee en g821) mientras pasa por detras del verso que se canta de la letra del cielo; sin letra vale 1 y sale el mismo color (RocolaOs/RocolaOs.LetraPalabrasPinta.cs)

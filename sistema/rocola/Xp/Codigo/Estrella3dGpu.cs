@@ -219,7 +219,7 @@ namespace Rocola
                 int a = Estrella3d.CA[mejor], b = Estrella3d.CB[mejor], c = Estrella3d.CC[mejor];
                 float gx = (e3px[a] + e3px[b] + e3px[c]) / 3f, gy = (e3py[a] + e3py[b] + e3py[c]) / 3f;
                 stars.GlowBatchBegin(1);
-                stars.GlowBatchAdd(gx, gy, r * (.14f + .22f * brillo), ((uint)(210 * Math.Min(1f, brillo)) << 24) | 0xF1F7FFu);
+                stars.GlowBatchAdd(gx, gy, r * (.14f + .22f * brillo), ((uint)(210 * Math.Min(1f, brillo) * RocolaOsEstrellaVela) << 24) | 0xF1F7FFu);   // ROCOLA OS g2168: (XP) stars.GlowBatchAdd(gx, gy, r * (.14f + .22f * brillo), ((uint)(210 * Math.Min(1f, brillo)) << 24) | 0xF1F7FFu); — (la 59, repaso) el destello se apaga con la estrella (RocolaOs.EstrellaAparte.cs)
                 stars.GlowBatchEnd();
             }
         }

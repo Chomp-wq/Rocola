@@ -345,12 +345,11 @@ namespace Rocola
             float r = ((float)(ms % 6000.0) / 1000f) / 1.1f;
             if (r < 1f && a.CabA > .003f)
             {
-                float x0 = a.TopX, x1 = a.TopX + a.TopBmp.Width * .72f, w = x1 - x0;
-                float centro = x0 - w * .3f + w * 1.6f * r, medio = w * .16f;
-                uint luz = ((uint)(46f * a.CabA * esc) << 24) | 0xFFFFFFu, nada = 0x00FFFFFFu;
-                VivaBanda(0, centro - medio, centro, nada, luz, x0, x1, a.TopY, a.TopY + a.CabH, a.CabH * .5f);
-                VivaBanda(6, centro, centro + medio, luz, nada, x0, x1, a.TopY, a.TopY + a.CabH, a.CabH * .5f);
-                stars.DrawMeshAdd(vivaLuzV, 4);
+                // el reflejo del letrero es una luz ovalada sin orillas, que nace y se apaga sola (la caja del titulo no tiene fondo:
+                // una banda recortada se veia como un rectangulo flotando en el cielo)
+                float w = a.TopBmp.Width * .72f, medio = w * .16f;
+                stars.GlowBatchAdd(a.TopX + w * r, a.TopY + a.CabH * .5f, medio, a.CabH * .5f,
+                    ((uint)(46f * a.CabA * esc * (float)Math.Sin(Math.PI * r)) << 24) | 0xFFFFFFu);
             }
             float uno = a.FilaA[0] * esc;
             if (uno > .003f)

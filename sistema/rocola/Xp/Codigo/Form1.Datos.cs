@@ -1476,7 +1476,7 @@ namespace Rocola
                     sb.Append(antes != null ? "cola=" : "sonando=").Append(RocolaOsTfTipo(nowPlaying)).Append('|').Append(nowPlaying.PathKey()).Append("\r\n");   // ROCOLA OS g1750: (XP) sb.Append(antes != null ? "cola=" : "sonando=").Append(nowPlaying.IsVideo ? 'V' : 'S').Append('|').Append(nowPlaying.PathKey()).Append("\r\n"); — (la 59, ERRORES-59 punto 25) la primera letra dice de quien es: «T» la que puso un telefono y «N» la que no devuelve nada (regresar), para que tras un apagon no vuelvan como un credito que nadie pago; «S» y «V» como siempre (RocolaOs/RocolaOs.TelefonoPedir.cs)
                 for (int i = 0; i < queue.Count; i++)
                     if (RocolaOsCasaSeGuarda(queue[i])) sb.Append("cola=").Append(RocolaOsTfTipo(queue[i])).Append('|').Append(queue[i].PathKey()).Append("\r\n");   // ROCOLA OS g1747: (XP) sb.Append("cola=").Append(queue[i].IsVideo ? 'V' : 'S').Append('|').Append(queue[i].PathKey()).Append("\r\n"); — (la 59) lo que puso el infinito no se guarda en el estado vivo (tras un apagon no se devuelve como un credito que nadie pago; RocolaOs/RocolaOs.Infinito.cs); sin el, true; (la 59, ERRORES-59 punto 25) y la primera letra dice de quien es: «T» la que puso un telefono, «N» la que no devuelve nada, «S» y «V» como siempre (RocolaOs/RocolaOs.TelefonoPedir.cs)
-                EscribeEstado(sb.ToString());   // lo escribe un hilo de fondo, en orden (ver abajo)
+                EscribeEstado(RocolaOsC59EstadoEscribe(sb.ToString()));   // ROCOLA OS g2164: (XP) EscribeEstado(sb.ToString());   // lo escribe un hilo de fondo, en orden (ver abajo) — (la 59) quien puso cada una y el orden de antes del aleatorio, en renglones de mas (RocolaOs/RocolaOs.Celular59Estado.cs); con celular_nuevo=0, el mismo texto
             }
             catch { }
         }
@@ -1992,7 +1992,7 @@ namespace Rocola
                     lblStatus.Text = RocolaOsT59.Texto("Esperando el disco de musica para restaurar creditos y cola...");   // ROCOLA OS g1922: (XP) lblStatus.Text = "Esperando el disco de musica para restaurar creditos y cola..."; — (la 59, textos_59) con acentos
                     return;
                 }
-                if (cr <= 0 && playing == null && q.Count == 0) return;   // estado vacio: arranque limpio
+                RocolaOsC59EstadoLee(L, playing, q); if (cr <= 0 && playing == null && q.Count == 0) return;   // ROCOLA OS g2165: (XP) if (cr <= 0 && playing == null && q.Count == 0) return;   // estado vacio: arranque limpio — (la 59) se le devuelve a cada una quien la puso y el orden de antes (RocolaOs/RocolaOs.Celular59Estado.cs)
                 credits = Math.Max(0, cr);
                 UpdateCredits();
                 queue.AddRange(q); RefrescaCola(); PrecalientaSiguiente();

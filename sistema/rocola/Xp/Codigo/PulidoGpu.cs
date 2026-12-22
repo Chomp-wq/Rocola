@@ -366,7 +366,7 @@ namespace Rocola
         private void DibujaDestello(float x, float y, float r, float brillo, double now)
         {
             float a = Math.Min(1f, brillo);
-            uint ca = ((uint)(235f * a) << 24) | 0x00F4F8FFu, punta = 0x00F4F8FFu;
+            uint ca = ((uint)(235f * a * RocolaOsEstrellaVela) << 24) | 0x00F4F8FFu, punta = 0x00F4F8FFu;   // ROCOLA OS g2166: (XP) uint ca = ((uint)(235f * a) << 24) | 0x00F4F8FFu, punta = 0x00F4F8FFu; — (la 59, repaso) el destello se apaga con la estrella (RocolaOs.EstrellaAparte.cs)
             float largo = r * (.30f + .42f * a), ancho = r * .028f + .6f;
             double th = now * .6;
             int i = 0;
@@ -380,7 +380,7 @@ namespace Rocola
             }
             stars.DrawMeshAdd(destelloV, 8);
             stars.GlowBatchBegin(1);
-            stars.GlowBatchAdd(x, y, r * (.08f + .10f * a), ((uint)(200f * a) << 24) | 0x00F1F7FFu);
+            stars.GlowBatchAdd(x, y, r * (.08f + .10f * a), ((uint)(200f * a * RocolaOsEstrellaVela) << 24) | 0x00F1F7FFu);   // ROCOLA OS g2167: (XP) stars.GlowBatchAdd(x, y, r * (.08f + .10f * a), ((uint)(200f * a) << 24) | 0x00F1F7FFu); — (la 59, repaso) el destello se apaga con la estrella (RocolaOs.EstrellaAparte.cs)
             stars.GlowBatchEnd();
         }
 

@@ -2,7 +2,9 @@
 # LA PRUEBA DE LO DEL TELEFONO DE LA 55 (rama claude/55-telefono: F35 anuncio_bar, B29 algo_paso, T1 telefono_seguro, T2 telefono_roles; RocolaOs/RocolaOs.Telefono55*.cs).
 # La rocola entera fuera de pantalla (llvmpipe), con la tarjeta con reloj (reloj.c), datos INVENTADOS, y el «telefono» es curl (y node para la firma de T1) contra 127.0.0.1
 # (ROCOLA_TELEFONO_PRUEBA=1). Nada de esto es un telefono, el A4 ni una tarjeta de sonido de verdad.
-#   bash prueba.sh PROGRAMA [escenas]       PROGRAMA: carpeta con rocola-xp.dll (JIT) o aot:CARPETA;  REF: la base (98c2e7f9) compilada, para «apagada»
+#   bash prueba.sh PROGRAMA [escenas]       PROGRAMA: carpeta con rocola-xp.dll (JIT) o aot:CARPETA;  REF: la base de la MISMA version (la 59 de antes del cambio que se prueba; no la 58: la 59
+#   cambio a proposito la pagina vieja y la letra de Ctrl+F3) compilada, para «apagada» y para comparar Ctrl+F3.  El lector de QR de «roles» pide OpenCV (cv2; si esta en otra
+#   carpeta, PYTHONPATH): sin el, esa comprobacion se salta y se dice
 #   escenas: apagada  (todo apagado: la pagina IGUAL BYTE A BYTE a la de la base, el estado con las mismas claves, las ordenes nuevas 404)
 #            anuncio  (F35: guardar el anuncio, el texto limpio y acotado, el archivo, la bitacora con el nombre del telefono)
 #            pantalla (F35: la rocola con el anuncio en la atraccion y en el reposo con musica; capturas)
@@ -33,7 +35,8 @@ si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; bien=$((bien + 1)); e
 datos() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d"; cp -r "$D0"/. "$d"/; # FAB2: las 15 claves nuevas van ENCENDIDAS de fabrica; aqui parten en 0 (lo que cada escena enciende va despues y manda)
   : > "$d/rocola_os.txt"; local kv; for kv in acaba_de_sonar ya_en_cola portada_paquete respaldo_usb telefono_semana revisa_biblioteca esconder nostalgia_dia_como_hoy nostalgia_decadas nostalgia_ficha_anio algo_paso anuncio_bar telefono_seguro telefono_roles telefono_pedir celular_nuevo; do echo "$kv=0" >> "$d/rocola_os.txt"; done; for kv in ${2:-}; do echo "$kv" >> "$d/rocola_os.txt"; done; echo "$d"; }
 F3=17+114
-PF3="7.0:$F3,9.5:toca:UnicaSeccion:telefono,15:toca:UnicaListo"
+PF3="7.0:$F3,9.5:toca:UnicaSeccion:telefono,25:toca:UnicaListo"
+HOY=$(date +%F)   # (lo que se guarda lleva la fecha de hoy)
 PID=0; VIG=0
 arranca() {   # arranca NOMBRE DATOS SEGUNDOS "PULSA" [VAR=valor ...]
   local n="$1" d="$2" seg="$3" pulsa="$4"; shift 4
@@ -171,18 +174,18 @@ if [[ " $escenas " == *" algo "* ]]; then
   # 21 guardados viejos inventados (del 1 de diciembre): al guardar el siguiente deben quedar 20 y el mas viejo fuera (con su WAV)
   for k in $(seq -w 1 21); do echo viejo > "$d/rocola_algo_paso/algo-paso-2026-12-01-0000$k-otra.txt"; done; echo RIFF > "$d/rocola_algo_paso/algo-paso-2026-12-01-000001-otra.wav"
   # dos monedas y dos canciones que suenan (la salida nueva llena su anillo)
-  arranca algo "$d" 120 "$PF3,18:67,18.4:67,19:40,19.6:40,20:13,21.5:13" ROCOLA_SALIDA_NUEVA_PCM=reloj
+  arranca algo "$d" 130 "$PF3,28:67,28.4:67,29:40,29.6:40,30:13,31.5:13" ROCOLA_SALIDA_NUEVA_PCM=reloj
   if enlaza algo "Telefono del Dueno"; then
     sleep 2; H "$T/" > "$W/algo/pagina.html"; estado > "$W/algo/e0.json"
     si "algo: la pagina trae el boton «Algo pasó» debajo de «Ahora suena» (antes de Spotify)" python3 -c 'import sys;s=open(sys.argv[1]).read();a=s.find("id=\"tAhora\"");b=s.find("id=\"apBoton\"");c=s.find("id=\"tSp\"");sys.exit(0 if 0<a<b<c else 1)' "$W/algo/pagina.html"
     si "algo: la pagina trae las cuatro opciones" bash -c "for x in moneda trabo sono_mal otra; do grep -q \"data-q=\\\"\$x\\\"\" '$W/algo/pagina.html' || exit 1; done"
     si "algo: el estado trae «algoPaso»" PY "$W/algo/e0.json" 'd["algoPaso"]["on"] and not d["algoPaso"]["guardando"]'
     si "algo: algo que no es de las cuatro se rechaza (400)" test "$(cod -X POST "$T/api/t55/algo-paso?que=borra")" = 400; sleep 0.3
-    sleep 26   # (que suene: el anillo de 20 s se llena)
+    sleep 36   # (que suene: el anillo de 20 s se llena; las canciones se piden a los 28-31 s, ya cerrado Ctrl+F3)
     orden "api/t55/algo-paso?que=sono_mal" > "$W/algo/o1.json"
     si "algo: «Sonó mal» contesta con la hora (HH:MM)" PY "$W/algo/o1.json" '__import__("re").match(r"^\d\d:\d\d$", d["apuntado"])'
     sleep 6
-    TX=$(ls "$d/rocola_algo_paso/"algo-paso-2026-12-1*-sono_mal.txt 2>/dev/null | head -1); WV=${TX%.txt}.wav
+    TX=$(ls "$d/rocola_algo_paso/"algo-paso-$HOY-*-sono_mal.txt 2>/dev/null | head -1); WV=${TX%.txt}.wav
     si "algo: se guardo el archivo de texto en rocola_algo_paso/ de los datos" test -s "$TX"
     si "algo: lleva la hora, el NOMBRE del telefono y lo que paso" bash -c "grep -q '^Hora: 20' '$TX' && grep -q '^Telefono: Telefono del Dueno$' '$TX' && grep -q '^Que paso: Sonó mal$' '$TX'"
     si "algo: lleva lo que veia el telefono (lo que suena, cola y creditos), vivo.txt, el nucleo y las bitacoras" bash -c "grep -q '\"creditos\"' '$TX' && grep -q '^== /run/rocola-vivo.txt' '$TX' && grep -q '^== El nucleo' '$TX' && grep -q '^== rocola_os_bitacora.txt' '$TX'"
@@ -201,7 +204,7 @@ a=array.array('h',w.readframes(n)); s=a[::97]; rms=math.sqrt(sum(x*x for x in s)
 print("   (el WAV: %.2f s, rms %.0f)"%(n/44100,rms)); sys.exit(0 if ok and rms>50 else 1)
 EOF
     for x in moneda trabo otra; do orden "api/t55/algo-paso?que=$x" > "$W/algo/o-$x.json"; sleep 3; done
-    si "algo: los otros tres tambien se guardan (sin WAV)" bash -c "for x in moneda trabo otra; do ls '$d/rocola_algo_paso/'algo-paso-2026-12-1*-\$x.txt >/dev/null 2>&1 || exit 1; ls '$d/rocola_algo_paso/'algo-paso-2026-12-1*-\$x.wav >/dev/null 2>&1 && exit 1; done; exit 0"
+    si "algo: los otros tres tambien se guardan (sin WAV)" bash -c "for x in moneda trabo otra; do ls '$d/rocola_algo_paso/'algo-paso-$HOY-*-\$x.txt >/dev/null 2>&1 || exit 1; ls '$d/rocola_algo_paso/'algo-paso-$HOY-*-\$x.wav >/dev/null 2>&1 && exit 1; done; exit 0"
     si "algo: se quedan como mucho 20 (los mas viejos fuera, con su WAV)" bash -c "[ \$(ls '$d/rocola_algo_paso/'*.txt | wc -l) = 20 ] && [ ! -e '$d/rocola_algo_paso/algo-paso-2026-12-01-000001-otra.txt' ] && [ ! -e '$d/rocola_algo_paso/algo-paso-2026-12-01-000001-otra.wav' ]"
     si "algo: la bitacora apunta cada uno con el NOMBRE del telefono" bash -c "[ \$(grep -c 'Algo pasó» desde el telefono «Telefono del Dueno»' '$d/rocola_os_bitacora.txt') -ge 4 ]"
     sleep 1.2; H -X POST "$T/api/bitacora/preparar" > /dev/null; sleep 6
@@ -310,12 +313,14 @@ if [[ " $escenas " == *" roles "* ]]; then
     si "roles: ... y la respuesta trae lo de este telefono (dueno, seguro, puede agregar): la tarjeta del QR no se esconde (la 59, punto 13)" PY "$o/q1.json" 'd["t55tel"]["rol"]=="dueno" and d["t55tel"]["seguro"] and d["t55tel"]["agrega"]'
     PA=$(cat "$o/prov.txt"); QN=$(J 'd["qr"]["n"]' < "$o/q1.json"); QD=$(J 'd["qr"]["d"]' < "$o/q1.json"); QM=$(J 'd["qr"]["num"]' < "$o/q1.json")
     QB=$("$NODE" "$FJ" "$o/s.html" "$P" qr "$QM" "$QD"); URL=$(python3 "$G/qr.py" "$QN" "$QB" "$o/qr-encargado.png")
+    if python3 -c "import cv2" 2>/dev/null; then
     si "roles: el QR, descifrado con la llave del dueno, se lee (OpenCV) y es /e/#<llave nueva> (la llave despues del «#»)" test "$URL" = "$B/e/#$PA"
     URL2=$(python3 "$G/qr.py" "$QN" "$QD"); si "roles: sin la llave del dueno el QR no se lee (va cifrado)" test "$URL2" != "$B/e/#$PA"
+    else echo "SIN   roles: no hay OpenCV (cv2): no se lee el QR del encargado"; fi
     si "roles: el QR pedido por el telefono no vale en la direccion (401)" test "$(cod "$B/e/$PA/")" = 401
     si "roles: un encargado no puede agregar telefonos (403)" test "$(cod -X POST "$TE/api/t55/encargado?nombre=Otro")" = 403
-    # (Ctrl+F3 se cierra a los 15 s: cerrarlo anula el QR que se veia ahi, NO el que pidio el telefono del dueno)
-    while [ $(( $(date +%s) - T0 )) -lt 17 ]; do sleep 0.5; done
+    # (Ctrl+F3 se cierra a los 25 s: cerrarlo anula el QR que se veia ahi, NO el que pidio el telefono del dueno)
+    while [ $(( $(date +%s) - T0 )) -lt 28 ]; do sleep 0.5; done
     si "roles: el empleado escanea (ya cerrado Ctrl+F3) y queda enlazado (200)" test "$(enlaza_seguro roles 'cualquier cosa' "$PA")" = 200
     si "roles: ... como ENCARGADO y con el nombre que escribio el dueno" grep -qP '\tCelular de Ana\t.*\tse$' "$d/rocola_telefonos_llave.txt"
     si "roles: el QR del encargado sirve una sola vez" test "$(repite "$o/r.json" POST "/e/enlaza?nombre=$(q 'cualquier cosa')")" = 401

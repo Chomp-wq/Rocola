@@ -430,7 +430,7 @@ namespace Rocola
                 {
                     case "":
                         if (!barra) { Envia(ns, 301, "text/plain; charset=utf-8", Bytes(""), "Location: " + casa + "\r\n"); return; }
-                        EnviaPagina(ns, p, RocolaOsC59.Activa && RocolaOsC59.Pagina != null ? RocolaOsC59.Pagina() : RocolaOsTelefonoPagina.Principal()); return;
+                        EnviaPagina(ns, p, (RocolaOsC59.Activa && RocolaOsC59.Pagina != null ? RocolaOsC59.Pagina() : null) ?? RocolaOsTelefonoPagina.Principal()); return;   // (si la nueva no se puede leer, la de antes)
                     case "manifest.webmanifest": Envia(ns, 200, "application/manifest+json; charset=utf-8", Bytes(RocolaOsTelefonoPagina.Manifiesto), UnDia); return;
                     case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsC59.Activa && RocolaOsC59.Icono != null ? RocolaOsC59.Icono(192) : RocolaOsTelefonoPagina.Icono(192), UnDia); return;
                     case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsC59.Activa && RocolaOsC59.Icono != null ? RocolaOsC59.Icono(512) : RocolaOsTelefonoPagina.Icono(512), UnDia); return;
@@ -474,7 +474,9 @@ namespace Rocola
             // la pagina toma la respuesta de una orden como el estado nuevo y, sin el, hasta la siguiente lectura (2,5 s) el encargado veia Ajustes,
             // «Y más» y el volumen (y al tocarlos, 403) y al dueno se le escondia la tarjeta del QR del encargado que acababa de pedir
             int codigo; string mal;
-            string c = RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out codigo, out mal, out despues);
+            string tq = null; if (RocolaOsC59.Activa) p.Q.TryGetValue("tq", out tq);   // (la 59) el numero del toque: la misma orden repetida no se hace dos veces
+            string c = RocolaOsC59Repetida.Una(tel.Hash, resto, tq, Environment.TickCount64,
+                (out int co, out string ma, out Action de) => RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out co, out ma, out de), out codigo, out mal, out despues);
             if (c == null) { Envia(ns, codigo, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(mal ?? "") + "}")); return; }
             Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, RocolaOsTelSeguro.DelTelefono(tel, porS) + c));
         }
