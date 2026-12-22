@@ -2718,7 +2718,7 @@ namespace Rocola
             UpdateMoonMusic(pulseCrudo);
             AvanzaAsistente(); // reloj fino de ESTE cuadro, independiente del timer de la UI
             double antesDibujo = AhoraMs();
-            RocolaOsVivaCs(cs); HuecosDePortadas();   // donde las portadas opacas tapan el cielo: ahi no se pinta (DibujoLigeroGpu.cs)   // ROCOLA OS g2200: (XP) HuecosDePortadas();   // donde las portadas opacas tapan el cielo: ahi no se pinta (DibujoLigeroGpu.cs) — (la 59, viva_cubos) los huecos del cielo saben que casillas no van a pintar su portada plana
+            RocolaOsVivaCs(cs); HuecosDePortadas(); RocolaOsVidrio59Cuadro(gw);   // donde las portadas opacas tapan el cielo: ahi no se pinta (DibujoLigeroGpu.cs)   // ROCOLA OS g2200: (XP) HuecosDePortadas();   // donde las portadas opacas tapan el cielo: ahi no se pinta (DibujoLigeroGpu.cs) — (la 59, viva_cubos) los huecos del cielo saben que casillas no van a pintar su portada plana y (vidrio_nuevo) que paneles de vidrio habra y el cielo que no se pinta debajo (RocolaOs/RocolaOs.Vidrio59.cs)
             DecideAhorros(); RocolaOsCieloCuadro();   // ROCOLA OS g120: (XP) DecideAhorros();      // cielo a media resolucion y grano con vineta en una pasada (PerformanceGpu.cs) — el cuadro del cielo vivo: la escena (horizonte, pantalla, reposo), la calma y lo interpolado de la foto, antes de abrir el cuadro (RocolaOs/RocolaOs.CieloEnchufes.cs; sin ROCOLA_OS no hace nada)
             VigiaPantalla.Hace("dibujar fondo, aurora y estrella");
             bool fondoOk = stars.Begin(Width, Height, pulse, pulseCrudo);
@@ -2828,7 +2828,7 @@ namespace Rocola
                     if (i == PiezaCartas || piezaTex[i] == IntPtr.Zero) continue;
                     Rectangle pr = GetPiezaRect(i);
                     if (pr.Width < 1 || pr.Height < 1) continue; pr = RocolaOsBusDesliza(i, pr);   // ROCOLA OS g2077: (XP) if (pr.Width < 1 || pr.Height < 1) continue; — (la 59, viva_luz y viva_filas) la tecla elegida va por donde va la luz y la tarjeta elegida sube con la lista (RocolaOs/RocolaOs.VivaBuscadorGpu59.cs); apagado, pr tal cual
-                    uint ink = GlassPieces ? (i == 0 ? GlassTint : 0xFFFFFFFFu) :
+                    uint ink = GlassPieces ? (i == 0 && !RocolaOsVidrio59.Va ? GlassTint : 0xFFFFFFFFu) :   // ROCOLA OS g2141: (XP) uint ink = GlassPieces ? (i == 0 ? GlassTint : 0xFFFFFFFFu) : — (la 59, vidrio_nuevo) el vidrio de la lista ya lleva su color: sin tenir por la portada
                         ((uint)(FocusAlpha(i, pr) * PaletteAlpha() * (i == 2 ? CartaElegidaAlfa : 1f) * 255) << 24) | 0xFFFFFFu;
                     if (GlassPieces) ink = (ink & 0xFFFFFFu) | ((uint)(SceneAlpha() * 255) << 24);
                     ink = FadeArgb(ink, ControlsOpacity);

@@ -234,7 +234,7 @@ namespace Rocola
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             if (f == null) return;
             float alUi = ControlsOpacity * SceneAlpha() * PaletteAlpha();
-            if (f.VI4 && !RocolaOsVidrio.SinDesenfoque && GlassPieces && GetPiezaRect != null && PiezasN > 0)
+            if (f.VI4 && !RocolaOsVidrio59.Va && !RocolaOsVidrio.SinDesenfoque && GlassPieces && GetPiezaRect != null && PiezasN > 0)
             {
                 Rectangle r = GetPiezaRect(0);   // la pieza 0: el cristal de la lista (BakeSongGlassTint)
                 if (r.Width >= 40 && r.Height >= 40)

@@ -2111,8 +2111,8 @@ namespace Rocola
 #if ROCOLA_GPU
                         int recorte = -1; if (pintandoGpu) { recorte = g.Save(); RecortaAlCristal(g); }   // solo la tarjeta: el procesador no cambia   // EN LINUX: GraphicsState recorte = null y g.Save(): la cuenta del lienzo (-1: no se guardo)
 #endif
-                        hlB.Color = Color.FromArgb(150, Lighten(Accent, 0.15)).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color), en el de Skia
-                        hlP.Color = Color.FromArgb(180, Lighten(Accent, 0.45)).Sk();   // EN LINUX: el color de la pluma (Pen.Color)
+                        hlB.Color = RocolaOsVidrio59.Fila(Color.FromArgb(150, Lighten(Accent, 0.15))).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color), en el de Skia   // ROCOLA OS g2142: (XP) hlB.Color = Color.FromArgb(150, Lighten(Accent, 0.15)).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color), en el de Skia — (la 59, vidrio_nuevo) de vidrio: la fila elegida es una lente clara
+                        hlP.Color = RocolaOsVidrio59.FilaOrilla(Color.FromArgb(180, Lighten(Accent, 0.45))).Sk();   // EN LINUX: el color de la pluma (Pen.Color)   // ROCOLA OS g2143: (XP) hlP.Color = Color.FromArgb(180, Lighten(Accent, 0.45)).Sk();   // EN LINUX: el color de la pluma (Pen.Color) — (la 59, vidrio_nuevo) de vidrio: su orilla
                         using (SKPath gp = ContornoRedondo(hl, 9)) { Pixel.Rellena(g, gp, hlB, suave, medio, copia); Pixel.Traza(g, gp, hlP, suave, medio, copia); }   // EN LINUX: GraphicsPath y RoundedPath (Form1.Fondo.cs) -> el SKPath de ContornoRedondo (Form1.Fondo.cs, ya traducida: el mismo trazo, par-impar y cerrado), directo, y se suelta como en XP; g.FillPath y g.DrawPath (Nativo/Pixel.cs)
 #if ROCOLA_GPU
                         if (recorte != -1) g.RestoreToCount(recorte);   // EN LINUX: if (recorte != null) g.Restore(recorte)
@@ -2146,7 +2146,7 @@ namespace Rocola
 #if ROCOLA_GPU
                         if ((Vivo & VivoGrande) != 0) durW = AnchoDuracion(g, ajuste);   // con la letra grande no caben 58 px   // EN LINUX: AnchoDuracion (DiscoVivoGpu.cs, ya traducido): directo, con el lienzo y su modo de letra
 #endif
-                        durB.Color = ((idx == Sel) ? Color.FromArgb(235, 245, 255) : Color.FromArgb(175, 190, 215)).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color), en el de Skia
+                        durB.Color = ((idx == Sel) ? Color.FromArgb(235, 245, 255) : RocolaOsVidrio59.Gris(Color.FromArgb(175, 190, 215))).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color), en el de Skia   // ROCOLA OS g2144: (XP) durB.Color = ((idx == Sel) ? Color.FromArgb(235, 245, 255) : Color.FromArgb(175, 190, 215)).Sk();   // EN LINUX: el color del pincel (SolidBrush.Color), en el de Skia — (la 59, vidrio_nuevo) de vidrio: el gris, mas claro para que se lea
                         TextoGdiPlus.Escribe(g, dur, RocolaOsD59LetraDur(), ajuste, durB, new Rectangle(r.Right - durW - 14, r.Y, durW, r.Height), durFmt, copia, medio);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs) con el modo de letra, la copia y el medio pixel del lienzo; la letra es la de la vista: su Letra, directo   // ROCOLA OS g1932: (XP) TextoGdiPlus.Escribe(g, dur, Font, ajuste, durB, new Rectangle(r.Right - durW - 14, r.Y, durW, r.Height), durFmt, copia, medio);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs) con el modo de letra, la copia y el medio pixel del lienzo; la letra es la de la vista: su Letra, directo — (la 59, disco_59) la duracion mas chica
                     }
                     // EL GENERO, en una pastillita, justo al lado de la duracion. Es el mismo genero y el

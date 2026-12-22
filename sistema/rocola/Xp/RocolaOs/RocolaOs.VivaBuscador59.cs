@@ -23,6 +23,7 @@ namespace Rocola
             }
             internal static void RocolaOsBusPanel(SKCanvas g, Rectangle q, float s)
             {
+                if (RocolaOsVidrio59.Va) { RocolaOsVidrio59.Horneada(g, new SKRect(q.Left, q.Top, q.Right, q.Bottom), 13f * s, s); return; }
                 using (SKPaint p = new SKPaint { IsAntialias = true, Color = new SKColor(9, 16, 46, 214) })
                 {
                     SKRect rc = new SKRect(q.Left, q.Top, q.Right, q.Bottom);
@@ -43,7 +44,16 @@ namespace Rocola
                 der = texto ? Rectangle.FromLTRB(r.Resultados.Left - m, arriba, Math.Min(Width - 2, r.Barra.Right + Px(10, s)), Math.Max(abajo, r.Resultados.Bottom + m)) : Rectangle.Empty;
             }
             // (g2076 y RocolaOsQuietoDatos) lo que cambia esos fondos, para que la imagen quieta se rehaga entera
-            internal int RocolaOsBusVidrioClave() { return !RocolaOsViva.Vidrio ? 0 : RocolaOsBusHayTexto() ? 2 : 1; }
+            internal int RocolaOsBusVidrioClave() { return !RocolaOsViva.Vidrio ? 0 : (RocolaOsBusHayTexto() ? 2 : 1) + 2 * RocolaOsVidrio59.Clave; }
+            // (vidrio_nuevo) donde van los dos fondos, en la pantalla
+            internal bool RocolaOsBusVidrio59(out Rectangle izq, out Rectangle der, out float radio)
+            {
+                RepartoBusca r = AseguraReparto();
+                RocolaOsBusPaneles(r, out izq, out der);
+                izq.Offset(Left, Top); if (!der.IsEmpty) der.Offset(Left, Top);
+                radio = 13f * r.S;
+                return true;
+            }
 
             // (g2080) VIVA_LUZ: con nada escrito el cursor no se hornea (parpadea en la tarjeta). Guarda donde va (coordenadas del buscador).
             internal RectangleF RocolaOsBusCursorEn;
