@@ -843,8 +843,8 @@ if [[ " $escenas " == *" sonidonoche "* ]]; then
   corre sonidonoche "$d" KILL 90
   e=$W/sonidonoche
   revisa_espera sonidonoche
-  si "sonidonoche: con el interruptor apagado las dos horas no salen (volcado de la hoja)" nocontiene "$e/estado-hoja-apagada.txt" "Viernes y s"
-  si "sonidonoche: con el interruptor encendido las dos horas salen" contiene "$e/estado-hoja-encendida.txt" "Viernes y s"
+  si "sonidonoche: con el interruptor apagado las dos horas no salen (volcado de la hoja: sin colocar)" contiene "$e/estado-hoja-apagada.txt" "Viernes y sábado desde las' @0,0,"
+  si "sonidonoche: con el interruptor encendido las dos horas salen (colocadas)" nocontiene "$e/estado-hoja-encendida.txt" "Viernes y sábado desde las' @0,0,"
   si "sonidonoche: «Otro horario viernes y sábado» quedo encendido en rocola_os.txt (noche_finde=1)" test "$(valor "$d/rocola_os.txt" noche_finde)" = 1
   nd=$(valor "$d/rocola_os.txt" noche_finde_desde); nm=$(valor "$d/rocola_os.txt" noche_finde_desde_min); mad=$(valor "$d/rocola_os.txt" noche_finde_madrugada)
   si "sonidonoche: «Viernes y sábado desde las» se guardo al momento (noche_finde_desde=$nd, noche_finde_desde_min=$nm: no las 23:30 de fabrica)" test -n "$nd" -a -n "$nm" -a "$nd$nm" != 2330
