@@ -619,7 +619,7 @@ namespace Rocola
               .Append(" noche=").Append(RocolaOsNocheAhora.ToString("0.0000", CultureInfo.InvariantCulture))
               .Append(" dsee=").Append(a != null && a.Sbr != null ? "1" : "0").Append(" dsee_corte=").Append(a != null ? a.SbrCorteHz.ToString("0", CultureInfo.InvariantCulture) : "0");
             if (a != null && a.Ganancia != null) sb.Append(" efectiva_db=").Append(a.Ganancia.EfectivaDb.ToString("0.00", CultureInfo.InvariantCulture)).Append(" topes=").Append(a.EqDueno != null ? Interlocked.Read(ref a.EqDueno.Topes).ToString(CultureInfo.InvariantCulture) : "0");
-            if (a != null && a.Ganancia != null && a.Ganancia.Golpes.Db > 0.0) sb.Append(" golpes_db=").Append(a.Ganancia.Golpes.SuenaDb.ToString("0.00", CultureInfo.InvariantCulture));
+            if (a != null && a.Ganancia != null && (a.Ganancia.Golpes.Db > 0.0 || a.Ganancia.Golpes.SuenaDb != 0.0)) sb.Append(" golpes_db=").Append(a.Ganancia.Golpes.SuenaDb.ToString("0.00", CultureInfo.InvariantCulture));
             sb.Append('\n');
             sb.Append("medida_nueva medidas=").Append(RocolaOsMedidaTabla.Cuantas.ToString(CultureInfo.InvariantCulture))
               .Append(" nuevas=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.Hechas).ToString(CultureInfo.InvariantCulture))
