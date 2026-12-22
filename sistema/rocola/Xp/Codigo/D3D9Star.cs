@@ -2744,8 +2744,8 @@ namespace Rocola
                 {
                     // Con la portada enfocada el halo crece con ella y toma su color (HaloArgb); si no, el de siempre.
                     float hx = hr.X, hy = hr.Y, hw = hr.Width, hh = hr.Height;
-                    EnfocaCaja(ref hx, ref hy, ref hw, ref hh);
-                    stars.DrawGlow(hx + hw * 0.5f, hy + hh * 0.5f, Math.Max(hw, hh) * 0.85f, HaloArgb());
+                    EnfocaCaja(ref hx, ref hy, ref hw, ref hh); RocolaOsVpaMarco(hr, ref hx, ref hy, ref hw, ref hh);   // ROCOLA OS g2041: (XP) EnfocaCaja(ref hx, ref hy, ref hw, ref hh); — (la 59, viva_marco) el halo viaja de un disco a otro
+                    stars.DrawGlow(hx + hw * 0.5f, hy + hh * 0.5f, Math.Max(hw, hh) * 0.85f, RocolaOsVpaHalo(HaloArgb()));   // ROCOLA OS g2042: (XP) stars.DrawGlow(hx + hw * 0.5f, hy + hh * 0.5f, Math.Max(hw, hh) * 0.85f, HaloArgb()); — (la 59, viva_marco) el halo respira
                 }
             }
             // Rejilla de discos: un quad por celda (textura ya resuelta arriba). Las celdas aun sin textura (recien
@@ -2780,14 +2780,14 @@ namespace Rocola
                             Math.Max(0f, Math.Min(1f, c.A * WallOpacity)) * 0.35f, 0);
                         stars.BlankCubeColor = 0x003C466Eu;
                     }
-            if (ShowAlbum) DrawLod(false);
+            if (ShowAlbum) DrawLod(false); RocolaOsVpaReflejo();   // ROCOLA OS g2044: (XP) if (ShowAlbum) DrawLod(false); — (la 59, viva_brillo) un reflejo cruza una portada
             if (ShowAlbum && contourTex != IntPtr.Zero && GetContourRect != null)
             {
                 Rectangle r = GetContourRect();
                 if (r.Width > 0 && r.Height > 0)
                 {
                     float rx = r.X, ry = r.Y, rw = r.Width, rh = r.Height;
-                    EnfocaCaja(ref rx, ref ry, ref rw, ref rh);   // el contorno crece con la portada enfocada
+                    EnfocaCaja(ref rx, ref ry, ref rw, ref rh); RocolaOsVpaMarco(r, ref rx, ref ry, ref rw, ref rh);   // el contorno crece con la portada enfocada   // ROCOLA OS g2043: (XP) EnfocaCaja(ref rx, ref ry, ref rw, ref rh);   // el contorno crece con la portada enfocada — (la 59, viva_marco) el contorno viaja de un disco a otro
                     SetTexQuadA(contourQuad, rx, ry, rx + rw, ry + rh, contU, contV, ((uint)(Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f) << 24) | RocolaOsDoradoTinte());   // ROCOLA OS g675: (XP) SetTexQuadA(contourQuad, rx, ry, rx + rw, ry + rh, contU, contV, ((uint)(Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f) << 24) | 0x00FFFFFFu); — el contorno de la casilla elegida, dorado si es el disco dorado (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; los demas, el blanco de XP)
                     stars.DrawQuad(contourTex, contourQuad);
                 }
@@ -2807,12 +2807,12 @@ namespace Rocola
             }
             // UI ENCIMA del fondo y los cubos: la textura principal anclada ARRIBA (a su tamano real: en
             // navegacion es solo la franja superior) y la franja de estado anclada ABAJO.
-            bool uiPropia = gw.Has && gw.Bmp == null && !gw.Robada;   // se anima la PROPIA textura de UI (abriendo el buscador)
+            RocolaOsVpaSello(cs); bool uiPropia = gw.Has && gw.Bmp == null && !gw.Robada;   // se anima la PROPIA textura de UI (abriendo el buscador)   // ROCOLA OS g2045: (XP) bool uiPropia = gw.Has && gw.Bmp == null && !gw.Robada;   // se anima la PROPIA textura de UI (abriendo el buscador) — (la 59, viva_brillo) las barritas del disco que suena
             RocolaOsCapa(RocolaOsCieloCapa.AntesDeLaInterfaz); if (!(gw.Has && gw.HideUi)) DrawPaletteOld();   // ROCOLA OS g134: (XP) if (!(gw.Has && gw.HideUi)) DrawPaletteOld(); — la capa encima de las portadas y debajo de la interfaz de XP (barras, pastillas, letras): el vidrio de las pastillas (VI3); sin ROCOLA_OS no hace nada
             if (((uiTex != IntPtr.Zero && uiBmpW > 0 && uiBmpH > 0) || uiVacia) && !(gw.Has && gw.HideUi))
             {
                 uint uiAlfa = (uint)(SceneAlpha() * PaletteAlpha() * ControlsOpacity * AtrUiAlfa * 255);
-                if (uiAlfa > 0 && !uiVacia) DibujaTeselas(uiTex, uiTeselas, 0, 0, uiBmpW, uiBmpH, uiU, uiV, (uiAlfa << 24) | 0xFFFFFFu, uiQuad);   // sin lo transparente ni lo invisible (DibujoLigeroGpu.cs)
+                if (uiAlfa > 0 && !uiVacia && !RocolaOsVpaUi(uiAlfa)) DibujaTeselas(uiTex, uiTeselas, 0, 0, uiBmpW, uiBmpH, uiU, uiV, (uiAlfa << 24) | 0xFFFFFFu, uiQuad);   // sin lo transparente ni lo invisible (DibujoLigeroGpu.cs)   // ROCOLA OS g2046: (XP) if (uiAlfa > 0 && !uiVacia) DibujaTeselas(uiTex, uiTeselas, 0, 0, uiBmpW, uiBmpH, uiU, uiV, (uiAlfa << 24) | 0xFFFFFFu, uiQuad);   // sin lo transparente ni lo invisible (DibujoLigeroGpu.cs) — (la 59, viva_lista) al abrir un disco el titulo entra
                 if (uiAlfa > 0) DibujaInterrogacion(uiAlfa / 255f);   // la interrogacion dorada de AYUDA, animada (AyudaCasillaGpu.cs)
             }
             DibujaAtraccion(); RocolaOsCapa(RocolaOsCieloCapa.Escaparate);   // ROCOLA OS g135: (XP) DibujaAtraccion();   // el escaparate y lo mas pedido esta noche (AtraccionGpu.cs); fuera de la atraccion, nada — la capa del escaparate: papel picado y globos (FI5, FI6), la pastilla del clima (CL5); sin ROCOLA_OS no hace nada
@@ -2832,15 +2832,15 @@ namespace Rocola
                         ((uint)(FocusAlpha(i, pr) * PaletteAlpha() * (i == 2 ? CartaElegidaAlfa : 1f) * 255) << 24) | 0xFFFFFFu;
                     if (GlassPieces) ink = (ink & 0xFFFFFFu) | ((uint)(SceneAlpha() * 255) << 24);
                     ink = FadeArgb(ink, ControlsOpacity);
-                    if (GlassPieces && i == 1) { DrawSongPage(pr, GetPiezaRect(2), i, ink); continue; }
+                    if (GlassPieces && RocolaOsVpaPieza(i, pr, ink)) continue; if (GlassPieces && i == 1) { DrawSongPage(pr, GetPiezaRect(2), i, ink); continue; }   // ROCOLA OS g2047: (XP) if (GlassPieces && i == 1) { DrawSongPage(pr, GetPiezaRect(2), i, ink); continue; } — (la 59, viva_lista) los renglones entran uno tras otro y la elegida se desliza
                     if (GlassPieces && i > 1) { DrawPieceBand(pr, i, pr.Top, pr.Bottom, ink); continue; }
                     SetTexQuadA(piezaQuad, pr.X, pr.Y, pr.X + pr.Width, pr.Y + pr.Height, piezaU[i], piezaV[i],
                         ink);
                     stars.DrawQuad(piezaTex[i], piezaQuad);
                 }
             }
-            if (!(gw.Has && gw.HideUi)) DibujaCintasTexto(true);
-            if (!(gw.Has && gw.HideUi)) DibujaEq();   // las barritas de la que suena, encima de la lista y de su fila elegida
+            if (!(gw.Has && gw.HideUi) && !vpaEntrando) DibujaCintasTexto(true);   // ROCOLA OS g2048: (XP) if (!(gw.Has && gw.HideUi)) DibujaCintasTexto(true); — (la 59, viva_lista) sin textos que se deslizan mientras la lista entra
+            if (!(gw.Has && gw.HideUi) && !vpaEntrando) DibujaEq();   // las barritas de la que suena, encima de la lista y de su fila elegida   // ROCOLA OS g2049: (XP) if (!(gw.Has && gw.HideUi)) DibujaEq();   // las barritas de la que suena, encima de la lista y de su fila elegida — (la 59, viva_lista) las barritas, cuando los renglones ya llegaron
             // VENTANA del buscador abriendo/cerrando: el mismo quad de la UI, escalado desde su centro y fundido.
             if (gw.Has && gw.Alpha > 0.004f && gw.Scale > 0.01f)
             {

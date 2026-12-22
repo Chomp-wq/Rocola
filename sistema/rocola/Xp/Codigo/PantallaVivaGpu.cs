@@ -656,7 +656,7 @@ namespace Rocola
         private GpuFicha fichaCuadro; private GpuFoco focoCuadro;
         private void PreparaPantallaViva()
         {
-            focoCuadro = (GetFoco != null) ? GetFoco() : new GpuFoco();
+            RocolaOsVpaPrepara(); focoCuadro = (GetFoco != null) ? GetFoco() : new GpuFoco();   // ROCOLA OS g2051: (XP) focoCuadro = (GetFoco != null) ? GetFoco() : new GpuFoco(); — (la 59, la pared y el disco) lo que se prepara antes de dibujar
             if (focoCuadro.Has && focoCuadro.Bmp != null && (focoCuadro.Ver != focoVer || focoTex == IntPtr.Zero))
             { focoTex = Upload(focoTex, ref focoBw, ref focoBh, focoCuadro.Bmp, out focoU, out focoV); focoVer = focoCuadro.Ver; }
             fichaCuadro = (GetFicha != null) ? GetFicha() : new GpuFicha();
@@ -689,7 +689,7 @@ namespace Rocola
         }
         private void SueltaPantallaViva()
         {
-            if (focoTex != IntPtr.Zero) { Tarjeta.Suelta(focoTex); focoTex = IntPtr.Zero; }
+            RocolaOsVpaSuelta(); if (focoTex != IntPtr.Zero) { Tarjeta.Suelta(focoTex); focoTex = IntPtr.Zero; }   // ROCOLA OS g2052: (XP) if (focoTex != IntPtr.Zero) { Tarjeta.Suelta(focoTex); focoTex = IntPtr.Zero; } — (la 59, la pared y el disco) sus texturas se sueltan con las demas
             if (fichaTex != IntPtr.Zero) { Tarjeta.Suelta(fichaTex); fichaTex = IntPtr.Zero; }
             focoVer = fichaVer = -1; focoBw = focoBh = fichaBw = fichaBh = 0;
             enfoque = 0f; enfoqueX = float.NaN; enfoqueDe = null; haloR = -1f; relevoDesde = 0f;

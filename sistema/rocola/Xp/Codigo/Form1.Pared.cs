@@ -514,7 +514,7 @@ namespace Rocola
                 // PASAR DE PAGINA DESLIZANDO: la que se estaba viendo sale mientras entra la nueva. No si la pagina no
                 // cambio (no hay de donde salir) ni si la anterior iba a medio entrar: habria que sacarla de donde
                 // estaba, no de su sitio, y daria un salto. Ahi se va de golpe, como siempre.
-                slideViejas = (PaginaDesliza && !enCurso && paginaVista != null && !ReferenceEquals(paginaVista, Page)) ? paginaVista : null;
+                slideViejas = ((PaginaDesliza || RocolaOsViva.Ola) && !enCurso && paginaVista != null && !ReferenceEquals(paginaVista, Page)) ? paginaVista : null;   // ROCOLA OS g2035: (XP) slideViejas = (PaginaDesliza && !enCurso && paginaVista != null && !ReferenceEquals(paginaVista, Page)) ? paginaVista : null; — (la 59, viva_ola) la ola tambien lleva la pagina que se va, aunque no se deslice
                 double fino = MsFino();
                 if (PaginaDesliza)
                 {
@@ -638,12 +638,12 @@ namespace Rocola
                     buf[n].CoverRect = new RectangleF(ox + area.X + cdx, oy + area.Y, area.Width, area.Height);
                     buf[n].Slot = PageSize + i;
                     buf[n].X = ox + col * cw + cdx; buf[n].Y = oy + area.Y; buf[n].W = cw; buf[n].H = side + gap + labelH;
-                    buf[n].A = al;
+                    buf[n].A = al; RocolaOsVpaOla(ref buf[n], i, dt, cdx, true);   // ROCOLA OS g2040: (XP) buf[n].A = al; — (la 59, viva_ola) la que se va
                     n++;
                 }
                 return n;
             }
-            public bool Sliding { get { return slideTick != -1 && Environment.TickCount - slideTick < SlideMs; } }
+            public bool Sliding { get { return slideTick != -1 && Environment.TickCount - slideTick < RocolaOsVpaMs; } }   // ROCOLA OS g2036: (XP) public bool Sliding { get { return slideTick != -1 && Environment.TickCount - slideTick < SlideMs; } } — (la 59, viva_ola) la ola dura un poco mas que el deslizamiento
             internal static float CurvaHojeoFina(float dt, out float alpha)
             {
                 alpha = 1f;
@@ -659,7 +659,7 @@ namespace Rocola
                 alpha = 1f;
                 if (slideTick == -1) return 0f;
                 float dt = (float)(MsFino() - slideFino);   // reloj fino (ver MsFino)
-                if (dt < 0 || dt >= SlideMs) { slideTick = -1; return 0f; }
+                if (dt < 0 || dt >= RocolaOsVpaMs) { slideTick = -1; return 0f; }   // ROCOLA OS g2037: (XP) if (dt < 0 || dt >= SlideMs) { slideTick = -1; return 0f; } — (la 59, viva_ola) idem
                 return slideFrom * CurvaHojeoFina(dt, out alpha);
             }
 
@@ -683,7 +683,7 @@ namespace Rocola
                 float alpha; float dx = SlideNow(out alpha);   // hojeo: desplazamiento y desvanecido de ESTE cuadro
                 // Pasar de pagina deslizando: cada columna lleva su propio punto del camino (CurvaColumna).
                 float dtHojeo = (slideTick != -1) ? (float)(MsFino() - slideFino) : -1f;   // reloj fino (ver MsFino)
-                bool columnas = PaginaDesliza && dtHojeo >= 0;
+                bool columnas = (PaginaDesliza || RocolaOsViva.Ola) && dtHojeo >= 0;   // ROCOLA OS g2038: (XP) bool columnas = PaginaDesliza && dtHojeo >= 0; — (la 59, viva_ola) la pagina vieja se conserva durante la ola
                 if (!columnas) slideViejas = null;
                 bool izq = slideFrom > 0f;
                 int ox = this.Left, oy = this.Top;   // coords de albumView -> pantalla (mismo criterio que los cubos que giran)
@@ -719,7 +719,7 @@ namespace Rocola
                     buf[n].Slot = i;
                     buf[n].X = ox + (i % Cols) * cw + cdx; buf[n].Y = oy + area.Y; buf[n].W = cw; buf[n].H = side + gap + labelH;
                     buf[n].A = ca * RocolaOsParedAlfa(a);   // ROCOLA OS g854: (XP) buf[n].A = ca; — las casillas de Spotify de una pared del buscador se ven tenues con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, por 1
-                    buf[n].Sel = (i == Selected) && dtHojeo < 0;   // la elegida (quieta): la portada enfocada no la apaga
+                    buf[n].Sel = (i == Selected) && dtHojeo < 0; RocolaOsVpaOla(ref buf[n], i, dtHojeo, cdx, false);   // la elegida (quieta): la portada enfocada no la apaga   // ROCOLA OS g2039: (XP) buf[n].Sel = (i == Selected) && dtHojeo < 0;   // la elegida (quieta): la portada enfocada no la apaga — (la 59, viva_ola) la casilla que llega, en ola (RocolaOs/RocolaOs.VivaPared.cs; apagada no hace nada)
                     n++;
                     if (CoverControl == null && budget < GridBakeBudget && budget > 0 &&
                         !CargaTrabajo.PuedeEmpezar(System.Diagnostics.Stopwatch.GetTimestamp() - bakeT0, gpuBakeCost, GpuBakeLimit, false))
