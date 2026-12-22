@@ -282,7 +282,7 @@ namespace Rocola
             {
                 RocolaOs.Hilo("gc-prioridad", delegate
                 {
-                    try { PrioridadDeLaLimpiezaYa(); } catch { }
+                    try { PrioridadDeLaLimpiezaYa(); FotoDeCadaRato(); } catch { }
                     finally { Volatile.Write(ref gcHilosCorriendo, 0); }
                 });
             }
@@ -329,6 +329,7 @@ namespace Rocola
                 RocolaOs.Apunta(NombreFuncion, "el motor tardo " + m + " ms en volver a escribir (el colchon de la tarjeta es de " + colchon + " ms)"
                     + (g > 0 ? "; de ellos, " + g + " ms con todo el programa parado ordenando la memoria (GC)" + detalle : "; sin paradas de la memoria (GC) en ese tiempo")
                     + "; tiempo real: " + TiempoRealEstado + (GirosFrenados > 0 ? "; el seguro freno " + GirosFrenados + " vueltas" : ""));
+                ApuntaEsperas();
             }
         }
     }

@@ -36,7 +36,7 @@ namespace Rocola
     internal static partial class SalidaNueva
     {
         internal const string ClaveVolumen = "volumen_db", ClaveMudo = "volumen_mudo", ClaveBufer = "salida_nueva_bufer_ms", ClaveVideos = "salida_nueva_videos",
-            ClaveVideoLufs = "salida_nueva_video_lufs";
+            ClaveVideoLufs = "salida_nueva_video_lufs", ClaveNiceFondo = "nice_fondo";
         // La salida nueva va en esta sesion: la funcion encendida y el motor no se rindio
         internal static bool Va { get { return Arrancada && !Rendida; } }
 
@@ -57,6 +57,7 @@ namespace Rocola
                     RocolaOsClave.Entero(ClaveBufer, 300, 60, 500, false, "el bufer de la tarjeta con la salida nueva, en ms (lo que tarda en oirse un cambio)"),   // (la 55, decision del dueno del 7-12-2026: de 200 a 300 ms; las paradas de la limpieza de .NET de 120-190 ms del bar ya no cortan la musica; volumen, pausa y saltar hasta 0,1 s mas tarde)
                     RocolaOsClave.SiNo(ClaveVideos, true, false, "el sonido de los videos por la rocola (1) o mpv directo a la tarjeta, que la salida nueva le suelta mientras dura el video (0)"),
                     RocolaOsClave.Entero(ClaveVideoLufs, -18, -30, -6, false, "la sonoridad a la que suenan los videos medidos con la salida nueva (LUFS); sin cambiarla, la de la cadena que suena"),
+                    RocolaOsClave.Entero(ClaveNiceFondo, 19, 5, 19, false, "la prioridad de lo de fondo (19: la mas baja, como siempre); solo para comparar las pausas de memoria de dos noches, vale al volver a arrancar"),
                 },
                 Arranca = f => ArrancaFuncion(f),
                 Latido = f => LatidoFuncion(f),
@@ -117,7 +118,7 @@ namespace Rocola
             if (ProteccionVeces != proteccionVecesErr) { proteccionVecesErr = ProteccionVeces; RocolaOs.Apunta(NombreFuncion, "proteccion: " + ProteccionVeces + " veces, " + ProteccionMuestras + " muestras"); }
             LatidoSalud();   // (lo que paso del techo y los cortes de una fuente, a la bitacora; RocolaOs.SalidaNuevaSalud.cs)
             long ahora = Environment.TickCount64;
-            if (ahora - ultimoRenglon > 3600000) { ultimoRenglon = ahora; RocolaOs.Apunta(NombreFuncion, "cada hora: " + Resumen()); }
+            if (ahora - ultimoRenglon > 3600000) { ultimoRenglon = ahora; RocolaOs.Apunta(NombreFuncion, "cada hora: " + Resumen()); ApuntaHora(); }
         }
         private static long proteccionVecesErr;
 
