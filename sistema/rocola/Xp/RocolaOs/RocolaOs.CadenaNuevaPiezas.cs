@@ -670,11 +670,14 @@ namespace Rocola
                 RocolaOsGananciaPieza a = anterior; anterior = null;
                 if (a == null || float.IsNaN(a.actual)) return;
                 actual = a.actual;
-                // (la 59) «golpes sueltos» en la anterior o en esta: el total sigue donde iba y solo se mueve la rampa de golpes (sin escalon)
+                // (la 59) «golpes sueltos» en la anterior o en esta: el total sigue donde iba (sin escalon). Lo que baja despacio es como mucho lo que la
+                // anterior llevaba de golpes (o lo que le toca a esta): la diferencia entre las dos ganancias se va con la rampa de 20 ms de siempre
                 float de = a.Golpes.Suena;
                 if (de == 1f && !(Golpes.Db > 0.0 && RocolaOsGolpes.Puesto)) return;
                 float t = TopeLin, g = (t < Ganancia ? t : Ganancia) * Noche;
-                if (g > 0f) { Golpes.Arranca(actual * de / g); actual = g; }
+                if (!(g > 0f)) return;
+                float total = actual * de, golpes = Golpes.Parte(total / g, de);
+                Golpes.Arranca(golpes); actual = total / golpes;
             }
         }
     }

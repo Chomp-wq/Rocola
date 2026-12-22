@@ -190,6 +190,23 @@ namespace Rocola
                     Si("la nueva con su ganancia bajada a su techo y el resto en golpes: sin escalon (" + N(MayorPaso(d3)) + " dB)", MayorPaso(d3) < 0.01 && Math.Abs(d3[d3.Length - 1] - g - 2) < 0.001);
                     double[] d4 = disco(g, 4.0, g, 0.0, true);
                     Si("llegando la noche en el cambio de pista: sin escalon y bajando poco a poco (a 1 s: " + N(d4[2 * Sr] - g) + " dB de 4)", MayorPaso(d4) < 0.01 && d4[2 * Sr] - g > 3.8);
+                    // cerca de la noche y la que entra con el techo mas bajo: la diferencia de ganancias se va en 20 ms; lo lento es solo lo de golpes
+                    foreach (double baja in new[] { 3.7, 8.0 })
+                    {
+                        double[] d6 = disco(g, 3.8, g - baja, 0.0, true);
+                        Si("cerca de la noche y la que entra " + N(baja) + " dB mas baja: a 0,5 s lleva " + N(d6[2 * Sr + Sr / 2] - (g - baja)) + " dB de golpes (como mucho 3,8)",
+                            d6[2 * Sr + Sr / 2] - (g - baja) <= 3.81 && d6[2 * Sr + Sr / 2] - (g - baja) > 3.5);
+                    }
+                    // en los 10 minutos antes de la noche: la que entra hereda los golpes puestos (los quita despues la rampa lenta)
+                    nocheOn = true; nocheDesde = 23; nocheHasta = 7;
+                    DateTime h54 = DateTime.Today.AddHours(20);
+                    for (int i = 0; i < 1440 && !EsDeNoche(h54); i++) h54 = h54.AddMinutes(1);
+                    h54 = h54.AddMinutes(-6);   // (6 minutos antes de que empiece la noche)
+                    RocolaOsGolpes puestos = new RocolaOsGolpes { Db = 3.8 }, sinPoner = new RocolaOsGolpes { Db = 3.8 };
+                    puestos.Arranca((float)Lin(3.8));
+                    Si("6 min antes de la noche, disco continuo con los golpes puestos: la que entra los hereda (" + N(RocolaOsGolpesContinuo(0.0, g, g, g, puestos, h54)) + " dB)", Math.Abs(RocolaOsGolpesContinuo(0.0, g, g, g, puestos, h54) - 3.8) < 0.01);
+                    Si("6 min antes de la noche, sin golpes puestos en la anterior: la que entra no estrena ninguno", RocolaOsGolpesContinuo(0.0, g, g, g, sinPoner, h54) == 0.0);
+                    nocheOn = false;
                     double[] d5 = disco(g, 0.0, g - 2.0, 0.0, false);
                     Si("sin golpes en ninguna, el disco continuo como siempre (rampa de 20 ms)", Math.Abs(d5[Sr + Sr / 10] - (g - 2)) < 0.001 && d5[Sr] > g - 1.0);
                 }

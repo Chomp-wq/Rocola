@@ -110,12 +110,27 @@ namespace Rocola
         }
         // EL DISCO CONTINUO: la que entra arranca con lo que hace que el total siga donde iba la anterior (lo pone la pieza de la ganancia)
         internal void Arranca(float desde) { actual = desde; }
+        // de 'razon' (lo que lleva de mas sobre la ganancia de la que entra), lo que de verdad son golpes: nunca mas que los de la anterior o los de esta
+        internal float Parte(float razon, float deAnterior)
+        {
+            float suyos = Puesto && Db > 0.0 && !NocheCerca && Form1.RocolaOsNocheAhora >= 0.9999f ? (float)Math.Pow(10.0, Db / 20.0) : 1f;
+            return Math.Max(1f, Math.Min(razon, Math.Max(deAnterior, suyos)));
+        }
     }
 
     public partial class Form1
     {
         // ¿de noche, o le falta menos de 'antes' para empezar?
         internal static bool RocolaOsGolpesDeNoche(DateTime h, TimeSpan antes) { return nocheOn && (EsDeNoche(h) || EsDeNoche(h.Add(antes))); }
+
+        // DISCO CONTINUO: los golpes de la que entra (suyos: los que le tocaban sola; gAnt y gc: la ganancia de la anterior y la de esta). Si la anterior los
+        // lleva puestos, se heredan tambien en los 10 minutos antes de la noche: los quita la rampa lenta del ultimo minuto, no el cambio de pista
+        internal static double RocolaOsGolpesContinuo(double suyos, double techoDb, double gAnt, double gc, RocolaOsGolpes anterior, DateTime h)
+        {
+            if (anterior.Suena > 1f || ((suyos > 0.0 || anterior.Db > 0.0) && !RocolaOsGolpesDeNoche(h, TimeSpan.FromMinutes(10))))
+                return Math.Max(0.0, Math.Min(gAnt + anterior.Db, techoDb + RocolaOsGolpes.MaxDb) - gc);
+            return suyos;
+        }
 
         // lo que le falta a esta cancion para llegar a su nivel por culpa del techo, hasta MaxDb. Solo con su medida (o la del disco), y de dia por el reloj
         // («Probar la noche» no cuenta aqui: lo decide en vivo la pieza, y al quitarla vuelve)
