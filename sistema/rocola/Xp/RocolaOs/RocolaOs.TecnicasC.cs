@@ -39,10 +39,31 @@ namespace Rocola
                 RocolaOsClave.Entero(KRetardoCanal, 0, 0, 1, true, "tecnica 9: el canal que se retrasa (el de la zona mas cercana): 0 izquierdo, 1 derecho"),
                 RocolaOsClave.SiNo(KTope, false, true, "tecnica 10: un tope fijo mas bajo para los picos, para que el amplificador no recorte (el techo de la cadena es el menor de este y techo_dbtp); vale desde la siguiente cancion"),
                 RocolaOsClave.Entero(KTopeDb, -1, TopeMin, TopeMax, true, "tecnica 10: ese tope en dBFS (de -20 a -1)"),
+                RocolaOsClave.Texto(KNivelAntes, "", NivelAntesVale, true, "tecnica 10: el nivel de antes de poner el tope y el que quedo («antes,puesto»); lo lleva la rocola sola, para devolverlo al apagar el tope"),
                 RocolaOsClave.SiNo(KPasoAlto, false, true, "tecnica 11: usar el paso alto medido para las bocinas del techo (lo que no dan, no se les pide); vale desde la siguiente cancion y vuelve a medir la biblioteca con la B"),
                 RocolaOsClave.Entero(KPasoAltoHz, 80, (int)RocolaOsBillar2Curva.PasoAltoMin, (int)RocolaOsBillar2Curva.PasoAltoMax, true, "tecnica 11: el paso alto medido en Hz (de 50 a 150; 80 de fabrica)"),
                 RocolaOsClave.Texto(KRecorteHz, "0", RecorteVale, true, "tecnica 11: recorte suave de agudos desde esta frecuencia en Hz (de 6000 a 16000; 0 = sin recorte; solo si la tecnica 11 esta encendida)"),
             };
+        }
+        // el nivel que habia antes de que el tope lo bajara: «antes,puesto» (LUFS). Al apagar el tope vuelve, si nadie lo movio despues
+        internal const string KNivelAntes = "tecnica_tope_nivel_antes";
+        internal static bool NivelAntesVale(string v) { int a, p; return v.Length == 0 || LeeNivel(v, out a, out p); }
+        private static bool LeeNivel(string v, out int antes, out int puesto)
+        {
+            antes = puesto = 0;
+            string[] t = (v ?? "").Split(',');
+            return t.Length == 2 && int.TryParse(t[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out antes) && int.TryParse(t[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out puesto)
+                && antes >= -30 && antes <= -6 && puesto >= -30 && puesto <= -6;
+        }
+        // true: el tope bajo el nivel y sigue como lo dejo
+        internal static bool NivelBajado(out int antes, out int puesto) { return LeeNivel(RocolaOs.Ajuste(KNivelAntes), out antes, out puesto) && (int)RocolaOsCadenasNuevas.T == puesto; }
+        internal static void DevuelveNivel()
+        {
+            if (RocolaOs.AjusteSiNo(KTope) || RocolaOs.Ajuste(KNivelAntes).Length == 0) return;
+            int antes, puesto;
+            if (NivelBajado(out antes, out puesto) && RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, antes.ToString(CultureInfo.InvariantCulture)))
+                RocolaOsCadenasNuevas.Apunta("tope apagado: el nivel vuelve a como estaba, nivel_lufs de " + puesto + " a " + antes);
+            RocolaOs.PonAjuste(KNivelAntes, "");
         }
         internal static bool RecorteVale(string v) { int n; return v == "0" || (int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out n) && n >= 6000 && n <= 16000); }
 
@@ -160,8 +181,8 @@ namespace Rocola
                 Nombre = "tecnicas_equipo",
                 Que = "las herramientas del equipo del bar (tecnicas 9, 10, 11 y 13 del billar: retraso entre zonas, tope contra el recorte, graves que dan las bocinas y el camino hasta el convertidor; Ctrl+F3 -> Bocinas)",
                 DeFabrica = true,
-                Latido = f => { RocolaOsRetardoCanal.Actualiza(); RocolaOsTecnicasB.GuardaReferencia(); },   // (la referencia de la tecnica 5)
-                AlCambiar = (f, clave) => RocolaOsRetardoCanal.Actualiza(),
+                Latido = f => { RocolaOsRetardoCanal.Actualiza(); RocolaOsTecnicasC.DevuelveNivel(); RocolaOsTecnicasB.GuardaReferencia(); },   // (la referencia de la tecnica 5)
+                AlCambiar = (f, clave) => { RocolaOsRetardoCanal.Actualiza(); RocolaOsTecnicasC.DevuelveNivel(); },
             });
             RocolaOsOrdenes.Si("--prueba-tecnicas-c", RocolaOsTecnicasCPrueba.Corre);
         }

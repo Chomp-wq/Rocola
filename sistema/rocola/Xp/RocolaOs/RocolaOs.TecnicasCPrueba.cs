@@ -177,6 +177,19 @@ namespace Rocola
             RocolaOsTecnicasC.ForzarTope = true;
             Si("la tecnica 10 baja el techo y nunca lo sube", RocolaOsTecnicasC.TechoEfectivo(-1.0) <= -1.0);
             RocolaOsTecnicasC.ForzarTope = null;
+            // al apagar el tope vuelve el nivel de antes, salvo que alguien lo haya movido despues
+            if (RocolaOs.Activo)
+            {
+                Func<string, string, string> apaga = (nivel, antes) =>
+                {
+                    RocolaOs.PonAjuste(RocolaOsTecnicasC.KTope, "0"); RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, nivel); RocolaOs.PonAjuste(RocolaOsTecnicasC.KNivelAntes, antes);
+                    RocolaOsTecnicasC.DevuelveNivel();
+                    return (int)RocolaOsCadenasNuevas.T + "|" + RocolaOs.Ajuste(RocolaOsTecnicasC.KNivelAntes);
+                };
+                string v1 = apaga("-30", "-24,-30"), v2 = apaga("-27", "-24,-30");
+                Si("apagar el tope devuelve el nivel de antes (" + v1 + "); si despues se movio a mano, se respeta (" + v2 + ")", v1 == "-24|" && v2 == "-27|");
+                RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, ""); RocolaOs.PonAjuste(RocolaOsTecnicasC.KTope, "");
+            }
             // los picos de la senal de las rafagas no pasan de -1 dBFS (la prueba no es mas fuerte que lo que la rocola puede mandar)
             float[] s = RocolaOsTecnicasSenal.Rafagas(); float mx = 0; foreach (float v in s) mx = Math.Max(mx, Math.Abs(v));
             float m80 = 0, m1k = 0; int ini = (int)(RocolaOsTecnicasSenal.EscaloInicio * tasa) * 2, medio = (int)(0.5 * tasa) * 2;
