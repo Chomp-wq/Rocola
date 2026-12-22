@@ -455,7 +455,7 @@ namespace Rocola
                     for (int i = 0; i < AsistenteOpciones; i++)
                     {
                         Rectangle r = AsistenteOpcionRect(w, h, i);
-                        bool elegida = i == seleccion;
+                        bool elegida = i == seleccion && !RocolaOsViva.Ayuda;   // ROCOLA OS g2085: (XP) bool elegida = i == seleccion; — (la 59, viva_ayuda) el globo se hornea sin la elegida marcada: la marca la pone la tarjeta y se desliza (RocolaOs/RocolaOs.VivaAyuda59.cs); apagado, igual que antes
                         using (SKPath camino = ContornoRedondo(r, Math.Min(14, r.Height / 3)))   // EN LINUX: RoundedPath devuelve un GraphicsPath: aqui su SKPath (ContornoRedondo, Form1.Fondo.cs: el mismo trazo) y se suelta como en XP
                         using (SKPaint relleno = new SKPaint { Color = (elegida ? Color.FromArgb(235, 42, 87, 130) : Color.FromArgb(150, 28, 42, 68)).Sk() })   // EN LINUX: SolidBrush
                         using (SKPaint contorno = new SKPaint { Color = (elegida ? Color.FromArgb(150, 235, 188) : Color.FromArgb(90, 113, 150)).Sk(), StrokeWidth = elegida ? 2f : 1f })   // EN LINUX: Pen(color, ancho)

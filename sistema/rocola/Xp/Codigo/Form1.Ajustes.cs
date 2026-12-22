@@ -370,7 +370,7 @@ namespace Rocola
             double[] antes = new double[queue.Count - 1];
             for (int i = 0; i < queue.Count - 1; i++) antes[i] = SegundosQueSuenan(queue[i].PathKey());   // sin los silencios que se saltan
             turnoSegs = EsperaSegundos(antes, RestanDeLaQueSuena());
-            VuelaALaCola(it.Disc);   // se VE: la portada sale de la pared y aterriza en la pastilla de la cola
+            VuelaALaCola(it.Disc); RocolaOsBusVuela();   // se VE: la portada sale de la pared y aterriza en la pastilla de la cola   // ROCOLA OS g2082: (XP) VuelaALaCola(it.Disc); — (la 59, viva_vuela) desde el buscador, la portada de su tarjeta vuela a la fila (RocolaOs/RocolaOs.VivaBuscador59.cs); apagado, nada
 #if ROCOLA_GPU
             VuelaBoleto(it);         // y dentro de un disco, la cancion sale de su fila (DiscoVivoGpu.cs)
             ultimoPedido = it;       // para el aviso claro (SuenaVivoGpu.cs)

@@ -45,8 +45,8 @@ namespace Rocola
         private readonly Tarjeta.Vtx[] asistenteVelo = new Tarjeta.Vtx[6];
         // Dos lotes de miembros alrededor del cuerpo, < 72 KiB en total.
         // No hay cara ni geometria facial, ni reservas por cuadro.
-        private readonly Tarjeta.Vtx[] asistenteMiembros = new Tarjeta.Vtx[1900];
-        private readonly Tarjeta.Vtx[] asistenteBrazos = new Tarjeta.Vtx[700];
+        private readonly Tarjeta.Vtx[] asistenteMiembros = new Tarjeta.Vtx[6500];   // ROCOLA OS g2090: (XP) private readonly Tarjeta.Vtx[] asistenteMiembros = new Tarjeta.Vtx[1900]; — (la 59, viva_ayuda) sitio para los brazos con volumen; los de XP usan los primeros 1900, como antes
+        private readonly Tarjeta.Vtx[] asistenteBrazos = new Tarjeta.Vtx[4500];   // ROCOLA OS g2091: (XP) private readonly Tarjeta.Vtx[] asistenteBrazos = new Tarjeta.Vtx[700]; — (la 59, viva_ayuda) sitio para los guantes; los de XP usan los primeros 700, como antes
         private static readonly float[] asistenteCirculoX = AsistenteCirculo(true);
         private static readonly float[] asistenteCirculoY = AsistenteCirculo(false);
         internal const double AsistenteSaltoSegundos = .72;
@@ -351,11 +351,11 @@ namespace Rocola
                 panelAlpha *= .82f + .18f * AsistenteSuaviza(((cuadroMs >= 0 ? cuadroMs : AhoraMs()) / 1000 - asistenteTextoInicio) / .18);
             if (asistenteTex != IntPtr.Zero && panelAlpha > .001f)
             {
-                float sube = asistenteEstado.Animada ? (1 - entradaPanel) * 16 : 0;
+                float sube = asistenteEstado.Animada ? (1 - entradaPanel) * 16 : 0; RocolaOsAyudaRebote(ref panel, ref sube);   // ROCOLA OS g2086: (XP) float sube = asistenteEstado.Animada ? (1 - entradaPanel) * 16 : 0; — (la 59, viva_ayuda) el globo entra con un rebote chico (RocolaOs/RocolaOs.VivaAyuda59.cs); apagado, sube igual que antes
                 SetTexQuadA(asistenteQuad, panel.Left, panel.Top + sube, panel.Right, panel.Bottom + sube,
                     asistenteU, asistenteV, ((uint)(panelAlpha * 255) << 24) | 0x00FFFFFFu);
                 stars.DrawQuad(asistenteTex, asistenteQuad);
-                if (!guia && asistenteEstado.Visible) LatidoOpcionAsistente(panel, sube, panelAlpha);
+                if (!guia && asistenteEstado.Visible) { LatidoOpcionAsistente(panel, sube, panelAlpha); RocolaOsAyudaOpcion(panel, sube, panelAlpha); }   // ROCOLA OS g2087: (XP) if (!guia && asistenteEstado.Visible) LatidoOpcionAsistente(panel, sube, panelAlpha); — (la 59, viva_ayuda) la opcion elegida se desliza (RocolaOs/RocolaOs.VivaAyuda59.cs); apagado, solo el latido de XP
             }
             if (guia || !asistenteEstado.Visible) asistenteSelVis = -1f;   // al volver a abrir el menu, el latido nace en su sitio
             float alfa = SafeMoonLevel(asistentePose.Alfa);
@@ -368,7 +368,7 @@ namespace Rocola
                 stars.GlowBatchAdd(cx, cy, radio * 1.43f, ((uint)(46 * presencia * alfa) << 24) | tinte);
                 stars.GlowBatchAdd(cx, cy + radio * 1.46f, radio * .6f, ((uint)(18 * presencia * alfa) << 24) | tinte);
                 stars.GlowBatchEnd();
-                int n = AsistenteMiembrosExpresivos(asistenteMiembros, cx, cy, radio, presencia, alfa, ExpresionGuia(cx, cy, presencia), asistentePose.Giro);
+                int n = RocolaOsViva.Ayuda ? RocolaOsAyudaDetras(asistenteMiembros, cx, cy, radio, presencia, alfa, ExpresionGuia(cx, cy, presencia), asistentePose.Giro) : AsistenteMiembrosExpresivos(asistenteMiembros, cx, cy, radio, presencia, alfa, ExpresionGuia(cx, cy, presencia), asistentePose.Giro);   // ROCOLA OS g2083: (XP) int n = AsistenteMiembrosExpresivos(asistenteMiembros, cx, cy, radio, presencia, alfa, ExpresionGuia(cx, cy, presencia), asistentePose.Giro); — (la 59, viva_ayuda) brazos, piernas y zapatos con volumen, detras de la estrella (RocolaOs/RocolaOs.VivaAyuda59.cs); apagado, las lineas de XP
                 AsistenteEstiraMalla(asistenteMiembros, n, cx, cy + radio * 1.40f, asistenteEstira);
                 if (n > 0) stars.DrawMesh(asistenteMiembros, n / 3);
             }
@@ -392,7 +392,7 @@ namespace Rocola
                 AsistenteEstiraMalla(lunaQuad, lunaQuad.Length, cx, cy + radio * 1.40f, asistenteEstira);
                 stars.DrawQuad(lunaTex, lunaQuad);
             }
-            int brazos = AsistenteBrazosExpresivos(asistenteBrazos, cx, cy, radio, presencia, alfa, ExpresionGuia(cx, cy, presencia), asistentePose.Giro);
+            int brazos = RocolaOsViva.Ayuda ? RocolaOsAyudaDelante(asistenteBrazos, cx, cy, radio, presencia, alfa, ExpresionGuia(cx, cy, presencia), asistentePose.Giro) : AsistenteBrazosExpresivos(asistenteBrazos, cx, cy, radio, presencia, alfa, ExpresionGuia(cx, cy, presencia), asistentePose.Giro);   // ROCOLA OS g2084: (XP) int brazos = AsistenteBrazosExpresivos(asistenteBrazos, cx, cy, radio, presencia, alfa, ExpresionGuia(cx, cy, presencia), asistentePose.Giro); — (la 59, viva_ayuda) los antebrazos y los guantes, delante (RocolaOs/RocolaOs.VivaAyuda59.cs); apagado, lo de XP
             AsistenteEstiraMalla(asistenteBrazos, brazos, cx, cy + radio * 1.40f, asistenteEstira);
             if (brazos > 0) stars.DrawMesh(asistenteBrazos, brazos / 3);
             if (guia && asistenteEstado.Visible) DibujaFlechaGuia(cx, cy, radio, presencia);

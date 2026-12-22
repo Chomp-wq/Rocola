@@ -206,7 +206,7 @@ namespace Rocola
             return c;
         }
 
-        // g2036: la casilla elegida no pinta su portada plana ni su contorno: quedaban a la vista cuando el cubo se encoge en la esquina
+        // g2101: la casilla elegida no pinta su portada plana ni su contorno: quedaban a la vista cuando el cubo se encoge en la esquina
         private bool RocolaOsVivaTapada(ref GpuGridCell c, bool hayCubo)
         {
             if (!RocolaOsViva.Cubos || !c.Sel || !hayCubo || selTexA == IntPtr.Zero) return false;

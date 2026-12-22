@@ -166,7 +166,7 @@ namespace Rocola
                 if (Width < 60 || Height < 60 || bw < 8 || bh < 8) return false;
                 RepartoBusca r = AseguraReparto();
                 long h = SigBase;
-                h = Mix(h, Width); h = Mix(h, Height); Color ac = Accent; h = Mix(h, ac.ToArgb()); h = Mix(h, atajosVer);
+                h = Mix(h, Width); h = Mix(h, Height); Color ac = Accent; h = Mix(h, ac.ToArgb()); h = Mix(h, atajosVer); h = Mix(h, RocolaOsBusVidrioClave());
                 h = Mix(h, Left); h = Mix(h, Top); h = Mix(h, bw); h = Mix(h, bh); h = Mix(h, r.S.GetHashCode());
                 clave = h == 0 ? 1 : h;
                 Rectangle pn = SugPanel(r, SugK(r));

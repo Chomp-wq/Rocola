@@ -72,7 +72,7 @@ namespace Rocola
                     for (int i = 0; i < opciones; i++)
                     {
                         Rectangle r = AsistenteOpcionRect(w, h, i);
-                        bool elegida = i == seleccion;
+                        bool elegida = i == seleccion && !RocolaOsViva.Ayuda;
                         using (SKPath camino = ContornoRedondo(r, Math.Min(14, r.Height / 3)))
                         using (SKPaint relleno = new SKPaint { Color = (elegida ? Color.FromArgb(235, 42, 87, 130) : Color.FromArgb(150, 28, 42, 68)).Sk() })
                         using (SKPaint contorno = new SKPaint { Color = (elegida ? Color.FromArgb(150, 235, 188) : Color.FromArgb(90, 113, 150)).Sk(), StrokeWidth = elegida ? 2f : 1f })
