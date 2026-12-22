@@ -148,7 +148,7 @@ namespace Rocola
             }
             return vez;
         }
-        private sealed class TfDeshacer { internal PlayItem It; internal int Indice; internal bool Devuelto; internal long Hasta; internal string Titulo = ""; }
+        private sealed class TfDeshacer { internal PlayItem It; internal int Indice; internal bool Devuelto; internal long Hasta; internal string Titulo = ""; internal InfRechazo Rechazo; }
         private TfDeshacer tfDeshacer;
 
         // (la 59) el nombre como se lee en la rocola, sin el numero de pista del archivo («03 - Titulo»). SOLO para lo que se manda al telefono: ni el titulo guardado ni las claves cambian
@@ -545,14 +545,14 @@ namespace Rocola
             if (i == 0 && TfPorAcabar()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
             if (i == 0 && !RocolaOsTfSueltaRelevo()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
             PlayItem it = queue[i]; TfMarca m = TfDe(it, false);
-            if (RocolaOsInfEs(it)) RocolaOsInfRechaza(it, "se quito de la fila");   // (la 59: el infinito aprende de lo que el dueno quita)
+            InfRechazo rechazo = RocolaOsInfEs(it) ? RocolaOsInfRechaza(it, "se quito de la fila") : null;   // (la 59: el infinito aprende de lo que el dueno quita)
             bool deTel = m != null && (m.Tel || m.NoDevuelve), casa = RocolaOsCasaReg.Es(it);
             string titulo = TfTitulo(it);
             queue.RemoveAt(i);
             RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente();
             bool devuelve = !deTel && !casa;
             if (devuelve) RocolaOsDevuelvePagada(); else { UpdateCredits(); SaveState(); }
-            tfDeshacer = new TfDeshacer { It = it, Indice = i, Devuelto = devuelve, Hasta = Environment.TickCount64 + RocolaOsTelefonoPedir.DeshacerSeg * 1000L, Titulo = titulo };
+            tfDeshacer = new TfDeshacer { It = it, Indice = i, Devuelto = devuelve, Hasta = Environment.TickCount64 + RocolaOsTelefonoPedir.DeshacerSeg * 1000L, Titulo = titulo, Rechazo = rechazo };
             ShowToast("Se quitó «" + titulo + "» de la fila" + (devuelve ? ": crédito devuelto" : ""), System.Drawing.Color.FromArgb(200, 130, 35));
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» quito de la fila «" + titulo + "» (lugar " + (i + 1) + ", " + TfDeQuien(it) + "): " + (devuelve ? "el credito volvio a la rocola" : "no se devuelve nada (la puso un telefono o la casa)") + "; creditos " + credits);
             return TfRespuesta("\"resultado\":{\"ok\":true}");
@@ -574,6 +574,7 @@ namespace Rocola
             }
             int idx = Math.Max(0, Math.Min(queue.Count, d.Indice));
             queue.Insert(idx, d.It);
+            RocolaOsInfPerdona(d.Rechazo);   // (infinito-b8: deshecho, su artista no queda castigado)
             tfDeshacer = null;
             RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente();
             if (nowPlaying == null && queue.Count == 1) PlayNext(); else SaveState();

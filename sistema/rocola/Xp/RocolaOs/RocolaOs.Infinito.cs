@@ -23,7 +23,7 @@
 //      que va sonando (artista, parecidos, genero, decada e idioma); LA INTENSIDAD (lo cerca que queda de lo que va sonando: tranquilo sigue tranquilo y
 //      movido, movido; el boton «Animo» del telefono la sube o la baja, y lo que el dueno salta la corrige); y lo conocida que es. Se elige con un poco
 //      de azar entre las 8 mejores.
-//   4. LO QUE NUNCA: la misma cancion en 3 horas; el mismo artista que alguna de las ultimas 3; lo que ya esta en la fila; karaoke, infantil o hablado;
+//   4. LO QUE NO: la misma cancion en toda la noche (12 h; sin que poner, en 3 h); cada vez que sale un artista le cuesta un poco mas. NUNCA: el mismo artista que alguna de las ultimas 3; lo que ya esta en la fila; karaoke, infantil o hablado;
 //      menos de 1:30 o mas de 8 min (si se sabe); los corridos y la banda modernos (tumbados, belicos, artistas de la lista de abajo y lo regional de
 //      2008 en adelante). Lo regional de antes (ranchero, norteno, grupero y banda hasta 2005) solo si lo puesto a mano trae regional. La cumbia y lo
 //      tropical van como cualquier genero. Navidenas: pocas, del estilo de «Last Christmas», una de cada `infinito_navidad_cada` (10) y solo en
@@ -68,6 +68,7 @@ namespace Rocola
             internal char Clase;                  // de la tabla de parecidos: 'R' regional (ranchero, norteno, grupero, banda), 'T' tropical (cumbia, salsa...), 'N' ninguna de las dos, o nada (no esta en la tabla)
             internal double IntSuma; internal int IntN;   // la intensidad media de lo suyo que se sabe (medido o de la lista de gustos)
             internal List<Album> Discos;          // los suyos en tu musica (null: ninguno)
+            internal List<KeyValuePair<Track, Album>> Sueltas;   // sus canciones que estan en un recopilatorio (infinito-8)
             internal List<InfPieza> Locales;      // sus canciones de tu musica (se arman al pedirlas)
             internal List<InfPieza> DeSpotify;    // «lo mejor de ARTISTA» (null: aun no se sabe)
             internal List<InfPieza> Conocidas;    // sus canciones mas conocidas, de la tabla de parecidos (con su intensidad medida; se buscan en Spotify solo si se eligen)
@@ -88,12 +89,18 @@ namespace Rocola
             internal HashSet<string> Fuera = new HashSet<string>(StringComparer.Ordinal);   // artistas que el dueno saco (rocola_infinito_fuera.txt)
             internal readonly List<InfArtista> ConMusica = new List<InfArtista>();          // los que tienen algo en tu musica (el ultimo recurso: nunca callada)
             internal int ArtistasCatalogo, ArtistasLocales, ArtistasTabla, ArtistasDeMas;
+            // lo que XP ya sabe del genero de tu musica (copias de songGenre, discTag y artistTag) y las etiquetas ya leidas
+            internal Dictionary<string, string> GenCancion, GenDisco, GenArtista;
+            internal readonly HashSet<Track> Repartidas = new HashSet<Track>();   // las de un recopilatorio que ya son de su artista
+            internal readonly HashSet<string> EtiquetasLeidas = new HashSet<string>(StringComparer.Ordinal);
         }
         // lo que la pantalla le pasa al cerebro (una foto: el cerebro corre en su hilo)
         private sealed class InfPedido
         {
             internal readonly List<InfSemilla> Semillas = new List<InfSemilla>();
-            internal readonly HashSet<string> Recientes = new HashSet<string>(StringComparer.Ordinal);   // claves, rutas y uris de las ultimas 3 h y de la fila
+            internal readonly HashSet<string> Recientes = new HashSet<string>(StringComparer.Ordinal);   // claves, rutas y uris de toda la noche (12 h) y de la fila
+            internal readonly HashSet<string> Recientes3 = new HashSet<string>(StringComparer.Ordinal);  // lo mismo de las ultimas 3 h (si ya no hay que poner)
+            internal readonly Dictionary<string, int> VecesNoche = new Dictionary<string, int>(StringComparer.Ordinal);   // cuantas veces salio cada artista hoy
             internal readonly HashSet<string> MuyRecientes = new HashSet<string>(StringComparer.Ordinal);   // lo mismo de las 2 ultimas y de la fila (lo que ni con poca musica se repite)
             internal readonly List<string> UltimosArtistas = new List<string>();
             internal bool SpotifyOk, TocaNavidad, Diciembre;
@@ -107,8 +114,14 @@ namespace Rocola
             internal double Sesgo;                                        // lo aprendido de lo que el dueno salto (hacia mas tranquilo, negativo, o mas movido)
             internal readonly HashSet<string> Rechazados = new HashSet<string>(StringComparer.Ordinal);   // artistas de lo que salto o quito (2 h)
             internal string Firma = "";
+            // (infinito-3) la rocola esta callada y no hay nada pensado: la primera se elige sin medir nada y de preferencia de tu musica, para que
+            // empiece casi al instante (aqui y en RocolaOsInfTrabaja; si otro arreglo toca «callada», se junta en este campo)
+            internal bool Prisa;
+            internal bool Extra, PideSpotify;   // (hay otras pensadas delante; toca pedir «lo mejor» de un artista, una vez por cancion)
+            internal int Vez; internal string Suena = "";
             internal SearchItem[] Items;                                  // la foto de la biblioteca (solo si cambio: entonces se rehace el indice)
             internal Dictionary<string, int> Veces, VecesArtista;         // la foto de lo mas sonado (con Items)
+            internal Dictionary<string, string> GenCancion, GenDisco, GenArtista;   // la foto de los generos de XP (con Items)
         }
         private sealed class InfEleccion
         {
@@ -128,6 +141,7 @@ namespace Rocola
             "herencia de patrones", "legado 7", "t3r elemento", "hernan herrera", "jasiel nunez", "ulices chaidez", "marca mp", "remmy valenzuela",
             "regulo caro", "el makabelico", "luis r. conriquez", "grupo arriesgado", "banda el recodo", "julion alvarez", "banda carnaval", "la adictiva",
             "los plebes del rancho de ariel camacho", "ariel camacho", "virlan garcia", "joan sebastian y banda", "conjunto rio grande", "la septima banda",
+            "la trakalosa de monterrey", "la trakalosa", "edwin luna", "banda los sebastianes", "grupo codiciado", "clave especial",
         };
         // GRUPERO, NORTENO, CUMBIA, RANCHERO Y BALADA GRUPERA que el catalogo llama «Latino» o «Pop» (Los Bukis salia en un tramo de rock en espanol): cuentan
         // como regional (solo con regional puesto a mano). Los que el catalogo ya llama «Regional» no hace falta ponerlos aqui.
@@ -152,7 +166,10 @@ namespace Rocola
         // palabras que delatan lo regional (la etiqueta «Regional» de XP junta cumbia, ranchera, mariachi, norteno, grupero, banda y corridos)
         private static readonly string[] RocolaOsInfPalabrasRegional = { "corrido", "banda", "norten", "sierren", "grupero", "duranguense", "mariachi", "ranchera", "sinaloense", "tamborazo", "huapango" };
         private static readonly string[] RocolaOsInfPalabrasModerno = { "tumbado", "belico", "alterado", "trap corrido", "corridos tumbados", "movimiento alterado" };
-        private static readonly string[] RocolaOsInfPalabrasNavidad = { "navidad", "navidena", "navideno", "christmas", "xmas", "villancico", "noche de paz", "jingle bell", "santa claus", "rudolph", "nochebuena", "noche buena", "peces en el rio", "campana sobre campana", "burrito sabanero" };
+        private static readonly string[] RocolaOsInfPalabrasNavidad = { "navidad", "navidena", "navideno", "christmas", "xmas", "villancico", "noche de paz", "jingle bell", "santa claus", "rudolph", "nochebuena", "noche buena", "peces en el rio", "campana sobre campana", "burrito sabanero",
+            // (infinito-b3) las que no dicen «christmas»: frases completas, nunca «snow» o «santa» sueltas
+            " let it snow ", " winter wonderland ", " sleigh ride ", " silent night ", " holy night ", " first noel ", " santa baby ", " frosty the snowman ", " mistletoe ",
+            " drummer boy ", " joy to the world ", " carol of the bells ", " deck the halls ", " cold outside ", " oh santa ", " nino del tambor ", " tamborilero ", " adeste fideles " };
         private static readonly string[] RocolaOsInfGenerosFuera = { "Karaoke", "Infantil", "Hablado" };
         // LAS NAVIDENAS QUE SI (del estilo de «Last Christmas», con buenas letras): titulo y artista
         private static readonly string[,] RocolaOsInfNavidenasSi = {
@@ -279,6 +296,19 @@ namespace Rocola
             while (j < t.Length && t[j] == ' ') j++;
             return j < t.Length ? t.Substring(j) : t;
         }
+        // (infinito-b9) PARA LO QUE SE VE: el numero se quita solo si es de pista (empieza con cero o trae punto, guion o parentesis despues), y tambien
+        // el guion que queda. «17 Años», «99 Luftballons» y «1979» se quedan enteros. (La clave para comparar sigue con RocolaOsInfSinNumero.)
+        internal static string RocolaOsInfTituloVisible(string t)
+        {
+            if (string.IsNullOrEmpty(t)) return "";
+            int i = 0; while (i < t.Length && i < 3 && char.IsDigit(t[i])) i++;
+            if (i == 0 || i >= t.Length) return t;
+            int j = i; while (j < t.Length && t[j] == ' ') j++;
+            bool marca = j < t.Length && (t[j] == '.' || t[j] == '-' || t[j] == '_' || t[j] == ')');
+            if (marca) { j++; while (j < t.Length && (t[j] == ' ' || t[j] == '-')) j++; }
+            else if (j == i || t[0] != '0') return t;
+            return j < t.Length ? t.Substring(j) : t;
+        }
         private static bool RocolaOsInfTiene(string texto, string[] palabras)
         {
             if (string.IsNullOrEmpty(texto)) return false;
@@ -288,7 +318,21 @@ namespace Rocola
         }
         private static bool RocolaOsInfEsNavidena(InfPieza x)
         {
+            if (x.ArtKey == "three dog night") return x.Genero == "Navidad";   // («Joy to the World»: esa es de rock)
             return x.Navidena || x.Genero == "Navidad" || RocolaOsInfTiene(x.Titulo, RocolaOsInfPalabrasNavidad) || RocolaOsInfTiene(x.Disco, RocolaOsInfPalabrasNavidad);
+        }
+        // (infinito-b2) EL NOMBRE DEL ARTISTA LO DICE: «Banda Cuisillos» o «La Original Banda El Limon» no traen genero ni estan en la tabla. Por palabras
+        // enteras. Las que la tabla marca tropical o «ninguna» no cuentan (se miran antes), ni las que el catalogo llama de otro genero
+        // (NG La Banda, salsa; Banda de Turistas, rock: en el catalogo entero salian asi 16 que no son de banda), ni estas brasilenas y demas.
+        private static readonly string[] RocolaOsInfNombreBanda = { " banda ", " norteno ", " nortena ", " nortenos ", " nortenas ", " mariachi ", " tamborazo ", " sierreno ", " sinaloense " };
+        private static readonly string[] RocolaOsInfNoEsBanda = { "banda blanca", "banda black rio", "banda bassotti", "banda eva", "banda calypso", "la banda trapera del rio", "banda do mar", "banda reflexu s", "banda reflexus", "dida banda feminina" };
+        private static readonly string[] RocolaOsInfGenerosNoBanda = { "Tropical", "Rock", "Pop", "Hip-Hop", "Punk", "Metal" };
+        private static bool RocolaOsInfNombreDeBanda(string artista)
+        {
+            if (!RocolaOsInfTiene(artista, RocolaOsInfNombreBanda)) return false;
+            string n = " " + MotorBusqueda.Normaliza(artista) + " ";
+            foreach (string e in RocolaOsInfNoEsBanda) if (n.IndexOf(" " + e + " ", StringComparison.Ordinal) >= 0) return false;
+            return true;
         }
         private static bool RocolaOsInfEsRegional(InfPieza x, InfArtista a)
         {
@@ -298,6 +342,8 @@ namespace Rocola
             if (RocolaOsInfTiene(x.GeneroCrudo, RocolaOsInfPalabrasDuro)) return true;
             if (a != null && (a.Clase == 'T' || a.Clase == 'N')) return false;
             lock (rocolaOsInfTropicalNombres) { if (rocolaOsInfTropicalNombres.Count == 0) foreach (string m in RocolaOsInfTropicalNombres) rocolaOsInfTropicalNombres.Add(RocolaOsPgNombres.ClaveArtista(m)); if (rocolaOsInfTropicalNombres.Contains(x.ArtKey)) return false; }
+            bool otroGenero = a != null && a.Fama > 0 && a.Genero != null && Array.IndexOf(RocolaOsInfGenerosNoBanda, a.Genero) >= 0;   // (lo dice el catalogo)
+            if (!otroGenero && (RocolaOsInfNombreDeBanda(x.Artista) || (a != null && RocolaOsInfNombreDeBanda(a.Nombre)))) return true;
             if (RocolaOsInfTiene(x.GeneroCrudo, RocolaOsInfPalabrasTropical)) return false;
             if (x.Genero == "Regional" || (a != null && a.Genero == "Regional")) return true;
             lock (rocolaOsInfRegionalNombres) { if (rocolaOsInfRegionalNombres.Count == 0) foreach (string m in RocolaOsInfRegionalNombres) rocolaOsInfRegionalNombres.Add(RocolaOsPgNombres.ClaveArtista(m)); if (rocolaOsInfRegionalNombres.Contains(x.ArtKey)) return true; }
@@ -353,6 +399,125 @@ namespace Rocola
                 lock (rocolaOsInfModernos) { RocolaOsInfLlenaModernos(); foreach (string m in rocolaOsInfModernos) if (n.IndexOf(" " + m + " ", StringComparison.Ordinal) >= 0) return true; }
             }
             return false;
+        }
+
+        // ================================================================== el genero de tu musica (lo que XP ya sabe, sin abrir archivos)
+        // Las canciones de tu musica llegan sin genero hasta que suenan (Track.FromFile). Aqui se mira, como GeneroDeCancion: la etiqueta ya leida de la
+        // cancion, la de su disco, la de su artista y lo que dice el nombre de la carpeta. «crudo» son las palabras (banda, cumbia...) para los filtros.
+        private static string RocolaOsInfGeneroXp(InfIndice ix, string ruta, string deLaCancion, string carpeta, string disco, string artistaDisco, out string crudo)
+        {
+            string et = null, g;
+            crudo = "";
+            if (!string.IsNullOrEmpty(deLaCancion)) { g = GenreLabel(deLaCancion); if (g != "Otros") { et = g; crudo = deLaCancion; } }
+            if (et == null && ruta != null && ix.GenCancion != null && ix.GenCancion.TryGetValue(ruta, out g) && g.Length > 0 && g != "Otros") et = g;
+            if (et == null && carpeta != null && ix.GenDisco != null && ix.GenDisco.TryGetValue(carpeta, out g) && g.Length > 0 && g != "Otros") et = g;
+            if (et == null && !string.IsNullOrEmpty(artistaDisco) && ix.GenArtista != null && ix.GenArtista.TryGetValue(artistaDisco, out g) && g.Length > 0 && g != "Otros") et = g;
+            if (et == null && carpeta != null)
+            {   // («Disco de Oro» no es musica disco: esa palabra del nombre no cuenta)
+                string arriba = Path.GetDirectoryName(carpeta);
+                foreach (string texto in new[] { disco, Path.GetFileName(carpeta), Path.GetFileName(arriba ?? "") })
+                {
+                    g = EnNombre(texto);
+                    if (g.Length > 0 && g != "Disco") { et = g; break; }
+                }
+            }
+            if (et == "Regional" && crudo.Length == 0 && carpeta != null)
+            {   // XP junta cumbia y banda en «Regional»: el nombre de la carpeta dice cual de las dos
+                string nombres = carpeta.Replace('/', ' ').Replace('\\', ' ') + " " + disco;
+                if (RocolaOsInfTiene(nombres, RocolaOsInfPalabrasDuro)) crudo = nombres;
+                else if (RocolaOsInfTiene(nombres, RocolaOsInfPalabrasTropical)) { crudo = "cumbia"; et = "Tropical"; }
+            }
+            return et;
+        }
+        // las etiquetas que mandan aunque el catalogo diga otro genero del artista
+        private static bool RocolaOsInfGeneroManda(string g) { return g == "Regional" || g == "Navidad" || RocolaOsInfFueraGenero(g); }
+        // lee la etiqueta de una de tu musica sin genero (32 KB como mucho, una vez): true si resulta ser de las que mandan (hay que volver a filtrar)
+        private static bool RocolaOsInfLeeEtiqueta(InfIndice ix, InfPieza p)
+        {
+            if (p == null || p.Ruta == null || (p.T != null && !string.IsNullOrEmpty(p.T.Genre)) || !ix.EtiquetasLeidas.Add(p.Ruta)) return false;
+            string g = Track.SoloGenero(p.Ruta);
+            if (string.IsNullOrEmpty(g)) return false;
+            string et = GenreLabel(g);
+            if (et == "Otros") return false;
+            bool antes = RocolaOsInfGeneroManda(p.Genero);
+            p.GeneroCrudo = g;
+            if (p.Genero == null || RocolaOsInfGeneroManda(et)) p.Genero = et;
+            return !antes && RocolaOsInfGeneroManda(et);
+        }
+        // tu musica al indice (los discos de la biblioteca: un artista por nombre de carpeta)
+        private static void RocolaOsInfPonDiscos(InfIndice ix, IEnumerable<SearchItem> items, Dictionary<string, int> vecesArt)
+        {
+            if (items == null) return;
+            foreach (SearchItem si in items)
+            {
+                if (si == null || si.Kind != 0 || si.Albums == null || si.Albums.Count == 0 || string.IsNullOrEmpty(si.Display)) continue;
+                string key = RocolaOsInfArtKey(si.Display);
+                if (key.Length == 0) continue;
+                InfArtista a;
+                if (!ix.Artistas.TryGetValue(key, out a)) { a = new InfArtista { Nombre = si.Display, Key = key }; ix.Artistas[key] = a; }
+                if (a.Discos == null) a.Discos = new List<Album>(); a.Discos.AddRange(si.Albums);
+                ix.ArtistasLocales++;
+                int v; if (vecesArt != null && vecesArt.TryGetValue(si.Display, out v)) a.Veces += v;
+                if (string.IsNullOrEmpty(a.Genero))
+                    foreach (Album al in si.Albums)
+                    {
+                        if (al == null || al.Tracks == null) continue;
+                        string crudo;
+                        foreach (Track t in al.Tracks) if (t != null && !string.IsNullOrEmpty(t.Genre)) { string g = GenreLabel(t.Genre); if (g != "Otros") { a.Genero = g; break; } }
+                        if (string.IsNullOrEmpty(a.Genero)) a.Genero = RocolaOsInfGeneroXp(ix, null, null, al.Folder, al.Name, si.Display, out crudo);
+                        if (!string.IsNullOrEmpty(a.Genero)) break;
+                    }
+                if (a.Anio <= 0 && ix.Anios != null)
+                {
+                    List<int> an = new List<int>();
+                    foreach (Album al in si.Albums) { if (al == null || al.Tracks == null) continue; foreach (Track t in al.Tracks) { int dato; if (t != null && t.Path != null && ix.Anios.TryGetValue(t.Path, out dato)) an.Add(RocolaOsAnios.AnioDe(dato)); if (an.Count >= 12) break; } if (an.Count >= 12) break; }
+                    if (an.Count > 0) { an.Sort(); a.Anio = an[an.Count / 2]; }
+                }
+            }
+            RocolaOsInfReparte(ix, items);
+        }
+        // (infinito-8) LOS RECOPILATORIOS («Varios - Exitos de los 80»): cada cancion va a su artista de verdad (el del nombre del archivo o la etiqueta),
+        // si ese artista ya se conoce (catalogo, tabla o un disco suyo). Solo de discos cuyo artista no conocen ni el catalogo ni la tabla: asi un
+        // «Titulo - Subtitulo» en el disco de un artista no se lo quita. Los que comparten un recopilatorio (de menos de 60) se parecen un poco.
+        private const float RocolaOsInfParecidoRecopila = 0.2f;
+        private static void RocolaOsInfReparte(InfIndice ix, IEnumerable<SearchItem> items)
+        {
+            Dictionary<string, string> claves = new Dictionary<string, string>(StringComparer.Ordinal);
+            HashSet<InfArtista> sinTabla = new HashSet<InfArtista>();
+            List<InfArtista> delDisco = new List<InfArtista>();
+            foreach (SearchItem si in items)
+            {
+                if (si == null || si.Kind != 0 || si.Albums == null || string.IsNullOrEmpty(si.Display)) continue;
+                string key = RocolaOsInfArtKey(si.Display);
+                InfArtista propio;
+                if (!ix.Artistas.TryGetValue(key, out propio)) continue;
+                if ((propio.Fama > 0 || propio.Conocidas != null) && !key.StartsWith("vario", StringComparison.Ordinal)) continue;
+                foreach (Album d in si.Albums)
+                {
+                    if (d == null || d.Tracks == null || d.IsTop) continue;
+                    delDisco.Clear();
+                    foreach (Track t in d.Tracks)
+                    {
+                        if (t == null || string.IsNullOrEmpty(t.Artist) || string.IsNullOrEmpty(t.Path) || t.Artist == si.Display) continue;
+                        string k;
+                        if (!claves.TryGetValue(t.Artist, out k)) { k = RocolaOsInfArtKey(t.Artist); claves[t.Artist] = k; }
+                        InfArtista a;
+                        if (k.Length == 0 || k == key || !ix.Artistas.TryGetValue(k, out a)) continue;
+                        if (a.Sueltas == null) a.Sueltas = new List<KeyValuePair<Track, Album>>();
+                        a.Sueltas.Add(new KeyValuePair<Track, Album>(t, d));
+                        ix.Repartidas.Add(t);
+                        if (!delDisco.Contains(a)) delDisco.Add(a);
+                    }
+                    if (d.Tracks.Count >= 60) continue;
+                    foreach (InfArtista a in delDisco)
+                    {
+                        if (a.Parecidos == null) { a.Parecidos = new List<KeyValuePair<string, float>>(); sinTabla.Add(a); }
+                        else if (!sinTabla.Contains(a)) continue;
+                        foreach (InfArtista b in delDisco)
+                            if (b != a && a.Parecidos.Count < 8 && !a.Parecidos.Exists(x => x.Key == b.Key)) a.Parecidos.Add(new KeyValuePair<string, float>(b.Key, RocolaOsInfParecidoRecopila));
+                    }
+                }
+            }
         }
 
         // ================================================================== la lista de gustos
@@ -556,7 +721,7 @@ namespace Rocola
             foreach (InfArtista a in ix.Artistas.Values)
             {
                 RocolaOsInfPonIdioma(a);
-                if (a.Discos != null && !ix.ConMusica.Contains(a)) ix.ConMusica.Add(a);
+                if ((a.Discos != null || a.Sueltas != null) && !ix.ConMusica.Contains(a)) ix.ConMusica.Add(a);
                 if (string.IsNullOrEmpty(a.Genero) || a.Genero == "Otros") continue;
                 List<InfArtista> l;
                 if (!ix.PorGenero.TryGetValue(a.Genero, out l)) { l = new List<InfArtista>(); ix.PorGenero[a.Genero] = l; }
@@ -601,31 +766,37 @@ namespace Rocola
             if (a.Locales != null) return;
             List<InfPieza> l = new List<InfPieza>();
             a.Locales = l;
-            if (a.Discos == null) return;
-            Dictionary<string, InfPieza> porTitulo = new Dictionary<string, InfPieza>(StringComparer.Ordinal);
-            foreach (Album d in a.Discos)
-            {
-                if (d == null || d.Tracks == null || d.IsTop) continue;
-                foreach (Track t in d.Tracks)
+            if (a.Discos == null && a.Sueltas == null) return;
+            // (infinito-b6) de cada titulo, la mejor copia: sin marcas (vivo, karaoke, instrumental, remix...) antes que con ellas, y a igualdad la del disco
+            // sin marcas; las demas cuentan como «exito» y por sus veces. Si solo la hay instrumental o de karaoke, no se pone.
+            Dictionary<string, InfCopia> copias = new Dictionary<string, InfCopia>(StringComparer.Ordinal);
+            if (a.Discos != null)
+                foreach (Album d in a.Discos)
                 {
-                    if (t == null || string.IsNullOrEmpty(t.Path) || RocolaOsSpotify.EsUriDeCancion(t.Path)) continue;
-                    string tk = RocolaOsInfTitKey(t.Title);
-                    if (tk.Length == 0) continue;
-                    InfPieza p;
-                    if (porTitulo.TryGetValue(tk, out p)) { p.Hit = true; continue; }
-                    p = new InfPieza { Titulo = RocolaOsInfSinNumero(t.Title ?? ""), Artista = t.Artist ?? a.Nombre, ArtKey = a.Key, TitKey = tk, Disco = d.Name ?? "", GeneroCrudo = t.Genre ?? "", Ruta = t.Path, T = t, D = d };
-                    p.Genero = !string.IsNullOrEmpty(t.Genre) ? GenreLabel(t.Genre) : a.Genero;
-                    if (p.Genero == "Otros") p.Genero = a.Genero;
-                    int dato, v;
-                    p.Anio = ix.Anios != null && ix.Anios.TryGetValue(t.Path, out dato) ? RocolaOsAnios.AnioDe(dato) : 0;
-                    if (p.Anio <= 0) p.Anio = a.Anio;
-                    if (ix.Veces != null && ix.Veces.TryGetValue(t.Path, out v)) p.Veces = v;
-                    p.Pais = a.Pais;
-                    p.Gusto = ix.GustoCancion.Contains(p.Clave);
-                    RocolaOsInfSonido ms;
-                    if (RocolaOsInfSonidoDe(t.Path, out ms) && ms.Vale) { p.Intens = ms.Intensidad; p.Conf = 1; a.IntSuma += ms.Intensidad; a.IntN++; }
-                    porTitulo[tk] = p;
+                    if (d == null || d.Tracks == null || d.IsTop) continue;
+                    int delDisco = RocolaOsInfPesoMarcas(d.Name) / 10;
+                    foreach (Track t in d.Tracks) if (!ix.Repartidas.Contains(t)) RocolaOsInfCopiaDe(ix, copias, t, d, delDisco);
                 }
+            if (a.Sueltas != null)
+                foreach (KeyValuePair<Track, Album> s in a.Sueltas) RocolaOsInfCopiaDe(ix, copias, s.Key, s.Value, RocolaOsInfPesoMarcas(s.Value.Name) / 10);
+            Dictionary<string, InfPieza> porTitulo = new Dictionary<string, InfPieza>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, InfCopia> kv in copias)
+            {
+                InfCopia c = kv.Value;
+                if (c.Peso >= RocolaOsInfSoloAcompa) continue;
+                Track t = c.T; Album d = c.D; string tk = kv.Key;
+                InfPieza p = new InfPieza { Titulo = RocolaOsInfTituloVisible(t.Title), Artista = t.Artist ?? a.Nombre, ArtKey = a.Key, TitKey = tk, Disco = d.Name ?? "", GeneroCrudo = t.Genre ?? "", Ruta = t.Path, T = t, D = d, Hit = c.Hit, Veces = c.Veces };
+                string crudo, xp = RocolaOsInfGeneroXp(ix, t.Path, t.Genre, d.Folder, d.Name, ix.Repartidas.Contains(t) ? t.Artist : d.Artist, out crudo);
+                if (crudo.Length > 0) p.GeneroCrudo = crudo;
+                p.Genero = !string.IsNullOrEmpty(t.Genre) && GenreLabel(t.Genre) != "Otros" || RocolaOsInfGeneroManda(xp) ? xp : a.Genero ?? xp;
+                int dato;
+                p.Anio = ix.Anios != null && ix.Anios.TryGetValue(t.Path, out dato) ? RocolaOsAnios.AnioDe(dato) : 0;
+                if (p.Anio <= 0) p.Anio = a.Anio;
+                p.Pais = a.Pais;
+                p.Gusto = ix.GustoCancion.Contains(p.Clave);
+                RocolaOsInfSonido ms;
+                if (RocolaOsInfSonidoDe(t.Path, out ms) && ms.Vale) { p.Intens = ms.Intensidad; p.Conf = 1; a.IntSuma += ms.Intensidad; a.IntN++; p.DurMs = (int)(ms.Segundos * 1000); }
+                porTitulo[tk] = p;
             }
             // sus mas conocidas (la tabla de parecidos): las que estan en tu musica toman su puesto y, si no se han medido, su intensidad
             if (a.Conocidas != null)
@@ -639,6 +810,27 @@ namespace Rocola
             foreach (InfPieza p in porTitulo.Values) l.Add(p);
             // los mejores primero: sus mas conocidas, los exitos (salen en varios discos) y lo mas sonado (asi se toman las primeras 8)
             l.Sort((x, y) => RocolaOsInfLocalOrden(y).CompareTo(RocolaOsInfLocalOrden(x)));
+        }
+        private sealed class InfCopia { internal Track T; internal Album D; internal int Peso, Veces; internal bool Hit; }
+        private const int RocolaOsInfSoloAcompa = 1000;   // (instrumental o karaoke: el peso desde el que no se pone)
+        private static int RocolaOsInfPesoMarcas(string texto)
+        {
+            string m = RocolaOsCalidad.MarcasDe(texto);
+            if (m.Length == 0) return 0;
+            int n = 1; foreach (char ch in m) if (ch == ',') n++;
+            return n * 10 + (m.Contains("instrumental") || m.Contains("karaoke") ? RocolaOsInfSoloAcompa : 0);
+        }
+        private static void RocolaOsInfCopiaDe(InfIndice ix, Dictionary<string, InfCopia> copias, Track t, Album d, int delDisco)
+        {
+            if (t == null || string.IsNullOrEmpty(t.Path) || RocolaOsSpotify.EsUriDeCancion(t.Path)) return;
+            string tk = RocolaOsInfTitKey(t.Title);
+            if (tk.Length == 0) return;
+            int peso = RocolaOsInfPesoMarcas(t.Title) + delDisco, v = 0;
+            if (ix.Veces != null) ix.Veces.TryGetValue(t.Path, out v);
+            InfCopia c;
+            if (!copias.TryGetValue(tk, out c)) { copias[tk] = new InfCopia { T = t, D = d, Peso = peso, Veces = v }; return; }
+            c.Hit = true; c.Veces = Math.Max(c.Veces, v);
+            if (peso < c.Peso) { c.T = t; c.D = d; c.Peso = peso; }
         }
         private static double RocolaOsInfLocalOrden(InfPieza p) { return (p.Rango >= 0 ? 4 - p.Rango * 0.25 : 0) + (p.Hit ? 2 : 0) + Math.Min(2.0, Math.Log(1 + p.Veces, 2) / 3.0); }
 
@@ -664,7 +856,10 @@ namespace Rocola
 
         // ================================================================== ELEGIR (puro: el indice, el pedido y el azar)
         private const int RocolaOsInfArtistasMax = 45, RocolaOsInfPorArtista = 8, RocolaOsInfTopAzar = 8;
-        private const int RocolaOsInfMinMs = 90 * 1000, RocolaOsInfMaxMs = 8 * 60 * 1000;
+        private const int RocolaOsInfMaxMs = 8 * 60 * 1000;
+        // (1:30; las pruebas con la rocola entera, que usan tonos de 25 s, la bajan con ROCOLA_INF_MIN_SEG)
+        private static readonly int RocolaOsInfMinMs = RocolaOsInfMinSeg() * 1000;
+        private static int RocolaOsInfMinSeg() { int s; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_INF_MIN_SEG"), NumberStyles.Integer, CultureInfo.InvariantCulture, out s) && s >= 0 ? s : 90; }
         private const double RocolaOsInfNavidadPega = 0.36;
         private static InfEleccion RocolaOsInfElige(InfIndice ix, InfPedido ped, Random rnd, HashSet<string> noEstan)
         {
@@ -677,7 +872,7 @@ namespace Rocola
             {
                 List<InfArtista> mas = new List<InfArtista>();
                 foreach (InfArtista a in ix.ConMusica)
-                    if (a.Veces > 0 && !ix.Fuera.Contains(a.Key) && !RocolaOsInfFueraGenero(a.Genero) && !RocolaOsInfEsRegional(new InfPieza { ArtKey = a.Key, Genero = a.Genero }, a)) mas.Add(a);
+                    if (a.Veces > 0 && (!string.IsNullOrEmpty(a.Genero) || a.Clase != 0) && !ix.Fuera.Contains(a.Key) && !RocolaOsInfFueraGenero(a.Genero) && !RocolaOsInfEsRegional(new InfPieza { ArtKey = a.Key, Genero = a.Genero }, a)) mas.Add(a);
                 mas.Sort((x, y) => y.Veces.CompareTo(x.Veces));
                 if (mas.Count > 30) mas.RemoveRange(30, mas.Count - 30);
                 for (int i = 0; i < 8 && mas.Count >= 3; i++)
@@ -715,7 +910,17 @@ namespace Rocola
                 InfArtista a; if (!ix.Artistas.TryGetValue(s.P.ArtKey, out a)) continue;
                 arts[a.Key] = a;
                 // los que escucha la misma gente (la tabla de parecidos): los 14 primeros de cada artista de la semilla
-                if (a.Parecidos != null) { int k = 0; foreach (KeyValuePair<string, float> kv in a.Parecidos) { InfArtista b; if (k++ < 14 && ix.Artistas.TryGetValue(kv.Key, out b)) arts[b.Key] = b; } }
+                if (a.Parecidos != null)
+                {
+                    int k = 0;
+                    foreach (KeyValuePair<string, float> kv in a.Parecidos)
+                    {
+                        InfArtista b; if (k++ >= 14 || !ix.Artistas.TryGetValue(kv.Key, out b)) continue;
+                        arts[b.Key] = b;
+                        // (infinito-1) de lo puesto a mano, tambien los parecidos de los parecidos: hay de donde escoger en una noche larga
+                        if (s.Manual && b.Parecidos != null) { int j = 0; foreach (KeyValuePair<string, float> k2 in b.Parecidos) { InfArtista c; if (j++ < 6 && ix.Artistas.TryGetValue(k2.Key, out c)) arts[c.Key] = c; } }
+                    }
+                }
             }
             Dictionary<string, double> generos = new Dictionary<string, double>(StringComparer.Ordinal);
             foreach (InfSemilla s in sem) if (!string.IsNullOrEmpty(s.P.Genero)) { double v; generos.TryGetValue(s.P.Genero, out v); generos[s.P.Genero] = v + s.Peso + (ReferenceEquals(s, ancla) ? total : 0); }
@@ -742,7 +947,7 @@ namespace Rocola
                 InfPieza como = new InfPieza { ArtKey = a.Key, Genero = a.Genero, Anio = a.Anio, Pais = a.Pais };
                 if (RocolaOsInfFueraGenero(a.Genero)) continue;
                 // (la 59, «que se adapte a todo»: la lista del dueno ya no da puntos; manda lo que suena, lo que se le parece y lo conocido)
-                a.PArtista = 0.50 * RocolaOsInfSim(ix, como, ancla.P) + 0.30 * RocolaOsInfPerfil(ix, como, sem) + 0.20 * RocolaOsInfConocido(a);
+                a.PArtista = 0.50 * RocolaOsInfSim(ix, como, ancla.P) + 0.30 * RocolaOsInfPerfil(ix, como, sem) + 0.20 * RocolaOsInfConocido(a) - RocolaOsInfCansa(ped, a.Key);
                 lista.Add(a);
             }
             lista.Sort((x, y) => y.PArtista.CompareTo(x.PArtista));
@@ -781,28 +986,32 @@ namespace Rocola
             r.Objetivo = objetivo;
             // 6. LOS FILTROS Y LOS PUNTOS (si nada encaja, otra vuelta con artistas de tu musica al azar: la rocola nunca se queda callada)
             List<InfPieza> buenas = new List<InfPieza>();
-            // (el dueno: «no se calla solo». Vuelta 1: artistas de tu musica al azar. Vuelta 2: se perdona lo de las 3 horas y lo que se salto. Vuelta 3:
-            // tambien lo de los ultimos 3 artistas; solo no repite la ultima. Lo prohibido -corridos y banda modernos, karaoke...- no se perdona nunca.)
-            for (int vuelta = navidad ? -1 : 0; vuelta < 4 && buenas.Count == 0; vuelta++)
+            // (el dueno: «no se calla solo». Vuelta 1: artistas de tu musica al azar. Vuelta 2: se repite lo de hace mas de 3 h. Vuelta 3: se perdona
+            // tambien lo de las 3 horas y lo que se salto. Vuelta 4: y lo de los ultimos 3 artistas; solo no repite la ultima. Lo prohibido -corridos y
+            // banda modernos, karaoke...- no se perdona nunca.)
+            for (int vuelta = navidad ? -1 : 0; vuelta < 5 && buenas.Count == 0; vuelta++)
             {
             if (vuelta == 0 && navidad) { ped.TocaNavidad = false; cands = normales; r.Por = ""; }
+            int perdon = vuelta < 2 ? 0 : vuelta - 1;
             if (vuelta >= 1)
             {
-                if (ix.ConMusica.Count == 0) break;
-                cands = new List<InfPieza>();
+                List<InfPieza> azar = new List<InfPieza>();
                 for (int i = 0; i < 150 && i < ix.ConMusica.Count * 2; i++)
                 {
                     InfArtista a = ix.ConMusica[rnd.Next(ix.ConMusica.Count)];
-                    if (ix.Fuera.Contains(a.Key) || (vuelta < 3 && ultimos.Contains(a.Key)) || (vuelta < 2 && ped.Rechazados.Contains(a.Key))) continue;
+                    if (ix.Fuera.Contains(a.Key) || (perdon < 3 && ultimos.Contains(a.Key)) || (perdon < 2 && ped.Rechazados.Contains(a.Key))) continue;
                     RocolaOsInfArmaLocales(ix, a);
-                    for (int j = 0; j < a.Locales.Count && j < (vuelta == 1 ? 3 : 8); j++) cands.Add(a.Locales[j]);
+                    for (int j = 0; j < a.Locales.Count && j < (vuelta == 1 ? 3 : 8); j++) azar.Add(a.Locales[j]);
                 }
-                r.Por = vuelta == 1 ? "al azar de tu musica (nada mas encajaba)" : "de tu musica, aunque ya sono hace poco (no hay mas que poner)";
+                cands = azar;
+                if (vuelta == 2) cands.InsertRange(0, normales);   // (primero lo parecido, aunque sonara hace mas de 3 h)
+                if (vuelta >= 3 && ix.ConMusica.Count == 0) break;
+                r.Por = vuelta == 1 ? "al azar de tu musica (nada mas encajaba)" : vuelta == 2 ? "repite algo de hace mas de 3 h (no hay mas que poner)" : "de tu musica, aunque ya sono hace poco (no hay mas que poner)";
             }
             foreach (InfPieza p in cands)
             {
                 InfArtista a; ix.Artistas.TryGetValue(p.ArtKey, out a);
-                if (!RocolaOsInfVale(p, a, ped, regionalVale, sem, vuelta >= 2 ? vuelta - 1 : 0)) continue;
+                if (!RocolaOsInfVale(p, a, ped, regionalVale, sem, perdon)) continue;
                 double famaC = p.Rango >= 0 ? 1.0 - p.Rango / 12.0 : 0;
                 if (p.Hit) famaC = Math.Max(famaC, 0.8);
                 if (p.Veces > 0) famaC = Math.Max(famaC, Math.Min(1.0, Math.Log(1 + p.Veces, 2) / 5.0));
@@ -817,6 +1026,8 @@ namespace Rocola
                 p.Puntos = 0.38 * p.PAncla + 0.22 * p.PPerfil + 0.20 * p.PInt + 0.16 * fama + 0.04 * rnd.NextDouble();
                 if (p.PorResolver) p.Puntos -= 0.03;   // (cuesta una busqueda)
                 if (idiomaPuesto != 0 && p.Pais != null && RocolaOsInfHispanos.Contains(p.Pais) != (idiomaPuesto > 0)) p.Puntos *= RocolaOsInfOtroIdioma;
+                if (ped.Prisa) p.Puntos += p.Ruta != null ? 0.1 : p.PorResolver ? -0.3 : 0;
+                p.Puntos -= RocolaOsInfCansa(ped, p.ArtKey);   // (infinito-2: cada vez que ya salio su artista)
                 if (!buenas.Contains(p)) buenas.Add(p);
             }
             }
@@ -833,6 +1044,10 @@ namespace Rocola
             if (r.Por.Length == 0) r.Por = "parecida a «" + ancla.P.Titulo + "» de " + ancla.P.Artista;
             return r;
         }
+        // (infinito-2) lo que le cuesta a un artista cada vez que ya salio en la noche
+        private const double RocolaOsInfCansancio = 0.035;
+        private const int RocolaOsInfVecesMax = 5;   // (desde la quinta le cuesta mucho mas: otro antes que el)
+        private static double RocolaOsInfCansa(InfPedido ped, string artKey) { int n; return ped.VecesNoche.TryGetValue(artKey, out n) ? RocolaOsInfCansancio * n + (n >= RocolaOsInfVecesMax ? 0.15 : 0) : 0; }
         private static bool RocolaOsInfFueraGenero(string g) { return g != null && Array.IndexOf(RocolaOsInfGenerosFuera, g) >= 0; }
         // (la 59, bug infinito-3) una «por buscar» solo entra si se puede preguntar a Spotify ahora, o si ya se busco antes (no gasta peticion)
         private static bool RocolaOsInfSeBusca(InfPedido ped, string clave) { return ped.BuscarOk || (ped.Sabidas != null && ped.Sabidas.ContainsKey(clave)); }
@@ -843,17 +1058,18 @@ namespace Rocola
         private static bool RocolaOsInfTrasBuscar(InfPieza p, int estado, HashSet<string> noEstan, InfPedido ped)
         {
             if (estado > 0) return true;
-            if (estado == 0) noEstan.Add(p.Clave); else ped.BuscarOk = false;
+            if (estado == 0) noEstan.Add(p.Clave); else if (estado == -2) ped.Recientes.Add(p.Clave); else ped.BuscarOk = false;   // (-2: ya sono; en este pedido otra)
             return false;
         }
         // ¿puede sonar? (lo que NUNCA)
-        // perdon: 0 nada; 1 se perdona lo de las 3 horas (menos las 2 ultimas y lo que espera en la fila); 2 tambien lo de los ultimos 3 artistas
+        // perdon: 0 nada; 1 se repite lo de hace mas de 3 horas; 2 tambien lo de las 3 horas (menos las 2 ultimas y lo que espera en la fila); 3 tambien
+        // lo de los ultimos 3 artistas
         private static bool RocolaOsInfVale(InfPieza p, InfArtista a, InfPedido ped, bool regionalVale, List<InfSemilla> sem, int perdon = 0)
         {
             if (p.ArtKey.Length == 0 || p.TitKey.Length == 0) return false;
-            HashSet<string> rec = perdon == 0 ? ped.Recientes : ped.MuyRecientes;
+            HashSet<string> rec = perdon == 0 ? ped.Recientes : perdon == 1 ? ped.Recientes3 : ped.MuyRecientes;
             if (rec.Contains(p.Clave) || (p.Ruta != null && rec.Contains(p.Ruta)) || (p.Uri != null && rec.Contains(p.Uri))) return false;
-            if (perdon < 2) foreach (string u in ped.UltimosArtistas) if (u == p.ArtKey) return false;
+            if (perdon < 3) foreach (string u in ped.UltimosArtistas) if (u == p.ArtKey) return false;
             if (RocolaOsInfFueraGenero(p.Genero) || RocolaOsInfTiene(p.Titulo, new[] { "karaoke" }) || RocolaOsInfTiene(p.Disco, new[] { "karaoke" })) return false;
             if (p.DurMs > 0 && (p.DurMs < RocolaOsInfMinMs || p.DurMs > RocolaOsInfMaxMs)) return false;
             if (p.Uri != null && p.Explicita != 0 && RocolaOsSpotifyExplicitas.Encendida) return false;
@@ -874,6 +1090,12 @@ namespace Rocola
         private static void RocolaOsInfCompleta(InfIndice ix, InfPieza p)
         {
             InfArtista a; if (!ix.Artistas.TryGetValue(p.ArtKey, out a)) a = null;
+            if (p.Ruta != null && string.IsNullOrEmpty(p.GeneroCrudo))
+            {   // (una de tu musica que sono antes de saberse su etiqueta)
+                string carpeta = Path.GetDirectoryName(p.Ruta), crudo, xp = RocolaOsInfGeneroXp(ix, p.Ruta, null, carpeta, Path.GetFileName(carpeta ?? ""), p.Artista, out crudo);
+                if (crudo.Length > 0) p.GeneroCrudo = crudo;
+                if (RocolaOsInfGeneroManda(xp)) p.Genero = xp; else if (string.IsNullOrEmpty(p.Genero)) p.Genero = a != null && a.Genero != null ? a.Genero : xp;
+            }
             if ((string.IsNullOrEmpty(p.Genero) || p.Genero == "Otros") && a != null) p.Genero = a.Genero;
             if (p.Anio <= 0 && a != null) p.Anio = a.Anio;
             if (p.Pais == null && a != null) p.Pais = a.Pais;

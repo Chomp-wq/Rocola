@@ -27,7 +27,7 @@ namespace Rocola
     {
         internal const string RocolaOsInfFuncion = "infinito", RocolaOsInfClaveOn = "infinito_on", RocolaOsInfClaveNavidad = "infinito_navidad_cada", RocolaOsInfClaveSpotify = "infinito_spotify", RocolaOsInfClaveAnimo = "infinito_animo";
         internal const string RocolaOsInfArchivoHistorial = "rocola_infinito_historial.txt";
-        private const int RocolaOsInfEntraSeg = 25, RocolaOsInfHistorialMs = 3 * 3600 * 1000, RocolaOsInfSemillasMax = 15, RocolaOsInfIndiceVidaMs = 6 * 3600 * 1000;
+        private const int RocolaOsInfEntraSeg = 25, RocolaOsInfHistorialMs = 12 * 3600 * 1000, RocolaOsInfHistorialMax = 400, RocolaOsInfRecientesMs = 3 * 3600 * 1000, RocolaOsInfIndiceVidaMs = 6 * 3600 * 1000;
         private const int RocolaOsInfSpotifyHora = 30, RocolaOsInfSpotifyEntreMs = 3000, RocolaOsInfEsperaMs = 8000;
 
 #pragma warning disable CA2255
@@ -90,7 +90,7 @@ namespace Rocola
         // misma uri que la del infinito que sonaba se abria sin devolver (el cliente perdia su credito si fallaba) y una del infinito que se quitaba y
         // volvia con «Deshacer» ya no estaba en el conjunto (si fallaba, regalaba un credito).
 
-        // ================================================================== lo que sono (las ultimas 3 h; se guarda para un reinicio a media fiesta)
+        // ================================================================== lo que sono (las ultimas 12 h; se guarda para un reinicio a media fiesta)
         private sealed class InfVisto { internal string Clave = "", Llave = "", ArtKey = "", TitKey = "", Titulo = "", Artista = "", GeneroCrudo = ""; internal long Ms; internal bool Manual, DeInf, Spotify; }
         private readonly List<InfVisto> rocolaOsInfVistos = new List<InfVisto>();
         private PlayItem rocolaOsInfVisto;
@@ -107,8 +107,15 @@ namespace Rocola
         // ================================================================== lo compartido con el hilo del cerebro
         private readonly object rocolaOsInfCerrojo = new object();
         private InfPedido rocolaOsInfPedido;           // lo que espera el hilo
-        private InfEleccion rocolaOsInfListo;          // la elegida, esperando su turno
-        private string rocolaOsInfListoFirma = "";
+        // (infinito-3) LAS PENSADAS: hasta 5, en orden. La primera ya trae su cancion de Spotify; las demas se buscan cuando les toca ser la primera
+        // (una busqueda por cancion que suena, como antes). Saltar una no deja la rocola callada: entra la siguiente. Se vuelven a pensar si alguien
+        // pone algo o cambia el animo.
+        private const int RocolaOsInfPensadasMax = 5;
+        private readonly List<InfEleccion> rocolaOsInfPensadas = new List<InfEleccion>();
+        private string rocolaOsInfPensadasFirma = "";
+        private int rocolaOsInfPensadasVez;            // cambia cada vez que se tiran (lo que se pensaba antes ya no entra)
+        private bool rocolaOsInfDebePedir = true;      // una vez por cancion: «lo mejor de ARTISTA» de Spotify
+        private readonly HashSet<string> rocolaOsInfTachadas = new HashSet<string>(StringComparer.Ordinal);   // quitadas de la lista o que no pudieron entrar
         private bool rocolaOsInfPensando;
         private string rocolaOsInfAviso = "";
         private Thread rocolaOsInfHilo;
@@ -131,7 +138,7 @@ namespace Rocola
                 if (sinF12) RocolaOs.Apunta(RocolaOsInfFuncion, "el ∞ esta encendido pero «Pedir musica desde el telefono» esta apagado (Ctrl+F3 -> Telefono): no pone nada hasta que se vuelva a prender");
                 else if (RocolaOsTelefonoPedir.Activa) RocolaOs.Apunta(RocolaOsInfFuncion, "«Pedir musica desde el telefono» otra vez encendido: el ∞ sigue como lo dejo el dueno");
             }
-            if (!on) { RocolaOsInfQuitaDeLaFila(false, sinF12 ? "«Pedir musica desde el telefono» esta apagado" : "se apago el infinito"); lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; rocolaOsInfPedido = null; } rocolaOsInfIxVer = int.MinValue; return; }
+            if (!on) { RocolaOsInfQuitaDeLaFila(false, sinF12 ? "«Pedir musica desde el telefono» esta apagado" : "se apago el infinito"); RocolaOsInfTiraPensadas(true); rocolaOsInfIxVer = int.MinValue; return; }
             if (startupReadPending || libBuilding) return;
             // 1. LO PAGADO MANDA: lo del infinito que espera delante de algo puesto a mano sale de la fila
             bool hayManual = false, hayInf = false;
@@ -142,19 +149,70 @@ namespace Rocola
             double resta = RocolaOsInfResta();
             PlayItem n = nowPlaying;
             string firma = RocolaOsInfFirma();
-            InfEleccion listo; string listoFirma; bool pensando;
-            lock (rocolaOsInfCerrojo) { listo = rocolaOsInfListo; listoFirma = rocolaOsInfListoFirma; pensando = rocolaOsInfPensando; }
             bool tiempo = n == null || (resta >= 0 && resta <= RocolaOsInfEntraSeg) || (n.IsVideo == false && resta < 0);
-            if (listo != null && listo.Pieza != null)
+            bool pensando, viejas, hay; InfEleccion lista = null; int cuantas; bool falta;
+            lock (rocolaOsInfCerrojo)
             {
-                if (listoFirma != firma && n != null && (resta < 0 || resta > 12) && !pensando) { RocolaOsInfPide(firma); return; }   // (ya no va con lo que suena: otra)
-                if (!tiempo) return;
-                lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; }
-                if (!RocolaOsInfPone(listo)) { RocolaOsInfPide(firma); }
+                pensando = rocolaOsInfPensando; hay = rocolaOsInfPensadas.Count > 0;
+                viejas = hay && rocolaOsInfPensadasFirma != firma;
+            }
+            // (ya no va con lo que se puso: se piensan otra vez, si queda tiempo)
+            if (viejas && n != null && (resta < 0 || resta > 12) && !pensando) { RocolaOsInfTiraPensadas(false); RocolaOsInfPide(firma); return; }
+            if (tiempo) lista = RocolaOsInfTomaLista(null);
+            if (lista != null)
+            {
+                if (!RocolaOsInfPone(lista)) { if (lista.Pieza.Ruta != null) rocolaOsInfTachadas.Add(lista.Pieza.Clave); }
                 return;
             }
+            bool sinBuscar;   // (la primera aun no tiene su cancion de Spotify: se busca ya, sin esperar al reintento)
+            lock (rocolaOsInfCerrojo) { cuantas = rocolaOsInfPensadas.Count; falta = cuantas < RocolaOsInfPensadasMax; sinBuscar = cuantas > 0 && rocolaOsInfPensadas[0].Pieza.PorResolver; }
             // (si la ultima vez no hubo que poner, se vuelve a intentar cada 10 s -o al cambiar lo que suena-, no cada segundo)
-            if (!pensando && (firma != rocolaOsInfFalloFirma || Environment.TickCount64 >= rocolaOsInfFalloHasta)) RocolaOsInfPide(firma);
+            string fallo = firma + "|" + (n != null ? n.PathKey() : "-");
+            if (!pensando && (sinBuscar || falta && (fallo != rocolaOsInfFalloFirma || Environment.TickCount64 >= rocolaOsInfFalloHasta))) RocolaOsInfPide(firma);
+        }
+        // saca la primera pensada que ya puede sonar (o la de esa clave, aunque no sea la primera)
+        private InfEleccion RocolaOsInfTomaLista(string clave)
+        {
+            lock (rocolaOsInfCerrojo)
+                for (int i = 0; i < rocolaOsInfPensadas.Count; i++)
+                {
+                    InfEleccion e = rocolaOsInfPensadas[i];
+                    if (e.Pieza.PorResolver || (clave != null && e.Pieza.Clave != clave)) continue;
+                    rocolaOsInfPensadas.RemoveAt(i);
+                    return e;
+                }
+            return null;
+        }
+        private void RocolaOsInfTiraPensadas(bool tambienElPedido)
+        {
+            lock (rocolaOsInfCerrojo) { rocolaOsInfPensadas.Clear(); rocolaOsInfPensadasVez++; if (tambienElPedido) rocolaOsInfPedido = null; }
+        }
+
+        // (infinito-3) para el celular (la pagina va despues): leer las pensadas, quitar una y tomar una (subirla a la fila)
+        internal sealed class InfSiguiente { internal string Clave = "", Titulo = "", Artista = "", Llave = "", Motivo = ""; }
+        internal List<InfSiguiente> RocolaOsInfSiguientes()
+        {
+            List<InfSiguiente> l = new List<InfSiguiente>(RocolaOsInfPensadasMax);
+            lock (rocolaOsInfCerrojo)
+                foreach (InfEleccion e in rocolaOsInfPensadas)
+                    l.Add(new InfSiguiente { Clave = e.Pieza.Clave, Titulo = e.Pieza.Titulo, Artista = e.Pieza.Artista, Llave = e.Pieza.Ruta ?? e.Pieza.Uri ?? "", Motivo = e.Por });
+            return l;
+        }
+        internal bool RocolaOsInfSiguienteQuita(string clave)
+        {
+            lock (rocolaOsInfCerrojo)
+                for (int i = 0; i < rocolaOsInfPensadas.Count; i++)
+                    if (rocolaOsInfPensadas[i].Pieza.Clave == clave) { rocolaOsInfPensadas.RemoveAt(i); rocolaOsInfTachadas.Add(clave); return true; }
+            return false;
+        }
+        internal bool RocolaOsInfSiguienteToma(string clave)
+        {
+            InfEleccion e = RocolaOsInfTomaLista(clave);
+            if (e != null) return RocolaOsInfPone(e);
+            lock (rocolaOsInfCerrojo)   // (aun sin su cancion de Spotify: pasa a ser la primera y entra en cuanto se encuentre)
+                for (int i = 0; i < rocolaOsInfPensadas.Count; i++)
+                    if (rocolaOsInfPensadas[i].Pieza.Clave == clave) { e = rocolaOsInfPensadas[i]; rocolaOsInfPensadas.RemoveAt(i); rocolaOsInfPensadas.Insert(0, e); return true; }
+            return false;
         }
         private string rocolaOsInfFalloFirma = ""; private long rocolaOsInfFalloHasta; private string rocolaOsInfFalloDicho = ""; private long rocolaOsInfFalloDichoMs;
         // cuanto le falta a la que suena, en segundos (-1: nada suena, es un video o no se sabe)
@@ -166,15 +224,12 @@ namespace Rocola
             return -1;
         }
 
-        // la firma de lo que suena y lo puesto a mano (si cambia, la elegida ya no va)
+        // la firma de lo puesto a mano (si cambia, las pensadas ya no van). No entra la que suena: si no, al empezar cada una del infinito se tirarian
         private string RocolaOsInfFirma()
         {
-            StringBuilder sb = new StringBuilder(64);
-            PlayItem n = nowPlaying;
-            sb.Append(n != null ? n.PathKey() : "-");
-            if (rocolaOsInfVistos.Count > 0) sb.Append('|').Append(rocolaOsInfVistos[rocolaOsInfVistos.Count - 1].Ms);
-            sb.Append('|').Append(RocolaOs.AjusteEntero(RocolaOsInfClaveAnimo)).Append('|').Append(rocolaOsInfRechazados.Count);
-            return sb.ToString();
+            long manual = 0;
+            for (int i = rocolaOsInfVistos.Count - 1; i >= 0; i--) if (rocolaOsInfVistos[i].Manual) { manual = rocolaOsInfVistos[i].Ms; break; }
+            return manual + "|" + RocolaOs.AjusteEntero(RocolaOsInfClaveAnimo) + "|" + DateTime.Now.Month;
         }
 
         // ================================================================== lo que suena: al historial
@@ -206,9 +261,7 @@ namespace Rocola
             InfVisto v = RocolaOsInfVistoDe(n.Song.Title, n.Song.Artist, n.Song.Path, n.Song.Genre);
             v.DeInf = RocolaOsInfEs(n); v.Manual = !v.DeInf;
             v.Ms = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            rocolaOsInfVistos.Add(v);
-            long corte = v.Ms - RocolaOsInfHistorialMs;
-            while (rocolaOsInfVistos.Count > 0 && (rocolaOsInfVistos[0].Ms < corte || rocolaOsInfVistos.Count > 120)) rocolaOsInfVistos.RemoveAt(0);
+            RocolaOsInfRecuerda(rocolaOsInfVistos, v);
             // las navidenas: una puesta a mano tambien cuenta (la siguiente del infinito espera su turno)
             InfPieza comoPieza = new InfPieza { Titulo = v.Titulo, Disco = n.Song.Album ?? "", GeneroCrudo = v.GeneroCrudo, Genero = string.IsNullOrEmpty(v.GeneroCrudo) ? null : GenreLabel(v.GeneroCrudo) };
             if (RocolaOsInfEsNavidena(comoPieza)) rocolaOsInfDesdeNavidena = 0;
@@ -230,10 +283,13 @@ namespace Rocola
             return null;
         }
         // una del infinito que el dueno salto al poco de empezar o quito de la fila
-        private void RocolaOsInfRechaza(PlayItem it, string como)
+        private InfRechazo RocolaOsInfRechaza(PlayItem it, string como)
         {
             InfPieza x;
-            if (it == null || !rocolaOsInfMarcas.TryGetValue(it, out x) || x == null) return;
+            if (it == null || !rocolaOsInfMarcas.TryGetValue(it, out x) || x == null) return null;
+            InfRechazo rz = new InfRechazo { ArtKey = x.ArtKey };
+            rz.Habia = rocolaOsInfRechazados.TryGetValue(x.ArtKey, out rz.Antes);
+            double sesgoAntes = rocolaOsInfSesgo;
             if (x.ArtKey.Length > 0) rocolaOsInfRechazados[x.ArtKey] = Environment.TickCount64 + RocolaOsInfRechazoMs;
             if (x.Conf >= 0.5f && x.Objetivo >= 0)
             {   // mas movida de lo que se buscaba y no gusto: un poco mas tranquilo (y al reves)
@@ -241,7 +297,18 @@ namespace Rocola
                 rocolaOsInfSesgo = Math.Max(-0.25, Math.Min(0.25, rocolaOsInfSesgo));
             }
             RocolaOs.Apunta(RocolaOsInfFuncion, "«" + x.Titulo + "» de «" + x.Artista + "» " + como + ": ese artista no vuelve en 2 h" + (Math.Abs(rocolaOsInfSesgo) > 0.001 ? "; el animo se corre " + D2(rocolaOsInfSesgo) : ""));
-            lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; }   // (la elegida se penso con lo de antes)
+            lock (rocolaOsInfCerrojo) { rocolaOsInfPensadas.RemoveAll(p => p.Pieza.ArtKey == x.ArtKey); rocolaOsInfPensadasVez++; }   // (solo las suyas)
+            rz.Sesgo = rocolaOsInfSesgo - sesgoAntes;
+            return rz;
+        }
+        // (infinito-b8) lo que cambio un «quitar», para que «Deshacer» lo regrese
+        private sealed class InfRechazo { internal string ArtKey = ""; internal bool Habia; internal long Antes; internal double Sesgo; }
+        private void RocolaOsInfPerdona(InfRechazo rz)
+        {
+            if (rz == null) return;
+            if (rz.ArtKey.Length > 0) { if (rz.Habia) rocolaOsInfRechazados[rz.ArtKey] = rz.Antes; else rocolaOsInfRechazados.Remove(rz.ArtKey); }
+            rocolaOsInfSesgo -= rz.Sesgo;
+            RocolaOs.Apunta(RocolaOsInfFuncion, "se deshizo quitarla: ese artista vuelve a valer");
         }
         private static InfVisto RocolaOsInfVistoDe(string titulo, string artista, string llave, string genero)
         {
@@ -250,11 +317,18 @@ namespace Rocola
             v.Spotify = RocolaOsSpotify.EsUriDeCancion(v.Llave);
             return v;
         }
+        // anade lo que sono y olvida lo de mas de 12 h (o lo que pase de 400)
+        private static void RocolaOsInfRecuerda(List<InfVisto> vistos, InfVisto v)
+        {
+            vistos.Add(v);
+            long corte = v.Ms - RocolaOsInfHistorialMs;
+            while (vistos.Count > 0 && (vistos[0].Ms < corte || vistos.Count > RocolaOsInfHistorialMax)) vistos.RemoveAt(0);
+        }
         private int rocolaOsInfGuardando;
         private void RocolaOsInfGuardaHistorial()
         {
             StringBuilder sb = new StringBuilder(4096);
-            sb.Append("# el infinito: lo que sono en las ultimas 3 h (ms, a mano, del infinito, ruta o uri, titulo, artista, genero)\n");
+            sb.Append("# el infinito: lo que sono en las ultimas 12 h (ms, a mano, del infinito, ruta o uri, titulo, artista, genero)\n");
             foreach (InfVisto v in rocolaOsInfVistos)
                 sb.Append(v.Ms.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(v.Manual ? '1' : '0').Append('\t').Append(v.DeInf ? '1' : '0').Append('\t')
                   .Append(Limpio(v.Llave)).Append('\t').Append(Limpio(v.Titulo)).Append('\t').Append(Limpio(v.Artista)).Append('\t').Append(Limpio(v.GeneroCrudo)).Append('\n');
@@ -283,7 +357,7 @@ namespace Rocola
                     InfVisto v = RocolaOsInfVistoDe(c[4], c[5], c[3], c[6]); v.Ms = ms; v.Manual = c[1] == "1"; v.DeInf = c[2] == "1";
                     rocolaOsInfVistos.Add(v);
                 }
-                if (rocolaOsInfVistos.Count > 0) RocolaOs.Apunta(RocolaOsInfFuncion, "lo que sono en las ultimas 3 h: " + rocolaOsInfVistos.Count + " canciones (de " + RocolaOsInfArchivoHistorial + ")");
+                if (rocolaOsInfVistos.Count > 0) RocolaOs.Apunta(RocolaOsInfFuncion, "lo que sono en las ultimas 12 h: " + rocolaOsInfVistos.Count + " canciones (de " + RocolaOsInfArchivoHistorial + ")");
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsInfFuncion, "leer lo que sono", ex); }
         }
@@ -314,26 +388,30 @@ namespace Rocola
         private void RocolaOsInfPide(string firma)
         {
             InfPedido ped = new InfPedido { Firma = firma, Callada = nowPlaying == null };
-            // la semilla: lo puesto a mano en la fila (no deberia haber: entonces no se pide) y lo que sono, lo mas reciente primero
-            int k = 0;
-            for (int i = rocolaOsInfVistos.Count - 1; i >= 0 && ped.Semillas.Count < RocolaOsInfSemillasMax; i--, k++)
-            {
-                InfVisto v = rocolaOsInfVistos[i];
-                InfPieza p = new InfPieza { Titulo = v.Titulo, Artista = v.Artista, ArtKey = v.ArtKey, TitKey = v.TitKey, GeneroCrudo = v.GeneroCrudo };
-                if (v.Spotify) p.Uri = v.Llave; else if (v.Llave.Length > 0) p.Ruta = v.Llave;
-                p.Genero = string.IsNullOrEmpty(v.GeneroCrudo) ? null : GenreLabel(v.GeneroCrudo);
-                if (!v.Spotify && v.Llave.Length > 0) { Dictionary<string, int> an = RocolaOsAnios.Publicado; int dato; if (an != null && an.TryGetValue(v.Llave, out dato)) p.Anio = RocolaOsAnios.AnioDe(dato); }
-                double peso = (v.Manual ? 2.0 : 0.7) * Math.Pow(0.85, k);
-                ped.Semillas.Add(new InfSemilla { P = p, Peso = peso, Manual = v.Manual });
+            List<InfEleccion> pensadas; lock (rocolaOsInfCerrojo) { pensadas = new List<InfEleccion>(rocolaOsInfPensadas); ped.Vez = rocolaOsInfPensadasVez; }
+            ped.Extra = pensadas.Count > 0;
+            ped.Suena = nowPlaying != null ? nowPlaying.PathKey() : "-";
+            ped.Prisa = nowPlaying == null && pensadas.Count == 0;
+            long ahoraUtc = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            List<InfVisto> vistos = rocolaOsInfVistos;
+            if (pensadas.Count > 0)
+            {   // (como si las pensadas ya hubieran sonado: la siguiente sigue a la ultima y no las repite)
+                vistos = new List<InfVisto>(rocolaOsInfVistos);
+                foreach (InfEleccion pe in pensadas)
+                {
+                    InfPieza x = pe.Pieza;
+                    InfVisto v = RocolaOsInfVistoDe(x.Titulo, x.Artista, x.Ruta ?? x.Uri ?? "", x.GeneroCrudo);
+                    v.ArtKey = x.ArtKey; v.TitKey = x.TitKey; v.Clave = x.Clave; v.DeInf = true; v.Ms = ahoraUtc;
+                    vistos.Add(v);
+                }
             }
-            long corte = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - RocolaOsInfHistorialMs;
-            foreach (InfVisto v in rocolaOsInfVistos) if (v.Ms >= corte) { ped.Recientes.Add(v.Clave); if (v.Llave.Length > 0) ped.Recientes.Add(v.Llave); }
-            for (int i = rocolaOsInfVistos.Count - 1; i >= 0 && ped.UltimosArtistas.Count < 3; i--) if (rocolaOsInfVistos[i].ArtKey.Length > 0) ped.UltimosArtistas.Add(rocolaOsInfVistos[i].ArtKey);
-            for (int i = rocolaOsInfVistos.Count - 1, m = 0; i >= 0 && m < 2; i--, m++) { ped.MuyRecientes.Add(rocolaOsInfVistos[i].Clave); if (rocolaOsInfVistos[i].Llave.Length > 0) ped.MuyRecientes.Add(rocolaOsInfVistos[i].Llave); }
+            RocolaOsInfHistoria(ped, vistos, ahoraUtc);
+            foreach (string t in rocolaOsInfTachadas) { ped.Recientes.Add(t); ped.Recientes3.Add(t); ped.MuyRecientes.Add(t); }
+            if (rocolaOsInfDebePedir || pensadas.Count == 0) { ped.PideSpotify = true; rocolaOsInfDebePedir = false; }
             foreach (PlayItem q in queue) if (q != null && q.Song != null)
             {
                 string qc = RocolaOsInfArtKey(q.Song.Artist) + "\n" + RocolaOsInfTitKey(q.Song.Title);
-                ped.Recientes.Add(q.Song.Path ?? ""); ped.Recientes.Add(qc); ped.MuyRecientes.Add(q.Song.Path ?? ""); ped.MuyRecientes.Add(qc);
+                ped.Recientes.Add(q.Song.Path ?? ""); ped.Recientes.Add(qc); ped.Recientes3.Add(q.Song.Path ?? ""); ped.Recientes3.Add(qc); ped.MuyRecientes.Add(q.Song.Path ?? ""); ped.MuyRecientes.Add(qc);
             }
             string no;
             ped.SpotifyOk = RocolaOs.AjusteSiNo(RocolaOsInfClaveSpotify) && RocolaOsSpotify.Encendido && RocolaOsSpotify.PuedePedir(out no);
@@ -347,7 +425,9 @@ namespace Rocola
             }
             int cada = RocolaOs.AjusteEntero(RocolaOsInfClaveNavidad);
             if (rocolaOsInfDesdeNavidena < 0) rocolaOsInfDesdeNavidena = Math.Max(0, cada / 2);   // (la primera, a media vuelta)
-            ped.TocaNavidad = ped.Diciembre && cada > 0 && rocolaOsInfDesdeNavidena >= cada;
+            int desde = rocolaOsInfDesdeNavidena;
+            foreach (InfEleccion pe in pensadas) desde = pe.Pieza.Navidena ? 0 : desde + 1;
+            ped.TocaNavidad = ped.Diciembre && cada > 0 && desde >= cada;
             // la foto de la biblioteca y de lo mas sonado (solo si cambio la biblioteca o cada 6 h)
             SearchItem[] items = rocolaOsB2Items; int ver = Volatile.Read(ref rocolaOsB2Ver);
             long ahora = Environment.TickCount64;
@@ -357,10 +437,43 @@ namespace Rocola
                 ped.Items = items;
                 ped.Veces = new Dictionary<string, int>(songCounts, StringComparer.OrdinalIgnoreCase);
                 ped.VecesArtista = new Dictionary<string, int>(artistCounts, StringComparer.OrdinalIgnoreCase);
+                ped.GenCancion = new Dictionary<string, string>(songGenre, StringComparer.OrdinalIgnoreCase);
+                ped.GenDisco = new Dictionary<string, string>(discTag, StringComparer.OrdinalIgnoreCase);
+                ped.GenArtista = new Dictionary<string, string>(artistTag, StringComparer.OrdinalIgnoreCase);
             }
             lock (rocolaOsInfCerrojo) { rocolaOsInfPedido = ped; rocolaOsInfPensando = true; }
             if (rocolaOsInfHilo == null) { rocolaOsInfParar = false; rocolaOsInfHilo = RocolaOs.Hilo("infinito", RocolaOsInfTrabaja); }
             rocolaOsInfDespierta.Set();
+        }
+
+        // LA SEMILLA Y LO QUE NO SE REPITE, DE LO QUE SONO (infinito-1): lo puesto a mano de TODA la noche (las 8 ultimas de 12 h) manda siempre sobre lo
+        // que puso el infinito; antes solo se miraban las 15 ultimas canciones, y a la hora ya no quedaba nada de la gente. Lo mas nuevo pesa mas.
+        private const int RocolaOsInfManualMax = 8, RocolaOsInfSuyasMax = 7;
+        private static void RocolaOsInfHistoria(InfPedido ped, List<InfVisto> vistos, long ahora)
+        {
+            Dictionary<string, int> anios = RocolaOsAnios.Publicado;
+            int manuales = 0, suyas = 0;
+            for (int i = vistos.Count - 1; i >= 0 && (manuales < RocolaOsInfManualMax || suyas < RocolaOsInfSuyasMax); i--)
+            {
+                InfVisto v = vistos[i];
+                if (ahora - v.Ms > RocolaOsInfHistorialMs) break;
+                if (v.Manual ? manuales >= RocolaOsInfManualMax : suyas >= RocolaOsInfSuyasMax) continue;
+                InfPieza p = new InfPieza { Titulo = v.Titulo, Artista = v.Artista, ArtKey = v.ArtKey, TitKey = v.TitKey, GeneroCrudo = v.GeneroCrudo };
+                if (v.Spotify) p.Uri = v.Llave; else if (v.Llave.Length > 0) p.Ruta = v.Llave;
+                p.Genero = string.IsNullOrEmpty(v.GeneroCrudo) ? null : GenreLabel(v.GeneroCrudo);
+                if (!v.Spotify && v.Llave.Length > 0) { int dato; if (anios != null && anios.TryGetValue(v.Llave, out dato)) p.Anio = RocolaOsAnios.AnioDe(dato); }
+                double peso = v.Manual ? 2.0 * Math.Max(0.5, Math.Pow(0.85, manuales++)) : 0.45 * Math.Pow(0.85, suyas++);
+                ped.Semillas.Add(new InfSemilla { P = p, Peso = peso, Manual = v.Manual });
+            }
+            foreach (InfVisto v in vistos)
+            {
+                if (ahora - v.Ms > RocolaOsInfHistorialMs) continue;
+                ped.Recientes.Add(v.Clave); if (v.Llave.Length > 0) ped.Recientes.Add(v.Llave);
+                if (ahora - v.Ms <= RocolaOsInfRecientesMs) { ped.Recientes3.Add(v.Clave); if (v.Llave.Length > 0) ped.Recientes3.Add(v.Llave); }
+                int n; if (v.ArtKey.Length > 0) { ped.VecesNoche.TryGetValue(v.ArtKey, out n); ped.VecesNoche[v.ArtKey] = n + 1; }
+            }
+            for (int i = vistos.Count - 1; i >= 0 && ped.UltimosArtistas.Count < 3; i--) if (vistos[i].ArtKey.Length > 0) ped.UltimosArtistas.Add(vistos[i].ArtKey);
+            for (int i = vistos.Count - 1, m = 0; i >= 0 && m < 2; i--, m++) { ped.MuyRecientes.Add(vistos[i].Clave); if (vistos[i].Llave.Length > 0) ped.MuyRecientes.Add(vistos[i].Llave); }
         }
 
         // ================================================================== meterla en la fila (en el hilo de la pantalla)
@@ -371,6 +484,9 @@ namespace Rocola
             if (x.Ruta != null)
             {
                 if (x.T == null || EstaDanada(x.T.Path)) return false;
+                // (infinito-b5) el limite de 1:30 a 8 min tambien en tu musica: la duracion que XP ya sabe (un popurri de una hora no entra)
+                double dura = SegundosDe(x.T.Path) * 1000.0;
+                if (dura > 0 && (dura < RocolaOsInfMinMs || dura > RocolaOsInfMaxMs)) { RocolaOs.Apunta(RocolaOsInfFuncion, "«" + x.Titulo + "» dura " + (dura / 1000).ToString("0", CultureInfo.InvariantCulture) + " s: no entra"); return false; }
                 it = new PlayItem(); it.IsVideo = false; it.Song = x.T; it.Disc = RocolaOsDoradoDisco(x.T, x.D);
             }
             else
@@ -390,6 +506,7 @@ namespace Rocola
             if (attractOn) ExitAttract();
             queue.Add(it);
             rocolaOsInfPuestas++;
+            rocolaOsInfDebePedir = true;
             if (x.Navidena) rocolaOsInfDesdeNavidena = 0;
             bool callada = nowPlaying == null;
             if (callada) PlayNext();
@@ -412,7 +529,7 @@ namespace Rocola
                 if (an != "0" && an != "1" && an != "2") { codigo = 400; mal = "Ese ánimo no existe."; return null; }
                 RocolaOs.PonAjuste(RocolaOsInfClaveAnimo, an);
                 RocolaOs.Apunta(RocolaOsInfFuncion, "«" + nombre + "» puso el animo del infinito en " + (an == "1" ? "mas tranquilo" : an == "2" ? "mas movido" : "seguir lo que suena"));
-                lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; }
+                RocolaOsInfTiraPensadas(false);
                 if (!RocolaOsInfQuitaLaElegida()) { }
                 RocolaOsInfLatido();
                 return TfRespuesta("\"resultado\":{\"ok\":true}");
@@ -422,7 +539,7 @@ namespace Rocola
             bool on = v == "1";
             RocolaOs.PonAjuste(RocolaOsInfClaveOn, on ? "1" : "0");
             RocolaOs.Apunta(RocolaOsInfFuncion, "«" + nombre + "» " + (on ? "encendio" : "apago") + " el infinito");
-            if (!on) { RocolaOsInfQuitaDeLaFila(false, "se apago el infinito"); lock (rocolaOsInfCerrojo) { rocolaOsInfListo = null; rocolaOsInfPedido = null; } }
+            if (!on) { RocolaOsInfQuitaDeLaFila(false, "se apago el infinito"); RocolaOsInfTiraPensadas(true); }
             else { RocolaOsInfDespierta(); RocolaOsInfLatido(); }
             return TfRespuesta("\"resultado\":{\"ok\":true}");
         }
@@ -448,8 +565,8 @@ namespace Rocola
             foreach (PlayItem q in queue) if (RocolaOsInfEs(q) && q.Song != null) { sigue = RocolaOsVida.Limpia(TelTitulo(q.Song.Title, q.Song.Path)) + " · " + RocolaOsVida.Limpia(q.Song.Artist); de = RocolaOsSpotify.EsUriDeCancion(q.Song.Path) ? "spotify" : "local"; break; }
             if (sigue.Length == 0)
             {
-                InfEleccion l; lock (rocolaOsInfCerrojo) l = rocolaOsInfListo;
-                if (l != null && l.Pieza != null) { sigue = RocolaOsVida.Limpia(l.Pieza.Ruta != null ? TituloSinPista(l.Pieza.Titulo) : l.Pieza.Titulo) + " · " + RocolaOsVida.Limpia(l.Pieza.Artista); de = l.Pieza.Ruta != null ? "local" : "spotify"; }
+                InfEleccion l; lock (rocolaOsInfCerrojo) l = rocolaOsInfPensadas.Count > 0 ? rocolaOsInfPensadas[0] : null;
+                if (l != null && l.Pieza != null) { sigue = RocolaOsVida.Limpia(l.Pieza.Titulo) + " · " + RocolaOsVida.Limpia(l.Pieza.Artista); de = l.Pieza.Ruta != null ? "local" : "spotify"; }
             }
             string aviso; lock (rocolaOsInfCerrojo) aviso = rocolaOsInfAviso ?? "";
             bool manual = false; foreach (PlayItem q in queue) if (q != null && !RocolaOsInfEs(q)) { manual = true; break; }
@@ -498,17 +615,20 @@ namespace Rocola
                     if (ped.Items != null || rocolaOsInfIx == null) rocolaOsInfIx = RocolaOsInfConstruye(ped);
                     InfIndice ix = rocolaOsInfIx;
                     InfEleccion e = null;
+                    RocolaOsInfResuelvePrimera(ped);
+                    bool falta; lock (rocolaOsInfCerrojo) falta = rocolaOsInfPensadas.Count < RocolaOsInfPensadasMax;
+                    if (!falta) { lock (rocolaOsInfCerrojo) rocolaOsInfPensando = false; continue; }
                     // la intensidad de lo que va sonando (las de tu musica que aun no se midieron: las 4 mas recientes)
                     { List<InfPieza> sm = new List<InfPieza>(); foreach (InfSemilla s in ped.Semillas) if (s.P.Ruta != null && sm.Count < 4) sm.Add(s.P); RocolaOsInfMideDelPedido(ped, ix, sm, 4, 4000); }
-                    bool medidas = false;
-                    for (int intento = 0; intento < 5 && !rocolaOsInfParar; intento++)
+                    bool medidas = ped.Prisa;
+                    for (int intento = 0; intento < 8 && !rocolaOsInfParar; intento++)
                     {
                         RocolaOsInfRecibe();
                         e = RocolaOsInfElige(ix, ped, rnd, rocolaOsInfNoEstan);
                         // las mejores de tu musica sin su intensidad medida: se miden (una vez por cancion) y se vuelve a elegir con lo medido
-                        if (!medidas && e.Medir.Count > 0) { medidas = true; if (RocolaOsInfMideDelPedido(ped, ix, e.Medir, 10, 8000) > 0) continue; }
+                        if (!medidas && e.Medir.Count > 0) { medidas = true; if (RocolaOsInfMideDelPedido(ped, ix, e.Medir, ped.Extra ? 3 : 10, ped.Extra ? 3000 : 8000) > 0) continue; }
                         // lo que convendria tener de Spotify: los primeros de una vez si no hay nada que poner; si no, poco a poco
-                        if (ped.SpotifyOk && e.Pedir.Count > 0)
+                        if (ped.SpotifyOk && e.Pedir.Count > 0 && (ped.PideSpotify || e.Pieza == null))
                         {
                             rocolaOsInfPorPedir = new List<InfArtista>(e.Pedir);
                             int rafaga = e.Pieza == null ? 3 : 1;
@@ -517,8 +637,10 @@ namespace Rocola
                             if (e.Pieza == null && pedidas > 0) { RocolaOsInfEspera(); continue; }
                         }
                         if (e.Pieza == null) break;
-                        if (!e.Pieza.PorResolver) break;
-                        if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza), rocolaOsInfNoEstan, ped)) break;
+                        // (tu musica sin genero: se lee su etiqueta; si resulta banda, karaoke o navidena, se elige otra vez)
+                        if (RocolaOsInfLeeEtiqueta(ix, e.Pieza)) { e = null; continue; }
+                        if (!e.Pieza.PorResolver || ped.Extra) break;   // (las de atras se buscan cuando les toque)
+                        if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza, ped), rocolaOsInfNoEstan, ped)) break;
                         e = null;
                     }
                     long ms = Environment.TickCount64 - t0;
@@ -526,13 +648,18 @@ namespace Rocola
                     lock (rocolaOsInfCerrojo)
                     {
                         rocolaOsInfPensando = false;
-                        if (e != null && e.Pieza != null) { rocolaOsInfListo = e; rocolaOsInfListoFirma = ped.Firma; rocolaOsInfAviso = ped.SpotifyOk || !RocolaOs.AjusteSiNo(RocolaOsInfClaveSpotify) ? "" : "Spotify no está disponible ahora: solo tu música."; }
-                        else rocolaOsInfAviso = "No encontré nada que encaje: pon una canción en la fila.";
+                        if (ped.Vez != rocolaOsInfPensadasVez) continue;   // (mientras se pensaba cambio lo puesto, el animo o se salto una)
+                        if (e != null && e.Pieza != null)
+                        {
+                            rocolaOsInfPensadas.Add(e); rocolaOsInfPensadasFirma = ped.Firma;
+                            rocolaOsInfAviso = ped.SpotifyOk || !RocolaOs.AjusteSiNo(RocolaOsInfClaveSpotify) ? "" : "Spotify no está disponible ahora: solo tu música.";
+                        }
+                        else if (!ped.Extra) rocolaOsInfAviso = "No encontré nada que encaje: pon una canción en la fila.";
                     }
                     if (e == null || e.Pieza == null)
                     {
                         string por = e != null ? e.Por : "sin respuesta de Spotify";
-                        rocolaOsInfFalloFirma = ped.Firma; rocolaOsInfFalloHasta = Environment.TickCount64 + 10000;
+                        rocolaOsInfFalloFirma = ped.Firma + "|" + ped.Suena; rocolaOsInfFalloHasta = Environment.TickCount64 + (ped.Extra ? 60000 : 10000);
                         // (una vez por motivo, y de nuevo a los 5 min: no un renglon por segundo)
                         if (por != rocolaOsInfFalloDicho || Environment.TickCount64 - rocolaOsInfFalloDichoMs > 300000)
                         { rocolaOsInfFalloDicho = por; rocolaOsInfFalloDichoMs = Environment.TickCount64; RocolaOs.Apunta(RocolaOsInfFuncion, "no se encontro que poner (" + por + ", " + ms + " ms); se vuelve a intentar cada 10 s"); }
@@ -545,6 +672,17 @@ namespace Rocola
         // (la 59, fiesta-12) CON LA ROCOLA CALLADA no se mide antes de escoger (eran hasta 4 s mas 8 s de silencio): la intensidad sale del artista o del
         // genero, y en el siguiente pedido, ya con musica, se mide como siempre
         private int RocolaOsInfMideDelPedido(InfPedido ped, InfIndice ix, List<InfPieza> l, int tope, int ms) { return ped.Callada ? 0 : RocolaOsInfMideVarias(ix, l, tope, ms); }
+        // (infinito-3) la primera de las pensadas, sin su cancion de Spotify: se busca ahora (sin llave o sin respuesta sale de la lista, sin tacharla)
+        private void RocolaOsInfResuelvePrimera(InfPedido ped)
+        {
+            for (int i = 0; i < RocolaOsInfPensadasMax && !rocolaOsInfParar; i++)
+            {
+                InfEleccion e; lock (rocolaOsInfCerrojo) e = rocolaOsInfPensadas.Count > 0 ? rocolaOsInfPensadas[0] : null;
+                if (e == null || !e.Pieza.PorResolver) return;
+                if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza, ped), rocolaOsInfNoEstan, ped)) return;
+                lock (rocolaOsInfCerrojo) rocolaOsInfPensadas.Remove(e);
+            }
+        }
         // medir la intensidad de varias de tu musica (hasta 'tope' o 'ms'): cuantas se midieron
         private int rocolaOsInfMedidasHoy;
         private int RocolaOsInfMideVarias(InfIndice ix, List<InfPieza> l, int tope, int ms)
@@ -554,13 +692,15 @@ namespace Rocola
             {
                 if (n >= tope || Environment.TickCount64 > hasta || rocolaOsInfParar) break;
                 RocolaOsInfSonido s;
-                if (p.Ruta == null || p.Conf >= 0.99f) continue;
-                if (RocolaOsInfSonidoDe(p.Ruta, out s)) { if (s.Vale) { p.Intens = s.Intensidad; p.Conf = 1; } continue; }
+                if (p.Ruta == null) continue;
+                if (ix != null) RocolaOsInfLeeEtiqueta(ix, p);
+                if (p.Conf >= 0.99f) continue;
+                if (RocolaOsInfSonidoDe(p.Ruta, out s)) { if (s.Vale) { p.Intens = s.Intensidad; p.Conf = 1; p.DurMs = (int)(s.Segundos * 1000); } continue; }
                 bool ok = false;
                 try { ok = File.Exists(p.Ruta) && RocolaOsInfMide(p.Ruta, out s); } catch { ok = false; }
                 if (!ok) { s = new RocolaOsInfSonido(); lock (rocolaOsInfSonidos) rocolaOsInfSonidos[p.Ruta] = s; continue; }   // (no se pudo: no se reintenta en la sesion)
                 RocolaOsInfGuardaSonido(p.Ruta, s);
-                p.Intens = s.Intensidad; p.Conf = 1; n++; rocolaOsInfMedidasHoy++;
+                p.Intens = s.Intensidad; p.Conf = 1; p.DurMs = (int)(s.Segundos * 1000); n++; rocolaOsInfMedidasHoy++;
                 InfArtista a; if (ix != null && ix.Artistas.TryGetValue(p.ArtKey, out a)) { a.IntSuma += s.Intensidad; a.IntN++; }
                 Thread.Sleep(30);   // (que respire el disco)
             }
@@ -640,12 +780,17 @@ namespace Rocola
             return true;
         }
         // una de su lista o de las conocidas de la tabla que no esta en tu musica: una busqueda (solo cuando se elige; una vez por cancion)
-        // (la 59, bug infinito-3) 1 encontrada; 0 Spotify contesto y no la tiene (o no sirve); -1 no se pudo preguntar (RocolaOsInfTrasBuscar)
-        private int RocolaOsInfResuelve(InfPieza p)
+        // (la 59, bug infinito-3) 1 encontrada; 0 Spotify contesto y no la tiene (o no sirve); -1 no se pudo preguntar; -2 lo que trajo ya sono
+        // (RocolaOsInfTrasBuscar)
+        private int RocolaOsInfResuelve(InfPieza p, InfPedido ped)
         {
             if (rocolaOsInfUrisSabidas == null) RocolaOsInfLeeUris();
             string[] sabida;
-            if (rocolaOsInfUrisSabidas.TryGetValue(p.Clave, out sabida)) return RocolaOsInfPonSabida(p, sabida) ? 1 : 0;
+            if (rocolaOsInfUrisSabidas.TryGetValue(p.Clave, out sabida))
+            {
+                if (RocolaOsInfYaSono(ped, p, sabida[2], sabida[6])) return -2;
+                return RocolaOsInfPonSabida(p, sabida) ? 1 : 0;
+            }
             string q = "track:\"" + RocolaOsInfParaBuscar(p.Titulo) + "\" artist:\"" + p.Artista.Replace('"', ' ') + "\"";
             RocolaOsSpotifyCatalogoBusqueda b = RocolaOsSpotifyCatalogoApi.BuscaYa(q);
             if (b == null)
@@ -659,23 +804,54 @@ namespace Rocola
                 b = res as RocolaOsSpotifyCatalogoBusqueda;
             }
             if (b == null) return -1;
-            foreach (RocolaOsSpotifyCatalogoCancion c in b.Canciones)
+            InfArtista delArtista = null; if (rocolaOsInfIx != null) rocolaOsInfIx.Artistas.TryGetValue(p.ArtKey, out delArtista);
+            bool yaSono;
+            RocolaOsSpotifyCatalogoCancion c = RocolaOsInfEscoge(p, b.Canciones, delArtista, ped, out yaSono);
+            if (c == null) return yaSono ? -2 : 0;
+            p.Uri = c.Uri; p.DurMs = c.DuracionMs; p.Disco = c.Disco ?? ""; p.DiscoUri = c.DiscoUri; p.PortadaUrl = c.PortadaUrl; p.Explicita = c.Explicita; p.PorResolver = false;
+            if (!string.IsNullOrEmpty(c.Titulo)) p.Titulo = c.Titulo;
+            string[] fila = { p.ArtKey, p.TitKey, p.Uri, p.DurMs.ToString(CultureInfo.InvariantCulture), p.DiscoUri ?? "", p.PortadaUrl ?? "", Limpio(p.Titulo), Limpio(p.Disco) };
+            rocolaOsInfUrisSabidas[p.Clave] = fila;
+            try { File.AppendAllText(RocolaOs.Datos(RocolaOsInfArchivoUris), string.Join("\t", fila) + "\n", new UTF8Encoding(false)); } catch { }
+            return 1;
+        }
+        // (infinito-b7) ¿ya sono esta version (su cancion de Spotify o su titulo de verdad)? Su propia clave no cuenta: es la que se esta buscando
+        private static bool RocolaOsInfYaSono(InfPedido ped, InfPieza p, string uri, string titulo)
+        {
+            if (uri != null && ped.Recientes.Contains(uri)) return true;
+            string clave = p.ArtKey + "\n" + RocolaOsInfTitKey(titulo);
+            return clave != p.Clave && ped.Recientes.Contains(clave);
+        }
+        // (infinito-b7) DE LO QUE CONTESTO SPOTIFY: primero el titulo exacto y sin marcas (en vivo, remix...) que no se pidieron; luego el exacto; solo si
+        // no hay, el que empieza igual (y nunca uno que es otra cancion conocida del artista: «Amor» no es «Amor de Hombre»). Lo que ya sono, no.
+        private static RocolaOsSpotifyCatalogoCancion RocolaOsInfEscoge(InfPieza p, IEnumerable<RocolaOsSpotifyCatalogoCancion> canciones, InfArtista a, InfPedido ped, out bool yaSono)
+        {
+            yaSono = false;
+            string pedidas = "," + RocolaOsCalidad.MarcasDe(p.Titulo) + ",";
+            RocolaOsSpotifyCatalogoCancion mejor = null; int rango = 4;
+            foreach (RocolaOsSpotifyCatalogoCancion c in canciones)
             {
                 if (c == null || string.IsNullOrEmpty(c.Uri) || RocolaOsInfArtKey(c.Artista) != p.ArtKey) continue;
                 // (la 59, bug infinito-1) con un invitado de la lista de corridos y banda de ahora no («CHANEL»: la tabla solo dice «Becky G»; Spotify, «Becky G, Peso Pluma»)
                 if (RocolaOsInfNombresModernos(c.Artista, c.Titulo)) continue;
                 string tk = RocolaOsInfTitKey(c.Titulo);
-                if (tk != p.TitKey && !tk.StartsWith(p.TitKey, StringComparison.Ordinal) && !p.TitKey.StartsWith(tk, StringComparison.Ordinal)) continue;
+                bool exacto = tk == p.TitKey;
+                if (!exacto)
+                {
+                    if (tk.Length == 0 || (!tk.StartsWith(p.TitKey, StringComparison.Ordinal) && !p.TitKey.StartsWith(tk, StringComparison.Ordinal))) continue;
+                    if (a != null && a.Conocidas != null && a.Conocidas.Exists(x => x.TitKey == tk)) continue;
+                }
                 if (c.DuracionMs > 0 && (c.DuracionMs < RocolaOsInfMinMs || c.DuracionMs > RocolaOsInfMaxMs)) continue;
                 if (c.Explicita != 0 && RocolaOsSpotifyExplicitas.Encendida) continue;
-                p.Uri = c.Uri; p.DurMs = c.DuracionMs; p.Disco = c.Disco ?? ""; p.DiscoUri = c.DiscoUri; p.PortadaUrl = c.PortadaUrl; p.Explicita = c.Explicita; p.PorResolver = false;
-                if (!string.IsNullOrEmpty(c.Titulo)) p.Titulo = c.Titulo;
-                string[] fila = { p.ArtKey, p.TitKey, p.Uri, p.DurMs.ToString(CultureInfo.InvariantCulture), p.DiscoUri ?? "", p.PortadaUrl ?? "", Limpio(p.Titulo), Limpio(p.Disco) };
-                rocolaOsInfUrisSabidas[p.Clave] = fila;
-                try { File.AppendAllText(RocolaOs.Datos(RocolaOsInfArchivoUris), string.Join("\t", fila) + "\n", new UTF8Encoding(false)); } catch { }
-                return 1;
+                bool limpio = true;
+                string marcas = RocolaOsCalidad.MarcasDe(c.Titulo);
+                if (marcas.Length > 0) foreach (string m in marcas.Split(',')) if (pedidas.IndexOf("," + m + ",", StringComparison.Ordinal) < 0) limpio = false;
+                if (!limpio && (marcas.Contains("karaoke") || marcas.Contains("instrumental"))) continue;
+                if (RocolaOsInfYaSono(ped, p, c.Uri, c.Titulo)) { yaSono = true; continue; }
+                int r = (exacto ? 0 : 2) + (limpio ? 0 : 1);
+                if (r < rango) { mejor = c; rango = r; }
             }
-            return 0;
+            return mejor;
         }
         // el titulo para la consulta: sin lo de entre parentesis ni la cola « - Remastered...» (Spotify lo encuentra mejor asi)
         private static string RocolaOsInfParaBuscar(string t)
@@ -702,38 +878,23 @@ namespace Rocola
             ix.Anios = RocolaOsAnios.Publicado;
             InfIndice viejo = rocolaOsInfIx;
             ix.Veces = ped.Veces ?? (viejo != null ? viejo.Veces : null);
-            Dictionary<string, int> vecesArt = ped.VecesArtista;
-            SearchItem[] items = ped.Items ?? rocolaOsB2Items;
-            if (items != null)
-                foreach (SearchItem si in items)
-                {
-                    if (si == null || si.Kind != 0 || si.Albums == null || si.Albums.Count == 0 || string.IsNullOrEmpty(si.Display)) continue;
-                    string key = RocolaOsInfArtKey(si.Display);
-                    if (key.Length == 0) continue;
-                    InfArtista a;
-                    if (!ix.Artistas.TryGetValue(key, out a)) { a = new InfArtista { Nombre = si.Display, Key = key }; ix.Artistas[key] = a; }
-                    if (a.Discos == null) a.Discos = new List<Album>(); a.Discos.AddRange(si.Albums);
-                    ix.ArtistasLocales++;
-                    int v; if (vecesArt != null && vecesArt.TryGetValue(si.Display, out v)) a.Veces += v;
-                    if (string.IsNullOrEmpty(a.Genero))
-                        foreach (Album al in si.Albums) { if (al == null || al.Tracks == null) continue; foreach (Track t in al.Tracks) if (t != null && !string.IsNullOrEmpty(t.Genre)) { string g = GenreLabel(t.Genre); if (g != "Otros") { a.Genero = g; break; } } if (!string.IsNullOrEmpty(a.Genero)) break; }
-                    if (a.Anio <= 0 && ix.Anios != null)
-                    {
-                        List<int> an = new List<int>();
-                        foreach (Album al in si.Albums) { if (al == null || al.Tracks == null) continue; foreach (Track t in al.Tracks) { int dato; if (t != null && t.Path != null && ix.Anios.TryGetValue(t.Path, out dato)) an.Add(RocolaOsAnios.AnioDe(dato)); if (an.Count >= 12) break; } if (an.Count >= 12) break; }
-                        if (an.Count > 0) { an.Sort(); a.Anio = an[an.Count / 2]; }
-                    }
-                }
+            ix.GenCancion = ped.GenCancion ?? (viejo != null ? viejo.GenCancion : null);
+            ix.GenDisco = ped.GenDisco ?? (viejo != null ? viejo.GenDisco : null);
+            ix.GenArtista = ped.GenArtista ?? (viejo != null ? viejo.GenArtista : null);
+            RocolaOsInfPonDiscos(ix, ped.Items ?? rocolaOsB2Items, ped.VecesArtista);
             // lo de Spotify que ya se sabia sigue valiendo
             if (viejo != null) foreach (InfArtista va in viejo.Artistas.Values) { InfArtista a; if (va.DeSpotify != null && ix.Artistas.TryGetValue(va.Key, out a)) { a.DeSpotify = va.DeSpotify; a.SpotifyPedido = true; } }
             RocolaOsInfCierraIndice(ix, gustos);
             // (la 59, infinito-12) lo que aqui se pide junto: artistas de tu musica pedidos en la misma tanda en 2 noches o mas
             int juntas = 0;
-            if (items != null && RocolaOsPedidas.Cargado)
+            if ((ped.Items ?? rocolaOsB2Items) != null && RocolaOsPedidas.Cargado)
             {
                 Dictionary<string, string> rutaArtista = new Dictionary<string, string>(StringComparer.Ordinal);
                 foreach (InfArtista a in ix.ConMusica)
+                {
                     if (a.Discos != null) foreach (Album d in a.Discos) if (d != null && d.Tracks != null) foreach (Track t in d.Tracks) if (t != null && t.Path != null) rutaArtista[t.Path] = a.Key;
+                    if (a.Sueltas != null) foreach (KeyValuePair<Track, Album> x in a.Sueltas) if (x.Key != null && x.Key.Path != null) rutaArtista[x.Key.Path] = a.Key;   // (las de un disco de varios artistas, a nombre del suyo)
+                }
                 juntas = RocolaOsInfJuntaTandas(ix, rutaArtista);
             }
             RocolaOs.Apunta(RocolaOsInfFuncion, "el indice: " + ix.ArtistasLocales + " artistas de tu musica, " + ix.ArtistasCatalogo + " del catalogo" + (cat == null ? " (sin catalogo)" : "") + ", " + ix.ArtistasTabla + " de la tabla de parecidos y " + ix.ArtistasDeMas + " solo con parecidos, " + juntas + " por lo que aqui se pide junto, " + gustos.Count + " canciones de gustos (" + de + "), "
