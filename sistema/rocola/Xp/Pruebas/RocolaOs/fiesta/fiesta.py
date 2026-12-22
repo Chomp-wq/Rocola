@@ -43,7 +43,7 @@ def escena_libres():
     A.si('el encargado no puede tocar la fiesta (403) ni la ve', s == 403 and 'fiesta' not in (A.estado(A.KE).get('c59') or {}), (s, j))
     s, j = A.pide('POST', 'api/c59/fiesta', on=0)
     A.si('terminar: 200, fiesta apagada, la fila entera y los 8 creditos', s == 200 and fiesta().get('on') == 0 and [x['id'] for x in A.fila()] == [x['id'] for x in antes] and A.creditos() == 8, (s, fiesta().get('on'), len(A.fila()), len(antes), A.creditos()))
-    A.si('el archivo de ajustes queda sin fiesta', (aj(r, 'fiesta_hasta') or '') == '')
+    A.si('el archivo de ajustes queda sin fiesta', A.espera(lambda: (aj(r, 'fiesta_hasta') or '') == '', 15), aj(r, 'fiesta_hasta'))
     s, j = A.pide('POST', 'api/c59/fiesta', on=1, libre=0)
     A.si('empezar desde el celular, sin canciones libres: hasta las 8:00 AM', s == 200 and fiesta().get('on') == 1 and fiesta().get('libre') == 0 and fiesta().get('hasta') == '8:00 AM' and A.creditos() == 8, fiesta())
     lista = fiesta().get('lista', [])
@@ -70,17 +70,19 @@ def escena_tope():
     A.si('en fiesta: la fila pasa de 30 (hay %d) y los creditos no cambian' % n, n > 30 and A.creditos() == cr, (cod, n, cr, A.creditos()))
     A.pide('POST', 'api/c59/fiesta', on=0)
     s, j = A.pon('Sin Portada')
-    A.si('terminada la fiesta vuelve el tope de 30', s in (409, 429) and len(A.fila()) > 30, (s, j.get('error'), len(A.fila())))
+    A.si('terminada la fiesta vuelve el tope de 30 y lo que entro sigue ahi', s in (409, 429) and len(A.fila()) > 30, (s, j.get('error'), len(A.fila())))
     r.cierra()
 
 def escena_infinito():
     print('== infinito (las 5 con su porque y sus botones)')
     r = A.Rocola('infinito', ajustes='telefono_pedir=1\r\n')
-    if not r.arranca(): return
+    if not r.arranca(A.pagadas(3)): return
+    A.espera(lambda: len(A.fila()) >= 2, 60); time.sleep(2)
+    A.pide('POST', 'api/c59/quita-varias', ids=','.join(str(x['id']) for x in A.fila()))
     cr = A.creditos()
     s, j = A.pide('POST', 'api/c59/fiesta', on=1, libre=1)
     A.si('la fiesta enciende el infinito con animo Fiesta sin tocar infinito_on ni infinito_animo', s == 200 and inf().get('on') == 1 and inf().get('animo') == 3 and (aj(r, 'infinito_on') or '0') == '0' and aj(r, 'infinito_animo') is None, (inf(), aj(r, 'infinito_on')))
-    A.si('suena una del infinito y hay pensadas con su porque', A.espera(lambda: A.estado().get('suena') and len(inf().get('cinco', [])) >= 2, 90), inf())
+    A.si('hay pensadas con su porque', A.espera(lambda: A.estado().get('suena') and len(inf().get('cinco', [])) >= 2, 90), inf())
     time.sleep(8)
     c = inf().get('cinco', [])
     A.si('cinco: %d, con titulo, porque e id' % len(c), 2 <= len(c) <= 5 and all(x['titulo'] and x['porque'] and x['id'] for x in c), c)

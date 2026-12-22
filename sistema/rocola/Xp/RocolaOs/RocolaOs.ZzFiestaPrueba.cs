@@ -11,7 +11,7 @@ namespace Rocola
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void RocolaOsFiestaPruebaRegistra() { RocolaOsOrdenes.Si("--prueba-fiesta", RocolaOsFiestaPrueba); }
+        internal static void RocolaOsFiestaPruebaRegistra() { RocolaOsOrdenes.ConHilos("--prueba-fiesta", RocolaOsFiestaPrueba); }
 
         private static int RocolaOsFiestaPrueba(string[] args)
         {

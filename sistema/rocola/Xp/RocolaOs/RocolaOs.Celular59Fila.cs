@@ -74,7 +74,7 @@ namespace Rocola
             C59ModosLee();   // (tras una reapertura la primera foto sale antes del primer latido)
             double resta = C59Resta(), seg = resta;
             b.Append("\"fila\":[");
-            int mostrar = Math.Min(queue.Count, TfFilaMax), n = 0;
+            int mostrar = Math.Min(queue.Count, 80), n = 0;   // (80: lo que entra en la fiesta se sigue viendo al acabar)
             for (int i = 0; i < mostrar; i++)
             {
                 PlayItem q = queue[i]; if (q == null) continue;

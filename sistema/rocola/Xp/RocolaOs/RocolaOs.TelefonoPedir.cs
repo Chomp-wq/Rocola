@@ -218,7 +218,7 @@ namespace Rocola
                     .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(n))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(n))).Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(TfTapa(n))).Append('}');
             }
             s.Append(",\"cola\":[");
-            int hay = queue.Count, mostrar = Math.Min(hay, TfFilaMax);
+            int hay = queue.Count, mostrar = Math.Min(hay, 80);
             for (int i = 0; i < mostrar; i++)
             {
                 PlayItem q = queue[i]; if (q == null) continue;
