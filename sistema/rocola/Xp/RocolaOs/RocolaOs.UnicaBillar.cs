@@ -28,10 +28,10 @@ namespace Rocola
             {
                 Id = "billar", Nombre = "Billar", Orden = 30, Color = Color.FromArgb(120, 190, 255),
                 Subtitulo = "Para las bocinas repartidas del billar: en mono y sin el grave hondo.",
-                Hojas = new[] { "afinar", "bocinas", "tecnicas" },   // (la 55, TEA) la hoja «tecnicas»: las tecnicas de procesamiento avanzadas   // (D) la hoja «bocinas»: corregir las bocinas con el celular (RocolaOs.BocinasCelularHoja.cs)
+                Hojas = new[] { "afinar", "bocinas", "tecnicas", "grave" },   // (la 55, TEA) la hoja «tecnicas»: las tecnicas de procesamiento avanzadas   // (D) la hoja «bocinas»: corregir las bocinas con el celular (RocolaOs.BocinasCelularHoja.cs)
                 Tarjetas = (f, u, p) => f.UnicaBillarTarjetas(u),
                 HojasPrestadas = new[] { "retardo", "tope", "graves" },   // (la 57) las de Bocinas que abre el «Medir…» de las tecnicas 9, 10 y 11
-                Hoja = (f, u, n) => n == "afinar" ? f.UnicaBillarHojaAfinar(u) : n == "bocinas" ? f.UnicaBillarHojaBocinas(u) : n == "tecnicas" ? f.UnicaBillarHojaTecnicas(u)
+                Hoja = (f, u, n) => n == "afinar" ? f.UnicaBillarHojaAfinar(u) : n == "grave" ? f.UnicaBillarHojaGrave() : n == "bocinas" ? f.UnicaBillarHojaBocinas(u) : n == "tecnicas" ? f.UnicaBillarHojaTecnicas(u)
                     : n == "retardo" || n == "tope" || n == "graves" ? f.UnicaBocinasHoja(u, n) : null,   // (D)
                 AlCerrar = f => { f.RocolaOsBillar2ParaBandas(); f.RocolaOsBocinasPara(); RocolaOsBocinasEscucha.Termina(); f.RocolaOsTecPara(); },   // (la 57) ni los clics, rafagas o tonos de las hojas prestadas   // (D) ni el barrido ni la comparacion siguen con la ventana cerrada
             });
@@ -64,6 +64,7 @@ namespace Rocola
                     UnicaFilas.Botones(UnicaFilas.Boton("Afinar con el celular…", () => u.Abre("afinar"))),
                     UnicaFilas.Botones(UnicaFilas.Boton("Corregir las bocinas con el celular…", () => u.Abre("bocinas"))),   // (D)
                     UnicaFilas.Botones(UnicaFilas.Boton("Técnicas de procesamiento avanzadas…", () => u.Abre("tecnicas"))),   // (la 55, TEA)
+                    UnicaFilas.Botones(UnicaFilas.Boton("El grave que retumba…", () => u.Abre("grave"))),   // (la 59) RocolaOs.GraveUnica.cs
                     UnicaFilas.Texto(() => "El ecualizador guarda una memoria aparte para el billar (Sonido › Ecualizador).")),
                 UnicaTarjeta.Nueva("LA CURVA DEL BILLAR", cCurva, 1,
                     UnicaFilas.Marca(UnicaFilas.Pieza(150, ancho =>
@@ -107,7 +108,6 @@ namespace Rocola
                     UnicaFilas.Deslizador("Claridad en agudos", null, 0, (int)(RocolaOsBillar2Curva.ClaridadMasMax * 2),
                         () => (int)Math.Round(RocolaOsBillar2.ParamsDeAjustes().ClaridadMas * 2), v => UnicaBillarPon(RocolaOsBillar2.KClaridadAgudos, RocolaOsBillar2.Decimal(0.5 * v)),
                         v => v == 0 ? "0 dB" : "+" + UnicaBillarDec(0.5 * v) + " dB", fabrica: (int)(RocolaOsBillar2Curva.ClaridadMasDeFabrica * 2))),
-                UnicaGraveTarjeta(),   // (la 59) el grave limpio y la nota que retumba (RocolaOs.GraveUnica.cs)
             };
         }
 

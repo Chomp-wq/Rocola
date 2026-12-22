@@ -1,4 +1,4 @@
-// ROCOLA OS (la 59): LA TARJETA «EL GRAVE» de Ctrl+F3 -> Billar (RocolaOs.UnicaBillar.cs la pone; el celular se arma de las mismas filas). Los mandos son
+// ROCOLA OS (la 59): LA HOJA «EL GRAVE» de Ctrl+F3 -> Billar (boton «El grave que retumba…», RocolaOs.UnicaBillar.cs; el celular se arma de las mismas filas). Los mandos son
 // los de RocolaOs.Grave.cs: «Grave limpio» con su grado y «Quitar la nota que retumba» con su nota y cuanto. Cada cambio se guarda, se apunta y vale al
 // momento (como los demas del billar: UnicaBillarPon).
 using System;
@@ -11,7 +11,7 @@ namespace Rocola
     {
         private const string UnicaGraveBajoCallado = "Callado mientras «Callar el bajo virtual» está encendido.";
 
-        private UnicaTarjeta UnicaGraveTarjeta()
+        private UnicaHoja UnicaBillarHojaGrave()
         {
             Func<string> billar = RocolaOsTecnicas.SoloConBillar;
             Func<string> sinLimpio = () => billar() ?? (RocolaOsGrave.Limpio ? null : "Primero enciende «Grave limpio».");
@@ -22,25 +22,28 @@ namespace Rocola
             flaca.OcultaFn = () => !(RocolaOsGrave.Limpio && UnicaGraveBarrasBajas());
             UnicaFila falta = UnicaFilas.Texto(() => "Falta buscar la nota: mientras, no quita nada.", () => UnicaLuz.Aviso);
             falta.OcultaFn = () => !(RocolaOsGrave.Nota && RocolaOsGrave.NotaHz == 0);
-            return UnicaTarjeta.Nueva("EL GRAVE", Color.FromArgb(196, 160, 255), 0,
+            Color color = Color.FromArgb(196, 160, 255);
+            return new UnicaHoja { Titulo = "El grave", Tarjetas = new[] {
+                UnicaTarjeta.Nueva("GRAVE LIMPIO", color, 0,
                 UnicaFilas.Interruptor("Grave limpio", "Baja el grave solo en las canciones que traen de más.", () => RocolaOs.AjusteSiNo(RocolaOsGrave.KLimpio),
                     v => UnicaBillarPon(RocolaOsGrave.KLimpio, v ? "1" : "0"), fabrica: false, clave: RocolaOsGrave.KLimpio, motivo: billar,
                     ayuda: "Además, las técnicas 5 y 25 dejan de subir grave. No sube el grave de ninguna canción ni vuelve a medir tus canciones. Con el tope de volumen bajo, esas canciones quedan además de 1 a 2 dB más bajitas."),
                 UnicaFilas.Eleccion("Cuánto limpiar", "Se nota al momento.", tres, () => RocolaOsGrave.Grado,
                     k => UnicaBillarPon(RocolaOsGrave.KGrado, k.ToString(CultureInfo.InvariantCulture)), fabrica: 0, clave: RocolaOsGrave.KGrado, motivo: sinLimpio),
-                flaca,
+                flaca),
+                UnicaTarjeta.Nueva("LA NOTA QUE RETUMBA", color, 1,
                 UnicaFilas.Interruptor("Quitar la nota que retumba", "Baja una sola nota: la que hace «mmmm».", () => RocolaOs.AjusteSiNo(RocolaOsGrave.KNota),
                     v => UnicaBillarPon(RocolaOsGrave.KNota, v ? "1" : "0"), fabrica: false, clave: RocolaOsGrave.KNota, motivo: billar),
                 UnicaFilas.Deslizador("¿Cuál nota retumba?", "Con una canción que retumbe, muévelo y espera 3 segundos. Déjalo donde se quite el «mmmm»; óyelo también junto a una caja del salón.", 0, RocolaOsGrave.NotasHz.Length - 1,
                     () => Math.Max(0, Array.IndexOf(RocolaOsGrave.NotasHz, RocolaOsGrave.NotaHz)),
                     v => UnicaBillarPon(RocolaOsGrave.KNotaHz, RocolaOsGrave.NotasHz[Math.Max(0, Math.Min(RocolaOsGrave.NotasHz.Length - 1, v))].ToString(CultureInfo.InvariantCulture)),
-                    v => v <= 0 ? "sin buscar" : RocolaOsGrave.NotasHz[Math.Min(v, RocolaOsGrave.NotasHz.Length - 1)] + " Hz", fabrica: 0, clave: RocolaOsGrave.KNotaHz, motivo: sinNota),
+                    v => v <= 0 ? "ninguna" : RocolaOsGrave.NotasHz[Math.Min(v, RocolaOsGrave.NotasHz.Length - 1)] + " Hz", fabrica: 0, clave: RocolaOsGrave.KNotaHz, motivo: sinNota),
                 falta,
                 UnicaFilas.Eleccion("Cuánto bajarla", "Para buscar, ponlo en Mucho; para dejarlo, en Poco.", tres, () => RocolaOsGrave.Cuanto,
                     k => UnicaBillarPon(RocolaOsGrave.KNotaCuanto, k.ToString(CultureInfo.InvariantCulture)), fabrica: 0, clave: RocolaOsGrave.KNotaCuanto, motivo: sinNota),
                 UnicaFilas.Interruptor("Callar el bajo virtual", "Para comparar al final. No vuelve a medir nada.", () => RocolaOs.AjusteSiNo(RocolaOsGrave.KCallaBajo),
                     v => UnicaBillarPon(RocolaOsGrave.KCallaBajo, v ? "1" : "0"), fabrica: false, clave: RocolaOsGrave.KCallaBajo,
-                    motivo: () => billar() ?? (RocolaOs.AjusteSiNo(RocolaOsBillar2.KBajo) ? null : "El bajo virtual ya está apagado.")));
+                    motivo: () => billar() ?? (RocolaOs.AjusteSiNo(RocolaOsBillar2.KBajo) ? null : "El bajo virtual ya está apagado."))) } };
         }
         // las barras de 63 o 125 Hz del ecualizador del billar mas abajo de lo que el tenia (63 en -7 o menos, o 125 en -5,5 o menos; van en medios dB)
         private bool UnicaGraveBarrasBajas()
