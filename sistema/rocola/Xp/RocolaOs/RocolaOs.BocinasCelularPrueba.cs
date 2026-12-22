@@ -179,6 +179,7 @@ namespace Rocola
             internal double GananciaDb;   // (para saturar)
             internal int Semilla = 1;
             internal bool SinMarca;
+            internal double ParaEnS = -1; internal bool Encima;   // el barrido se para en ese segundo de la senal; Encima: y empieza una «cancion»
         }
         private static float[] Graba(Local l, Opc o)
         {
@@ -186,6 +187,11 @@ namespace Rocola
             float[] t = RocolaOsBocinasSenal.Todo();
             for (int i = 0; i < s.Length; i++) s[i] = t[i];
             if (o.SinMarca) { int a = (int)(RocolaOsBocinasSenal.Marca1 * Tasa), b = (int)((RocolaOsBocinasSenal.Marca2 + RocolaOsBocinasSenal.MarcaDura + 0.1) * Tasa); for (int i = a; i < b; i++) s[i] = 0; }
+            if (o.ParaEnS > 0)
+            {
+                float[] m = o.Encima ? Musica(s.Length / Tasa + 1) : null;
+                for (int i = (int)(o.ParaEnS * Tasa); i < s.Length; i++) s[i] = m != null ? m[i] * 0.3 : 0.0;
+            }
             double[] y = Conv(s, l.H);
             int lead = (int)(o.Lead * Tasa), cola = (int)(o.Cola * Tasa);
             double[] x = new double[lead + y.Length + cola];
@@ -598,6 +604,14 @@ namespace Rocola
             // cortada
             RocolaOsBocinasMedicion cor = RocolaOsBocinasMide.Analiza(Graba(l, new Opc { Semilla = 65, Lead = 2, CortaEnS = 2 + 22 }), "cortada");
             Si("fallos: cortada a mitad del barrido de bajada NO sirve y lo dice (" + MotivoPrimero(cor) + ")", !cor.Ok && cor.Problemas.Exists(p => p.Contains("se cortó")));
+            // el barrido parado a media prueba, con el celular grabando: callada o con una cancion encima
+            foreach (double en in new[] { 8.0, 13.0, 16.0, 19.0, 25.0 })
+                foreach (bool encima in new[] { false, true })
+                {
+                    RocolaOsBocinasMedicion pa = RocolaOsBocinasMide.Analiza(Graba(l, new Opc { Semilla = 70, ParaEnS = en, Encima = encima }), "parado");
+                    Si("fallos: barrido parado a los " + N(en, "0") + " s" + (encima ? " con musica encima" : "") + ": NO sirve y no culpa al celular (" + MotivoPrimero(pa) + ")",
+                        !pa.Ok && pa.Problemas.Exists(x => x.Contains("se cortó") || x.Contains("poco el barrido")) && !pa.Problemas.Exists(x => x.Contains("moviendo el volumen")));
+                }
             // sin marca
             RocolaOsBocinasMedicion sm = RocolaOsBocinasMide.Analiza(Graba(l, new Opc { Semilla = 66, SinMarca = true }), "sin marca");
             Si("fallos: sin los dos pitidos del principio NO sirve y lo dice (" + MotivoPrimero(sm) + ")", !sm.Ok && sm.Problemas.Exists(p => p.Contains("No encontré")));
