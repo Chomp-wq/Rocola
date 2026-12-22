@@ -25,7 +25,7 @@ namespace Rocola
             return UnicaTarjeta.Nueva("EL GRAVE", Color.FromArgb(196, 160, 255), 0,
                 UnicaFilas.Interruptor("Grave limpio", "Baja el grave solo en las canciones que traen de más.", () => RocolaOs.AjusteSiNo(RocolaOsGrave.KLimpio),
                     v => UnicaBillarPon(RocolaOsGrave.KLimpio, v ? "1" : "0"), fabrica: false, clave: RocolaOsGrave.KLimpio, motivo: billar,
-                    ayuda: "Además, las técnicas 5 y 25 dejan de subir grave. No sube el grave de ninguna canción ni vuelve a medir tus canciones."),
+                    ayuda: "Además, las técnicas 5 y 25 dejan de subir grave. No sube el grave de ninguna canción ni vuelve a medir tus canciones. Con el tope de volumen bajo, esas canciones quedan además de 1 a 2 dB más bajitas."),
                 UnicaFilas.Eleccion("Cuánto limpiar", "Se nota al momento.", tres, () => RocolaOsGrave.Grado,
                     k => UnicaBillarPon(RocolaOsGrave.KGrado, k.ToString(CultureInfo.InvariantCulture)), fabrica: 0, clave: RocolaOsGrave.KGrado, motivo: sinLimpio),
                 flaca,

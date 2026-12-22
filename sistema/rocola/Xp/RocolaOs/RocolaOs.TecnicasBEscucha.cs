@@ -31,7 +31,7 @@ namespace Rocola
             string salida = a[0], ruta = a[1];
             double desde = double.Parse(a[2], CultureInfo.InvariantCulture), dura = double.Parse(a[3], CultureInfo.InvariantCulture);
             int radio = 0; bool reactivo = false, curva = false; int? vol = null;
-            (bool Limpio, int Grado, int NotaHz, int Cuanto) grave = (false, 1, 0, 1);
+            (bool Limpio, int Grado, int NotaHz, int Cuanto) grave = (false, 0, 0, 0);
             foreach (string b in a[4].Split(','))
             {
                 if (b == "r1") radio = 1; else if (b == "r2") radio = 2; else if (b == "r3") radio = 3;
