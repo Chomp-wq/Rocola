@@ -32,6 +32,9 @@ namespace Rocola
         private readonly Stack<int> advSel = new Stack<int>();
         private RocolaOsAdvVista advVista;
         private SKBitmap advBase;
+        // el globo con lo elegido se arma en un hilo de fondo: advPide = lo que marco el cliente, advHecho = el ya armado (de advHechoSel)
+        private SKBitmap advHecho;
+        private int advPide, advHechoSel;
         private Album advDisco;                 // el disco abierto desde la partida (ROJO vuelve a las 8)
 
         private static bool advEnMenu, advEnPregunta;   // ¿el menu o la pregunta de ahora ofrecen la partida?
@@ -190,30 +193,29 @@ namespace Rocola
             byte[] datos = v.Tipo == RocolaOsAdvVista.Ocho && RocolaOsPgDescarga.Actual != null ? RocolaOsPgDescarga.Actual.Datos : null;
             RocolaOs.Hilo("adivina-globo", delegate
             {
-                SKBitmap b = null;
+                SKBitmap b = null, hecho = null;
                 Stopwatch sw = Stopwatch.StartNew();
-                try { b = RocolaOsAdvHornea(v, tam.Width, tam.Height); }
+                try { b = RocolaOsAdvHornea(v, tam.Width, tam.Height); hecho = RocolaOsAdvCompon(v, b, sel); }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsAdivina.Nombre, "dibujar la pantalla", ex); }
                 double ms = sw.Elapsed.TotalMilliseconds;
                 RocolaOs.Encarga("adivina:globo:" + gen.ToString(CultureInfo.InvariantCulture), delegate
                 {
-                    if (gen != advGen || !RocolaOsAdvAbierta) { if (b != null) b.Dispose(); return; }
-                    if (b == null) { RocolaOsAdvAlMenu(); return; }
-                    RocolaOsAdvPon(v, b, sel);
+                    if (gen != advGen || !RocolaOsAdvAbierta || hecho == null) { if (b != null) b.Dispose(); if (hecho != null) hecho.Dispose(); if (gen == advGen && hecho == null) RocolaOsAdvAlMenu(); return; }
+                    RocolaOsAdvPon(v, b, hecho, sel);
                     RocolaOs.Apunta(RocolaOsAdivina.Nombre, "pantalla " + v.Tipo.ToString(CultureInfo.InvariantCulture) + " de " + tam.Width + "x" + tam.Height + " horneada en " + ms.ToString("0.0", CultureInfo.InvariantCulture) + " ms (fondo)");
                     if (v.Tipo == RocolaOsAdvVista.Ocho) RocolaOsAdvTraePortadas(v, portadas, claves, datos, tam, gen);
                 });
             });
         }
 
-        private void RocolaOsAdvPon(RocolaOsAdvVista v, SKBitmap b, int sel)
+        private void RocolaOsAdvPon(RocolaOsAdvVista v, SKBitmap b, SKBitmap hecho, int sel)
         {
-            if (advBase != null) advBase.Dispose();
-            advBase = b; advVista = v; advOcupado = false; rocolaOsMrMenu = false;
+            RocolaOsAdvTira();
+            advBase = b; advVista = v; advOcupado = false; rocolaOsMrMenu = false; advHecho = hecho; advHechoSel = sel;
             advTipo = v.Tipo == RocolaOsAdvVista.Ocho ? 2 : 1;
             advSeq++;
             int n = v.Tipo == RocolaOsAdvVista.Ocho ? v.Nombres.Length + 1 : Math.Max(1, v.Opciones.Length);
-            asistenteSeleccion = Math.Max(0, Math.Min(n - 1, sel));
+            asistenteSeleccion = advPide = Math.Max(0, Math.Min(n - 1, sel));
             advListoMs = Environment.TickCount64;
             asistenteActividadTick = Environment.TickCount;
             if (v.Tipo == RocolaOsAdvVista.Acierto) advAbrirMs = advListoMs + AdvAciertoMs;
@@ -241,7 +243,7 @@ namespace Rocola
             string tmp = RocolaOs.Run("adivina-portada.tmp");
             RocolaOs.Hilo("adivina-portadas", delegate
             {
-                int puestas = 0; SKBitmap b = null;
+                int puestas = 0, s = 0; SKBitmap b = null, hecho = null;
                 RocolaOsAdvVista n = new RocolaOsAdvVista { Tipo = v.Tipo, Titulo = v.Titulo, Arriba = v.Arriba, Rojo = v.Rojo, Nombres = v.Nombres, Canciones = v.Canciones, Colores = v.Colores, Portadas = new SKBitmap[v.Nombres.Length] };
                 try
                 {
@@ -260,14 +262,14 @@ namespace Rocola
                         puestas++;
                         n.Portadas[i] = p;
                     }
-                    if (puestas > 0 && gen == Volatile.Read(ref advGen)) b = RocolaOsAdvHornea(n, tam.Width, tam.Height);
+                    if (puestas > 0 && gen == Volatile.Read(ref advGen)) { b = RocolaOsAdvHornea(n, tam.Width, tam.Height); s = Volatile.Read(ref advPide); hecho = RocolaOsAdvCompon(n, b, s); }
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsAdivina.Nombre, "las portadas", ex); }
-                if (b == null) return;
+                if (hecho == null) return;
                 RocolaOs.Encarga("adivina:portadas:" + gen.ToString(CultureInfo.InvariantCulture), delegate
                 {
-                    if (gen != advGen || !RocolaOsAdvAbierta || advVista != v) { b.Dispose(); return; }
-                    advBase.Dispose(); advBase = b; advVista = n;
+                    if (gen != advGen || !RocolaOsAdvAbierta || advVista != v) { b.Dispose(); hecho.Dispose(); return; }
+                    RocolaOsAdvTira(); advBase = b; advVista = n; advHecho = hecho; advHechoSel = s;
                     asistentePanelPagina = -1;   // (se compone otra vez, sin fundido)
                 });
             });
@@ -310,8 +312,39 @@ namespace Rocola
         // ================================================================ el globo (desde RocolaOsAsistenteMenuPinta)
         private SKBitmap RocolaOsAdvGlobo(int w, int h, int sel)
         {
-            if (advBase.Width != w || advBase.Height != h) { advBase.Dispose(); advBase = RocolaOsAdvHornea(advVista, w, h); }   // (cambio la pantalla)
+            SKBitmap r = advHecho;
+            if (r != null && advHechoSel == sel && r.Width == w && r.Height == h) { advHecho = null; return r; }   // (quien lo recibe lo suelta)
+            lock (advBase)
+                if (advBase.Width != w || advBase.Height != h) { SKBitmap b = RocolaOsAdvHornea(advVista, w, h); advBase = b; }   // (cambio la pantalla)
             return RocolaOsAdvCompon(advVista, advBase, sel);
+        }
+
+        // se suelta la base y lo armado (si un hilo la esta copiando, se espera: son milisegundos)
+        private void RocolaOsAdvTira()
+        {
+            if (advBase != null) { lock (advBase) advBase.Dispose(); advBase = null; }
+            if (advHecho != null) { advHecho.Dispose(); advHecho = null; }
+        }
+
+        // el cliente marco otra: se arma en un hilo de fondo y se cambia al estar lista
+        private void RocolaOsAdvMarca(int sel)
+        {
+            advPide = sel;
+            RocolaOsAdvVista v = advVista; SKBitmap b = advBase; int gen = advGen;
+            RocolaOs.Hilo("adivina-marca", delegate
+            {
+                SKBitmap hecho = null;
+                try { lock (b) if (b.Handle != IntPtr.Zero && sel == Volatile.Read(ref advPide)) hecho = RocolaOsAdvCompon(v, b, sel); }
+                catch (Exception ex) { RocolaOs.Falla(RocolaOsAdivina.Nombre, "marcar la opcion", ex); }
+                if (hecho == null) return;
+                RocolaOs.Encarga("adivina:marca:" + gen.ToString(CultureInfo.InvariantCulture) + ":" + sel.ToString(CultureInfo.InvariantCulture), delegate
+                {
+                    if (gen != advGen || advBase != b || sel != advPide || !RocolaOsAdvAbierta) { hecho.Dispose(); return; }
+                    if (advHecho != null) advHecho.Dispose();
+                    advHecho = hecho; advHechoSel = sel; asistenteSeleccion = sel; asistentePanelPagina = -1;
+                    AnimaAsistente(AsistenteGestoGpu.Senalar);
+                });
+            });
         }
 
         // ================================================================ g2403: los botones (ya sin repeticiones)
@@ -334,7 +367,7 @@ namespace Rocola
                 return true;
             }
             if (ok) { RocolaOsAdvElige(); return true; }
-            int s = asistenteSeleccion, antes = s;
+            int s = advPide, antes = s;
             if (advP == AdvP.Ocho)
             {
                 int f = advVista.Nombres.Length;
@@ -349,13 +382,13 @@ namespace Rocola
                 if (IsUp(kc) || IsLeft(kc)) s = Math.Max(0, s - 1);
                 else if (IsDown(kc) || IsRight(kc)) s = Math.Min(advVista.Opciones.Length - 1, s + 1);
             }
-            if (s != antes) { asistenteSeleccion = s; AnimaAsistente(AsistenteGestoGpu.Senalar); }
+            if (s != antes) RocolaOsAdvMarca(s);
             return true;
         }
 
         private void RocolaOsAdvElige()
         {
-            int sel = asistenteSeleccion;
+            int sel = advPide;
             long ahora = Environment.TickCount64;
             if (advP == AdvP.Pregunta)
             {
@@ -409,7 +442,7 @@ namespace Rocola
         private void RocolaOsAdvSuelta()
         {
             advGen++; advOn = false; advOcupado = false; advTipo = 0; advVista = null; advAbrirMs = 0;
-            if (advBase != null) { advBase.Dispose(); advBase = null; }
+            RocolaOsAdvTira();
         }
 
         // ================================================================ g2404: cada latido de la ayuda (despues de PasoDespedida)
@@ -461,7 +494,9 @@ namespace Rocola
             advOn = true; advInicio = asistenteInicioTick; advP = AdvP.Ocho; advOcupado = false;
             RocolaOsAdvVista vista = RocolaOsAdvArma();
             Size tam = RocolaOsAdvTam(vista.Tipo);
-            RocolaOsAdvPon(vista, RocolaOsAdvHornea(vista, tam.Width, tam.Height), advSel.Count > 0 ? advSel.Pop() : 0);
+            int marcada = advSel.Count > 0 ? advSel.Pop() : 0;
+            SKBitmap fondo = RocolaOsAdvHornea(vista, tam.Width, tam.Height);   // (una vez al volver del disco)
+            RocolaOsAdvPon(vista, fondo, RocolaOsAdvCompon(vista, fondo, marcada), marcada);
             string[] claves; string[] rutas = RocolaOsAdvPortadas(out claves);
             RocolaOsAdvTraePortadas(vista, rutas, claves, RocolaOsPgDescarga.Actual == null ? null : RocolaOsPgDescarga.Actual.Datos, tam, advGen);
             return true;
