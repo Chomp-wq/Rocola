@@ -491,7 +491,7 @@ namespace Rocola
             {
                 // la nube tapa la luna de verdad: otra vez, solo junto a ella (capa ConLaLuna va encima de la luna)
                 float r = aR * 3f;
-                for (int k = 0; k < Cumulos; k++) if (Toca(k, ax, ay, aR)) Cumulo9(k, vp[k], Al[k], 1, ax, ay, r);
+                for (int k = 0; k < Cumulos; k++) if (Toca(k, ax, ay, aR)) Cumulo9(k, vp[k], Al[k] * 1.12f, 1, ax, ay, r);   // tapa del todo: la luna esta detras
                 if (mantoA[1] > 0.01f && Math.Abs(ay - mantoY[1]) < 0.5f * mantoH[1]) Franja(1, mantoP[1], mantoA[1], 1, ax, ay, r);
                 if (mantoA[0] > 0.01f && Math.Abs(ay - mantoY[0]) < 0.5f * mantoH[0]) Franja(0, mantoP[0], mantoA[0], 1, ax, ay, r);
             }
