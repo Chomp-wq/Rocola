@@ -346,6 +346,15 @@ namespace Rocola
             for (int i = 0; i < 1000; i++) { z.Pregunta(); z.Ocho(); }
             Si("mirar la pregunta en cada cuadro no pide memoria", GC.GetAllocatedBytesForCurrentThread() - mem == 0);
 
+            // ---- la foto de la biblioteca (lo unico que corre en el hilo de la pantalla): copiar el indice y las cuentas con los tamanos del bar
+            List<object> indice = new List<object>(); Dictionary<string, int> cuentasF = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < 130000; i++) indice.Add(sw);
+            for (int i = 0; i < 118000; i++) cuentasF["/musica/disco" + (i / 14).ToString(CultureInfo.InvariantCulture) + "/" + i.ToString(CultureInfo.InvariantCulture) + ".mp3"] = 1;
+            List<double> mf = new List<double>();
+            for (int n = 0; n < 20; n++) { sw.Restart(); object[] ci = indice.ToArray(); Dictionary<string, int> cv = new Dictionary<string, int>(cuentasF, cuentasF.Comparer); mf.Add(sw.Elapsed.TotalMilliseconds); GC.KeepAlive(ci); GC.KeepAlive(cv); }
+            mf.Sort();
+            Console.WriteLine("  la foto (130 000 renglones y 118 000 cuentas, el peor caso), aqui: " + Pc(mf));
+
             // ---- la simulacion
             int partidas = args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 1000;
             List<KeyValuePair<string, RocolaOsAdivinaTabla>> tablas = new List<KeyValuePair<string, RocolaOsAdivinaTabla>>();

@@ -45,6 +45,8 @@ namespace Rocola
         private bool RocolaOsAdvOfrece()
         {
             if (!RocolaOsAdivina.Encendida || videoOn || libBuilding) return false;
+            // ni dentro de lo del buscador ni con un disco abierto (con ROJO + ABAJO la pregunta tambien sale ahi)
+            if (searchOpen || RocolaOsEnLoDelBuscador() || panelSongs != null && panelSongs.Visible) return false;
             RocolaOsAdivina.Prepara();
             RocolaOsAdivinaTabla t = RocolaOsAdivina.Tabla;
             if (RocolaOsAdivina.Fallo || t != null && t.Artistas.Count == 0) return false;
@@ -172,10 +174,7 @@ namespace Rocola
         }
 
         private Size RocolaOsAdvTam(int tipo)
-        {
-            int w = ClientSize.Width, h = ClientSize.Height;
-            return tipo == RocolaOsAdvVista.Preguntas ? RocolaOsAdvRect(w, h, 1).Size : tipo == RocolaOsAdvVista.Ocho ? RocolaOsAdvRect(w, h, 2).Size : GpuPanel.AsistentePanelRect(w, h).Size;
-        }
+        { return RocolaOsAdvRect(ClientSize.Width, ClientSize.Height, tipo == RocolaOsAdvVista.Ocho ? 2 : 1).Size; }
 
         // la pantalla nueva se hornea en un hilo de fondo y se cambia al estar lista (mientras, los botones esperan: son milisegundos)
         private void RocolaOsAdvCambia(int sel)
@@ -185,9 +184,7 @@ namespace Rocola
             RocolaOsAdvVista v = RocolaOsAdvArma();
             int gen = ++advGen;
             advOcupado = true;
-            int guardado = advTipo; advTipo = 0;   // (el tamano de siempre, sin el de la partida)
             Size tam = RocolaOsAdvTam(v.Tipo);
-            advTipo = guardado;
             string[] portadas = null, claves = null;
             if (v.Tipo == RocolaOsAdvVista.Ocho) { portadas = RocolaOsAdvPortadas(out claves); }
             byte[] datos = v.Tipo == RocolaOsAdvVista.Ocho && RocolaOsPgDescarga.Actual != null ? RocolaOsPgDescarga.Actual.Datos : null;
@@ -213,7 +210,7 @@ namespace Rocola
         {
             if (advBase != null) advBase.Dispose();
             advBase = b; advVista = v; advOcupado = false; rocolaOsMrMenu = false;
-            advTipo = v.Tipo == RocolaOsAdvVista.Preguntas ? 1 : v.Tipo == RocolaOsAdvVista.Ocho ? 2 : 0;
+            advTipo = v.Tipo == RocolaOsAdvVista.Ocho ? 2 : 1;
             advSeq++;
             int n = v.Tipo == RocolaOsAdvVista.Ocho ? v.Nombres.Length + 1 : Math.Max(1, v.Opciones.Length);
             asistenteSeleccion = Math.Max(0, Math.Min(n - 1, sel));
