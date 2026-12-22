@@ -289,7 +289,10 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
   ok(await vistaDe(p) == 'encargado', 'su pagina');
   ok(!(await p.locator('#nav').isVisible()) && !(await p.locator('#mini').isVisible()), 'sin pestanas ni barra');
   const t = await p.locator('#v').textContent(); ok(!/Volumen|Modo noche|Ajustes|Infinito|crédito|Aleatorio/.test(t), 'sin rastro de lo que no puede: ' + t.slice(0, 200));
-  await revisa(p, 'encargado'); await p.evaluate(() => document.querySelector('#v').scrollTop = 9999); await revisa(p, 'encargado-abajo'); await p.evaluate(() => document.querySelector('#v').scrollTop = 0);
+  await revisa(p, 'encargado');
+  if (await p.locator('#v [data-v="letra"]').count()) { await toca(p, '#v [data-v="letra"]'); await p.waitForSelector('#letra .ver.s', { timeout: 6000 }).catch(() => {}); ok(await p.locator('#letra .ver.s').count() == 1, 'encargado: la letra sigue la cancion'); await atras(p); }
+  else ok(false, 'encargado: sin boton de letra');
+  await p.evaluate(() => document.querySelector('#v').scrollTop = 9999); await revisa(p, 'encargado-abajo'); await p.evaluate(() => document.querySelector('#v').scrollTop = 0);
   if (w == 390) {
     const boton = async (sel, re) => { nada(); await toca(p, sel); await mandado(p, re, 'encargado ' + sel); };
     await boton('[data-a="saltar"]', /pedir\/saltar/);
@@ -321,6 +324,18 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
   await toca(p, '#nav [data-v="ajustes"]');
   await p.route('**/api/ajustes/ver?*', async r => { const j = await (await r.fetch()).json(); j.aj.h = 'bocinas'; r.fulfill({ json: j }); });
   await toca(p, '[data-a="sec"][data-v="bocinas"]'); await p.waitForSelector('#grabFl'); nada(); await p.setInputFiles('#grabFl', { name: 'barrido 1.wav', mimeType: 'audio/wav', buffer: Buffer.alloc(5000) }); await mandado(p, /bocinas\/grabacion\?nombre=barrido%201\.wav/, 'subir una grabacion'); await revisa(p, 'ajustes-bocinas-subir');
+  await cierra(p);
+}
+{
+  // la red se cae al abrir una vista: al volver se pide sola, sin decir «No has movido nada»
+  const p = await abre(360, 800);
+  await toca(p, '#nav [data-v="mas"]');
+  let corta = true;
+  await p.route('**/api/**', r => corta ? r.abort() : r.continue());
+  await toca(p, '[data-a="ve"][data-v="cambios"]'); await espera(600);
+  ok(!/No has movido nada/.test(await p.textContent('#v')), 'sin red, «Lo que moviste» no dice que esta vacio');
+  corta = false;
+  await p.waitForFunction(() => !/Cargando/.test(document.querySelector('#v').textContent), null, { timeout: 9000 }).then(() => ok(true, ''), () => ok(false, 'al volver la red se quedo en «Cargando»'));
   await cierra(p);
 }
 await nav.close(); srv.close(); srv.closeAllConnections();

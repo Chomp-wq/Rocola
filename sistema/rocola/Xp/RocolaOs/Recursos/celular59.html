@@ -49,7 +49,7 @@ span.pil{min-height:32px}
 .con{display:flex;justify-content:center;gap:34px;margin:8px 0 12px}.con button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:650;color:var(--mu);min-width:56px}
 .con b{width:56px;height:56px;border-radius:50%;background:var(--t2);display:flex;align-items:center;justify-content:center;color:var(--tx)}.con .gd b{width:70px;height:70px;background:var(--g);color:#fff;box-shadow:0 8px 26px rgba(100,90,255,.45)}.con svg{width:26px;height:26px}.con .gd svg{width:32px;height:32px}.con button:active b{transform:scale(.93)}
 .tres{display:flex;gap:8px}.mo{flex:1;min-height:44px;border-radius:14px;background:var(--t2);display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:700;color:var(--mu)}.mo svg{width:19px;height:19px;flex:none}.mo.s{background:var(--g);color:#fff;box-shadow:0 0 22px rgba(124,92,255,.4)}
-.seg{display:flex;background:var(--t2);border-radius:14px;padding:3px;gap:3px;flex-wrap:wrap}.seg button{flex:1;min-height:44px;border-radius:11px;text-align:center;font-size:14px;font-weight:650;color:var(--mu);padding:0 6px}.seg button.s{background:var(--g);color:#fff}
+.seg{display:flex;background:var(--t2);border-radius:14px;padding:3px;gap:3px;flex-wrap:wrap}.seg button{flex:1 0 auto;min-height:44px;border-radius:11px;text-align:center;font-size:14px;font-weight:650;color:var(--mu);padding:0 6px}.seg[data-k=pes] button{flex:1 0 auto}.seg button.s{background:var(--g);color:#fff}
 .vol{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center}.vol>button{width:44px;height:44px;border-radius:50%;background:var(--t2);display:flex;align-items:center;justify-content:center;font-size:24px}
 .bar{position:relative;height:44px;border-radius:13px;background:var(--t2);overflow:hidden;touch-action:none}.bar i{position:absolute;inset:0 auto 0 0;background:var(--ga)}.bar span{position:absolute;left:12px;top:0;line-height:44px;font-weight:700;font-size:15px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap}
 .t{background:var(--t1);border-radius:20px;padding:4px 14px;margin-top:12px}
@@ -149,6 +149,7 @@ function tiempo(){
   if(!suena())return null;
   const f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,d=Math.max(0,(Date.now()-EAt)/1000);
   if(f&&f.dur>0&&f.pos>=0)return{pos:Math.min(f.dur,f.pos+d),dur:f.dur};
+  if(C().dur>0&&C().pos>=0)return{pos:Math.min(C().dur,C().pos+d),dur:C().dur};
   if(C().resta!=null)return{resta:Math.max(0,C().resta-d)};
   return null}
 const credito=()=>{const p=P();return p?p.creditos:(E&&E.creditos)||0};
@@ -175,7 +176,7 @@ async function pide(ruta,metodo,q){
   const ac=new AbortController(),t=setTimeout(()=>ac.abort(),12000);
   const s=qs(q);let r;
   try{r=await fetch(B+ruta+(s?(ruta.indexOf('?')<0?'?':'&')+s:''),{method:metodo||'GET',cache:'no-store',signal:ac.signal})}
-  catch(e){clearTimeout(t);conexion(false);return null}
+  catch(e){clearTimeout(t);conexion(false);if(!metodo||metodo=='GET')D.reintenta=true;return null}
   clearTimeout(t);
   if(r.status==401){quitado();return null}
   let j={};try{j=await r.json()}catch(e){}
@@ -189,7 +190,9 @@ function estado(j){
 async function lee(){
   if(document.hidden||leyendo||fuera)return;leyendo=true;
   const s=seq,r=await pide('api/estado');leyendo=false;
-  if(r&&s==seq&&!vuelo)estado(r.j)}
+  if(r&&s==seq&&!vuelo)estado(r.j)
+  /* volvio la red: la vista abierta que se quedo sin leer se vuelve a pedir */
+  if(r&&D.reintenta){D.reintenta=false;if(['disco','artista','diario','cambios','semana','papelera','escondidas','sec','ajustes'].includes(vista()))alEntrar()}}
 /* una orden: se pinta ya lo tocado y la rocola corrige */
 async function manda(ruta,q,ya){
   if(ya&&E){ya();pinta()}
@@ -388,7 +391,7 @@ V.letra=()=>{
   else if(!L||L.estado=='buscando')cuerpo=vacio('Buscando la letra…');
   else if(L.estado!='si'||!L.renglones||!L.renglones.length)cuerpo=vacio('Esta canción no tiene letra.');
   else cuerpo=L.renglones.map((r,i)=>`<p class="ver" data-i="${i}">${esc(r[1])||'♪'}</p>`).join('')+'<div style="height:40vh"></div>';
-  return `<div class="f" data-k="c" style="gap:12px;min-height:62px">${volver}${poS(s,50)}<div class="e"><b class="ell" style="display:block;font-size:17px">${s?esc(s.t):'No suena nada'}</b><span class="pq ell" style="display:block">${s?esc(s.a):''}</span></div></div><div id="letra" data-k="l" data-fijo="${esc(s?s.t:'')}|${L?L.estado:''}|${L&&L.renglones?L.renglones.length:0}" class="${L&&!+L.sincronizada?'plana':''}" style="padding-top:22px">${cuerpo}</div>`};
+  return `<div class="f" data-k="c" style="gap:12px;min-height:62px">${volver}${poS(s,50)}<div class="e"><b class="ell" style="display:block;font-size:17px">${s?esc(s.t):'No suena nada'}</b><span class="pq ell" style="display:block">${s?esc(s.a):''}</span></div></div><div id="letra" data-k="l" data-fijo="${esc(s?s.t:'')}|${L?L.estado:''}|${L&&L.renglones?L.renglones.length:0}" class="${L&&(!+L.sincronizada||!(tiempo()&&tiempo().pos!=null))?'plana':''}" style="padding-top:22px">${cuerpo}</div>`};
 function letraSigue(){
   const L=D.letra;if(!L||!+L.sincronizada||!L.renglones)return;
   const t=tiempo();if(!t||t.pos==null)return;
@@ -824,11 +827,11 @@ const CARGA={
   ajustes:()=>{ajIdx()},
   sec:()=>{D.aj=null;D.grab='';ajCarga(true)},
   papelera:()=>{D.pap=null;papCarga()},
-  cambios:async()=>{D.cambios=null;const j=await trae('api/c59/cambios');D.cambios=j&&!j._mal?j.cambios:[];pinta()},
+  cambios:async()=>{D.cambios=null;const j=await trae('api/c59/cambios');if(!j)return;D.cambios=!j._mal?j.cambios:[];pinta()},
   diario:async()=>{D.diario=null;let j=await trae('api/c59/noche-hoy');
     if(j&&j._mal){const d=E.ideas&&E.ideas.diario,n=d&&d.noches&&d.noches[0];j=n?{fecha:n.dia,canciones:n.sonaron,monedas:n.monedas,celular:n.desdeTelefono,cortes:n.cortes,pico:n.pico>=0?n.pico+':00':'',horas:[20,21,22,23,0,1,2,3,4].map(h=>[h+' h',n.horas[h]||0]),antes:d.noches.slice(1).map(x=>({fecha:x.dia,canciones:x.sonaron,monedas:x.monedas}))}:{_mal:404}}
-    D.diario=j;pinta()},
-  semana:async()=>{D.semana=null;const j=await trae('api/dueno/semana');D.semana=j&&!j._mal?j.semana:{_mal:1};pinta()},
+    if(!j)return;D.diario=j;pinta()},
+  semana:async()=>{D.semana=null;const j=await trae('api/dueno/semana');if(!j)return;D.semana=!j._mal?j.semana:{_mal:1};pinta()},
   revisar:()=>{D.revTx='';revCarga()},
   escondidas:()=>{D.halla=null;D.escQ='';escCarga()},
   anuncios:()=>{D.an=null},

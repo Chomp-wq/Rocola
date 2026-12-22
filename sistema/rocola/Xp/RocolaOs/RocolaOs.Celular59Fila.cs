@@ -84,6 +84,10 @@ namespace Rocola
                 seg += d;
             }
             b.Append("],\"resta\":").Append(TelN((long)Math.Round(resta))).Append(',');
+            // donde va la que suena (la letra la sigue tambien el encargado, que no ve las ideas del dueno)
+            double va = -1, todo = -1;
+            try { if (nowPlaying != null && reader != null) { va = reader.CurrentTime.TotalSeconds; todo = reader.TotalTime.TotalSeconds; } } catch { }
+            if (todo > 0 && va >= 0) b.Append("\"pos\":").Append(TelN((long)Math.Round(va))).Append(",\"dur\":").Append(TelN((long)Math.Round(todo))).Append(',');
             if (encargado) return;
             b.Append("\"aleatorio\":").Append(c59Aleatorio).Append(",\"repetir\":").Append(c59Repetir).Append(',');
         }

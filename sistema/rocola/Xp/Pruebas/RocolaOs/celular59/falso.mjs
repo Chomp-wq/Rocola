@@ -30,7 +30,7 @@ export function nuevaRocola() {
 function estado(R) {
   const enc = R.rol == 'encargado';
   const fila = R.cola.slice(0, 24).map((q, i) => ({ id: 1000 + q.k, seg: 200, min: 2 + i * 3, por: q.por }));
-  const c59 = enc ? { fila, resta: R.dur - R.pos } : Object.assign({ fila, resta: R.dur - R.pos }, R.c59);
+  const c59 = enc ? { fila, resta: R.dur - R.pos, pos: R.pos, dur: R.dur } : Object.assign({ fila, resta: R.dur - R.pos }, R.c59);
   const E = {
     nombre: enc ? 'Ana' : 'Teléfono del Dueño', suena: { hay: !!R.suena, titulo: R.suena?.t, artista: R.suena?.a, deLaCasa: false }, cola: R.cola.length, creditos: 2, version: 'sistema-59',
     pedir: { on: true, creditos: 2, suena: R.suena, cola: R.cola.slice(0, 24).map(({ por, ...q }) => q), mas: Math.max(0, R.cola.length - 24), regresa: false, motivoRegresa: 'No hay canción anterior.', salta: true, motivoSalta: '', spotify: { ok: true, aviso: '' }, deshacer: R.quitada ? { hay: true, t: R.quitada.q.t, seg: 5 } : { hay: false }, inf: { on: !!R.c59.inf?.on, animo: R.c59.inf?.animo || 0, sigue: 'Infinita 1', de: 'local', aviso: '' }, tope: 6 },
