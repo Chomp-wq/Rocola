@@ -44,6 +44,47 @@ namespace Rocola
             return total / 1e6;
         }
 
+        private static RocolaOsCieloEscena Escena(int ancho, int alto, int modo, bool pared, float reposo)
+        {
+            RocolaOsCieloEscena e = new RocolaOsCieloEscena();
+            e.Ancho = ancho; e.Alto = alto; e.Horizonte = alto * 0.868f; e.Calma = 1f; e.Modo = modo; e.Pared = pared; e.Reposo = reposo; e.Dt = 1.0 / 60.0;
+            return e;
+        }
+        // 8 h de deriva a 12 km/h; luego, 6 minutos a 60 cuadros con el suavizado de 90 s hacia 15 km/h y mas nubes bajas, y despues el viento al reves
+        private static void Corren(bool volumen)
+        {
+            const int w = 1280, h = 1024; const float hz = 889f;
+            RocolaOsCieloFoto f = Foto(true);
+            RocolaOsCieloEscena e = Escena(w, h, 1, true, 1f);
+            RocolaOsCielo.PonParaPrueba(f, e);
+            Pon(0.30f, 0.6f, 0.5f, 0.6f, 0.2f, 0f);
+            RocolaOsCieloClimaVista.Nubes = 0.6f; RocolaOsCieloClimaVista.AlfaNube = 0.8f;
+            RocolaOsCieloNubes.PruebaPon(w, hz, 0f);
+            float viento = 12f, dir = -1f, bajas = 0.30f, velMax = 0f;
+            float[] antes = new float[24], capas = new float[4];
+            RocolaOsCieloClimaVista.Recorrido = -8 * 3600 * RocolaOsCieloClimaVista.VelocidadPx(12f, true);
+            double peor = 0, dt = 1.0 / 60.0, k = 1 - Math.Exp(-dt / 90.0); int quien = -1;
+            for (int i = 0; i < 60 * 360; i++)
+            {
+                viento += (float)((15f - viento) * k); bajas += (float)((0.45f - bajas) * k); if (i > 60 * 180) dir += (float)((1f - dir) * k);
+                RocolaOsCieloReal.Bajas = bajas;
+                RocolaOsCieloClimaVista.Viento = viento; RocolaOsCieloClimaVista.DirX = dir;
+                RocolaOsCieloClimaVista.Avanza(dt, 1f, viento, true, dir);
+                if (volumen) RocolaOsCieloNubes.ColocaVolumen(f, w, h, hz, 1f); else RocolaOsCieloNubes.Coloca(w, hz, 1f);
+                if (volumen) RocolaOsCieloNubes.PruebaCapas(capas);
+                int n = volumen ? 14 : RocolaOsCieloNubes.Cx.Length;
+                for (int c = 0; c < n; c++)
+                {
+                    float x = c < 10 || !volumen ? RocolaOsCieloNubes.Cx[c] : capas[c - 10];
+                    float d = Math.Abs(x - antes[c]); antes[c] = x;
+                    if (i == 0 || d > 0.4f * w) continue;   // (dio la vuelta)
+                    if (d * 60f > peor) { peor = d * 60f; quien = c; }
+                }
+                velMax = Math.Max(velMax, RocolaOsCieloClimaVista.VelocidadPx(viento, true));
+            }
+            RocolaOsCielo.PonParaPrueba(null, e);
+            Si((volumen ? "nubes con volumen" : "nubes de la 58 con clima_real") + ": 8 h encendida y cambia el viento, ninguna corre (la mas rapida " + peor.ToString("0.0", ci) + " px/s, la " + quien + "; el viento, " + velMax.ToString("0.0", ci) + ")", peor <= 2.0 * velMax);
+        }
         private static RocolaOsCieloFoto Foto(bool nubesBajas)
         {
             RocolaOsCieloFoto f = new RocolaOsCieloFoto();
@@ -76,9 +117,10 @@ namespace Rocola
             double a = 0;
             Pon(bajas, medias, altas, total, espesor, desarrollo);
             RocolaOsCieloFoto f = Foto(true);
+            RocolaOsCieloNubes.PruebaSinPasado();   // (cada combinacion desde el mismo sitio)
             for (int i = 0; i < 12; i++)
             {
-                RocolaOsCieloClimaVista.Deriva = i * 37.3;
+                RocolaOsCieloClimaVista.Recorrido = -i * 403.0;
                 RocolaOsCieloNubes.PruebaPon(ancho, hz, 0f);
                 RocolaOsCieloNubes.ColocaVolumen(f, ancho, alto, hz, 1f);
                 int t = RocolaOsCieloNubes.ArmaVolumen(false, 0, 0, 1, 0);
@@ -188,6 +230,9 @@ namespace Rocola
                 Si("cielo entero: sin letra no se oscurece (" + sin.ToString("0.00", ci) + "), con letra su columna del todo (" + con.ToString("0.00", ci) + ") y a su izquierda no (" + fuera.ToString("0.00", ci) + ")", sin == 0f && con > 0.99f && fuera == 0f);
             }
 
+            // ---- ocho horas encendida y cambia el viento, la nubosidad y el sentido: nadie corre ----
+            foreach (bool volumen in new bool[] { true, false }) Corren(volumen);
+
             // ---- cero memoria por cuadro ----
             {
                 Pon(0.5f, 0.6f, 0.5f, 0.8f, 0.4f, 0.3f);
@@ -195,7 +240,7 @@ namespace Rocola
                 RocolaOsCieloNubes.PruebaPon(1280, 889, 0.3f);
                 for (int i = 0; i < 20; i++) { RocolaOsCieloNubes.ColocaVolumen(f, 1280, 1024, 889, 1f); RocolaOsCieloNubes.ArmaVolumen(false, 300, 300, 30, 0.8f); RocolaOsCieloNubes.ArmaVolumen(true, 300, 300, 30, 0.8f); }
                 long antes = GC.GetAllocatedBytesForCurrentThread();
-                for (int i = 0; i < 500; i++) { RocolaOsCieloClimaVista.Deriva = i; RocolaOsCieloNubes.ColocaVolumen(f, 1280, 1024, 889, 1f); RocolaOsCieloNubes.ArmaVolumen(false, 300, 300, 30, 0.8f); RocolaOsCieloNubes.ArmaVolumen(true, 300, 300, 30, 0.8f); RocolaOsCieloNubes.ArmaLuz(2, 0xBEBEFA, 0.3f, 0f); }
+                for (int i = 0; i < 500; i++) { RocolaOsCieloClimaVista.Recorrido = -i * 10.0; RocolaOsCieloNubes.ColocaVolumen(f, 1280, 1024, 889, 1f); RocolaOsCieloNubes.ArmaVolumen(false, 300, 300, 30, 0.8f); RocolaOsCieloNubes.ArmaVolumen(true, 300, 300, 30, 0.8f); RocolaOsCieloNubes.ArmaLuz(2, 0xBEBEFA, 0.3f, 0f); }
                 long n = GC.GetAllocatedBytesForCurrentThread() - antes;
                 Si("500 cuadros sin pedir memoria (" + n + " bytes)", n < 2000);
             }
