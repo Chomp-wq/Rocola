@@ -375,7 +375,7 @@ namespace Rocola
         {
             if (asistenteEstado.Guia && asistenteGuiaListo)
             {
-                float r = AsistenteGuiaRadio((int)asistenteGuiaPanel.Height);
+                float r = RocolaOsRadioGuia(AsistenteGuiaRadio((int)asistenteGuiaPanel.Height));   // ROCOLA OS g2163: (XP) float r = AsistenteGuiaRadio((int)asistenteGuiaPanel.Height); — (la 59, viva_ayuda) la estrella no tapa lo que explica (RocolaOs/RocolaOs.VivaAyuda59.cs)
                 return new AsistentePoseGpu { Centro = new PointF(asistenteGuiaPanel.Left - r * 1.40f - 6, asistenteGuiaPanel.Top + asistenteGuiaPanel.Height * .46f),
                     Radio = r, Pitch = .08, Miembros = 1, Alfa = 1 };
             }

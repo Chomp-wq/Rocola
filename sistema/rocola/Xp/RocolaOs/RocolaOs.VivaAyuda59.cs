@@ -41,17 +41,28 @@ namespace Rocola
             }
         }
 
+        // (g2163) en la guia: si la estrella, a la izquierda del globo, caeria encima de lo que explica (el teclado del buscador), se
+        // hace mas chica hasta caber en el hueco, con todo y mano estirada. El cambio es suave: la pose la sigue amortiguada.
+        private float RocolaOsRadioGuia(float r)
+        {
+            RectangleF o = asistenteEstado.Objetivo;
+            if (!RocolaOsViva.Ayuda || !(o.Width > 0 && o.Height > 0)) return r;
+            float izq = asistenteGuiaPanel.Left, cy = asistenteGuiaPanel.Top + asistenteGuiaPanel.Height * .46f;
+            if (o.Left + o.Width * .5f >= izq || o.Top > cy + r * 1.6f || o.Bottom < cy - r * 1.6f) return r;
+            return Math.Min(r, Math.Max(34f, (izq - 6 - o.Right) / 3.3f));
+        }
+
         private static uint RocolaOsColor(uint rgb, float alfa) { return ((uint)(Math.Max(0f, Math.Min(1f, alfa)) * 255f) << 24) | (rgb & 0xFFFFFFu); }
 
         // UN MIEMBRO: la curva (p0, control, p2) de t0 a t1 como un tubo: orilla oscura, cuerpo y un filo claro
-        private static void RocolaOsTubo(Tarjeta.Vtx[] v, ref int n, float x0, float y0, float xc, float yc, float x2, float y2, float t0, float t1, float u, float alfa)
+        private static void RocolaOsTubo(Tarjeta.Vtx[] v, ref int n, float x0, float y0, float xc, float yc, float x2, float y2, float t0, float t1, float u, float alfa, bool punta = true)
         {
-            RocolaOsCapaTubo(v, ref n, x0, y0, xc, yc, x2, y2, t0, t1, 10.5f * u, 0f, 0f, RocolaOsColor(0x003B2D78u, alfa));
+            RocolaOsCapaTubo(v, ref n, x0, y0, xc, yc, x2, y2, t0, t1, 10.5f * u, 0f, 0f, RocolaOsColor(0x003B2D78u, alfa), punta);
             RocolaOsCapaTubo(v, ref n, x0, y0, xc, yc, x2, y2, t0, t1, 8f * u, 0f, 0f, RocolaOsColor(0x007E67CFu, alfa));
-            RocolaOsCapaTubo(v, ref n, x0, y0, xc, yc, x2, y2, t0, t1, 2.7f * u, -3.4f * u, -4.8f * u, RocolaOsColor(0x00DED4FFu, alfa * .75f));
+            RocolaOsCapaTubo(v, ref n, x0, y0, xc, yc, x2, y2, t0, t1, 2.7f * u, -3.4f * u, -4.8f * u, RocolaOsColor(0x00DED4FFu, alfa * .75f), punta);
         }
         private const int RocolaOsTramos = 9;
-        private static void RocolaOsCapaTubo(Tarjeta.Vtx[] v, ref int n, float x0, float y0, float xc, float yc, float x2, float y2, float t0, float t1, float medio, float ox, float oy, uint color)
+        private static void RocolaOsCapaTubo(Tarjeta.Vtx[] v, ref int n, float x0, float y0, float xc, float yc, float x2, float y2, float t0, float t1, float medio, float ox, float oy, uint color, bool punta = true)
         {
             if (n + RocolaOsTramos * 18 + 240 > v.Length) return;
             uint fuera = color & 0xFFFFFFu;
@@ -69,7 +80,7 @@ namespace Rocola
                     AsistenteCuadro(v, ref n, ax - anx * (medio + 1), ay - any * (medio + 1), px - nx * (medio + 1), py - ny * (medio + 1), px - nx * medio, py - ny * medio, ax - anx * medio, ay - any * medio, fuera, fuera, color, color);
                     AsistenteCuadro(v, ref n, ax + anx * medio, ay + any * medio, px + nx * medio, py + ny * medio, px + nx * (medio + 1), py + ny * (medio + 1), ax + anx * (medio + 1), ay + any * (medio + 1), color, color, fuera, fuera);
                 }
-                if (i == 0 || i == RocolaOsTramos) AsistenteDisco(v, ref n, px, py, medio, color);
+                if ((i == 0 && punta) || i == RocolaOsTramos) AsistenteDisco(v, ref n, px, py, medio, color);
                 ax = px; ay = py; anx = nx; any = ny;
             }
         }
@@ -167,7 +178,7 @@ namespace Rocola
             {
                 float sx, sy, qx, qy, mx, my; bool s;
                 RocolaOsBrazo(cx, cy, r, e, lado, out sx, out sy, out qx, out qy, out mx, out my, out s);
-                RocolaOsTubo(v, ref n, sx, sy, qx, qy, mx, my, .5f, .97f, u, alfa);
+                RocolaOsTubo(v, ref n, sx, sy, qx, qy, mx, my, .5f, .97f, u, alfa, false);
                 float ang = (float)Math.Atan2(my - qy, mx - qx);
                 RocolaOsGuante(v, ref n, mx, my, ang, u * (s ? 1.04f : 1f), alfa, s, lado < 0 ? -1f : 1f);
             }
