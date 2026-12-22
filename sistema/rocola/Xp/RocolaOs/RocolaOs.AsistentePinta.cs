@@ -105,14 +105,22 @@ namespace Rocola
         private SKBitmap RocolaOsAsistenteGuiaPinta(int w, int h)
         {
             int m = asistenteMision;
-            if (m < RocolaOsMisionPide || m > RocolaOsMisionArtista) return null;
+            // el pie dice como guardarla: en los discos el ROJO abre el menu, y en el menu el ROJO sale
+            RocolaOsRojoSolo.RojoAbreMenu = !rocolaOsLetrasOn && asistenteLogroTick == 0 && RocolaOsParedSola();
             string arriba, titulo, texto, teclas;
+            if (rocolaOsLetrasOn && m != 0 && asistenteLogroTick == 0)   // la reja abierta: como se usa la reja
+            {
+                int de, va = m >= RocolaOsMisionPide ? RocolaOsAsistenteNumero(m, asistentePaso, RocolaOsCredVe > 0, out de)
+                    : NumeroPaso(m, asistentePaso, credits > 0, out de);
+                return PintaGuiaAsistente(w, h, va > 0 ? "PASO " + va + " DE " + de : "SIGAMOS", "Elige tu letra", "Muévete con las flechas y aprieta el verde.", "L/R U/D V", false);
+            }
+            if (m < RocolaOsMisionPide || m > RocolaOsMisionArtista) return null;
             if (asistenteLogroTick != 0)
             {
                 arriba = "¡LO LOGRASTE!";
                 if (m == RocolaOsMisionArtista) { titulo = "¡Ya viste sus discos!"; texto = RocolaOsRojoSolo.LogroArtista; }
-                else if (RocolaOsAsPidioSpotify) { titulo = "¡Tu canción está en la cola!"; texto = RocolaOsRojoSolo.LogroSpotify; }
-                else { titulo = "¡Tu canción está en la cola!"; texto = RocolaOsRojoSolo.LogroCancion; }
+                else if (RocolaOsAsPidioSpotify) { titulo = RocolaOsRojoSolo.TituloCola; texto = RocolaOsRojoSolo.LogroSpotify; }
+                else { titulo = RocolaOsRojoSolo.TituloCola; texto = RocolaOsRojoSolo.LogroCancion; }
                 teclas = "";
             }
             else

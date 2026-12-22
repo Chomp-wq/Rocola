@@ -4,11 +4,11 @@
 #   bash prueba.sh PROGRAMA [escenas...]
 #   DATOS0: la carpeta de partida (musica/ con las letras B D G L M S y rocola_teclas.txt, como en uso59); W: la de trabajo.
 #   BASE: segundos que se suman a todos los tiempos (maquina cargada).
-# escenas: atraccion buscar combo regresa letra letracombo apagado
+# escenas: atraccion atraccioncombo lento buscar combo regresa letra reja letracombo apagado
 set -u
 G=$(cd "$(dirname "$0")" && pwd); C=$G/../pantalla55/corre.sh
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-atraccion buscar combo regresa letra letracombo apagado}"
+escenas="${*:-atraccion atraccioncombo lento buscar combo regresa letra reja letracombo apagado}"
 export W=${W:-/tmp/rojo-prueba} DATOS0=${DATOS0:?DATOS0: la carpeta de partida}
 mkdir -p "$W"; export SALIDA=$W/cap SALE=0
 bien=0; mal=0
@@ -32,10 +32,16 @@ for e in $escenas; do
   echo "== $e"
   case "$e" in
   atraccion)
-    corre atr "46:27~150,49:27~150" 54 "44:a 48:b 52:c"
+    corre atr "46:27~150,46.8:27~150,51:27~150" 56 "44:a 48:b 54:c"
     si "a los 44 s la atraccion esta puesta" es atraccion "$(val atr-a atraccion)" 1
-    si "el primer ROJO solo despierta: sin menu" bash -c "[ '$(val atr-b atraccion)$(uso atr-b menu)' = 00 ]"
-    si "el segundo ROJO abre el menu (lo que dicen las frases)" es menu "$(uso atr-c menu)" 1 ;;
+    si "el ROJO que despierta abre el menu, y un segundo toque seguido no lo cierra" bash -c "[ '$(val atr-b atraccion)$(uso atr-b menu)' = 01 ]"
+    si "otro ROJO, ya con calma: sale" es menu "$(uso atr-c menu)" 0 ;;
+  atraccioncombo)
+    corre atrc "46:27~600,46.2:38" 52 "44:a 50:b"
+    si "desde la atraccion, ROJO + ARRIBA sigue abriendo el buscador, sin menu" bash -c "[ '$(val atrc-b atraccion)$(uso atrc-b menu)$(val atrc-b buscador | cut -c1)' = 001 ]" ;;
+  lento)
+    corre len "9:27~900" 14 "12:a"
+    si "el ROJO apretado 0,9 s tambien abre el menu" es menu "$(uso len-a menu)" 1 ;;
   buscar)
     corre bus "$A_BUSCAR,18:27~150,21:13" 27 "16:a 20:b 24:c"
     si "guiando, con el buscador cerrado, toca «Abre el buscador» (mision 2, paso 4)" es paso "$(uso bus-a mision)/$(uso bus-a paso)" 2/4
@@ -45,9 +51,14 @@ for e in $escenas; do
     corre com "$A_BUSCAR,18:27+38" 25 "22:a"
     si "con la combinacion (ROJO + ARRIBA) la guia avanza igual, sin menu" bash -c "[ '$(val com-a buscador | cut -c1)$(uso com-a menu)$(uso com-a mision)$(uso com-a paso)' = 1025 ]" ;;
   regresa)
-    corre reg "$A_BUSCAR,18:27~150,21:27~150" 27 "20:a 24:b"
+    corre reg "$A_BUSCAR,18:27~150,21:27~150,24:27~150" 30 "20:a 23:b 27:c"
     si "ROJO en el menu abierto desde la guia" es menu "$(uso reg-a menu)" 1
-    si "otro ROJO: vuelve a la guia donde iba (no se cierra)" bash -c "[ '$(uso reg-b menu)$(uso reg-b mision)$(uso reg-b paso)' = 024 ]" ;;
+    si "otro ROJO: sale de verdad, la estrella se guarda" bash -c "[ '$(uso reg-b menu)$(uso reg-b ayuda)$(uso reg-b mision)' = 000 ]"
+    si "y el ROJO siguiente abre el menu normal" es menu "$(uso reg-c menu)" 1 ;;
+  reja)
+    # la reja abierta con la estrella: moviendose cada 7 s no se despide (45 s)
+    corre rej "$A_LETRA,21:27~150,24:13,30:39,37:39,44:39,51:39,58:39,65:39,72:37" 78 "26:a 75:b"
+    si "a los 50 s de reja en uso, sigue abierta y la estrella guiando" bash -c "[ '$(uso rej-b letras)$(uso rej-b mision)$(uso rej-b ayuda)' = 131 ]" ;;
   letra)
     corre let "$A_LETRA,21:27~150,24:13,27:39,28.5:13" 36 "19:a 23:b 26:c 33:d"
     si "guiando «Aprender», toca «Salta a otra letra» (paso 9)" es paso "$(uso let-a mision)/$(uso let-a paso)" 3/9

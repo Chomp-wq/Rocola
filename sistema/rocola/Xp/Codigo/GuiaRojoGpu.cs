@@ -11,7 +11,7 @@ namespace Rocola
         // los destellos son quads GPU y no invalidan la textura de la interfaz.
         private bool GuiaRojoVisible()
         {
-            return GuiaRojoActiva(guiaRojo, gpuEnabled, RocolaConTeclado(), RojoMantenido(),
+            return GuiaRojoActiva(guiaRojo && !RocolaOsRojoSolo.Va, gpuEnabled, RocolaConTeclado(), RojoMantenido(),   // ROCOLA OS g2240: (XP) return GuiaRojoActiva(guiaRojo, gpuEnabled, RocolaConTeclado(), RojoMantenido(), — (la 59) con menu_rojo el ROJO mantenido no ensena flechas (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, igual
                 maintMode || libBuilding || videoFull || searchOpen || attractOn || configMode || AsistenteCapturaEntrada
                 || (panelSongs != null && panelSongs.Visible)
                 || letterBar == null || !letterBar.Visible);

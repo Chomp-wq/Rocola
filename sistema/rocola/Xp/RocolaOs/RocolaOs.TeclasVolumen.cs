@@ -112,7 +112,7 @@ namespace Rocola
             if ((!deXp && k == rocolaOsVolSube) || (int)k == VkVolumenSube) dir = 1;
             else if ((!deXp && k == rocolaOsVolBaja) || (int)k == VkVolumenBaja) dir = -1;
             else if ((int)k == VkVolumenMudo) mudo = true;
-            else return false;
+            else { if (attractOn) RocolaOsUsoDespierta(k, msg.Repetida); return false; }   // (la 59) el ROJO que despierta (RocolaOs.UsoBotones.cs)
             int ahora = Environment.TickCount;
             if (msg.Repetida && unchecked(ahora - rocolaOsVolUltimoMs) < 100) return true;   // apretado: unas 10 veces por segundo
             rocolaOsVolUltimoMs = ahora;

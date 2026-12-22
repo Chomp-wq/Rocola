@@ -16,12 +16,14 @@ namespace Rocola
         // las casillas de arriba: el ROJO solo, centrado donde iban «rojo + flecha» (la casilla no cambia de tamano)
         internal static int Corre(int d) { return Va ? (int)(d * 0.9f) / 2 + 8 : 0; }
 
-        // lo que dice la estrella al terminar, al irse y al pie de la guia
-        internal static string LogroAprender { get { return Di("Cuando quieras, pon una canción. Si me necesitas: aprieta el botón rojo.", "Cuando quieras, pon una canción. Si me necesitas: ROJO + ABAJO."); } }
-        internal static string LogroCancion { get { return Di("Ya va en camino. Si me necesitas otra vez: aprieta el botón rojo.", "Ya va en camino. Si me necesitas otra vez: ROJO + ABAJO."); } }
+        // lo que dice la estrella al terminar, al irse y al pie de la guia. «en los discos»: es donde el ROJO abre el menu
+        internal const string TituloCola = "¡Canción en la cola!";   // «¡Tu canción está en la cola!» salia cortado en el globo
+        internal static string LogroAprender { get { return Di("Cuando quieras, pon una canción. Si me necesitas: aprieta el botón rojo en los discos.", "Cuando quieras, pon una canción. Si me necesitas: ROJO + ABAJO."); } }
+        internal static string LogroCancion { get { return Di("Ya va en camino. Si me necesitas otra vez: aprieta el botón rojo en los discos.", "Ya va en camino. Si me necesitas otra vez: ROJO + ABAJO."); } }
         internal static string LogroArtista { get { return Di("El ROJO siempre te regresa. En los discos, también abre la ayuda.", "El ROJO siempre te regresa. Si me necesitas otra vez: ROJO + ABAJO."); } }
-        internal static string LogroSpotify { get { return Di("Es de Spotify y suena como las tuyas. Si me necesitas: aprieta el botón rojo.", "Es de Spotify y suena como las tuyas. Si me necesitas otra vez: ROJO + ABAJO."); } }
+        internal static string LogroSpotify { get { return Di("Es de Spotify y suena como las tuyas. Si me necesitas: aprieta el rojo en los discos.", "Es de Spotify y suena como las tuyas. Si me necesitas otra vez: ROJO + ABAJO."); } }
         internal static string Adios { get { return Di("Aquí estaré cuando me necesites: aprieta el botón rojo en los discos.", "Aquí estaré cuando me necesites: ROJO + ABAJO, o la casilla AYUDA."); } }
-        internal static string PieGuia { get { return Di("Se guarda sola si no la usas", "ROJO + ABAJO: guardar la ayuda"); } }
+        internal static bool RojoAbreMenu;   // lo apunta el dibujo del globo (RocolaOs.AsistentePinta.cs)
+        internal static string PieGuia { get { return Di(RojoAbreMenu ? "El rojo dos veces: guardar la ayuda" : "Se guarda sola si no la usas", "ROJO + ABAJO: guardar la ayuda"); } }
     }
 }
