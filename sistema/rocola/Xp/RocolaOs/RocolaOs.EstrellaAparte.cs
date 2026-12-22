@@ -8,11 +8,12 @@ namespace Rocola
 {
     public partial class Form1
     {
-        // lo que queda de la luz mientras esta la lista de la semana (1 fuera de ella, .22 con la lista entera)
+        // lo que queda de la luz mientras esta la lista de la semana (1 fuera de ella, .22 con la lista entera). Va con viva_top, la clave
+        // de esa pagina: apagada, la luna y la estrella salen como siempre
         internal static float RocolaOsTopVela()
         {
             Form1 r = RocolaOs.LaRocola;
-            if (!RocolaOs.Activo || r == null || !r.attractOn || !r.atrVivo) return 1f;
+            if (!RocolaOs.Activo || !RocolaOsViva.Top || r == null || !r.attractOn || !r.atrVivo) return 1f;
             float m = MezclaTop(GpuPanel.AhoraMs() - r.atrDesde, r.HayTopNoche());
             return 1f - .78f * m;
         }
