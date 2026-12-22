@@ -216,7 +216,7 @@ namespace Rocola
             CubiertaGuardada g = index >= 0 && index < cubiertas.Length ? (cubiertas[index] ?? (cubiertas[index] = new CubiertaGuardada())) : null;
             if (g != null && g.Lista && g.X == x && g.Y == y && g.W == face.Width && g.H == face.Height && g.U == nativeGridU[index] && g.V == nativeGridV[index]
                 && g.Bw == source.Bw && g.Bh == source.Bh && g.Color == color)
-            { CubiertasReusadas++; stars.DrawTexturedBatch(texture, g.Vertices, 18); return; }
+            { CubiertasReusadas++; stars.DrawTexturedBatch(texture, RocolaOsCnPortada(g.Vertices, 54), 18); return; }   // ROCOLA OS g2340: (XP) { CubiertasReusadas++; stars.DrawTexturedBatch(texture, g.Vertices, 18); return; } — (cielo nuevo) la portada plana toma la luz
             // GDI interpolaba contra transparencia fuera del JPEG. Reproducir ese borde con
             // medio texel fuente, no una copia ampliada ni un contorno duro al deslizar.
             float px = face.Width / (2f * Math.Max(1, source.Bw)), py = face.Height / (2f * Math.Max(1, source.Bh));
@@ -240,7 +240,7 @@ namespace Rocola
                 g.Lista = true; g.X = x; g.Y = y; g.W = face.Width; g.H = face.Height; g.U = nativeGridU[index]; g.V = nativeGridV[index];
                 g.Bw = source.Bw; g.Bh = source.Bh; g.Color = color; CubiertasCalculadas++;
             }
-            stars.DrawTexturedBatch(texture, malla, 18);
+            stars.DrawTexturedBatch(texture, RocolaOsCnPortada(malla, 54), 18);   // ROCOLA OS g2341: (XP) stars.DrawTexturedBatch(texture, malla, 18); — (cielo nuevo) la portada plana toma la luz
         }
         private void NativeCorner(int n, int x, int y, uint color)
         {

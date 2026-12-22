@@ -609,7 +609,7 @@ namespace Rocola
             if (ai <= 0) return;
             SetTexQuadGiro(boletoQuad, x, y, (bw - 2f) * .5f * esc, (bh - 2f) * .5f * esc, ang,
                            boletoU / bw, boletoV / bh, boletoU * (bw - 1f) / bw, boletoV * (bh - 1f) / bh, ((uint)ai << 24) | 0x00FFFFFFu);
-            stars.DrawQuad(boletoTex, boletoQuad);
+            stars.DrawQuad(boletoTex, RocolaOsCnBoleto(boletoQuad));   // ROCOLA OS g2344: (XP) stars.DrawQuad(boletoTex, boletoQuad); — (cielo nuevo) el boleto toma la luz
         }
         private void SueltaDiscoVivo()
         {
