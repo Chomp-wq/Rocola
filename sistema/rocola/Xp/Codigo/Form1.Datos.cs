@@ -1966,7 +1966,7 @@ namespace Rocola
                         Track t;
                         if (byPath.TryGetValue(path, out t)) { it = new PlayItem(); it.Song = t; Album d; discByPath.TryGetValue(path, out d); it.Disc = d; }
                     }
-                    if (it == null)
+                    if (it == null && (it = RocolaOsSpRestaura(path, isVid)) == null)   // ROCOLA OS g2183: (XP) if (it == null) — (la 59) la de Spotify que estaba en la fila se vuelve a armar, no se pierde (RocolaOs/RocolaOs.SpotifyEspera.cs; apagado o si no se sabe de ella, lo de XP)
                     {
                         // Un disco configurado puede estar desconectado al arrancar: en ese caso se espera y
                         // se vuelve a escanear, sin consumir el estado. Si la raiz SI esta, la seleccion se

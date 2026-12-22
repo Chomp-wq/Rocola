@@ -114,6 +114,12 @@ def escena_cae():
     time.sleep(8)
     A.si('sin mas de tu musica: esperan calladas, no se tiran una tras otra', len(A.estado()['pedir']['cola']) == 3 and not (A.estado().get('suena') or {}).get('hay'), (A.estado().get('suena'), len(A.estado()['pedir']['cola'])))
     A.si('el infinito entra con tu musica aunque haya de Spotify esperando', A.pide('POST', 'api/pedir/infinito', on=1)[0] == 200 and A.espera(lambda: (A.estado().get('suena') or {}).get('hay') and len(A.estado()['pedir']['cola']) >= 3, 60), (A.estado().get('suena'), A.estado()['pedir']['cola']))
+    # corte de luz (cierre de golpe) con las de Spotify en la fila: al volver siguen ahi, sin creditos de mas
+    fila0 = sorted(x['t'] for x in A.estado()['pedir']['cola']); cr = A.creditos(); time.sleep(3)
+    r.p.kill(); r.p.wait(); r.salida.close(); r.p = None
+    if not r.arranca(): return
+    A.si('tras un corte de luz las de Spotify siguen en la fila', A.espera(lambda: set(fila0) <= set(x['t'] for x in A.estado()['pedir']['cola']) and len(fila0) > 0, 20), (fila0, A.estado()['pedir']['cola']))
+    A.si('... y los creditos igual', A.creditos() == cr, (cr, A.creditos()))
     r.cierra(); ap.kill()
 
 def escena_tope():

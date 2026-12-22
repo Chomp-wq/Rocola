@@ -5,7 +5,11 @@
 //     sesion. A los 10 minutos esperando se quitan; la pagada devuelve su credito (lo del telefono y lo del infinito no se cobro: nada).
 //   - En pantalla, solo «Spotify no disponible».
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text;
+using System.Threading;
 
 namespace Rocola
 {
@@ -77,8 +81,65 @@ namespace Rocola
             return true;
         }
 
+        // LOS DATOS DE LAS DE SPOTIFY DE LA FILA, para volver a armarlas tras un apagon o una reapertura (en el estado vivo solo va su direccion)
+        private Dictionary<string, string> spDatos; private List<string> spDatosOrden;
+        private static string SpDatosArchivo() { return Path.Combine(CarpetaDatos, "rocola_estado_spotify.txt"); }
+        private void SpDatosCarga()
+        {
+            if (spDatos != null) return;
+            spDatos = new Dictionary<string, string>(); spDatosOrden = new List<string>();
+            try
+            {
+                if (File.Exists(SpDatosArchivo()))
+                    foreach (string l in File.ReadAllLines(SpDatosArchivo()))
+                    { int t = l.IndexOf('\t'); if (t > 0 && !spDatos.ContainsKey(l.Substring(0, t))) { spDatos[l.Substring(0, t)] = l; spDatosOrden.Add(l.Substring(0, t)); } }
+            }
+            catch { }
+        }
+        private bool SpDatosApunta(PlayItem it)
+        {
+            if (!SpEsDeSpotify(it) || spDatos.ContainsKey(it.Song.Path)) return false;
+            RocolaOsSpotifyPista p; if (!RocolaOsSpotify.Pistas.TryGetValue(it.Song.Path, out p)) return false;
+            spDatos[p.Uri] = string.Join("\t", p.Uri, SpUnaLinea(p.Titulo), SpUnaLinea(p.Artista), SpUnaLinea(p.Disco), p.DuracionMs.ToString(), SpUnaLinea(p.PortadaUrl), SpUnaLinea(p.DiscoUri), p.Explicita.ToString());
+            spDatosOrden.Add(p.Uri);
+            while (spDatosOrden.Count > 120) { spDatos.Remove(spDatosOrden[0]); spDatosOrden.RemoveAt(0); }
+            return true;
+        }
+        private static string SpUnaLinea(string s) { return (s ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' '); }
+        private void SpDatosGuarda()
+        {
+            if (nowPlaying == null && queue.Count == 0) return;
+            SpDatosCarga();
+            bool nuevo = SpDatosApunta(nowPlaying);
+            for (int i = 0; i < queue.Count; i++) nuevo |= SpDatosApunta(queue[i]);
+            if (!nuevo) return;
+            StringBuilder sb = new StringBuilder();
+            foreach (string u in spDatosOrden) sb.Append(spDatos[u]).Append('\n');
+            string texto = sb.ToString(), f = SpDatosArchivo();
+            ThreadPool.QueueUserWorkItem(x => { lock (spDatosCandado) { try { File.WriteAllText(f + ".nuevo", texto); File.Move(f + ".nuevo", f, true); } catch { } } });
+        }
+        private static readonly object spDatosCandado = new object();
+        // g2183 (RestoreState): la de Spotify que estaba en la fila se vuelve a armar; null = no es de Spotify o no se sabe de ella (lo de antes)
+        private PlayItem RocolaOsSpRestaura(string uri, bool video)
+        {
+            if (video || !RocolaOs.Activo || !RocolaOs.Encendida("spotify") || !RocolaOsSpotify.EsUriDeCancion(uri)) return null;
+            SpDatosCarga();
+            string l; if (!spDatos.TryGetValue(uri, out l)) return null;
+            string[] c = l.Split('\t'); if (c.Length < 8) return null;
+            int ms, ex; int.TryParse(c[4], out ms); if (!int.TryParse(c[7], out ex)) ex = 0;
+            RocolaOsSpotifyPista p = new RocolaOsSpotifyPista { Uri = uri, Titulo = c[1], Artista = c[2], Disco = c[3], DuracionMs = ms, PortadaUrl = c[5], DiscoUri = c[6], Explicita = ex };
+            RocolaOsSpotify.Pistas[uri] = p;
+            Track t = new Track(); t.Path = uri; t.Title = p.Titulo; t.Artist = p.Artista; t.Album = p.Disco; t.Genre = "";
+            string portada = RocolaOsSpotify.PidePortada(p);
+            PlayItem it = new PlayItem(); it.IsVideo = false; it.Song = t; it.Disc = portada != null ? RocolaOsSpotifyDiscoDePortada(p, portada) : null;
+            if (portada == null) RocolaOsSpotifyPortadaPendiente(p);
+            RocolaOs.Apunta(RocolaOsSpEsperaFuncion, "«" + p.Titulo + "» vuelve a la fila");
+            return it;
+        }
+
         private void RocolaOsSpEsperaLatido()
         {
+            if (RocolaOs.Encendida("spotify")) SpDatosGuarda();
             rocolaOsSpEsperaVa = RocolaOs.Encendida(RocolaOsSpEsperaFuncion) && RocolaOsSpotify.Encendido;
             if (!rocolaOsSpEsperaVa) return;
             long ahora = Environment.TickCount64;
