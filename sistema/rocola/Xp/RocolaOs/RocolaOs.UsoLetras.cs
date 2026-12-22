@@ -137,7 +137,7 @@ namespace Rocola
             SKBitmap nuevo = RocolaOsLetrasPinta(s, rocolaOsReja, hay, rocolaOsLetrasSel);
             SKBitmap viejo = RocolaOsLetras.Bmp;
             RocolaOsLetras.Bmp = nuevo; RocolaOsLetras.Ver++;
-            RocolaOsLetras.X = (int)((w - nuevo.Width) / 2f); RocolaOsLetras.Y = (int)(h * 300f / 1024f);
+            RocolaOsLetras.X = (int)((w - nuevo.Width) / 2f); RocolaOsLetras.Y = (int)(h * (asistenteVisible && asistenteMision != 0 ? 215f : 300f) / 1024f);   // (con la estrella guiando, mas arriba: su globo queda abajo y no se amontonan)
             if (viejo != null) viejo.Dispose();
         }
 

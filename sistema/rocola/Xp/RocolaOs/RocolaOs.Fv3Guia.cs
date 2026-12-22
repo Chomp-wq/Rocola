@@ -323,8 +323,8 @@ namespace Rocola
         private static void PideCancion(double v, float a)
         {
             bool vd = Pul(v, 1.3, 1.6), rj = Pul(v, 4.2, 4.5);
-            Pon(vd ? VERDE_ON : VERDE, 100, 140, a);
-            Pon(rj ? ROJO_ON : ROJO, 225, 140, a);
+            Pon(vd ? VERDE_ON : VERDE, MenuRojo ? 90 : 100, 140, a);
+            Pon(rj ? ROJO_ON : ROJO, MenuRojo ? 236 : 225, 140, a);   // (con «MENÚ / VOLVER» debajo, un poco mas separado)
             float back = Seg(v, 4.5, 5.0);   // 0 = el disco abierto, 1 = la pared
             Pon(LISTA, RX, RY, a * (1f - back));
             Pon(FILA, RX, 169, a * (1f - back));
@@ -447,7 +447,7 @@ namespace Rocola
         {
             bool rojo = Pul(v, .7, 1.0), aba = Pul(v, 1.9, 2.15), vd1 = Pul(v, 2.95, 3.2), der = Pul(v, 4.1, 4.35), vd2 = Pul(v, 5.15, 5.4);
             Pon(rojo ? ROJO_ON : ROJO, 95, 140, a);
-            Pon(vd1 || vd2 ? VERDE_ON : VERDE, 225, 140, a);
+            Pon(vd1 || vd2 ? VERDE_ON : VERDE, 232, 140, a);
             float reja = Seg(v, 3.3, 3.6);   // 0 = el menu (o antes, la pared), 1 = las letras
             float menu = Seg(v, 1.05, 1.35) * (1f - reja);
             Pon(FL + (reja > .5f ? 3 : 1) + (aba || der ? FL_ON - FL : 0), 162, 62, a);
@@ -468,7 +468,7 @@ namespace Rocola
         {
             bool rojo = Pul(v, .9, 1.2), vd = Pul(v, 3.2, 3.5);
             Pon(rojo ? ROJO_ON : ROJO, 95, 140, a);
-            Pon(vd ? VERDE_ON : VERDE, 225, 140, a);
+            Pon(vd ? VERDE_ON : VERDE, 232, 140, a);
             float menu = Seg(v, 1.3, 1.6), b = Seg(v, 3.55, 4.0);
             Pon(REJA, RX, RY, a * (1f - menu));
             Pon(MARCO, DiscoX(RX, 0), DiscoY(0), a * (1f - menu));
@@ -482,7 +482,7 @@ namespace Rocola
         {
             bool rojo = Pul(v, .8, 1.1), ab1 = Pul(v, 2.3, 2.55), ab2 = Pul(v, 3.2, 3.45), vd = Pul(v, 4.9, 5.2);
             Pon(rojo ? ROJO_ON : ROJO, 95, 140, a);
-            Pon(vd ? VERDE_ON : VERDE, 225, 140, a);
+            Pon(vd ? VERDE_ON : VERDE, 232, 140, a);
             Pon(ab1 || ab2 ? FL_ON + 1 : FL + 1, 162, 62, a);
             float menu = Seg(v, 1.2, 1.5);
             Pon(REJA, RX, RY, a * (1f - menu));
