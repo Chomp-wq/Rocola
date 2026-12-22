@@ -67,8 +67,53 @@ namespace Rocola
             using (SKPaint p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = ancho, Shader = orilla }) g.DrawRoundRect(rr, p);
         }
 
+        internal struct Panel { internal float X, Y, W, H, R, Alfa; }
+        internal const int CadaCuadros = 5;                 // y nunca en menos de 5 cuadros (los 4 pasos caben y queda uno con huecos)
+        // si toca copiar el cielo otra vez (y apunta el reloj y el cuadro)
+        internal static bool Toca(double ahora, ref double ultima, bool lista, ref int cuadros)
+        {
+            cuadros++;
+            if (lista && (ahora - ultima < CadaMs || cuadros < CadaCuadros)) return false;
+            cuadros = 0;
+            ultima = ahora;
+            return true;
+        }
+        // Los huecos del cielo (x0, y0, x1, y1) con los paneles de vidrio: al copiar se quitan los que caen cerca de un panel (lo que
+        // alcanza el desenfoque); si no, cada panel opaco pone el suyo, por dentro de sus esquinas. Devuelve cuantos quedan y en
+        // 'cambio' los pixeles que se suman (o se restan) a lo que no se pinta. No pide memoria.
+        internal static int Recorta(int[] huecos, int n, int cabe, Panel[] v, int nv, bool capturar, int ancho, int alto, int minimo, out long cambio)
+        {
+            cambio = 0;
+            if (capturar)
+            {
+                int q = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    int o = i * 4; bool toca = false;
+                    for (int k = 0; k < nv; k++)
+                        if (huecos[o] < v[k].X + v[k].W + 40 && huecos[o + 2] > v[k].X - 40 && huecos[o + 1] < v[k].Y + v[k].H + 40 && huecos[o + 3] > v[k].Y - 40) { toca = true; break; }
+                    if (!toca) { Array.Copy(huecos, o, huecos, q * 4, 4); q++; }
+                    else cambio -= (long)(huecos[o + 2] - huecos[o]) * (huecos[o + 3] - huecos[o + 1]);
+                }
+                return q;
+            }
+            for (int k = 0; k < nv; k++)
+            {
+                Panel p = v[k];
+                if (p.Alfa < 1f || n >= cabe) continue;
+                int d = (int)Math.Ceiling(p.R * 0.3f) + 2;
+                int x0 = Math.Max(0, (int)Math.Ceiling(p.X) + d), y0 = Math.Max(0, (int)Math.Ceiling(p.Y) + d), x1 = Math.Min(ancho, (int)(p.X + p.W) - d), y1 = Math.Min(alto, (int)(p.Y + p.H) - d);
+                if (x1 - x0 < minimo || y1 - y0 < minimo) continue;
+                int o = n * 4;
+                huecos[o] = x0; huecos[o + 1] = y0; huecos[o + 2] = x1; huecos[o + 3] = y1;
+                n++;
+                cambio += (long)(x1 - x0) * (y1 - y0);
+            }
+            return n;
+        }
+
         // el brillo de la imagen borrosa: de noche se deja ver mas; con cielo claro, menos (el texto se lee)
-        internal static float Brillo(float noche) { return 0.36f + 0.52f * Math.Max(0f, Math.Min(1f, noche)); }
+        internal static float Brillo(float noche) { return 0.36f + 0.42f * Math.Max(0f, Math.Min(1f, noche)); }
         // el color que queda en el vidrio con un cielo gris 'fondo' (0 a 1): para la prueba de contraste
         internal static double Luminancia(double fondo, float noche)
         {
@@ -103,19 +148,18 @@ namespace Rocola
 
     internal sealed partial class GpuPanel
     {
-        private struct Panel59 { internal float X, Y, W, H, R, Alfa; }
-        private readonly Panel59[] v59 = new Panel59[4];
+        private readonly RocolaOsVidrio59.Panel[] v59 = new RocolaOsVidrio59.Panel[4];
         private int v59N;
         private bool v59Capturar;
         private double v59Ultima = -1e9, v59Vista = -1e9;
-        internal int V59Huecos;   // (pruebas)
+        private int v59Cuadros;
         private readonly Tarjeta.Vtx[] v59V = new Tarjeta.Vtx[RocolaOsVidrio.MaxPuntos * 9];
         private readonly float[] v59X = new float[RocolaOsVidrio.MaxPuntos], v59Y = new float[RocolaOsVidrio.MaxPuntos], v59Xi = new float[RocolaOsVidrio.MaxPuntos], v59Yi = new float[RocolaOsVidrio.MaxPuntos];
 
         private void V59Pon(Rectangle r, float radio, float alfa)
         {
             if (v59N >= v59.Length || r.Width < 40 || r.Height < 30 || alfa <= 0.004f) return;
-            Panel59 p; p.X = r.X; p.Y = r.Y; p.W = r.Width; p.H = r.Height; p.R = radio; p.Alfa = alfa > 0.999f ? 1f : alfa;
+            RocolaOsVidrio59.Panel p; p.X = r.X; p.Y = r.Y; p.W = r.Width; p.H = r.Height; p.R = radio; p.Alfa = alfa > 0.999f ? 1f : alfa;
             v59[v59N++] = p;
         }
 
@@ -145,40 +189,10 @@ namespace Rocola
             if (fo != null && uiBotTex != IntPtr.Zero && uiBotH > 0 && idleBlend < 0.997f && fo.RocolaOsVidrio59Barra())
                 V59Pon(new Rectangle(0, Height - uiBotH, Width, uiBotH), 0f, 1f - idleBlend);
             if (v59N == 0) return;
-            double ahora = AhoraMs();
-            v59Capturar = ahora - v59Ultima >= RocolaOsVidrio59.CadaMs || !stars.V59Lista;
-            if (v59Capturar) v59Ultima = ahora;
-            V59Recorta();
-        }
-
-        private void V59Recorta()
-        {
-            if (v59Capturar)
-            {   // se copia el cielo: debajo del vidrio (y un poco mas, lo que alcanza el desenfoque) se pinta entero
-                int n = 0;
-                for (int i = 0; i < nHuecos; i++)
-                {
-                    int o = i * 4; bool toca = false;
-                    for (int k = 0; k < v59N; k++)
-                        if (huecos[o] < v59[k].X + v59[k].W + 40 && huecos[o + 2] > v59[k].X - 40 && huecos[o + 1] < v59[k].Y + v59[k].H + 40 && huecos[o + 3] > v59[k].Y - 40) { toca = true; break; }
-                    if (!toca) { Array.Copy(huecos, o, huecos, n * 4, 4); n++; }
-                    else PixelesHueco -= (long)(huecos[o + 2] - huecos[o]) * (huecos[o + 3] - huecos[o + 1]);
-                }
-                nHuecos = n;
-                return;
-            }
-            for (int k = 0; k < v59N; k++)
-            {
-                Panel59 p = v59[k];
-                if (p.Alfa < 1f || nHuecos >= MaxCells + 1) continue;
-                int d = (int)Math.Ceiling(p.R * 0.3f) + 2;   // por dentro de las esquinas redondas
-                int x0 = Math.Max(0, (int)p.X + d), y0 = Math.Max(0, (int)p.Y + d), x1 = Math.Min(Width, (int)(p.X + p.W) - d), y1 = Math.Min(Height, (int)(p.Y + p.H) - d);
-                if (x1 - x0 < HuecoMinimo || y1 - y0 < HuecoMinimo) continue;
-                int o = nHuecos * 4;
-                huecos[o] = x0; huecos[o + 1] = y0; huecos[o + 2] = x1; huecos[o + 3] = y1;
-                nHuecos++; V59Huecos++;
-                PixelesHueco += (long)(x1 - x0) * (y1 - y0);
-            }
+            v59Capturar = RocolaOsVidrio59.Toca(AhoraMs(), ref v59Ultima, stars.V59Lista, ref v59Cuadros);
+            long cambio;
+            nHuecos = RocolaOsVidrio59.Recorta(huecos, nHuecos, MaxCells + 1, v59, v59N, v59Capturar, Width, Height, (int)HuecoMinimo, out cambio);
+            PixelesHueco += cambio;
         }
 
         internal void RocolaOsVidrio59Copia()
@@ -198,7 +212,7 @@ namespace Rocola
             float s = Math.Max(0.8f, Height / 1024f);
             for (int q = 0; q < v59N; q++)
             {
-                Panel59 p = v59[q];
+                RocolaOsVidrio59.Panel p = v59[q];
                 float b = Math.Min(RocolaOsVidrio59.Borde(s), p.H * 0.2f);
                 int n = RocolaOsVidrio.Contorno(p.X, p.Y, p.W, p.H, p.R, v59X, v59Y);
                 int m = RocolaOsVidrio.Contorno(p.X + b, p.Y + b, p.W - 2 * b, p.H - 2 * b, Math.Max(1.3f, p.R - b), v59Xi, v59Yi);
