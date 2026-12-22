@@ -111,7 +111,7 @@ namespace Rocola
             if (!verticesSinSoporte && tris * 3 <= 196608 && verticesModo == 0 && (verticesPruebaTris == 0 || verticesPruebaTris == tris)) return false;
             return true;
         }
-        internal bool RocolaOsDrawMeshAddIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris)
+        internal bool RocolaOsDrawMeshAddIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris, int mezcla = 2)
         {
             // lo que no se sabe que da lo mismo (antes de tocar ningun estado)
             if (puntos == null || idx == null || (long)tris * 3 > idx.Length || !inScene || !RocolaOsIdxAcepta(nPuntos, tris)) return false;
@@ -120,7 +120,7 @@ namespace Rocola
             // el camino de los vertices: el mismo que tomaria DrawFisico con la lista (Triangulos de la memoria del programa o el anillo del bufer)
             bool cliente = verticesSinSoporte || tris * 3 > 196608 || verticesModo != 2;
             // el estado de DrawMeshAdd, en su orden
-            Tex(IntPtr.Zero); TssDiffuse(); Blend(2);
+            Tex(IntPtr.Zero); TssDiffuse(); Blend(mezcla);   // (2: sumando luz, como DrawMeshAdd; 3: encima, como DrawMesh)
             if (lost) return true;   // (DrawMeshAdd no dibujaria nada)
             if (TexturasDivididasGpu.Busca(texturaLogica) != null) return false;
             // lo que Draw hace antes de dibujar, a los puntos (funciones de cada vertice por separado)
@@ -183,6 +183,7 @@ namespace Rocola
     {
         // (RocolaOsVibraPinta) True: hecho (sin dispositivo no hay nada que dibujar, como DrawMeshAdd). False: el que llama dibuja la lista de siempre.
         internal bool RocolaOsDrawMeshAddIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris) { return !Ok || gpu.RocolaOsDrawMeshAddIdx(puntos, nPuntos, idx, tris); }
+        internal bool RocolaOsDrawMeshIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris) { return !Ok || gpu.RocolaOsDrawMeshAddIdx(puntos, nPuntos, idx, tris, 3); }
         internal bool RocolaOsIdxAcepta(int nPuntos, int tris) { return Ok && gpu.RocolaOsIdxAcepta(nPuntos, tris); }
     }
 

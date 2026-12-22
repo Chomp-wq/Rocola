@@ -4412,8 +4412,8 @@ namespace Rocola
             // 24 o 30 por segundo, o el reposo quieto) saldria la misma malla, numero por numero: se dibuja la que ya esta.
             int salto = AuroraLigera ? 2 : 1;
             bool mismaMalla = aurMallaSuelo == suelo && aurMallaSalto == salto && !updateWave && aurMallaOk && aurMallaBase == au.BaseY && aurMallaAncho == Width && aurMallaAlto == Height;
-            int n = mismaMalla ? aurMallaN : AurMallaVisible(aurV, aurHs, aurCortina, aurSueloC, aurA, aurR, Width, au.BaseY, Height, salto, suelo);
-            if (n >= 3) stars.DrawMesh(aurV, n / 3);   // TODO el relleno en UNA sola llamada de dibujo
+            int n = mismaMalla ? aurMallaN : RocolaOsRellenoArma(au, salto, suelo);   // ROCOLA OS g2095: (XP) int n = mismaMalla ? aurMallaN : AurMallaVisible(aurV, aurHs, aurCortina, aurSueloC, aurA, aurR, Width, au.BaseY, Height, salto, suelo); — (la 59, DIB-2) los mismos vertices, cada cruce una vez y por indices (RocolaOs/RocolaOs.AuroraRelleno59.cs)
+            if (n >= 3) RocolaOsRellenoPinta(n);   // ROCOLA OS g2096: (XP) if (n >= 3) stars.DrawMesh(aurV, n / 3); — (la 59, DIB-2) con indices; si no valen, stars.DrawMesh como siempre
             // Y encima el BRILLO -el filo de neon y la linea del horizonte- en otra sola llamada, esta
             // sumando luz en vez de tapar. Dos llamadas de dibujo para toda la aurora.
             int nb2 = RocolaOsVibraToma() ? 0 : mismaMalla && aurHaloCompactoDe == AuroraHaloCompacto ? aurBrilloN   // ROCOLA OS g500: (XP) int nb2 = mismaMalla && aurHaloCompactoDe == AuroraHaloCompacto ? aurBrilloN — con la aurora que vibra (aurora_vibra) el filo de neon y la raya de XP no se arman: las lineas de luz de G (RocolaOs/RocolaOs.AuroraVibra.cs) los sustituyen; sin ROCOLA_OS o con ella apagada, lo de XP
