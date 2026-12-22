@@ -118,10 +118,10 @@ namespace Rocola
             RocolaOsClima conCirros = Om(Respuesta((k, i) => k == RocolaOsCieloSerie.Altas ? 80 : k == RocolaOsCieloSerie.Bajas ? 50 : Base(k, i), true));
             RocolaOsCieloMuestra cav = Con("[]", ",\"cover\":\"CAVOK\"", conCirros), auto = Con("[{\"cover\":\"CLR\"}]", ",\"rawOb\":\"KDEN 101953Z AUTO 20012KT 10SM CLR\"", conCirros);
             Si("CAVOK y el automatico (CLR) quitan las bajas pero no los cirros del pronostico", cav.Bajas < 0.01f && Cerca(cav.Altas, 0.8f) && auto.Bajas < 0.01f && Cerca(auto.Altas, 0.8f) && cav.Total > 0.3f);
-            // lo observado pesa menos con el tiempo y a los 90 min ya no
+            // lo observado pesa entero 70 min y a los 120 ya no
             RocolaOsClima obs = Metar("[{\"cover\":\"OVC\",\"base\":1500}]", "", Ahora).AClima(todo, Ahora, 12f);
-            float o0 = RocolaOsCieloMuestra.De(obs, Ahora).Bajas, o45 = RocolaOsCieloMuestra.De(obs, Ahora.AddMinutes(45)).Bajas, o90 = RocolaOsCieloMuestra.De(obs, Ahora.AddMinutes(90)).Bajas;
-            Si("el peso de lo observado baja: 0 min " + N(o0) + ", 45 min " + N(o45) + ", 90 min " + N(o90), Cerca(o0, 1f) && Cerca(o45, 0.65f) && Cerca(o90, 0.3f));
+            float o0 = RocolaOsCieloMuestra.De(obs, Ahora).Bajas, o95 = RocolaOsCieloMuestra.De(obs, Ahora.AddMinutes(95)).Bajas, o121 = RocolaOsCieloMuestra.De(obs, Ahora.AddMinutes(121)).Bajas;
+            Si("el peso de lo observado baja: 0 min " + N(o0) + ", 95 min " + N(o95) + ", 121 min " + N(o121), Cerca(o0, 1f) && Cerca(o95, 0.65f) && Cerca(o121, 0.3f));
 
             // ---- continuidad: 3 horas en pasos de 5 s (pronostico cambiante y lo observado) ----
             RocolaOsClima var = Om(Respuesta((k, i) => k == RocolaOsCieloSerie.Bajas ? (i % 2 == 0 ? 10 : 90) : k == RocolaOsCieloSerie.Mm ? (i % 3 == 0 ? 2 : 0) : k == RocolaOsCieloSerie.Dir ? (i * 100) % 360
@@ -206,10 +206,20 @@ namespace Rocola
             RocolaOsClima limpio = Om(Respuesta((k, i) => k == RocolaOsCieloSerie.Total || k == RocolaOsCieloSerie.Bajas || k == RocolaOsCieloSerie.Medias || k == RocolaOsCieloSerie.Altas ? 0 : Base(k, i), true));
             RocolaOsClima uno = Metar("[{\"cover\":\"OVC\",\"base\":1500}]", "", Ahora).AClima(limpio, Ahora, 12f);
             RocolaOsClima dos = Metar("[{\"cover\":\"OVC\",\"base\":1500}]", "", Ahora.AddMinutes(60)).AClima(limpio, Ahora.AddMinutes(60), 12f);
-            dos.Obs.Enlaza(uno.Obs, RocolaOsCieloSerie.Unix(Ahora.AddMinutes(70)));
-            float previo = RocolaOsCieloMuestra.De(uno, Ahora.AddMinutes(70)).Bajas, escalon = 0f, b = previo;
-            for (int s = 0; s <= 900; s += 5) { float x = RocolaOsCieloMuestra.De(dos, Ahora.AddMinutes(70).AddSeconds(s)).Bajas; escalon = Math.Max(escalon, Math.Abs(x - b)); b = x; }
+            dos.Obs.Enlaza(uno.Obs, RocolaOsCieloSerie.Unix(Ahora.AddMinutes(115)));
+            float previo = RocolaOsCieloMuestra.De(uno, Ahora.AddMinutes(115)).Bajas, escalon = 0f, b = previo;
+            for (int s = 0; s <= 900; s += 5) { float x = RocolaOsCieloMuestra.De(dos, Ahora.AddMinutes(115).AddSeconds(s)).Bajas; escalon = Math.Max(escalon, Math.Abs(x - b)); b = x; }
             Si("al llegar el reporte nuevo las bajas pasan de " + N(previo) + " a " + N(b) + " sin escalon (el mayor en 5 s: " + N(escalon) + ")", b > previo + 0.3f && escalon < 0.03f);
+            // lo observado pesa entero 70 min y se apaga hasta los 120
+            var bj = new System.Collections.Generic.List<float>();
+            foreach (int edad in new[] { 5, 35, 69, 71, 95, 119, 121 }) bj.Add(RocolaOsCieloMuestra.De(uno, Ahora.AddMinutes(edad)).Bajas);
+            Si("bajas segun la edad del reporte (5, 35, 69, 71, 95, 119, 121 min): " + string.Join(" ", bj.ConvertAll(v => N(v))),
+                Cerca(bj[0], bj[2]) && Cerca(bj[1], bj[2]) && bj[3] < bj[2] && bj[3] > 0.9f * bj[2] && Cerca(bj[4], 0.5f * bj[2]) && bj[5] < 0.05f && bj[6] < 0.001f && bj[2] > 0.5f);
+            // sin METAR esta vez (503): lo observado que aun vale se queda
+            uno.La = 20.67; uno.Lo = -103.35;
+            RocolaOsClima r20 = RocolaOsCielo.Retiene(uno, limpio, 20.67, -103.35, Ahora.AddMinutes(20)), r121 = RocolaOsCielo.Retiene(uno, limpio, 20.67, -103.35, Ahora.AddMinutes(121));
+            Si("METAR 503 con observacion de 20 min: se conserva (" + r20.Fuente + " " + r20.Estacion + "); con 121 min o en otro lugar: el pronostico",
+                r20.Obs == uno.Obs && r20.Fuente == "metar" && r20.Estacion == uno.Estacion && r121 == limpio && RocolaOsCielo.Retiene(uno, limpio, 21.0, -103.35, Ahora.AddMinutes(20)) == limpio);
             // las medias que el reporte descarta, con 90 % de medias en el pronostico
             RocolaOsClima manto = Om(Respuesta((k, i) => k == RocolaOsCieloSerie.Medias || k == RocolaOsCieloSerie.Total ? 90 : k == RocolaOsCieloSerie.Bajas || k == RocolaOsCieloSerie.Altas ? 0 : Base(k, i), true));
             RocolaOsCieloMuestra skc = Con("[]", ",\"cover\":\"SKC\"", manto), clr = Con("[{\"cover\":\"CLR\"}]", ",\"rawOb\":\"KDEN 101953Z AUTO 20012KT 10SM CLR\"", manto);

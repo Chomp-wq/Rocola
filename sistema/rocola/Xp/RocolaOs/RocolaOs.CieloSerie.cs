@@ -297,7 +297,7 @@ namespace Rocola
         }
         private static void Observado(RocolaOsCieloMuestra m, float v10, RocolaOsCieloSerie serie, RocolaOsCieloObs o, long t, RocolaOsCieloMuestra deTipo)
         {
-                float w = U(1f - (t - o.Cuando) / (float)(RocolaOsMetar.FrescoMin * 60));
+                float w = RocolaOsMetar.Peso(t - o.Cuando);   // (la 59) entero 70 min, 0 a los 120
                 if (w > 0f)
                 {
                     RocolaOsCieloMuestra p = Pronostico(serie, Math.Min(t, o.Cuando), deTipo, out float p10);

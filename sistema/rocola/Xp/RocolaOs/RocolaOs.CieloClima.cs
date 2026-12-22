@@ -44,6 +44,7 @@ namespace Rocola
         // (la 59) los datos de verdad (RocolaOs.CieloSerie.cs): la serie de 15 en 15 y lo observado; se ponen antes de publicar el clima y ya no cambian
         internal RocolaOsCieloSerie Serie;
         internal RocolaOsCieloObs Obs;
+        internal double La = double.NaN, Lo = double.NaN;   // (la 59) de donde es
         internal RocolaOsCieloMuestra Muestra;   // solo «Ver como se veria»: unos numeros fijos
         internal const double ValeHoras = 3;
         internal static readonly RocolaOsClima Despejado0 = new RocolaOsClima(RocolaOsClimaTipo.Despejado, -1, 0f, 0f, 0f, 0f, float.NaN, float.NaN, true, DateTime.MinValue, false);
@@ -417,6 +418,7 @@ namespace Rocola
                         LugarDelBar(out ala, out alo, out an);
                         if (!double.IsNaN(gla) && !double.IsNaN(glo) && (Math.Abs(gla - ala) > 0.05 || Math.Abs(glo - alo) > 0.05)) vale = false;
                     }
+                    if (vale && LugarSabido) { string an2; LugarDelBar(out c.La, out c.Lo, out an2); }
                     if (vale) Volatile.Write(ref climaGuardado, c);
                     RocolaOs.Apunta("cielo", "el clima guardado: " + c.Nombre + " de " + c.Medida.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC ("
                         + (vale ? "vale" : "ya es viejo: no se usa") + ")");
@@ -508,11 +510,12 @@ namespace Rocola
             float km; RocolaOsMetarObs ob = null;
             try { ob = PideMetar(la, lo, out km); } catch (Exception ex) { RocolaOs.Falla("cielo", "METAR", ex); km = 0; }
             DateTime ahora = DateTime.UtcNow;
-            RocolaOsClima c = ob != null && ob.Fresco(ahora) ? ob.AClima(climaOm, ahora, km) : om;
+            RocolaOsClima c = ob != null && ob.Fresco(ahora) ? ob.AClima(climaOm, ahora, km) : Retiene(ClimaGuardado, om, la, lo, ahora);
             if (c == null) return false;
             Interlocked.Increment(ref climaBien);
             RocolaOsClima antes = ClimaGuardado;
             if (c.Obs != null) c.Obs.Enlaza(antes != null ? antes.Obs : null, RocolaOsCieloSerie.Unix(ahora));
+            c.La = la; c.Lo = lo;
             Volatile.Write(ref climaGuardado, c);
             try { Form1.RocolaOsEscribeSeguro(RocolaOs.Datos(ArchivoClima), c.Texto(la, lo)); } catch (Exception ex) { RocolaOs.Falla("cielo", "guardar " + ArchivoClima, ex); }
             // el renglon de la bitacora: cuando cambia de verdad (no cada 15 minutos), con las capas, el espesor, la bruma, las rafagas y de donde salio
@@ -526,6 +529,15 @@ namespace Rocola
             }
             OtraFoto();
             return true;
+        }
+        // (la 59) SI ESTA VEZ NO HUBO METAR (503, sin red), lo observado que aun vale y es del mismo lugar se queda, con el pronostico nuevo
+        internal static RocolaOsClima Retiene(RocolaOsClima antes, RocolaOsClima om, double la, double lo, DateTime ahora)
+        {
+            if (om == null || antes == null || antes.Forzado || antes.Obs == null || antes.Fuente != "metar" || !RocolaOs.AjusteSiNo(RocolaOsCieloReal.Clave)) return om;
+            double min = (ahora - antes.Medida).TotalMinutes;
+            if (min < -10 || min > RocolaOsMetar.RealMin || !(Math.Abs(antes.La - la) <= 0.05 && Math.Abs(antes.Lo - lo) <= 0.05)) return om;
+            return new RocolaOsClima(antes.Tipo, antes.Codigo, antes.Nubes, antes.Lluvia, antes.Viento, antes.Direccion, om.Temperatura, antes.Visibilidad, om.DeDia, antes.Medida, false, "metar", antes.Estacion, antes.Km)
+                { Obs = antes.Obs, Serie = om.Serie ?? antes.Serie, La = antes.La, Lo = antes.Lo };
         }
         private static string Cuatro(double v) { return v.ToString("0.####", CultureInfo.InvariantCulture); }
         private static RocolaOsClima PideOpenMeteo(double la, double lo)
