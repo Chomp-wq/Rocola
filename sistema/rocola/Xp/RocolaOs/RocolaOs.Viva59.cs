@@ -12,7 +12,7 @@ namespace Rocola
     internal static class RocolaOsViva
     {
         internal const string F = "viva_59";
-        internal static bool Cubos, Marco, Ola, Brillo, Chispas, Lista, Piso, Onda, Ritmo, Relevo, Festejo, Notas, Moneda, Giro, Ficha, Top, Vidrio, Luz, Filas, Vuela, Estrella, Opcion, Letra;
+        internal static bool Cubos, Marco, Ola, Brillo, Chispas, Lista, Piso, Onda, Ritmo, Relevo, Festejo, Notas, Moneda, Giro, Ficha, Top, Vidrio, Luz, Filas, Vuela, Ayuda, Letra;
         internal static int Vez;            // sube cuando cambia algun interruptor
         private static int antes = -1;
 
@@ -48,8 +48,7 @@ namespace Rocola
                     RocolaOsClave.SiNo("viva_luz", true, true, "la luz va de tecla en tecla y el buscador vacio invita a escribir"),
                     RocolaOsClave.SiNo("viva_filas", true, true, "la busqueda en Spotify brilla parejo y los resultados suben suave, sin parpadear"),
                     RocolaOsClave.SiNo("viva_vuela", true, true, "al poner una cancion su portada vuela a la fila"),
-                    RocolaOsClave.SiNo("viva_estrella", true, true, "la estrella de la ayuda lleva brazos con volumen, guantes y zapatos, y senala (sin cara)"),
-                    RocolaOsClave.SiNo("viva_opcion", true, true, "en la ayuda la opcion elegida se desliza"),
+                    RocolaOsClave.SiNo("viva_ayuda", true, true, "la estrella de la ayuda lleva brazos con volumen, guantes y zapatos, y senala (sin cara); la opcion elegida se desliza"),
                     RocolaOsClave.SiNo("viva_letra", true, true, "la letra nueva (Figtree), mas facil de leer de lejos"),
                 },
                 Latido = f => Lee(),
@@ -81,9 +80,8 @@ namespace Rocola
             Luz = va && RocolaOs.AjusteSiNo("viva_luz"); if (Luz) n |= 1 << 17;
             Filas = va && RocolaOs.AjusteSiNo("viva_filas"); if (Filas) n |= 1 << 18;
             Vuela = va && RocolaOs.AjusteSiNo("viva_vuela"); if (Vuela) n |= 1 << 19;
-            Estrella = va && RocolaOs.AjusteSiNo("viva_estrella"); if (Estrella) n |= 1 << 20;
-            Opcion = va && RocolaOs.AjusteSiNo("viva_opcion"); if (Opcion) n |= 1 << 21;
-            Letra = va && RocolaOs.AjusteSiNo("viva_letra"); if (Letra) n |= 1 << 22;
+            Ayuda = va && RocolaOs.AjusteSiNo("viva_ayuda"); if (Ayuda) n |= 1 << 20;
+            Letra = va && RocolaOs.AjusteSiNo("viva_letra"); if (Letra) n |= 1 << 21;
             if (n == antes) return false;
             antes = n; Vez++;
             return true;
@@ -106,36 +104,32 @@ namespace Rocola
         {
             return new[]
             {
-                UnicaTarjeta.Nueva("LA PARED", unicaCVerde2, 0,
+                UnicaTarjeta.Nueva("LA PARED Y EL DISCO", unicaCVerde2, 0,
                     UnicaB.Os("Portadas completas en los cubos", null, "viva_cubos", nuevo: true),
                     UnicaB.Os("El marco de luz viaja", null, "viva_marco", nuevo: true),
                     UnicaB.Os("La página cambia en ola", null, "viva_ola", nuevo: true),
                     UnicaB.Os("Reflejo y barritas en las portadas", null, "viva_brillo", nuevo: true),
-                    UnicaB.Os("La moneda saca chispas", null, "viva_chispas", nuevo: true)),
-                UnicaTarjeta.Nueva("UN DISCO ABIERTO", unicaCLila2, 0,
+                    UnicaB.Os("La moneda saca chispas", null, "viva_chispas", nuevo: true),
                     UnicaB.Os("La lista entra en escalera", null, "viva_lista", nuevo: true),
-                    UnicaB.Os("El disco se refleja en el piso", null, "viva_piso", nuevo: true)),
-                UnicaTarjeta.Nueva("LA AYUDA", unicaCAzul2, 0,
-                    UnicaB.Os("La estrella, con brazos y guantes", null, "viva_estrella", nuevo: true),
-                    UnicaB.Os("La opción elegida se desliza", null, "viva_opcion", nuevo: true)),
-                UnicaTarjeta.Nueva("TODA LA ROCOLA", unicaCAmbar, 0,
-                    UnicaB.Os("Letra más clara", null, "viva_letra", nuevo: true)),
-                UnicaTarjeta.Nueva("LO QUE SUENA", unicaCVerde2, 1,
+                    UnicaB.Os("El disco se refleja en el piso", null, "viva_piso", nuevo: true),
+                    UnicaB.Os("Letra más clara en toda la rocola", null, "viva_letra", nuevo: true)),
+                UnicaTarjeta.Nueva("CUANDO NADIE LA USA", unicaCLila2, 0,
+                    UnicaB.Os("El disco gira y la luz toma su color", null, "viva_giro", nuevo: true),
+                    UnicaB.Os("El nombre entra por partes", null, "viva_ficha", nuevo: true),
+                    UnicaB.Os("«Lo más pedido», con más vida", null, "viva_top", nuevo: true)),
+                UnicaTarjeta.Nueva("LO QUE SUENA", unicaCAzul2, 1,
                     UnicaB.Os("La barra es la onda de la canción", null, "viva_onda", nuevo: true),
                     UnicaB.Os("La portada late y la estrella baila", null, "viva_ritmo", nuevo: true),
                     UnicaB.Os("La siguiente viaja a su lugar", null, "viva_relevo", nuevo: true),
                     UnicaB.Os("Festejo cuando empieza tu canción", null, "viva_festejo", nuevo: true),
                     UnicaB.Os("Las palabras largas brillan", null, "viva_notas", nuevo: true),
                     UnicaB.Os("La moneda da vueltas para invitar", null, "viva_moneda", nuevo: true)),
-                UnicaTarjeta.Nueva("CUANDO NADIE LA USA", unicaCLila2, 1,
-                    UnicaB.Os("El disco gira y la luz toma su color", null, "viva_giro", nuevo: true),
-                    UnicaB.Os("El nombre entra por partes", null, "viva_ficha", nuevo: true),
-                    UnicaB.Os("«Lo más pedido», con más vida", null, "viva_top", nuevo: true)),
-                UnicaTarjeta.Nueva("EL BUSCADOR", unicaCAzul2, 1,
+                UnicaTarjeta.Nueva("EL BUSCADOR Y LA AYUDA", unicaCAmbar, 1,
                     UnicaB.Os("Fondo oscuro detrás de las letras", null, "viva_vidrio", nuevo: true),
                     UnicaB.Os("La luz se desliza de tecla en tecla", null, "viva_luz", nuevo: true),
                     UnicaB.Os("Los resultados suben suave", null, "viva_filas", nuevo: true),
-                    UnicaB.Os("La portada vuela a la fila", null, "viva_vuela", nuevo: true)),
+                    UnicaB.Os("La portada vuela a la fila", null, "viva_vuela", nuevo: true),
+                    UnicaB.Os("La estrella, con brazos y guantes", null, "viva_ayuda", nuevo: true)),
             };
         }
     }

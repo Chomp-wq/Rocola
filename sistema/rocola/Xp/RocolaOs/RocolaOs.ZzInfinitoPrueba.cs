@@ -446,7 +446,7 @@ namespace Rocola
 
             // ---------- (infinito-2) 200 SEGUIDAS SIN REPETIR con bastante musica, y con 40 nunca callada
             {
-                Func<int, int, int[]> corre = delegate (int artistas, int canciones)
+                Func<int, int, Random, int[]> corre = delegate (int artistas, int canciones, Random az)
                 {
                     InfIndice nx = new InfIndice();
                     for (int k = 0; k < artistas; k++)
@@ -464,7 +464,7 @@ namespace Rocola
                     {
                         ms += 200000;
                         InfPedido p = new InfPedido(); RocolaOsInfHistoria(p, v, ms);
-                        InfEleccion e = RocolaOsInfElige(nx, p, rnd, null);
+                        InfEleccion e = RocolaOsInfElige(nx, p, az, null);
                         if (e.Pieza == null) { nada++; continue; }
                         if (!ya.Add(e.Pieza.Clave)) rep++;
                         int n; porArt.TryGetValue(e.Pieza.ArtKey, out n); porArt[e.Pieza.ArtKey] = n + 1; max = Math.Max(max, n + 1);
@@ -472,8 +472,10 @@ namespace Rocola
                     }
                     return new[] { rep, nada, max };
                 };
-                int[] grande = corre(50, 200), chica = corre(5, 200);
-                InfSi("con 400 canciones, 200 seguidas sin repetir (" + grande[0] + ") y ningun artista mas de 5 veces (" + grande[2] + ")", grande[0] == 0 && grande[1] == 0 && grande[2] <= 5);
+                // (con su azar aparte y 6 noches distintas: antes salia del azar comun y el numero cambiaba con cada comprobacion que se agregaba arriba)
+                int[] grande = new int[3], chica = corre(5, 200, new Random(1)); string maximos = "";
+                for (int q = 1; q <= 6; q++) { int[] g = corre(50, 200, new Random(q)); grande[0] += g[0]; grande[1] += g[1]; grande[2] = Math.Max(grande[2], g[2]); maximos += " " + g[2]; }
+                InfSi("con 400 canciones, 200 seguidas sin repetir (" + grande[0] + ") y ningun artista mas de 7 veces (en 6 noches:" + maximos + "; parejo serian 4)", grande[0] == 0 && grande[1] == 0 && grande[2] <= 7);
                 InfSi("con 40 canciones repite pero nunca se calla (" + chica[0] + " repetidas, " + chica[1] + " sin nada)", chica[1] == 0 && chica[0] > 0);
             }
 
