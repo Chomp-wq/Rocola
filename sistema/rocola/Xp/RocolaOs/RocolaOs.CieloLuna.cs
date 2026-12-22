@@ -55,7 +55,7 @@ namespace Rocola
             float c0, c1, r0; Form1.SitioLuna(e.Ancho, e.Alto, out c0, out c1, out r0);
             float cerca = 1f + 0.3f * (1f - (float)Math.Max(0.0, Math.Sin(Math.Max(0.0, sAlt) * Math.PI / 180.0)));   // mas grande cerca del horizonte
             rr = r0 * cerca * (pared ? RocolaOsCieloAstros.RadioParedK : 1f);
-            float grande = RadioNuevo(e, r0, rr);
+            float grande = RadioEntero(r0, rr);
             if (pared)
             {
                 RocolaOsCieloAstros.Proyecta(sEste, 0.0, e.Ancho, hz, out x, out y);
@@ -69,17 +69,18 @@ namespace Rocola
             {
                 RocolaOsCieloAstros.Proyecta(sEste, sAlt, e.Ancho, hz, out x, out y);
                 // (la 59) al crecer no se sube mas sobre la guirnalda de arriba (borde de arriba a 118 px de 1024: tapa de ella menos que la luna chica)
-                if (grande > rr) { y = Math.Max(y - rr, e.Alto * (118f / 1024f)) + grande; rr = grande; }
+                if (grande > rr) { float c = RocolaOsCielo59.Crecido; y += (Math.Max(y - rr, e.Alto * (118f / 1024f)) + grande - y) * c; rr += (grande - rr) * c; }
             }
             return true;
         }
-        // (la 59, luna_nueva) 152 px de diametro a 1280x1024 sin textos encima (con lo iluminado y la distancia de hoy); en la pared y con textos, la de antes
-        internal static float RadioNuevo(RocolaOsCieloEscena e, float r0, float deHoy)
+        // (la 59, luna_nueva) 152 px de diametro a 1280x1024 sin textos encima (con lo iluminado y la distancia de hoy); en la pared y con textos, la de antes.
+        // Crecido (0 a 1, suavizado en RocolaOsCielo59) pasa de una a otra sin brincos.
+        private static float RadioEntero(float r0, float deHoy)
         {
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
-            if (f == null || !f.LunaNueva || RocolaOsCieloAstros.ConPortadas(e) || e.Modo == 2 || e.Modo == 3 || e.Eligiendo) return deHoy;
-            return Math.Max(deHoy, r0 * (76f / (1024f * 0.042f)));
+            return f == null || !f.LunaNueva ? deHoy : Math.Max(deHoy, r0 * (76f / (1024f * 0.042f)));
         }
+        internal static float RadioNuevo(float r0, float deHoy) { return deHoy + (RadioEntero(r0, deHoy) - deHoy) * RocolaOsCielo59.Crecido; }
         private static RocolaOsCieloLuna uno;
         internal static void AvanzaParaPrueba(RocolaOsCieloFoto f, RocolaOsCieloEscena e)   // (la orden de prueba: un paso del suavizado, como Prepara)
         {
@@ -94,7 +95,7 @@ namespace Rocola
         // pasar delante de ella); sin la B (la A, la noche cerrada de XP o sin cielo vivo) el sitio de XP (SitioLuna) y true, como siempre.
         internal static bool LunaDeAhora(RocolaOsCieloEscena e, out float cx, out float cy, out float r)
         {
-            if (!EsB) { Form1.SitioLuna(e.Ancho, e.Alto, out cx, out cy, out r); r = RadioNuevo(e, r, r); return true; }
+            if (!EsB) { Form1.SitioLuna(e.Ancho, e.Alto, out cx, out cy, out r); r = RadioNuevo(r, r); return true; }
             cx = cy = r = 0f;
             RocolaOsCieloLuna l = uno; RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             if (l == null || e.Ancho < 64 || e.Alto < 64 || RocolaOsCieloAstros.ConPortadas(e) || !l.lunaSeVe) return false;
@@ -117,7 +118,7 @@ namespace Rocola
             {
                 // A: en su sitio de XP; de dia solo si esta sobre el horizonte
                 float cx, cy, r; Form1.SitioLuna(e.Ancho, e.Alto, out cx, out cy, out r);
-                r = RadioNuevo(e, r, r);
+                r = RadioNuevo(r, r);
                 p.RocolaOsLunaPinta(cx, cy, r, alfa, dia > 0f ? alfa * alfa : alfa, false, -2e9f, 2e9f);
                 return;
             }

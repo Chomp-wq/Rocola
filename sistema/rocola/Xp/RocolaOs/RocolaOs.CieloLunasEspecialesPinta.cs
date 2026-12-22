@@ -55,6 +55,7 @@ namespace Rocola
             if (noche <= 0.01f || RocolaOsCieloAstros.ConPortadas(e)) return;   // de dia no, y en la pared (con texto) tampoco
             float cx, cy, r;
             if (!RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out r)) return;
+            if (f.LunaNueva) { float x0, y0, r0; Form1.SitioLuna(e.Ancho, e.Alto, out x0, out y0, out r0); r = Math.Min(r, r0); }   // (la 59) con la luna mas grande, estos brillos miden lo de antes (se rellena igual)
             if (rojo >= 0.004f) p.RocolaOsLunaGlow(cx, cy, r * 17f, 0xFF4024u, 0.30f * rojo * noche);
             if (f.Esp.Super) p.RocolaOsLunaGlow(cx, cy, r * 5f, 0xD6E0FAu, 0.26f * noche * calma);
             if (f.Esp.Oro > 0.01f) p.RocolaOsLunaGlow(cx, cy, r * 3.6f, 0xFFB05Au, 0.16f * f.Esp.Oro * noche * calma);

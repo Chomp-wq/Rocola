@@ -82,20 +82,29 @@ namespace Rocola
         internal static bool Aire;                    // clima_real con las paletas: Espesor y Bruma van en el color (el tinte gris de CL1 no se aplica)
         internal static float Espesor, Total, Bruma;
         internal static float TapaAstro = 1f;         // cuanto se ven el sol y la luna a traves de la nube (1 = del todo)
-        internal static bool ConTexto;                // portadas, buscador, disco o alguien eligiendo: regla de 0,17 tambien para el resplandor
+        internal static float Texto;                  // portadas, buscador, disco o alguien eligiendo (0 a 1): regla de 0,17 tambien para el resplandor
+        internal static float Escaparate;             // la columna de textos del escaparate (0 a 1): la misma regla
+        private static float colX0, colY0, colX1, colY1;
         internal static float Letra;                  // el reposo con musica (la letra en el cielo): 0 a 1
         internal static uint XpArriba, XpMedio, XpAbajo;   // el cielo de XP sin tinte de genero ni de hora (de ahi sale como tinir la noche)
 
-        // los resplandores (se suman al cielo): centro, radios en x y en y, color y fuerza
-        internal struct Luz59 { internal float X, Y, Rx, Ry, R, G, B, A; }
+        // LOS CAMBIOS DE ESCENA NO SALTAN: lo que es si o no (portadas a la vista, textos, escaparate, luna a la vista, luna crecida) va de 0 a 1 en 0,4 s
+        private static float sPortadas, sTexto, sAtr, sLuna;
+        internal static float Crecido = 1f;           // cuanto crece la luna (lo lee RocolaOsCieloLuna)
+        private static bool fresco = true;
+        internal static void Reinicia() { fresco = true; sPortadas = sTexto = sAtr = sLuna = 0f; Crecido = 1f; }   // (las pruebas)
+        private static void Hacia(ref float v, bool si, float paso) { float o = si ? 1f : 0f; v = v < o ? Math.Min(o, v + paso) : Math.Max(o, v - paso); }
+
+        // los resplandores (se suman al cielo): centro, radios en x y en y, color y fuerza. Crema: detras de la letra se vuelve azul-blanco
+        internal struct Luz59 { internal float X, Y, Rx, Ry, R, G, B, A; internal bool Crema; }
         internal static readonly Luz59[] Luces = new Luz59[5];
         internal static int NLuces;
-        internal static float LunaX, LunaY; internal static bool HayLuna;   // (las estrellas cerca de la luna se apagan un poco)
-        private static void Pon(float x, float y, float rx, float ry, uint rgb, float a)
+        internal static float LunaX, LunaY; internal static float HayLuna;   // (las estrellas cerca de la luna se apagan un poco: 0 a 1)
+        private static void Pon(float x, float y, float rx, float ry, uint rgb, float a, bool crema = false)
         {
             if (!(a > .01f) || NLuces >= Luces.Length) return;
             ref Luz59 l = ref Luces[NLuces++];
-            l.X = x; l.Y = y; l.Rx = rx; l.Ry = ry; l.R = (rgb >> 16) & 255; l.G = (rgb >> 8) & 255; l.B = rgb & 255; l.A = a;
+            l.X = x; l.Y = y; l.Rx = rx; l.Ry = ry; l.R = (rgb >> 16) & 255; l.G = (rgb >> 8) & 255; l.B = rgb & 255; l.A = a; l.Crema = crema;
         }
         // la forma del brillo de la maqueta (0: 1; 0,3: 0,46; 0,62: 0,13; 1: 0)
         private static float Forma(float d)
@@ -105,7 +114,7 @@ namespace Rocola
             if (d < .62f) return .46f + (.13f - .46f) * ((d - .3f) / .32f);
             return .13f * (1f - (d - .62f) / .38f);
         }
-        internal static void Resplandor(float x, float y, ref float r, ref float g, ref float b)
+        internal static void Resplandor(float x, float y, float enTexto, ref float r, ref float g, ref float b)
         {
             for (int i = 0; i < NLuces; i++)
             {
@@ -113,7 +122,8 @@ namespace Rocola
                 float dx = (x - l.X) / l.Rx, dy = (y - l.Y) / l.Ry, d2 = dx * dx + dy * dy;
                 if (d2 >= 1f) continue;
                 float k = l.A * Forma(MathF.Sqrt(d2));
-                r += l.R * k; g += l.G * k; b += l.B * k;
+                if (l.Crema) { r += (l.R + (190f - l.R) * enTexto) * k; g += (l.G + (225f - l.G) * enTexto) * k; b += (l.B + (255f - l.B) * enTexto) * k; }
+                else { r += l.R * k; g += l.G * k; b += l.B * k; }
             }
         }
 
@@ -142,28 +152,75 @@ namespace Rocola
             }
         }
 
-        // LA REGLA DE LA LETRA Y LOS TEXTOS: nunca mas de 0,17 de luminancia detras de ellos (se oscurece el color del vertice)
-        internal static void NoMasClaro(float x, float y, float ancho, float alto, float H, ref float r, ref float g, ref float b)
+        // LA REGLA DE LA LETRA Y LOS TEXTOS: nunca mas de 0,17 de luminancia detras de ellos. El cielo se oscurece con el color del vertice y el
+        // resplandor se suma solo hasta donde cabe (nunca deja el cielo mas oscuro ni mas gris que sin el).
+        private static float Cuanto(float x, float y, float ancho, float alto, float H, bool resplandor)
         {
             float k = 0f;
-            if (ConTexto && y <= RocolaOsCieloDia.Corre(RocolaOsCieloDia.Regla3Hasta, H) * alto) k = 1f;
-            else if (Letra > 0f)
-                k = Letra * RocolaOsCieloAstros.Paso(x, ancho * .04, ancho * .14) * (1f - RocolaOsCieloAstros.Paso(x, ancho * .86, ancho * .96))
-                          * (1f - RocolaOsCieloAstros.Paso(y, H * alto * .68, H * alto * .86));   // (junto al horizonte no: ahi no hay letra y va el atardecer)
-            if (k <= 0f) return;
-            double lum = RocolaOsCieloDia.Luminancia(Math.Min(r, 255f), Math.Min(g, 255f), Math.Min(b, 255f));
-            if (lum <= RocolaOsCieloDia.Regla3Luz) return;
-            float f = (float)Math.Pow(RocolaOsCieloDia.Regla3Luz / lum, 1.0 / 2.0);
-            float m = 1f + (f - 1f) * k;
-            r = Math.Min(r, 255f) * m; g = Math.Min(g, 255f) * m; b = Math.Min(b, 255f) * m;
+            if (Texto > 0f && y <= RocolaOsCieloDia.Corre(RocolaOsCieloDia.Regla3Hasta, H) * alto) k = Texto;
+            if (Letra > 0f)
+            {
+                float l = Letra * (1f - RocolaOsCieloAstros.Paso(y, H * alto * .72, H * alto * .88));   // (junto al horizonte no: ahi no hay letra y va el atardecer)
+                // (el resplandor se limita de lado a lado: si no, el halo del sol sale partido)
+                if (!resplandor) l *= RocolaOsCieloAstros.Paso(x, ancho * .04, ancho * .14) * (1f - RocolaOsCieloAstros.Paso(x, ancho * .86, ancho * .96));
+                k = Math.Max(k, l);
+            }
+            if (Escaparate > 0f)   // la columna de "EN ESTA ROCOLA" y su renglon de abajo, con una celda de la malla de sobra
+            {
+                float mx = ancho * .05f, my = alto * .07f;
+                float e = RocolaOsCieloAstros.Paso(x, colX0 - 2f * mx, colX0 - mx) * (1f - RocolaOsCieloAstros.Paso(x, colX1 + mx, colX1 + 2f * mx))
+                        * RocolaOsCieloAstros.Paso(y, colY0 - 2f * my, colY0 - my) * (1f - RocolaOsCieloAstros.Paso(y, colY1 + my, colY1 + 2f * my));
+                k = Math.Max(k, Escaparate * e);
+            }
+            return k;
+        }
+        private static double LumDe(float r, float g, float b) { return RocolaOsCieloDia.Luminancia(Math.Min(r, 255f), Math.Min(g, 255f), Math.Min(b, 255f)); }
+        // el color de un cruce de la malla: el cielo (r, g, b) y encima el resplandor
+        internal static void ConLuz(float x, float y, float ancho, float alto, float H, ref float r, ref float g, ref float b)
+        {
+            float k = Cuanto(x, y, ancho, alto, H, false), kl = Math.Max(k, Cuanto(x, y, ancho, alto, H, true));
+            if (k > 0f)
+            {
+                double lum = LumDe(r, g, b);
+                if (lum > RocolaOsCieloDia.Regla3Luz)
+                {
+                    float f = (float)Math.Pow(RocolaOsCieloDia.Regla3Luz / lum, 1.0 / 2.0);
+                    float m = 1f + (f - 1f) * k;
+                    r = Math.Min(r, 255f) * m; g = Math.Min(g, 255f) * m; b = Math.Min(b, 255f) * m;
+                }
+            }
+            float dr = 0f, dg = 0f, db = 0f;
+            Resplandor(x, y, kl, ref dr, ref dg, ref db);
+            if (dr <= 0f && dg <= 0f && db <= 0f) return;
+            if (kl > 0f && LumDe(r + dr, g + dg, b + db) > RocolaOsCieloDia.Regla3Luz)
+            {
+                float s0 = 0f, s1 = 1f;
+                for (int i = 0; i < 7; i++) { float s = (s0 + s1) * .5f; if (LumDe(r + dr * s, g + dg * s, b + db * s) > RocolaOsCieloDia.Regla3Luz) s1 = s; else s0 = s; }
+                float m = 1f - kl * (1f - s0);
+                dr *= m; dg *= m; db *= m;
+            }
+            r += dr; g += dg; b += db;
         }
 
         // ---------- la cuenta de cada cuadro ----------
-        internal static void Apaga() { Colores = false; Aire = false; NLuces = 0; HayLuna = false; Bruma = 0f; TapaAstro = 1f; ConTexto = false; Letra = 0f; }
+        internal static void Apaga() { Reinicia(); Colores = false; Aire = false; NLuces = 0; HayLuna = 0f; Bruma = 0f; TapaAstro = 1f; Texto = 0f; Escaparate = 0f; Letra = 0f; Crecido = 1f; }
         private static int firmaAntes;
-        internal static void Calcula(RocolaOsCieloFoto f, RocolaOsCieloEscena e)
+        // seVe: la luna se pinta (no esta apagada en Ctrl+F3 ni es luna nueva)
+        internal static void Calcula(RocolaOsCieloFoto f, RocolaOsCieloEscena e, bool seVe = true)
         {
-            NLuces = 0; HayLuna = false;
+            NLuces = 0;
+            float paso = fresco ? 1f : (float)(e.Dt / 0.4); fresco = false;
+            bool portadas = RocolaOsCieloAstros.ConPortadas(e);
+            Hacia(ref sPortadas, portadas, paso);
+            Hacia(ref sTexto, portadas || e.Eligiendo || e.Modo == 2 || e.Modo == 3, paso);
+            Hacia(ref sAtr, e.Modo == 4, paso);
+            Hacia(ref Crecido, !(portadas || e.Eligiendo || e.Modo == 2 || e.Modo == 3), paso);
+            Texto = sTexto; Escaparate = sAtr;
+            if (Escaparate > 0f)
+            {
+                System.Drawing.RectangleF c = Form1.ColumnaEscaparate((int)e.Ancho, (int)e.Alto);
+                colX0 = c.X; colY0 = c.Y; colX1 = c.Right; colY1 = c.Bottom;
+            }
             float noche = RocolaOsCielo.NocheCuadro;
             Colores = f.Colores && f.DN1;
             Aire = Colores && f.ClimaReal;
@@ -174,36 +231,37 @@ namespace Rocola
             Espesor = real ? (listo ? RocolaOsCieloReal.Espesor : m.Espesor) : 0f;
             Bruma = real ? (listo ? RocolaOsCieloReal.Bruma : m.Bruma) : 0f;
             TapaAstro = 1f - .85f * Math.Max(0f, Math.Min(1f, Total * Espesor));
-            ConTexto = RocolaOsCieloAstros.ConPortadas(e) || e.Eligiendo || e.Modo == 2 || e.Modo == 3;
             Letra = Math.Max(0f, Math.Min(1f, e.Reposo));
             float ex = e.Ancho / 1280f, ey = e.Alto / 1024f, hz = e.Horizonte;
-            float velo = TapaAstro * (1f - .35f * Bruma), ancho = 1f + .6f * Bruma;
+            // (la calma: 35 % mientras alguien elige)
+            float velo = TapaAstro * (1f - .35f * Bruma) * RocolaOsCielo.CalmaDe(e.Calma), ancho = 1f + .6f * Bruma;
             // el sol: alto, luz blanca y ancha; bajo, el horizonte dorado. Se ve desde que asoma el resplandor (6 grados bajo la raya)
             if (f.AstroLuz && f.DN2 && f.SolAlt > -6.0)
             {
                 float x, y; RocolaOsCieloAstros.Proyecta(RocolaOsCieloAstros.Este(f.SolAlt, f.SolAz), Math.Max(f.SolAlt, -1.0), e.Ancho, hz, out x, out y);
-                float k = RocolaOsCieloAstros.Paso(f.SolAlt, -6.0, -0.5) * velo * (RocolaOsCieloAstros.ConPortadas(e) ? .22f : 1f);
+                float k = RocolaOsCieloAstros.Paso(f.SolAlt, -6.0, -0.5) * velo * (1f - .78f * sPortadas);
                 float alto = RocolaOsCieloAstros.Paso(f.SolAlt, 2.0, 16.0), bajo = 1f - alto;
                 Pon(x, y, 620f * ex * ancho, 560f * ey * ancho, 0xbee1ff, .42f * k * alto);
-                Pon(x, y, 270f * ex * ancho, 270f * ey * ancho, 0xfff0cd, .55f * k * alto);
+                Pon(x, y, 270f * ex * ancho, 270f * ey * ancho, 0xfff0cd, .55f * k * alto, true);
                 Pon(x, y + 20f * ey, 980f * ex * ancho, 330f * ey * ancho, 0xff783c, .62f * k * bajo);
                 Pon(x, y, 420f * ex * ancho, 300f * ey * ancho, 0xffaa50, .60f * k * bajo);
             }
-            // la luna: su resplandor ancho y uno chico, segun lo iluminado; de dia no
-            if (f.Cielo)
+            // la luna: su resplandor ancho y uno chico, segun lo iluminado; de dia no. Al dejar de verse se apaga donde estaba
+            float lx = 0f, ly = 0f, lr;
+            bool hay = f.Cielo && seVe && RocolaOsCieloLuna.LunaDeAhora(e, out lx, out ly, out lr);
+            if (hay) { LunaX = lx; LunaY = ly; }
+            Hacia(ref sLuna, hay, paso);
+            HayLuna = sLuna;
+            if (sLuna > 0f && f.Cielo && f.AstroLuz)
             {
-                float x, y, r;
-                if (RocolaOsCieloLuna.LunaDeAhora(e, out x, out y, out r))
-                {
-                    HayLuna = true; LunaX = x; LunaY = y;
-                    float k = noche * velo * (float)Math.Max(0.0, Math.Min(1.0, 0.25 + f.LunaLuz));
-                    if (f.DN3B) k *= RocolaOsCieloAstros.Paso(f.LunaAlt, -2.0, 4.0);
-                    if (f.AstroLuz)
-                    {
-                        Pon(x, y, 430f * ex * ancho, 400f * ey * ancho, 0x5f87eb, .42f * k);
-                        Pon(x, y, 190f * ex * ancho, 190f * ey * ancho, 0xa5beff, .45f * k);
-                    }
-                }
+                float k = sLuna * noche * velo * (float)Math.Max(0.0, Math.Min(1.0, 0.25 + f.LunaLuz));
+                if (f.DN3B) k *= RocolaOsCieloAstros.Paso(f.LunaAlt, -2.0, 4.0);
+                // la luna dorada y la de sangre: su color; en el eclipse, mas tenue
+                float oro = f.DN3B && f.Esp != null ? f.Esp.Oro : 0f, rojo = RocolaOsCieloLuna.RojoDeSangre;
+                if (f.Esp != null) k *= 1f - .6f * f.Esp.Cubierta;
+                uint ancha = Lerp(Lerp(0x5f87eb, 0xFFB05A, oro), 0xFF4024, rojo), chica = Lerp(Lerp(0xa5beff, 0xFFB05A, oro), 0xFF4024, rojo);
+                Pon(LunaX, LunaY, 430f * ex * ancho, 400f * ey * ancho, ancha, .42f * k);
+                Pon(LunaX, LunaY, 190f * ex * ancho, 190f * ey * ancho, chica, .45f * k);
             }
         }
         // el resumen para repintar la imagen del cielo: en pasos (4 px, 1/24 de fuerza), o sea cada varios minutos
@@ -211,11 +269,12 @@ namespace Rocola
         {
             unchecked
             {
-                int h = (Colores ? 3 : 1) + (Aire ? 8 : 0) + (ConTexto ? 16 : 0);
+                int h = (Colores ? 3 : 1) + (Aire ? 8 : 0) + (int)(Texto * 16f) * 64 + (int)(Escaparate * 16f) * 2048;
                 h = h * 31 + (int)(Letra * 8f);
                 h = h * 31 + (int)(Total * 24f) * 1009 + (int)(Espesor * 24f) * 37 + (int)(Bruma * 24f);
                 for (int i = 0; i < NLuces; i++)
-                    h = h * 31 + (int)(Luces[i].X / 8f) * 100003 + (int)(Luces[i].Y / 8f) * 1009 + (int)(Luces[i].A * 48f) + (int)(Luces[i].Rx / 16f) * 7;
+                    h = h * 31 + (int)(Luces[i].X / 8f) * 100003 + (int)(Luces[i].Y / 8f) * 1009 + (int)(Luces[i].A * 48f) + (int)(Luces[i].Rx / 16f) * 7
+                             + (((int)Luces[i].R >> 3) * 1024 + ((int)Luces[i].G >> 3) * 32 + ((int)Luces[i].B >> 3)) * 13;
                 return h;
             }
         }
@@ -234,7 +293,7 @@ namespace Rocola
                 RocolaOsCieloFoto f = RocolaOsCielo.Foto; RocolaOsCieloEscena e = RocolaOsCielo.Escena;
                 if (f == null || e.Ancho < 64 || e.Alto < 64) { Apaga(); return; }
                 if (!f.Colores && !f.AstroLuz && !f.LunaNueva) Apaga();
-                else Calcula(f, e);
+                else Calcula(f, e, p.LunaDelCielo && p.RocolaOsLunaIluminada() >= Form1.LunaMinima);
                 Revisa();
             }
             internal override void Pinta(GpuPanel p, int capa) { }
@@ -242,15 +301,15 @@ namespace Rocola
         // las estrellas cerca de la luna se apagan un poco y con bruma se ven menos
         private sealed class Estrellas : RocolaOsCieloEstrella
         {
-            private float lx, ly, s; private bool luna; private float br = 1f;
+            private float lx, ly, s, hl; private bool luna; private float br = 1f;
             internal Estrellas() { Quien = "59 estrellas junto a la luna"; Orden = RocolaOsCieloOrden.Luna + 1; }
-            internal override bool Activo { get { return (HayLuna || Bruma > 0f) && RocolaOsCielo.Foto != null && (RocolaOsCielo.Foto.LunaNueva || Aire); } }
+            internal override bool Activo { get { return (HayLuna > 0f || Bruma > 0f) && RocolaOsCielo.Foto != null && (RocolaOsCielo.Foto.LunaNueva || Aire); } }
             internal override bool Neutra
             {
                 get
                 {
                     RocolaOsCieloFoto f = RocolaOsCielo.Foto;
-                    luna = HayLuna && f != null && f.LunaNueva; br = Aire ? 1f - .6f * Bruma : 1f;
+                    hl = HayLuna; luna = hl > 0f && f != null && f.LunaNueva; br = Aire ? 1f - .6f * Bruma : 1f;
                     lx = LunaX; ly = LunaY; s = RocolaOsCielo.Escena.Alto / 1024f;
                     return !luna && br >= 1f;
                 }
@@ -261,7 +320,7 @@ namespace Rocola
                 float dx = x - lx, dy = y - ly, d2 = dx * dx + dy * dy, lejos = 350f * s;
                 if (d2 >= lejos * lejos) return br;
                 float k = (MathF.Sqrt(d2) - 90f * s) / (260f * s);
-                return br * (.25f + .75f * Math.Max(0f, Math.Min(1f, k)));
+                return br * (1f - hl * .75f * (1f - Math.Max(0f, Math.Min(1f, k))));
             }
         }
 #pragma warning disable CA2255

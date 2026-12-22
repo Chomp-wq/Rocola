@@ -282,6 +282,7 @@ namespace Rocola
                 a = Math.Min(a, l.X - l.Rx); b = Math.Max(b, l.X + l.Rx);
             }
             if (colores && RocolaOsCielo59.Letra > 0f) { a = Math.Min(a, ancho * .03f); b = Math.Max(b, ancho * .97f); }
+            if (luces > 0 && RocolaOsCielo59.Escaparate > 0f) { a = Math.Min(a, ancho * .3f); b = Math.Max(b, ancho); }
             a = Math.Max(0f, a); b = Math.Min(ancho, b);
             int n = 0; xs[0] = 0f;
             if (b > a)
@@ -297,8 +298,7 @@ namespace Rocola
         private static void Cruce(int fila, int c, float y, float ancho, float alto, float H, float hz)
         {
             float x = xs[c], r = cr[fila], g = cg[fila], b = cb[fila];
-            if (y <= hz + 0.5f) RocolaOsCielo59.Resplandor(x, y, ref r, ref g, ref b);
-            if (y <= hz + 0.5f) RocolaOsCielo59.NoMasClaro(x, y, ancho, alto, H, ref r, ref g, ref b);
+            if (y <= hz + 0.5f) RocolaOsCielo59.ConLuz(x, y, ancho, alto, H, ref r, ref g, ref b);
             cruce[fila & 1, c] = Rgb(r, g, b);
         }
         private static void Cuadro4(Tarjeta.Vtx[] v, int o, float x0, float y0, float x1, float y1, uint c00, uint c10, uint c11, uint c01)

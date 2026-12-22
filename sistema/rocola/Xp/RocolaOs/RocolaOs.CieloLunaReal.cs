@@ -136,6 +136,7 @@ namespace Rocola
             int K = (int)Math.Ceiling(paso); if (K < 1) K = 1; if (K > 4) K = 4;
             double ancho = K > 1 ? paso : 0.0;
             double mitad = LadoMapa * 0.5;
+            double sinSol = 0.06 + 0.28 * Sm(0.85, 0.97, frac);   // la parte sin sol casi no se ve; solo junto a la llena, como en la maqueta
             bool sombra = esp != null && esp.Sombra; double scx = sombra ? esp.Cx : 0, scy = sombra ? esp.Cy : 0, sw = sombra ? esp.Cubierta : 0;
             for (int y = 0; y < lado; y++)
                 for (int x = 0; x < lado; x++)
@@ -170,7 +171,7 @@ namespace Rocola
                         if (sombra) Sombra(esp, ux, uy, scx, scy, sw, ref r0, ref g0, ref b0);
                         // la parte sin sol: casi transparente, con un azul del cielo
                         cr = Acota(r0 + 0.075 * osc, 0, 1) * 255; cg = Acota(g0 + 0.14 * osc, 0, 1) * 255; cb = Acota(b0 + 0.33 * osc, 0, 1) * 255;
-                        alfa = cov * (0.34 + 0.66 * Acota(I01 * 3, 0, 1));
+                        alfa = cov * (sinSol + (1 - sinSol) * Acota(I01 * 3, 0, 1));
                         px[y * lado + x] = (Cuantiza(alfa * 255.0) << 24) | (Cuantiza(cr) << 16) | (Cuantiza(cg) << 8) | Cuantiza(cb);
                         continue;
                     }
