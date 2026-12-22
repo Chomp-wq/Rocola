@@ -521,6 +521,7 @@ namespace Rocola
                     RocolaOsCieloFoto f = RocolaOsCielo.Foto;
                     if (f == null || !f.DN6 || !f.DN1 || !f.ClimaVa || !f.ClimaSabido) return 0f;
                     float noche = RocolaOsCielo.NocheCuadro; if (noche >= 1f) return 0f;
+                    if (RocolaOsCielo59.Aire) return 0f;   // (la 59) el espesor ya va en los colores del cielo: no dos veces
                     return RocolaOsCieloClimaVista.Gris * (1f - noche);
                 }
             }

@@ -15,6 +15,8 @@
 // recorte (scissor), asi que se recorta la malla a mano (triangulo por triangulo contra las dos rectas).
 using System;
 using System.Runtime.CompilerServices;
+using Rocola.Nativo;
+using SkiaSharp;
 
 namespace Rocola
 {
@@ -198,6 +200,51 @@ namespace Rocola
         // el halo grande y el mediano de §5 y el nucleo
         internal const float RadioDelAlto = 0.028f;
         internal const uint Nucleo = 0xFFF6DC, Halo = 0xFFC070;
+        // (la 59, sol_nuevo) la textura: disco casi blanco (radio 33 de 100) con borde suave y un resplandor chico que acaba en el borde
+        internal const int LadoSol = 128;
+        internal const float RadioTextura = 100f / 33f * 1.15f;   // (el disco de la maqueta: 33 px a 1024 de alto, o sea 1,15 veces el de antes)
+        private IntPtr tex; private float texU, texV; private int espera;
+        private readonly Tarjeta.Vtx[] cuad = new Tarjeta.Vtx[6];
+        internal static SKBitmap HorneaSol()
+        {
+            SKBitmap bm = Mapas.Nuevo(LadoSol, LadoSol);
+            int[] px = new int[LadoSol * LadoSol];
+            for (int y = 0; y < LadoSol; y++)
+                for (int x = 0; x < LadoSol; x++)
+                {
+                    double dx = (x + 0.5) / LadoSol * 2 - 1, dy = (y + 0.5) / LadoSol * 2 - 1, d = Math.Sqrt(dx * dx + dy * dy);
+                    if (d >= 1) continue;
+                    double disco = 1 - RocolaOsCieloAstros.Paso(d, 0.29, 0.38);
+                    double halo = 0.85 * Math.Pow(Math.Max(0, 1 - (d - 0.30) / 0.70), 2.2); if (d < 0.30) halo = 0.85;
+                    double a = disco + (1 - disco) * halo;
+                    int al = (int)(a * 255 + 0.5);
+                    px[y * LadoSol + x] = (al << 24) | (255 << 16) | ((int)(250 + 3 * disco) << 8) | (int)(232 + 16 * disco);
+                }
+            Pixeles.EscribeSinPremultiplicar(bm, px, LadoSol);
+            return bm;
+        }
+        internal override void Prepara(GpuPanel p)
+        {
+            RocolaOsCieloFoto f = RocolaOsCielo.Foto;
+            if (f == null || !f.DN2 || !f.SolNuevo || tex != IntPtr.Zero || --espera > 0) return;
+            GpuStarfield st = p.RocolaOsEstrellas;
+            if (st == null) return;
+            using (SKBitmap b = HorneaSol()) tex = st.CreateOverlay(b, out texU, out texV);
+            if (tex == IntPtr.Zero) { espera = 600; RocolaOs.Apunta("cielo", "el sol nuevo: la tarjeta no dio la textura; se vuelve a intentar"); }
+        }
+        private void Cuadrito(GpuStarfield st, float x, float y, float r, uint rgb, float a, float yTop, float yBot)
+        {
+            int al = (int)(a * 255f + 0.5f);
+            if (al <= 0) return;
+            float y0 = y - r, y1 = y + r, ya = Math.Max(y0, yTop), yb = Math.Min(y1, yBot);
+            if (!(yb > ya)) return;
+            float va = texV * (ya - y0) / (y1 - y0), vb = texV * (yb - y0) / (y1 - y0);
+            uint c = ((uint)Math.Min(255, al) << 24) | (rgb & 0x00FFFFFFu);
+            Pone(ref cuad[0], x - r, ya, 0f, va, c); Pone(ref cuad[1], x + r, ya, texU, va, c); Pone(ref cuad[2], x + r, yb, texU, vb, c);
+            Pone(ref cuad[3], x - r, ya, 0f, va, c); Pone(ref cuad[4], x + r, yb, texU, vb, c); Pone(ref cuad[5], x - r, yb, 0f, vb, c);
+            st.DrawQuad(tex, cuad);
+        }
+        private static void Pone(ref Tarjeta.Vtx v, float x, float y, float u, float w, uint c) { v.X = x; v.Y = y; v.Z = 0f; v.Rhw = 1f; v.Color = c; v.U = u; v.V = w; }
         internal override void Pinta(GpuPanel p, int capa)
         {
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
@@ -226,6 +273,16 @@ namespace Rocola
                 if (kDisco <= 0.003f) return;
             }
             else RocolaOsCieloAstros.Proyecta(sEste, sAlt, e.Ancho, hz, out x, out y);
+            if (f.SolNuevo)
+            {
+                // (la 59) UN cuadro con la textura hecha una vez, en lugar de los dos halos y el disco
+                if (tex == IntPtr.Zero) return;
+                float blanco = RocolaOsCieloAstros.Paso(sAlt, 2.0, 16.0);
+                uint tinte = 0xFF0000u | ((uint)(236 + 19 * blanco) << 8) | (uint)(186 + 69 * blanco);
+                float alfa = kDisco * RocolaOsCielo.CuerpoDe(e.Calma) * RocolaOsCielo59.TapaAstro * Math.Max(kHalo, sAlt > -1.0 ? 1f : 0f);
+                Cuadrito(st, x, y, r * RadioTextura, tinte, alfa, yTop, yBot);
+                return;
+            }
             // (4-12-2026, la calma) mientras alguien elige los halos bajan al 35 % y el disco a 0,6 + 0,4 x calma (sigue viendose); con calma 1, exacto
             float calma = RocolaOsCielo.CalmaDe(e.Calma);
             RocolaOsCieloAstros.Halo(st, true, x, y, r * 7f, Halo, 0.22f * kHalo * mulHalo * calma, 2f, yTop, yBot);

@@ -56,6 +56,7 @@ namespace Rocola
         internal RocolaOsCalendarioHoy Hoy = RocolaOsCalendarioHoy.Nada;
         // LAS IDEAS, ya miradas (su funcion encendida y su clave): lo que lee cada grupo para saber si pinta
         internal bool DN1, DN2, DN3B, DN4, DN5, DN6, FI1, FI2, FI3, FI4, FI5, FI6, CL1, CL2, CL3, CL4, CL5, VI1, VI2, VI3, VI4, VI5, VI6;
+        internal bool Colores, AstroLuz, SolNuevo, LunaNueva;   // (la 59) cielo_colores, astro_luz, sol_nuevo, luna_nueva (RocolaOs.CieloColores59.cs)
         internal bool Nebulosas = true;       // false: con el cielo vivo, las nebulosas de XP no se dibujan (clave nebulosas=0; gancho g320)
         internal bool FiestaComoNoche;        // (la 55, DD) fiesta_dia=1: lo de las fiestas en la zona de la aurora y del horizonte va de dia como de noche (RocolaOs.FiestaDia.cs)
         internal bool Cielo, Fiestas, ClimaVa, Vidrio;   // las cuatro funciones
@@ -131,6 +132,10 @@ namespace Rocola
                     RocolaOsClave.SiNo("cielo_sol", true, true, "DN1: el cielo de XP sigue al sol (alba, amanecer, manana, mediodia, tarde dorada, atardecer, anochecer)"),
                     RocolaOsClave.SiNo("sol", true, true, "DN2: el sol cruza el cielo, siempre detras de todo"),
                     RocolaOsClave.SiNo("luna_camino", true, true, "DN3: la luna en su camino real (1, de fabrica desde el 30-11-2026) o en su sitio de XP con su fase real (0)"),
+                    RocolaOsClave.SiNo("cielo_colores", true, true, "el cielo de cada hora con los colores de la maqueta y el aire de afuera (0: los de antes)"),
+                    RocolaOsClave.SiNo("astro_luz", true, true, "el resplandor ancho del sol, del atardecer y de la luna en el color del cielo"),
+                    RocolaOsClave.SiNo("sol_nuevo", true, true, "el sol nuevo: disco suave con un resplandor chico (0: el de antes)"),
+                    RocolaOsClave.SiNo("luna_nueva", true, true, "la luna nueva: mas grande, con mas contraste y crateres marcados (0: la de antes)"),
                     RocolaOsClave.SiNo("luna_real", true, true, "la luna de verdad: el mapa real de la luna (NASA) con relieve y sin disco oscuro (1, de fabrica desde el 1-12-2026) o la luna de XP (0)"),
                     RocolaOsClave.SiNo("lunas_especiales", true, true, "las lunas especiales (con luna_real): luna de sangre y eclipses en sus fechas, superluna y luna dorada"),
                     RocolaOsClave.Entero("luna_sangre_rojo", 70, 0, 100, true, "cuanto se tine el cielo de rojo en una luna de sangre (0 a 100; 70 de fabrica)"),
@@ -353,6 +358,8 @@ namespace Rocola
             f.ClimaVa = RocolaOs.Encendida(FuncionClima); f.Vidrio = RocolaOs.Encendida(FuncionVidrio);
             f.DN1 = f.Cielo && RocolaOs.AjusteSiNo("cielo_sol"); f.DN2 = f.Cielo && RocolaOs.AjusteSiNo("sol"); f.DN3B = f.Cielo && RocolaOs.AjusteSiNo("luna_camino"); f.LunaReal = f.Cielo && RocolaOs.AjusteSiNo("luna_real");
             f.DN4 = f.Cielo && RocolaOs.AjusteSiNo("estrellas_anochecer"); f.DN5 = f.Cielo && RocolaOs.AjusteSiNo("horizonte_hora"); f.DN6 = f.Cielo && RocolaOs.AjusteSiNo("nubes");
+            f.Colores = f.Cielo && RocolaOs.AjusteSiNo("cielo_colores"); f.AstroLuz = f.Cielo && RocolaOs.AjusteSiNo("astro_luz");
+            f.SolNuevo = f.Cielo && RocolaOs.AjusteSiNo("sol_nuevo"); f.LunaNueva = f.Cielo && RocolaOs.AjusteSiNo("luna_nueva");
             f.Nebulosas = !f.Cielo || RocolaOs.AjusteSiNo("nebulosas");   // (sin el cielo vivo, las de XP)
             f.FI1 = f.Fiestas && RocolaOs.AjusteSiNo("aurora_fiesta"); f.FI2 = f.Fiestas && RocolaOs.AjusteSiNo("horizonte_fiesta");
             f.FI3 = f.Fiestas && RocolaOs.AjusteSiNo("fugaz_fiesta"); f.FI4 = f.Fiestas && RocolaOs.AjusteSiNo("fuegos");
