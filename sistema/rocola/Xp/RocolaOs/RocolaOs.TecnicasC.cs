@@ -68,6 +68,7 @@ namespace Rocola
             double r = f / fc, r2 = r * r;
             return -10.0 * Math.Log10(1.0 + r2 * r2);
         }
+        internal const int TopeSoloGrabacion = -8;   // (la 59) el tope mas bajo que se acepta si solo lo dice la grabacion
         // el techo de los picos que vale: el menor del de la cadena y el tope medido (si esta encendido)
         internal static double TechoEfectivo(double techo) { return Tope ? Math.Min(techo, TopeDb) : techo; }
         internal static string RetardoTexto(int medios) { return (medios / 2).ToString(CultureInfo.InvariantCulture) + "," + (medios % 2 == 0 ? "0" : "5") + " ms"; }
