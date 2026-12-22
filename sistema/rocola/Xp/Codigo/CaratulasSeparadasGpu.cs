@@ -14,7 +14,7 @@ namespace Rocola
             private SKBitmap BakeSeparatedCell(Album a, int cw, int side, int labelH, int gap, out GpuCellLayout layout)   // EN LINUX: el mapa de la casilla, un SKBitmap (lo sube la tarjeta tal cual: D3D9Star.cs)
             {
                 int split = (cw + 1) / 2, left = (int)Math.Round((cw - side) / 2 + side * .5 - side * .5 / Math.Sqrt(2));
-                int right = left + (int)Math.Round(side / Math.Sqrt(2)); // Cube.Draw redondea el ancho del contorno, no sus extremos
+                int right = left + (int)Math.Round(side / Math.Sqrt(2)); if (RocolaOsViva.Cubos) { left = (cw - side) / 2; right = left + side; }   // ROCOLA OS g2034: (XP) int right = left + (int)Math.Round(side / Math.Sqrt(2)); // Cube.Draw redondea el ancho del contorno, no sus extremos — (la 59, viva_cubos) el contorno de la casilla separada, del ancho de la portada cuadrada
                 bool queued = EnCola != null && EnCola(a);
                 Rectangle mark = Rectangle.Empty; SKBitmap rocolaOsPg = RocolaOsParedGenerosPastillaCasilla(a, side, this.Font.Familia);   // ROCOLA OS g94: (XP) Rectangle mark = Rectangle.Empty; — la pastilla del genero de XP de la casilla (RocolaOs/RocolaOs.ParedGeneros.cs; sin el modo o sin genero, null)
                 if (queued) {
@@ -193,7 +193,7 @@ namespace Rocola
             // Igual redondeo y lado frontal que Cube.Draw(angle=0), en coordenadas locales.
             int left = (int)Math.Round(bounds.X + bounds.Width * .5 - bounds.Width * .5 / Math.Sqrt(2));
             int right = (int)Math.Round(bounds.X + bounds.Width * .5 + bounds.Width * .5 / Math.Sqrt(2));
-            return new Rectangle(left, (int)bounds.Y, Math.Max(0, right - left), (int)bounds.Height);
+            if (RocolaOsViva.Cubos) return new Rectangle((int)Math.Round(bounds.X), (int)bounds.Y, (int)Math.Round(bounds.Width), (int)bounds.Height); return new Rectangle(left, (int)bounds.Y, Math.Max(0, right - left), (int)bounds.Height);   // ROCOLA OS g2033: (XP) return new Rectangle(left, (int)bounds.Y, Math.Max(0, right - left), (int)bounds.Height); — (la 59, viva_cubos) las portadas quietas de la pared, completas y cuadradas
         }
         private void DrawNativeCover(int index, GpuGridCell cell, uint color)
         {

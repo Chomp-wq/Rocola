@@ -487,7 +487,7 @@ namespace Rocola
                 a.Vitrina = true;
                 a.VitrinaA = Suave((float)(ms / EntraFichaMs)) * VitrinaConTop(m);
                 int sa = SlotDeFicha(idx), sb = (vitrina.Count > 1) ? SlotDeFicha((idx + 1) % vitrina.Count) : -1;
-                float va, vdy, na, ndy; FundeFichas((sb >= 0) ? f : 0f, out va, out vdy, out na, out ndy);
+                float va, vdy, na, ndy; FundeFichas((sb >= 0) ? f : 0f, out va, out vdy, out na, out ndy); RocolaOsVivaFichaF((sb >= 0) ? f : 0f, ref na, ref ndy);   // ROCOLA OS g2023: (XP) float va, vdy, na, ndy; FundeFichas((sb >= 0) ? f : 0f, out va, out vdy, out na, out ndy); — (la 59, viva_ficha) la ficha nueva entra por partes
                 a.FichaX = col.X;
                 if (sa >= 0) { a.Ficha = vitBmp[sa]; a.FichaVer = vitVer[sa]; a.FichaAlfa = va; a.FichaY = col.Y + (col.Height - mh - vitBmp[sa].Height) * .5f + vdy; }
                 if (sb >= 0 && na > 0f) { a.FichaB = vitBmp[sb]; a.FichaBVer = vitVer[sb]; a.FichaBAlfa = na; a.FichaBY = col.Y + (col.Height - mh - vitBmp[sb].Height) * .5f + ndy; }
@@ -541,7 +541,7 @@ namespace Rocola
         private double AnguloAtraccion()
         {
             if (!EscaparateActivo() || !atrVivo) return attractView.Angle;
-            return MeceCubo(GpuPanel.AhoraMs() - atrDesde);
+            if (RocolaOsViva.Giro) return RocolaOsVivaCu.AnguloVitrina(attractView.Phase, MeceCubo(GpuPanel.AhoraMs() - atrDesde)); return MeceCubo(GpuPanel.AhoraMs() - atrDesde);   // ROCOLA OS g2022: (XP) return MeceCubo(GpuPanel.AhoraMs() - atrDesde); — (la 59, viva_giro) se mece igual y al cambiar de disco da un cuarto de vuelta
         }
         // Sus portadas: las de siempre, o las del escaparate, que se quedan mas (hay que leer su nombre).
         private void ParCuboAtraccion(out SKBitmap a, out SKBitmap b, out float f)   // EN LINUX: Image: las portadas del cubo, SKBitmap de la cache (de la vista de la atraccion, Form1.Pared.cs); las piden Form1.Biblioteca.cs y Form1.Video.cs: aqui solo pasan, sin dibujarse
@@ -710,7 +710,7 @@ namespace Rocola
                         else Pastilla(g, suave, ajuste, pil[i], fPil, pc[i], pos[i].X, py, pilH, ancho);   // EN LINUX: el lienzo y su estado
                     }
                 }
-                return bmp;
+                RocolaOsVivaCortes(bmp, etH + gapEt * .5f, etH + gapEt + titH + gapTit * .5f, etH + gapEt + titH + gapTit + (d.Artista.Length > 0 ? artH + gapArt * .5f : gapArt * .25f)); return bmp;   // ROCOLA OS g2025: (XP) return bmp; — (la 59, viva_ficha) donde se parte la ficha
                 }
                 finally { if (fNom != fTit) fNom.Dispose(); }
             }
@@ -916,7 +916,7 @@ namespace Rocola
             if (msgsBmp != null) { msgsBmp.Dispose(); msgsBmp = null; }
             float[] anchos;
             msgsBmp = HorneaMensajes(mensajes, (int)ColumnaEscaparate(w, h).Width, h, out anchos);
-            msgsAncho = anchos; msgsVer++; msgsW = w; msgsH = h;
+            msgsAncho = anchos; msgsVer++; msgsW = w; msgsH = h; RocolaOsVivaCu.Hornea(mensajes, anchos, AltoMensaje(h), RocolaOsNostAltoFila(mensajes, h));   // ROCOLA OS g2028: (XP) msgsAncho = anchos; msgsVer++; msgsW = w; msgsH = h; — (la 59, viva_ficha) las pastillas se hornean con los mensajes, una vez
         }
         internal static SKBitmap HorneaMensajes(List<string> lista, int ancho, int h, out float[] anchos)   // EN LINUX: un SKBitmap (lo sube Upload, D3D9Star.cs, que ya lo recibe)
         {
@@ -1114,7 +1114,7 @@ namespace Rocola
                 if (atrSlotB >= 0 && a.FichaB != null) FichaQuad(atrSlotB, a.FichaX, a.FichaBY, a.FichaB, a.FichaBAlfa * a.VitrinaA * esc);
                 if (a.Msgs != null && msgsTex != IntPtr.Zero && a.MsgA > .003f)
                 {
-                    if ((a.BrilloArgb >> 24) > 0)
+                    RocolaOsVivaPastilla(a, esc); if ((a.BrilloArgb >> 24) > 0)   // ROCOLA OS g2026: (XP) if ((a.BrilloArgb >> 24) > 0) — (la 59, viva_ficha) el mensaje en una pastilla que se lee sobre las ondas
                     {
                         stars.GlowBatchBegin(1);
                         stars.GlowBatchAdd(a.BrilloX, a.BrilloY, a.BrilloRx, a.BrilloRy, FadeArgb(a.BrilloArgb, esc));
@@ -1158,15 +1158,15 @@ namespace Rocola
                 if (nb > 0)
                 {
                     stars.DrawMesh(atrBarras, nb * 2);
-                    stars.GlowBatchBegin(nb);
+                    stars.GlowBatchBegin(nb + VivaTopMas);   // ROCOLA OS g2029: (XP) stars.GlowBatchBegin(nb); — (la 59, viva_top) sitio para sus brillos en la misma tanda
                     for (int k = 0; k < nb; k++) stars.GlowBatchAdd(brilloX[k], brilloY[k], brilloR[k], brilloC[k]);   // apuntar no envia
-                    stars.GlowBatchEnd();
+                    RocolaOsVivaTop(a, esc, nb); stars.GlowBatchEnd();   // ROCOLA OS g2030: (XP) stars.GlowBatchEnd(); — (la 59, viva_top) el 1 respira, las puntas laten y un brillo baja por la lista
                 }
             }
         }
         private void FichaQuad(int s, float x, float y, SKBitmap b, float alfa)   // EN LINUX: un SKBitmap
         {
-            if (alfa <= .003f || vitTex[s] == IntPtr.Zero) return;
+            if (alfa <= .003f || vitTex[s] == IntPtr.Zero || RocolaOsVivaRayas(s, x, y, b, alfa)) return;   // ROCOLA OS g2024: (XP) if (alfa <= .003f || vitTex[s] == IntPtr.Zero) return; — (la 59, viva_ficha) la ficha que entra se pinta en cuatro partes
             SetTexQuadA(atrQuad, x, y, x + b.Width, y + b.Height, vitTexU[s], vitTexV[s], Alfa(alfa));
             stars.DrawQuad(vitTex[s], atrQuad);
         }
@@ -1206,7 +1206,7 @@ namespace Rocola
             for (int i = 0; i < 2; i++) { if (vitTex[i] != IntPtr.Zero) { Tarjeta.Suelta(vitTex[i]); vitTex[i] = IntPtr.Zero; } vitTexVer[i] = -1; vitTexW[i] = vitTexH[i] = 0; }
             if (msgsTex != IntPtr.Zero) { Tarjeta.Suelta(msgsTex); msgsTex = IntPtr.Zero; }
             if (topTex != IntPtr.Zero) { Tarjeta.Suelta(topTex); topTex = IntPtr.Zero; }
-            msgsTexVer = topTexVer = -1; msgsBw = msgsBh = topBw = topBh = 0; atrSlotA = atrSlotB = -1;
+            msgsTexVer = topTexVer = -1; msgsBw = msgsBh = topBw = topBh = 0; atrSlotA = atrSlotB = -1; RocolaOsVivaSuelta();   // ROCOLA OS g2027: (XP) msgsTexVer = topTexVer = -1; msgsBw = msgsBh = topBw = topBh = 0; atrSlotA = atrSlotB = -1; — (la 59, viva_ficha) suelta la textura de la pastilla
         }
     }
 #endif

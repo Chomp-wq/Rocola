@@ -971,6 +971,11 @@ namespace Rocola
         private static readonly Dictionary<Album, RocolaOsPgClave> rocolaOsPgClaves = new Dictionary<Album, RocolaOsPgClave>();
         private static string RocolaOsParedGenerosClave(Album a, string k)
         {
+            string r = RocolaOsPgClaveDe(a, k);
+            return r == null || !RocolaOsViva.Cubos ? r : RocolaOsVivaCu.ClaveAncha(r);   // (la 59, viva_cubos) la casilla con la portada cuadrada es otro mapa
+        }
+        private static string RocolaOsPgClaveDe(Album a, string k)
+        {
             k = RocolaOsFv2ClaveCasilla(a, k);   // (la 55, FV2) lo que cambia el dibujo de la casilla con las letras grandes y el «Nuevo»: otra clave (sin ellos, la misma de siempre)
             if (k == null || rocolaOsPgVista == null) return k;
             string p = RocolaOsPgPastillaDe(a);
@@ -1000,6 +1005,7 @@ namespace Rocola
         {
             int left = (int)Math.Round((cw - side) / 2 + side * .5 - side * .5 / Math.Sqrt(2));
             int right = left + (int)Math.Round(side / Math.Sqrt(2));
+            if (RocolaOsViva.Cubos) { left = (cw - side) / 2; right = left + side; }   // (la 59, viva_cubos) la cara completa
             int m = Math.Max(3, side / 30);
             int w = p.Width, h = p.Height, cabe = right - left - 2 * m;
             if (cabe < 8) return Rectangle.Empty;
