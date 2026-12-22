@@ -259,7 +259,7 @@ namespace Rocola
         {
             Album disco = disco0 as Album;
             Form1 f = RocolaOs.LaRocola; if (f == null || disco == null) return null;
-            SKBitmap src = f.PortadaEnMemoria(disco);
+            SKBitmap src = f.LoadCover(disco);   // (la 59) si no esta en la memoria se encarga: antes contestaba «aun no» para siempre si ninguna pantalla la pedia
             if (src == null) return null;
             try
             {
