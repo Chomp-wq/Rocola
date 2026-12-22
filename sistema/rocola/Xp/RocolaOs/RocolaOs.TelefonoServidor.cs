@@ -15,6 +15,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -34,8 +35,8 @@ namespace Rocola
         private static string errorAbrir; private static long proximoIntento; private static bool avisoError;
         private static volatile string cuerpo = "";
         // (la 53, Q6) cuando se armo la foto, y cuando fue la ultima vez que una pagina la pidio: sin pagina abierta (casi siempre) la foto se rehace cada 30 s, no cada segundo
-        private static long cuerpoMs, ultimaPeticionMs = long.MinValue / 2;
-        internal const long MiranMs = 20000, SinMirarMs = 30000, FrescaMs = 1500;
+        private static long cuerpoMs, cuerpoEncMs;
+        internal const long SinMirarMs = 30000, FrescaMs = 1500;
         internal static long Armadas;   // (pruebas) cuantas veces se armo la foto
         private static int enCurso;
         internal static long Atendidas;      // (pruebas) peticiones que llegaron de una red valida
@@ -54,8 +55,8 @@ namespace Rocola
                 if (oyente != null)
                 {
                     long ahora = Environment.TickCount64;
-                    bool miran = ahora - Interlocked.Read(ref ultimaPeticionMs) < MiranMs;
-                    if (miran || cuerpo.Length == 0 || ahora - Interlocked.Read(ref cuerpoMs) >= SinMirarMs) Refresca(f);
+                    // (la 59) con una pagina mirando ya no se arma cada segundo: la arma la peticion que la pide (CuerpoFresco), solo la de su papel
+                    if (cuerpo.Length == 0 || ahora - Interlocked.Read(ref cuerpoMs) >= SinMirarMs) Refresca(f);
                 }
                 RocolaOsTelefonoMas.Late(f);
                 RocolaOsC59.Late(f);   // (la 59) el celular nuevo
@@ -65,29 +66,34 @@ namespace Rocola
         }
         internal static void Refresca(Form1 f)
         {
-            try { cuerpoEnc = (RocolaOsTelSeguro.RolesActiva || RocolaOsTelefono.HayCon('e')) ? f.RocolaOsTelefonoCuerpoEncargado() : ""; cuerpo = f.RocolaOsTelefonoCuerpo(); Interlocked.Exchange(ref cuerpoMs, Environment.TickCount64); Interlocked.Increment(ref Armadas); } catch { }
+            try { Arma(f, true); Arma(f, false); } catch { }
+        }
+        private static void Arma(Form1 f, bool encargado)
+        {
+            if (encargado) { cuerpoEnc = (RocolaOsTelSeguro.RolesActiva || RocolaOsTelefono.HayCon('e')) ? f.RocolaOsTelefonoCuerpoEncargado() : ""; Interlocked.Exchange(ref cuerpoEncMs, Environment.TickCount64); if (cuerpoEnc.Length == 0) return; }
+            else { cuerpo = f.RocolaOsTelefonoCuerpo(); Interlocked.Exchange(ref cuerpoMs, Environment.TickCount64); }
+            Interlocked.Increment(ref Armadas);
         }
         // (la 53, Q6) la pagina pregunta por el estado: se anota que alguien mira y, si la foto es vieja (nadie miraba), se arma ahora, en el hilo de la pantalla, y se espera
         // un momento: la primera respuesta sale igual de fresca que antes
         private static volatile string cuerpoEnc = "";
         // (la 55, T2) el estado reducido de un encargado (sin diario, avisos, perfiles, sistema ni nada del dueno)
-        internal static string CuerpoParaEncargado() { CuerpoParaPagina(); return cuerpoEnc.Length > 0 ? cuerpoEnc : "\"suena\":{\"hay\":false,\"titulo\":\"\",\"artista\":\"\",\"deLaCasa\":false},\"cola\":0,\"creditos\":0"; }
-        internal static string CuerpoDeEstado(RocolaOsTelefonoEnlazado tel, bool porS) { return RocolaOsTelSeguro.DelTelefono(tel, porS) + (tel.Encargado ? CuerpoParaEncargado() : CuerpoParaPagina()); }
-        private static string CuerpoParaPagina()
+        internal static string CuerpoParaEncargado() { CuerpoFresco(true); return cuerpoEnc.Length > 0 ? cuerpoEnc : "\"suena\":{\"hay\":false,\"titulo\":\"\",\"artista\":\"\",\"deLaCasa\":false},\"cola\":0,\"creditos\":0"; }
+        internal static string CuerpoDeEstado(RocolaOsTelefonoEnlazado tel, bool porS) { return RocolaOsTelSeguro.DelTelefono(tel, porS) + (tel.Encargado ? CuerpoParaEncargado() : CuerpoFresco(false)); }
+        private static string CuerpoFresco(bool encargado)
         {
             long ahora = Environment.TickCount64;
-            Interlocked.Exchange(ref ultimaPeticionMs, ahora);
-            if (ahora - Interlocked.Read(ref cuerpoMs) < FrescaMs && cuerpo.Length > 0) return cuerpo;
+            if (ahora - Interlocked.Read(ref encargado ? ref cuerpoEncMs : ref cuerpoMs) < FrescaMs && (encargado ? cuerpoEnc : cuerpo).Length > 0) return encargado ? cuerpoEnc : cuerpo;
             try
             {
                 using (ManualResetEventSlim listo = new ManualResetEventSlim(false))
                 {
                     Form1 f = RocolaOs.LaRocola;
-                    if (f != null && RocolaOs.Encarga(RocolaOsTelefono.Nombre + ":estado", delegate { try { Refresca(f); } finally { try { listo.Set(); } catch (ObjectDisposedException) { } } })) listo.Wait(1500);   // (si la pantalla tarda mas de 1,5 s, el evento ya se tiro: no es un fallo)
+                    if (f != null && RocolaOs.Encarga(RocolaOsTelefono.Nombre + ":estado", delegate { try { Arma(f, encargado); } catch { } finally { try { listo.Set(); } catch (ObjectDisposedException) { } } })) listo.Wait(1500);   // (si la pantalla tarda mas de 1,5 s, el evento ya se tiro: no es un fallo)
                 }
             }
             catch { }
-            return cuerpo;
+            return encargado ? cuerpoEnc : cuerpo;
         }
 
         private static void Abre()
@@ -174,6 +180,7 @@ namespace Rocola
         private sealed class Peticion
         {
             internal string Metodo = "", Ruta = "", Host = "", Origin = "", SecFetchSite = "";
+            internal bool Gzip;   // (la 59) el telefono acepta la respuesta comprimida
             internal string Destino = "", Num = "", Firma = "", Cookie = "";   // (la 55, T1) la direccion tal cual llego (lo que se firma), el numero de un solo uso, la firma y la galleta del pase
             internal long Largo; internal byte[] Inicial;   // (la 55, TB) el cuerpo de una subida de canciones: no se lee aqui; llega por su propia ruta
 
@@ -278,6 +285,7 @@ namespace Rocola
                 else if (l.StartsWith("X-Rocola-Num:", StringComparison.OrdinalIgnoreCase)) p.Num = l.Substring(13).Trim();       // (la 55, T1)
                 else if (l.StartsWith("X-Rocola-Firma:", StringComparison.OrdinalIgnoreCase)) p.Firma = l.Substring(15).Trim();
                 else if (l.StartsWith("Cookie:", StringComparison.OrdinalIgnoreCase)) p.Cookie = l.Substring(7).Trim();
+                else if (l.StartsWith("Accept-Encoding:", StringComparison.OrdinalIgnoreCase)) p.Gzip = l.IndexOf("gzip", StringComparison.OrdinalIgnoreCase) > 0;
             }
             // (la 55, TB) la SUBIDA DE CANCIONES (POST .../api/subir) trae el archivo en el cuerpo: aqui no se lee ni se tira; lo que ya llego junto a la cabecera y el resto de la conexion
             // pasan a RocolaOsTelefonoIdeas.Sube (que lo escribe a su ritmo, sin guardarlo en memoria)
@@ -293,7 +301,8 @@ namespace Rocola
         }
 
         // ================================================================== lo que se contesta
-        private const string Seguridad = "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n"
+        private const string SinGuardar = "Cache-Control: no-store\r\n", UnDia = "Cache-Control: private, max-age=86400\r\n";
+        private const string Seguridad = "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n"
             + "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n";
         internal static byte[] Bytes(string s) { return new UTF8Encoding(false).GetBytes(s); }
         private static string Frase(int c)
@@ -303,13 +312,34 @@ namespace Rocola
         internal static void Cabecera(Stream s, int codigo, string tipo, long largo, string extra)
         {
             string h = "HTTP/1.1 " + codigo.ToString(CultureInfo.InvariantCulture) + " " + Frase(codigo) + "\r\nContent-Type: " + tipo + "\r\nContent-Length: " + largo.ToString(CultureInfo.InvariantCulture)
-                + "\r\nConnection: close\r\n" + Seguridad + (extra ?? "") + "\r\n";
+                + "\r\nConnection: close\r\n" + (extra != null && extra.Contains("Cache-Control:") ? "" : SinGuardar) + Seguridad + (extra ?? "") + "\r\n";   // (la 59) UNA sola: antes «no-store» ganaba a las portadas
             byte[] b = Encoding.ASCII.GetBytes(h); s.Write(b, 0, b.Length);
         }
         internal static void Envia(Stream s, int codigo, string tipo, byte[] cuerpo, string extra = null)
         {
             Cabecera(s, codigo, tipo, cuerpo.Length, extra);
             s.Write(cuerpo, 0, cuerpo.Length); s.Flush();
+        }
+        // (la 59) la pagina (unos 150 KB) viaja comprimida si el telefono lo acepta. Se arma como siempre; la copia comprimida se guarda mientras el texto no cambie (asi ningun ajuste se queda viejo)
+        private static readonly Dictionary<string, byte[]> paginasGz = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        private static void EnviaPagina(Stream s, Peticion p, string pagina)
+        {
+            if (!p.Gzip) { Envia(s, 200, "text/html; charset=utf-8", Bytes(pagina), "Vary: Accept-Encoding\r\n"); return; }
+            byte[] z;
+            lock (paginasGz)
+            {
+                if (!paginasGz.TryGetValue(pagina, out z))
+                {
+                    using (MemoryStream m = new MemoryStream())
+                    {
+                        using (GZipStream g = new GZipStream(m, CompressionLevel.Optimal, true)) { byte[] b = Bytes(pagina); g.Write(b, 0, b.Length); }
+                        z = m.ToArray();
+                    }
+                    if (paginasGz.Count >= 4) paginasGz.Clear();   // (hay dos paginas, la normal y la segura; las demas son de antes de cambiar un ajuste)
+                    paginasGz[pagina] = z;
+                }
+            }
+            Envia(s, 200, "text/html; charset=utf-8", z, "Content-Encoding: gzip\r\nVary: Accept-Encoding\r\n");
         }
         internal static void EnviaArchivo(Stream s, string ruta, string tipo, string nombre)
         {
@@ -400,10 +430,10 @@ namespace Rocola
                 {
                     case "":
                         if (!barra) { Envia(ns, 301, "text/plain; charset=utf-8", Bytes(""), "Location: " + casa + "\r\n"); return; }
-                        Envia(ns, 200, "text/html; charset=utf-8", Bytes(RocolaOsC59.Activa && RocolaOsC59.Pagina != null ? RocolaOsC59.Pagina() : RocolaOsTelefonoPagina.Principal())); return;
-                    case "manifest.webmanifest": Envia(ns, 200, "application/manifest+json; charset=utf-8", Bytes(RocolaOsTelefonoPagina.Manifiesto)); return;
-                    case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsC59.Activa && RocolaOsC59.Icono != null ? RocolaOsC59.Icono(192) : RocolaOsTelefonoPagina.Icono(192)); return;
-                    case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsC59.Activa && RocolaOsC59.Icono != null ? RocolaOsC59.Icono(512) : RocolaOsTelefonoPagina.Icono(512)); return;
+                        EnviaPagina(ns, p, RocolaOsC59.Activa && RocolaOsC59.Pagina != null ? RocolaOsC59.Pagina() : RocolaOsTelefonoPagina.Principal()); return;
+                    case "manifest.webmanifest": Envia(ns, 200, "application/manifest+json; charset=utf-8", Bytes(RocolaOsTelefonoPagina.Manifiesto), UnDia); return;
+                    case "icono-192.png": Envia(ns, 200, "image/png", RocolaOsC59.Activa && RocolaOsC59.Icono != null ? RocolaOsC59.Icono(192) : RocolaOsTelefonoPagina.Icono(192), UnDia); return;
+                    case "icono-512.png": Envia(ns, 200, "image/png", RocolaOsC59.Activa && RocolaOsC59.Icono != null ? RocolaOsC59.Icono(512) : RocolaOsTelefonoPagina.Icono(512), UnDia); return;
                     case "api/estado": Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, CuerpoDeEstado(tel, false))); return;   // (la 55: lo de este telefono, vacio con todo apagado)
                     case "api/ajustes": case "api/ajustes/ver": case "api/ajustes/papelera": case "api/pedir/buscar":   // (la 55, TF) buscar para pedir: leer no cuenta para el tope de ordenes
                     case "api/dueno/semana": case "api/dueno/revision": case "api/dueno/escondidas": case "api/dueno/buscar":   // (la 55, el dueno) leer la semana, la revision y lo escondido

@@ -37,7 +37,28 @@ namespace Rocola
         {
             Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
             typeof(Form1).GetField("queue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(f, new List<PlayItem>());
+            TelPag59Fila(si);
             TelPag59Ajustes(f, si);
+        }
+
+        // b9, diseno-bug-1 y bug-3: la fila que se manda al telefono
+        private static void TelPag59Fila(Action<string, bool> si)
+        {
+            Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+            List<PlayItem> cola = new List<PlayItem>();
+            typeof(Form1).GetField("queue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(f, cola);
+            foreach (System.Reflection.FieldInfo c in typeof(Form1).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+                if ((c.Name == "tfSpPedidas" || c.Name == "tfSpFallos" || c.Name == "tfSpQuiere" || c.Name == "tfSpUltima") && c.GetValue(f) == null) c.SetValue(f, Activator.CreateInstance(c.FieldType));
+                else if (c.FieldType == typeof(object) && c.GetValue(f) == null) c.SetValue(f, new object());   // los candados: el Form1 sin construir no los tiene
+            for (int i = 0; i < 30; i++) cola.Add(new PlayItem { IsVideo = false, Song = new Track { Path = "/m/" + i + ".mp3", Title = "03 - Cielito Lindo " + i, Artist = "A" } });
+            f.TfDe(cola[0], true).Tel = true;
+            string t = "", ideas = "";
+            try { t = f.RocolaOsTfEstado(); System.Text.StringBuilder b = new System.Text.StringBuilder(); f.IdeasFila(b); ideas = b.ToString(); }
+            catch (Exception ex) { Console.WriteLine("      " + ex.ToString()); }
+            si("b9: con 30 en la fila se mandan las 30 (ninguna en «y N mas»)", System.Text.RegularExpressions.Regex.Matches(t, "\"k\":").Count == 30 && t.Contains("\"mas\":0"));
+            si("bug-3: los nombres salen sin el numero de pista, en la fila y en la del Inicio", t.Contains("\"t\":\"Cielito Lindo 0\"") && !t.Contains("03 - ") && ideas.Contains("\"t\":\"Cielito Lindo 0\"") && !ideas.Contains("03 - "));
+            si("bug-3: el titulo guardado no cambia; uno de Spotify con numero se queda", cola[0].Song.Title == "03 - Cielito Lindo 0" && TelTitulo("7 - Nada", "spotify:track:abc") == "7 - Nada" && TelTitulo("7 - Nada", "/m/x.mp3") == "Nada");
+            si("bug-1: la puesta desde un telefono sale «telefono» en la fila del Inicio (antes «cliente»)", ideas.Contains("\"de\":\"telefono\"") && ideas.Contains("\"de\":\"cliente\""));
         }
 
         // dueno-f3-b1, b2, b3 y b6: lo que sale en «Ajustes» del celular

@@ -426,11 +426,11 @@ namespace Rocola
             if (!RocolaOsInfVa) return "";
             bool on = RocolaOs.AjusteSiNo(RocolaOsInfClaveOn);
             string sigue = "", de = "";
-            foreach (PlayItem q in queue) if (RocolaOsInfEs(q) && q.Song != null) { sigue = RocolaOsVida.Limpia(q.Song.Title) + " · " + RocolaOsVida.Limpia(q.Song.Artist); de = RocolaOsSpotify.EsUriDeCancion(q.Song.Path) ? "spotify" : "local"; break; }
+            foreach (PlayItem q in queue) if (RocolaOsInfEs(q) && q.Song != null) { sigue = RocolaOsVida.Limpia(TelTitulo(q.Song.Title, q.Song.Path)) + " · " + RocolaOsVida.Limpia(q.Song.Artist); de = RocolaOsSpotify.EsUriDeCancion(q.Song.Path) ? "spotify" : "local"; break; }
             if (sigue.Length == 0)
             {
                 InfEleccion l; lock (rocolaOsInfCerrojo) l = rocolaOsInfListo;
-                if (l != null && l.Pieza != null) { sigue = RocolaOsVida.Limpia(l.Pieza.Titulo) + " · " + RocolaOsVida.Limpia(l.Pieza.Artista); de = l.Pieza.Ruta != null ? "local" : "spotify"; }
+                if (l != null && l.Pieza != null) { sigue = RocolaOsVida.Limpia(l.Pieza.Ruta != null ? TituloSinPista(l.Pieza.Titulo) : l.Pieza.Titulo) + " · " + RocolaOsVida.Limpia(l.Pieza.Artista); de = l.Pieza.Ruta != null ? "local" : "spotify"; }
             }
             string aviso; lock (rocolaOsInfCerrojo) aviso = rocolaOsInfAviso ?? "";
             bool manual = false; foreach (PlayItem q in queue) if (q != null && !RocolaOsInfEs(q)) { manual = true; break; }

@@ -247,7 +247,9 @@ var tocando=false;
 function pinta(){
  if(!E)return;$('app').className='';$('nav').className='nav';$('con').textContent='Rocola · conectada';$('con').className='bien';$('quien').textContent=E.nombre||'Rocola';
  var s=E.suena;$('tit').textContent=s.hay?s.titulo:'No suena nada';$('art').textContent=s.hay?s.artista:'';
- $('de').textContent=s.hay?(s.deLaCasa?'puesta por ti desde Spotify':'pedida por un cliente'):'';$('de').className='chip'+(s.hay&&s.deLaCasa?' c':'');$('de').style.display=s.hay?'':'none';
+ /* (la 59) quien la puso, de «pedir» o de la fila de las ideas: desde un telefono, el infinito, Spotify o la casa (antes: «pedida por un cliente» en cada lectura) */
+ var o=(E.pedir&&E.pedir.suena||E.ideas&&E.ideas.fila&&E.ideas.fila.suena||{}).de,DE0={cliente:'pedida por un cliente',telefono:'desde un teléfono',spotify:'de Spotify',casa:'puesta por la casa',infinito:'∞ del infinito'};
+ $('de').textContent=s.hay?(s.deLaCasa?'puesta por ti desde Spotify':DE0[o]||DE0.cliente):'';$('de').className='chip'+(s.hay&&(s.deLaCasa||o=='casa'||o=='infinito')?' c':'');$('de').style.display=s.hay?'':'none';
  var sp=E.spotify;sw($('sp'),sp.encendida);$('tSp').className='t'+(sp.encendida?' ve':'');
  $('spTx').textContent=!sp.disponible?'Spotify no está activo en esta rocola.':sp.encendida?'Encendida. Abre la app de Spotify, elige el aparato «Rocola» y pon lo que quieras: suena sin créditos. Se apaga sola si la rocola se reinicia.':'Apagada. Enciéndela para poner música desde la app de Spotify sin créditos.';
  $('sp').disabled=!sp.disponible&&!sp.encendida;
