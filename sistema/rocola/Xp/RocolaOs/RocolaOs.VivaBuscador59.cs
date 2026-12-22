@@ -26,7 +26,7 @@ namespace Rocola
                 using (SKPaint p = new SKPaint { IsAntialias = true, Color = new SKColor(9, 16, 46, 214) })
                 {
                     SKRect rc = new SKRect(q.Left, q.Top, q.Right, q.Bottom);
-                    float radio = 24f * s;
+                    float radio = 13f * s;   // (menor que el margen de 16: el recorte de la imagen quieta no corta la esquina)
                     g.DrawRoundRect(rc, radio, radio, p);
                     p.Style = SKPaintStyle.Stroke; p.StrokeWidth = 1.6f * s; p.Color = new SKColor(120, 160, 235, 97);
                     g.DrawRoundRect(rc, radio, radio, p);
@@ -36,7 +36,7 @@ namespace Rocola
             private void RocolaOsBusPaneles(RepartoBusca r, out Rectangle izq, out Rectangle der)
             {
                 float s = r.S;
-                int m = Px(16, s), arriba = r.Teclado.Top - Px(32, s), abajo = r.Ayudas.Top - Px(8, s);
+                int m = Px(16, s), arriba = r.Teclado.Top - Px(32, s), abajo = r.Ayudas.Top - Px(2, s);
                 bool texto = RocolaOsBusHayTexto();
                 int fondo = texto ? abajo : r.Teclado.Bottom + m;
                 izq = Rectangle.FromLTRB(Math.Max(2, r.Teclado.Left - m), arriba, r.Teclado.Right + m, Math.Max(fondo, r.Teclado.Bottom + m));
