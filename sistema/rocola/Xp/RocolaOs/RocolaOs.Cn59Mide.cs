@@ -221,7 +221,7 @@ namespace Rocola
         private static void Decide()
         {
             int s = situacion; situacion = -1; quietoDesde = -1;
-            const float Margen = .1f;
+            const float Margen = .1f, MargenCpu = .2f;   // (ms: el ruido del reloj)
             float g0 = Percentil(gpu[s][0], nG[s][0], .5), g0b = Percentil(gpu[s][0], nG[s][0], .95), c0 = Percentil(cpu[s][0], nC[s][0], .5), c0b = Percentil(cpu[s][0], nC[s][0], .95);
             int nivel = -1; float g = 0, c = 0;
             for (int t = 1; t < Tramos; t++)
@@ -229,7 +229,7 @@ namespace Rocola
                 float gm = Percentil(gpu[s][t], nG[s][t], .5), gp = Percentil(gpu[s][t], nG[s][t], .95), cm = Percentil(cpu[s][t], nC[s][t], .5), cp = Percentil(cpu[s][t], nC[s][t], .95);
                 RocolaOs.Apunta("cielo", "  medida (" + (s == 0 ? "pared" : "reposo") + "), " + (t == 1 ? "ligero" : t == 2 ? "medio" : "alto") + ": tarjeta " + F(gm) + " / " + F(gp)
                     + " ms (antes " + F(g0) + " / " + F(g0b) + "), procesador " + F(cm) + " / " + F(cp) + " (antes " + F(c0) + " / " + F(c0b) + "), " + nG[s][t] + " cuadros");
-                if (nG[s][t] >= 30 && nC[s][t] >= 30 && gm <= g0 + Margen && gp <= g0b + Margen && cm <= c0 + Margen && cp <= c0b + Margen) { nivel = t - 1; g = gm; c = cm; }
+                if (nG[s][t] >= 30 && nC[s][t] >= 30 && gm <= g0 + Margen && gp <= g0b + Margen && cm <= c0 + MargenCpu && cp <= c0b + MargenCpu) { nivel = t - 1; g = gm; c = cm; }
             }
             if (nivel < 0) { g = Percentil(gpu[s][1], nG[s][1], .5); c = Percentil(cpu[s][1], nC[s][1], .5); }
             medido[s] = nivel;

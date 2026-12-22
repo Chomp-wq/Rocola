@@ -50,7 +50,8 @@ namespace Rocola
             cnQuiere = false;
             RocolaOsCnMide.Empieza(this);
             int nivel = RocolaOsCnMide.Nivel();   // -1: el de antes
-            if (RocolaOsCn.Encendido && nivel >= 0 && !RocolaOsCnMotor.NoPuede && stars != null)
+            if (RocolaOsCn.Encendido && !RocolaOsCnMide.Antes && nivel >= 0 &&   // (midiendo el de antes, el motor no hace nada)
+                 !RocolaOsCnMotor.NoPuede && stars != null)
             {
                 cnQuiere = true; cnNivel = nivel;
                 try { RocolaOsCn.Calcula(this, RocolaOsCielo.Escena); }
