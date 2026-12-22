@@ -19,6 +19,7 @@ namespace Rocola
 {
     internal sealed partial class RocolaOsCieloLuna : RocolaOsCieloPintor
     {
+        internal override bool DeAntes { get { return true; } }   // (la 59) con el cielo nuevo no va
         internal RocolaOsCieloLuna() { Quien = "DN3 la luna"; Orden = RocolaOsCieloOrden.Luna; }
         private bool toma, esB;
         private double sEste, sAlt, sDia = -1; private bool listo;

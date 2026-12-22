@@ -23,6 +23,7 @@ namespace Rocola
 
         internal static void Presenta(IntPtr ventana, uint textura, int ancho, int alto, bool sinEspera)
         {
+            RocolaOsCnMide.Fin();   // (la 59, el cielo nuevo) lo que costo el cuadro
             if (PantallaRocola.PresentaTarjeta(ventana, textura, ancho, alto, sinEspera)) Tocada();   // (sin ventana, solo glFlush: OpenGL sigue siendo lo del dispositivo)
         }
         // el dispositivo se suelta: la ventana ya no tiene fondo que componer

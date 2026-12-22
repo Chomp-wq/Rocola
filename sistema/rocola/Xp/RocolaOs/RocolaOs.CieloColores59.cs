@@ -315,6 +315,7 @@ namespace Rocola
 
         private sealed class Pintor : RocolaOsCieloPintor
         {
+            internal override bool DeAntes { get { return true; } }   // (la 59) con el cielo nuevo no va
             internal Pintor() { Quien = "59 colores y resplandor"; Orden = RocolaOsCieloOrden.Luna + 1; }   // (despues de la luna: ya sabe donde esta)
             internal override void Prepara(GpuPanel p)
             {

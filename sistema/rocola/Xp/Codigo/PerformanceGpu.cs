@@ -480,7 +480,7 @@ namespace Rocola
         // Con «Fondo en una sola capa» (G2) van tambien el grano y la vineta. Y solo se pinta si cambio algo (G1).
         private bool CieloMedioBase(int w, int h, float midY, uint top, uint mid, uint bot)
         {
-            cieloMedioEsteCuadro = false; capaUnicaEsteCuadro = false;
+            cieloMedioEsteCuadro = false; capaUnicaEsteCuadro = false; if (RocolaOsCnPinta(w, h)) return true;   // ROCOLA OS g2310: (XP) cieloMedioEsteCuadro = false; capaUnicaEsteCuadro = false; — (la 59, el cielo nuevo) si va, el cielo ya queda pintado (RocolaOs/RocolaOs.Cn59MotorPanel.cs; si no, false)
             if (stars != null) stars.VinetaPuntos = false;
             if (!CieloMedia || Nieblas == GpuStarfield.Bajo || (nebTex == IntPtr.Zero && hazTex == IntPtr.Zero)) return false;
             if (stars == null) return false;
