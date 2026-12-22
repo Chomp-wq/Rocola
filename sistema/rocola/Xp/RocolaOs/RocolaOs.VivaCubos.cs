@@ -16,14 +16,28 @@ namespace Rocola
 
         // segun cuanto mide el cubo respecto al alto de la pantalla: la barra, la pared, lo que suena, el disco y la atraccion
         private static readonly float[] Lado = { .066f, .21f, .244f, .38f, .45f };
-        private static readonly float[] Cara = { .87f, .94f, .87f, .89f, .92f };   // lado de la cara de frente, sobre la caja de XP
-        private static readonly float[] Tope = { 1.08f, 1.07f, 1.05f, 1.215f, 1.24f };   // lo mas ancho que puede llegar a verse
+        private static readonly float[] Cara = { .87f, 1.0f, .87f, .89f, .92f };   // lado de la cara de frente, sobre la caja de XP
+        private static readonly float[] Tope = { 1.08f, 1.06f, 1.05f, 1.215f, 1.24f };   // lo mas ancho que puede llegar a verse
 
         internal static void Antes(IntPtr tex, ref float x, ref float y, ref float w, ref float h, double angulo, int alto)
         {
             bool plano = Plano; Plano = false;
-            if (!RocolaOsViva.Cubos || plano || tex == IntPtr.Zero) return;
+            if (!RocolaOsViva.Cubos || tex == IntPtr.Zero) return;
+            if (plano) { float ancho = w * 1.41421356f; x -= (ancho - w) * .5f; w = ancho; return; }   // la previa de la pared: la cara, cuadrada
             Caja(ref x, ref y, ref w, ref h, angulo, alto);
+        }
+
+        internal static Rectangle Ancha(Rectangle r)   // la caja de un cubo de frente cuya cara mide justo r
+        {
+            int b = (int)Math.Round(r.Width * 1.41421356);
+            return new Rectangle(r.X - (b - r.Width) / 2, r.Y, b, r.Height);
+        }
+        private static readonly Dictionary<string, string> claves = new Dictionary<string, string>(StringComparer.Ordinal);
+        internal static string ClaveAncha(string k)   // una cadena por disco, una sola vez
+        {
+            string c;
+            if (!claves.TryGetValue(k, out c)) claves[k] = c = "c|" + k;
+            return c;
         }
 
         // La caja de XP (aw x ah, caras de 0,71 aw) pasa a una caja cuyas caras son CUADRADAS: lado e, con la caja e*raiz(2) x e. Al pasar

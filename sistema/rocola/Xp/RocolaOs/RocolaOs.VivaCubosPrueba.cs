@@ -25,7 +25,9 @@ namespace Rocola
             RocolaOsViva.Cubos = true;
             RocolaOsVivaCu.Plano = true;
             RocolaOsVivaCu.Antes((IntPtr)1, ref x, ref y, ref w, ref h, 0, 1024);
-            Mira(w == 215 && !RocolaOsVivaCu.Plano, "las previas planas no se tocan, y la marca se gasta");
+            Mira(Math.Abs(w * .70710678f - 215) < .01f && h == 215 && !RocolaOsVivaCu.Plano, "las previas planas de la pared salen cuadradas, y la marca se gasta");
+            x = 10; y = 20; w = 215;
+            Mira(Math.Abs(RocolaOsVivaCu.Ancha(new System.Drawing.Rectangle(11, 0, 192, 192)).Width * .70710678 - 192) < .6, "la casilla horneada: cara de 192");
             RocolaOsVivaCu.Antes(IntPtr.Zero, ref x, ref y, ref w, ref h, .22, 1024);
             Mira(w == 215, "el cubo sin portada (cargando) no se toca");
 
