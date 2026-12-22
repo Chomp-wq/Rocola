@@ -103,8 +103,6 @@ namespace Rocola
                         UnicaB.Os("Pedir música desde el teléfono", "Buscar, poner (se crea un crédito y se gasta al instante), mover, saltar, regresar y quitar canciones de la fila. Vale al momento.", RocolaOsTelefonoPedir.Clave, nuevo: true),
                         UnicaFilas.Texto(() => "Lo que se quita de la fila o se salta antes de su mitad vuelve a la rocola como crédito si lo pidió un cliente; lo que puso el teléfono no devuelve nada. Hasta " + RocolaOsTelefonoPedir.PorMinuto + " canciones por minuto por teléfono."))
                 };
-            // la primera vez que se abre la seccion en esta sesion ya hay un QR esperando (con menos de 5 telefonos y con red)
-            if (!RocolaOsTelefono.HuboQr && RocolaOsTelefono.Cuantos < RocolaOsTelefono.Maximo && RocolaOsTelefono.Direccion != null) { string m; RocolaOsTelefono.NuevaProvisional(out m); }
             bool lista55 = RocolaOsTelSeguro.ListaNueva;
             Func<string> urlQr = () => { string pv = RocolaOsTelefono.ProvisionalPlana; return pv == null ? null : RocolaOsTelefono.UrlDeEnlace(pv); };
             return new[]
@@ -113,6 +111,9 @@ namespace Rocola
                     UnicaTel55Quien(),   // (la 55, T2: solo con telefono_roles; si no, no ocupa sitio)
                     UnicaFilas.ConCondicion(UnicaFilas.Pieza(188, ancho =>
                     {
+                        // la primera vez que se ENSENA la seccion en esta sesion ya hay un QR esperando (con menos de 5 telefonos y con red). Aqui, y no al
+                        // armar las tarjetas: la busqueda, el celular y «de fabrica» tambien las arman y nadie ve ese QR (la 59, dueno-f3-b5)
+                        if (!RocolaOsTelefono.HuboQr && RocolaOsTelefono.Cuantos < RocolaOsTelefono.Maximo && RocolaOsTelefono.Direccion != null) { string m; RocolaOsTelefono.NuevaProvisional(out m); }
                         UnicaQrPieza q = new UnicaQrPieza();
                         Action sube = () => { string t = null; try { t = urlQr(); } catch { } bool ve = t != null; q.Pon(t); ((IPieza)q).Caja.Visible = ve; };
                         return new UnicaPiezaViva { Pieza = q, Refresca = sube };

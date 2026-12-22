@@ -48,7 +48,7 @@ namespace Rocola
                 rocolaOsB2Listo = false;
                 if (RocolaOs.Activo) RocolaOsBuscador2.PonLocal(null);
                 // LA 53 (B3): lo viejo se suelta YA, para que no convivan el viejo y el nuevo mientras se arma (quien lo lea lo tiene en una variable local)
-                rocolaOsB2Ix = null; rocolaOsB2Items = null; rocolaOsB2PorRuta = null; rocolaOsB2PorArtista = null; rocolaOsB2FamaOtro = null; rocolaOsB2FamaDe = null;
+                rocolaOsB2Ix = null; rocolaOsB2Items = null; rocolaOsB2PorRuta = null; rocolaOsB2PorArtista = null; rocolaOsB2FamaOtro = null; rocolaOsB2FamaDe = null; rocolaOsB2FamaHechaIx = null;
             }
         }
 
@@ -63,11 +63,14 @@ namespace Rocola
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 Dictionary<string, int> porRuta, porArtista;
                 B2Indice ix = RocolaOsB2Construye(foto, out porRuta, out porArtista);
+                ix.ArmaSuyas();   // (la 59, rend-pantalla-3) aqui y no en la primera tecla
+                int[] marca = new int[foto.Length];
                 lock (rocolaOsB2Lista)   // (comprobar la version y publicar, de una vez: mira RocolaOsBuscador2Invalida)
                 {
                     if (ver != Volatile.Read(ref rocolaOsB2Ver)) return;   // (XP rehizo el suyo otra vez mientras tanto: este ya no vale)
                     rocolaOsB2Items = foto; rocolaOsB2Ix = ix; rocolaOsB2PorRuta = porRuta; rocolaOsB2PorArtista = porArtista;
-                    rocolaOsB2FamaMs = 0; rocolaOsB2FamaCuentas = -1; rocolaOsB2FamaOtro = null; rocolaOsB2FamaDe = null;
+                    rocolaOsB2FamaMs = 0; rocolaOsB2FamaCuentas = -1; rocolaOsB2FamaOtro = null; rocolaOsB2FamaDe = null; rocolaOsB2FamaHechaIx = null;
+                    rocolaOsB2Marca = marca; rocolaOsB2Sello = 0;
                     rocolaOsB2Listo = true;
                     RocolaOsBuscador2.PonLocal(ix);
                 }
@@ -76,6 +79,8 @@ namespace Rocola
                 RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el indice del buscador nuevo: " + ix.N + " cosas, " + ix.NPal + " palabras, " + ms + " ms, unos "
                     + (ix.Bytes() / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB");
                 RocolaOsBuscador2Dic.Mira();   // (y de paso el catalogo, para que sugerir no espere al primer uso)
+                // (la 59, rend-pantalla-3) la fama, hecha antes de que alguien escriba (en la pantalla: es la que tiene las cuentas)
+                RocolaOs.Encarga("buscador2-fama", delegate { if (rocolaOsB2Listo && ReferenceEquals(rocolaOsB2Ix, ix)) RocolaOsB2Fama(ix, false); });
             });
         }
 
@@ -183,6 +188,15 @@ namespace Rocola
         // arreglos se turnan: se escribe en el que se retiro la vez anterior y se publica en ix.Fama. Quien lee la fama (la busqueda de la tecla y la de las sugerencias, en
         // otro hilo, bajo el cerrojo del indice) lee siempre el publicado; por si una busqueda larga guardo el de antes, el retirado solo se reusa si lleva 5 s o mas fuera
         // (si no, uno nuevo, como antes) y solo del mismo indice. Los numeros son los mismos (cada casilla se escribe entera).
+        // (la 59, rend-pantalla-3) con que cuentas se hizo la ultima fama: si a los 15 s nada cambio, no se rehace
+        private long rocolaOsB2FamaHuella; private B2Indice rocolaOsB2FamaHechaIx;
+        private static long RocolaOsB2Huella(Dictionary<string, int> d)
+        {
+            if (d == null) return 0;
+            long h = d.Count;
+            foreach (KeyValuePair<string, int> kv in d) unchecked { h += (((long)kv.Key.GetHashCode() << 32) ^ (uint)kv.Value) * -7046029254386353131L; }
+            return h;
+        }
         private float[] rocolaOsB2FamaOtro; private B2Indice rocolaOsB2FamaDe; private long rocolaOsB2FamaRetiroMs;
         internal const long RocolaOsB2FamaRetiroMinMs = 5000;
         internal static long RocolaOsB2FamaNuevos, RocolaOsB2FamaReusados;   // (pruebas y medidas)
@@ -194,6 +208,11 @@ namespace Rocola
             int cuentas = songCounts.Count * 31 + artistCounts.Count;
             if (!fuerza && ahora - rocolaOsB2FamaMs < 15000 && cuentas == rocolaOsB2FamaCuentas) return;
             rocolaOsB2FamaMs = ahora; rocolaOsB2FamaCuentas = cuentas;
+            Dictionary<string, int> sem = null;
+            try { sem = RocolaOs.Activo ? RocolaOsCuentaTop(songCounts) : null; } catch { sem = null; }
+            long huella = unchecked(RocolaOsB2Huella(songCounts) + 3 * RocolaOsB2Huella(artistCounts) + 7 * RocolaOsB2Huella(ReferenceEquals(sem, songCounts) ? null : sem));
+            if (!fuerza && ReferenceEquals(rocolaOsB2FamaHechaIx, ix) && huella == rocolaOsB2FamaHuella) return;
+            rocolaOsB2FamaHechaIx = null;
             int N = ix.N;
             // (2-12-2026, R4) los cuatro arreglos de apoyo se reusan (con mas de 21 250 cosas cada uno pasa de 85 000 bytes y caia en el monton de objetos grandes en cada refresco, cada
             // 15 s al teclear); `f`, que se publica en ix.Fama y otro hilo lee, se turna con el de antes (la 53, A4: ver rocolaOsB2FamaOtro)
@@ -203,8 +222,6 @@ namespace Rocola
             int[] cancion = rocolaOsB2ApoyoC, semanaC = rocolaOsB2ApoyoS, artistaN = rocolaOsB2ApoyoA, artistaSem = rocolaOsB2ApoyoAS;
             foreach (KeyValuePair<string, int> kv in songCounts) { int i; if (porRuta.TryGetValue(kv.Key, out i)) cancion[i] = kv.Value; }
             foreach (KeyValuePair<string, int> kv in artistCounts) { int i; if (porArtista.TryGetValue(kv.Key, out i)) artistaN[i] = kv.Value; }
-            Dictionary<string, int> sem = null;
-            try { sem = RocolaOs.Activo ? RocolaOsCuentaTop(songCounts) : null; } catch { sem = null; }
             if (sem != null && !ReferenceEquals(sem, songCounts))
                 foreach (KeyValuePair<string, int> kv in sem)
                 {
@@ -229,6 +246,7 @@ namespace Rocola
             }
             float[] retirado = ix.Fama;
             ix.Fama = f;
+            rocolaOsB2FamaHuella = huella; rocolaOsB2FamaHechaIx = ix;
             if (retirado != null && !ReferenceEquals(retirado, f)) { rocolaOsB2FamaOtro = retirado; rocolaOsB2FamaDe = ix; rocolaOsB2FamaRetiroMs = ahora; }
         }
 

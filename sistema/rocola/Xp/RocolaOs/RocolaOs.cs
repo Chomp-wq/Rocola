@@ -307,6 +307,7 @@ namespace Rocola
                     try { f.Latido(r); }
                     catch (Exception ex) { Falla(f.Nombre, "latido", ex); }
                     double ms = Ms(t);
+                    RocolaOsLatidoMide.Funcion(f.Nombre, ms);   // (la 59, rend-pantalla-8)
                     if (ms > lentaMs) { lentaMs = ms; lenta = f.Nombre; }
                 }
             }
@@ -332,6 +333,7 @@ namespace Rocola
         {
             Form1 r = LaRocola;
             if (r == null || sb == null) return;
+            RocolaOsLatidoMide.Renglon(sb);
             foreach (RocolaOsFuncion f in Encendidas)
             {
                 if (f.Vivo == null) continue;

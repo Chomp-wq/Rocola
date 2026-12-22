@@ -250,7 +250,7 @@ namespace Rocola
             int[] tab = GpuPanel.VinetaRejilla;
             int lado = GpuPanel.VinetaRejillaLado;
             float ex = lado / w, ey = lado / h;
-            for (int i = 0; i < n; i++)
+            if (RocolaOsVinetaDeDos(o, n, tab, lado, ex, ey)) return o; for (int i = 0; i < n; i++)   // ROCOLA OS g1831: (XP) for (int i = 0; i < n; i++) — (la 59, DIB-1) los mismos bytes, de dos en dos (RocolaOs/RocolaOs.Vineta59.cs)
             {
                 int ix = (int)((o[i].X + 0.5f) * ex), iy = (int)((o[i].Y + 0.5f) * ey);
                 if (ix < 0) ix = 0; else if (ix > lado) ix = lado;

@@ -54,7 +54,8 @@ namespace Rocola
                 h[t.Hour] += n; sucio = true;
             }
         }
-        internal static void Guarda(bool ya)
+        // con la cola de la rocola la escritura va detras; sin ella (al cerrar) se escribe aqui mismo, como siempre
+        internal static void Guarda(bool ya, Action<Action> cola = null)
         {
             string texto;
             lock (cj)
@@ -69,7 +70,9 @@ namespace Rocola
                 }
                 texto = b.ToString();
             }
-            try { RocolaOsDueno.Escribe(Ruta, texto); } catch (Exception ex) { lock (cj) sucio = true; RocolaOs.Falla(RocolaOsDueno.Bitacora, "guardar las monedas por hora", ex); }
+            string ruta = Ruta;
+            RocolaOsEscribeDetras.Guarda(ya ? null : cola, ruta, () => RocolaOsDueno.Escribe(ruta, texto),
+                ex => { lock (cj) sucio = true; RocolaOs.Falla(RocolaOsDueno.Bitacora, "guardar las monedas por hora", ex); });
         }
         internal static int[] Horas(string dia) { lock (cj) { Carga(); int[] h; return dias.TryGetValue(dia, out h) ? (int[])h.Clone() : null; } }
 
@@ -130,7 +133,7 @@ namespace Rocola
             if (RocolaOsDueno.Semana && duenoMonedas >= 0 && mc > duenoMonedas && mc - duenoMonedas <= 20) RocolaOsSemanaMonedas.Moneda(DateTime.Now, (int)(mc - duenoMonedas));
             duenoMonedas = mc;
             long t = Environment.TickCount64;
-            if (t - duenoSemanaGuardadoMs > 60000) { duenoSemanaGuardadoMs = t; RocolaOsSemanaMonedas.Guarda(false); }
+            if (t - duenoSemanaGuardadoMs > 60000) { duenoSemanaGuardadoMs = t; RocolaOsSemanaMonedas.Guarda(false, RocolaOsGuardaDetras); }
         }
         private void RocolaOsDuenoSemanaGuarda() { RocolaOsSemanaMonedas.Guarda(true); }
     }

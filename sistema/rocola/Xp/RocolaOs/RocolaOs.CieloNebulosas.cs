@@ -32,6 +32,8 @@
 // CON nebulosas_musica=0, SIN ROCOLA_OS o con el cielo apagado (cielo=0), no se hornea, no se sube ni se pinta nada y las nebulosas de XP quedan como estaban
 // (nebulosas=1 las deja, 0 las quita); encendidas, las de XP no se dibujan nunca (RocolaOsCielo.SinNebulosas).
 using System;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -251,7 +253,7 @@ namespace Rocola
         {
             int c = CLnf != null ? CLnf.Length : 0; if (c == 0) return 0f;
             int[] h = histo ?? (histo = new int[1025]); Array.Clear(h, 0, h.Length);
-            for (int q = 0; q < c; q++)
+            for (int q = PicoVectores(h, c, wnf, wgf, wnn, wgn); q < c; q++)   // (la 59, DIB-3) de cuatro en cuatro; aqui, lo que sobra
             {
                 float v = wnf * CLnf[q] + wgf * CLgf[q] + wnn * CLnn[q] + wgn * CLgn[q];
                 int b = (int)(v * 1024f); h[b < 0 ? 0 : b > 1024 ? 1024 : b]++;
@@ -259,6 +261,28 @@ namespace Rocola
             int acu = 0;
             for (int b = 1024; b >= 0; b--) { acu += h[b]; if (acu >= Rango) return (b + 1) / 1024f; }
             return 0f;
+        }
+        internal static bool PicoDeUnoEnUno;   // (la prueba: la cuenta de antes)
+        // (la 59, DIB-3) las mismas sumas y en el mismo orden, con 4 puntos a la vez (128 bits: el A4 parte en dos las de 256). Dice hasta donde llego.
+        private unsafe int PicoVectores(int[] h, int c, float wnf, float wgf, float wnn, float wgn)
+        {
+            if (PicoDeUnoEnUno || !Sse2.IsSupported) return 0;
+            int hasta = c & ~3;
+            fixed (float* a = CLnf, b = CLgf, d = CLnn, e = CLgn)
+            {
+                Vector128<float> x = Vector128.Create(wnf), y = Vector128.Create(wgf), z = Vector128.Create(wnn), w = Vector128.Create(wgn);
+                Vector128<float> mil = Vector128.Create(1024f), cero = Vector128<float>.Zero;
+                int* n = stackalloc int[4];
+                for (int q = 0; q < hasta; q += 4)
+                {
+                    Vector128<float> v = Sse.Add(Sse.Add(Sse.Add(Sse.Multiply(x, Sse.LoadVector128(a + q)), Sse.Multiply(y, Sse.LoadVector128(b + q))),
+                        Sse.Multiply(z, Sse.LoadVector128(d + q))), Sse.Multiply(w, Sse.LoadVector128(e + q)));
+                    v = Sse.Min(Sse.Max(Sse.Multiply(v, mil), cero), mil);   // lo mismo que recortar el entero a 0..1024
+                    Sse2.Store(n, Sse2.ConvertToVector128Int32WithTruncation(v));
+                    h[n[0]]++; h[n[1]]++; h[n[2]]++; h[n[3]]++;
+                }
+            }
+            return hasta;
         }
         public void Dispose()
         {

@@ -689,7 +689,7 @@ namespace Rocola
 
         // LA 53 (B6): las canciones de cada artista, armadas una vez con el indice (antes SuyasTop recorria las 118 000 cosas en cada consulta); en el mismo orden (por numero de cosa)
         private int[] suyasIni, suyasLista; private readonly object suyasCj = new object();
-        private void ArmaSuyas()
+        internal void ArmaSuyas()
         {
             if (Volatile.Read(ref suyasLista) != null) return;
             lock (suyasCj)

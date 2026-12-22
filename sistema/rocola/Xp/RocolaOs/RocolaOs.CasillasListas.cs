@@ -64,6 +64,7 @@ namespace Rocola
                 AlCerrar = delegate (Form1 f, RazonCierre r) { RocolaOsPortadasListas.Resumen(); },
             });
             RocolaOsOrdenes.Si("--prueba-casillas-listas", RocolaOsPortadasListas.Prueba);
+            RocolaOsOrdenes.Si("--prueba-casillas-recorte", RocolaOsPortadasListas.PruebaRecorte);
         }
 
         // g224 (CoverPump, antes de lo de XP): la portada ya descomprimida, o null (entonces lo de XP)
@@ -417,8 +418,7 @@ namespace Rocola
                     string ruta = Ruta(c, p, t.A.Identidad), n = Path.GetFileName(ruta);
                     long ya; lock (cerrojo) bytes[p].TryGetValue(n, out ya);
                     if (!HaySitio(c, tam - ya)) { Interlocked.Increment(ref SinSitio); return; }
-                    long tope = p == 0 ? TopeTuyas : TopeCatalogo;
-                    if (total[p] - ya + tam > tope) Recorta(c, p, total[p] - ya + tam - tope);
+                    HazSitioEnParte(c, p, tam - ya, p == 0 ? TopeTuyas : TopeCatalogo);
                     long m0 = RocolaOsClMide.Empieza();
                     if (!EscribeArchivo(ruta, t.A.Largo, t.A.Fecha, t.A.DeOriginal, (byte*)t.Puntos)) return;
                     RocolaOsClMide.Suma(ref RocolaOsClMide.EscN, ref RocolaOsClMide.EscNs, m0);
@@ -456,15 +456,27 @@ namespace Rocola
                     if (libreMirado - falta >= pide) { libreMirado -= falta; return true; }
                     return false;
                 }
+                private static void HazSitioEnParte(string c, int p, long falta, long tope)
+                {
+                    if (total[p] + falta > tope) Recorta(c, p, total[p] + falta - tope);
+                }
                 // tira de la parte 'p' los que hace mas que no se usan hasta 'cuanto' bytes; devuelve lo tirado
+                // (la 59, rend-pantalla-2) POR TANDAS: se tiran hasta TandaDeMas de mas (sin pasar de la cuarta parte de lo que hay), asi la
+                // lista entera se ordena una vez cada tantas portadas y no en cada una. La lista se reusa (no pide memoria en cada vez)
+                private const long TandaDeMas = 64L << 20;
+                private static readonly List<KeyValuePair<string, long>> porUso = new List<KeyValuePair<string, long>>();
+                private static readonly Comparison<KeyValuePair<string, long>> masViejo = delegate (KeyValuePair<string, long> x, KeyValuePair<string, long> y) { return x.Value.CompareTo(y.Value); };
+                internal static long Ordenaciones;
                 private static long Recorta(string c, int p, long cuanto)
                 {
                     if (cuanto <= 0) return 0;
-                    List<KeyValuePair<string, long>> l;
-                    lock (cerrojo) l = new List<KeyValuePair<string, long>>(uso[p]);
-                    l.Sort(delegate (KeyValuePair<string, long> x, KeyValuePair<string, long> y) { return x.Value.CompareTo(y.Value); });
+                    cuanto = Math.Max(cuanto, Math.Min(cuanto + TandaDeMas, total[p] / 4));
+                    porUso.Clear();
+                    lock (cerrojo) porUso.AddRange(uso[p]);
+                    porUso.Sort(masViejo);
+                    Ordenaciones++;
                     long hecho = 0;
-                    foreach (KeyValuePair<string, long> e in l)
+                    foreach (KeyValuePair<string, long> e in porUso)
                     {
                         if (hecho >= cuanto) break;
                         long b; lock (cerrojo) { if (!bytes[p].TryGetValue(e.Key, out b)) continue; }
@@ -472,9 +484,21 @@ namespace Rocola
                         lock (cerrojo) { bytes[p].Remove(e.Key); uso[p].Remove(e.Key); }
                         total[p] -= b; hecho += b; Interlocked.Increment(ref Tiradas);
                     }
+                    porUso.Clear();
                     Interlocked.Exchange(ref BytesTuyas, total[0]); Interlocked.Exchange(ref BytesCatalogo, total[1]);
                     return hecho;
                 }
+                // (solo pruebas, sin el hilo que escribe) mete un archivo de 'tam' bytes con el ultimo uso 'ticks', con un tope de mentira
+                internal static void PruebaMete(string c, string nombre, int tam, long ticks, long tope)
+                {
+                    HazSitioEnParte(c, 0, tam, tope);
+                    string d = Path.Combine(c, partes[0]); Directory.CreateDirectory(d);
+                    File.WriteAllBytes(Path.Combine(d, nombre), new byte[tam]);
+                    lock (cerrojo) { bytes[0][nombre] = tam; uso[0][nombre] = ticks; }
+                    total[0] += tam;
+                }
+                internal static long PruebaTotal { get { return total[0]; } }
+                internal static void PruebaVacia() { lock (cerrojo) { bytes[0].Clear(); uso[0].Clear(); } total[0] = 0; Ordenaciones = 0; }
                 // POR SI ACASO: la portada descomprimida como siempre (lo de XP, DecodeCoverCore como el lector) contra lo leido. Si no es igual, se apaga y se
                 // borra todo.
                 private static unsafe void HazComprobacion(Trabajo t)
@@ -512,6 +536,31 @@ namespace Rocola
             internal static int Prueba(string[] a)
             {
                 return PruebaCasillas(a);
+            }
+            // (la 59) rocola-xp --prueba-casillas-recorte: con un tope de mentira de 100 portadas se meten 1000; se cuentan las veces que se
+            // ordena, quedan las ultimas usadas y los bytes apuntados son la suma de los archivos
+            internal static int PruebaRecorte(string[] a)
+            {
+                int bien = 0, mal = 0;
+                Action<string, bool> si = (que, ok) => { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) bien++; else mal++; };
+                string c = Path.Combine(Path.GetTempPath(), "rocola-recorte-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    const int tam = 1000; const long tope = 100L * tam;
+                    Escritor.PruebaVacia();
+                    long mayor = 0;
+                    for (int i = 0; i < 1000; i++) { Escritor.PruebaMete(c, "p" + i.ToString("0000") + ".rc1", tam, i + 1, tope); mayor = Math.Max(mayor, Escritor.PruebaTotal); }
+                    long suma = 0; int quedan = 0, viejas = 0;
+                    foreach (FileInfo fi in new DirectoryInfo(Path.Combine(c, partes[0])).EnumerateFiles()) { suma += fi.Length; quedan++; }
+                    for (int i = 1000 - quedan; i < 1000; i++) if (!File.Exists(Path.Combine(c, partes[0], "p" + i.ToString("0000") + ".rc1"))) viejas++;
+                    si("se ordeno " + Escritor.Ordenaciones + " veces para 1000 portadas (antes, 900)", Escritor.Ordenaciones > 0 && Escritor.Ordenaciones <= 45);
+                    si("nunca pasa del tope (" + mayor + " de " + tope + " bytes)", mayor <= tope);
+                    si("quedan las usadas hace menos (" + quedan + ")", quedan >= 74 && quedan <= 100 && viejas == 0);
+                    si("los bytes apuntados son los de los archivos (" + suma + ")", suma == Escritor.PruebaTotal);
+                }
+                finally { Escritor.PruebaVacia(); try { Directory.Delete(c, true); } catch { } }
+                Console.WriteLine("\nresumen: " + bien + " bien y " + mal + " mal");
+                return mal == 0 ? 0 : 1;
             }
         }
     }

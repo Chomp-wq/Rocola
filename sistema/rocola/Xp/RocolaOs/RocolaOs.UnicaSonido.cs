@@ -9,6 +9,7 @@
 //   La biblioteca: lo de RocolaOs.MedidaFichaHoja.cs (resumen y «las mas pedidas que peor suenan») y RocolaOs.CadenaNuevaCopias.cs (las copias).
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -294,25 +295,50 @@ namespace Rocola
             };
         }
 
+        private static readonly List<string[]> unicaPeorVacia = new List<string[]>();
+        private volatile List<string[]> unicaPeor;      // lo ultimo que se supo (null: aun nada)
+        private long unicaPeorHuella, unicaPeorCuando; private int unicaPeorHaciendo;
+        internal Thread UnicaPeorHilo;                  // (para las pruebas)
+
+        // en el hilo de la pantalla: rapido. Se vuelve a ordenar solo si cambio el numero de fichas o las veces pedidas (o cada minuto)
+        private void UnicaPeorPide()
+        {
+            try
+            {
+                if (Interlocked.CompareExchange(ref unicaPeorHaciendo, 1, 0) != 0) return;
+                Dictionary<string, int> veces = new Dictionary<string, int>(songCounts, songCounts.Comparer);
+                UnicaPeorHilo = RocolaOs.Hilo("unica:peor", delegate
+                {
+                    try
+                    {
+                        ICollection<RocolaOsFicha> todas = RocolaOsFichas.Todas;
+                        long h = todas.Count; foreach (int v in veces.Values) h = unchecked(h * 31 + v);
+                        long ahora = Environment.TickCount64;
+                        if (unicaPeor != null && h == unicaPeorHuella && ahora - unicaPeorCuando < 60000) return;
+                        List<string[]> l = new List<string[]>();
+                        foreach (KeyValuePair<RocolaOsFicha, int> kv in RocolaOsPeorSuenan(todas, veces, 6))
+                            l.Add(new[] { Path.GetFileNameWithoutExtension(kv.Key.Ruta), kv.Key.Que() });
+                        unicaPeorHuella = h; unicaPeorCuando = ahora; unicaPeor = l;
+                    }
+                    catch (Exception ex) { RocolaOs.Falla("ventana-unica", "la biblioteca", ex); }
+                    finally { Volatile.Write(ref unicaPeorHaciendo, 0); }
+                });
+            }
+            catch (Exception ex) { Volatile.Write(ref unicaPeorHaciendo, 0); RocolaOs.Falla("ventana-unica", "la biblioteca", ex); }
+        }
+
         private UnicaHoja UnicaHojaBiblioteca(UnicaCtx u)
         {
             Form1 f = this;
-            long ultimo = long.MinValue / 2; List<string[]> peor = new List<string[]>();
-            Action<bool> recalcula = delegate (bool ya)
+            // (la 59, dueno-f3-14) «las que peor suenan» se calcula en otro hilo (recorre todas las fichas); la hoja ensena lo ultimo que se supo
+            long ultimo = long.MinValue / 2;
+            Action recalcula = delegate
             {
                 long ahora = Environment.TickCount64;
-                if (!ya && ahora - ultimo < 5000) return;
+                if (ahora - ultimo < 5000) return;
                 ultimo = ahora;
-                try
-                {
-                    ICollection<RocolaOsFicha> todas = RocolaOsFichas.Todas;
-                    peor = new List<string[]>();
-                    foreach (KeyValuePair<RocolaOsFicha, int> kv in RocolaOsPeorSuenan(todas, songCounts, 6))
-                        peor.Add(new[] { Path.GetFileNameWithoutExtension(kv.Key.Ruta), kv.Key.Que() });
-                }
-                catch (Exception ex) { RocolaOs.Falla("ventana-unica", "la biblioteca", ex); }
+                f.UnicaPeorPide();
             };
-            recalcula(true);
             // (1-12-2026, paquete S2) cuantas suenan a su volumen y cuanto mas bajas quedan las que no caben: la cuenta de la cadena que suena (con el ecualizador del
             // dueno), la misma que decide la ganancia; y, si otro nivel emparejaria a casi todas, el renglon y el boton para ponerlo
             Func<bool> sinOtro = delegate { try { int n; return !RocolaOsTechoNivel.OtroNivel(f.RocolaOsTechoCuentaAhora(), RocolaOsCadenasNuevas.T, out n); } catch { return true; } };
@@ -340,8 +366,8 @@ namespace Rocola
                         UnicaFilas.Texto(() => RocolaOsCopias.Pares.Count + " parejas. De cada una suena sola la mejor."),
                         UnicaFilas.Botones(UnicaFilas.Boton("Ver la lista", () => { RocolaOsCopias.Despierta(); u.Abre("copias"); }))),
                     UnicaTarjeta.Nueva("LAS MÁS PEDIDAS QUE PEOR SUENAN", unicaNaranja, 1,
-                        UnicaFilas.Lista(6, () => { recalcula(false); return peor; }),
-                        UnicaFilas.Texto(() => peor.Count == 0 ? "Ninguna (o aún no hay fichas)." : "Son las que más conviene conseguir en mejor calidad.")),
+                        UnicaFilas.Lista(6, () => { recalcula(); return f.unicaPeor ?? unicaPeorVacia; }),
+                        UnicaFilas.Texto(() => { List<string[]> p = f.unicaPeor; return p == null ? "" : p.Count == 0 ? "Ninguna (o aún no hay fichas)." : "Son las que más conviene conseguir en mejor calidad."; })),
                 },
             };
         }

@@ -172,6 +172,15 @@ namespace Rocola
                     }
                     catch (Exception ex) { RocolaOs.Falla("ventana-unica", "buscar: armar «" + s.Nombre + "»", ex); }
                 }
+                // Archivos es una sola pieza (el gestor), no mandos: se le ponen a mano sus entradas (la 59, dueno-f3-b7)
+                for (int i = 0; i < Secs.Length; i++)
+                {
+                    if (Secs[i].Falta || Secs[i].Id != "archivos") continue;
+                    string d = Secs[i].Nombre;
+                    Mete(l, visto, "La papelera", "borradas, devolver canciones", "", d, "gestor de archivos", i, 0, null);
+                    Mete(l, visto, "Agregar música desde una memoria USB", "copiar canciones", "", d, "gestor de archivos", i, 0, null);
+                    Mete(l, visto, "Los archivos de la rocola", "renombrar, borrar, carpetas", "", d, "gestor de archivos", i, 0, null);
+                }
                 return l;
             }
             private static void Indexa(List<UnicaBuscado> l, HashSet<string> visto, UnicaTarjeta[] ts, int sec, int pest, string hoja, string donde)

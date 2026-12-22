@@ -47,6 +47,14 @@ namespace Rocola
                 string cfg = null;
                 try { cfg = f.UnicaTextoConfig(); } catch (Exception ex) { Aviso("no se pudo armar el texto de rocola_config.txt (" + ex.GetType().Name + "): las claves de XP no se comprueban"); }
 
+                // ---- 0) (la 59, dueno-f3-b5 y b7) antes de ensenar «Telefono»: buscar (y armar sus tarjetas, como el celular) no crea ningun QR; «papelera» y «usb» salen en Archivos
+                Environment.SetEnvironmentVariable("ROCOLA_TELEFONO_IP", "192.168.1.23");
+                bool qrAntes = RocolaOsTelefono.HuboQr;
+                List<string> pap = v.PruebaBusca("papelera"), usb = v.PruebaBusca("usb");
+                Si("buscar «papelera» ensena la papelera de Archivos: " + string.Join(" / ", pap), pap.Exists(x => x.StartsWith("La papelera | Archivos", StringComparison.Ordinal)));
+                Si("buscar «usb» ensena como agregar musica: " + string.Join(" / ", usb), usb.Exists(x => x.StartsWith("Agregar música desde una memoria USB | Archivos", StringComparison.Ordinal)));
+                Si("buscar no crea ningun QR (hay red: " + (RocolaOsTelefono.Direccion ?? "no") + ")", !qrAntes && !RocolaOsTelefono.HuboQr);
+
                 // ---- 1) recorrer: cada seccion, cada pestana, cada hoja interior (se anota cada mando y su valor)
                 Dictionary<Form1.UnicaMando, int> antes = new Dictionary<Form1.UnicaMando, int>();
                 List<Form1.UnicaMando> todos = new List<Form1.UnicaMando>();

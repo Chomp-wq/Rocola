@@ -78,7 +78,7 @@ namespace Rocola
                 if (ideasMonedas >= 0 && mc > ideasMonedas && mc - ideasMonedas <= 20) RocolaOsDiarioNoche.Moneda((int)(mc - ideasMonedas));
                 ideasMonedas = mc;
                 RocolaOsDiarioNoche.Salud(DateTime.Now);   // (la 55, B3) la salud del dia: solo lee lo que otros ya midieron
-                RocolaOsDiarioNoche.Guarda(false);
+                RocolaOsDiarioNoche.Guarda(false, RocolaOsGuardaDetras);   // (la 59) el disco, en otro hilo
                 // el destino de la musica (para subir canciones): se mira cada 10 s, en la pantalla (AllMusicRoots)
                 long t = Environment.TickCount64;
                 if (t - ideasDestinoMs >= 10000)
@@ -304,7 +304,7 @@ namespace Rocola
             localAuto = p.Billar;
             UnicaAhora();
             try { SaveConfigPrefs(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar el perfil puesto", ex); }
-            RocolaOsPerfiles.Ultimo(p.K);
+            RocolaOsPerfiles.Ultimo(p.K, RocolaOsGuardaDetras);
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + quien + "»: perfil «" + p.Nombre + "» puesto (volumen " + p.Vol + " %" + (p.Mudo ? ", en silencio" : "") + ", noche " + (p.Noche ? p.NochePct + " %" : "no") + ", billar " + (p.Billar ? "si" : "no") + ")");
         }
         private RocolaOsPerfil IdeasPerfilAhora(string k, string nombre)
@@ -350,7 +350,7 @@ namespace Rocola
                         if (q.TryGetValue("npct", out v) && int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out x)) n.NochePct = Math.Max(NochePctMin, Math.Min(NochePctMax, x));
                         if (q.TryGetValue("billar", out v)) n.Billar = v == "1";
                     }
-                    RocolaOsPerfiles.Guarda(n);
+                    RocolaOsPerfiles.Guarda(n, RocolaOsGuardaDetras);
                     RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "»: perfil «" + n.Nombre + "» guardado (volumen " + n.Vol + " %" + (n.Mudo ? ", en silencio" : "") + ", noche " + (n.Noche ? n.NochePct + " %" : "no") + ", billar " + (n.Billar ? "si" : "no") + ")");
                     return true;
                 }
@@ -434,9 +434,9 @@ namespace Rocola
         }
         internal static List<RocolaOsPerfil> Todos() { lock (cj) { Carga(); List<RocolaOsPerfil> r = new List<RocolaOsPerfil>(); foreach (RocolaOsPerfil p in lista) r.Add(p.Copia()); return r; } }
         internal static RocolaOsPerfil De(string k) { lock (cj) { Carga(); RocolaOsPerfil p = lista.Find(x => x.K == k); return p == null ? null : p.Copia(); } }
-        internal static void Guarda(RocolaOsPerfil n) { lock (cj) { Carga(); int i = lista.FindIndex(x => x.K == n.K); if (i >= 0) lista[i] = n.Copia(); Escribe(); } }
-        internal static void Ultimo(string k) { lock (cj) { Carga(); ultimo = k; Escribe(); } }
-        private static void Escribe()
+        internal static void Guarda(RocolaOsPerfil n, Action<Action> cola = null) { lock (cj) { Carga(); int i = lista.FindIndex(x => x.K == n.K); if (i >= 0) lista[i] = n.Copia(); Escribe(cola); } }
+        internal static void Ultimo(string k, Action<Action> cola = null) { lock (cj) { Carga(); ultimo = k; Escribe(cola); } }
+        private static void Escribe(Action<Action> cola)
         {
             try
             {
@@ -444,7 +444,9 @@ namespace Rocola
                 foreach (RocolaOsPerfil p in lista)
                     sb.Append("perfil|").Append(p.K).Append('|').Append(p.Nombre).Append('|').Append(p.Vol).Append('|').Append(p.Mudo ? 1 : 0).Append('|').Append(p.Noche ? 1 : 0).Append('|').Append(p.NochePct).Append('|').Append(p.Billar ? 1 : 0).Append('\n');
                 sb.Append("ultimo|").Append(ultimo).Append('\n');
-                RocolaOsTelefonoIdeas.EscribeAtomico(RocolaOs.Datos(Archivo), sb.ToString());
+                string ruta = RocolaOs.Datos(Archivo), texto = sb.ToString();
+                RocolaOsEscribeDetras.Guarda(cola, ruta, () => RocolaOsTelefonoIdeas.EscribeAtomico(ruta, texto),
+                    ex => RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar los perfiles de la noche", ex));
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar los perfiles de la noche", ex); }
         }
@@ -660,10 +662,12 @@ namespace Rocola
         internal static void ReiniciaParaPrueba(string carpeta)
         {
             lock (cj) { CarpetaPrueba = carpeta; noches.Clear(); cargado = false; sucio = false; pendiente = null; cortesRecientes.Clear(); guardadoMs = Environment.TickCount64; }
+            Volatile.Write(ref sp, null); spMs = long.MinValue / 2;
             estimadasVistas = SalidaNueva.Anotadas; faltanMs = long.MinValue / 2; ultimaNoche = default(DateTime); ultimaMemoria = -1;
         }
                 // como mucho una escritura por minuto (y al cerrar); atomica
-        internal static void Guarda(bool ya)
+        // con la cola de la rocola la escritura va detras; sin ella (al cerrar) se escribe aqui mismo, como siempre
+        internal static void Guarda(bool ya, Action<Action> cola = null)
         {
             string texto;
             lock (cj)
@@ -682,37 +686,48 @@ namespace Rocola
                 }
                 texto = sb.ToString(); sucio = false; guardadoMs = Environment.TickCount64;
             }
-            try { RocolaOsTelefonoIdeas.EscribeAtomico(RutaArchivo, texto); }
-            catch (Exception ex) { lock (cj) sucio = true; RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar el diario de la noche", ex); }
+            string ruta = RutaArchivo;
+            RocolaOsEscribeDetras.Guarda(ya ? null : cola, ruta, () => RocolaOsTelefonoIdeas.EscribeAtomico(ruta, texto),
+                ex => { lock (cj) sucio = true; RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar el diario de la noche", ex); });
         }
         // lo del diario de Spotify de un dia: pedidas, enteras, devueltas (rocola_spotify_dias.txt, se lee cada minuto)
-        private static long spMs = long.MinValue / 2; private static readonly Dictionary<string, int[]> sp = new Dictionary<string, int[]>();
+        // (la 59, rend-pantalla-1) la primera vez se lee aqui; despues, en otro hilo y mientras tanto vale lo de antes
+        private static long spMs = long.MinValue / 2; private static Dictionary<string, int[]> sp;
+        internal static Thread SpotifyLectura;   // (para las pruebas)
         private static int[] Spotify(string dia)
         {
             long t = Environment.TickCount64;
-            lock (sp)
+            Dictionary<string, int[]> tabla = Volatile.Read(ref sp);
+            if (tabla == null) { spMs = t; Volatile.Write(ref sp, tabla = LeeSpotify(RocolaOsSpotifyDiario.Ruta)); }
+            else if (t - spMs >= 60000)
             {
-                if (t - spMs >= 60000)
-                {
-                    spMs = t; sp.Clear();
-                    try
-                    {
-                        string ruta = RocolaOsSpotifyDiario.Ruta;
-                        if (File.Exists(ruta))
-                            foreach (string l in File.ReadAllLines(ruta))
-                            {
-                                if (l.StartsWith("#", StringComparison.Ordinal)) continue;
-                                string[] c = l.Split('\t'); int a, e, d;
-                                if (c.Length < 5 || !int.TryParse(c[1], NumberStyles.None, CultureInfo.InvariantCulture, out a) || !int.TryParse(c[2], NumberStyles.None, CultureInfo.InvariantCulture, out e)
-                                    || !int.TryParse(c[4], NumberStyles.None, CultureInfo.InvariantCulture, out d)) continue;
-                                sp[c[0]] = new[] { a, e, d };
-                            }
-                    }
-                    catch { }
-                }
-                int[] r; return sp.TryGetValue(dia, out r) ? r : null;
+                spMs = t; string ruta = RocolaOsSpotifyDiario.Ruta;
+                SpotifyLectura = RocolaOs.Hilo("diario:spotify", () => Volatile.Write(ref sp, LeeSpotify(ruta)));
             }
+            int[] r; return tabla.TryGetValue(dia, out r) ? r : null;
         }
+        private static Dictionary<string, int[]> LeeSpotify(string ruta)
+        {
+            Dictionary<string, int[]> m = new Dictionary<string, int[]>();
+            try
+            {
+                if (File.Exists(ruta))
+                    foreach (string l in File.ReadAllLines(ruta))
+                    {
+                        if (l.StartsWith("#", StringComparison.Ordinal)) continue;
+                        string[] c = l.Split('\t'); int a, e, d;
+                        if (c.Length < 5 || !int.TryParse(c[1], NumberStyles.None, CultureInfo.InvariantCulture, out a) || !int.TryParse(c[2], NumberStyles.None, CultureInfo.InvariantCulture, out e)
+                            || !int.TryParse(c[4], NumberStyles.None, CultureInfo.InvariantCulture, out d)) continue;
+                        m[c[0]] = new[] { a, e, d };
+                    }
+            }
+            catch { }
+            return m;
+        }
+        internal static void GuardadoEnvejece(long ms) { lock (cj) guardadoMs -= ms; }
+        // (solo pruebas) lo leido hace 'ms' milisegundos
+        internal static void SpotifyEnvejece(long ms) { spMs -= ms; }
+        internal static int[] SpotifyPrueba(string dia) { return Spotify(dia); }
         internal static void Json(StringBuilder s)
         {
             List<Noche> l; string hoy;
