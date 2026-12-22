@@ -40,6 +40,7 @@ namespace Rocola
         private static volatile bool rocolaOsSpEsperaVa;   // (la mira la fuente desde el hilo del sonido)
         private static volatile bool rocolaOsSpSono;       // una de Spotify sono: se acabo la caida
         private long spNoHastaMs; private int spFallos; private bool spCaidaAntes, spParada;
+        private bool spAdelantado;                        // ya se uso el intento de antes de tiempo en esta caida
 
         private bool RocolaOsSinCobro(PlayItem it) { return RocolaOs.Activo && it != null && (RocolaOsTfNoDevuelve(it) || RocolaOsInfEs(it)); }
         internal static void RocolaOsSpEsperaSono() { rocolaOsSpSono = true; }
@@ -144,10 +145,11 @@ namespace Rocola
             rocolaOsSpEsperaVa = RocolaOs.Encendida(RocolaOsSpEsperaFuncion) && RocolaOsSpotify.Encendido;
             if (!rocolaOsSpEsperaVa) return;
             long ahora = Environment.TickCount64;
-            // volvio el internet o la sesion, o una ya sono: se puede probar ya
+            // una ya sono: se acabo la caida. Volvio el internet o la sesion: un intento antes de tiempo, sin olvidar los fallos
             RocolaOsSpotifyEstado e = RocolaOsSpotify.Estado;
             bool caida = RocolaOsRedVigila.SinInternet || !e.Ws || !e.Sesion;
-            if (rocolaOsSpSono || (spCaidaAntes && !caida)) { rocolaOsSpSono = false; spFallos = 0; spNoHastaMs = 0; }
+            if (rocolaOsSpSono) { rocolaOsSpSono = false; spFallos = 0; spNoHastaMs = 0; spAdelantado = false; }
+            else if (spCaidaAntes && !caida && spFallos < 3 && !spAdelantado) { spNoHastaMs = 0; spAdelantado = queue.Exists(SpEsDeSpotify); }
             spCaidaAntes = caida;
             // las que llevan 10 minutos sin poder sonar se quitan (la pagada devuelve su credito)
             bool quito = false;
