@@ -108,6 +108,9 @@ namespace Rocola
             long pidio = GC.GetAllocatedBytesForCurrentThread() - antes;
             P55Si("100 000 «hace N min» al dibujar piden " + pidio + " B", pidio == 0 && suma > 0);
 
+            // (la 59, cliente-diseno-bug-1) el pie de la ficha del disco
+            P55Si("un disco de una sola cancion: «" + RocolaOsPieDisco.Texto(1) + "»", RocolaOsPieDisco.Texto(1) == (RocolaOs.Activo ? "Entrar para ver la canción" : "Entrar para ver las 1") && RocolaOsPieDisco.Texto(2) == "Entrar para ver las 2" && RocolaOsPieDisco.Texto(0) == "Entrar al disco");
+
             // ---- 4) F32: «Esa ya está en la cola» (el freno de AddItem; AddItem entero y los creditos, en pantalla55/prueba.sh)
             Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
             typeof(Form1).GetField("queue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(f, new List<PlayItem>());   // queue es readonly (XP) y el Form1 no esta construido

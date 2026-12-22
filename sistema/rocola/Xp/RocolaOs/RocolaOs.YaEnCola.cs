@@ -84,7 +84,7 @@ namespace Rocola
         // g1632 y g1633 (AddSong y ChooseSearchResult), y RocolaOs.SpotifyPide.cs: si el freno paro la cancion, su aviso en vez de «Esa ya va seguida»
         private bool RocolaOsYaEnColaAvisa(bool buscador)
         {
-            if (yaEnColaFrenada == null) return false;
+            if (yaEnColaFrenada == null) return RocolaOsYaSuenaAvisa(buscador);
             yaEnColaFrenada = null;
             string t, d; YaEnColaTexto(yaEnColaLugar, yaEnColaSeg, out t, out d);
             Color ambar = Color.FromArgb(200, 130, 35);
@@ -98,6 +98,17 @@ namespace Rocola
             }
             else if (buscador) ShowSearchToast(t + " · " + d, false);   // el letrero del buscador, de un renglon
             else ShowToast(t + " · " + d, ambar);                       // sin avisos claros, el letrero de un renglon de XP
+            return true;
+        }
+
+        // (la 59, cliente-diseno-bug-2) AddItem contesta «repetida» contra la ultima de la cola o, sin cola, contra la que suena: ahi «ya va seguida»
+        // era falso. Con la cola vacia sale «Esa ya está sonando»; con cola, false (el aviso de siempre). No cobra ni cambia nada: solo el texto.
+        internal const string YaSuena = "Esa ya está sonando";
+        private bool RocolaOsYaSuenaAvisa(bool buscador)
+        {
+            if (!RocolaOs.Activo || queue.Count > 0 || nowPlaying == null) return false;
+            if (buscador) ShowSearchToast(YaSuena, false);
+            else ShowToast(YaSuena, Color.FromArgb(200, 130, 35));
             return true;
         }
 

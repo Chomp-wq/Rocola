@@ -441,7 +441,7 @@ namespace Rocola
                 // El pie: el boton verde y lo que hace.
                 using (SKPaint verde = new SKPaint { Color = Color.FromArgb(72, 212, 112).Sk() }) Pixel.RellenaOvalo(g, new RectangleF(pad, yb + 1f * u, rb * 2, rb * 2), verde, suave);   // EN LINUX: SolidBrush y g.FillEllipse(x, y, w, h) (Nativo/Pixel.cs)
                 br.Color = Color.FromArgb(230, 223, 230, 255).Sk();   // EN LINUX: el color del pincel
-                string pie = total > 0 ? ("Entrar para ver las " + total) : "Entrar al disco";
+                string pie = RocolaOsPieDisco.Texto(total);   // ROCOLA OS g1830: (XP) string pie = total > 0 ? ("Entrar para ver las " + total) : "Entrar al disco"; — con una sola cancion, «Entrar para ver la canción» (RocolaOs/RocolaOs.PieDisco.cs)
                 TextoGdiPlus.Escribe(g, pie, fSub, ajuste, br, new RectangleF(pad + rb * 2 + 8f * u, yb - 1f * u, w - 2 * pad, 20f * u), izq);   // EN LINUX: g.DrawString
             }
         }
