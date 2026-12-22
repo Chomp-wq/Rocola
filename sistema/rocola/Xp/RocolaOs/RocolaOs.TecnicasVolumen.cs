@@ -107,7 +107,7 @@ namespace Rocola
             double nivel = RocolaOsTecnicasB.ForzarNivel ?? RocolaOsCadenasNuevas.T;
             double nocheDb = 0.0;
             { float f = Form1.RocolaOsNocheAhora; if (f > 0f && f < 1f) nocheDb = 20.0 * Math.Log10(f); }
-            double a = vol + (nivel - (-24.0)) + nocheDb;
+            double a = vol + (nivel - RocolaOsTecnicasB.Referencia(nivel)) + nocheDb;
             bajaDb = Math.Max(0.0, -a);
             volumenDb = vol;
             float mezcla, graves; Form1.RocolaOsNocheGraves(out mezcla, out graves);

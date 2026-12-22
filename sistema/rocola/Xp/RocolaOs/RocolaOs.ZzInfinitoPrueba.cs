@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -377,6 +378,45 @@ namespace Rocola
                 InfSi("no repetir la ultima: con lo del infinito esperando en la fila cuenta la pagada que suena (" + (u1 != null ? u1.Song.Title : "nada") + ") o la pagada de la fila ("
                     + (u2 != null ? u2.Song.Title : "nada") + "); lo del infinito no cuenta (" + (u3 == null && u4 == null) + ")", ReferenceEquals(u1, x) && ReferenceEquals(u2, m) && u3 == null && u4 == null && ReferenceEquals(u5, m));
             }
+            // (fiesta-9) la del infinito que suena va al estado vivo como «I»: sin credito al volver; la que espera y la de Spotify no
+            if (RocolaOs.Activo)
+            {
+                Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+                Action<string, object> pon = (n, v) => typeof(Form1).GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(f, v);
+                pon("queue", new List<PlayItem>()); pon("stateRestored", true);
+                Func<string, PlayItem> inf = ruta => { PlayItem p = new PlayItem { Song = new Track { Path = ruta, Title = "I", Artist = "Del infinito" } }; rocolaOsInfMarcas.AddOrUpdate(p, new InfPieza()); return p; };
+                PlayItem suena = inf("/m/i.mp3"), espera = inf("/m/e.mp3"), sp = inf("spotify:track:aaaaaaaaaaaaaaaaaaaaa9");
+                pon("nowPlaying", suena);
+                bool g1 = f.RocolaOsCasaSeGuarda(suena), g2 = f.RocolaOsCasaSeGuarda(espera);
+                pon("nowPlaying", sp);
+                bool g3 = f.RocolaOsCasaSeGuarda(sp);
+                pon("nowPlaying", suena); pon("stateRestored", false); pon("estadoAntes", new[] { "ROCOLA-ESTADO v1", "cola=S|/m/x.mp3" }); pon("estadoAntesTs", DateTime.Now);
+                bool g4 = f.RocolaOsCasaSeGuarda(suena);
+                InfSi("fiesta-9: se guarda la del infinito que suena (" + g1 + "); no la que espera (" + g2 + "), ni una de Spotify (" + g3 + "), ni con lo de antes sin restaurar (" + g4 + ")", g1 && !g2 && !g3 && !g4);
+                InfSi("fiesta-9: va como «I» y si ya no esta al volver no da credito", RocolaOsTfTipo(suena) == 'I' && !RocolaOsTfDaCredito('I') && RocolaOsTfDaCredito('S'));
+                bool onA = RocolaOs.AjusteSiNo(RocolaOsInfClaveOn), f12A = RocolaOs.AjusteSiNo(RocolaOsTelefonoPedir.Clave);
+                RocolaOs.PonAjuste(RocolaOsTelefonoPedir.Clave, "1"); RocolaOs.PonAjuste(RocolaOsInfClaveOn, "1");
+                PlayItem vuelve = new PlayItem { Song = new Track { Path = "/m/i.mp3", Title = "I", Artist = "Del infinito" } };
+                PlayItem r1 = f.RocolaOsTfRestaura(vuelve, 'I');
+                bool marcada = RocolaOsInfEs(vuelve) && f.RocolaOsTfNoDevuelve(vuelve) && RocolaOsTfTipo(vuelve) == 'I';
+                RocolaOs.PonAjuste(RocolaOsInfClaveOn, "0");
+                PlayItem r2 = f.RocolaOsTfRestaura(new PlayItem { Song = new Track { Path = "/m/i.mp3" } }, 'I');
+                InfSi("fiesta-9: con el ∞ encendido vuelve marcada como suya y sin devolver (" + (r1 != null && marcada) + "); apagado, no sigue (" + (r2 == null) + ")", ReferenceEquals(r1, vuelve) && marcada && r2 == null);
+                RocolaOs.PonAjuste(RocolaOsTelefonoPedir.Clave, f12A ? "1" : "0"); RocolaOs.PonAjuste(RocolaOsInfClaveOn, onA ? "1" : "0");
+            }
+
+            // (fiesta-12) con la rocola callada se escoge sin medir; en el pedido siguiente (ya con musica) se mide como siempre
+            if (RocolaOs.Activo)
+            {
+                Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+                List<InfPieza> l = new List<InfPieza> { new InfPieza { Ruta = "/no/existe/fiesta12.mp3" } };
+                Func<bool> mirada = delegate { lock (rocolaOsInfSonidos) return rocolaOsInfSonidos.ContainsKey(l[0].Ruta); };
+                f.RocolaOsInfMideDelPedido(new InfPedido { Callada = true }, null, l, 4, 4000); bool callada = mirada();
+                f.RocolaOsInfMideDelPedido(new InfPedido(), null, l, 4, 4000); bool sonando = mirada();
+                lock (rocolaOsInfSonidos) rocolaOsInfSonidos.Remove(l[0].Ruta);
+                InfSi("fiesta-12: callada no mide ninguna (" + !callada + "); con musica, como siempre (" + sonando + ")", !callada && sonando);
+            }
+
             // (bug infinito-6) una del infinito que acabo antes de tiempo sin que el dueno la saltara no es un «no me gusta» (su artista no se saca 2 h)
             {
                 PlayItem a = new PlayItem { Song = new Track { Path = "/m/a.mp3", Title = "A" } }, sp = new PlayItem { Song = new Track { Path = "spotify:track:aaaaaaaaaaaaaaaaaaaaa9", Title = "S" } };

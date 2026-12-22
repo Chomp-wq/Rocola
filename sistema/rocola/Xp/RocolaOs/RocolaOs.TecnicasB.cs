@@ -25,12 +25,23 @@ namespace Rocola
 {
     internal static class RocolaOsTecnicasB
     {
-        internal const string KRadio = "tecnica_radio", KRadioGrado = "tecnica_radio_grado", KReactivo = "tecnica_eq_reactivo", KVolumen = "tecnica_curva_volumen";
+        internal const string KRadio = "tecnica_radio", KRadioGrado = "tecnica_radio_grado", KReactivo = "tecnica_eq_reactivo", KVolumen = "tecnica_curva_volumen", KVolumenRef = "tecnica_curva_ref";
         // (solo las herramientas de escucha y las pruebas: forzar una tecnica dentro del proceso sin tocar rocola_os.txt; null = lo que dice el archivo)
         internal static int? ForzarRadio;            // 0 apagada, 1 a 3 el grado
         internal static bool? ForzarReactivo, ForzarVolumen;
         internal static int? ForzarVolumenDb;        // el volumen del dueno (dB) que ve la tecnica 5 (null: el real, SalidaNueva.VolumenDb)
         internal static int? ForzarNivel;            // el nivel_lufs que ve la tecnica 5 (null: el de la rocola)
+        // (la 59, bug 2 de la tecnica 5) EL NIVEL DE REFERENCIA ya no es fijo (-24): es el nivel_lufs que habia al ajustar el amplificador o, si no se ha
+        // ajustado desde entonces, al encender la tecnica (clave tecnica_curva_ref; 0 = sin guardar: cuenta el de ahora, o sea ninguna diferencia)
+        internal static double Referencia(double nivel) { int r = RocolaOs.AjusteEntero(KVolumenRef); return r >= -30 && r <= -6 ? r : nivel; }
+        internal static void PonReferencia(double nivel) { RocolaOs.PonAjuste(KVolumenRef, ((int)Math.Round(nivel)).ToString(CultureInfo.InvariantCulture)); }
+        // (cada segundo, desde el Latido de «tecnicas_equipo») recien encendida y sin referencia: la de ahora
+        internal static void GuardaReferencia()
+        {
+            if (!RocolaOs.AjusteSiNo(KVolumen)) return;
+            int r = RocolaOs.AjusteEntero(KVolumenRef);
+            if (r < -30 || r > -6) PonReferencia(RocolaOsCadenasNuevas.T);
+        }
         internal static int Radio
         {
             get
@@ -53,6 +64,7 @@ namespace Rocola
                 RocolaOsClave.Entero(KRadioGrado, 1, 0, 2, true, "tecnica 1 del billar: el grado del procesamiento tipo radio: 0 suave, 1 media, 2 radio; vale desde la siguiente cancion"),
                 RocolaOsClave.SiNo(KReactivo, false, true, "tecnica 4 del billar: el ecualizador que reacciona (baja 2 a 6 dB la zona de 2 a 5 kHz y las eses solo cuando saltan de golpe); vale desde la siguiente cancion"),
                 RocolaOsClave.SiNo(KVolumen, false, true, "tecnica 5 del billar: graves y agudos segun el volumen (curvas de igual sonoridad; de noche no devuelve los graves); vale desde la siguiente cancion"),
+                RocolaOsClave.Entero(KVolumenRef, 0, -30, 0, true, "tecnica 5 del billar: el nivel_lufs de referencia (lo guarda sola al ajustar el amplificador o al encenderla; 0 = aun no)"),
             };
         }
 

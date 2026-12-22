@@ -74,6 +74,7 @@ namespace Rocola
 
                 // ---- 1b) «La biblioteca» (S2): lo que dice, el renglon y el boton que solo salen si otro nivel emparejaria, y que el boton pone nivel_lufs
                 Biblioteca(v, f, secs, arbol, cfg, antes, todos);
+                SoloCadenaNormal(v, secs, arbol, cfg);
 
                 // ---- 1c) (la 59, ERRORES-59 punto 31) Cielo > Dia y noche con el lugar generico de Mexico: sale el aviso «Lugar aproximado» y la pagina sigue cabiendo
                 CieloAproximado(v, secs, arbol, cfg);
@@ -217,6 +218,33 @@ namespace Rocola
             Si("La biblioteca con el nivel de ahora ya bien: no sale el renglon ni el boton", BuscaBoton(v, "Poner el nivel en").OcultaVista && !tx.Contains("tendría que ser"));
             v.Vuelve();
             RocolaOsTechoNivel.CuentaDePrueba = new RocolaOsTechoNivel.Cuenta { N = 20010, NoCaben = 1578, HastaDb = 12.3, MedianaDb = 3.1, Plr95 = 19.2, Tipico = false, T = RocolaOsCadenasNuevas.T, C = RocolaOsCadenasNuevas.C, Cadena = 'A', CabePct = 100.0 * (20010 - 1578) / 20010 };
+        }
+
+        // (la 59) los dos interruptores de «Las canciones» que solo actuan en la cadena normal salen en gris y lo dicen con el modo billar
+        private static void SoloCadenaNormal(Form1.UnicaVentana v, Form1.UnicaSeccion[] secs, StringBuilder arbol, string cfg)
+        {
+            int si = Array.FindIndex(secs, s => s.Id == "sonido");
+            if (si < 0) { Si("la seccion Sonido esta para probar los interruptores de la cadena normal", false); return; }
+            bool antes = Form1.localAuto;
+            try
+            {
+                foreach (bool billar in new[] { true, false })
+                {
+                    Form1.localAuto = billar;
+                    v.VaASeccion(si); v.VaAPestana(0); v.Latido(true);
+                    Pagina(v, "Sonido > Las canciones " + (billar ? "con" : "sin") + " el modo billar", arbol, cfg, new Dictionary<Form1.UnicaMando, int>(), new List<Form1.UnicaMando>());
+                    int grises = 0, motivos = 0;
+                    foreach (Form1.UnicaTarjeta t in v.Tarjetas) foreach (Form1.UnicaFila fila in t.Filas)
+                    {
+                        Form1.UnicaFilaInterruptor sw = fila as Form1.UnicaFilaInterruptor;
+                        if (sw == null || (sw.Nombre != "Arreglar agudos y huecos de MP3 viejos" && sw.Nombre != "Tono parejo entre canciones")) continue;
+                        string m = sw.Motivo == null ? null : sw.Motivo();
+                        if (m != null) { motivos++; if (m.StartsWith("Con el modo billar no actúa")) grises++; }
+                    }
+                    Si("Sonido " + (billar ? "con" : "sin") + " el modo billar: " + grises + " de 2 en gris con su motivo", billar ? grises == 2 : motivos == 0);
+                }
+            }
+            finally { Form1.localAuto = antes; v.Latido(true); }
         }
 
         // las comprobaciones de una pagina armada (con su visor, sus tarjetas y sus filas)

@@ -120,6 +120,7 @@ namespace Rocola
             ParaPruebaBocinas(); RocolaOsBillar2ParaBandas();
             bool billar = localAuto;
             double t = RocolaOsCadenasNuevas.T, c = RocolaOsCadenasNuevas.C;
+            RocolaOsTecnicasB.PonReferencia(t);   // (tecnica 5: el volumen de referencia es el nivel con el que se ajusta el amplificador)
             int gen = Interlocked.Increment(ref rocolaOsAjusteGen);
             rocolaOsAjusteArmando = true; RocolaOsAjusteDice = "Preparando la señal...";
             RocolaOs.Hilo("salida-nueva-ajuste", ThreadPriority.AboveNormal, delegate
