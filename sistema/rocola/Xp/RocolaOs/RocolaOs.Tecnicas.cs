@@ -115,7 +115,7 @@ namespace Rocola
             {
                 RocolaOsTecnica tt = t;
                 List<UnicaFila> filas = mitades[n++ < mitad ? 0 : 1];
-                filas.Add(UnicaFilas.Interruptor(tt.Nombre, tt.Que, () => RocolaOs.AjusteSiNo(tt.Clave), v => UnicaTecnicaPon(tt.Clave, v), fabrica: false, clave: tt.Clave, motivo: tt.Motivo, ayuda: tt.Ayuda));
+                filas.Add(UnicaFilas.Interruptor(tt.Nombre, tt.Que, () => RocolaOs.AjusteSiNo(tt.Clave), v => UnicaTecnicaPon(tt.Clave, v), fabrica: RocolaOs.ClaveDe(tt.Clave)?.DeFabrica == "1", clave: tt.Clave, motivo: tt.Motivo, ayuda: tt.Ayuda));
                 if (tt.MedirHoja != null)   // (la 57) lo que falta medir, en ambar, y su boton (en Ctrl+F3 y en el telefono)
                 {
                     UnicaFila ft = UnicaFilas.Texto(() => tt.Falta != null ? tt.Falta() : null, () => UnicaLuz.Aviso);
