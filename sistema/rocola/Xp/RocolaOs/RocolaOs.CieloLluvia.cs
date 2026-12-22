@@ -228,6 +228,7 @@ namespace Rocola
         // lo que pasa en un cuadro: (nada a la vista: se reinicia)
         internal static void Pinta(GpuStarfield st, RocolaOsCieloEscena e, RocolaOsCieloFoto f)
         {
+            if (RocolaOsCn.Va) { Lejos = 0f; return; }   // (la 59) el cielo nuevo: el momento lo lleva PasoCn
             Destello = 0f; Lejos = 0f;
             // (la 59) con clima_real, de 0,15 a 0,7 (posible o lejos) solo resplandores en el horizonte; de ahi arriba, en las nubes, y mas seguido cuanto mas fuerte
             float fuerte = f.ClimaReal ? RocolaOsCieloReal.Tormenta : RocolaOsCieloClimaVista.Tormenta;
@@ -257,6 +258,28 @@ namespace Rocola
             // la nube se enciende por dentro CON SU FORMA (sus manchas sumadas), no una mancha redonda; sin destello de pantalla
             int tris = RocolaOsCieloNubes.ArmaLuz(nube, 0xBEBEFA, a0, 0f);
             if (tris > 0) st.DrawMeshAdd(RocolaOsCieloNubes.MallaLuz, tris);
+        }
+        // (la 59, cielo nuevo) EL MISMO MOMENTO para la nube, las gotas y los discos: lo que brilla ahora (0 a 1) y donde (x de 0 a 1, y de 0 abajo a 1 arriba).
+        // La forma es la de la maqueta (dos golpes y la cola). Con tormenta lejos, debil; mientras alguien elige no empiezan.
+        private static double cnDesde = -100, cnProximo = -1; private static float cnX = .6f, cnY = .72f;
+        internal static float QuitaCn() { cnProximo = -1; cnDesde = -100; Destello = 0f; return 0f; }
+        internal static float PasoCn(double t, float fuerte, float calma, float alturaHorizonte, out float x, out float y)
+        {
+            x = cnX; y = cnY;
+            if (fuerte < 0.15f) return QuitaCn();
+            if (cnProximo < 0) cnProximo = t + 2.0 + 4.0 * Azar();
+            if (t >= cnProximo && calma >= 0.95f)
+            {
+                cnDesde = t; cnX = .18f + .64f * Azar(); float a = Math.Min(.8f, alturaHorizonte + .12f); cnY = a + (.86f - a) * Azar();
+                cnProximo = t + (3.2 + 4.5 * Azar()) / (0.3 + 0.7 * fuerte);
+                Apunta(t);
+                x = cnX; y = cnY;
+            }
+            double u = t - cnDesde;
+            float r = u < 0 || u >= 1.5 ? 0f : u < .07 ? (float)(u / .07) : u < .16 ? (float)(1 - .8 * (u - .07) / .09) : u < .22 ? (float)(.2 + .75 * (u - .16) / .06) : (float)(.95 * Math.Exp(-(u - .22) * 5));
+            r *= (fuerte < 0.7f ? 0.35f : 1f) * calma;
+            Destello = r;
+            return r;
         }
         internal static float Lejos;        // el resplandor de un relampago lejano (0 a 1): lo pinta la niebla sobre el horizonte
         private static double lejosDesde = -100, lejosProximo = -1;
