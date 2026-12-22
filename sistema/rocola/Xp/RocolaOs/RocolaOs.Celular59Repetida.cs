@@ -1,6 +1,8 @@
 // (la 59, celular nuevo) LA MISMA ORDEN NO SE HACE DOS VECES. La pagina le pone a cada toque un numero (tq) y, si se pierde la respuesta, la
 // vuelve a mandar con el MISMO: durante 60 s la rocola contesta lo mismo sin poner, saltar, quitar, mover ni meter el disco otra vez. El
-// numero vale solo para ese telefono y esa ruta. Sin tq (la pagina de antes) o sin celular_nuevo, como siempre. Solo en memoria.
+// numero vale solo para ese telefono y esa ruta. Sin tq (la pagina de antes) o sin celular_nuevo, como siempre. Solo en memoria: si la
+// rocola se reabre justo entre hacer la orden y contestarla, y la pagina la reenvia 1.5 s despues y ya la alcanza, se haria otra vez
+// (ventana muy corta; nadie paga de mas, lo del telefono crea y gasta su propio credito).
 using System;
 using System.Collections.Generic;
 using System.Threading;
