@@ -328,7 +328,7 @@ namespace Rocola
                     if (si.Kind != 2 || si.TrackRef == null || string.IsNullOrEmpty(si.TrackRef.Path) || !vistas.Add(si.TrackRef.Path)) continue;
                     if (RocolaOsAliasEsconder.Cancion(si.TrackRef.Path) || (si.AlbumRef != null && RocolaOsAliasEsconder.Disco(si.AlbumRef.Folder))) continue;
                     string id = TfToken(); duenoHallados[id] = new DuenoHallado { Dato = si, Hasta = ahora + 600000 };
-                    s.Append(n++ > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"disco\":false,\"t\":").Append(DQ(si.TrackRef.Title)).Append(",\"a\":").Append(DQ(si.TrackRef.Artist))
+                    s.Append(n++ > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"disco\":false,\"t\":").Append(DQ(TelTitulo(si.TrackRef.Title, si.TrackRef.Path))).Append(",\"a\":").Append(DQ(si.TrackRef.Artist))
                      .Append(",\"d\":").Append(DQ(si.TrackRef.Album)).Append('}');
                     nc++;
                 }
@@ -414,6 +414,7 @@ namespace Rocola
 .dubt{display:flex;gap:8px;margin-top:8px}.dubt button{flex:1;margin:0}
 .dufil{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}.dufil:first-of-type{border-top:0}.dufil .tx{flex:1;min-width:0}.dufil b,.dufil .pq{display:block;overflow:hidden;text-overflow:ellipsis}.dufil button{flex:none;margin:0;width:auto;padding:8px 12px}
 .dusnack{position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:496px;margin:0 auto;background:#10151f;color:#eef1fa;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:41;box-shadow:0 6px 22px rgba(0,0,0,.45)}.dusnack b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.dusnack button{background:none;border:0;color:var(--am);font-weight:800;font-size:15px;padding:6px 4px;cursor:pointer;flex:none}.dusnack.oculto{display:none}
+#vDuRevisa .li>div:first-child{flex:1}
 .duhoja{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.55);z-index:42;display:flex;align-items:flex-end;justify-content:center}.duhoja.oculto{display:none}.duhoja>div{background:var(--t1);border:1px solid var(--bd);border-radius:18px 18px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));width:100%;max-width:520px}.duhoja h2{margin:6px 0 8px;font-size:19px}.duhoja .asa{width:46px;height:5px;border-radius:9px;background:var(--bd);margin:0 auto}
 button.du-e{flex:none;width:auto;margin:0 6px 0 0;padding:8px 12px}
 """;
@@ -480,9 +481,9 @@ button.du-e{flex:none;width:auto;margin:0 6px 0 0;padding:8px 12px}
 (function(){
 var G=function(i){return document.getElementById(i)},R=null,vis='',snT=null,snFin=0,snUndo=null,hojaCb=null,hojaCb2=null,escTim=null,escUlt='';
 function e(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function avisa(m){var a=G('aviso');if(!a)return;a.style.display='block';a.textContent=m;setTimeout(function(){a.style.display='none'},5000)}
+function avisa(m){if(window.avisa)window.avisa(m)}
 function pide(ruta,metodo,q){return fetch(B+'api/dueno/'+ruta+(q?'?'+q:''),{method:metodo||'GET',cache:'no-store'}).then(function(r){if(r.status==401){quitado();return null}
- return r.json().catch(function(){return {}}).then(function(j){j=j||{};j._st=r.status;if(j.error)avisa(j.error);return j})}).catch(function(){return null})}
+ return r.json().catch(function(){return {}}).then(function(j){j=j||{};j._st=r.status;if(j.error)avisa(j.error);return j})},function(){if(metodo=='POST')avisa('No llegó a la rocola. Revisa el WiFi.');return null}).catch(function(){return null})}
 function mmss(s){var m=Math.floor(s/60),x=s%60;return m+':'+(x<10?'0':'')+x}
 function n0(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')}
 /* las vistas */

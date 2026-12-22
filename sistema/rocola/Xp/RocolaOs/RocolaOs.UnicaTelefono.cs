@@ -179,7 +179,9 @@ namespace Rocola
                         return "Cerrada: se abre sola cuando hay un teléfono enlazado o un QR a la vista.";
                     }, () => RocolaOsTelefonoServidor.Error != null ? UnicaLuz.Aviso : RocolaOsTelefonoServidor.Escuchando ? UnicaLuz.Bien : UnicaLuz.Ninguna),
                     UnicaFilas.Texto(() => "Con «http://» lo que viaja por el WiFi del bar no va cifrado: quien escuche esa red podría ver la llave de tu teléfono. Cuida la clave del WiFi."),
-                    UnicaFilas.Texto(() => "Los teléfonos enlazados pueden: encender y apagar «Música desde la app de Spotify», cambiar el volumen y el modo noche, sacar la bitácora y el diagnóstico y reabrir la rocola. No pueden enlazar ni quitar teléfonos.")),
+                    UnicaFilas.Texto(() => RocolaOsTelSeguro.RolesActiva
+                        ? "El teléfono del dueño hace casi todo lo de esta ventana, pide música y sube canciones. El de un encargado solo pone canciones. Quitar teléfonos se hace en la rocola."
+                        : "Un teléfono enlazado hace casi todo lo de esta ventana, pide música y sube canciones. Enlazar y quitar teléfonos se hace en la rocola.")),
             };
         }
     }

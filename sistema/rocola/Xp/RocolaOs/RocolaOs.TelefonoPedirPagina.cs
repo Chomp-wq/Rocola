@@ -54,6 +54,7 @@ namespace Rocola
 .pdsnack{position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:496px;margin:0 auto;background:#10151f;color:#eef1fa;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:40;box-shadow:0 6px 22px rgba(0,0,0,.45)}.pdsnack b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.pdsnack button{background:none;border:0;color:var(--am);font-weight:800;font-size:15px;padding:6px 4px;cursor:pointer;flex:none}
 .pdsnack.oculto{display:none}.pdsnack.ok{border-color:#1f7a4a;background:var(--vef);color:var(--ve);justify-content:center}.pdsnack.ok b{text-align:center}
 .pdcred{font-size:13px;color:var(--mu);margin:4px 2px}
+.pdenc{display:none}body.t2e .pdenc{display:block}body.t2e .pddesl{display:none}
 .pdinf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:10px}.pdinf.oculto,body.t2e .pdinf{display:none}
 .pdinf #pdAniB{display:none;font-weight:600;font-size:14px}.pdinf.on #pdAniB{display:inline-block;background:transparent;border:1px solid var(--ln,rgba(255,255,255,.2));color:inherit}.pdinf span{flex:1 1 100%}
 .pdinf button{flex:none;min-height:44px;min-width:44px;border-radius:99px;border:1px solid var(--ln,rgba(255,255,255,.2));background:transparent;color:inherit;font-size:15px;font-weight:700;padding:8px 16px;cursor:pointer}
@@ -78,7 +79,8 @@ namespace Rocola
  <div class="pdahora" id="pdAhora"></div>
  <div class="pdsec"><h2>A continuación</h2><span class="pq" id="pdCuenta"></span></div><div class="pq" id="pdAyuda"></div>
  <div class="pdwrap" id="pdLista" style="margin-top:4px"></div>
- <p class="pq" style="margin-top:12px">Desliza una canción hacia la izquierda para quitarla (con ratón, el botón «Quitar»). La que suena no se quita: se salta. Una de un cliente que se quita vuelve a la rocola como crédito.</p></div>
+ <p class="pq pddesl" style="margin-top:12px">Desliza una canción hacia la izquierda para quitarla (con ratón, el botón «Quitar»). La que suena no se quita: se salta. Una de un cliente que se quita vuelve a la rocola como crédito.</p>
+ <p class="pq pdenc" style="margin-top:12px">Quitar canciones lo hace el teléfono del dueño. La que suena no se quita: se salta.</p></div>
 <div class="pdsnack oculto" id="pdUndo"><b id="pdUndoT"></b><button id="pdUndoB" type="button">Deshacer</button></div>
 <div class="pdsnack ok oculto" id="pdNota"><b id="pdNotaT"></b></div>
 """;
@@ -90,9 +92,9 @@ var PDASA='<svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><p
 var PDLUPA='<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 function pdEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function pdNota(m){var n=$('pdNota');$('pdNotaT').textContent=m;n.className='pdsnack ok';clearTimeout(PD.nt);PD.nt=setTimeout(function(){n.className='pdsnack ok oculto'},3500)}
-function pdDice(m){var a=$('aviso');if(!a)return;a.style.display='block';a.textContent=m;clearTimeout(PD.dt);PD.dt=setTimeout(function(){a.style.display='none'},5000)}
+function pdDice(m){avisa(m)}
 function pdMando(ruta,q){return fetch(B+'api/pedir/'+ruta+(q?'?'+q:''),{method:'POST',cache:'no-store'}).then(function(r){if(r.status==401){quitado();return null}
- return r.json().catch(function(){return {}}).then(function(j){j._st=r.status;if(j&&j.nombre!==undefined){E=j;pinta()}return j})}).catch(function(){return null})}
+ return r.json().catch(function(){return {}}).then(function(j){j._st=r.status;if(j&&j.nombre!==undefined){E=j;pinta()}return j})},function(){avisa(NOLLEGO);return null}).catch(function(){return null})}
 // la portada: la rocola la lee de fondo; si aun no esta («aun no»), se vuelve a pedir un poco despues (las de Spotify se bajan primero)
 function pdUrl(pv,g){return B+'api/pedir/portada?id='+encodeURIComponent(pv)+(g?'&g=1':'')}
 function pdCv(pv,g,cv){var c='pdcv'+(g?' g':'');if(!pv)return cv?'<img class="'+c+'" alt="" decoding="async" src="'+pdUrlCv(cv)+'" onerror="pdNada(this)">':'<div class="'+c+'"></div>';var u=pdUrl(pv,g);return '<img class="'+c+'" alt="" decoding="async" data-s="'+u+'" src="'+u+'" onerror="pdRe(this)">'}
@@ -111,23 +113,33 @@ function pdRecPinta(){var r=pdRecLee(),h='',i,c=$('pdRec');if(!c)return;if(!r.le
  h='<div class="pdtit"><span>Búsquedas recientes</span><button type="button" data-rb="1">Borrar</button></div>';
  for(i=0;i<r.length;i++)h+='<button type="button" class="pdrec" data-q="'+pdEsc(r[i])+'">'+PDLUPA+'<span>'+pdEsc(r[i])+'</span></button>';
  c.innerHTML=h}
-function pdBusca(){var q=$('pdQ').value.trim();PD.ult=q;PD.n=0;clearTimeout(PD.tim);$('pdBorra').className=$('pdQ').value?'':'oculto';pdRecPinta();
- if(q.length<2){$('pdRes').innerHTML='';$('pdSp').innerHTML='';$('pdAv').textContent=q.length?'Escribe al menos dos letras.':'';return}
+function pdBusca(){var q=$('pdQ').value.trim();PD.ult=q;PD.n=0;PD.puestas={};clearTimeout(PD.tim);$('pdBorra').className=$('pdQ').value?'':'oculto';pdRecPinta();
+ if(q.length<2){$('pdRes').innerHTML='';$('pdSp').innerHTML='';PD.hl=PD.hs=null;$('pdAv').textContent=q.length?'Escribe al menos dos letras.':'';return}
  PD.tim=setTimeout(function(){pdPide(q)},400)}
-function pdFila(x,sp){return '<div class="pdi">'+pdCv(x.pv)+'<div class="tx"><b>'+pdEsc(x.t)+'</b><span class="pa">'+(sp?'<span class="pdsp">Spotify</span>':'')+pdEsc(x.a)+(x.d?' · '+pdEsc(x.d):'')+'</span></div><button class="pdpon" data-pid="'+pdEsc(x.id)+'" type="button">Poner</button></div>'}
-function pdPide(q){if(q!=PD.ult)return;fetch(B+'api/pedir/buscar?q='+encodeURIComponent(q),{cache:'no-store'}).then(function(r){if(r.status==401){quitado();return null}return r.json().catch(function(){return {}})}).then(function(j){
+/* (la 59) la que ya se puso en esta busqueda se queda con su ✓ */
+function pdClave(x,sp){return (sp?'s':'l')+'|'+x.t+'|'+x.a+'|'+(x.d||'')}
+function pdFila(x,sp){var k=pdClave(x,sp),ya=PD.puestas&&PD.puestas[k];return '<div class="pdi">'+pdCv(x.pv)+'<div class="tx"><b>'+pdEsc(x.t)+'</b><span class="pa">'+(sp?'<span class="pdsp">Spotify</span>':'')+pdEsc(x.a)+(x.d?' · '+pdEsc(x.d):'')+'</span></div><button class="pdpon'+(ya?' ok':'')+'" data-pid="'+pdEsc(x.id)+'" data-k="'+pdEsc(k)+'"'+(ya?' disabled':'')+' type="button">'+(ya?'Puesta ✓':'Poner')+'</button></div>'}
+/* (la 59) las listas solo se escriben otra vez si cambiaron: si es la misma, solo se renuevan los numeros de cada renglon (la rocola olvida los viejos) y los botones se quedan como estan */
+function pdLista(caja,firma,h,campo,lista){var c=$(caja);if(PD[campo]!==firma){PD[campo]=firma;c.innerHTML=h;return}
+ var bs=c.querySelectorAll('button[data-pid]');for(var i=0;i<bs.length&&i<lista.length;i++){bs[i].setAttribute('data-pid',lista[i].id);var m=bs[i].nextSibling;if(m&&m.getAttribute&&m.getAttribute('data-eid'))m.setAttribute('data-eid',lista[i].id)}}
+function pdFirma(l){var r=[],i;for(i=0;i<l.length;i++)r.push([l[i].t,l[i].a,l[i].d||'',l[i].pv||'']);return JSON.stringify(r)}
+var PDSP=[300,500,800],PDVECES=10;   /* a los 0,3, 0,5 y 0,8 s, y despues cada 1,5 s (unos 12 s en total) */
+function pdOtra(q){PD.tim=setTimeout(function(){pdPide(q)},PD.n<PDSP.length?PDSP[PD.n]:1500);PD.n++}
+function pdSinSp(){return '<div class="pdvacia">Spotify no contesta ahora.<br><button type="button" class="pdpon" data-otra="1">Buscar otra vez</button></div>'}
+function pdPide(q,otra){if(q!=PD.ult)return;fetch(B+'api/pedir/buscar?q='+encodeURIComponent(q)+(otra?'&otra=1':''),{cache:'no-store'}).then(function(r){if(r.status==401){quitado();return null}return r.json().catch(function(){return {}})}).then(function(j){
  if(!j||q!=PD.ult)return;if(j.error){$('pdAv').textContent=j.error;return}var b=j.busca;if(!b)return;
  var h='',i;for(i=0;i<b.local.length;i++)h+=pdFila(b.local[i],false);
- $('pdRes').innerHTML=h?'<div class="pdtit"><span>En la rocola</span></div>'+h:'<div class="pdvacia">'+(b.q.length>=2?'Nada en la música de la rocola con eso.':'')+'</div>';
- var sp=b.spotify,hs='';
- if(sp.estado=='ok'){for(i=0;i<sp.lista.length;i++)hs+=pdFila(sp.lista[i],true);hs=hs?'<div class="pdtit"><span>En Spotify</span></div>'+hs:'<div class="pdvacia">Spotify no tiene canciones con eso.</div>'}
- else if(sp.estado=='buscando'){hs='<div class="pdvacia">Buscando en Spotify…</div>';if(PD.n++<8)PD.tim=setTimeout(function(){pdPide(q)},1500)}
- else if(sp.estado=='no'&&sp.aviso)hs='<div class="pdvacia">'+pdEsc(sp.aviso)+'</div>';
- $('pdSp').innerHTML=hs;$('pdAv').textContent=''})}
+ pdLista('pdRes',pdFirma(b.local)+b.q,h?'<div class="pdtit"><span>En la rocola</span></div>'+h:'<div class="pdvacia">'+(b.q.length>=2?'Nada en la música de la rocola con eso.':'')+'</div>','hl',b.local);
+ var sp=b.spotify,hs='',l=[];
+ if(sp.estado=='ok'){l=sp.lista;for(i=0;i<l.length;i++)hs+=pdFila(l[i],true);hs=hs?'<div class="pdtit"><span>En Spotify</span></div>'+hs:'<div class="pdvacia">Spotify no tiene canciones con eso.</div>'}
+ else if(sp.estado=='buscando'){if(PD.n<PDVECES){hs='<div class="pdvacia">Buscando en Spotify…</div>';pdOtra(q)}else hs=pdSinSp()}
+ else if(sp.estado=='no'&&sp.aviso)hs=sp.aviso=='Spotify no contesta ahora.'?pdSinSp():'<div class="pdvacia">'+pdEsc(sp.aviso)+'</div>';
+ pdLista('pdSp',sp.estado+'|'+(l.length?pdFirma(l):hs),hs,'hs',l);$('pdAv').textContent=''},
+ function(){if(q!=PD.ult)return;var bus=$('pdSp').textContent.indexOf('Buscando')>=0;if(bus&&PD.n<PDVECES){pdOtra(q);return}if(bus){PD.hs=null;$('pdSp').innerHTML=pdSinSp()}avisa(NOLLEGO)})}
 function pdPoner(btn){var id=btn.getAttribute('data-pid');btn.disabled=true;var t0=btn.textContent;btn.textContent='…';
  pdMando('poner','id='+encodeURIComponent(id)).then(function(j){
-  if(j&&j.resultado&&j.resultado.ok){btn.textContent='Puesta ✓';btn.className='pdpon ok';pdNota('Puesta: «'+j.resultado.t+'»');pdRecGuarda(PD.ult)}
-  else{btn.disabled=false;btn.textContent=t0;pdDice((j&&j.error)||'No se pudo poner.')}})}
+  if(j&&j.resultado&&j.resultado.ok){if(PD.puestas)PD.puestas[btn.getAttribute('data-k')]=1;btn.textContent='Puesta ✓';btn.className='pdpon ok';pdNota('Puesta: «'+j.resultado.t+'»');pdRecGuarda(PD.ult)}
+  else{btn.disabled=false;btn.textContent=t0;if(j)pdDice(j.error||'No se pudo poner.')}})}
 function pdPintaBarra(){var P=E&&E.pedir;if(!P){$('pdBarra').className='t oculto';return}
  $('pdBarra').className='t';
  var r=$('pdReg'),s=$('pdSal');r.className='btn s'+(P.regresa?'':' off');s.className='btn s'+(P.salta?'':' off');
@@ -141,9 +153,9 @@ function pdPintaInf(P){var I=P.inf,d=$('pdInf');if(!d)return;if(!I){d.className=
  $('pdAniB').textContent='Ánimo: '+(I.animo==1?'Tranquilo':I.animo==2?'Movido':'Auto');
  $('pdInfS').textContent=I.on?(I.aviso?I.aviso:I.sigue?'Sigue: '+I.sigue:'Eligiendo la siguiente…'):'Pon tus canciones en la fila y toca ∞: sigue sola con música parecida.'}
 function pdInfToca(){var I=E&&E.pedir&&E.pedir.inf;if(!I)return;var b=$('pdInfB');b.disabled=true;
- pdMando('infinito','on='+(I.on?0:1)).then(function(j){b.disabled=false;if(j&&j.error)pdDice(j.error);else pdNota(I.on?'Infinito apagado':'Infinito encendido')})}
+ pdMando('infinito','on='+(I.on?0:1)).then(function(j){b.disabled=false;if(!j)return;if(j.error)pdDice(j.error);else pdNota(I.on?'Infinito apagado':'Infinito encendido')})}
 function pdAniToca(){var I=E&&E.pedir&&E.pedir.inf;if(!I)return;var s=I.animo==0?2:I.animo==2?1:0,b=$('pdAniB');b.disabled=true;
- pdMando('infinito','animo='+s).then(function(j){b.disabled=false;if(j&&j.error)pdDice(j.error);else pdNota(s==2?'Ánimo: más movido':s==1?'Ánimo: más tranquilo':'Ánimo: sigue lo que suena')})}
+ pdMando('infinito','animo='+s).then(function(j){b.disabled=false;if(!j)return;if(j.error)pdDice(j.error);else pdNota(s==2?'Ánimo: más movido':s==1?'Ánimo: más tranquilo':'Ánimo: sigue lo que suena')})}
 function pdFino(){return !!(window.matchMedia&&window.matchMedia('(pointer:fine)').matches)}
 function pdPintaCola(){var P=E&&E.pedir;if(!P||PD.tocando)return;
  var f=JSON.stringify([P.suena,P.cola,P.mas,P.regresa,P.salta]);if(f===PD.firma)return;PD.firma=f;
@@ -166,7 +178,8 @@ function pdQuita(k,fila){if(document.body.classList.contains('t2e'))return;if(fi
 function pdMueve(k,a){return pdMando('mover','k='+k+'&a='+a).then(function(j){PD.firma='';if(j&&j.error)pdDice(j.error);pdPintaCola()})}
 function pdSalta(){var P=E&&E.pedir;if(P&&!P.salta){pdDice(P.motivoSalta);return}pdMando('saltar').then(function(j){if(j&&j.error)pdDice(j.error)})}
 function pdRegresa(){var P=E&&E.pedir;if(P&&!P.regresa){pdDice(P.motivoRegresa);return}pdMando('regresar').then(function(j){if(j&&j.error)pdDice(j.error)})}
-function pdAbrePoner(){ve('Poner');setTimeout(function(){$('pdQ').focus()},60)}
+function pdAbrePoner(){ve('Poner');fetch(B+'api/pedir/buscar?q=',{cache:'no-store'}).catch(function(){});   /* (la 59) la rocola va abriendo la conexion con Spotify */
+ setTimeout(function(){$('pdQ').focus()},60)}
 // arrastrar de «≡» para cambiar el orden (toque o raton: Pointer Events); cerca de la orilla de arriba o de abajo la pagina se recorre sola
 function pdArrastre(L){var d=null;
  function mueve(){var dy=d.y-d.y0+(window.pageYOffset-d.sc),k,j=0,c=d.ys[d.i]+d.h/2+dy;d.c.style.transform='translateY('+dy+'px)';
@@ -198,14 +211,15 @@ function pdLiga(){
   if(b.getAttribute('data-rb')){try{localStorage.removeItem('pdRecientes')}catch(x){}pdRecPinta();return}
   $('pdQ').value=b.getAttribute('data-q');pdBusca()});
  $('pdRes').addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-pid]'):null;if(b&&!b.disabled)pdPoner(b)});
- $('pdSp').addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-pid]'):null;if(b&&!b.disabled)pdPoner(b)});
+ $('pdSp').addEventListener('click',function(e){var o=e.target.closest?e.target.closest('[data-otra]'):null;if(o){var q=$('pdQ').value.trim();PD.ult=q;PD.n=0;PD.hs=null;clearTimeout(PD.tim);$('pdSp').innerHTML='<div class="pdvacia">Buscando en Spotify…</div>';pdPide(q,true);return}
+  var b=e.target.closest?e.target.closest('[data-pid]'):null;if(b&&!b.disabled)pdPoner(b)});
  var L=$('pdLista');
  L.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-a]'):null;if(!b||b.disabled)return;var c=b.closest('.pdr'),k=c.getAttribute('data-k'),i=pdIdx(k),a=b.getAttribute('data-a');
   if(a=='quita')pdQuita(k,c);else if(a=='sube'&&i>0)pdMueve(k,i-1);else if(a=='baja')pdMueve(k,i+1)});
  pdArrastre(L);
  // deslizar a la izquierda = quitar (como en una app de musica); solo en las de la fila, no la que suena, y no desde «≡»
  var g=null;
- L.addEventListener('touchstart',function(e){var r=e.target.closest?e.target.closest('.pdr[data-k]'):null;if(!r||e.touches.length!=1||e.target.closest('.pdasa')){g=null;return}g={r:r,x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,h:false}},{passive:true});
+ L.addEventListener('touchstart',function(e){var r=e.target.closest?e.target.closest('.pdr[data-k]'):null;if(!r||e.touches.length!=1||e.target.closest('.pdasa')||document.body.classList.contains('t2e')){g=null;return}g={r:r,x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,h:false}},{passive:true});
  L.addEventListener('touchmove',function(e){if(!g)return;var dx=e.touches[0].clientX-g.x,dy=e.touches[0].clientY-g.y;
   if(!g.h){if(Math.abs(dy)>14&&Math.abs(dy)>Math.abs(dx)){g=null;return}if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)){g.h=true;PD.tocando=true}}
   if(g.h){g.dx=Math.min(0,dx);g.r.style.transition='none';g.r.style.transform='translateX('+g.dx+'px)'}},{passive:true});
@@ -218,9 +232,9 @@ window.ve=ve;
 function pdDiario(){var D=E&&E.ideas&&E.ideas.diario,n=D&&D.noches&&D.noches[0],t=document.querySelector('#idDiarioC table.idt');
  if(!n||!n.desdeTelefono||!t||t.querySelector('.pdtel'))return;var tr=t.rows;for(var i=0;i<tr.length;i++)if(tr[i].cells[0].textContent.indexOf('Monedas puestas')==0){var r=t.insertRow(i+1);r.className='pdtel';r.insertCell(0).textContent='Puestas desde el teléfono (sin moneda)';var c=r.insertCell(1);c.innerHTML='<b>'+(+n.desdeTelefono)+'</b>';return}}
 var pintaPd=pinta;pinta=function(){pintaPd();pdPintaBarra();pdDiario();
- var P=E&&E.pedir;if(P){var f=document.querySelector('#vFila>p.pq');if(f)f.textContent='Aquí solo se ve. Para mover, quitar o saltar usa «Pedir música», arriba en el Inicio.';
+ var P=E&&E.pedir;if(P){var f=document.querySelector('#vFila>p.pq');if(f)f.textContent='Aquí solo se ve. Para mover, quitar o saltar usa «La fila», en el Inicio.';
   var ps=document.querySelectorAll('#pMas p.pq');for(var i=0;i<ps.length;i++){var t=ps[i].textContent;
-   if(t.indexOf('Nada de esto pone créditos')==0)ps[i].textContent='Lo nuevo del teléfono. Nada de esto apaga la pantalla ni quita teléfonos. Poner, mover, saltar y quitar canciones está en «Pedir música», en el Inicio.';
+   if(t.indexOf('Lo nuevo del teléfono.')==0)ps[i].textContent='Lo nuevo del teléfono. Nada de esto apaga la pantalla ni quita teléfonos. Poner, mover, saltar y quitar canciones está en el Inicio («Poner una» y «La fila»).';
    else if(t.indexOf('Dejar todo como de fábrica')==0)ps[i].textContent='Dejar todo como de fábrica, enlazar o quitar teléfonos, el gestor de archivos entero y pausar se hacen en la rocola.'}}};
 """;
     }

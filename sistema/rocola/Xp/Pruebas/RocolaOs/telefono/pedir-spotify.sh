@@ -1,7 +1,7 @@
 #!/bin/bash
 # LA PRUEBA DE PEDIR DESDE EL TELEFONO CON SPOTIFY (la 55, encargo TF): la rocola entera fuera de pantalla con la API web de Spotify FALSA (catalogo/ApiFalsa) y el Soloist FALSO (spotify-xp/SoloistFalso)
 # abierto por su vigilante falso (NUNCA el Soloist de verdad) y el «telefono» es curl contra 127.0.0.1. Complementa pedir.sh (que prueba lo de la musica de la rocola).
-#   bash pedir-spotify.sh PROGRAMA [escenas]    escenas: spotify (buscar en Spotify, poner, la fila, quitar una puesta por el telefono) y rechaza (Soloist rechaza el play: el credito del telefono NO se devuelve)
+#   bash pedir-spotify.sh PROGRAMA [escenas]    escenas: falla (la 59: la API que tarda), spotify (buscar en Spotify, poner, la fila, quitar una puesta por el telefono) y rechaza (Soloist rechaza el play: el credito del telefono NO se devuelve)
 #   API, FALSO, D0, W, PUERTO
 export ROCOLA_CLIMA_API="${ROCOLA_CLIMA_API:-http://127.0.0.1:7}" ROCOLA_LUGAR_API="${ROCOLA_LUGAR_API:-http://127.0.0.1:7/lugar}"
 export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_API="${ROCOLA_GENIUS_API:-http://127.0.0.1:7}"
@@ -93,5 +93,23 @@ if [[ " $escenas " == *" rechaza "* ]]; then
     si "rechaza: el nucleo no devuelve nada (ningun DEVUELTA): la puso un telefono" bash -c "! grep -q 'DEVUELTA' '$W/rechaza/nucleo.txt'"
   else echo "MAL   rechaza: no se pudo enlazar"; mal=$((mal + 1)); fi
   fin rechaza
+fi
+if [[ " $escenas " == *" falla "* ]]; then
+  echo "== falla (la 59: Spotify no contesta a tiempo: el telefono no se queda en «buscando»; y con la red normal, dos telefonos no se estorban)"
+  d=$(datos falla); apifalsa falla; arranca falla "$d" 150
+  if enlaza falla; then
+    sleep 4
+    H "http://127.0.0.1:$P/control/lento?ms=300" >/dev/null; : > "$W/falla/api/peticiones.txt"
+    t0=$(date +%s%3N); for i in 0.3 0.5 0.8 1.5 1.5 1.5; do busca ficticio > "$W/falla/r.json"; [ "$(J1 'd["busca"]["spotify"]["estado"]' < "$W/falla/r.json")" = ok ] && break; sleep $i; done
+    echo "      (con la API 300 ms lenta, lista a la vista a los $(( $(date +%s%3N) - t0 )) ms)"
+    si "falla: con 300 ms de lentitud la lista llega a la primera o segunda pregunta rapida" test $(( $(date +%s%3N) - t0 )) -lt 1700
+    si "falla: y a Spotify se le pregunto UNA vez" test "$(grep -c '/v1/search' "$W/falla/api/peticiones.txt")" = 1
+    H "http://127.0.0.1:$P/control/lento?ms=7000" >/dev/null; : > "$W/falla/api/peticiones.txt"; e=buscando
+    t0=$(date +%s); for i in $(seq 1 14); do busca inventad > "$W/falla/s.json"; e=$(J1 'd["busca"]["spotify"]["estado"]' < "$W/falla/s.json"); [ "$e" != buscando ] && break; sleep 1.5; done
+    echo "      (API que no contesta: estado «$e» a los $(( $(date +%s) - t0 )) s; aviso «$(J1 'd["busca"]["spotify"]["aviso"]' < "$W/falla/s.json")»; preguntas $(grep -c '/v1/search' "$W/falla/api/peticiones.txt"))"
+    si "falla: a los 20 s ya no dice «buscando»: dice que Spotify no puede" bash -c "[ '$e' = no ] && [ $(( $(date +%s) - t0 )) -le 20 ]"
+    si "falla: se pregunto a Spotify como mucho 2 veces" test "$(grep -c '/v1/search' "$W/falla/api/peticiones.txt")" -le 2
+  else echo "MAL   falla: no se pudo enlazar"; mal=$((mal + 1)); fi
+  fin falla
 fi
 echo; echo "$bien bien y $mal mal"; [ "$mal" = 0 ]
