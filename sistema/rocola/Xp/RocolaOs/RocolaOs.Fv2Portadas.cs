@@ -132,7 +132,7 @@ namespace Rocola
                 RocolaOsFv2Portadas.Carpeta = RutaDatos("rocola_portadas_dibujadas");
                 string ruta = RocolaOsFv2Portadas.RutaDe(a.Folder);
                 if (ruta == null) return null;
-                if (File.Exists(ruta)) { a.CoverPath = ruta; return null; }
+                if (File.Exists(ruta)) { a.CoverPath = ruta; return LoadCover(a); }
                 Album d = a; RocolaOsFv2Portadas.Encarga(delegate (string r) { RocolaOsFv2PonPortada(d, r); }, a.Artist, a.Name, ColorDisco(a), ruta);
             }
             catch { }
@@ -147,6 +147,7 @@ namespace Rocola
                 a.CoverPath = ruta;
                 Form1 r = RocolaOs.LaRocola;
                 if (r != null && r.albumView != null) r.albumView.Invalidate();
+                if (r != null && r.nowPlaying != null && r.nowPlaying.Disc == a) r.UpdateNowPlayingUI();   // es el de la que suena: su portada tambien abajo
             }
             catch { }
         }

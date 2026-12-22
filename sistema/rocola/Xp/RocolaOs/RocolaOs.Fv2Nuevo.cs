@@ -145,7 +145,7 @@ namespace Rocola
                     RocolaOsFv2NuevoTabla.Visto(al.Folder, RocolaOsFv2NuevoTabla.DiaDe(ahora), dc, RocolaOsRelojCreible(ahora));
                 }
                 if (cover == null) { string pp = RocolaOsPpDisco(al); if (pp != null) return pp; }   // (la 55, F33) antes que la dibujada, la del paquete (RocolaOs.PortadaPaquete.cs; apagada, null)
-                if (cover == null && RocolaOsFv2.DibujadaActiva) return RocolaOsFv2Portadas.Existente(al.Folder);
+                if (cover == null && RocolaOsFv2.DibujadaActiva) { RocolaOsFv2Portadas.Carpeta = RutaDatos("rocola_portadas_dibujadas"); return RocolaOsFv2Portadas.Existente(al.Folder); }   // (sin la carpeta puesta, al reabrir no encontraba las ya dibujadas)
             }
             catch { }
             return cover;
