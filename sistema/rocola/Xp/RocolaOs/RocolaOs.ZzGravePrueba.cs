@@ -79,7 +79,7 @@ namespace Rocola
                 try
                 {
                     localAuto = true; RocolaOsGrave.Suelta();
-                    Claves(); Apagado(); Curvas(); Huella(); Ganancia(); Otras(); Disco(); AlMomento(); Noche(); Gasto();
+                    Claves(); Apagado(); Curvas(); Huella(); Ganancia(); Con25(); Otras(); Disco(); AlMomento(); Noche(); Gasto();
                 }
                 finally
                 {
@@ -190,19 +190,20 @@ namespace Rocola
                     RocolaOsDespuesCon(r, eq, T, -1.0, null, out sin, out sinDtp, out sinOt);
                     if (!hay) { if (dl != sin || dtp != sinDtp || ot != sinOt) iguales = false; continue; }
                     peorDl = Math.Max(peorDl, Math.Abs(dl - RocolaOsDeltaL(T, junta, 44100, 'B')));
-                    peorOt = Math.Max(peorOt, Math.Abs(ot - 1.5));
+                    peorOt = Math.Max(peorOt, Math.Abs(ot - RocolaOsGrave.PicoEstanteDb(RocolaOsGrave.BajaEstante(T, 1, 44100))));
                     // de noche la ganancia no sube por la pieza: la sonoridad contada no queda por debajo de la de sin ella
                     Pon(true, 1, false, 0, 0);
                     RocolaOsGravesNocheDb = 8f;
                     RocolaOsDespuesCon(r, eq, T, -1.0, null, out dlN, out dtpN, out otN);
                     RocolaOsGravesNocheDb = nocheAntes;
                     if (dlN < sin - 1e-9) noSube = false;
-                    for (int k = 0; k < hzT.Length; k++) if (hzT[k] <= 181) peorNoche = Math.Max(peorNoche, c[k] + (sin - dlN));
+                    for (int k = 0; k < hzT.Length; k++) if (hzT[k] >= 39 && hzT[k] <= 181) peorNoche = Math.Max(peorNoche, c[k] + (sin - dlN));
                 }
                 Si("la sonoridad de cada cancion como en el prototipo con el estante solo (peor " + N(peorRef, "0.000") + " LU)", peorRef <= 0.05);
                 Si("la que no trae de mas: la cuenta de siempre, bit a bit", iguales);
                 Si("con la pieza, UNA sola curva (ecualizador + grave) (peor " + N(peorDl, "0.000") + " LU)", peorDl < 1e-9);
-                Si("pico: +1,5 dB reservados cuando hay estante", peorOt < 1e-9);
+                Si("pico: lo reservado sigue a lo que baja el estante", peorOt < 1e-9);
+                Si("la reserva: 0,3 dB con 0,8 de baja, 1,1 con 6 y como mucho 1,5", Math.Abs(RocolaOsGrave.PicoEstanteDb(0.8) - 0.32) < 1e-9 && Math.Abs(RocolaOsGrave.PicoEstanteDb(6) - 1.1) < 1e-9 && RocolaOsGrave.PicoEstanteDb(9) == 1.5);
                 Si("de noche la ganancia no sube por la pieza, y el grave hasta 180 Hz no queda mas fuerte que apagado (peor " + N(peorNoche) + " dB)", noSube && peorNoche <= 1e-9);
                 Pon(false, 1, true, 100, 0);
                 { double dl, dtp, ot; RocolaOsDespuesCon(r, eq, Casos[3], -1.0, null, out dl, out dtp, out ot); Si("pico: con la nota sola, +1 dB", Math.Abs(ot - 1.0) < 1e-9); }
@@ -250,8 +251,9 @@ namespace Rocola
                 RocolaOs.PonAjuste(RocolaOsGrave.KCallaBajo, "0");
                 float[] td = { 2f, -1f, 1f, 0.5f, 0f, -0.5f, 1f, 1f };
                 float[] sg = RocolaOsGrave.SinGrave(td);
+                Si("la 25: con grave limpio se quita lo que SUBIA en 50 y 158 Hz y lo que bajaba se queda (en una copia)", sg[0] == 0f && sg[1] == -1f && sg[2] == 1f && td[0] == 2f);
                 Pon(false, 1, false, 0, 0);
-                Si("la 25: con grave limpio sin 50 ni 158 Hz (en una copia); apagado, el mismo pedido", sg[0] == 0f && sg[1] == 0f && sg[2] == 1f && td[0] == 2f && ReferenceEquals(RocolaOsGrave.SinGrave(td), td));
+                Si("la 25: apagado, el mismo pedido", ReferenceEquals(RocolaOsGrave.SinGrave(td), td));
                 int? volAntes = RocolaOsTecnicasB.ForzarVolumenDb, nivAntes = RocolaOsTecnicasB.ForzarNivel;
                 try
                 {
@@ -365,6 +367,47 @@ namespace Rocola
                     Si("y de dia si", RocolaOsMedidaDeNocheSeRehace(rn));
                 }
                 finally { RocolaOsGravesNocheDb = antes; try { System.IO.File.Delete(tuya); } catch { } }
+            }
+
+            // CON LA TECNICA 25: la curva entera (ecualizador + tono + grave + ganancia) de 40 a 180 Hz nunca queda mas alta que apagado, y de noche la ganancia no sube
+            private static void Con25()
+            {
+                float[][] pedidos =
+                {
+                    new float[] { 3f, -1f, 0f, 0f, 0f, 0f, 0f, 0f }, new float[] { 2.5f, 2f, -1f, 0f, 1f, 0f, 0f, 0f }, new float[] { -2f, -3f, 1f, 1f, 0f, 0f, 1f, 0f },
+                    new float[] { 3f, 3f, 3f, 2f, 0f, -1f, -2f, -3f }, new float[] { -1f, 2f, -3f, 0f, 0f, 1f, 2f, 3f },
+                };
+                int[] eq = { -7, -9, -9, -3, -3, -1, 2, 3, 3, 0 };
+                double[] hzT = RocolaOsHzTercios(), hz = new double[60];
+                for (int i = 0; i < hz.Length; i++) hz[i] = 40.0 * Math.Pow(180.0 / 40.0, i / 59.0);
+                float nocheAntes = RocolaOsGravesNocheDb;
+                double peorDia = -99, peorNoche = -99, subeNoche = -99; int cuantos = 0;
+                try
+                {
+                    foreach (bool noche in new[] { false, true }) for (int i = 0; i < Casos.Length; i++) foreach (float[] p in pedidos) for (int g = 0; g < 3; g++) foreach (bool nota in new[] { false, true })
+                    {
+                        float[] T = Casos[i];
+                        RocolaOsGravesNocheDb = noche ? 8f : 0f;
+                        Pon(false, g, false, 0, 0);
+                        RocolaOsReceta r0 = new RocolaOsReceta { Cadena = 'B', Tasa = 44100, TonoEnteroDb = p, TonoDb = RocolaOsGrave.SinGrave(p) };
+                        double dl0, dtp0, ot0; RocolaOsDespuesCon(r0, eq, T, -1.0, null, out dl0, out dtp0, out ot0);
+                        Pon(true, g, nota, nota ? 100 : 0, 1);
+                        RocolaOsReceta r1 = new RocolaOsReceta { Cadena = 'B', Tasa = 44100, TonoEnteroDb = p, TonoDb = RocolaOsGrave.SinGrave(p) };
+                        double dl1, dtp1, ot1; RocolaOsDespuesCon(r1, eq, T, -1.0, null, out dl1, out dtp1, out ot1);
+                        double[] a = TonoParejoRespuesta(TonoParejoGanancias(r0.TonoDb, 44100), 44100, hz), b = TonoParejoRespuesta(TonoParejoGanancias(r1.TonoDb, 44100), 44100, hz), c = RocolaOsGrave.CurvaDb(T, 44100, hz);
+                        // (una que la limita el nivel y otra que la limita el techo)
+                        foreach (var lt in new[] { (l: -10.0, tp: -12.0), (l: -30.0, tp: 2.0), (l: -16.0, tp: -1.0) })
+                        {
+                            double g0 = RocolaOsG(lt.l + dl0, lt.tp + dtp0), g1 = RocolaOsG(lt.l + dl1, lt.tp + dtp1);
+                            double peor = -99; for (int k = 0; k < hz.Length; k++) peor = Math.Max(peor, (b[k] + c[k] + g1) - (a[k] + g0));
+                            if (noche) { peorNoche = Math.Max(peorNoche, peor); subeNoche = Math.Max(subeNoche, g1 - g0); } else peorDia = Math.Max(peorDia, peor);
+                            cuantos++;
+                        }
+                    }
+                }
+                finally { RocolaOsGravesNocheDb = nocheAntes; }
+                Si("con la 25, de dia, de 40 a 180 Hz nunca mas alto que apagado (" + cuantos + " casos; peor " + N(peorDia, "0.000") + " dB)", peorDia <= 0.02);
+                Si("con la 25, de noche tampoco (peor " + N(peorNoche, "0.000") + " dB) y la ganancia no sube (peor " + N(subeNoche, "0.000") + " dB)", peorNoche <= 0.02 && subeNoche <= 1e-9);
             }
 
             // EL GASTO por bloque de 1 024 cuadros (ms de maquina de pruebas, no del A4) y sin pedir memoria

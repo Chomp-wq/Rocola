@@ -96,7 +96,6 @@ namespace Rocola
             double[] hzT = RocolaOsHzTercios();
             // (la 59) con «grave limpio» o la nota, UNA sola curva (ecualizador + tono parejo + grave): sumar las partes por separado dejaria de mas
             double[] junta = r.Cadena == 'B' && RocolaOsGrave.PicoDb(tercios, tasa) > 0.0 ? RocolaOsGrave.CurvaDb(tercios, tasa, hzT) : null;
-            double[] grave = junta != null ? (double[])junta.Clone() : null;
             if (hayEq)
             {
                 double[] ce = EcualizadorDueno.Respuesta(eq, tasa, hzT);
@@ -115,18 +114,41 @@ namespace Rocola
                 otros += RocolaOsMaxSube(h => TonoParejoRespuesta(g, tasa, h), tasa);
             }
             if (r.Agudos) otros += RocolaOsAgudosMargenDb;
-            if (junta != null)
-            {
-                double con = RocolaOsDeltaL(tercios, junta, tasa, r.Cadena);
-                // DE NOCHE la ganancia no sube por lo que la pieza quita (vecinos): se cuenta lo mismo que sin ella
-                if (RocolaOsNocheAhora < 0.999f || RocolaOsNocheQuitaGrave())
-                {
-                    for (int i = 0; i < junta.Length; i++) junta[i] -= grave[i];
-                    con = Math.Max(con, RocolaOsDeltaL(tercios, junta, tasa, r.Cadena));
-                }
-                dl += con; otros += RocolaOsGrave.PicoDb(tercios, tasa);
-            }
+            if (junta != null) { dl += RocolaOsDeltaL(tercios, junta, tasa, r.Cadena); otros += RocolaOsGrave.PicoDb(tercios, tasa); }
             dtp += otros;
+            if (r.Cadena == 'B' && (junta != null || r.TonoDb != r.TonoEnteroDb && r.TonoEnteroDb != null)) RocolaOsTopaGrave(r, eq, hayEq, tercios, tpDb, picos, ref dl, ref dtp, ref otros);
+        }
+        // (la 59) CON «GRAVE LIMPIO» O LA NOTA, EL GRAVE NUNCA QUEDA MAS FUERTE QUE APAGADO: se hace tambien la cuenta de apagado (sin la pieza y con el
+        // tono parejo entero) y la ganancia no puede pasar de aquella mas lo que quita la curva en el punto de 40 a 180 Hz donde menos quita. De noche,
+        // ademas, no sube nada (vecinos). Con dl y dtp por debajo de esos topes, g = min(g, g_apagado + margen).
+        private static void RocolaOsTopaGrave(RocolaOsReceta r, int[] eq, bool hayEq, float[] tercios, double tpDb, float[] picos, ref double dl, ref double dtp, ref double otros)
+        {
+            int tasa = r.Tasa;
+            float[] entero = r.TonoEnteroDb ?? r.TonoDb;
+            double[] hzT = RocolaOsHzTercios(), hzG = RocolaOsGrave.GraveHz;
+            double dl0 = 0, dtp0 = 0;
+            if (hayEq)
+            {
+                float[] tt, tipicos = null;
+                if (picos == null) RocolaOsPicosEq.Tipico(r.Cadena, out tt, out tipicos);
+                dl0 += RocolaOsDeltaL(tercios, EcualizadorDueno.Respuesta(eq, tasa, hzT), tasa, r.Cadena);
+                dtp0 += RocolaOsPicosEq.SubeDb(eq, tasa, tpDb, picos, tipicos);
+            }
+            double[] quita = RocolaOsGrave.CurvaDb(tercios, tasa, hzG);
+            for (int i = 0; i < quita.Length; i++) quita[i] = -quita[i];
+            if (entero != null)
+            {
+                double[] g0 = TonoParejoGanancias(entero, tasa);
+                dl0 += RocolaOsDeltaL(tercios, TonoParejoRespuesta(g0, tasa, hzT), tasa, r.Cadena);
+                dtp0 += RocolaOsMaxSube(h => TonoParejoRespuesta(g0, tasa, h), tasa);
+                double[] a = TonoParejoRespuesta(g0, tasa, hzG), b = r.TonoDb != null ? TonoParejoRespuesta(TonoParejoGanancias(r.TonoDb, tasa), tasa, hzG) : new double[hzG.Length];
+                for (int i = 0; i < quita.Length; i++) quita[i] += a[i] - b[i];
+            }
+            if (r.Agudos) dtp0 += RocolaOsAgudosMargenDb;
+            double margen = double.MaxValue; foreach (double v in quita) margen = Math.Min(margen, v);
+            if (RocolaOsNocheAhora < 0.999f || RocolaOsNocheQuitaGrave()) margen = Math.Min(margen, 0.0);
+            if (dl < dl0 - margen) dl = dl0 - margen;
+            if (dtp < dtp0 - margen) { otros += dtp0 - margen - dtp; dtp = dtp0 - margen; }
         }
         private static double RocolaOsG(double l, double tp)
         {

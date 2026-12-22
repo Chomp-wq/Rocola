@@ -419,7 +419,11 @@ namespace Rocola
                 if (RocolaOsTecnicas.TonoNuevo) r.TonoDb = RocolaOsTonoPedidoNuevo(sombra ? original.Path : t.Path);   // (55, TEA) la tecnica 25: el tono de la medida nueva
                 else if (RocolaOsCadenasNuevas.Tono) r.TonoDb = RocolaOsTonoPedido(sombra ? original.Path : t.Path);
             }
-            else if (RocolaOsTecnicas.TonoNuevo) r.TonoDb = RocolaOsGrave.SinGrave(RocolaOsTonoPedidoNuevo(sombra ? original.Path : t.Path));   // (55, TEA) y en la B, donde tono_parejo no hacia nada (la 59: con grave limpio, sin sus bandas graves)
+            else if (RocolaOsTecnicas.TonoNuevo)
+            {   // (55, TEA) y en la B, donde tono_parejo no hacia nada (la 59: con grave limpio, sin lo que subia de grave)
+                r.TonoEnteroDb = RocolaOsTonoPedidoNuevo(sombra ? original.Path : t.Path);
+                r.TonoDb = RocolaOsGrave.SinGrave(r.TonoEnteroDb);
+            }
             r.GananciaDb = RocolaOsGananciaNueva(r, t, original, sombra || copia, copia ? null : anterior);
             if (r.Cadena == 'B') r.GraveTercios = RocolaOsGraveTercios(r, original, sombra, anterior);
 

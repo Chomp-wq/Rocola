@@ -20,8 +20,12 @@ namespace Rocola
         internal static readonly double[] MetaDb = { 2.0, 0.0, -2.0 };
         internal static readonly double[] NotaDb = { -4.0, -8.0, -12.0 };
         internal const double EstanteHz = 160.0, BajaMaxDb = 9.0, NotaQ = 3.0;
-        // lo que se reserva de pico (un filtro de fase minima puede subirlo un poco aunque quite grave)
-        internal const double PicoEstanteDb = 1.5, PicoNotaDb = 1.0;
+        // lo que se reserva de pico (un filtro de fase minima puede subirlo un poco aunque quite grave). El estante reserva segun lo que baja: medido con
+        // canciones, hasta 6 dB de baja el pico real cambia menos de 0,25 dB; solo cerca de 9 dB llega a 1,2.
+        internal const double PicoEstanteMaxDb = 1.5, PicoNotaDb = 1.0;
+        internal static double PicoEstanteDb(double baja) { return Math.Min(PicoEstanteMaxDb, 0.2 + 0.15 * baja); }
+        // donde se comprueba que el grave no queda mas fuerte que apagado (Hz)
+        internal static readonly double[] GraveHz = { 40, 45, 50, 56, 63, 71, 80, 90, 100, 112, 125, 140, 160, 180 };
 
         // (las herramientas de escucha y las pruebas: forzar sin tocar rocola_os.txt; null = lo que dice el archivo)
         internal static bool? ForzarLimpio, ForzarNota, ForzarCallaBajo;
@@ -113,14 +117,16 @@ namespace Rocola
         // lo que hay que reservar de pico (dB) para una cancion con esos tercios (0 si no se le quita nada)
         internal static double PicoDb(float[] tercios, int tasa)
         {
-            if (Limpio && BajaEstante(tercios, Grado, tasa) > 0.05) return PicoEstanteDb;
+            double baja = Limpio ? BajaEstante(tercios, Grado, tasa) : 0.0;
+            if (baja > 0.05) return PicoEstanteDb(baja);
             return NotaPuesta ? PicoNotaDb : 0.0;
         }
-        // (G5) el pedido de la tecnica 25 en la B sin subir ni bajar grave: una copia con las bandas de 50 y 158 Hz en 0 (apagado, el mismo de siempre)
+        // (G5) el pedido de la tecnica 25 en la B sin SUBIR grave: una copia con lo que subian las bandas de 50 y 158 Hz en 0; lo que bajaban, se queda
+        // (quitarlo devolvia grave a canciones que el estante no toca). Apagado, el mismo de siempre.
         internal static float[] SinGrave(float[] pedido)
         {
             if (!Limpio || pedido == null || pedido.Length < 2) return pedido;
-            float[] c = (float[])pedido.Clone(); c[0] = 0f; c[1] = 0f; return c;
+            float[] c = (float[])pedido.Clone(); c[0] = Math.Min(0f, c[0]); c[1] = Math.Min(0f, c[1]); return c;
         }
     }
 

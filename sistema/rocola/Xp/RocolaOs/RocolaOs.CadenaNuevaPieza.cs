@@ -51,6 +51,7 @@ namespace Rocola
         // LO OPCIONAL (cada uno con su interruptor, apagado de fabrica: decide la prueba ciega; solo la A)
         internal bool Agudos;                       // agudos_mp3: el DSEE y el relleno de huecos (R1)
         internal float[] TonoDb;                    // tono_parejo: la curva fija por cancion (dB por banda de Form1.EqCentros); null = sin
+        internal float[] TonoEnteroDb;              // (la 59) en la B con grave limpio: el pedido sin recortar (lo que sonaria apagado)
         internal float[] GraveTercios;              // (la 59) «grave limpio»: los tercios con que se decide cuanto baja su estante (RocolaOs.Grave.cs)
         // LA GANANCIA (una, fija toda la cancion o el disco: RocolaOs.CadenaNuevaGanancia.cs)
         internal double GananciaDb;
