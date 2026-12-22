@@ -1133,14 +1133,28 @@ namespace Rocola
                 RocolaOs.Encarga("pared_generos:disco", delegate { RocolaOsPgLlegoDisco(a, d, r as RocolaOsSpotifyCatalogoDisco, error); });
             };
             if (d.IdSpotify.Length > 0) RocolaOsSpotifyCatalogoApi.AbreDisco(d.IdSpotify, llego, null, RocolaOsSpotifyCatalogoApi.NivelAbre);
-            else RocolaOsSpotifyCatalogoApi.BuscaDiscoDelCatalogo(d.Art.Nombre, d.Nombre, delegate (object r, string error)
+            else RocolaOsPgBuscaYAbre(d, llego);
+            RocolaOs.Apunta("pared_generos", "se abre un disco del catalogo: «" + d.Art.Nombre + " - " + d.Nombre + "» (" + (d.IdSpotify.Length > 0 ? "con su id" : "sin id: se busca") + ")");
+            return true;
+        }
+        // sin id: se busca por su nombre y artista (o sale de lo guardado, spotify-12) y despues su disco. Los avisos llegan en el hilo de la API
+        private static void RocolaOsPgBuscaYAbre(RocolaOsPgDisco d, Action<object, string> llego)
+        {
+            RocolaOsSpotifyCatalogoApi.BuscaDiscoDelCatalogo(d.Art.Nombre, d.Nombre, delegate (object r, string error)
             {
                 RocolaOsSpotifyCatalogoDisco x = r as RocolaOsSpotifyCatalogoDisco;
                 if (x == null) { llego(null, error); return; }
-                RocolaOsSpotifyCatalogoApi.AbreDisco(x.Id, llego, null, RocolaOsSpotifyCatalogoApi.NivelAbre);   // (detras, en la cola del catalogo)
+                RocolaOsSpotifyCatalogoApi.AbreDisco(x.Id, !x.Recordado ? llego : delegate (object r2, string e2)   // (detras, en la cola del catalogo)
+                {
+                    // el id guardado ya no esta en Spotify: se olvida y se busca como la primera vez (ya no sera «recordado»: no hay vuelta)
+                    if (r2 == null && e2 != null && (e2.StartsWith("la API contesto 404", StringComparison.Ordinal) || e2.StartsWith("la API contesto 400", StringComparison.Ordinal)))
+                    {
+                        RocolaOsSpotifyMemoria.OlvidaDiscoId(RocolaOsSpotifyCatalogoApi.ClaveDiscoId(d.Art.Nombre, d.Nombre));
+                        RocolaOsPgBuscaYAbre(d, llego);
+                    }
+                    else llego(r2, e2);
+                }, null, RocolaOsSpotifyCatalogoApi.NivelAbre);
             }, d.Art.IdSpotify);
-            RocolaOs.Apunta("pared_generos", "se abre un disco del catalogo: «" + d.Art.Nombre + " - " + d.Nombre + "» (" + (d.IdSpotify.Length > 0 ? "con su id" : "sin id: se busca") + ")");
-            return true;
         }
         private void RocolaOsPgLlegoDisco(Album a, RocolaOsPgDisco d, RocolaOsSpotifyCatalogoDisco x, string error)
         {

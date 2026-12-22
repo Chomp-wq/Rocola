@@ -55,6 +55,7 @@ namespace Rocola
     }
     internal sealed class RocolaOsSpotifyCatalogoDisco
     {
+        internal bool Recordado;   // (spotify-12) solo su id, sacado de lo que se guardo al buscarlo
         internal string Id, Uri, Nombre, Artista, PortadaUrl, Tipo;   // Tipo: «album», «playlist» o «favoritas»
         internal List<RocolaOsSpotifyCatalogoCancion> Canciones;       // null = aun sin abrir
         internal int NumCanciones;                                     // (27-11-2026) total_tracks (0 = no lo dijo): entre dos ediciones, la de mas canciones
@@ -311,6 +312,7 @@ namespace Rocola
         // canciones: luego AbreDisco) o NoEsta si Spotify no da ninguno que se llame asi
         internal const string CatalogoBusca = "catalogo_busca", NoEsta = "Spotify no lo tiene";
         internal static void BuscaDiscoDelCatalogo(string artista, string nombre, Action<object, string> listo, string idArtista = null) { Encola(new Pedido { Que = CatalogoBusca, Clave = (artista ?? "") + "\n" + (nombre ?? "") + "\n" + (idArtista ?? ""), Alguien = true, Listo = listo, Nivel = NivelAbre }); }
+        internal static string ClaveDiscoId(string artista, string nombre) { return MotorBusqueda.Normaliza(artista ?? "") + "\n" + MotorBusqueda.Normaliza(nombre ?? ""); }
         // UNA PAGINA DE UNA PARED (que: ParedArtista, ParedTodos o ParedCanciones; de: el id del artista, lo escrito o el nombre del artista;
         // desde: el offset, de 10 en 10). Lo que alguien mira: va antes que lo de la cuenta. La contestada, de memoria toda la sesion.
         internal static string ClavePagina(string de, int desde) { return desde.ToString(CultureInfo.InvariantCulture) + "\n" + (de ?? ""); }
@@ -653,6 +655,9 @@ namespace Rocola
                 int corte = p.Clave.IndexOf('\n');
                 string art = p.Clave.Substring(0, corte), nom = p.Clave.Substring(corte + 1), idArt = "";
                 int corteId = nom.LastIndexOf('\n'); if (corteId >= 0) { idArt = nom.Substring(corteId + 1); nom = nom.Substring(0, corteId); }   // (la 59, revision) el id del artista en Spotify, si el catalogo lo trae
+                // (spotify-12) el que ya se busco otra vez (30 dias): su id sin preguntar (quien lo abre lo vuelve a buscar si ese id ya no esta)
+                string deQuien = ClaveDiscoId(art, nom), sabido = RocolaOsSpotifyMemoria.DiscoId(deQuien);
+                if (sabido != null) return new RocolaOsSpotifyCatalogoDisco { Id = sabido, Nombre = nom, Artista = art, Tipo = "album", Recordado = true };
                 string q = "album:\"" + nom.Replace('"', ' ') + "\" artist:\"" + art.Replace('"', ' ') + "\"";
                 JsonDocument d = Pide(c, false, "/search?q=" + Uri.EscapeDataString(q) + "&type=album&limit=5&market=" + m, ref peticionesBusqueda, true, out error);
                 if (d == null) return null;
@@ -673,6 +678,7 @@ namespace Rocola
                     error = NoEsta; return null;
                 }
                 lock (cerrojo) { if (!discos.ContainsKey(mejor.Id)) Pon(discos, ordenDiscos, mejor.Id, mejor, TopeDiscos, false); }
+                RocolaOsSpotifyMemoria.GuardaDiscoId(deQuien, mejor.Id);
                 return mejor;
             }
             if (p.Que == ParedArtista || p.Que == ParedTodos || p.Que == ParedCanciones) return AtiendePagina(c, m, p, out error);
