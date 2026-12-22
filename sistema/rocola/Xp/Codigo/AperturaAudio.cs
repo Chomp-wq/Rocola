@@ -319,7 +319,7 @@ namespace Rocola
             LogError("PlayTrack " + System.IO.Path.GetFileName(t.Path), ex);
             if (!RocolaOsNoAnota(ex)) NoteIncompatible(t.Path, ex);   // ROCOLA OS g112: (XP) NoteIncompatible(t.Path, ex); — la pedida que aun se esta convirtiendo a WAV (funcion «convierte», RocolaOs/RocolaOs.Convierte.cs) no se anota en rocola_incompatibles.txt: XP la anotaria una vez para siempre con ese motivo
             RefundCredit();
-            ShowToast("No se pudo reproducir: credito devuelto", System.Drawing.Color.FromArgb(200, 80, 70));
+            ShowToast(RocolaOsSinCobro(nowPlaying) ? "No se pudo reproducir" : "No se pudo reproducir: credito devuelto", System.Drawing.Color.FromArgb(200, 80, 70));   // ROCOLA OS g2203: (XP) ShowToast("No se pudo reproducir: credito devuelto", System.Drawing.Color.FromArgb(200, 80, 70)); — (la 59) como g2184: lo que no se cobro no dice que devolvio un credito (el archivo que no abre)
             DisposePlaybackNow();
             long failedVersion = audioStartVersion;
             try
