@@ -41,6 +41,7 @@ namespace Rocola
         internal readonly string Fuente;         // «metar» (observado en un aeropuerto) o «» (Open-Meteo, forzado)
         internal readonly string Estacion;       // el id de la estacion del METAR («MMGL»)
         internal readonly float Km;              // su distancia al bar
+        internal const string FuenteMuestra = "muestra";   // una muestra de «Ver como se veria» (ROCOLA_CIELO_REAL no la pisa)
         internal const double ValeHoras = 3;
         internal static readonly RocolaOsClima Despejado0 = new RocolaOsClima(RocolaOsClimaTipo.Despejado, -1, 0f, 0f, 0f, 0f, float.NaN, float.NaN, true, DateTime.MinValue, false);
         internal RocolaOsClima(RocolaOsClimaTipo tipo, int codigo, float nubes, float lluvia, float viento, float direccion, float temperatura, float visibilidad,

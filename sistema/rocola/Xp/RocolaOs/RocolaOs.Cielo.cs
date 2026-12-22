@@ -368,7 +368,7 @@ namespace Rocola
             // (sin saber el lugar no se ensena el clima de la Ciudad de Mexico; el de ROCOLA_CLIMA y el de «Ver como se veria» si)
             bool lugarOk = f.LugarSabido || climaForzado != null || (verHasta > 0 && verClima != null);
             if (c != null && lugarOk && c.Vigente(DateTime.UtcNow)) { f.Clima = c; f.ClimaSabido = true; }
-            if (f.ClimaSabido) f.Real = RocolaOsCieloMuestra.De(f.Clima);
+            if (f.ClimaSabido || RocolaOsCieloMuestra.Forzado.Length > 0) f.Real = RocolaOsCieloMuestra.De(f.Clima);
             // el calendario (lo de hoy, con rocola_fechas.txt ya leido por el hilo)
             f.Hoy = RocolaOsCalendario.De(f.Local, Fechas);
             f.Esp = RocolaOsCieloLunaEsp.Calcula(f);

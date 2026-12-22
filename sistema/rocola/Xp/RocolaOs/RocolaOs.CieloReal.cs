@@ -7,6 +7,7 @@
 // clima de ahora) y, con la rama del clima, la serie de 15 en 15 minutos. Clave clima_real (de fabrica 1; funcion clima): en 0, lo de antes (nueve tipos).
 // Sin red, sin disco y sin memoria nueva por cuadro.
 using System;
+using System.Globalization;
 
 namespace Rocola
 {
@@ -28,6 +29,47 @@ namespace Rocola
         private static float U(float v) { return v > 0f ? (v < 1f ? v : 1f) : 0f; }   // (NaN: 0)
         // LA MUESTRA QUE SALE DEL CLIMA DE AHORA (total de nubes, tipo, mm/h, viento y visibilidad): sin las capas, se reparten por el tipo de clima
         internal static RocolaOsCieloMuestra De(RocolaOsClima c)
+        {
+            RocolaOsCieloMuestra m = DeClima(c);
+            return Forzado.Length == 0 || (c != null && c.Fuente == RocolaOsClima.FuenteMuestra) ? m : Encima(m, Forzado);
+        }
+        // ROCOLA_CIELO_REAL (pruebas): «bajas=0.4;medias=0;altas=0.2;total=0.5;espesor=0.1;desarrollo=0;lluvia=0;nieve=0;tormenta=0;bruma=0;viento=12;rafaga=20;direccion=270»
+        // (lo que no se diga queda como venia; sin «total», sale de las capas). Manda sobre el clima de afuera y sobre ROCOLA_CLIMA.
+        internal static readonly string Forzado = Environment.GetEnvironmentVariable("ROCOLA_CIELO_REAL") ?? "";
+        internal static RocolaOsCieloMuestra Encima(RocolaOsCieloMuestra deAntes, string texto)
+        {
+            RocolaOsCieloMuestra m = (RocolaOsCieloMuestra)deAntes.MemberwiseClone();
+            m.Sabida = true;
+            bool total = false, capas = false, rafaga = false;
+            foreach (string r in (texto ?? "").Split(';'))
+            {
+                int i = r.IndexOf('=');
+                float v;
+                if (i <= 0 || !float.TryParse(r.AsSpan(i + 1).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v) || !float.IsFinite(v)) continue;
+                switch (r.Substring(0, i).Trim().ToLowerInvariant())
+                {
+                    case "bajas": m.Bajas = U(v); capas = true; break;
+                    case "medias": m.Medias = U(v); capas = true; break;
+                    case "altas": m.Altas = U(v); capas = true; break;
+                    case "total": m.Total = U(v); total = true; break;
+                    case "espesor": m.Espesor = U(v); break;
+                    case "desarrollo": m.Desarrollo = U(v); break;
+                    case "lluvia": m.LluviaMm = Math.Max(0f, v); break;
+                    case "nieve": m.NieveMm = Math.Max(0f, v); break;
+                    case "tormenta": m.Tormenta = U(v); break;
+                    case "bruma": m.Bruma = U(v); break;
+                    case "viento": m.Viento = Math.Max(0f, v); break;
+                    case "rafaga": m.Rafaga = Math.Max(0f, v); rafaga = true; break;
+                    case "direccion": m.Direccion = v - 360f * (float)Math.Floor(v / 360f); break;
+                }
+            }
+            if (capas && !total) m.Total = Tapado(m.Bajas, m.Medias, m.Altas);
+            if (!rafaga || m.Rafaga < m.Viento) m.Rafaga = Math.Max(m.Rafaga, m.Viento);
+            return m;
+        }
+        // que parte del cielo tapan tres capas que se enciman al azar (las altas, delgadas, a medias)
+        internal static float Tapado(float bajas, float medias, float altas) { return U(1f - (1f - U(bajas)) * (1f - U(medias)) * (1f - 0.5f * U(altas))); }
+        private static RocolaOsCieloMuestra DeClima(RocolaOsClima c)
         {
             if (c == null || c.Tipo == RocolaOsClimaTipo.SinSaber) return SinSaber;
             RocolaOsCieloMuestra m = new RocolaOsCieloMuestra { Sabida = true, Viento = c.Viento, Rafaga = c.Viento, Direccion = c.Direccion, Total = U(c.Nubes) };
