@@ -99,7 +99,7 @@ namespace Rocola
         }
 
         // Izquierda y derecha: la anterior o la siguiente disponible, dando la vuelta. Arriba y abajo: el renglon de al lado (con la vuelta), la
-        // disponible mas cercana a la misma columna. Pura (la prueba --prueba-uso la usa).
+        // disponible mas cercana a la misma columna. Pura.
         internal static int RocolaOsLetrasMueve(bool[] hay, int sel, int dx, int dy)
         {
             int n = hay.Length;
