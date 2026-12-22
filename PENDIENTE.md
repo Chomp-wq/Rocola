@@ -258,3 +258,10 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
   - Adivinar la CANCION directo no: no hay datos de que trata cada una, y LRCLIB no busca por un pedazo de letra (probado con tres).
   - El dueno (22-12-2026): «Sí, hazme la maqueta para la 60», «Si queda para la 59 mejor que entre en la 59», «Haz que sea lo más preciso posible, revisa como está hecho el AKINATOR de verdad, ve si hay alguna base de datos gratuita». Maqueta jugable hecha (172 artistas). APROBADA el 22-12-2026: «No me acuerdo quién canta» y 8 portadas («Sí, prográmalo con las 8 portadas»). Se agrega: mas datos por artista, aprender de cada partida (contando) y la cancion mas conocida junto a cada portada.
   - Fuentes con permiso para un negocio: Wikidata, lo principal de MusicBrainz, las copias de Discogs y ListenBrainz (CC0). No: Last.fm, generos y etiquetas de MusicBrainz (no comerciales), ni el servicio de Akinator.
+
+## 9. Más optimizaciones de rendimiento, al terminar todo lo de la 59 (pedido del 22-12-2026)
+«Al terminar todo se buscaran más optimizaciónes de rendimiento, con que corra a 30 fps esta bien, pero preferiría más obviamente».
+- Empieza cuando esté junto y probado lo de la 59 (cielo nuevo y «No me acuerdo quién canta»).
+- Piso: 30 cuadros por segundo en la peor escena; la meta es 60. No se pone a 30 a propósito.
+- Primero se mide todo junto (p50, p95, p99, máximo, por escena) contra la 58; después se buscan mejoras por zonas: dibujo y tarjeta, cielo, memoria, hilos, sonido, disco, celular, sistema.
+- Revisar antes `HISTORIA.md` y lo ya descartado por medida, para no repetir.

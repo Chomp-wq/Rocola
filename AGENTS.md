@@ -15,7 +15,7 @@ Este archivo dice SOLO lo que hoy vale: reglas, decisiones del dueño en vigor y
 
 ## 2. Cómo se trabaja con el dueño
 - Lo que cambia lo que se ve, lo que se oye o cómo se usa: PRIMERO una maqueta, capturas o una prueba de oído, y el dueño decide. Lo que no cambia nada visible ni audible (rendimiento, robustez, errores) es automático, y se DEMUESTRA igual (huellas, capturas, bit a bit).
-- Nada puede bajar los cuadros por segundo: se mide p50, p95, p99 y el máximo. La meta es que el equipo trabaje lo menos posible («menos trabajo, menos ruido eléctrico»).
+- Nada puede bajar los cuadros por segundo: se mide p50, p95, p99 y el máximo. La meta es que el equipo trabaje lo menos posible («menos trabajo, menos ruido eléctrico»). Piso (22-12-2026: «con que corra a 30 fps esta bien, pero preferiría más obviamente»): nunca menos de 30 cuadros por segundo; la meta sigue siendo 60.
 - No afirmar que algo funciona en el A4, con Spotify o Soloist de verdad, ni que suena mejor, sin haberlo probado allí. Decir qué pasó y qué no.
 - Hablarle en español sencillo, corto y sin tecnicismos. No proponer compras de equipo sin preguntarle antes qué tiene. No volver a proponer lo de la sección 11.
 - Forma de trabajo: la sesión orquesta, revisa y junta; el código lo escriben agentes Sonnet; cada entrega se revisa y se prueba antes de juntarla.
@@ -89,7 +89,7 @@ Este archivo dice SOLO lo que hoy vale: reglas, decisiones del dueño en vigor y
 - Las llaves (Spotify, Soloist, GitHub, teléfonos, Genius) van en archivos 0600; nunca en la bitácora, la USB, el respaldo ni enteras en pantalla.
 
 ## 11. Lo que el dueño NO quiere (no volver a proponerlo sin que lo pida)
-- IA de cualquier tipo (sonido, letras, elegir música). Bajar a 30 cuadros o la resolución. Pantalla táctil. Navegador. Rocola en casa y el buzón. TIDAL, librespot. «Modo clásico» de rocola antigua. Cara en la estrella.
+- IA de cualquier tipo (sonido, letras, elegir música). Poner la rocola a 30 cuadros a propósito, o bajar la resolución. Pantalla táctil. Navegador. Rocola en casa y el buzón. TIDAL, librespot. «Modo clásico» de rocola antigua. Cara en la estrella.
 - Corte de caja, aviso de monedero trabado, tope de repeticiones, prender y apagar a su horario, paquete con regalo, batalla de la semana, colecciones de nostalgia (F25), «Dónde voy» al hojear, botón físico de buscar, elegir por pasos género-artista-canción, QR para clientes, «las favoritas del billar», créditos al azar, números inventados, subir el volumen para vender más.
 - Sonido no elegido: volumen según el ruido, ecualizador por zona, y las técnicas 12, 14 a 22 y 24.
 - Descartado por medida: gc_conserve, mesa_glthread, PGO, FFT más grande, FMA, texturas comprimidas, más módulos en GRUB.
