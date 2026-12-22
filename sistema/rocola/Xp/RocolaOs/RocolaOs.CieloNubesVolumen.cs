@@ -240,6 +240,9 @@ namespace Rocola
                     float l = 0.3f * dst[i] + 0.55f * dst[i + 1] + 0.15f * dst[i + 2];
                     for (int k = 0; k < 3; k++) dst[i + k] += (l - dst[i + k]) * gris;
                 }
+            // con el cielo cerrado la orilla es la luz del relampago por dentro: clara, venga de donde venga
+            for (int i = 21; i < Colores; i += 3)
+            { dst[i] += (0.8f - dst[i]) * nublado; dst[i + 1] += (0.86f - dst[i + 1]) * nublado; dst[i + 2] += (1f - dst[i + 2]) * nublado; }
             // con el astro al centro (ni a la izquierda ni a la derecha) lo de los lados llega de arriba: si no, a mediodia las nubes saldrian grises
             float centro = 0.5f * (1f - Math.Abs(derecha * 2f - 1f));
             for (int i = 0; i < 3; i++) dst[3 + i] += centro * (dst[i] + dst[6 + i]);
@@ -534,7 +537,12 @@ namespace Rocola
             {
                 nv9 = 0;
                 float a = Math.Min(1f, rayoA * 2.2f);
-                if (rayoK >= MantoBase) { int j = rayoK - MantoBase; Franja(j, mantoP[j] + RocolaOsNubesAtlas.OrillaManto, a, 3, Cx[rayoK], 0, 0.24f * e.Ancho); }
+                if (rayoK >= MantoBase)
+                {   // la franja del rayo y la de en medio (la de arriba queda casi tapada por los adornos)
+                    int j = rayoK - MantoBase;
+                    Franja(1, mantoP[1] + RocolaOsNubesAtlas.OrillaManto, a, 3, Cx[rayoK], 0, 0.26f * e.Ancho);
+                    if (j != 1) Franja(j, mantoP[j] + RocolaOsNubesAtlas.OrillaManto, a, 3, Cx[rayoK], 0, 0.26f * e.Ancho);
+                }
                 else Cumulo9(rayoK, vp[rayoK] - RocolaOsNubesAtlas.Cumulo + RocolaOsNubesAtlas.OrillaCumulo, a, 0, 0, 0, 1);
                 if (nv9 > 0) st.DrawTexturedBatch((IntPtr)RocolaOsNubesAtlas.Textura, bv9, nv9 / 3);
                 rayoK = -1;
