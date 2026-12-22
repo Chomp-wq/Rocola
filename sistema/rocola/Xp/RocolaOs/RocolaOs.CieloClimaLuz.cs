@@ -182,6 +182,7 @@ namespace Rocola
         {
             RocolaOsClimaLuces.Esc = e.Alto / 768f; RocolaOsClimaLuces.Hz = e.Horizonte;
             float cx, cy, r; bool hayLuna = RocolaOsCieloLuna.LunaDeAhora(e, out cx, out cy, out r);   // (1-12-2026, luna B) la luna de ahora
+            if (f.LunaNueva && hayLuna) { float x0, y0, r0; Form1.SitioLuna(e.Ancho, e.Alto, out x0, out y0, out r0); r = Math.Min(r, r0); }   // (la 59) con la luna mas grande, este brillo mide lo de antes (se rellena igual)
             float noche = RocolaOsCielo.NocheCuadro;
             float mA = Math.Max(RocolaOsCieloClimaVista.Luna, noche * 0.7f) * (0.4f + 0.6f * (float)Math.Max(0.0, Math.Min(1.0, f.LunaLuz)));
             Pon(0, cx, cy, r, hayLuna ? mA : 0f, 222f, 228f, 255f);   // (sin luna a la vista, nada brilla hacia un sitio vacio)

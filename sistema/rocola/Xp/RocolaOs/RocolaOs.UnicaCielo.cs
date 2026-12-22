@@ -73,11 +73,6 @@ namespace Rocola
                         fabrica: 0, claveConfig: "luna_del_cielo", motivo: f.UnicaSinTarjeta),
                     UnicaB.Os("La luna de verdad", "El mapa real de la luna, con su relieve.", "luna_real", sinCielo),
                     UnicaB.Os("Nubes pintadas", "Con la luz del sol o de la luna.", "nubes", sinCielo)),
-                UnicaTarjeta.Nueva("SOL, LUNA Y COLORES", unicaCAqua, 0,
-                    UnicaB.Os("Colores de cada hora", "Siguen las nubes y la neblina de afuera.", "cielo_colores", sinCielo, nuevo: true),
-                    UnicaB.Os("Resplandor del sol y la luna", "La luz ancha que pintan en el cielo.", "astro_luz", sinCielo, nuevo: true),
-                    UnicaB.Os("Sol nuevo", "Suave, y dorado cuando está bajo.", "sol_nuevo", sinCielo, nuevo: true),
-                    UnicaB.Os("Luna nueva", "Más grande, con sus cráteres.", "luna_nueva", sinCielo, nuevo: true)),
                 UnicaTarjeta.Nueva("LUNAS ESPECIALES", unicaCLila2, 1,
                     UnicaB.Os("Lunas especiales", "Luna de sangre y eclipses en sus fechas, superluna y luna dorada.", "lunas_especiales", sinLunaReal, nuevo: true),
                     UnicaFilas.Deslizador("Rojo de la luna de sangre", "Cuánto tiñe de rojo todo lo demás.", 0, 100,
@@ -405,7 +400,12 @@ namespace Rocola
             Func<string> sinPortada = () => fondoPortadaOn ? null : "Necesita «El fondo toma el color…».";
             return new[]
             {
-                UnicaTarjeta.Nueva("LOS COLORES DEL FONDO", unicaCAmbar, -1,
+                UnicaTarjeta.Nueva("SOL, LUNA Y COLORES", unicaCAqua, 0,
+                    UnicaB.Os("Colores de cada hora", "Siguen las nubes y la neblina de afuera.", "cielo_colores", UnicaB.Idea("cielo", "Cielo vivo"), nuevo: true),
+                    UnicaB.Os("Resplandor del sol y la luna", "La luz ancha que pintan en el cielo.", "astro_luz", UnicaB.Idea("cielo", "Cielo vivo"), nuevo: true),
+                    UnicaB.Os("Sol nuevo", "Suave, y dorado cuando está bajo.", "sol_nuevo", UnicaB.Idea("cielo", "Cielo vivo"), nuevo: true),
+                    UnicaB.Os("Luna nueva", "Más grande, con sus cráteres.", "luna_nueva", UnicaB.Idea("cielo", "Cielo vivo"), nuevo: true)),
+                UnicaTarjeta.Nueva("LOS COLORES DEL FONDO", unicaCAmbar, 1,
                     UnicaFilas.Interruptor("El fondo toma el color de la portada", "Del disco se toma solo de qué color es.", () => fondoPortadaOn,
                         v => { fondoPortadaOn = v; if (f.nowPlaying != null && !f.nowPlaying.IsVideo) { try { f.ApplyGenreBackground(f.nowPlaying.Song, f.nowPlaying.Disc); } catch (Exception ex) { RocolaOs.Falla("ventana-unica", "el fondo de la portada", ex); } } },
                         fabrica: true, claveConfig: "fondo_portada"),
