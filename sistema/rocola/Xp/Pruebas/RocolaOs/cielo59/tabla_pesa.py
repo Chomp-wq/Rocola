@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# tabla_pesa.py CARPETA "escenas" "vistas": la tabla de pesa.sh. Ventana (s desde el primer cuadro): extendido 34-47 (el cielo grande), pared 13-25. Solo cuadros que repintan.
+# tabla_pesa.py CARPETA "escenas" "vistas": la tabla de pesa.sh. Ventana (s desde el primer cuadro): extendido 34-47 (el cielo grande), pared 15-25 (antes de los 15 s acaban cosas del arranque). Solo cuadros que repintan.
 import sys, os, glob, statistics as st
 o, esc, vistas = sys.argv[1], sys.argv[2].split(), sys.argv[3].split()
-VENT = {"extendido": (34.0, 47.0), "pared": (13.0, 25.0)}
+VENT = {"extendido": (34.0, 47.0), "pared": (15.0, 25.0)}
 def lee(f, v):
     a, b = VENT[v]; r = []
     for l in open(f):

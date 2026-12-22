@@ -538,10 +538,9 @@ namespace Rocola
                 nv9 = 0;
                 float a = Math.Min(1f, rayoA * 2.2f);
                 if (rayoK >= MantoBase)
-                {   // la franja del rayo y la de en medio (la de arriba queda casi tapada por los adornos)
-                    int j = rayoK - MantoBase;
-                    Franja(1, mantoP[1] + RocolaOsNubesAtlas.OrillaManto, a, 3, Cx[rayoK], 0, 0.26f * e.Ancho);
-                    if (j != 1) Franja(j, mantoP[j] + RocolaOsNubesAtlas.OrillaManto, a, 3, Cx[rayoK], 0, 0.26f * e.Ancho);
+                {   // una sola franja (la de arriba queda casi tapada por los adornos: entonces la de en medio), poco rato y poca area
+                    int j = Math.Max(1, rayoK - MantoBase);
+                    Franja(j, mantoP[j] + RocolaOsNubesAtlas.OrillaManto, a, 3, Cx[rayoK], 0, 0.19f * e.Ancho);
                 }
                 else Cumulo9(rayoK, vp[rayoK] - RocolaOsNubesAtlas.Cumulo + RocolaOsNubesAtlas.OrillaCumulo, a, 0, 0, 0, 1);
                 if (nv9 > 0) st.DrawTexturedBatch((IntPtr)RocolaOsNubesAtlas.Textura, bv9, nv9 / 3);
@@ -554,7 +553,7 @@ namespace Rocola
         {
             if (rgb == 0xBEBEFA && sesgo == 0f) { rayoK = k; rayoA = a; rayoMs = cuadroMs; a *= 0.55f; }
             const int n = 12;
-            float rx = Rx[k] * 1.5f, ry = Math.Max(Ry[k] * 3f, Rx[k] * 0.6f);
+            float rx = Rx[k] * (k >= MantoBase ? 1.1f : 1.5f), ry = Math.Max(Ry[k] * (k >= MantoBase ? 2f : 3f), Rx[k] * (k >= MantoBase ? 0.4f : 0.6f));
             uint c0 = ColorL(rgb, a), c1 = ColorL(rgb, 0f);
             for (int s = 0; s < n; s++)
             {
