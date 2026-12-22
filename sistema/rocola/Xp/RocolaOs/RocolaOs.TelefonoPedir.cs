@@ -152,7 +152,7 @@ namespace Rocola
         private TfDeshacer tfDeshacer;
 
         // (la 59) el nombre como se lee en la rocola, sin el numero de pista del archivo («03 - Titulo»). SOLO para lo que se manda al telefono: ni el titulo guardado ni las claves cambian
-        internal static string TelTitulo(string titulo, string ruta) { return RocolaOsSpotify.EsUriDeCancion(ruta) ? titulo : TituloSinPista(titulo); }
+        internal static string TelTitulo(string titulo, string ruta) { return RocolaOsSpotify.EsUriDeCancion(ruta) ? titulo : RocolaOsRep59SinCero(TituloSinPista(titulo) ?? ""); }   // (la 59) tambien «02 Titulo», sin guion
         private static string TelTitulo(PlayItem it, string titulo) { return it != null && !it.IsVideo && it.Song != null ? TelTitulo(titulo, it.Song.Path) : titulo; }
 
         private static string TfTitulo(PlayItem it)
