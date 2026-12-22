@@ -473,7 +473,7 @@ namespace Rocola
         {
             if (!Va) return "mal: el cielo vivo no va (ROCOLA_OS o las cuatro funciones apagadas)";
             RocolaOsClima c = string.IsNullOrWhiteSpace(clima) ? null : RocolaOsClima.Forzar(clima);
-            if (!string.IsNullOrWhiteSpace(clima) && c == null) return "mal: el clima «" + clima + "» no es ninguno (despejado, poco, nublado, neblina, llovizna, lluvia, aguacero, tormenta, nieve)";
+            if (!string.IsNullOrWhiteSpace(clima) && c == null) return "mal: el clima «" + clima + "» no es ninguno (despejado, poco, nublado, neblina, llovizna, lluvia, aguacero, tormenta, nieve, pocas, medio, claro, oscuro)";
             verLocal = local.HasValue ? DateTime.SpecifyKind(local.Value, DateTimeKind.Local) : (DateTime?)null;
             verDesde = DateTime.Now; verClima = c;
             Form1 r = RocolaOs.LaRocola;

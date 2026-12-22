@@ -28,17 +28,22 @@ namespace Rocola
 
         private static float U(float v) { return v > 0f ? (v < 1f ? v : 1f) : 0f; }   // (NaN: 0)
         // LA MUESTRA QUE SALE DEL CLIMA DE AHORA (total de nubes, tipo, mm/h, viento y visibilidad): sin las capas, se reparten por el tipo de clima
-        internal static RocolaOsCieloMuestra De(RocolaOsClima c)
+        internal static RocolaOsCieloMuestra De(RocolaOsClima c) { return De(c, DateTime.UtcNow); }
+        // utc: el momento de la serie de 15 en 15 y la edad de lo observado (RocolaOs.CieloSerie.cs); una muestra de «Ver como se veria» es la que es
+        internal static RocolaOsCieloMuestra De(RocolaOsClima c, DateTime utc)
         {
+            if (c != null && c.Muestra != null) return c.Muestra;
             RocolaOsCieloMuestra m = DeClima(c);
-            return Forzado.Length == 0 || (c != null && c.Fuente == RocolaOsClima.FuenteMuestra) ? m : Encima(m, Forzado);
+            if (c != null && !c.Forzado && c.Tipo != RocolaOsClimaTipo.SinSaber && (c.Serie != null || c.Obs != null)) m = RocolaOsCieloDatos.De(c, utc, m);
+            return Forzado.Length == 0 ? m : Encima(m, Forzado);
         }
+        internal RocolaOsCieloMuestra Copia() { return (RocolaOsCieloMuestra)MemberwiseClone(); }
         // ROCOLA_CIELO_REAL (pruebas): «bajas=0.4;medias=0;altas=0.2;total=0.5;espesor=0.1;desarrollo=0;lluvia=0;nieve=0;tormenta=0;bruma=0;viento=12;rafaga=20;direccion=270»
         // (lo que no se diga queda como venia; sin «total», sale de las capas). Manda sobre el clima de afuera y sobre ROCOLA_CLIMA.
         internal static readonly string Forzado = Environment.GetEnvironmentVariable("ROCOLA_CIELO_REAL") ?? "";
         internal static RocolaOsCieloMuestra Encima(RocolaOsCieloMuestra deAntes, string texto)
         {
-            RocolaOsCieloMuestra m = (RocolaOsCieloMuestra)deAntes.MemberwiseClone();
+            RocolaOsCieloMuestra m = deAntes.Copia();
             m.Sabida = true;
             bool total = false, capas = false, rafaga = false;
             foreach (string r in (texto ?? "").Split(';'))
@@ -98,9 +103,29 @@ namespace Rocola
         internal static float Bajas, Medias, Altas, Total, Espesor, Desarrollo, LluviaMm, NieveMm, Tormenta, Bruma, Viento, Rafaga, Direccion = 270f;
         internal static bool Listo;
         private static float H(float v, float o, float k) { return v + (o - v) * k; }
+        private static int veces, vistas; private static double msVisto = -1;
+        // (la lluvia lo llama: una vez por cuadro, y solo actualiza si nadie mas lo hizo desde el cuadro anterior)
+        internal static void SiNadie(RocolaOsCieloFoto f, double ms, double dt)
+        {
+            if (ms == msVisto) return;
+            msVisto = ms;
+            if (veces == vistas) Actualiza(f, (float)dt);
+            vistas = veces;
+        }
+        // LAS RAFAGAS: una cada 10 a 25 s, que dura de 2 a 4 s y sube y baja suave (0 a 1) a los s segundos. Pura.
+        internal static float Soplo(double s)
+        {
+            long v = (long)Math.Floor(s / 17.5);
+            double u = s - v * 17.5 - 7.5 * Azar(v, 1u), dura = 2.0 + 2.0 * Azar(v, 2u);
+            if (u <= 0 || u >= dura) return 0f;
+            double x = Math.Sin(Math.PI * u / dura);
+            return (float)(x * x);
+        }
+        private static double Azar(long n, uint s) { uint a = ((uint)n * 2654435761u) ^ (s * 2246822519u); a ^= a >> 15; a *= 3266489917u; a ^= a >> 16; return (a & 0xFFFFFF) / 16777216.0; }
         internal static void Actualiza(RocolaOsCieloFoto f, float dt)
         {
             if (f == null) return;
+            veces++;
             RocolaOsCieloMuestra m = f.Real ?? RocolaOsCieloMuestra.SinSaber;
             double tau = !Listo ? 0 : (f.VerComo || f.Salto || (f.ClimaSabido && f.Clima.Forzado) ? 1.5 : 90.0);
             float k = tau <= 0 ? 1f : 1f - (float)Math.Exp(-dt / tau);

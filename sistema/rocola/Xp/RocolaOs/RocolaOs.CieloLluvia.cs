@@ -74,15 +74,17 @@ namespace Rocola
         private static void P(float x, float y, uint c) { buf[nv].X = x; buf[nv].Y = y; buf[nv].Z = 0f; buf[nv].Rhw = 1f; buf[nv].Color = c; buf[nv].U = 0f; buf[nv].V = 0f; nv++; }
         // UN CUADRO de lluvia o nieve: arma la malla (sin dibujar); devuelve los triangulos. 'llueve' 0-1, 'nieva' 0-1, 'nivel' la luz del sol 0-1. Pura salvo por
         // la fase y por las luces (RocolaOsClimaLuces: sin ellas, nada brilla de mas ni se atenua).
-        internal static int Arma(int ancho, float hz, float alto, float lluvia, float nieva, float dirX, float viento, float calma, float nivel, double dt)
+        // largo, vel, alfa y soplo (la 59, con clima_real): la llovizna mas corta, lenta y tenue que el aguacero; la rafaga inclina mas. Sin ellos, como en la 58.
+        internal static int Arma(int ancho, float hz, float alto, float lluvia, float nieva, float dirX, float viento, float calma, float nivel, double dt,
+                                 float largo = 1f, float vel = 1f, float alfa = 1f, float soplo = 0f)
         {
             nv = 0;
-            fase += dt * (0.55 + 0.45 * calma);
+            fase += dt * (0.55 + 0.45 * calma) * vel;
             bool nieve = nieva > 0.02f;
             int n = Cuantas(nieve ? nieva : lluvia, calma);
             if (n > 1 && RocolaOsLigera53.Si) n = RocolaOsLigera53.Mitad(n);   // (la 53) «Ligera»: la mitad de la lluvia y de la nieve
             if (n <= 0 || hz < 20f) return 0;
-            float esc = alto / 768f, incl = Inclina(dirX, viento);
+            float esc = alto / 768f, incl = Inclina(dirX, viento) + soplo * dirX;
             float ka = Math.Min(1f, nieve ? nieva * 1.2f : 1f);
             for (int i = 0; i < n; i++)
             {
@@ -114,14 +116,15 @@ namespace Rocola
                     continue;
                 }
                 float vyr = (c ? 560f : 300f) * esc, len = (c ? 34f : 15f) * rl[i] * esc;
-                float spanr = hz + len + 8f;
+                float spanr = hz + len + 8f;                                           // (el recorrido no cambia con el largo: si no, las gotas saltarian)
+                len *= largo;
                 double t = rp[i] + fase * vyr / spanr; t -= Math.Floor(t);
                 float yh2 = (float)(t * spanr) - 4f;                                  // la cabeza (abajo) de la raya
                 float x0 = rx[i] * ancho + incl * yh2;                                // (la x de la cabeza: se inclina con la altura)
                 x0 -= (float)Math.Floor(x0 / ancho) * ancho;
                 float yt = yh2 - len; if (yt >= hz || yh2 < 0f) continue;
                 float xt = x0 - incl * len;
-                float yc = yh2, xc = x0, ac = (c ? 0.50f : 0.32f);
+                float yc = yh2, xc = x0, ac = (c ? 0.50f : 0.32f) * alfa;
                 if (yc > hz) { float u = (hz - yt) / (yh2 - yt); xc = xt + (x0 - xt) * u; yc = hz; ac *= u; }
                 float dx = xc - xt, dy = yc - yt, ln = (float)Math.Sqrt(dx * dx + dy * dy); if (ln < 0.5f) continue;
                 // el texto atenua la raya; la luz de detras (la luna, la aurora, la estrella, las luces de las fiestas) la hace brillar y la tine de su color
@@ -146,9 +149,24 @@ namespace Rocola
             if (e.Ancho < 64 || e.Alto < 64) return;
             GpuStarfield st = p.RocolaOsEstrellas; if (st == null) return;
             RocolaOsCieloClimaVista.Actualiza();
-            float llueve = RocolaOsCieloClimaVista.Lluvia, nieva = RocolaOsCieloClimaVista.Nieve;
+            if (f.ClimaReal) RocolaOsCieloReal.SiNadie(f, e.Ms, e.Dt);
+            float llueve = RocolaOsCieloAgua.Lluvia, nieva = RocolaOsCieloAgua.Nieve;
             if (llueve < 0.02f && nieva < 0.02f) return;
-            int tris = Arma(e.Ancho, e.Horizonte, e.Alto, llueve, nieva, RocolaOsCieloClimaVista.DirX, RocolaOsCieloClimaVista.Viento, e.Calma, RocolaOsCieloClimaVista.Sol, e.Dt);
+            float dirX = RocolaOsCieloClimaVista.DirX, viento = RocolaOsCieloClimaVista.Viento, largo = 1f, vel = 1f, alfa = 1f, soplo = 0f;
+            if (f.ClimaReal)
+            {
+                // continuo por los mm: de llovizna (rayas cortas, lentas y tenues) a aguacero; y las rafagas la inclinan y la sueltan
+                float mm = RocolaOsCieloReal.LluviaMm, k = Math.Min(1f, mm / 6f);
+                dirX = RocolaOsCieloClimaVista.DireccionX(RocolaOsCieloReal.Direccion); viento = RocolaOsCieloReal.Viento;
+                float fuerza = Math.Max(0f, Math.Min(1f, (RocolaOsCieloReal.Rafaga - RocolaOsCieloReal.Viento) / 25f));
+                float r = fuerza * RocolaOsCieloReal.Soplo(e.Ms / 1000.0) * e.Calma;
+                soplo = 0.35f * r;
+                float incl = Math.Abs(Inclina(dirX, viento) + soplo * dirX);
+                largo = (0.55f + 0.45f * k) / (float)Math.Sqrt(1f + incl * incl);      // (nunca mas larga que la de la 58: lo que rellena no sube)
+                vel = (0.7f + 0.3f * k) * (1f + 0.25f * r);
+                alfa = 0.75f + 0.25f * Math.Min(1f, mm / 4f);
+            }
+            int tris = Arma(e.Ancho, e.Horizonte, e.Alto, llueve, nieva, dirX, viento, e.Calma, RocolaOsCieloClimaVista.Sol, e.Dt, largo, vel, alfa, soplo);
             if (tris > 0) st.DrawMesh(buf, tris);
         }
         internal static Tarjeta.Vtx[] Malla { get { return buf; } }
@@ -156,6 +174,35 @@ namespace Rocola
         [ModuleInitializer]
 #pragma warning restore CA2255
         internal static void Registra() { RocolaOsCielo.PonPintor(RocolaOsCieloCapa.TrasFondo, new RocolaOsCieloLluvia()); }
+    }
+
+    // CUANTA AGUA Y CUANTA BRUMA SE VEN AHORA (la 59): con clima_real salen de los numeros suavizados (RocolaOs.CieloReal.cs); en 0, los del tipo de clima
+    internal static class RocolaOsCieloAgua
+    {
+        private static bool Real { get { RocolaOsCieloFoto f = RocolaOsCielo.Foto; return f != null && f.ClimaReal && f.ClimaSabido && RocolaOsCieloReal.Listo; } }
+        internal static float Lluvia { get { return Real ? CuantaLluvia(RocolaOsCieloReal.LluviaMm) : RocolaOsCieloClimaVista.Lluvia; } }
+        internal static float Nieve { get { return Real ? CuantaNieve(RocolaOsCieloReal.NieveMm) : RocolaOsCieloClimaVista.Nieve; } }
+        // la franja de niebla: con lluvia o nieve, la bruma que haya; en seco solo la niebla de verdad (de 0,4 a 0,6 entra suave): la calima ligera la pinta el cielo
+        internal static float Niebla
+        {
+            get
+            {
+                if (!Real) return RocolaOsCieloClimaVista.Niebla;
+                float b = RocolaOsCieloReal.Bruma, moja = Math.Min(1f, (RocolaOsCieloReal.LluviaMm + RocolaOsCieloReal.NieveMm) / 0.3f);
+                return b * Math.Max(moja, Math.Max(0f, Math.Min(1f, (b - 0.4f) / 0.2f)));
+            }
+        }
+        private static readonly float[] LlMm = { 0f, 0.05f, 0.3f, 1f, 2.5f, 4f, 8f, 10f, 14f }, LlV = { 0f, 0.07f, 0.25f, 0.40f, 0.56f, 0.66f, 0.85f, 0.90f, 1f };
+        private static readonly float[] NiMm = { 0f, 0.1f, 0.5f, 2f, 5f, 10f }, NiV = { 0f, 0.2f, 0.45f, 0.6f, 0.85f, 1f };
+        // cuantas rayas (0 a 1) con tantos mm/h: nunca mas que las del tipo de la 58 con los mismos mm. Pura.
+        internal static float CuantaLluvia(float mm) { return Tabla(LlMm, LlV, mm); }
+        internal static float CuantaNieve(float mm) { return Tabla(NiMm, NiV, mm); }
+        private static float Tabla(float[] x, float[] y, float v)
+        {
+            if (!(v > 0f)) return 0f;
+            for (int i = 1; i < x.Length; i++) if (v <= x[i]) return y[i - 1] + (y[i] - y[i - 1]) * (v - x[i - 1]) / (x[i] - x[i - 1]);
+            return y[y.Length - 1];
+        }
     }
 
     // CL3: LOS RELAMPAGOS (los pinta la capa de las nubes: dentro de ellas, detras de todo lo demas)
@@ -180,9 +227,13 @@ namespace Rocola
         // lo que pasa en un cuadro: (nada a la vista: se reinicia)
         internal static void Pinta(GpuStarfield st, RocolaOsCieloEscena e, RocolaOsCieloFoto f)
         {
-            Destello = 0f;
-            if (!f.CL3 || !f.ClimaSabido || RocolaOsCieloClimaVista.Tormenta < 0.5f || RocolaOsCieloNubes.Visibles <= 0) { enFlash = false; proximo = -1; return; }
+            Destello = 0f; Lejos = 0f;
+            // (la 59) con clima_real, de 0,15 a 0,7 (posible o lejos) solo resplandores en el horizonte; de ahi arriba, en las nubes, y mas seguido cuanto mas fuerte
+            float fuerte = f.ClimaReal ? RocolaOsCieloReal.Tormenta : RocolaOsCieloClimaVista.Tormenta;
+            if (!f.CL3 || !f.ClimaSabido) { enFlash = false; proximo = -1; return; }
             double t = e.Ms / 1000.0;
+            if (f.ClimaReal && fuerte >= 0.15f && fuerte < 0.7f) { enFlash = false; proximo = -1; DeLejos(t, fuerte, e.Calma); return; }
+            if (fuerte < (f.ClimaReal ? 0.7f : 0.5f) || RocolaOsCieloNubes.Visibles <= 0) { enFlash = false; proximo = -1; return; }
             if (proximo < 0) proximo = Math.Max(t + 2.0 + 4.0 * Azar(), ultimoInicio + 6.0);
             if (!enFlash && t >= proximo && e.Calma >= 0.95f)
             {
@@ -190,7 +241,7 @@ namespace Rocola
                 for (int k = 0; k < RocolaOsCieloNubes.Max; k++)
                     if (RocolaOsCieloNubes.Al[k] > 0.25f && RocolaOsCieloNubes.Cx[k] > 0.08f * e.Ancho && RocolaOsCieloNubes.Cx[k] < 0.92f * e.Ancho) cand[ok++] = k;
                 if (ok == 0) { proximo = t + 1.0; return; }
-                nube = cand[(int)(Azar() * ok) % ok]; enFlash = true; inicio = t; ultimoInicio = t; proximo = t + Intervalo(Azar());
+                nube = cand[(int)(Azar() * ok) % ok]; enFlash = true; inicio = t; ultimoInicio = t; proximo = t + Intervalo(Azar()) + (f.ClimaReal ? 20.0 * (1f - fuerte) : 0.0);
                 Apunta(t);
             }
             if (!enFlash) return;
@@ -198,13 +249,21 @@ namespace Rocola
             float env = Envolvente(u);
             if (u >= DuraS) { enFlash = false; return; }
             float al = Math.Min(1f, RocolaOsCieloNubes.Al[nube] / 0.5f);
-            float a0 = Suma * env * e.Calma * al;
+            float a0 = Suma * env * e.Calma * al * (f.ClimaReal ? 0.6f + 0.4f * fuerte : 1f);
             if (a0 <= 0.003f) return;
             a0 *= 1f - 0.8f * RocolaOsClimaLuces.Proteccion(RocolaOsCieloNubes.Cx[nube], RocolaOsCieloNubes.Cy[nube]);   // (sobre el texto, mas tenue)
             Destello = env * e.Calma * al;
             // la nube se enciende por dentro CON SU FORMA (sus manchas sumadas), no una mancha redonda; sin destello de pantalla
             int tris = RocolaOsCieloNubes.ArmaLuz(nube, 0xBEBEFA, a0, 0f);
             if (tris > 0) st.DrawMeshAdd(RocolaOsCieloNubes.MallaLuz, tris);
+        }
+        internal static float Lejos;        // el resplandor de un relampago lejano (0 a 1): lo pinta la niebla sobre el horizonte
+        private static double lejosDesde = -100, lejosProximo = -1;
+        private static void DeLejos(double t, float fuerte, float calma)
+        {
+            if (lejosProximo < 0) lejosProximo = t + 3.0 + 6.0 * Azar();
+            if (t >= lejosProximo && calma >= 0.95f) { lejosDesde = t; lejosProximo = t + 10.0 + 20.0 * Azar() + 15.0 * (0.7f - fuerte); }
+            Lejos = Envolvente(t - lejosDesde) * calma * (0.4f + 0.6f * fuerte);
         }
         // (pruebas: ROCOLA_CIELO_RELAMPAGOS=archivo: la hora de cada comienzo, en segundos)
         private static void Apunta(double t)
@@ -233,11 +292,12 @@ namespace Rocola
             return a * niebla;
         }
         // arma la franja (3 bandas por columna); devuelve los triangulos
-        internal static int Arma(int ancho, float hz, float niebla, double t, float calma)
+        // lejos: el resplandor de un relampago lejano (0 a 1): aclara la raya de la franja que ya se pinta, sin rellenar de mas; sin niebla, una franja baja ese instante
+        internal static int Arma(int ancho, float hz, float niebla, double t, float calma, float lejos = 0f)
         {
             nv = 0;
-            if (niebla <= 0.01f || hz < 40f) return 0;
-            float y0 = hz * 0.80f, y1 = hz * (RocolaOsCieloDia.Regla3Hasta / RocolaOsCieloDia.HorizonteMaqueta), y2 = hz;
+            if ((niebla <= 0.01f && lejos <= 0.02f) || hz < 40f) return 0;
+            float y0 = hz * (niebla <= 0.01f ? 0.93f : 0.80f), y1 = hz * (RocolaOsCieloDia.Regla3Hasta / RocolaOsCieloDia.HorizonteMaqueta), y2 = hz;
             float lr = RocolaOsCieloClimaVista.LitR, lg = RocolaOsCieloClimaVista.LitG, lb = RocolaOsCieloClimaVista.LitB;
             // (el cuerpo de la niebla tiene la luz de una nube; en la franja fina de la raya, algo mas clara)
             uint cuerpo = Rgba(lr, lg, lb, 0f);
@@ -250,7 +310,14 @@ namespace Rocola
                 uint t0 = Rgba(lr, lg, lb, 0f);
                 uint a1 = Rgba(lr, lg, lb, Alfa(y1, hz, niebla) * va), b1 = Rgba(lr, lg, lb, Alfa(y1, hz, niebla) * vb);
                 float mr = Math.Min(255f, lr * 1.45f), mg = Math.Min(255f, lg * 1.45f), mb = Math.Min(255f, lb * 1.45f);
-                uint a2 = Rgba(mr, mg, mb, Alfa(y2, hz, niebla) * va), b2 = Rgba(mr, mg, mb, Alfa(y2, hz, niebla) * vb);
+                float al = Alfa(y2, hz, niebla);
+                if (lejos > 0f)
+                {
+                    // (mas fuerte en una parte del horizonte: la tormenta esta de un lado)
+                    float cerca = Math.Max(0f, 1f - Math.Abs((c + 0.5f) / Columnas - 0.72f) * 2.2f), k2 = lejos * cerca;
+                    mr += (200f - mr) * k2; mg += (200f - mg) * k2; mb += (255f - mb) * k2; al += (0.55f - al) * k2 * 0.7f;
+                }
+                uint a2 = Rgba(mr, mg, mb, al * va), b2 = Rgba(mr, mg, mb, al * vb);
                 P(xa, y0, t0); P(xb, y0, t0); P(xa, y1, a1);
                 P(xb, y0, t0); P(xb, y1, b1); P(xa, y1, a1);
                 P(xa, y1, a1); P(xb, y1, b1); P(xa, y2, a2);
@@ -271,7 +338,8 @@ namespace Rocola
             if (e.Ancho < 64 || e.Alto < 64) return;
             GpuStarfield st = p.RocolaOsEstrellas; if (st == null) return;
             RocolaOsCieloClimaVista.Actualiza();
-            int tris = Arma(e.Ancho, e.Horizonte, RocolaOsCieloClimaVista.Niebla, RocolaOsCieloClimaVista.Deriva, e.Calma);
+            if (f.ClimaReal) RocolaOsCieloReal.SiNadie(f, e.Ms, e.Dt);
+            int tris = Arma(e.Ancho, e.Horizonte, RocolaOsCieloAgua.Niebla, RocolaOsCieloClimaVista.Deriva, e.Calma, RocolaOsCieloNubesRelampago.Lejos);
             if (tris > 0) st.DrawMesh(buf, tris);
         }
         internal static Tarjeta.Vtx[] Malla { get { return buf; } }

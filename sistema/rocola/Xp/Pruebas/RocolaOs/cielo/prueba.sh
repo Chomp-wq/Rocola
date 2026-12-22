@@ -224,7 +224,7 @@ if [[ " $partes " == *" metar "* ]]; then
      bash -c "grep -q 'latitude=20.6&longitude=-103.3&current=' '$o/peticiones.txt' && ! grep -q '^/lugar' '$o/peticiones.txt'"
   si "A: la estacion se recuerda (rocola_clima_estacion.txt: id=MMXA)" contiene "$o/datos/rocola_clima_estacion.txt" "id=MMXA"
   si "A (privacidad): a aviationweather solo van el cuadro de busqueda o el id de la estacion; a Open-Meteo, coordenadas y lo que se pide del clima; nada mas" \
-     bash -c "! grep '^/api/data/metar' '$o/peticiones.txt' | grep -vqE '^/api/data/metar\\?(bbox=[-0-9.,]+|ids=[A-Z0-9]+)&format=json&hours=2\$' && ! grep '^/v1/forecast' '$o/peticiones.txt' | grep -vqE '^/v1/forecast\\?latitude=[-0-9.]+&longitude=[-0-9.]+&current=[a-z_0-9,]+\$' && grep -q '^/api/data/metar?bbox=' '$o/peticiones.txt'"
+     bash -c "! grep '^/api/data/metar' '$o/peticiones.txt' | grep -vqE '^/api/data/metar\\?(bbox=[-0-9.,]+|ids=[A-Z0-9]+)&format=json&hours=2\$' && ! grep '^/v1/forecast' '$o/peticiones.txt' | grep -vqE '^/v1/forecast\\?latitude=[-0-9.]+&longitude=[-0-9.]+&current=[a-z_0-9,]+(&minutely_15=[a-z_0-9,]+&forecast_minutely_15=28&past_minutely_15=6&timeformat=unixtime)?\$' && grep -q '^/api/data/metar?bbox=' '$o/peticiones.txt'"
   # B: el mismo METAR pero de hace 120 min: ya no manda; el clima es el de Open-Meteo
   metar_json $mj MMXA 20.70 -103.30 120 "-RA" '[{"cover":"BKN","base":1000}]' 12 2 9
   escena metar-viejo $mj ""

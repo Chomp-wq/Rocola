@@ -167,6 +167,8 @@ namespace Rocola
             RocolaOsClimaLuces.Ahora = e.Ms;
             if (!hay) { RocolaOsClimaLuces.Limpia(); return; }
             RocolaOsCieloClimaVista.Actualiza();
+            if (f.ClimaReal) RocolaOsCieloReal.SiNadie(f, e.Ms, e.Dt);
+            Moja(f, e.Dt);
             RocolaOsClimaLuces.ZonasDe(e);
             Astros(p, f, e);
             // la aurora de ahora (el color medio y cuanta hay), suavizada en 1 s
@@ -217,9 +219,18 @@ namespace Rocola
         }
 
         // ================================================================ EL PISO MOJADO
+        // (la 59, clima_real) LO MOJADO QUE QUEDO EL PISO: se moja en segundos y tarda unos minutos en secarse
+        private static float mojado;
+        private static void Moja(RocolaOsCieloFoto f, double dt)
+        {
+            if (!f.ClimaReal || !f.ClimaSabido) { mojado = 0f; return; }
+            float quiere = Math.Min(1f, RocolaOsCieloAgua.Lluvia * 1.25f);
+            double tau = f.VerComo || f.Salto ? 1.5 : quiere > mojado ? 8.0 : 100.0;
+            mojado += (quiere - mojado) * (float)(1.0 - Math.Exp(-dt / tau));
+        }
         internal static float Humedad(float calma)
         {
-            float w = Math.Min(1f, RocolaOsCieloClimaVista.Lluvia * 1.25f);
+            float w = Math.Min(1f, RocolaOsCieloAgua.Lluvia * 1.25f);
             return w * (0.5f + 0.5f * calma);
         }
         private static uint Col(float r, float g, float b, float a)
@@ -251,7 +262,9 @@ namespace Rocola
             nPiso = 0;
             float w = Humedad(e.Calma) * modo * (0.3f + 0.7f * RocolaOsCielo.NocheCuadro);   // (de dia el piso ya es claro por la raya: menos brillo, regla 3)
             float flash = RocolaOsCieloNubesRelampago.Destello * modo;
-            if (w < 0.02f && flash < 0.02f) return;
+            // (secandose ya sin lluvia solo queda el filo mojado bajo la raya: casi no rellena)
+            float seco = mojado * modo * (0.3f + 0.7f * RocolaOsCielo.NocheCuadro);
+            if (w < 0.02f && flash < 0.02f && seco < 0.03f) return;
             float hz = e.Horizonte, sc = e.Alto / 768f;
             float floorH = Math.Min(e.Alto - hz - 2f, (e.Modo == 4 ? 104f : (e.Pared && e.Reposo < 0.5f ? 70f : 78f)) * sc);
             if (floorH < 8f) return;
@@ -268,7 +281,8 @@ namespace Rocola
                 Quad(bufPiso, ref n, 0, hz + 1f, fa, e.Ancho, hz + 1f, fa, 0, hz + floorH * 0.8f, fn, e.Ancho, hz + floorH * 0.8f, fn);
             }
             // la raya mojada: un filo claro justo bajo el horizonte (el piso brilla donde empieza)
-            if (w > 0.02f) { uint r0 = Col(pr * 0.4f + 150f, pg * 0.4f + 150f, pb * 0.4f + 170f, 0.34f * w), r1 = Col(pr, pg, pb, 0f); Quad(bufPiso, ref n, 0, hz + 1f, r0, e.Ancho, hz + 1f, r0, 0, hz + 9f * sc, r1, e.Ancho, hz + 9f * sc, r1); }
+            float filo = Math.Max(w, seco);
+            if (filo > 0.02f) { uint r0 = Col(pr * 0.4f + 150f, pg * 0.4f + 150f, pb * 0.4f + 170f, 0.34f * filo), r1 = Col(pr, pg, pb, 0f); Quad(bufPiso, ref n, 0, hz + 1f, r0, e.Ancho, hz + 1f, r0, 0, hz + 9f * sc, r1, e.Ancho, hz + 9f * sc, r1); }
             nPiso = n;
             // el reflejo de la aurora de XP otra vez, mas claro y con ondas (la malla que ya hizo DibujaReflejoAurora)
             if (w > 0.02f)
@@ -326,8 +340,8 @@ namespace Rocola
         private void Salpicaduras(GpuStarfield st, RocolaOsCieloEscena e)
         {
             nGotas = 0;
-            float ll = RocolaOsCieloClimaVista.Lluvia;
-            if (ll < 0.05f || RocolaOsCieloClimaVista.Nieve > 0.1f) return;
+            float ll = RocolaOsCieloAgua.Lluvia;
+            if (ll < 0.05f || RocolaOsCieloAgua.Nieve > 0.1f) return;
             float hz = e.Horizonte, sc = e.Alto / 768f, t = (float)(tm % 65536.0), calma = 0.4f + 0.6f * e.Calma;
             int cuantas = (int)(MaxGotas * Math.Min(1f, ll * 1.15f) * calma);
             if (cuantas <= 0) return;
@@ -365,7 +379,7 @@ namespace Rocola
         private void FiloDeNieve(GpuStarfield st, RocolaOsCieloEscena e)
         {
             nFilo = 0; nFiloLuz = 0;
-            float k = RocolaOsCieloClimaVista.Nieve;
+            float k = RocolaOsCieloAgua.Nieve;
             if (k < 0.03f) return;
             float hz = e.Horizonte, sc = e.Alto / 768f, dx = (float)e.Ancho / Columnas;
             int n = 0;
@@ -389,7 +403,7 @@ namespace Rocola
         // ================================================================ LOS HALOS (con neblina, lluvia o nieve)
         private void Halos(GpuStarfield st, RocolaOsCieloEscena e)
         {
-            float hal = Math.Max(RocolaOsCieloClimaVista.Niebla, Math.Max(0.5f * RocolaOsCieloClimaVista.Lluvia, 0.35f * RocolaOsCieloClimaVista.Nieve));
+            float hal = Math.Max(RocolaOsCieloAgua.Niebla, Math.Max(0.5f * RocolaOsCieloAgua.Lluvia, 0.35f * RocolaOsCieloAgua.Nieve));
             if (hal < 0.06f) return;
             float sc = e.Alto / 768f, k = 0.6f + 0.4f * e.Calma;
             int total = 0;
