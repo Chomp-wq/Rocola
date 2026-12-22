@@ -157,12 +157,13 @@ def escena_vuelve():
     A.si('tres de Spotify para pedir', A.espera(busca, 90), j)
     if not j.get('spotify'): r.cierra(); ap.kill(); return
     suena = lambda: (A.estado().get('suena') or {})
-    toca = lambda: suena().get('hay') and suena().get('pos', 0) > 1
+    toca = lambda: suena().get('hay') and ((((A.estado().get('ideas') or {}).get('fila') or {}).get('suena') or {}).get('pos') or A.c59().get('pos') or 0) > 1   # (suena de verdad, no solo «cargando»)
     def bita(): return ''.join(open(f, encoding='utf-8', errors='replace').read() for f in glob.glob(r.d + '/rocola_os_bitacora*.txt'))
     cola = lambda: len(A.estado()['pedir']['cola'])
     # 1. «cargando» sin sonido: dos fallos y vuelve
     modo('SOLOIST_FALSO_SOLO_CARGA=1'); time.sleep(8); cr = A.creditos()
-    for x in j['spotify'][:3]: A.pide('POST', 'api/pedir/poner', id=x['ref']); time.sleep(1)
+    # (con el Soloist recien reabierto y sin sesion la rocola contesta que no y no cobra: se insiste)
+    A.si('entran las tres', all(A.espera(lambda: A.pide('POST', 'api/pedir/poner', id=x['ref'])[0] == 200, 40) for x in j['spotify'][:3]), cola())
     A.si('no empieza y las tres esperan', A.espera(lambda: bita().count('no empezo: espera en la fila') >= 1 and cola() == 3, 60), cola())
     A.si('sin nada mas que tocar se vuelve a probar al minuto (tres fallos)', A.espera(lambda: bita().count('no empezo: espera en la fila') >= 3, 230), bita().count('no empezo'))
     modo(''); t0 = time.time()
