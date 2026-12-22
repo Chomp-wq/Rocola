@@ -88,6 +88,22 @@ namespace Rocola
             internal bool SinDevolver;
             internal bool EsSustituida;     // (2-12-2026, el diario) la de una tuya que suena desde Spotify (la pone RocolaOs.CalidadFuente.cs): no cuenta como pedida de Spotify
             // (22-11-2026, spotify_eq y spotify_brillo: RocolaOs.SpotifyEq.cs) el corte de agudos de lo que llega, para su huella; null: como antes
+            // (la 59, letra a su tiempo) POR DONDE VA LA CANCION: el silencio de espera del principio y los huecos de la red no son cancion
+            // (RocolaOsLetraTramos, RocolaOs.LetraPalabras.cs). Lo escribe el hilo del sonido (solo sumas); lo lee la pantalla
+            private readonly RocolaOsLetraTramos tramos = new RocolaOsLetraTramos();
+            private double letraBase;   // los segundos de la cancion que no salen de cuadrosSonido (retomada, ancla)
+            private void LetraNota(int n)
+            {
+                double t0 = Interlocked.Read(ref cuadrosEntregados) / (double)hz + desdeMs / 1000.0, t1 = t0 + n / (double)hz;
+                tramos.Nota(t0, t1, letraBase + Interlocked.Read(ref cuadrosSonido) / (double)hz - t1);
+            }
+            internal double LetraDonde(double t) { return tramos.Donde(t, desdeMs / 1000.0); }
+            internal double CasaSeg { get { RocolaOsSpotifyPeticion q = p; return q != null && q.DeLaCasa ? Volatile.Read(ref q.CasaPosMs) / 1000.0 : 0; } }
+            // (para la bitacora, en segundos): lo que se espero en silencio, lo recortado del principio y los huecos a media cancion
+            internal void LetraCuentas(out double espera, out double recorte, out double huecos)
+            {
+                espera = Interlocked.Read(ref silencioAntes) / (double)hz; recorte = Interlocked.Read(ref recortados) / (double)hz; huecos = Interlocked.Read(ref huecoCuadros) / (double)hz;
+            }
             internal long CuadrosSonido { get { return Interlocked.Read(ref cuadrosSonido); } }   // lo que de verdad llego de Soloist
             internal bool Terminada { get { return acabada; } }                                    // (la lee el mismo hilo que lee)
             internal int FinMotivo { get { RocolaOsSpotifyPeticion q = p; return q != null ? q.FinMotivo : 0; } }
@@ -154,6 +170,7 @@ namespace Rocola
                     // desde su play no se tira (es suyo: la fuente empieza donde dice su EscritoAlPedir, como siempre)
                     RocolaOsSpotifyPeticion ya = desdeMs > 0 ? null : RocolaOsSpotify.TomaAdelantada(uri);
                     p = ya ?? new RocolaOsSpotifyPeticion(uri, titulo, duracionCatalogoMs);
+                    letraBase = desdeMs / 1000.0;
                     if (desdeMs > 0) { p.DesdeMs = desdeMs; p.SeekMs = desdeMs; Volatile.Write(ref p.PosicionMs, desdeMs); }
                     inicioMs = ultimoSonidoMs = ahora;
                     if (EsSustituida) p.Sustituida = true;   // (2-12-2026, el diario)
@@ -198,6 +215,7 @@ namespace Rocola
                         inicioCancion = an - (long)Math.Round(Volatile.Read(ref p.AnclaPosMs) / 1000.0 * FrecuenciaAnillo(a));
                         saltado = true; tmpN = 0; fase = 0;
                         sonidoAlAnclar = Interlocked.Read(ref cuadrosSonido);
+                        letraBase = Volatile.Read(ref p.AnclaPosMs) / 1000.0 - sonidoAlAnclar / (double)hz;
                     }
                     else if (!saltado) { a.SaltaA(ep); inicioCancion = ep - (long)Math.Round(desdeMs / 1000.0 * FrecuenciaAnillo(a)); saltado = true; }
                     else if (anclaUsada >= 0 && Volatile.Read(ref p.AnclaCorregida) != anclaVista)
@@ -206,6 +224,7 @@ namespace Rocola
                         anclaVista = Volatile.Read(ref p.AnclaCorregida);
                         inicioCancion = anclaUsada - (long)Math.Round(Volatile.Read(ref p.AnclaPosMs) / 1000.0 * FrecuenciaAnillo(a));
                         if (Volatile.Read(ref p.AnclaPosMs) == 0) desdeMs = 0;
+                        letraBase = Volatile.Read(ref p.AnclaPosMs) / 1000.0 - sonidoAlAnclar / (double)hz;
                     }
                     // donde acaba: su frontera (Soloist paso a otra) o su duracion desde que empezo, lo primero
                     long hasta = frontera;
@@ -238,6 +257,7 @@ namespace Rocola
                             RocolaOsSpotifySono.PrimerSonido(uri);   // (4-12-2026, SV) el primer sonido: «Cargando de Spotify…» se va
                         }
                         Interlocked.Add(ref cuadrosSonido, n);
+                        LetraNota(n);
                         ultimoSonidoMs = ahora;
                         long pos = (leidoDespues - inicioCancion) * 1000 / FrecuenciaAnillo(a);
                         if (pos > 0) Volatile.Write(ref p.PosicionMs, (int)Math.Min(int.MaxValue, pos));

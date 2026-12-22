@@ -291,7 +291,32 @@ namespace Rocola
             return !attractOn && !searchOpen && !configMode && !ajustesAbiertos && !AsistenteVisible && !(panelSongs != null && panelSongs.Visible);
         }
         // la posicion (la que se oye) y la duracion de lo que suena, en segundos
-        internal double RocolaOsLetraPos() { return PosicionActual(); }
+        // (la 59, letra_a_tiempo) una de Spotify (o tuya que suena desde Spotify): donde va LA CANCION, sin el silencio de la espera ni los huecos
+        internal double RocolaOsLetraPos()
+        {
+            IAudioSource r = reader;
+            RocolaOsFuenteSpotify sp = r as RocolaOsFuenteSpotify ?? (r as RocolaOsFuenteCalidad)?.Nucleo;
+            if (sp == null || !RocolaOsLetraSuena.ATiempo) return PosicionActual();
+            try
+            {
+                double t;
+                if (!PosicionPorReloj(out t)) t = r.CurrentTime.TotalSeconds - sp.CasaSeg - RetrasoAudible() / 1000.0;
+                return sp.LetraDonde(t);
+            }
+            catch { return PosicionActual(); }
+        }
+        // para la bitacora: UNA vez por cancion de Spotify, lo que se espero, lo recortado y los huecos (para mirarlo en el bar)
+        private RocolaOsFuenteSpotify rocolaOsLetraSp;
+        private void RocolaOsLetraApunta(IAudioSource r)
+        {
+            RocolaOsFuenteSpotify sp = r as RocolaOsFuenteSpotify ?? (r as RocolaOsFuenteCalidad)?.Nucleo;
+            if (ReferenceEquals(sp, rocolaOsLetraSp)) return;
+            RocolaOsFuenteSpotify antes = rocolaOsLetraSp; rocolaOsLetraSp = sp;
+            if (antes == null || antes.CuadrosSonido == 0 || !RocolaOsLetraSuena.ATiempo) return;
+            double espera, recorte, huecos; antes.LetraCuentas(out espera, out recorte, out huecos);
+            RocolaOs.Apunta("letra", "espera " + espera.ToString("0.0", CultureInfo.InvariantCulture) + " s, recortado " + recorte.ToString("0.00", CultureInfo.InvariantCulture)
+                + " s, huecos " + huecos.ToString("0.0", CultureInfo.InvariantCulture) + " s");
+        }
         internal double RocolaOsLetraTotal()
         {
             try { IAudioSource r = reader; return r != null ? r.TotalTime.TotalSeconds : 0; } catch { return 0; }
@@ -465,13 +490,11 @@ namespace Rocola
             if (it.N == 0) { letraN = 0; LetraEstrellaPrepara(dt, false, 0f, 0f, 0f, 0f); return; }
             // la posicion: la que se oye, medida a lo mas cada 50 ms y suavizada entre una medida y otra
             double total = r.RocolaOsLetraTotal();
-            if (ms - letraMedidoMs >= 50)
-            {
-                double m = r.RocolaOsLetraPos(); letraMedidoMs = ms;
-                if (!letraTienePos || Math.Abs(m - letraPos) > 0.35) letraPos = m; else letraPos += (m - letraPos) * 0.25;
-                letraTienePos = true;
-            }
-            else letraPos += dt;
+            bool mide = ms - letraMedidoMs >= 50; double medido = 0;
+            if (mide) { medido = r.RocolaOsLetraPos(); letraMedidoMs = ms; }
+            // (la 59: con letra_a_tiempo, tambien se suma dt en el cuadro en que se mide; RocolaOs.LetraPalabras.cs)
+            letraPos = RocolaOsLetraPalabras.Suaviza(letraPos, letraTienePos, medido, mide, dt, mide && RocolaOsLetraSuena.ATiempo);
+            if (mide) letraTienePos = true;
             double pos = letraPos;
             if (it.Sinc) { double adelanto = RocolaOsLetraAlinea.AdelantoS; if (adelanto > 0) pos += adelanto; }   // (la 55, encargo L: el pequeno adelanto; apagado, 0)
             letraPosFrame = pos;

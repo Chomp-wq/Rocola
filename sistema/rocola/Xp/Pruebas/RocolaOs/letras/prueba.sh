@@ -6,7 +6,7 @@
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
 #   W: la carpeta de trabajo (por defecto /root/rocola-trabajo/fase11/letras/prueba; se rehace)
 # escenas: orden (la letra de lo que suena con la orden --prueba-letra-cielo: LRCLIB, el MP3, /run, sin red) apagado (sin ROCOLA_OS: nada
-#   de Rocola OS) l3 (la letra de tus MP3 en el buscador) tres (frases de 3 palabras: nada) genius (L1 con la llave falsa: las tres delante)
+#   de Rocola OS) mejor (la 59: pedir la lista y escoger) l3 (la letra de tus MP3 en el buscador) tres (frases de 3 palabras: nada) genius (L1 con la llave falsa: las tres delante)
 #   choque (genius, y mientras Genius busca en Spotify, se teclea y se borra una «x» cada 0,12 s: la de Spotify no sale como NO ESTA)
 #   cero (ROCOLA_OS=1 con las cuatro apagadas: la traza igual a la de apagado) sinllave (L1 encendida sin llave: ni una peticion) suena (la letra de la cancion que suena, en la rocola entera); todas, de fabrica
 # (junta 3, revision) con ROCOLA_OS=1 el cielo pide el lugar y el clima por internet sin llave, y la letra va a LRCLIB: en la prueba,
@@ -17,7 +17,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-orden apagado cero l3 tres genius choque sinllave cortada suena}"
+escenas="${*:-orden mejor apagado cero l3 tres genius choque sinllave cortada suena}"
 W=${W:-/root/rocola-trabajo/fase11/letras/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 CAT="$G/../catalogo"; SX="$G/../spotify-xp"
@@ -103,6 +103,7 @@ for e in $escenas; do
   case "$e" in
   orden)
     falso $e; o="$W/$e"; mkdir -p "$o/datos" "$o/run" "$o/mp3"; f="$o/falso/peticiones.txt"
+    echo letra_a_tiempo=0 > "$o/datos/rocola_os.txt"   # (la 59: las cuentas de peticiones de siempre; pedir la mejor va en la escena mejor)
     python3 "$G/hazmp3.py" "$o/mp3/solo.mp3" 2 "Solo del MP3" "Los Probados" "Disco Letras" "renglon inventado uno\nrenglon inventado dos\nrenglon inventado tres" >/dev/null
     python3 "$G/hazmp3.py" "$o/mp3/nada.mp3" 2 "Sin Letra" "Los Probados" "Disco Letras" - >/dev/null
     L="ROCOLA_LETRA_API=http://127.0.0.1:$P"
@@ -121,7 +122,7 @@ for e in $escenas; do
     si "orden: 30 s -> el vacio del final" contiene "$o/sinc.txt" "pos=30 verso=10 «» siguiente=-1"
     si "orden: otra vez la misma: de memoria (sigue 1 peticion)" contiene "$o/sinc.txt" "vuelta=2 letra=sincronizada proveedor=LRCLIB versos=11 peticiones=1"
     si "orden: la peticion con titulo, artista, disco y duracion" contiene "$f" "/api/get track_name=Amor de Prueba&artist_name=Los Probados&album_name=Disco Letras&duration=20 | ua=rocola-xp/1 (Rocola OS) | auth=no"
-    si "orden: /run guarda la letra (rocola-xp/letras/*.lrc) y nada en los datos" bash -c "ls '$o/run/rocola-xp/letras/'*.lrc >/dev/null 2>&1 && [ -z \"\$(ls -A '$o/datos')\" ]"
+    si "orden: /run guarda la letra (rocola-xp/letras/*.lrc) y nada en los datos" bash -c "ls '$o/run/rocola-xp/letras/'*.lrc >/dev/null 2>&1 && [ -z \"\$(ls -A '$o/datos' | grep -v '^rocola_os.txt$')\" ]"
     si "orden: el tope de /run (405 viejas + la nueva -> 300, la nueva se queda)" bash -c "[ \$(ls '$o/run/rocola-xp/letras/'*.lrc | wc -l) = 300 ] && [ \$(ls '$o/run/rocola-xp/letras/'*.lrc | grep -vc '/viejo') = 1 ]"
     # otro arranque con el mismo /run: de /run, sin peticion (y la letra usada se toca: el recorte quita las menos usadas)
     nueva=$(ls "$o/run/rocola-xp/letras/"*.lrc | grep -v '/viejo' | head -1); touch -d '2020-06-01' "$nueva"
@@ -277,6 +278,20 @@ for e in $escenas; do
     si "sinllave: ni una peticion a Genius" test "$(grep -c '^/search' $o/falso/peticiones.txt)" = 0
     si "sinllave: la bitacora lo dice" contiene "$d/rocola_os_bitacora.txt" "sin la llave de Genius"
     si "sinllave: la letra de tus MP3 si (la 01 por «bajo lluvia avenida»), sin tarjetas de Genius" bash -c "[ $(lugar "$u1" "01 Lluvia Inventada") -ge 1 ] && ! echo '$u1' | grep -q noesta:" ;;
+  mejor)
+    # (la 59, letra_a_tiempo) /api/get contesta sin tiempos por palabra: se pide la lista y se escoge; en /run queda la mejor
+    falso $e; o="$W/$e"; mkdir -p "$o/datos" "$o/run" "$o/run0" "$o/datos0"; f="$o/falso/peticiones.txt"; L="ROCOLA_LETRA_API=http://127.0.0.1:$P"
+    echo letra_a_tiempo=0 > "$o/datos0/rocola_os.txt"
+    pide() { local datos="$1" run="$2"; shift 2; env ROCOLA_PANTALLA=fuera:64x64 ROCOLA_DATOS="$datos" ROCOLA_RUN="$run" ROCOLA_OS=1 "$L" "${RX[@]}" --prueba-letra-cielo "$1" "Los Probados" "Disco Letras" 30 - ; }
+    pide "$o/datos" "$o/run" "Con Palabras" > "$o/a.txt" 2>&1; sed 's/^/   /' "$o/a.txt"
+    si "mejor: la que trae palabras, con /api/get y UNA /api/search" bash -c "grep -q 'peticiones=2 .* palabras=si' '$o/a.txt' && [ \$(wc -l < '$f') = 2 ] && grep -q '^/api/search ' '$f'"
+    : > "$f"; pide "$o/datos" "$o/run" "Con Palabras" > "$o/b.txt" 2>&1
+    si "mejor: la siguiente vez sale directo de /run, sin pedir nada" bash -c "grep -q 'peticiones=0 .* palabras=si' '$o/b.txt' && [ ! -s '$f' ]"
+    : > "$f"; pide "$o/datos" "$o/run" "Solo En Vivo" > "$o/c.txt" 2>&1
+    si "mejor: la version en vivo no vale para la de estudio" bash -c "grep -q 'palabras=no' '$o/c.txt'"
+    : > "$f"; pide "$o/datos0" "$o/run0" "Con Palabras" > "$o/d.txt" 2>&1
+    si "mejor: con letra_a_tiempo=0, como antes (solo /api/get, sin palabras)" bash -c "grep -q 'peticiones=1 .* palabras=no' '$o/d.txt' && [ \$(wc -l < '$f') = 1 ]"
+    para_falso ;;
   cortada)
     # (2-12-2026, P9) rocola_letras_mp3.txt tras un apagon a media escritura: la ultima linea cortada no se da por buena y el archivo se corta ahi
     d=$(datos $e spotify=0); mkdir -p "$W/$e"
@@ -286,7 +301,7 @@ for e in $escenas; do
   suena)
     # LA LETRA DE LO QUE SUENA (letra_cielo, encendida de fabrica): se pide «amor de prueba» (21 s; el LRCLIB falso tiene su LRC de 10 versos,
     # uno cada 2 s) y suena por la tarjeta con reloj. El estado (/run/rocola-xp/letras/estado) se mira cada 0,5 s: sus versos avanzan
-    falso $e; d=$(datos $e spotify=0); F1="amor de prueba"; t1=$(fin 9.5 "$F1")
+    falso $e; d=$(datos $e spotify=0 letra_a_tiempo=0); F1="amor de prueba"; t1=$(fin 9.5 "$F1")
     T="$BASE,$(escribe 9.5 "$F1"),$(derechas $(echo "$t1 + 1" | bc) 14),$(echo "$t1 + 4" | bc):13"
     abre $e "$d" "$T" $(echo "$t1 + 34" | bc | cut -d. -f1) ROCOLA_OS=1
     o="$W/$e"; est="$o/run/rocola-xp/letras/estado"

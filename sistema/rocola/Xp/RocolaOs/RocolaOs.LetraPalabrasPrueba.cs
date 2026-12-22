@@ -11,6 +11,91 @@ namespace Rocola
 #pragma warning restore CA2255
         internal static void RocolaOsRegistraLetraPalabrasPrueba() { RocolaOsOrdenes.Si("--prueba-letra-palabras", RocolaOsLetraPalabrasPrueba); }
 
+        // (la 59, letra_a_tiempo) las cuentas puras: tramos de Spotify, suavizado, verso con hueco, palabras sanas, cambiar de letra y la mejor de la lista
+        // (orden aparte: se registra DESPUES de las claves de la letra, RocolaOs.LetraSuena.cs)
+        internal static int RocolaOsLetraATiempoPrueba(string[] a)
+        {
+            int bien = 0, mal = 0;
+            Action<string, bool> si = (d, ok) => { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + d); if (ok) bien++; else mal++; };
+            Func<double, double, bool> cerca = (x0, y0) => Math.Abs(x0 - y0) < 0.001;
+            // tramos: 1,3 s de espera, sonido hasta 11,3 (cancion 0..10), hueco de 2 s, sigue (cancion 10..)
+            RocolaOsLetraTramos t = new RocolaOsLetraTramos();
+            si("Tramos: sin sonido aun, donde va a empezar", cerca(t.Donde(0.7, 0), 0) && cerca(t.Donde(0.7, 30), 30));
+            for (int i = 0; i < 100; i++) t.Nota(1.3 + i * 0.1, 1.4 + i * 0.1, -1.3);
+            for (int i = 0; i < 50; i++) t.Nota(13.3 + i * 0.1, 13.4 + i * 0.1, -3.3);
+            si("Tramos: la espera del principio no es cancion (se oye 5 de lo entregado = 3,7 de la cancion; antes del sonido, 0)", cerca(t.Donde(5, 0), 3.7) && cerca(t.Donde(1.0, 0), 0));
+            si("Tramos: en el hueco la letra se queda quieta y despues sigue sin el", cerca(t.Donde(12, 0), 10) && cerca(t.Donde(13.2, 0), 10) && cerca(t.Donde(15, 0), 11.7));
+            // seek a 100 s: el anillo se vacia y el tramo nuevo lleva otra suma
+            t.Nota(20, 20.1, 80);
+            si("Tramos: tras adelantar, la cancion nueva; antes de oirse el salto, la de antes", cerca(t.Donde(20.05, 0), 100.05) && cerca(t.Donde(15, 0), 11.7));
+            for (int i = 0; i < 100; i++) t.Nota(21 + i, 21.5 + i, -i);
+            si("Tramos: con mas huecos de los que caben, no se sale (no negativo)", t.Donde(0, 0) >= 0 && cerca(t.Donde(120.2, 0), 21.2));
+
+            // suavizado a 60 cuadros, midiendo cada 4 (66 ms)
+            Func<bool, double> atraso = aTiempo =>
+            {
+                double pos = 0, real = 0, peor = 0; bool tiene = false;
+                for (int i = 0; i < 600; i++)
+                {
+                    real = i / 60.0; bool mide = i % 4 == 0;
+                    pos = RocolaOsLetraPalabras.Suaviza(pos, tiene, real, mide, i == 0 ? 0 : 1 / 60.0, aTiempo); tiene = true;
+                    if (i > 300) peor = Math.Max(peor, real - pos);
+                }
+                return peor;
+            };
+            si("Suavizado: con letra_a_tiempo no va atras (antes, 50 ms)", atraso(true) < 0.001 && atraso(false) > 0.045);
+
+            // verso con un solo detras
+            double[] ti = { 0, 2, 4, 6, 8, 10, 12, 40 };
+            string[] ve = new string[8]; for (int i = 0; i < 8; i++) ve[i] = "mi casa bonita";
+            RocolaOsLetra so = new RocolaOsLetra("x", "LRCLIB", true, ti, ve);
+            string[] pal; double[] a1, b1;
+            RocolaOsLetraPalabras.TiemposDe(so, 6, 60, out pal, out a1, out b1);
+            si("Verso con 28 s de solo detras: no se estira (acaba antes de 2,6 s; los demas duran 2)", b1[b1.Length - 1] - 12 < 2.6 && b1[b1.Length - 1] - 12 > 1.5);
+            RocolaOsLetra pocos = new RocolaOsLetra("x", "LRCLIB", true, new double[] { 0, 30 }, new string[] { "mi casa bonita", "fin" });
+            RocolaOsLetraPalabras.TiemposDe(pocos, 0, 60, out pal, out a1, out b1);
+            si("Con pocos versos no hay ritmo: como antes", cerca(b1[b1.Length - 1], RocolaOsLetraPalabras.FinVerso(pocos, 0, 60)));
+
+            // palabras sanas
+            Func<double, double[], RocolaOsLetra> conPal = (corre, dur) =>
+            {
+                int n = 6; double[] tv = new double[n]; string[] vv = new string[n]; RocolaOsLetraPal[] pp = new RocolaOsLetraPal[n];
+                for (int v = 0; v < n; v++)
+                {
+                    tv[v] = 10 + v * 5 + corre; vv[v] = "verso numero " + v + " largo";
+                    double[] ini = new double[dur.Length], fin = new double[dur.Length]; double x = tv[v];
+                    for (int i = 0; i < dur.Length; i++) { ini[i] = x; x += dur[i] * (1 + 0.07 * ((v + i) % 3)); fin[i] = x; }
+                    pp[v] = new RocolaOsLetraPal(ini, fin);
+                }
+                return new RocolaOsLetra("x", "LRCLIB", true, tv, vv) { Palabras = pp };
+            };
+            RocolaOsLetra lrc = conPal(0, new double[] { 0.4, 0.7, 0.2, 0.9 });
+            si("Palabras sanas: las normales", RocolaOsLetraPalabras.Sanas(lrc, lrc));
+            si("Palabras sanas: no las de menos de 60 ms", !RocolaOsLetraPalabras.Sanas(conPal(0, new double[] { 0.4, 0.02, 0.2, 0.9 }), lrc));
+            si("Palabras sanas: no las de mas de 3 s", !RocolaOsLetraPalabras.Sanas(conPal(0, new double[] { 0.4, 0.7, 3.5, 0.9 }), lrc));
+            si("Palabras sanas: no las corridas 0,5 s de sus versos; 0,2 s si", !RocolaOsLetraPalabras.Sanas(conPal(0.5, new double[] { 0.4, 0.7, 0.2, 0.9 }), lrc)
+               && RocolaOsLetraPalabras.Sanas(conPal(0.2, new double[] { 0.4, 0.7, 0.2, 0.9 }), lrc));
+            RocolaOsLetra cuenta = conPal(0, new double[] { 0.5, 0.5, 0.5, 0.5 });
+            foreach (RocolaOsLetraPal p in cuenta.Palabras) for (int i = 0; i < 4; i++) { p.Ini[i] = i * 0.5; p.Fin[i] = i * 0.5 + 0.5; }
+            si("Palabras sanas: no las que salen de una cuenta (todas iguales)", !RocolaOsLetraPalabras.Sanas(cuenta, null));
+
+            // cambiar de letra sin que brinque
+            si("Cambiar: solo antes del primer verso de las dos (o si no habia)", RocolaOsLetraSuena.SePuedeCambiar(null, lrc, 50) && RocolaOsLetraSuena.SePuedeCambiar(lrc, lrc, 3)
+               && !RocolaOsLetraSuena.SePuedeCambiar(lrc, lrc, 9) && !RocolaOsLetraSuena.SePuedeCambiar(lrc, lrc, 30));
+
+            // la mejor de la lista
+            RocolaOsLetraSuena.Pedido pd = new RocolaOsLetraSuena.Pedido { Ruta = "x", Titulo = "Cancion Uno", Artista = "Grupo Dos", Disco = "Disco", Duracion = 100 };
+            Func<string, string, double, string, string> reg = (tit, art, d, verso) => "{\"trackName\":\"" + tit + "\",\"artistName\":\"" + art + "\",\"duration\":" + d.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + ",\"syncedLyrics\":\"[00:10.00] " + verso + "\"}";
+            Func<string, string> mejor = lista => { RocolaOsLetra m = RocolaOsLetraSuena.LaMejor(pd, "[" + lista + "]", "Cancion Uno", "Grupo Dos", null); return m == null ? "" : m.Versos[0]; };
+            si("La mejor: la duracion mas cercana (2 s como mucho), no la de otra", mejor(reg("Cancion Uno", "Grupo Dos", 101.5, "lejos") + "," + reg("Cancion Uno", "Grupo Dos", 100.4, "cerca")) == "cerca"
+               && mejor(reg("Cancion Uno", "Grupo Dos", 103, "lejos")) == "" && mejor(reg("Otra", "Grupo Dos", 100, "otra")) == "" && mejor(reg("Cancion Uno", "Nadie", 100, "otro")) == "");
+            si("La mejor: en vivo, remix, acustico y karaoke tienen que coincidir", mejor(reg("Cancion Uno (En Vivo)", "Grupo Dos", 100, "vivo")) == ""
+               && mejor(reg("Cancion Uno - Remix", "Grupo Dos", 100, "mezcla")) == "" && mejor(reg("Cancion Uno (Karaoke)", "Grupo Dos", 100, "pista")) == "");
+            Console.WriteLine("letra a tiempo: " + bien + " bien y " + mal + " mal");
+            return mal == 0 ? 0 : 1;
+        }
+
         private static int RocolaOsLetraPalabrasPrueba(string[] a)
         {
             int bien = 0, mal = 0;

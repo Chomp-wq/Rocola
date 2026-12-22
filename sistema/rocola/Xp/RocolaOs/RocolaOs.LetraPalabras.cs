@@ -17,6 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Threading;
 
 namespace Rocola
 {
@@ -27,14 +28,102 @@ namespace Rocola
         internal RocolaOsLetraPal(double[] ini, double[] fin) { Ini = ini; Fin = fin; }
     }
 
+    // (la 59, letra_a_tiempo) LA POSICION EN LA CANCION a partir de lo entregado a la salida, por tramos de sonido seguido: cada tramo, su principio y
+    // su fin en el tiempo entregado (s) y lo que hay que sumarle para tener la posicion en la cancion. Antes del primer sonido, «antes»; en un hueco, el
+    // final del tramo de antes (quieta). Un solo hilo escribe (el del sonido: sin reservar nada) y otro lee
+    internal sealed class RocolaOsLetraTramos
+    {
+        private const int Max = 32;
+        private readonly double[] ini = new double[Max], fin = new double[Max], off = new double[Max];
+        private int n;
+        internal void Nota(double t0, double t1, double suma)
+        {
+            int k = (n - 1) % Max;
+            if (n > 0 && Math.Abs(off[k] - suma) < 0.002) { Volatile.Write(ref fin[k], t1); return; }
+            int i = n % Max;
+            ini[i] = t0; fin[i] = t1; off[i] = suma;
+            Volatile.Write(ref n, n + 1);
+        }
+        internal double Donde(double t, double antes)
+        {
+            int m = Volatile.Read(ref n);
+            if (m == 0) return antes;
+            for (int k = m - 1; k >= 0 && k >= m - Max; k--)
+            {
+                int i = k % Max;
+                if (ini[i] <= t) return Math.Max(0, Math.Min(t, Volatile.Read(ref fin[i])) + off[i]);
+            }
+            int v = Math.Max(0, m - Max) % Max;
+            return Math.Max(0, ini[v] + off[v]);
+        }
+    }
+
     internal static class RocolaOsLetraPalabras
     {
+        // (la 59, letra_a_tiempo) LA POSICION SUAVIZADA del dibujo: entre una medida y otra suma lo que pasa (dt); al medir (mide) se acerca un cuarto a
+        // lo medido, o salta si va a mas de 0,35 s. a_tiempo: en el cuadro en que mide tambien suma dt (antes iba 3 cuadros atras)
+        internal static double Suaviza(double pos, bool tiene, double medido, bool mide, double dt, bool aTiempo)
+        {
+            if (!mide) return pos + dt;
+            if (aTiempo && tiene) pos += dt;
+            return !tiene || Math.Abs(medido - pos) > 0.35 ? medido : pos + (medido - pos) * 0.25;
+        }
+
         internal const double RespiroS = 0.4;       // lo que el cantante calla antes del siguiente renglon (estimado)
         internal const double UltimoS = 4;          // lo que dura el ultimo verso si no se sabe
         internal const double PesoPalabra = 0.25;   // lo que pesa cada palabra ademas de sus silabas
         internal const double SubeS = 0.22;         // lo que tarda la palabra en subir y en bajar (la maqueta: .22s)
         internal const float SubeEm = 0.07f;        // cuanto sube: 0,07 de lo alto de la letra
         internal const float AlfaSinDecir = 0.42f;  // lo que se ve una palabra que aun no se dice (la maqueta: rgba(255,255,255,.42))
+
+        // (la 59, letra_a_tiempo) ¿SON DE FIAR LOS TIEMPOS POR PALABRA? No si mas de 1 de cada 10 palabras dura menos de 60 ms o mas de 3 s; si salen de una
+        // cuenta (iguales, o a la medida de sus letras o silabas, en casi todos los versos); o si van corridos mas de 0,35 s respecto a los versos con
+        // tiempo del mismo registro (lrc: sus syncedLyrics, o null)
+        internal const double PalabraMinS = 0.06, PalabraMaxS = 3, CorridaMaxS = 0.35;
+        internal static bool Sanas(RocolaOsLetra l, RocolaOsLetra lrc)
+        {
+            if (l == null || l.Palabras == null) return false;
+            int todas = 0, raras = 0, largos = 0, deCuenta = 0;
+            for (int v = 0; v < l.Palabras.Length; v++)
+            {
+                RocolaOsLetraPal p = l.Palabras[v];
+                if (p == null) continue;
+                int n = p.Ini.Length;
+                for (int i = 0; i < n; i++) { double d = p.Fin[i] - p.Ini[i]; todas++; if (d < PalabraMinS - 0.0005 || d > PalabraMaxS) raras++; }
+                string[] tok = Tokens(l.Versos[v]);
+                if (n < 3 || tok.Length != n) continue;
+                largos++;
+                if (DeCuenta(p, i => 1) || DeCuenta(p, i => tok[i].Length) || DeCuenta(p, i => tok[i].Length + 1) || DeCuenta(p, i => Silabas(tok[i]) + PesoPalabra)) deCuenta++;
+            }
+            if (raras > todas * 0.10) return false;
+            if (largos >= 5 && deCuenta >= largos * 0.8) return false;
+            if (lrc == null) return true;
+            List<double> dif = new List<double>();
+            int k = 0;
+            for (int i = 0; i < lrc.Versos.Length; i++)
+            {
+                string a = RocolaOsCalidad.Normaliza(lrc.Versos[i]);
+                if (a.Length == 0) continue;
+                for (int j = k; j < l.Versos.Length && j < k + 8; j++)
+                {
+                    string b = RocolaOsCalidad.Normaliza(l.Versos[j]);
+                    if (b.Length == 0 || !(a.StartsWith(b, StringComparison.Ordinal) || b.StartsWith(a, StringComparison.Ordinal))) continue;
+                    dif.Add(Math.Abs(l.Tiempos[j] - lrc.Tiempos[i])); k = j + 1; break;
+                }
+            }
+            if (dif.Count < 3) return true;
+            dif.Sort();
+            return dif[dif.Count / 2] <= CorridaMaxS;
+        }
+        // las duraciones del verso salen de repartir por un peso (todas a menos de 3 ms de la cuenta; la ultima no: llega hasta el fin del renglon)
+        private static bool DeCuenta(RocolaOsLetraPal p, Func<int, double> peso)
+        {
+            int n = p.Ini.Length - 1; double t = 0, w = 0;
+            for (int i = 0; i < n; i++) { t += p.Fin[i] - p.Ini[i]; w += peso(i); }
+            if (w <= 0) return false;
+            for (int i = 0; i < n; i++) if (Math.Abs(p.Fin[i] - p.Ini[i] - t * peso(i) / w) > 0.003) return false;
+            return true;
+        }
 
         // las palabras de un verso: partido por espacios (igual que RocolaOsLetraHornea.Parte, que reparte las palabras en renglones)
         internal static string[] Tokens(string verso)
@@ -75,13 +164,36 @@ namespace Rocola
             return Math.Max(fin, ini + 0.3);
         }
 
+        // (la 59, letra_a_tiempo) EL VERSO CON UN HUECO DETRAS (un solo sin renglon vacio): sin tiempos por palabra, un verso no dura mas que TopeRitmo
+        // veces lo que tarda la propia cancion por silaba (el percentil 35 de sus versos). Con menos de VersosRitmo versos no hay ritmo: sin tope
+        internal const double TopeRitmo = 1.15;
+        internal const int VersosRitmo = 6;
+        internal static double Peso(string[] pal) { double w = 0; foreach (string p in pal) w += Silabas(p) + PesoPalabra; return w; }
+        internal static double Ritmo(RocolaOsLetra l, double total)
+        {
+            if (l.Ritmo >= 0) return l.Ritmo;
+            List<double> r = new List<double>();
+            for (int i = 0; i < l.Versos.Length; i++)
+            {
+                string[] pal = Tokens(l.Versos[i]);
+                if (pal.Length > 0) r.Add((FinVerso(l, i, total) - l.Tiempos[i]) / Peso(pal));
+            }
+            r.Sort();
+            return l.Ritmo = r.Count < VersosRitmo ? 0 : r[(int)(r.Count * 0.35)];
+        }
+        internal static double FinEstimado(RocolaOsLetra l, int v, double total, string[] pal)
+        {
+            double fin = FinVerso(l, v, total), ritmo = RocolaOsLetraSuena.ATiempo ? Ritmo(l, total) : 0;
+            return ritmo > 0 ? Math.Max(l.Tiempos[v] + 0.3, Math.Min(fin, l.Tiempos[v] + TopeRitmo * ritmo * Peso(pal))) : fin;
+        }
+
         // EL TIEMPO DE CADA PALABRA DEL VERSO v (de una letra con tiempos): el de la letra si lo trae y cuadra, o el estimado. Devuelve true si es el de la letra
         internal static bool TiemposDe(RocolaOsLetra l, int v, double total, out string[] pal, out double[] a, out double[] b)
         {
             pal = Tokens(l.Versos[v]);
             RocolaOsLetraPal real = l.Palabras != null && v < l.Palabras.Length ? l.Palabras[v] : null;
             if (real != null && real.Ini.Length == pal.Length && real.Fin.Length == pal.Length) { a = real.Ini; b = real.Fin; return true; }
-            Reparto(pal, l.Tiempos[v], FinVerso(l, v, total), out a, out b);
+            Reparto(pal, l.Tiempos[v], FinEstimado(l, v, total, pal), out a, out b);
             return false;
         }
 
