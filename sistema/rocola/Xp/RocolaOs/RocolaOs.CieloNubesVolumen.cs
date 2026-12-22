@@ -230,8 +230,16 @@ namespace Rocola
             Mezcla(dst, ETarde, tarde * claro, derecha);             // (como los demas, escrito con el sol a la izquierda)
             Mezcla(dst, ENoche, noche * claro * kn, derecha);
             // cerrado: el caso de lluvia, mas claro de dia que de noche, y mas negro en la tormenta
-            float kl = (1f + 1.9f * dia + 0.7f * tarde) * (1f - 0.28f * RocolaOsCieloAstros.Paso(espesor, 0.7, 0.92));
+            float kl = (1f + 1.3f * dia + 0.5f * tarde) * (1f - 0.35f * RocolaOsCieloAstros.Paso(espesor, 0.68, 0.92));
             Mezcla(dst, ELluvia, nublado * kl, derecha);
+            // de dia el cielo cerrado es gris, no azul
+            float gris = 0.6f * dia * nublado;
+            if (gris > 0f)
+                for (int i = 0; i < 21; i += 3)
+                {
+                    float l = 0.3f * dst[i] + 0.55f * dst[i + 1] + 0.15f * dst[i + 2];
+                    for (int k = 0; k < 3; k++) dst[i + k] += (l - dst[i + k]) * gris;
+                }
             // con el astro al centro (ni a la izquierda ni a la derecha) lo de los lados llega de arriba: si no, a mediodia las nubes saldrian grises
             float centro = 0.5f * (1f - Math.Abs(derecha * 2f - 1f));
             for (int i = 0; i < 3; i++) dst[3 + i] += centro * (dst[i] + dst[6 + i]);
@@ -340,9 +348,9 @@ namespace Rocola
             {
                 float a = Math.Max(0f, Math.Min(1f, manto * 2.4f - j * 0.7f));
                 int p = mantoP[j];
-                float w = (j == 0 ? 1.45f : j == 1 ? 1.3f : 1.16f) * ancho, h = (j == 0 ? 0.19f : j == 1 ? 0.17f : 0.145f) * alto * (0.82f + 0.18f * espesor);
-                h *= 0.76f + 0.24f * RocolaOsCieloAstros.Paso(total, 0.86, 1.0);   // con poco menos que cerrado, franjas mas delgadas (no pasar de lo de la 58)
-                float y = (j == 0 ? 0.085f : j == 1 ? 0.245f : 0.40f) * hz - (1f - a) * 0.5f * h;
+                float w = (j == 0 ? 1.45f : j == 1 ? 1.3f : 1.16f) * ancho, h = (j == 0 ? 0.205f : j == 1 ? 0.19f : 0.165f) * alto * (0.82f + 0.18f * espesor);
+                h *= 0.69f + 0.31f * RocolaOsCieloAstros.Paso(total, 0.86, 1.0);   // con poco menos que cerrado, franjas mas delgadas (no pasar de lo de la 58)
+                float y = (j == 0 ? 0.08f : j == 1 ? 0.215f : 0.355f) * hz - (1f - a) * 0.5f * h;   // (se enciman: un techo, no rayas)
                 double x = (v * (j == 0 ? 1.25f : j == 1 ? 0.8f : 0.5f) * deriva + j * 0.37 * w) % w; if (x < 0) x += w;
                 mantoX[j] = (float)x - w; mantoY[j] = y; mantoW[j] = w; mantoH[j] = h;
                 mantoA[j] = a * (j == 0 ? 1f : j == 1 ? 0.92f : 0.75f) * (0.72f + 0.28f * espesor) * (0.5f + 0.5f * calma) * alfaEntra;
