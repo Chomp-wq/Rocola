@@ -126,7 +126,7 @@ namespace Rocola
         {
             SalidaNuevaPruebaSonido p = rocolaOsTecPrueba;
             if (p == null || rocolaOsTecQue != que) return RocolaOsTecDice;
-            if (!p.Sonando) { rocolaOsTecPrueba = null; return "Acabó (o empezó algo pedido: la música manda)."; }
+            if (!p.Sonando) { rocolaOsTecPrueba = null; return RocolaOsTecDice = p.Cortada ? "Se cortó porque empezó una canción: repite la prueba." : "Acabó."; }
             double o = p.SegundosOidos;
             if (que == "retardo")
             {

@@ -101,6 +101,8 @@ namespace Rocola
         internal static bool Guarda(double[] curva, int lugares)
         {
             if (!RocolaOs.Activo || curva == null || curva.Length != RocolaOsBocinasCurva.Nodos) return false;
+            // (la 59) guardar una vez: la misma curva no se vuelve a escribir (ni cambia su fecha)
+            if (YaGuardada(curva)) { RocolaOs.PonAjuste(KUsar, "1"); RocolaOsBocinasEscucha.Termina(); return true; }
             string t = Texto(DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), lugares, curva);
             if (!RocolaOs.PonAjuste(KCurva, t)) return false;
             RocolaOs.PonAjuste(KUsar, "1");
@@ -109,6 +111,11 @@ namespace Rocola
                 + Max(curva).ToString("0.0", CultureInfo.InvariantCulture) + " dB; huella " + RocolaOsBocinasCurva.Huella(curva) + " (las canciones medidas con la B se vuelven a medir solas)");
             RocolaOsBillar2.Precalienta(44100);
             return true;
+        }
+        internal static bool YaGuardada(double[] curva)
+        {
+            RocolaOsBocinasGuardada g = LeeGuardada();
+            return g != null && curva != null && RocolaOsBocinasCurva.Texto(g.Curva) == RocolaOsBocinasCurva.Texto(curva);
         }
         internal static void Quita()
         {
@@ -211,6 +218,11 @@ namespace Rocola
             List<KeyValuePair<RocolaOsRaiz, string>> archivos = new List<KeyValuePair<RocolaOsRaiz, string>>();
             foreach (RocolaOsRaiz r in usbs) Busca(r, r.Ruta, 0, archivos);
             if (archivos.Count == 0) { Aviso = "En la memoria USB no hay grabaciones (busco WAV, M4A, MP3, OGG, FLAC, 3GP, AMR…). Copia las que hiciste con el celular y vuelve a tocar el botón."; Termina(desmonta); return; }
+            // (la 59) no mezclar medidas de otro dia: solo cuentan las de las 12 horas anteriores a la grabacion mas nueva (las demas se quedan donde estan)
+            DateTime nueva = DateTime.MinValue;
+            foreach (KeyValuePair<RocolaOsRaiz, string> a in archivos) { DateTime h = Fecha(a.Value); if (h > nueva) nueva = h; }
+            int viejas = archivos.RemoveAll(a => (nueva - Fecha(a.Value)).TotalHours > HorasMismaMedida);
+            if (viejas > 0) { Aviso = "Aparté " + viejas + (viejas == 1 ? " grabación vieja" : " grabaciones viejas") + " (de otro día): solo cuentan las nuevas."; RocolaOs.Apunta(Nombre, Aviso); }
             archivos.Sort((a, b) => string.CompareOrdinal(a.Value, b.Value));
             List<RocolaOsBocinasMedicion> hechas = new List<RocolaOsBocinasMedicion>();
             RocolaOs.Apunta(Nombre, "leyendo " + archivos.Count + " grabaciones de la memoria USB (solo se leen)");
@@ -248,6 +260,8 @@ namespace Rocola
             Interlocked.Increment(ref Version);
             Termina(desmonta);
         }
+        internal const double HorasMismaMedida = 12.0;
+        private static DateTime Fecha(string ruta) { try { return File.GetLastWriteTimeUtc(ruta); } catch { return DateTime.MinValue; } }
         private static void Termina(bool desmonta) { if (desmonta) RocolaOsArchivos.Desmonta(); Interlocked.Increment(ref Version); }
 
         // los archivos de sonido de una memoria (hasta 4 carpetas de hondo; sin enlaces, sin carpetas ocultas ni la Papelera)
@@ -383,11 +397,13 @@ namespace Rocola
         // ---------------------------------------------------------------- EL BARRIDO, por la salida de la rocola (la rocola callada; no pasa por ninguna cadena)
         private RocolaOsBocinasSenalSuena rocolaOsBocinasSenal;
         private SalidaNuevaPruebaSonido rocolaOsBocinasPorLaNueva;
+        private bool rocolaOsBocinasSeCorto;   // (la 59) el ultimo barrido lo corto una cancion: se dice, para que no se suba esa grabacion como buena
         // TOCAR EL BARRIDO: lo que dice la hoja ("" si empezo)
         internal string RocolaOsBocinasToca()
         {
             if (nowPlaying != null || videoOn) return "Hay música sonando: la medida es con la rocola callada.";
             ParaPruebaBocinas(); RocolaOsBillar2ParaBandas(); RocolaOsBocinasPara();
+            rocolaOsBocinasSeCorto = false;
             RocolaOsBocinasSenalSuena p = new RocolaOsBocinasSenalSuena();
             if (SalidaNueva.Va && SalidaNueva.Abierta)
             {
@@ -426,7 +442,7 @@ namespace Rocola
             if (p == null) return -1;
             if (n != null)
             {
-                if (!n.Sonando) { RocolaOsBocinasPara(); return -1; }   // (acabo o se corto porque empezo algo pedido)
+                if (!n.Sonando) { if (n.Cortada) rocolaOsBocinasSeCorto = true; RocolaOsBocinasPara(); return -1; }   // (acabo o se corto porque empezo algo pedido)
                 return n.SegundosOidos;
             }
             if (pruebaSalida == null) { rocolaOsBocinasSenal = null; return -1; }

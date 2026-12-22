@@ -545,6 +545,10 @@ namespace Rocola
                 double sm = 0; int cm = 0; for (int i = 0; i < 41; i++) if (res.Hz[i] >= 500 && res.Hz[i] <= 2000) { sm += res.Correccion[i]; cm++; }
                 Si("grabaciones: la parte media queda en 0 (" + N(sm / cm) + " dB entre 500 Hz y 2 kHz)", Math.Abs(sm / cm) <= 0.11);
             }
+            // (la 59) una grabacion de hace dos dias no se mezcla con las de hoy
+            File.SetLastWriteTimeUtc(nombres[0], DateTime.UtcNow.AddDays(-2));
+            RocolaOsBocinasCelular.Olvida(); RocolaOsBocinasCelular.LeeCarpetas(usb);
+            Si("grabaciones: la de hace dos dias se aparta y se dice («" + RocolaOsBocinasCelular.Aviso + "»)", RocolaOsBocinasCelular.Mediciones.Length == 2 && RocolaOsBocinasCelular.Aviso.Contains("de otro día"));
             // sin memoria o sin grabaciones: el aviso en palabras sencillas
             string vacia = Carpeta("usbvacia");
             RocolaOsBocinasCelular.Olvida(); RocolaOsBocinasCelular.LeeCarpetas(vacia);
@@ -803,6 +807,10 @@ namespace Rocola
             Si("guarda: ahora los parametros traen la correccion y SIN la afinacion de 8 bandas (las dos a la vez, nunca)", p.Celular != null && p.Afinacion == null);
             string hB = RocolaOsBillar2.Huella();
             Si("guarda: la huella de la medida cambia (" + hA + " -> " + hB + "): lo medido de cada cancion con la B se pide otra vez", hB != hA && hB.Contains(";cel"));
+            // (la 59) guardar una vez: apretar otra vez no la escribe de nuevo (no cambia la fecha que ya tenia)
+            string vieja = "2026-01-02|3|" + RocolaOsBocinasCurva.Texto(c);
+            RocolaOs.PonAjuste(RocolaOsBocinasCelular.KCurva, vieja);
+            Si("guarda: la misma curva otra vez no se vuelve a escribir", RocolaOsBocinasCelular.Guarda(c, 3) && RocolaOsBocinasCelular.LeeGuardada().Fecha == "2026-01-02" && RocolaOsBocinasCelular.YaGuardada(c));
             RocolaOs.PonAjuste(RocolaOsBocinasCelular.KUsar, "0");
             Si("guarda: con el interruptor apagado vuelve la afinacion de 8 bandas y la huella de antes (" + RocolaOsBillar2.Huella() + ")", RocolaOsBillar2.ParamsDeAjustes().Celular == null && RocolaOsBillar2.ParamsDeAjustes().Afinacion != null && RocolaOsBillar2.Huella() == hA);
             RocolaOs.PonAjuste(RocolaOsBocinasCelular.KUsar, "1");
