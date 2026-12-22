@@ -118,6 +118,7 @@ namespace Rocola
         private bool RocolaOsAsistenteAtras()
         {
             if (RocolaOsFv3AyudaNo()) return false;   // (la 55, FV3, F18) ROJO en «¿Necesitas ayuda?»: NO (la estrella se guarda)
+            if (RocolaOsMenuVuelveAGuia()) return true;   // (la 59) ROJO en el menu abierto desde una guia: vuelve a la guia
             if (!rocolaOsAsSpotify || rocolaOsAsMenu != 1 || asistenteMision != 0) return false;
             rocolaOsAsMenu = 0; asistenteSeleccion = AsistenteOpciones;
             asistenteActividadTick = Environment.TickCount;
@@ -334,9 +335,9 @@ namespace Rocola
         {
             switch (paso)
             {
-                case RocolaOsPasoAbre: titulo = "Abre el buscador"; texto = "Mantén el botón ROJO y pulsa la flecha de ARRIBA. Ahí salen también las canciones de Spotify."; teclas = "B+U"; break;
-                case RocolaOsPasoAbreArtista: titulo = "Abre el buscador"; texto = "Mantén el botón ROJO y pulsa la flecha de ARRIBA para buscar al artista."; teclas = "B+U"; break;
-                case RocolaOsPasoSinLetra: titulo = RocolaOsSpotifyLetraEnLaPared ? "Aún no hay letra ♫" : "Spotify, en el buscador"; texto = RocolaOsSpotifyLetraEnLaPared ? "Sale con tu cuenta o al abrir un disco de Spotify. Mientras, búscalas: ROJO + ARRIBA." : "Los discos y listas de Spotify se buscan: ROJO + ARRIBA."; teclas = "B+U"; break;
+                case RocolaOsPasoAbre: titulo = "Abre el buscador"; texto = RocolaOsRojoSolo.Di("Aprieta el botón rojo y elige «Buscar». Ahí salen también las de Spotify.", "Mantén el botón ROJO y pulsa la flecha de ARRIBA. Ahí salen también las canciones de Spotify."); teclas = RocolaOsRojoSolo.Di("B V", "B+U"); break;
+                case RocolaOsPasoAbreArtista: titulo = "Abre el buscador"; texto = RocolaOsRojoSolo.Di("Aprieta el botón rojo y elige «Buscar» para buscar al artista.", "Mantén el botón ROJO y pulsa la flecha de ARRIBA para buscar al artista."); teclas = RocolaOsRojoSolo.Di("B V", "B+U"); break;
+                case RocolaOsPasoSinLetra: titulo = RocolaOsSpotifyLetraEnLaPared ? "Aún no hay letra ♫" : "Spotify, en el buscador"; texto = RocolaOsRojoSolo.Di((RocolaOsSpotifyLetraEnLaPared ? "Sale con tu cuenta o al abrir un disco de Spotify. Mientras: botón rojo y «Buscar»." : "Los discos de Spotify se buscan: botón rojo y «Buscar»."), RocolaOsSpotifyLetraEnLaPared ? "Sale con tu cuenta o al abrir un disco de Spotify. Mientras, búscalas: ROJO + ARRIBA." : "Los discos y listas de Spotify se buscan: ROJO + ARRIBA."); teclas = RocolaOsRojoSolo.Di("B V", "B+U"); break;
                 case RocolaOsPasoEscribe: titulo = "Escribe el nombre"; texto = RocolaOsSugerencias.Guia("Elige las letras con las flechas y VERDE. Luego ve con las flechas a las de Spotify.", "Elige las letras con VERDE. Si sale abajo lo que buscas, elígelo; o ve a las de Spotify."); teclas = "L/R U/D V"; break;
                 case RocolaOsPasoEscribeArtista: titulo = "Escribe el artista"; texto = "Sale su tarjeta. Al abrirla, su primera casilla es el disco dorado."; teclas = "L/R U/D V"; break;
                 case RocolaOsPasoBuscaSpotify: titulo = "Busca las de Spotify"; texto = "Esa es de la rocola. Muévete con las flechas hasta una canción de Spotify."; teclas = "L/R U/D"; break;
@@ -348,7 +349,7 @@ namespace Rocola
                 case RocolaOsPasoTodos: titulo = "Todos los discos"; texto = "Pulsa VERDE y verás todos los discos que salen con lo que escribiste."; teclas = "V"; break;
                 case RocolaOsPasoMoneda: titulo = RocolaOsVista59.Textos ? "Echa una moneda" : "Mete una moneda"; texto = "Sin créditos no se pide: cada canción, también las de Spotify, cuesta 1 crédito."; teclas = "M"; break;
                 case RocolaOsPasoCancionDisco: titulo = "Elige tu canción"; texto = "Sube o baja con las flechas y pulsa VERDE para pedirla. El ROJO te regresa."; teclas = "U/D V"; break;
-                case RocolaOsPasoLetra: titulo = "Ve a la letra ♫"; texto = "Mantén ROJO y pulsa IZQUIERDA o DERECHA: en la ♫ están los discos y listas de Spotify."; teclas = "B+L/R"; break;
+                case RocolaOsPasoLetra: titulo = "Ve a la letra ♫"; texto = RocolaOsRojoSolo.Di("Aprieta el botón rojo, elige «Ir a una letra» y luego la ♫. Ahí está Spotify.", "Mantén ROJO y pulsa IZQUIERDA o DERECHA: en la ♫ están los discos y listas de Spotify."); teclas = RocolaOsRojoSolo.Di("B V", "B+L/R"); break;
                 case RocolaOsPasoEntraDisco: titulo = "Elige un disco o lista"; texto = "Muévete con las flechas y pulsa VERDE para ver sus canciones."; teclas = "L/R U/D V"; break;
                 case RocolaOsPasoParedCanciones: titulo = "Lo mejor del artista"; texto = "La casilla dorada trae sus más conocidas. VERDE abre; el ROJO regresa al buscador."; teclas = "V B"; break;
                 case RocolaOsPasoParedDisco: titulo = "Su pared de discos"; texto = "Muévete con las flechas; ARRIBA o ABAJO cambian de página. VERDE abre un disco."; teclas = "L/R U/D V"; break;

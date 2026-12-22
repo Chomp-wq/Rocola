@@ -32,13 +32,14 @@ namespace Rocola
             List<char> l = new List<char> { TopMark };
             foreach (char c in "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ") l.Add(c);
             if (letterAvailable.Contains('#')) l.Add('#');
+            if (letterAvailable.Contains(RocolaOsSpotifyMarca)) l.Add(RocolaOsSpotifyMarca);   // la letra de Spotify, si la pared la tiene
             return l.ToArray();
         }
 
         internal bool RocolaOsLetrasVale()
         {
             return rocolaOsLetrasOn && !searchOpen && !attractOn && !videoFull && !configMode && !libBuilding && !ajustesAbiertos
-                && !asistenteVisible && panelSongs != null && !panelSongs.Visible;
+                && (!asistenteVisible || asistenteMision != 0) && panelSongs != null && !panelSongs.Visible;
         }
 
         private void RocolaOsLetrasAbre()

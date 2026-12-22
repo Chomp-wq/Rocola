@@ -403,7 +403,7 @@ namespace Rocola
                 int x = AsistenteGloboMargen(w), tw = Math.Max(1, w - x - Math.Max(12, w / 20));
                 centro.Horizontal = Alinea.Cerca; centro.Vertical = Alinea.Centro;   // EN LINUX: Alignment = Near; LineAlignment = Center
                 TextoGdiPlus.Escribe(g, "¡Adiós!", titulo, ajuste, blanco, new RectangleF(x, h * .18f, tw, h * .30f), centro);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs)
-                TextoGdiPlus.Escribe(g, "Aquí estaré cuando me necesites: ROJO + ABAJO, o la casilla AYUDA.",   // EN LINUX: g.DrawString sin formato
+                TextoGdiPlus.Escribe(g, RocolaOsRojoSolo.Adios,   // ROCOLA OS g2228: (XP) TextoGdiPlus.Escribe(g, "Aquí estaré cuando me necesites: ROJO + ABAJO, o la casilla AYUDA.", — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
                     cuerpo, ajuste, tenue, new RectangleF(x, h * .50f, tw, h * .34f), null);   // EN LINUX: (null: el formato de fabrica)
             }
             return bmp;

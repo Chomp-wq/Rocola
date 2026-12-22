@@ -456,8 +456,8 @@ namespace Rocola
             m.Add(RocolaOsMsgElige() ?? (canciones > 0 ? "¡Elige tu canción! Hay " + canciones.ToString("#,0") + " esperándote" : "¡Elige tu canción! Toca cualquier botón"));   // ROCOLA OS g276: (XP) m.Add(canciones > 0 ? "¡Elige tu canción! Hay " + canciones.ToString("#,0") + " esperándote" : "¡Elige tu canción! Toca cualquier botón"); — con Rocola OS el primer aviso dice «¡Cualquier canción que te imagines está aquí!» (RocolaOs/RocolaOs.AtraccionSemana.cs); sin Rocola OS, lo de XP
             m.Add(RocolaOsFiestaLibreVa ? "Hoy todas son libres, sin moneda" : "Una moneda = " + porMoneda + (porMoneda == 1 ? " canción" : " canciones") + ". ¡Tú pones la música!");   // ROCOLA OS g1963: (XP) m.Add("Una moneda = " + porMoneda + (porMoneda == 1 ? " canción" : " canciones") + ". ¡Tú pones la música!"); — (la 59) en la fiesta libre nada pide moneda; sin fiesta, igual
             if (!string.IsNullOrEmpty(favorita)) m.Add("La favorita de " + RocolaOsFavoritaDe() + ": «" + favorita + "»");   // ROCOLA OS g277: (XP) if (!string.IsNullOrEmpty(favorita)) m.Add("La favorita de esta noche: «" + favorita + "»"); — con Rocola OS «La favorita de la semana»; sin Rocola OS, «esta noche»
-            m.Add("¿Buscas una? ROJO + ARRIBA y escríbela");
-            m.Add("¿Primera vez? ROJO + ABAJO y te guío");
+            m.Add(RocolaOsRojoSolo.Di("¿Buscas una? Aprieta dos veces el rojo", "¿Buscas una? ROJO + ARRIBA y escríbela"));   // ROCOLA OS g2220: (XP) m.Add("¿Buscas una? ROJO + ARRIBA y escríbela"); — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes: en la atraccion el primer boton solo despierta, el segundo abre el menu
+            m.Add(RocolaOsRojoSolo.Di("¿Primera vez? El rojo dos veces y te guío", "¿Primera vez? ROJO + ABAJO y te guío"));   // ROCOLA OS g2221: (XP) m.Add("¿Primera vez? ROJO + ABAJO y te guío"); — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes: en la atraccion el primer boton solo despierta, el segundo abre el menu
             return m;
         }
 

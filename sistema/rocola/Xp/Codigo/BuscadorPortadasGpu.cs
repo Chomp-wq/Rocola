@@ -775,9 +775,9 @@ namespace Rocola
                 x = CtrlTxt(g, suave, ajuste, copia, medio, fnAyuda, "Poner / Elegir", x + gap, cy, AyudaTinta) + grp;   // EN LINUX: CtrlTxt (Form1.Pared.cs, ya traducido), directo: el lienzo y su estado y la Letra
                 StoreHintGlow(SCerrar, x, cy, dd + 3 + fl + Px(12, s));
                 x = CtrlDot(g, suave, ajuste, copia, medio, x, cy, dd, SRed) + 3;   // EN LINUX: CtrlDot (Form1.Pared.cs, ya traducido), directo: el lienzo y su estado
-                x = CtrlTxt(g, suave, ajuste, copia, medio, fnAyuda, "+", x, cy, AyudaTinta) + 3;   // EN LINUX: CtrlTxt (Form1.Pared.cs, ya traducido), directo: el lienzo y su estado y la Letra
-                x = FlechaArriba(g, suave, ajuste, copia, medio, x, cy, fl, SRed);   // EN LINUX: FlechaArriba (Form1.Buscador.cs, ya traducido), directo, con el lienzo y su estado
-                CtrlTxt(g, suave, ajuste, copia, medio, fnAyuda, "Cerrar", x + gap, cy, AyudaTinta);   // EN LINUX: CtrlTxt (Form1.Pared.cs, ya traducido), directo: el lienzo y su estado y la Letra
+                x = CtrlTxt(g, suave, ajuste, copia, medio, fnAyuda, RocolaOsRojoSolo.DiBusca("", "+"), x, cy, AyudaTinta) + 3;   // ROCOLA OS g2235: (XP) x = CtrlTxt(g, suave, ajuste, copia, medio, fnAyuda, "+", x, cy, AyudaTinta) + 3; — (la 59) la barra del buscador: el ROJO solo borra y con la casilla vacia sale (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0 o uso_59=0, igual
+                x = RocolaOsRojoSolo.Busca ? x : FlechaArriba(g, suave, ajuste, copia, medio, x, cy, fl, SRed);   // ROCOLA OS g2236: (XP) x = FlechaArriba(g, suave, ajuste, copia, medio, x, cy, fl, SRed); — (la 59) la barra del buscador: el ROJO solo borra y con la casilla vacia sale (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0 o uso_59=0, igual
+                CtrlTxt(g, suave, ajuste, copia, medio, fnAyuda, RocolaOsRojoSolo.DiBusca("Borrar y salir", "Cerrar"), x + gap, cy, AyudaTinta);   // ROCOLA OS g2237: (XP) CtrlTxt(g, suave, ajuste, copia, medio, fnAyuda, "Cerrar", x + gap, cy, AyudaTinta); — (la 59) la barra del buscador: el ROJO solo borra y con la casilla vacia sale (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0 o uso_59=0, igual
             }
 
             // ======================================================================================================

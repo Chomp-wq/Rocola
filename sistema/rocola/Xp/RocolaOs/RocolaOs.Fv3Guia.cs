@@ -108,6 +108,20 @@ namespace Rocola
             "Muévete con flechas, escribe con verde; rojo borra.",
             "Rojo apretado y flecha de abajo: te guía la estrella.",
         };
+        // (la 59, encargo ROJ) con menu_rojo=1 los pasos 5, 9 y 11 ensenan el ROJO apretado solo y el menu que sale (mismos tiempos, mismos dibujos de memoria: el menu va en el
+        // sitio de ESTRELLA). Se pone antes de hornear, como Creditos
+        internal static volatile bool MenuRojo;
+        private static string ExplicaDe(int paso)
+        {
+            if (MenuRojo)
+            {
+                if (paso == 4) return "Aprieta el rojo: «Ir a una letra».";
+                if (paso == 8) return "Aprieta el botón rojo y elige «Buscar».";
+                if (paso == 10) return "Aprieta el rojo y elige «Aprender a moverme».";
+            }
+            return Explica[paso];
+        }
+        internal static string Explicacion(int paso) { return ExplicaDe(paso); }
         // cuantos creditos da cada moneda (Form1.CreditsPerCoin: hoy 4): lo que dice el paso 1 y el numero que sube en su animacion. Se pone antes de hornear
         internal static volatile int Creditos = 1;
         internal static string Texto1(int n) { return n <= 1 ? "Cada moneda es un crédito: una canción." : "Cada moneda da " + n + " créditos: " + n + " canciones."; }
@@ -174,13 +188,13 @@ namespace Rocola
                 case 1: Pared(v, ae); break;
                 case 2: Amarillas(v, ae); break;
                 case 3: Rojas(v, ae); break;
-                case 4: Letra(v, ae); break;
+                case 4: if (MenuRojo) LetraMenu(v, ae); else Letra(v, ae); break;
                 case 5: AbreDisco(v, ae); break;
                 case 6: PideCancion(v, ae); break;
                 case 7: Cola(v, ae); break;
-                case 8: AbreBuscador(v, ae); break;
+                case 8: if (MenuRojo) BuscaMenu(v, ae); else AbreBuscador(v, ae); break;
                 case 9: EscribeNombre(v, ae); break;
-                default: Ayuda(v, ae); break;
+                default: if (MenuRojo) AyudaMenu(v, ae); else Ayuda(v, ae); break;
             }
             int r = n; o = null; return r;
         }
@@ -423,6 +437,60 @@ namespace Rocola
             Dedo(v, RutaAyudaFlecha, abj, a);
         }
 
+        // ---- (la 59) con el menu del boton rojo: una sola mano en el ROJO, sale el menu (ESTRELLA), flechas y VERDE ----
+        private const float MX = 440f, MY = 140f;
+        // el menu con la opcion 'sel' marcada (0 buscar, 1 ir a una letra, 2 aprender; se desliza entre ellas)
+        private static void Menu(float a, float sel) { Pon(ESTRELLA, MX, MY, a); Pon(OPC_SEL, MX, MY + 40f * sel, a); }
+
+        private static readonly float[] RutaLetraMenu = { 0.0f, 190, 258, 0.6f, 98, 156, 1.1f, 98, 156, 1.7f, 162, 70, 2.3f, 162, 70, 2.8f, 228, 156, 3.4f, 228, 156, 3.9f, 162, 70, 4.6f, 162, 70, 5.0f, 228, 156, 5.5f, 228, 156, 6.3f, 300, 262 };
+        private static void LetraMenu(double v, float a)
+        {
+            bool rojo = Pul(v, .7, 1.0), aba = Pul(v, 1.9, 2.15), vd1 = Pul(v, 2.95, 3.2), der = Pul(v, 4.1, 4.35), vd2 = Pul(v, 5.15, 5.4);
+            Pon(rojo ? ROJO_ON : ROJO, 95, 140, a);
+            Pon(vd1 || vd2 ? VERDE_ON : VERDE, 225, 140, a);
+            float reja = Seg(v, 3.3, 3.6);   // 0 = el menu (o antes, la pared), 1 = las letras
+            float menu = Seg(v, 1.05, 1.35) * (1f - reja);
+            Pon(FL + (reja > .5f ? 3 : 1) + (aba || der ? FL_ON - FL : 0), 162, 62, a);
+            float pag = Seg(v, 5.35, 5.8);   // la pared de la letra B
+            Pon(CAB_A1, RX, 60, a * (1f - menu) * (1f - pag));
+            Pon(REJA, RX, RY, a * (1f - menu) * (1f - pag));
+            Menu(a * menu, Seg(v, 2.0, 2.25));
+            Pon(CAB_B1, RX, 60, a * pag);
+            Pon(REJA3, RX, RY, a * pag);
+            Pon(MARCO, DiscoX(RX, 0), DiscoY(0), a * (1f - menu) * (1f - reja + pag));
+            Pon(LETRAS, RX, 226, a * reja);
+            Pon(LETRA_SEL, RX - 121.5f + 27f * Seg(v, 4.2, 4.45), 226, a * reja);
+            Dedo(v, RutaLetraMenu, rojo || aba || vd1 || der || vd2, a);
+        }
+
+        private static readonly float[] RutaBuscaMenu = { 0.0f, 190, 258, 0.7f, 98, 156, 1.6f, 98, 156, 2.5f, 228, 156, 4.2f, 228, 156, 5.3f, 300, 262 };
+        private static void BuscaMenu(double v, float a)
+        {
+            bool rojo = Pul(v, .9, 1.2), vd = Pul(v, 3.2, 3.5);
+            Pon(rojo ? ROJO_ON : ROJO, 95, 140, a);
+            Pon(vd ? VERDE_ON : VERDE, 225, 140, a);
+            float menu = Seg(v, 1.3, 1.6), b = Seg(v, 3.55, 4.0);
+            Pon(REJA, RX, RY, a * (1f - menu));
+            Pon(MARCO, DiscoX(RX, 0), DiscoY(0), a * (1f - menu));
+            Menu(a * menu * (1f - b), 0f);
+            if (b > 0) { float k = Lerp(.85f, 1f, b); Pon(BUSCA0, 435, 140, k, k, a * b); }
+            Dedo(v, RutaBuscaMenu, rojo || vd, a);
+        }
+
+        private static readonly float[] RutaAyudaMenu = { 0.0f, 190, 258, 0.6f, 98, 156, 1.2f, 98, 156, 1.9f, 162, 70, 3.8f, 162, 70, 4.5f, 228, 156, 5.6f, 228, 156, 6.6f, 300, 262 };
+        private static void AyudaMenu(double v, float a)
+        {
+            bool rojo = Pul(v, .8, 1.1), ab1 = Pul(v, 2.3, 2.55), ab2 = Pul(v, 3.2, 3.45), vd = Pul(v, 4.9, 5.2);
+            Pon(rojo ? ROJO_ON : ROJO, 95, 140, a);
+            Pon(vd ? VERDE_ON : VERDE, 225, 140, a);
+            Pon(ab1 || ab2 ? FL_ON + 1 : FL + 1, 162, 62, a);
+            float menu = Seg(v, 1.2, 1.5);
+            Pon(REJA, RX, RY, a * (1f - menu));
+            Pon(MARCO, DiscoX(RX, 0), DiscoY(0), a * (1f - menu));
+            Menu(a * menu, Seg(v, 2.4, 2.65) + Seg(v, 3.3, 3.55));
+            Dedo(v, RutaAyudaMenu, rojo || ab1 || ab2 || vd, a);
+        }
+
         // ---------------------------------------------------------------------------------------------
         //  Los dibujos
         // ---------------------------------------------------------------------------------------------
@@ -518,7 +586,7 @@ namespace Rocola
             else if (id == LETRA_SEL) Caja(g, 1, 1, 25, 26, 7, C(255, 214, 110, 70), C(255, 226, 140), 2.4f);
             else if (id == TECLA_SEL) Caja(g, 1, 1, 23, 23, 5, C(255, 214, 110, 60), C(255, 226, 140), 2.6f);
             else if (id >= VS && id <= RS_ON) PintaBotonChico(g, id == VS || id == VS_ON, id == VS_ON || id == RS_ON, s, fam);
-            else if (id == ESTRELLA) PintaEstrella(g, s, fam);
+            else if (id == ESTRELLA) PintaEstrella(g, s, fam);   // (con menu_rojo, el menu del boton rojo)
             else if (id == OPC_SEL) Caja(g, 1, 1, 234, 32, 9, C(255, 214, 110, 60), C(255, 226, 140), 2.4f);
         }
 
@@ -549,7 +617,7 @@ namespace Rocola
             using (Rocola.Nativo.Letra ft = Fu(fam, 35, s), fs = Fu(fam, 22, s), fn = Fu(fam, 30, s))
             {
                 float tx = 68, ancho = TXW - tx - 4;
-                string[] tl = Parte(Titulos[paso], ft, ancho * s), el = Parte(paso == 0 ? Texto1(Creditos) : paso == 2 && RocolaOsUso.Detalles ? "Van de disco en disco, y siguen en otra página." : Explica[paso], fs, ancho * s);
+                string[] tl = Parte(Titulos[paso], ft, ancho * s), el = Parte(paso == 0 ? Texto1(Creditos) : paso == 2 && RocolaOsUso.Detalles ? "Van de disco en disco, y siguen en otra página." : ExplicaDe(paso), fs, ancho * s);
                 float lt = 42, le = 29, alto = tl.Length * lt + 12 + el.Length * le, y0 = Math.Max(0, (TXH - alto) / 2);
                 // el numero del paso en un circulo dorado
                 using (SKPaint p = Rel(C(255, 214, 110, 40))) g.DrawCircle(27, y0 + 21, 25, p);
@@ -647,7 +715,7 @@ namespace Rocola
             using (SKPaint p = new SKPaint { IsAntialias = true, Shader = sh }) g.DrawCircle(75, 50, on ? 44 : 46, p);
             using (SKPaint p = Tra(oscuro, 4)) g.DrawCircle(75, 50, on ? 44 : 46, p);
             if (!on) using (SKPaint p = Rel(C(255, 255, 255, 110))) g.DrawOval(new SKRect(52, 22, 84, 36), p);
-            using (Rocola.Nativo.Letra f = Fu(fam, 14, s)) Escribe(g, verde ? "ENTRAR / PONER" : "VOLVER", f, C(255, 255, 255), 0, 106, 150, 26, Alinea.Centro);
+            using (Rocola.Nativo.Letra f = Fu(fam, 14, s)) Escribe(g, verde ? "ENTRAR / PONER" : MenuRojo ? "MENÚ / VOLVER" : "VOLVER", f, C(255, 255, 255), 0, 106, 150, 26, Alinea.Centro);
         }
 
         private static readonly int[] Colores = { 0x7A1FA8, 0x3E9A4A, 0x2D6FC8, 0xD8782C, 0xC03A5E, 0x2FA6A0, 0x8A5CD0, 0xC9A12C };
@@ -812,9 +880,9 @@ namespace Rocola
                 using (SKPaint p = new SKPaint { IsAntialias = true, Shader = sh }) g.DrawPath(estrella, p);
                 using (SKPaint p = Tra(C(160, 105, 20), 2.4f)) g.DrawPath(estrella, p);
             }
-            using (Rocola.Nativo.Letra f = Fu(fam, 11.5f, s)) Escribe(g, "¡HOLA! TE ACOMPAÑO PASO A PASO", f, C(150, 215, 255), 14, 30, 190, 18, Alinea.Cerca);
+            using (Rocola.Nativo.Letra f = Fu(fam, 11.5f, s)) Escribe(g, MenuRojo ? "APRETASTE EL BOTÓN ROJO" : "¡HOLA! TE ACOMPAÑO PASO A PASO", f, C(150, 215, 255), 14, 30, 190, 18, Alinea.Cerca);
             using (Rocola.Nativo.Letra f = Fu(fam, 20, s)) Escribe(g, "¿Qué quieres hacer?", f, C(246, 248, 255), 14, 50, 232, 32, Alinea.Cerca);
-            string[] nombres = { "Poner una canción", "Buscar una canción por su nombre", "Aprender a moverme" };
+            string[] nombres = { MenuRojo ? "Buscar una canción por su nombre" : "Poner una canción", MenuRojo ? "Ir a una letra" : "Buscar una canción por su nombre", "Aprender a moverme" };
             using (Rocola.Nativo.Letra f = Fu(fam, 12, s))
                 for (int i = 0; i < 3; i++)
                 {
@@ -841,7 +909,7 @@ namespace Rocola
             if (t.Fin > 0 && t.Fin + RocolaOsGuia.RepiteMs > rocolaOsGuiaProxima) rocolaOsGuiaProxima = t.Fin + RocolaOsGuia.RepiteMs;
             if (ahora < rocolaOsGuiaProxima || RocolaOsFiestaLibreVa) return;   // (la 59: en la fiesta libre la guia no sale, habla de echar moneda)
             if (searchOpen || configMode || ajustesAbiertos || AsistenteVisible || videoOn || !AvisoClaro()) return;
-            if (t.Bmp == null || t.Creditos != CreditsPerCoin || t.S != RocolaOsFv3GuiaEscala() || rocolaOsGuiaFamilia != RocolaOsFv3GuiaFamilia() || t.Subida != t.Ver) return;   // aun no estan los dibujos (horneados y subidos a la tarjeta): se espera
+            if (t.Bmp == null || t.Creditos != RocolaOsFv3GuiaClave() || t.S != RocolaOsFv3GuiaEscala() || rocolaOsGuiaFamilia != RocolaOsFv3GuiaFamilia() || t.Subida != t.Ver) return;   // aun no estan los dibujos (horneados y subidos a la tarjeta): se espera
             if (HayTopNoche())   // (la lista de «lo mas pedido» ocupa la pantalla 15 s de cada 45: la animacion no sale en sus ultimos 9 s de escaparate ni mientras sale; si la lista le cae encima, se para y sigue)
             {
                 double ciclo = VitrinaMs + TopMs, tt = (ahora - atrDesde) % ciclo;
@@ -876,22 +944,23 @@ namespace Rocola
             if (libre > 0f) s = Math.Min(s, libre / RocolaOsGuia.PH);
             return Math.Max(.6f, s);
         }
+        private int RocolaOsFv3GuiaClave() { return CreditsPerCoin + (RocolaOsRojoSolo.Va ? 1000 : 0); }   // con que estan horneados
         // hornea los dibujos en un hilo de fondo (nice 19): al entrar la atraccion, o si cambio la escala (otra resolucion) o la letra
         private void RocolaOsFv3GuiaPideHorneo(RocolaOsGuiaTarjeta t)
         {
             float s = RocolaOsFv3GuiaEscala(); string fam = RocolaOsFv3GuiaFamilia();
             if (t.Horneando || t.Has || t.Nuevo != null) return;
             if (Environment.TickCount64 < t.FalloHasta) return;   // (si el horneo fallo, no se reintenta cada segundo: espera 60 s)
-            int cr = CreditsPerCoin;
-            if (t.Bmp != null && t.S == s && t.Creditos == cr && rocolaOsGuiaFamilia == fam) return;
-            t.Horneando = true; RocolaOsGuia.Creditos = cr;
+            int cr = CreditsPerCoin, clave = RocolaOsFv3GuiaClave();
+            if (t.Bmp != null && t.S == s && t.Creditos == clave && rocolaOsGuiaFamilia == fam) return;
+            t.Horneando = true; RocolaOsGuia.Creditos = cr; RocolaOsGuia.MenuRojo = RocolaOsRojoSolo.Va;
             RocolaOs.Hilo("guia-hornea", () =>
             {
                 try
                 {
                     System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
                     SKBitmap[] r = RocolaOsGuia.Hornea(s, fam);
-                    t.NuevoMs = sw.ElapsedMilliseconds; t.NuevoC = cr; t.NuevoS = s; t.NuevoFam = fam; t.Nuevo = r;
+                    t.NuevoMs = sw.ElapsedMilliseconds; t.NuevoC = clave; t.NuevoS = s; t.NuevoFam = fam; t.Nuevo = r;
                 }
                 catch (Exception ex) { t.FalloHasta = Environment.TickCount64 + 60000; RocolaOs.Falla(RocolaOsFv3.F6, "hornear la guia", ex); }
                 finally { t.Horneando = false; }
