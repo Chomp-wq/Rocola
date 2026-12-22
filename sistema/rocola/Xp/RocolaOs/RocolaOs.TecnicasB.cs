@@ -95,7 +95,7 @@ namespace Rocola
             {
                 Id = "curva_volumen", Orden = 50, Clave = KVolumen, Nombre = "Graves y agudos según el volumen", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Al bajar el volumen repone los graves y agudos que el oído pierde.",
-                Ayuda = "Con el volumen de la rocola en 0 (arriba del todo) hoy no hace nada de día, aunque esté encendida. Solo al bajar el volumen sube un poco los graves y los agudos. De noche no devuelve los graves que quita el modo noche (a lo más, un pelo de agudos).",
+                Ayuda = "Con el volumen de la rocola en 0 (arriba del todo) hoy no hace nada de día. Solo al bajarlo sube un poco graves y agudos. De noche no devuelve los graves que quita el modo noche (a lo más, un pelo de agudos).",
             });
         }
 
