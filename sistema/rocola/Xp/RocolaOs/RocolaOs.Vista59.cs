@@ -41,6 +41,8 @@ namespace Rocola
         internal static bool Disco { get { return Va && RocolaOs.AjusteSiNo(KDisco); } }
         internal static bool Reposo { get { return Va && RocolaOs.AjusteSiNo(KReposo); } }
         internal static bool Buscador { get { return Va && RocolaOs.AjusteSiNo(KBuscador); } }
+        // las orillas suaves van con textos_59; lo lee cada cuadro el dibujo, asi que lo apunta el latido
+        internal static bool Orillas;
         // cuales estan puestas, en un numero (para el latido y las firmas de lo horneado)
         internal static int Cuales { get { return (Textos ? 1 : 0) | (Disco ? 2 : 0) | (Reposo ? 4 : 0) | (Buscador ? 8 : 0); } }
     }
@@ -54,6 +56,7 @@ namespace Rocola
         {
             if (helpBar != null && helpBar.EnDisco == null) helpBar.EnDisco = () => panelSongs != null && panelSongs.Visible;
             int ahora = RocolaOsVista59.Cuales;
+            RocolaOsVista59.Orillas = (ahora & 1) != 0;
             if (ahora == rocolaOsV59Antes) return;
             bool primera = rocolaOsV59Antes < 0;
             rocolaOsV59Antes = ahora;
