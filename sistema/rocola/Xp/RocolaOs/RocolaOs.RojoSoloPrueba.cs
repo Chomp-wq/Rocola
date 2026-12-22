@@ -54,8 +54,12 @@ namespace Rocola
                 if (Ensena(x.Value) || teclas) { malos++; Console.WriteLine("      combinacion en " + x.Key + ": " + x.Value); }
             }
             Si(malos == 0, "menu_rojo=1: ninguno de los " + con.Count + " letreros ensena una combinacion (ni en los botones dibujados)");
-            foreach (string t in new[] { "Aprieta el botón rojo y elige «Buscar» con el verde.", "elige «Ir a una letra» y luego tu letra", "borra, y con la casilla vacía, sale", "¿Buscas una? Aprieta dos veces el rojo", "¿Primera vez? El rojo dos veces y te guío", "elige «Aprender a moverme»" })
+            foreach (string t in new[] { "Aprieta el botón rojo y elige «Buscar» con el verde.", "elige «Ir a una letra» y luego tu letra", "borra, y con la casilla vacía, sale", "¿Buscas una? Aprieta el botón rojo", "¿Primera vez? El rojo abre el menú", "elige «Aprender a moverme»" })
                 Si(Hay(con, t), "menu_rojo=1 dice «" + t + "»");
+
+            RocolaOsRojoSolo.RojoAbreMenu = true;
+            Si(RocolaOsRojoSolo.PieGuia == "El rojo dos veces: guardar la ayuda", "en los discos el pie dice como guardar la estrella: «" + RocolaOsRojoSolo.PieGuia + "»");
+            RocolaOsRojoSolo.RojoAbreMenu = false;
 
             Menu(false);
             List<KeyValuePair<string, string>> sin = Letreros();
@@ -69,7 +73,7 @@ namespace Rocola
                 string[] partes = t.Split(new[] { " | " }, StringSplitOptions.None);
                 Si(partes.Length == 1 ? Hay(sin, t) : sin.Exists(x => x.Value.Contains(partes[partes.Length - 2]) && x.Value.EndsWith("| " + partes[partes.Length - 1], StringComparison.Ordinal)), "menu_rojo=0, como antes: «" + t + "»");
             }
-            Si(!Hay(sin, "Aprieta el botón rojo") && !Hay(sin, "Aprieta dos veces") && !Hay(sin, "Aprieta el rojo"), "menu_rojo=0: ningun letrero nuevo");
+            Si(!Hay(sin, "Aprieta el botón rojo") && !Hay(sin, "abre el menú") && !Hay(sin, "Aprieta el rojo"), "menu_rojo=0: ningun letrero nuevo");
 
             // uso_59=0: el ROJO no cierra el buscador, asi que ese paso sigue diciendo la combinacion
             Menu(true); RocolaOs.PonAjuste(RocolaOsUso.KDetalles, "0");

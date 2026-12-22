@@ -40,8 +40,8 @@ for e in $escenas; do
     corre rebote "9:27~10,9.05:27~10" 14 "12:a"
     si "dos pulsos pegados (rebote): el menu queda abierto" es menu "$(uso rebote-a menu)" 1 ;;
   mantener)
-    corre mantener "9:27~1500" 15 "9.8:a 12.5:b"
-    si "ROJO mantenido: ni mientras ni al soltar se abre el menu" bash -c "[ '$(uso mantener-a menu)$(uso mantener-b menu)' = 00 ]"
+    corre mantener "9:27~2600" 16 "9.8:a 13.5:b"
+    si "ROJO mantenido mas de 2 s: ni mientras ni al soltar se abre el menu" bash -c "[ '$(uso mantener-a menu)$(uso mantener-b menu)' = 00 ]"
     corre conflecha "9:39~700,9.2:27~150" 14 "12:a"
     si "ROJO tocado con una flecha abajo: no abre el menu" es menu "$(uso conflecha-a menu)" 0 ;;
   moneda)

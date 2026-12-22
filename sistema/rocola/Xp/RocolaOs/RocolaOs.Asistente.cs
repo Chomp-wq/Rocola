@@ -118,7 +118,7 @@ namespace Rocola
         private bool RocolaOsAsistenteAtras()
         {
             if (RocolaOsFv3AyudaNo()) return false;   // (la 55, FV3, F18) ROJO en «¿Necesitas ayuda?»: NO (la estrella se guarda)
-            if (RocolaOsMenuVuelveAGuia()) return true;   // (la 59) ROJO en el menu abierto desde una guia: vuelve a la guia
+            if (rocolaOsMrMenu) { rocolaOsMrGuia = 0; return false; }   // (la 59) ROJO en el menu = «salir»: se guarda, tambien si venia de una guia
             if (!rocolaOsAsSpotify || rocolaOsAsMenu != 1 || asistenteMision != 0) return false;
             rocolaOsAsMenu = 0; asistenteSeleccion = AsistenteOpciones;
             asistenteActividadTick = Environment.TickCount;

@@ -9,6 +9,8 @@ namespace Rocola
         internal const string F = "uso_botones";
         internal const string KMenu = "menu_rojo", KAvisos = "avisos_arriba", KDetalles = "uso_59";
         internal const int ToqueMs = 600;       // el toque de ROJO dura menos que esto (mantenerlo es la guia del rojo)
+        internal const int MenuToqueMs = 2000;  // con menu_rojo no hay guia del rojo mantenido: quien aprieta despacio tambien tiene su menu
+        internal const int ReboteDespiertaMs = 2000;   // el menu abierto al despertar la atraccion: un segundo ROJO seguido no lo cierra
         internal const int ReboteMs = 300;      // recien abierto el menu, un ROJO mas es el rebote del boton y no lo cierra
         internal const int BorradoEsperaMs = 700;               // tras borrar la ultima letra, un toque mas no cierra el buscador
         internal const int ParedRegresaMs = 60000, DiscoConCreditosSecs = 75;

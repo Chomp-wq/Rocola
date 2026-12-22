@@ -250,7 +250,7 @@ namespace Rocola
                 arriba = "¡LO LOGRASTE!";
                 titulo = asistenteMision == MisionAprender ? "¡Ya sabes moverte!" : "¡Tu canción está en la cola!";
                 texto = asistenteMision == MisionAprender ? RocolaOsRojoSolo.LogroAprender   // ROCOLA OS g2225: (XP) texto = asistenteMision == MisionAprender ? "Cuando quieras, pon una canción. Si me necesitas: ROJO + ABAJO." — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
-                    : RocolaOsRojoSolo.LogroCancion;   // ROCOLA OS g2226: (XP) : "Ya va en camino. Si me necesitas otra vez: ROJO + ABAJO."; — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
+                    : RocolaOsRojoSolo.LogroCancion; if (asistenteMision != MisionAprender) titulo = RocolaOsRojoSolo.TituloCola;   // ROCOLA OS g2226: (XP) : "Ya va en camino. Si me necesitas otra vez: ROJO + ABAJO."; — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
                 teclas = "";
             }
             else

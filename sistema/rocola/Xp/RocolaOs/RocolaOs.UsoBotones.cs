@@ -22,6 +22,15 @@ namespace Rocola
         private int rocolaOsRojo;                               // ROJO apretado solo: 0 nada, 1 abriria el menu, 2 cerraria el buscador
         private int rocolaOsRojoDesde;
         private long rocolaOsBorradoMs = long.MinValue / 2;     // cuando se borro la ultima letra en el buscador
+        private bool rocolaOsRojoDesperto;                      // este ROJO fue el que desperto la atraccion
+
+        // el ROJO que despierta la atraccion tambien abre el menu al soltarlo (asi «aprieta el rojo» es cierto desde la atraccion). Lo llama
+        // RocolaOsTeclaVolumen (RocolaOs.TeclasVolumen.cs), que ve la tecla antes de que la atraccion se la quede.
+        private void RocolaOsUsoDespierta(Tecla kc, bool repetida)
+        {
+            if (repetida || !IsBack(kc) || !RocolaOsUso.Menu) return;
+            rocolaOsRojo = 1; rocolaOsRojoDesde = Environment.TickCount; rocolaOsRojoDesperto = true;
+        }
 
         // ================================================================ g1880 y g1881: las teclas
         // Cada tecla apretada (tambien sus repeticiones). true = la atendio el panel de letras.
@@ -32,7 +41,8 @@ namespace Rocola
             if (!IsBack(kc)) { rocolaOsRojo = 0; return false; }   // cualquier otra tecla: era una combinacion
             if (searchOpen && searchOverlay != null && searchOverlay.Escrito.Length > 0) rocolaOsBorradoMs = Environment.TickCount64;
             if (repetida) return false;
-            if (rocolaOsMrMenu && asistenteVisible && unchecked(Environment.TickCount - rocolaOsMrTick) < RocolaOsUso.ReboteMs) return true;
+            if (rocolaOsMrMenu && asistenteVisible && unchecked(Environment.TickCount - rocolaOsMrTick) < rocolaOsMrRebote) return true;
+            rocolaOsRojoDesperto = false;
             rocolaOsRojo = 0; rocolaOsRojoDesde = Environment.TickCount;
             if (KeyHeld(keyUp) || KeyHeld(keyDown) || KeyHeld(keyLeft) || KeyHeld(keyRight) || KeyHeld(keyOK)) return false;
             if (searchOpen)
@@ -50,11 +60,14 @@ namespace Rocola
             if (que == 0 || !IsBack(kc & Tecla.KeyCode)) return;
             rocolaOsRojo = 0;
             int ms = unchecked(Environment.TickCount - rocolaOsRojoDesde);
-            if (ms >= RocolaOsUso.ToqueMs || configMode || attractOn) return;
+            if (ms >= (que == 1 ? RocolaOsUso.MenuToqueMs : RocolaOsUso.ToqueMs) || configMode || attractOn) return;
             try
             {
                 if (que == 2) { if (searchOpen && searchOverlay.Escrito.Length == 0) CloseSearch(); return; }
-                if (RocolaOsMenuSePuede() && topeAyuda.Pide(Environment.TickCount)) RocolaOsMenuAbre();
+                if (!RocolaOsMenuSePuede() || !topeAyuda.Pide(Environment.TickCount)) return;
+                // recien despierta, un segundo toque (quien aprieta «dos veces») no debe cerrar el menu
+                rocolaOsMrRebote = rocolaOsRojoDesperto ? RocolaOsUso.ReboteDespiertaMs : RocolaOsUso.ReboteMs;
+                RocolaOsMenuAbre();
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsUso.F, "el toque del boton rojo", ex); }
         }
@@ -65,18 +78,20 @@ namespace Rocola
             return !searchOpen && !videoFull && !attractOn && !configMode && !libBuilding
                 && panelSongs != null && !panelSongs.Visible && albumView != null && albumView.Visible && !RocolaOsEnLoDelBuscador();
         }
-        private bool RocolaOsMenuSePuede() { return RocolaOsParedSola() && (!AsistenteVisible || RocolaOsGuiaPideMenu()) && MotivoSinAyuda() == null; }
+        // tambien con la estrella guiando: es la forma a la vista de guardarla (rojo: menu; rojo: salir)
+        private bool RocolaOsGuiando() { return asistenteVisible && asistenteMision != 0; }
+        private bool RocolaOsMenuSePuede() { return RocolaOsParedSola() && (!AsistenteVisible || RocolaOsGuiando()) && MotivoSinAyuda() == null; }
 
-        // (encargo ROJ) la estrella esta guiando y el paso pide abrir el buscador o ir a una letra: el ROJO solo abre el mismo menu
+        // (encargo ROJ) la estrella esta guiando y el paso pide abrir el buscador o ir a una letra: elegida esa opcion, la guia sigue
         private bool RocolaOsGuiaPideMenu()
         {
-            if (!asistenteVisible || asistenteMision == 0 || asistenteLogroTick != 0 || asistenteAdiosTick != 0) return false;
+            if (!RocolaOsGuiando() || asistenteLogroTick != 0 || asistenteAdiosTick != 0) return false;
             int p = asistentePaso;
             return p == PasoAbreBuscador || p == PasoLetra || p == RocolaOsPasoAbre || p == RocolaOsPasoAbreArtista || p == RocolaOsPasoSinLetra || p == RocolaOsPasoLetra;
         }
         private int rocolaOsMrGuia, rocolaOsMrGuiaPaso;   // la guia que se dejo para abrir el menu (0 = ninguna)
 
-        // ROJO en el menu, o elegida una opcion: la guia sigue donde iba
+        // elegida una opcion en el menu abierto desde un paso que la pedia: la guia sigue donde iba
         private bool RocolaOsMenuVuelveAGuia()
         {
             if (!rocolaOsMrMenu || rocolaOsMrGuia == 0) return false;
@@ -89,20 +104,20 @@ namespace Rocola
 
         // ================================================================ el menu en el globo de la estrella
         private static bool rocolaOsMrMenu;        // la pregunta abierta es la del boton rojo
-        private int rocolaOsMrTick;
+        private int rocolaOsMrTick, rocolaOsMrRebote = RocolaOsUso.ReboteMs;
 
         internal static bool RocolaOsMenuRojoAbierto { get { return rocolaOsMrMenu; } }
 
         private void RocolaOsMenuAbre()
         {
-            bool guiando = RocolaOsGuiaPideMenu();
+            bool guiando = RocolaOsGuiando(), pide = RocolaOsGuiaPideMenu();
             rocolaOsMrGuia = 0;
             rocolaOsMrMenu = true;
             if (guiando)
             {
-                rocolaOsMrGuia = asistenteMision; rocolaOsMrGuiaPaso = asistentePaso;
-                asistenteSeleccion = asistentePaso == PasoLetra || asistentePaso == RocolaOsPasoLetra ? 1 : 0;   // marcada la que pide el paso
-                asistenteMision = 0; asistenteBienTick = 0;
+                if (pide) { rocolaOsMrGuia = asistenteMision; rocolaOsMrGuiaPaso = asistentePaso; }
+                asistenteSeleccion = pide && (asistentePaso == PasoLetra || asistentePaso == RocolaOsPasoLetra) ? 1 : 0;   // marcada la que pide el paso
+                asistenteMision = 0; asistenteBienTick = 0; asistenteLogroTick = 0; asistenteAdiosTick = 0;
                 asistenteInicioTick = asistenteActividadTick = Environment.TickCount;
                 AnimaAsistente(AsistenteGestoGpu.Senalar);
             }
@@ -165,10 +180,28 @@ namespace Rocola
               .Append(" ayuda:").Append(asistenteVisible && !rocolaOsMrMenu ? 1 : 0).Append(" mision:").Append(asistenteMision).Append(" paso:").Append(asistentePaso).Append('\n');
         }
 
+        // ================================================================ «Buscar y pedir ayuda» se cambio con la rocola abierta
+        private int rocolaOsMenuAntes = -1;
+        // las casillas, la leyenda, la barra del buscador y el globo de la estrella se vuelven a dibujar al momento
+        private void RocolaOsRojoSoloLatido()
+        {
+            int ahora = (RocolaOsRojoSolo.Va ? 1 : 0) | (RocolaOsRojoSolo.Busca ? 2 : 0);
+            if (ahora == rocolaOsMenuAntes) return;
+            bool primera = rocolaOsMenuAntes < 0;
+            rocolaOsMenuAntes = ahora;
+            if (primera) return;
+            UpdateCredits(); UpdateNowPlayingUI(); LayoutControls();
+            asistentePanelLeccion = -1; asistentePanelPagina = -1;
+#if ROCOLA_GPU
+            uiOverlaySig = SigNada; uiBotLastSig = SigNada;
+#endif
+        }
+
         // ================================================================ cada segundo
         private long rocolaOsSinCreditosDesde;
         internal void RocolaOsUsoLatido()
         {
+            RocolaOsRojoSoloLatido();
             RocolaOsRejaLatido();
             // la pared regresa a «Lo mas sonado» (o a la primera letra) 60 s despues de quedar sola y sin creditos
             if (RocolaOsCredVe > 0 || !RocolaOsUso.Detalles) { rocolaOsSinCreditosDesde = 0; return; }

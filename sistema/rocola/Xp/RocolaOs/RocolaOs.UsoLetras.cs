@@ -54,12 +54,14 @@ namespace Rocola
             rocolaOsLetrasActividad = Environment.TickCount64;
             RocolaOsLetrasHornea();
             RocolaOsLetras.Has = true;
+            asistentePanelLeccion = -1;   // la estrella (si guia) dice ahora como se usa la reja
         }
 
         private void RocolaOsLetrasCierra()
         {
             rocolaOsLetrasOn = false;
             RocolaOsLetras.Has = false;
+            asistentePanelLeccion = -1;
         }
 
         private void RocolaOsRejaLatido()
@@ -77,6 +79,7 @@ namespace Rocola
             if (!(izq || der || arr || aba || IsOK(kc) || IsBack(kc))) { RocolaOsLetrasCierra(); return false; }   // una tecla de servicio
             lastInput = DateTime.Now; lastInputTick = Environment.TickCount;
             rocolaOsLetrasActividad = Environment.TickCount64;
+            if (asistenteVisible) asistenteActividadTick = Environment.TickCount;   // usando la reja, la estrella no se despide
             if (IsBack(kc)) { if (!repetida) RocolaOsLetrasCierra(); return true; }
             if (IsOK(kc)) { if (!repetida) RocolaOsLetrasElige(); return true; }
             if (repetida && rocolaOsLetrasActividad - rocolaOsLetrasPaso < RocolaOsLetrasPasoMs) return true;
@@ -92,7 +95,9 @@ namespace Rocola
         {
             char letra = rocolaOsReja[rocolaOsLetrasSel];
             RocolaOsLetrasCierra();
-            if (!letterAvailable.Contains(letra) || (letra == currentLetter && page == 0)) return;
+            if (!letterAvailable.Contains(letra)) return;
+            if (asistenteVisible && asistenteMision == MisionAprender) guiaLetraBase = '\0';   // ya supo ir a una letra, aunque sea la misma
+            if (letra == currentLetter && page == 0) return;
             int dir = LetrasOrden.IndexOf(letra) >= LetrasOrden.IndexOf(currentLetter) ? 1 : -1;
             currentLetter = letra; page = 0; selAlbumIndex = 0;
             RefreshAlbums(); DeslizaPagina(dir);
@@ -217,6 +222,8 @@ namespace Rocola
         private void RocolaOsLetrasPintaGpu(Form1 f)
         {
             if (!RocolaOsLetras.Has || usoTex == IntPtr.Zero || !f.RocolaOsLetrasVale()) return;
+            // con la estrella guiando, el marco, la flecha y la parte sin oscurecer van en la reja (el globo se queda donde estaba)
+            if (asistenteEstado.Guia) asistenteEstado.Objetivo = new RectangleF(RocolaOsLetras.X, RocolaOsLetras.Y, RocolaOsLetras.Bmp.Width, RocolaOsLetras.Bmp.Height);
             SetTexQuadA(fvQuad, 0, 0, f.ClientSize.Width, f.ClientSize.Height, usoVu, usoVv, 0xFFFFFFFFu);
             stars.DrawQuad(usoVelo, fvQuad);
             SetTexQuadA(fvQuad, RocolaOsLetras.X, RocolaOsLetras.Y, RocolaOsLetras.X + RocolaOsLetras.Bmp.Width, RocolaOsLetras.Y + RocolaOsLetras.Bmp.Height, usoU, usoV, 0xFFFFFFFFu);
