@@ -358,7 +358,7 @@ namespace Rocola
                 if (!guia && asistenteEstado.Visible) { LatidoOpcionAsistente(panel, sube, panelAlpha); RocolaOsAyudaOpcion(panel, sube, panelAlpha); }   // ROCOLA OS g2087: (XP) if (!guia && asistenteEstado.Visible) LatidoOpcionAsistente(panel, sube, panelAlpha); — (la 59, viva_ayuda) la opcion elegida se desliza (RocolaOs/RocolaOs.VivaAyuda59.cs); apagado, solo el latido de XP
             }
             if (guia || !asistenteEstado.Visible) asistenteSelVis = -1f;   // al volver a abrir el menu, el latido nace en su sitio
-            float alfa = SafeMoonLevel(asistentePose.Alfa);
+            float alfa = SafeMoonLevel(asistentePose.Alfa) * RocolaOsEstrellaEnTexto(asistentePose.Centro.X, asistentePose.Centro.Y, asistentePose.Radio, presencia);   // ROCOLA OS g2190: (XP) float alfa = SafeMoonLevel(asistentePose.Alfa); — (la 59) en la atraccion la estrella se desvanece sobre los textos (RocolaOs/RocolaOs.CieloColores59.cs; sin Rocola OS o ayudando, 1)
             if (alfa <= .001f) return;
             float cx = asistentePose.Centro.X, cy = asistentePose.Centro.Y, radio = asistentePose.Radio;
             if (presencia > 0)

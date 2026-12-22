@@ -181,7 +181,7 @@ namespace Rocola
             if (fo != null && fo.LunaNueva && fo.AstroLuz) { }   // (la 59) el halo ya va en el color del cielo
             else if (recorta) RocolaOsCieloAstros.Halo(stars, true, cx, cy, r * 2.6f, haloRgb, (float)(70.0 * ilum * atenua * alfaHalo / 255.0), 2f, yTop, yBot);
             else if (ha > 0) stars.DrawGlow(cx, cy, r * 2.6f, (ha << 24) | (haloRgb & 0x00FFFFFFu));
-            uint a = (uint)Math.Max(0, Math.Min(255, (int)(255f * atenua * alfa * RocolaOsCielo59.TapaAstro)));
+            uint a = (uint)Math.Max(0, Math.Min(255, (int)(255f * atenua * alfa * RocolaOsCielo59.TapaAstro * RocolaOsCielo59.FueraDeTexto(cx, cy, r))));
             if (a == 0) return;
             float y0 = cy - r, y1 = cy + r, ya = Math.Max(y0, yTop), yb = Math.Min(y1, yBot);
             if (!(yb > ya)) return;

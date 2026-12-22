@@ -7,6 +7,13 @@ using System.Runtime.CompilerServices;
 
 namespace Rocola
 {
+    internal sealed partial class GpuPanel
+    {
+        // g2190: la estrella (cuando no esta ayudando) tampoco pasa por encima de los textos de la atraccion
+        private static float RocolaOsEstrellaEnTexto(float x, float y, float radio, float presencia)
+        { return !RocolaOs.Activo || presencia > 0f ? 1f : RocolaOsCielo59.FueraDeTexto(x, y, radio); }
+    }
+
     internal static class RocolaOsCielo59
     {
         // ---------- las paletas: fraccion del alto con el horizonte en 0,868 (las paradas de la maqueta van de 0 = arriba a 1 = horizonte) ----------
@@ -313,11 +320,40 @@ namespace Rocola
             {
                 RocolaOsCieloFoto f = RocolaOsCielo.Foto; RocolaOsCieloEscena e = RocolaOsCielo.Escena;
                 if (f == null || e.Ancho < 64 || e.Alto < 64) { Apaga(); return; }
+                Form1 r = RocolaOs.LaRocola;
+                MiraTextos(f, e, e.Modo == 4 && r != null ? r.RocolaOsAtrLista() : 0f);
                 if (!f.Colores && !f.AstroLuz && !f.LunaNueva) Apaga();
                 else Calcula(f, e, p.LunaDelCielo && p.RocolaOsLunaIluminada() >= Form1.LunaMinima, p.RocolaOsLetraAlfaAhora);
                 Revisa();
             }
             internal override void Pinta(GpuPanel p, int capa) { }
+        }
+        // EN LA ATRACCION NADA BRILLANTE ENCIMA DE LOS TEXTOS: cuanto se ve el sol, la luna o la estrella en (x, y) con radio r. 1 salvo sobre la columna
+        // del escaparate o sobre la lista de lo mas pedido, donde se desvanecen (sin salto: la entrada a la atraccion y a la lista va en 0,3 s)
+        private static float atrV, listaV;
+        private static void MiraTextos(RocolaOsCieloFoto f, RocolaOsCieloEscena e, float lista)
+        {
+            bool va = f.Colores && f.ClimaReal;
+            float k = 1f - (float)Math.Exp(-Math.Max(0.0, Math.Min(0.25, e.Dt)) / 0.3);
+            atrV += ((va && e.Modo == 4 ? 1f : 0f) - atrV) * k; listaV += ((va && e.Modo == 4 ? lista : 0f) - listaV) * k;
+        }
+        internal static float FueraDeTexto(float x, float y, float r)
+        {
+            if (atrV < .002f) return 1f;
+            RocolaOsCieloEscena e = RocolaOsCielo.Escena;
+            float tapa = atrV * Sobre(x, y, r, Form1.ColumnaEscaparate((int)e.Ancho, (int)e.Alto));
+            if (listaV > .002f)
+            {
+                System.Drawing.RectangleF pag; float cabW, cabH, filasY, filaH;
+                Form1.GeometriaTop((int)e.Ancho, (int)e.Alto, out pag, out cabW, out cabH, out filasY, out filaH);
+                tapa = Math.Max(tapa, listaV * Sobre(x, y, r, pag));
+            }
+            return 1f - .92f * Math.Min(1f, tapa);
+        }
+        private static float Sobre(float x, float y, float r, System.Drawing.RectangleF c)
+        {
+            float d = Math.Max(Math.Max(c.X - x, x - c.Right), Math.Max(c.Y - y, y - c.Bottom));
+            return 1f - RocolaOsCieloAstros.Paso(d, r, r + 50f);
         }
         // cuanto se ven las estrellas y la nebulosa (0 a 1): casi nada con el cielo cerrado o con tormenta, segun el porcentaje a medio nublar, y menos con bruma
         internal static float DespejadoDe(float total, float espesor, float bruma)

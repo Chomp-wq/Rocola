@@ -282,7 +282,7 @@ namespace Rocola
                 if (tex == IntPtr.Zero) return;
                 float blanco = RocolaOsCieloAstros.Paso(sAlt, 2.0, 16.0);
                 uint tinte = Tinte(blanco);
-                float alfa = kDisco * RocolaOsCielo.CuerpoDe(e.Calma) * RocolaOsCielo59.TapaAstro * Math.Max(kHalo, sAlt > -1.0 ? 1f : 0f);
+                float alfa = kDisco * RocolaOsCielo.CuerpoDe(e.Calma) * RocolaOsCielo59.TapaAstro * Math.Max(kHalo, sAlt > -1.0 ? 1f : 0f) * RocolaOsCielo59.FueraDeTexto(x, y, r);
                 // (la 59) SIN la vineta punto por punto: con 4 esquinas, la orilla oscurecia todo el sol y al atardecer no se veia
                 bool vineta = st.VinetaPuntos; st.VinetaPuntos = false;
                 // bajo, mas grande (como en la maqueta: un sol dorado sobre el horizonte, no un puntito perdido en el resplandor)
