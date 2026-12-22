@@ -13,13 +13,27 @@ namespace Rocola
     {
         internal static bool HayCreditos;   // para la fila vacia; los pone la firma del panel
         internal static int PorMoneda = 4;
+        internal static float MonedaX, MonedaY, MonedaLado;   // (viva_moneda) donde va la moneda que da vueltas; lado 0: no hay
+
+        // donde queda la tarjeta 1 de la fila (en el panel) y su portada: las mismas cuentas de RocolaOsRep59Cola
+        internal static void Caja1(int w, int h, out float x0, out float y0, out float x1, out float y1)
+        {
+            int split = (int)(w * .52f);
+            x0 = split; y0 = 44; x1 = w - 24; y1 = 44 + Math.Min(88, (h - 44 - 36 - 16) / 3);
+        }
+        internal static void Tarjeta1(int w, int h, out float x, out float y, out float lado)
+        {
+            float x0, y0, x1, y1; Caja1(w, h, out x0, out y0, out x1, out y1);
+            float alto = y1 - y0;
+            x = x0 + 14 + Math.Min(36f, alto * .46f) + 14; y = y0 + 6; lado = alto - 12;
+        }
 
         // va en la firma del panel: al cambiar (creditos, interruptor) se rehace
         internal static string Firma(Form1 f)
         {
             if (f == null || !RocolaOsVista59.Reposo) return "";
             f.RocolaOsRep59Lee();
-            return "R" + (HayCreditos ? "1" : "0") + PorMoneda;
+            return "R" + (HayCreditos ? "1" : "0") + PorMoneda + (RocolaOsViva.Moneda ? "g" : "") + (RocolaOsViva.Relevo && RocolaOsVs.YaCasi ? "c" : "");
         }
     }
 
@@ -67,6 +81,7 @@ namespace Rocola
         // g1946: «A C O N T I N U A C I Ó N», como «A H O R A   S U E N A», y cuantas a la derecha
         private static bool RocolaOsRep59Encabezado(SKCanvas g, AjusteLetra ajuste, int w, int h, int count, Rocola.Nativo.Letra small, SKPaint color, FormatoTexto line)
         {
+            RocolaOsRep59.MonedaLado = 0;   // (viva_moneda) la pone la fila vacia
             if (!RocolaOsVista59.Reposo) return false;
             float scale = Math.Max(.8f, Math.Min(1.3f, h / 260f));
             int split = (int)(w * .52f);
@@ -90,6 +105,7 @@ namespace Rocola
             float x = split + 24, y = 44 + (h - 80 - lado) * .5f;
             bool cr = RocolaOsRep59.HayCreditos;
             if (cr) RocolaOsDibujaNota(g, x + lado * .06f, y + lado * .06f, lado * .88f, Color.FromArgb(125, 240, 176));
+            else if (RocolaOsViva.Moneda) { RocolaOsRep59.MonedaX = x; RocolaOsRep59.MonedaY = y; RocolaOsRep59.MonedaLado = lado; }   // la dibuja la tarjeta, dando vueltas
             else RocolaOsDibujaMoneda(g, x, y, lado);
             float tx = x + lado + 30, ancho = w - tx - 12;
             string uno = cr ? "Elige tu canción" : "Echa una moneda", dos = cr ? "y aprieta el botón verde" : "y elige tu canción";
@@ -157,6 +173,7 @@ namespace Rocola
                     Rocola.Nativo.Letra conque = TextoGdiPlus.Mide(como, nombre, ajuste, SizeF.Empty, null).Width > tw ? chica : nombre;   // antes de deslizarse, mas chica
                     PintaTextoMovil(g, ajuste, false, false, como, conque, blanco, new RectangleF(tx, ty, tw, a1), line);
                     string min = extra != null ? TextoMinutosCola(extra, i) : "";
+                    if (i == 0 && RocolaOsViva.Relevo && RocolaOsVs.YaCasi) min = "¡ya casi!";
                     float wm = min.Length > 0 ? TextoGdiPlus.Mide(min, artista, ajuste, SizeF.Empty, null).Width + 4f : 0f;
                     PintaTextoMovil(g, ajuste, false, false, qa != null && i < qa.Length ? qa[i] ?? "" : "", artista, tenue, new RectangleF(tx, ty + a1, Math.Max(10f, tw - wm - (wm > 0 ? 8f : 0f)), a2), line);
                     if (wm > 0) TextoGdiPlus.Escribe(g, min, artista, ajuste, azul, new RectangleF(r.Right - 14 - wm, ty + a1, wm + 2, a2), line, false, false);

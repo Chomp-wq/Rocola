@@ -2383,7 +2383,7 @@ namespace Rocola
             // el bombo (graves) y los platillos/voz (agudos) laten por separado y se SIENTE la separacion de beats.
             levLo = BandBeat(rmsLo, ref avgLo, levLo);
             levMid = BandBeat(rmsMid, ref avgMid, levMid);
-            levHi = BandBeat(rmsHi, ref avgHi, levHi);
+            levHi = BandBeat(rmsHi, ref avgHi, levHi); RocolaOsVvNivel(rmsLo, rmsMid, rmsHi);   // ROCOLA OS g2056: (XP) levHi = BandBeat(rmsHi, ref avgHi, levHi); — (la 59, viva_onda y viva_relevo) el nivel de ahora y el cambio de cancion (RocolaOs.VivaSu.cs)
             // LA DERIVA DEL CAMPO DE ESTRELLAS, UNA VEZ POR LATIDO Y CON EL RELOJ EN LA MANO. Va aqui y no en
             // el dibujado porque el dibujado no ocurre a un ritmo parejo -depende de lo que toque rehacer en
             // cada momento- y el fondo tiene que deslizarse liso, no a tirones. El campo es UNO solo y lo

@@ -179,7 +179,7 @@ namespace Rocola
                             if (!RocolaOsMedidaTabla.Sello(p.Ruta, out lg, out cr, out es)) continue;
                             if (recs.TryGetValue(p.Ruta, out r) && r.Largo == lg && r.Creada == cr && r.Escrita == es) continue;
                             r = Lee(p, lg, cr, es);
-                            recs[p.Ruta] = r; Escribe(r);
+                            lock (recs) recs[p.Ruta] = r; Escribe(r);
                             if (++sinPausa >= TandaPausa) { sinPausa = 0; Thread.Sleep(PausaMs * TandaPausa); }   // (la 55, DW) la misma pausa total por archivo, pero cada 8 y no uno a uno: 8 veces menos despertares
                         }
                         // 2) LOS GRUPOS DE NOMBRE (y de ISRC)
@@ -541,7 +541,7 @@ namespace Rocola
                 // (2-12-2026, F4) renglon a renglon y sin cadenas de mas: ver RocolaOs.TextoSpan.cs. (14-12-2026, la 55, B17) en el espacio de Rocola OS,
                 // lo que cubre la copia rapida sale de ahi y del texto solo lo de despues: RocolaOs.CopiasRapida.cs (sin ese espacio, rapida = null: como antes)
                 rapida = RutaRapida(out libre);
-                CargaTabla(RutaArchivo, rapida, recs, ref renglones, out desde, out nuevos, out entero, out delBak);
+                lock (recs) CargaTabla(RutaArchivo, rapida, recs, ref renglones, out desde, out nuevos, out entero, out delBak);
                 leida = true;
             }
             catch (Exception ex) { RocolaOs.Falla(Nombre, "leer " + Archivo, ex); }
