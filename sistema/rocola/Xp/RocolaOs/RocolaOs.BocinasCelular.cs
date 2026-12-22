@@ -218,15 +218,14 @@ namespace Rocola
             List<KeyValuePair<RocolaOsRaiz, string>> archivos = new List<KeyValuePair<RocolaOsRaiz, string>>();
             foreach (RocolaOsRaiz r in usbs) Busca(r, r.Ruta, 0, archivos);
             if (archivos.Count == 0) { Aviso = "En la memoria USB no hay grabaciones (busco WAV, M4A, MP3, OGG, FLAC, 3GP, AMR…). Copia las que hiciste con el celular y vuelve a tocar el botón."; Termina(desmonta); return; }
-            // (la 59) no mezclar medidas de otro dia: solo cuentan las de las 12 horas anteriores a la grabacion mas nueva (las demas se quedan donde estan)
-            DateTime nueva = DateTime.MinValue;
-            foreach (KeyValuePair<RocolaOsRaiz, string> a in archivos) { DateTime h = Fecha(a.Value); if (h > nueva) nueva = h; }
-            int viejas = archivos.RemoveAll(a => (nueva - Fecha(a.Value)).TotalHours > HorasMismaMedida);
-            if (viejas > 0) { Aviso = "Aparté " + viejas + (viejas == 1 ? " grabación vieja" : " grabaciones viejas") + " (de otro día): solo cuentan las nuevas."; RocolaOs.Apunta(Nombre, Aviso); }
+            // las mas nuevas primero (si hay mas archivos que MaxArchivos, que no se queden fuera las grabaciones recientes) y luego por nombre
+            archivos.Sort((a, b) => Fecha(b.Value).CompareTo(Fecha(a.Value)));
+            if (archivos.Count > MaxArchivos) archivos.RemoveRange(MaxArchivos, archivos.Count - MaxArchivos);
             archivos.Sort((a, b) => string.CompareOrdinal(a.Value, b.Value));
             List<RocolaOsBocinasMedicion> hechas = new List<RocolaOsBocinasMedicion>();
             RocolaOs.Apunta(Nombre, "leyendo " + archivos.Count + " grabaciones de la memoria USB (solo se leen)");
-            for (int i = 0; i < archivos.Count && i < MaxArchivos; i++)
+            List<DateTime> cuando = new List<DateTime>();
+            for (int i = 0; i < archivos.Count; i++)
             {
                 if (!EsperaCallada()) { Aviso = "Sigue sonando música: vuelve a tocar el botón con la rocola callada."; Termina(desmonta); return; }
                 string ruta = archivos[i].Value, nombre = Path.GetFileName(ruta);
@@ -243,9 +242,20 @@ namespace Rocola
                 }
                 RocolaOs.Apunta(Nombre, "«" + nombre + "»: " + (m.Ok ? "sirve" : "NO sirve") + " — " + m.Resumen
                     + (m.Db != null ? " (dura " + m.DuraS.ToString("0", CultureInfo.InvariantCulture) + " s; pasadas a " + m.DiferenciaRms.ToString("0.0", CultureInfo.InvariantCulture) + " dB; ruido " + (double.IsNaN(m.RuidoDbfs) ? "?" : m.RuidoDbfs.ToString("0", CultureInfo.InvariantCulture)) + " dBFS)" : ""));
-                hechas.Add(m);
+                hechas.Add(m); cuando.Add(Fecha(ruta));
                 lock (cerrojo) { mediciones = new List<RocolaOsBocinasMedicion>(hechas); }
                 Interlocked.Increment(ref Version);
+            }
+            // (la 59) no mezclar medidas de otro dia: de las que SIRVEN, solo cuentan las de las 12 horas anteriores a la mas nueva (una cancion mas nueva no aparta nada)
+            DateTime nueva = DateTime.MinValue;
+            for (int i = 0; i < hechas.Count; i++) if (hechas[i].Ok && cuando[i] > nueva) nueva = cuando[i];
+            int viejas = 0;
+            for (int i = 0; i < hechas.Count; i++)
+                if (hechas[i].Ok && (nueva - cuando[i]).TotalHours > HorasMismaMedida) { hechas[i].Ok = false; hechas[i].Problemas.Add("Es de otro día: hay otra grabación buena más nueva y no se mezclan."); viejas++; }
+            if (viejas > 0)
+            {
+                Aviso = "Aparté " + viejas + (viejas == 1 ? " grabación vieja" : " grabaciones viejas") + " (de otro día): solo cuentan las nuevas."; RocolaOs.Apunta(Nombre, Aviso);
+                lock (cerrojo) { mediciones = new List<RocolaOsBocinasMedicion>(hechas); }
             }
             Progreso = "Sacando la curva…";
             RocolaOsBocinasResultado res = RocolaOsBocinasCurva.Calcula(hechas, RocolaOsBillar2.ParamsDeAjustes(2).Inclinacion);

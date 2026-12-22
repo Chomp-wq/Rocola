@@ -547,8 +547,11 @@ namespace Rocola
             }
             // (la 59) una grabacion de hace dos dias no se mezcla con las de hoy
             File.SetLastWriteTimeUtc(nombres[0], DateTime.UtcNow.AddDays(-2));
+            string cancion = Guarda(usb, "cancion", Musica(40), "wav");
+            File.SetLastWriteTimeUtc(cancion, DateTime.UtcNow.AddHours(25));   // una cancion mas nueva que las grabaciones no aparta nada
             RocolaOsBocinasCelular.Olvida(); RocolaOsBocinasCelular.LeeCarpetas(usb);
-            Si("grabaciones: la de hace dos dias se aparta y se dice («" + RocolaOsBocinasCelular.Aviso + "»)", RocolaOsBocinasCelular.Mediciones.Length == 2 && RocolaOsBocinasCelular.Aviso.Contains("de otro día"));
+            Si("grabaciones: la de hace dos dias se aparta y se dice, y la cancion mas nueva no aparta las buenas («" + RocolaOsBocinasCelular.Aviso + "»)",
+                Array.FindAll(RocolaOsBocinasCelular.Mediciones, m => m.Ok).Length == 2 && RocolaOsBocinasCelular.Resultado != null && RocolaOsBocinasCelular.Resultado.Lugares == 2 && RocolaOsBocinasCelular.Aviso.Contains("Aparté 1 grabación vieja"));
             // sin memoria o sin grabaciones: el aviso en palabras sencillas
             string vacia = Carpeta("usbvacia");
             RocolaOsBocinasCelular.Olvida(); RocolaOsBocinasCelular.LeeCarpetas(vacia);
