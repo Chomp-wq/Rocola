@@ -82,7 +82,7 @@ namespace Rocola
             {
                 Id = "retardo_zonas", Orden = 90, Clave = KRetardo, Nombre = "Las dos zonas al mismo tiempo", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Retrasa unos milisegundos el canal de la zona más cercana.",
-                Ayuda = "Para que donde se sienta la gente no se oiga doble o con eco: un retraso fijo y chico (hasta 40 ms) en un canal. No mueve el volumen ni el tono. Se mide en Ctrl+F3 → Bocinas → Retraso. Solo con el Modo billar.",
+                Ayuda = "Con el retraso en 0,0 ms (como viene) hoy no hace nada, aunque la enciendas. Sirve si donde se sienta la gente se oye doble: retrasa un poco un canal (hasta 40 ms). Se mide en Ctrl+F3 → Bocinas → Retraso. Solo con el Modo billar.",
                 Falta = () => RocolaOs.AjusteGuardado(KRetardoMs) ? null : "Falta medir el retraso: sin medirlo, no retrasa nada.", MedirBoton = "Medir el retraso…", MedirHoja = "retardo",   // (la 57)
             });
             RocolaOsTecnicas.Registra(new RocolaOsTecnica
