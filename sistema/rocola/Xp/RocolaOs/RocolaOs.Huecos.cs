@@ -10,15 +10,9 @@
 //                   un minimo de lineas candidatas (medido con musica sintetica: LAME 320, 192 y 128 dan -39, -25 y -21 dB y no; LAME 96 y 64
 //                   y shine 128 y 96, de -18 a -14 dB, si). El veredicto se saca de los numeros al leerlos: cambiar el umbral no obliga a
 //                   medir otra vez.
-//   relleno_huecos  (APAGADA de fabrica: cambia el sonido y hay que oirlo en el bar antes) en las canciones que TRAEN HUECOS, el descompresor
-//                   de la cancion (libmpg123, o NLayer en coma flotante) va envuelto: cada cuadro se descomprime como siempre y el mismo
-//                   cuadro pasa por el lector de los huecos, que da el relleno ya sintetizado, y se suma (RocolaOsRellenoHuecos). Ganchos
-//                   g260 (Codigo/Form1.Sonido.cs, AbreMp3) y g261 (Codigo/CancionEnMemoria.cs, AbreMp3 desde la memoria): solo donde se abre
-//                   una cancion PARA QUE SUENE; lo que mide XP (LectorMedida) no se envuelve. «Escuchar sin mejoras» lo deja pasar (desde el
-//                   latido, en un segundo como mucho). Encenderla vale desde el siguiente arranque y para las canciones que se abran desde
-//                   entonces (como R2, que no se mete a media cancion).
-// APAGADA (o sin medida, o una cancion sin huecos): g260 y g261 devuelven el MISMO descompresor de XP: bit a bit como hoy.
-// SIN ROCOLA_OS: tambien (RocolaOs.Activo es false), y no se mide ni se escribe nada.
+// El relleno lo pone la cadena nueva en su descompresor (RocolaOs.CadenaNuevaMp3.cs, con agudos_mp3): el descompresor va envuelto, cada cuadro
+// se descomprime como siempre y el mismo cuadro pasa por el lector de los huecos, que da el relleno ya sintetizado, y se suma (RocolaOsRellenoHuecos).
+// SIN ROCOLA_OS no se mide ni se escribe nada.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -32,7 +26,7 @@ namespace Rocola
 {
     internal static partial class RocolaOsHuecos
     {
-        internal const string Mide = "huecos_mide", Rellena = "relleno_huecos";
+        internal const string Mide = "huecos_mide";
         internal const string Archivo = "rocola_huecos.txt";
         internal const int Algoritmo = 2;
         internal const double UmbralDb = -20.0;         // desde cuanto relleno frente a lo que traen las bandas «trae huecos» (FASE11_relleno-huecos.md)
@@ -53,8 +47,6 @@ namespace Rocola
         internal static double MsMedida;                 // lo que tardo la ultima medida (para vivo.txt)
         internal static volatile bool Listo;
         internal static volatile bool Leida;             // (la 55, PM) la tabla ya se leyo al arrancar (RocolaOs.LimpiezaArranque.cs espera a las tablas)
-        internal static int Sonando;                     // cuantos descompresores envueltos hay abiertos
-        internal static long RellenadosSonando;          // bandas rellenadas en las canciones abiertas (para vivo.txt)
         private static readonly bool SinPausa = Environment.GetEnvironmentVariable("ROCOLA_HUECOS_SIN_PAUSA") == "1";   // (pruebas)
 
         // ¿esta cancion TRAE HUECOS? (desde cualquier hilo: el diccionario publicado no cambia)
@@ -67,10 +59,10 @@ namespace Rocola
         internal static int Decimas(double db) { return (int)Math.Round(Math.Max(-99.0, Math.Min(99.0, db)) * 10); }
 
         // (2-12-2026, F2) ¿SIRVE REPASAR? Lo que sale de rocola_huecos.txt solo lo usa el relleno de huecos (que va con el mando «Arreglar agudos y
-        // huecos de MP3 viejos», agudos_mp3, apagado de fabrica, o con la funcion relleno_huecos) y, sin ficha, un punto de la regla de las copias.
+        // huecos de MP3 viejos», agudos_mp3, apagado de fabrica) y, sin ficha, un punto de la regla de las copias.
         // Con eso apagado no se lee 1,15 MB de cada MP3 de la biblioteca (30 000 canciones: unas 2 h de un nucleo en la rocola y 34 GB leidos);
         // para las copias se mide a demanda, solo la pareja que lo pide (TraeHuecosParaCopias). Lo ya medido se conserva.
-        internal static bool Sirve { get { return RocolaOsCadenasNuevas.Agudos || RocolaOs.Encendida(Rellena); } }
+        internal static bool Sirve { get { return RocolaOsCadenasNuevas.Agudos; } }
         internal static volatile bool Repaso;            // el latido lo pone: el repaso de toda la biblioteca esta en marcha
         private static List<string> primeras;            // (con el repaso) lo que suena y lo que espera en la cola: se miden antes y se publican al momento
         internal static void Repasa(List<string> rutas) { Repasa(rutas, null); }
@@ -276,7 +268,7 @@ namespace Rocola
         }
     }
 
-    // EL DESCOMPRESOR ENVUELTO (relleno_huecos, en una cancion que TRAE HUECOS): el de XP descomprime; el lector de los huecos lee el MISMO
+    // EL DESCOMPRESOR ENVUELTO (en una cancion que TRAE HUECOS): el de XP descomprime; el lector de los huecos lee el MISMO
     // cuadro y da su relleno ya sintetizado, que se suma. libmpg123 da cada cuadro al recibirlo, salvo el primero (y el primero tras un
     // salto), del que no da nada (lo comprueba la prueba: la sintesis propia de la cancion entera cae con desfase 0 sobre lo de libmpg123).
     // El relleno va por una cola para que, aunque el de XP diera a destiempo, cada muestra de relleno caiga en su muestra. Con «Escuchar sin mejoras» el lector sigue (para no perder el hilo) pero no se suma nada. Si el lector falla, se queda
@@ -290,7 +282,7 @@ namespace Rocola
         private readonly float[] cuadro = new float[1152 * 2];
         private readonly float[] cola = new float[1152 * 2 * 8];
         private int colaIni, colaN;
-        private bool roto, cerrado;
+        private bool roto;
         internal bool Pasa;                 // (pruebas) no sumar nada, como «Escuchar sin mejoras»
         internal long Desfases;             // veces que la cola se paso de 4 cuadros (no deberia pasar)
         internal long Tirados;              // veces que se tiro lo que el de XP ya no iba a dar (el primer cuadro, al abrir y tras un salto)
@@ -306,7 +298,6 @@ namespace Rocola
             WaveFormat f = d.OutputFormat;
             flotante = f.Encoding == WaveFormatEncoding.IeeeFloat;
             canales = Math.Max(1, Math.Min(2, f.Channels));
-            Interlocked.Increment(ref RocolaOsHuecos.Sonando);
         }
 
         public int DecompressFrame(Mp3Frame frame, byte[] dest, int destOffset)
@@ -316,11 +307,9 @@ namespace Rocola
             if (roto || frame == null) return n;
             try
             {
-                long antes = lector.Rellenos;
                 int m = lector.Cuadro(frame.RawData, frame.FrameLength, cuadro, true);
                 if (m == 0) { m = frame.SampleCount; Array.Clear(cuadro, 0, Math.Min(cuadro.Length, m * canales)); }
                 Mete(Math.Min(cuadro.Length, m * canales));
-                Interlocked.Add(ref RocolaOsHuecos.RellenadosSonando, lector.Rellenos - antes);
                 int muestras = n / (flotante ? 4 : 2);
                 // EL PRIMER CUADRO (al abrir y tras cada salto) libmpg123 no lo da en la primera llamada: medido, con uno de LAME lo da en la
                 // segunda junto con el siguiente (9216 bytes), y con uno de shine no lo da nunca (lo descomprime, su solape pasa al siguiente,
@@ -329,7 +318,7 @@ namespace Rocola
                 if (muestras > 0 && colaN > muestras) { int tira = colaN - muestras; colaIni = (colaIni + tira) % cola.Length; colaN = muestras; Tirados++; }
                 Suma(dest, destOffset, muestras, Pasa);
             }
-            catch (Exception ex) { roto = true; RocolaOs.Falla(RocolaOsHuecos.Rellena, "el relleno de los huecos (se calla en esta cancion)", ex); }
+            catch (Exception ex) { roto = true; RocolaOs.Falla("relleno_huecos", "el relleno de los huecos (se calla en esta cancion)", ex); }
             return n;
         }
         private void Mete(int n)
@@ -375,7 +364,6 @@ namespace Rocola
         }
         public void Dispose()
         {
-            if (!cerrado) { cerrado = true; Interlocked.Decrement(ref RocolaOsHuecos.Sonando); }
             dentro.Dispose();
         }
     }
@@ -399,25 +387,7 @@ namespace Rocola
                     .Append(RocolaOsHuecos.MsMedida.ToString("0", CultureInfo.InvariantCulture)).Append(" ms\n"),
                 ParaAlCerrar = r => RocolaOsHuecos.Para(),
             });
-            RocolaOs.Registra(new RocolaOsFuncion
-            {
-                Nombre = RocolaOsHuecos.Rellena,
-                Que = "rellenar los huecos de los MP3 viejos (R1; solo en las canciones medidas con huecos)",
-                DeFabrica = false,   // (cambia el sonido: hay que oirlo en el bar antes)
-                Vivo = (f, sb) => sb.Append("relleno_huecos=encendida abiertas=").Append(Volatile.Read(ref RocolaOsHuecos.Sonando).ToString(CultureInfo.InvariantCulture))
-                    .Append(" rellenadas=").Append(Interlocked.Read(ref RocolaOsHuecos.RellenadosSonando).ToString(CultureInfo.InvariantCulture))
-                    .Append('\n'),
-            });
             RocolaOsOrdenes.Si("--prueba-huecos", RocolaOsHuecosPrueba.Corre);
-        }
-
-        // g260 y g261 (AbreMp3, desde el archivo y desde la memoria): el descompresor de la cancion que va a sonar. Con relleno_huecos y una
-        // cancion medida con huecos, envuelto; si no, EL MISMO (bit a bit como XP).
-        internal static IMp3FrameDecompressor RocolaOsRellenoHuecos(IMp3FrameDecompressor d, string ruta)
-        {
-            if (d == null || !RocolaOs.Activo || !RocolaOs.Encendida(RocolaOsHuecos.Rellena) || !RocolaOsHuecos.TraeHuecos(ruta)) return d;
-            try { return new RocolaOsRellenoHuecos(d, (uint)StringComparer.Ordinal.GetHashCode(ruta) | 1u); }
-            catch (Exception ex) { RocolaOs.Falla(RocolaOsHuecos.Rellena, "envolver el descompresor", ex); return d; }
         }
 
         // EL LATIDO de huecos_mide (como el de letras_mp3): la foto de las rutas de los MP3 al repaso cuando la biblioteca termina de armarse o
