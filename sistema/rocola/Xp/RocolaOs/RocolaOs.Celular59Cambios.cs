@@ -36,7 +36,7 @@ namespace Rocola
             {
                 if (m is UnicaFilaDeslizador d && d.Texto != null) return d.Texto(v).Trim();
                 if (m is UnicaFilaEleccion e && e.Opciones != null && v >= 0 && v < e.Opciones.Length) return e.Opciones[v];
-                if (m is UnicaFilaInterruptor) return v != 0 ? "Sí" : "No";
+                if (m is UnicaFilaInterruptor || m is UnicaFilaInterruptorAviso) return v != 0 ? "Sí" : "No";
             }
             catch { }
             return v.ToString(CultureInfo.InvariantCulture);

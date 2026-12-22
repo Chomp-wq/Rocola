@@ -173,7 +173,7 @@ function conexion(ok){
   if(ok){caidos=0;$('#tel').classList.remove('sinred')}else{caidos++;if(caidos>=2)$('#tel').classList.add('sinred')}}
 async function pide(ruta,metodo,q){
   if(fuera)return null;
-  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),12000);
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ruta=='api/estado'?5000:12000);   /* la lectura de cada rato no se queda colgada */
   const s=qs(q);let r;
   try{r=await fetch(B+ruta+(s?(ruta.indexOf('?')<0?'?':'&')+s:''),{method:metodo||'GET',cache:'no-store',signal:ac.signal})}
   catch(e){clearTimeout(t);conexion(false);if(!metodo||metodo=='GET')D.reintenta=true;return null}
@@ -604,7 +604,7 @@ function curva(c){
   const W=320,H=120,hz=c.hz||[];if(!hz.length)return'';
   const X=h=>6+(Math.log(h)-Math.log(20))/(Math.log(20000)-Math.log(20))*(W-12),Y=d=>H/2-Math.max(-14,Math.min(14,d))/14*(H/2-6);
   const pl=(a,col,w)=>a?`<polyline fill="none" stroke="${col}" stroke-width="${w}" points="${hz.map((h,i)=>X(h).toFixed(1)+','+Y(a[i]).toFixed(1)).join(' ')}"/>`:'';
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="La curva"><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#aab2dc" stroke-width="1" opacity=".35"/>${[[100,'100 Hz'],[1000,'1k'],[10000,'10k']].map(f=>`<line x1="${X(f[0])}" x2="${X(f[0])}" y1="0" y2="${H}" stroke="#aab2dc" stroke-width="1" opacity=".15"/><text x="${X(f[0])+2}" y="${H-3}" font-size="10" fill="#aab2dc" stroke="none">${f[1]}</text>`).join('')}${pl(c.fijo,'#9ba6c4',1.5)}${pl(c.tuya,'#a596ff',2)}${pl(c.suma,'#4fb0ff',2.4)}</svg><p class="ch">Gris: lo que ya hace la rocola · morado: la tuya · azul claro: la suma.</p>`}
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="La curva"><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#aab2dc" stroke-width="1" opacity=".35"/>${[[100,'100 Hz'],[1000,'1k'],[10000,'10k']].map(f=>`<line x1="${X(f[0])}" x2="${X(f[0])}" y1="0" y2="${H}" stroke="#aab2dc" stroke-width="1" opacity=".15"/><text x="${X(f[0])+2}" y="${H-3}" font-size="13" fill="#aab2dc" stroke="none">${f[1]}</text>`).join('')}${pl(c.fijo,'#9ba6c4',1.5)}${pl(c.tuya,'#a596ff',2)}${pl(c.suma,'#4fb0ff',2.4)}</svg><p class="ch">Gris: lo que ya hace la rocola · morado: la tuya · azul claro: la suma.</p>`}
 V.sec=x0=>{
   const d=D.aj;
   let h=`<div class="f cab" data-k="c">${volver}</div>`;
@@ -728,7 +728,7 @@ function ponPerfil(k){const f=()=>manda('api/perfil/poner',{k:k});if(k=='limpiez
 /* subir canciones */
 V.subir=()=>{const s=E.ideas&&E.ideas.subida;if(!s)return cab('Subir canciones')+vacio('No se puede subir en esta rocola.');
   const u=D.sube||{};
-  return cab('Subir canciones','Del celular a la música de la rocola.')+`<div data-k="f"><input type="file" id="idFl" data-fijo="fl${u.n||0}" multiple accept=".mp3,.wav,.lrc,.jpg,.jpeg,.png,.bmp,audio/mpeg,audio/wav,image/*" aria-label="Archivos para subir"></div><label data-k="a" style="display:block"><h3>Artista</h3><input type="text" id="idAr" class="cam" data-fijo="ar" maxlength="80" autocomplete="off" value="${esc(lee_('idAr',''))}"></label><label data-k="d" style="display:block"><h3>Disco</h3><input type="text" id="idDi" class="cam" data-fijo="di" maxlength="80" autocomplete="off" value="${esc(lee_('idDi',''))}"></label><p class="pq sube_" data-k="ls">${(u.ls||[]).map(esc).join('<br>')}</p><button type="button" class="bt" data-k="b" data-a="sube-va"${!s.puede||u.va||!(u.ls||[]).length?' disabled':''}>${ic('sub')}Subir a la rocola</button><p class="pq sube_" data-k="e" role="status">${esc(!s.puede?s.motivo:u.tx||s.ultimo||'')}</p><p class="ch" data-k="n">Entra en «Música de la rocola › Artista › Disco». Solo .mp3, .wav, carátulas y letras (.lrc). Hasta ${Math.round(s.tope/1048576)||200} MB por subida. <b>Nunca se borra ni se pisa nada</b>: si ya está, se salta.</p>`};
+  return cab('Subir canciones','Del celular a la música de la rocola.')+`<div data-k="f"><input type="file" id="idFl" data-fijo="fl${u.n||0}" multiple accept=".mp3,.wav,.lrc,.jpg,.jpeg,.png,.bmp,audio/mpeg,audio/wav,image/*" aria-label="Archivos para subir"></div><label data-k="a" style="display:block"><h3>Artista</h3><input type="text" id="idAr" class="cam" data-fijo="ar" maxlength="80" autocomplete="off" value="${esc(lee_('idAr',''))}"></label><label data-k="d" style="display:block"><h3>Disco</h3><input type="text" id="idDi" class="cam" data-fijo="di" maxlength="80" autocomplete="off" value="${esc(lee_('idDi',''))}"></label><p class="pq sube_" data-k="ls">${(u.ls||[]).map(esc).join('<br>')}</p><button type="button" class="bt" data-k="b" data-a="sube-va"${!s.puede||u.va||!(u.ls||[]).length?' disabled':''}>${ic('sub')}Subir a la rocola</button><p class="pq sube_" data-k="e" role="status">${esc(!s.puede?s.motivo:u.tx||s.ultimo||'')}</p><p class="ch" data-k="n">Entra en «Música de la rocola › Artista › Disco». Solo .mp3, .wav, carátulas y letras (.lrc). Hasta ${Math.round(s.tope/1048576)||200} MB por subida. <b>Nunca se borra ni se pisa nada</b>: si ya está, se salta. Saldrá en el buscador cuando la rocola quede sin música.</p>`};
 function subeVa(){
   const s=E.ideas.subida,fl=$('#idFl'),f=fl&&fl.files;if(!f||!f.length)return;const ar=$('#idAr').value.trim(),di=$('#idDi').value.trim(),u=D.sube;
   const di_=t=>{u.tx=t;pinta()};
@@ -875,7 +875,7 @@ function alEntrarNo(){anima='';pintaYa()}
 let volT=0;
 function volumen(pct){
   pct=Math.max(0,Math.min(100,pct));if(!E.volumen)return;
-  E.volumen.pct=pct;E.volumen.mudo=false;
+  E.volumen.pct=pct;
   const b=$('[data-bar=vol]');if(b){b.firstElementChild.style.width=pct+'%';b.lastElementChild.textContent='Volumen '+pct+' %';b.setAttribute('aria-valuenow',pct)}
   seq++;vuelo++;clearTimeout(volT);if(D.volEsp)vuelo--;D.volEsp=true;volT=setTimeout(()=>{D.volEsp=false;vuelo--;manda('api/volumen',{pct:pct})},250)}
 const A={
@@ -938,7 +938,7 @@ const A={
   disco:el=>ve('disco',{clave:el.dataset.c}),
   artista:el=>ve('artista',{clave:el.dataset.c}),
   'pon-disco':async el=>{const c=nodoVista().x.clave;vibra();const j=await manda('api/c59/pon-disco',{clave:c,revuelto:el.dataset.v});if(!j)return;
-    const ids=j.ids||[];avisa(`<b>Entraron ${j.entraron}</b>${j.fuera?' ('+j.fuera+' ya no cupieron)':''}${j.min?'<br>La última suena en unos '+j.min+' min':''}`,ids.length?'Deshacer':'',()=>manda('api/c59/quita-varias',{ids:ids.join(',')}))},
+    const ids=j.ids||[];avisa(`<b>Entraron ${j.entraron}</b>${j.fuera?' ('+j.fuera+' ya no cupieron)':''}${j.min?'<br>Empieza en unos '+j.min+' min':''}`,ids.length?'Deshacer':'',()=>manda('api/c59/quita-varias',{ids:ids.join(',')}))},
   revisa:el=>{const n={nosuena:'No suena',spotify:'Spotify no sirve',semal:'Se ve mal',lenta:'Va lenta'}[el.dataset.v];D.rv=null;hoja('revisa',{n:n});trae('api/c59/revisa',{que:el.dataset.v}).then(j=>{if(j&&!j._mal){D.rv=j;pinta()}else if(hojaAct()=='revisa')cierraHoja()})},
   'revisa-boton':()=>{const r=D.rv;if(/pitido/.test(r.ruta))manda(r.ruta).then(j=>{if(j)avisa('Sonó el pitido')});else trasHoja(()=>rutaBoton(r.ruta))},
   algo:async el=>{const j=await manda('api/t55/algo-paso',{que:el.dataset.v});if(j&&j.apuntado){D.algo=j.apuntado;pinta()}},

@@ -389,10 +389,11 @@ namespace Rocola
                     s.Pon(hayRed, hayRed ? "Hay internet" : "No hay internet");
                     s.Pon(llave, llave ? "La llave de Spotify está puesta" : "Falta la llave de Spotify");
                     s.Pon(!frena, frena ? "Spotify pidió esperar un momento" : "Spotify no pide esperar");
-                    bool va = encendido && RocolaOsSpDisp.Disponible;
+                    bool va = encendido && llave && RocolaOsSpDisp.Disponible;
                     s.Pon(va, va ? "Spotify está disponible" : "Spotify no disponible");
                     if (!encendido) final = "Spotify está apagado: se enciende en Ajustes.";
                     else if (!hayRed) final = "Sin internet Spotify no puede: revisa el WiFi o el módem. Tu música sigue.";
+                    else if (!llave) final = "Falta la llave de Spotify en la rocola.";
                     else if (!va) { final = "Spotify no contesta: espera unos minutos; si sigue, reabre la rocola."; if (reabrir) { boton = "Reabrir ahora"; ruta = "api/reabrir"; } }
                     else final = "Spotify se ve bien.";
                     break;

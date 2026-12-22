@@ -245,7 +245,7 @@ namespace Rocola
             bool sinRed = false; try { sinRed = RocolaOsSpotifyCatalogoApi.SinRed; } catch { }
             bool hayRed = !sinRed && red.Luz != UnicaLuz.Aviso && red.Luz != UnicaLuz.Mal;
             pon(hayRed, hayRed ? "Hay internet" : "No hay internet", null, null);
-            bool sp = RocolaOs.Encendida("spotify") && RocolaOsSpotify.Encendido, va = sp && RocolaOsSpDisp.Disponible;
+            bool sp = RocolaOs.Encendida("spotify") && RocolaOsSpotify.Encendido, va = sp && RocolaOsSpDisp.Disponible && RocolaOsSpotifyCatalogoApi.HayLlave;
             pon(va, va ? "Spotify listo" : sp ? "Spotify no disponible" : "Spotify está apagado", null, null);
             int vol = TelPorcentaje(SalidaNueva.VolumenDb);
             if (SalidaNueva.Mudo) pon(false, "La rocola está en silencio", "Quitar", "api/mudo?on=0");
