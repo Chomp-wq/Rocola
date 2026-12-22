@@ -92,6 +92,9 @@ async function principal() {
   await toca(p, '#v [data-a="repetir"]'); await espera(1500);
   si('otro toque con pagadas esperando: se apaga (no se atora en «repetir»)', await hasta(async () => (await c59(p)).repetir == 0), [(await c59(p)).repetir, await txt(p, '#av')]);
   si('repetir apagado', await hasta(async () => (await c59(p)).repetir == 0));
+  const inf = async () => { const E = await est(p); return +((E.c59.inf || E.pedir.inf || {}).on || 0); };
+  const i0 = await inf(); await toca(p, '#v [data-a="infinito"]'); si('infinito: se enciende o apaga desde el Inicio', await hasta(async () => await inf() != i0), [i0, await inf(), await txt(p, '#av')]);
+  await toca(p, '#v [data-a="infinito"]'); si('... y regresa', await hasta(async () => await inf() == i0));
   const v0 = (await est(p)).volumen.pct;
   await toca(p, '#v .vol [data-a="vol"][data-v="-5"]'); si('volumen -5', await hasta(async () => (await est(p)).volumen.pct == v0 - 5), [v0, (await est(p)).volumen]);
   await toca(p, '#v .vol [data-a="vol"][data-v="5"]'); si('volumen +5', await hasta(async () => (await est(p)).volumen.pct == v0));
@@ -170,6 +173,8 @@ async function principal() {
   await toca(e, '#v [data-a="poner-ir"]'); await e.fill('#q', 'luna'); await espera(2500); await foto(e, 'encargado-buscar');
   await toca(e, '#v [data-a="poner"]'); si('encargado pone una: una mas en la fila, mismos creditos', await hasta(async () => await nFila(e) == ne + 1) && (await est(e)).creditos == ce, [ne, await nFila(e), await txt(e, '#av')]);
   await atras(e); await espera(1500); await foto(e, 'encargado-fila');
+  await toca(e, '#v [data-a="hoja"][data-v="algo"]'); await toca(e, '#hoja [data-a="algo"] >> nth=0');
+  si('encargado: «Algo paso» queda apuntado', await hasta(async () => /Apuntado/.test(await txt(e, '#hoja'))), await txt(e, '#hoja')); await atras(e);
   const cod = await e.evaluate(async () => { const r = {}; for (const [m, u] of [['GET', 'api/ajustes'], ['POST', 'api/volumen?pct=10'], ['POST', 'api/noche?on=0'], ['POST', 'api/pedir/infinito?on=1'], ['POST', 'api/pedir/quitar?k=1'], ['POST', 'api/c59/apagar'], ['POST', 'api/c59/reiniciar'], ['POST', 'api/c59/aleatorio?on=1'], ['POST', 'api/c59/pon-disco?clave=x'], ['GET', 'api/c59/cambios'], ['GET', 'api/c59/noche-hoy'], ['POST', 'api/mudo?on=1']]) { r[u] = (await fetch(u, { method: m })).status; await new Promise(x => setTimeout(x, 250)); } return r; });
   si('lo demas le contesta 403 en el servidor', Object.values(cod).every(c => c == 403), cod);
 
