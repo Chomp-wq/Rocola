@@ -25,7 +25,7 @@ namespace Rocola
 
         private static readonly float[] suma = new float[N];
         private static readonly int[] cuantos = new int[N];
-        private static string clave; private static ulong huella;
+        private static string clave; private static ulong huella; private static int ultima = -1;
         private static readonly object cj = new object();
 
         // ---------- la cuenta en vivo (hilo de la pantalla) ----------
@@ -35,7 +35,7 @@ namespace Rocola
             Termina();
             clave = llave; huella = Huella(llave);
             Array.Clear(Viva, 0, N); Array.Clear(suma, 0, N); Array.Clear(cuantos, 0, N);
-            Entera = null; Version++;
+            Entera = null; Version++; ultima = -1;
             if (llave != null) Pide(huella, llave, ruta);
         }
         internal static void Termina()
@@ -53,6 +53,9 @@ namespace Rocola
             suma[i] += rms * rms; cuantos[i]++;
             byte v = DeDb(10f * MathF.Log10(suma[i] / cuantos[i]));
             if (v != Viva[i]) { Viva[i] = v; Version++; }
+            // con la maquina ocupada el latido se salta barritas: los huecos chicos se rellenan (un salto grande es que adelantaron)
+            if (i > ultima + 1 && i - ultima <= 8 && ultima >= 0) for (int j = ultima + 1; j < i; j++) if (Viva[j] == 0) Viva[j] = v;
+            ultima = i;
         }
         // de dB (-60 a 0) a byte (1 a 255)
         internal static byte DeDb(float db) { return (byte)(1 + Math.Max(0f, Math.Min(254f, (db + 60f) * 254f / 60f))); }

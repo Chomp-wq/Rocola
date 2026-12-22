@@ -168,7 +168,7 @@ namespace Rocola
         private static bool VvEsFestejo(double ms)
         {
             long t0 = RocolaOsVs.FestejoT0;
-            return t0 != 0 && Math.Abs(Environment.TickCount64 - t0 - ms) < 300;
+            return t0 != 0 && Math.Abs(Environment.TickCount64 - t0 - ms) < 1500;
         }
         // g2060: y suelta chispas y confeti desde sus dos orillas
         private void RocolaOsVvChispas(double ms, float x, float y, float w)
