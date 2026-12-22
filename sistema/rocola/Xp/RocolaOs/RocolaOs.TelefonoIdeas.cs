@@ -694,7 +694,6 @@ namespace Rocola
         // lo del diario de Spotify de un dia: pedidas, enteras, devueltas (rocola_spotify_dias.txt, se lee cada minuto)
         // (la 59, rend-pantalla-1) la primera vez se lee aqui; despues, en otro hilo y mientras tanto vale lo de antes
         private static long spMs = long.MinValue / 2; private static Dictionary<string, int[]> sp;
-        internal static Thread SpotifyLectura;   // (para las pruebas)
         private static int[] Spotify(string dia)
         {
             long t = Environment.TickCount64;
@@ -703,7 +702,7 @@ namespace Rocola
             else if (t - spMs >= 60000)
             {
                 spMs = t; string ruta = RocolaOsSpotifyDiario.Ruta;
-                SpotifyLectura = RocolaOs.Hilo("diario:spotify", () => Volatile.Write(ref sp, LeeSpotify(ruta)));
+                RocolaOs.Hilo("diario:spotify", () => Volatile.Write(ref sp, LeeSpotify(ruta)));
             }
             int[] r; return tabla.TryGetValue(dia, out r) ? r : null;
         }
@@ -726,9 +725,6 @@ namespace Rocola
             return m;
         }
         internal static void GuardadoEnvejece(long ms) { lock (cj) guardadoMs -= ms; }
-        // (solo pruebas) lo leido hace 'ms' milisegundos
-        internal static void SpotifyEnvejece(long ms) { spMs -= ms; }
-        internal static int[] SpotifyPrueba(string dia) { return Spotify(dia); }
         internal static void Json(StringBuilder s)
         {
             List<Noche> l; string hoy;

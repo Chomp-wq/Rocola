@@ -94,8 +94,6 @@ namespace Rocola
         internal static float Frena(float k) { k = 1f - Lim(k); return 1f - k * k * k; }                                                // sale rapido y llega despacio
         internal static float Suave(float k) { k = Lim(k); return k * k * (3f - 2f * k); }                                              // empieza y acaba despacio
         internal static float Rebota(float k) { k = Lim(k); return k >= 1f ? 1f : 1f - MathF.Exp(-6f * k) * MathF.Cos(9f * k); }        // llega, se pasa un poco y vuelve
-        // cuanto va de un movimiento que empezo en t0 (Environment.TickCount64) y dura ms: de 0 a 1
-        internal static float Va(long t0, int ms) { return t0 == 0 || ms <= 0 ? 1f : Lim((Environment.TickCount64 - t0) / (float)ms); }
     }
 
     public partial class Form1

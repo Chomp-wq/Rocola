@@ -68,8 +68,6 @@ namespace Rocola
             }
             return r;
         }
-        // (la prueba) olvidar lo de la sesion
-        internal static void OlvidaArtistasIds() { lock (artistasIds) artistasIds.Clear(); }
 
         // EL PEDIDO: el id de Spotify de un artista por su nombre. Lo espera alguien (va antes que lo de la cuenta); si no hay respuesta, Listo(null, error)
         internal static void PideArtistaId(string nombre, Action<object, string> listo) { Encola(new Pedido { Que = ArtistaIdQue, Clave = nombre ?? "", Alguien = true, Listo = listo }); }

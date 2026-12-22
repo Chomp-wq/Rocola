@@ -126,7 +126,6 @@ namespace Rocola
                 return ultimo;
             }
         }
-        internal static void Olvida() { lock (cj) { leido = false; ultimo = null; } }
         private static string Seg(float s) { return ((int)Math.Round(s * 10)).ToString(CultureInfo.InvariantCulture); }
         private static float SegDe(string s) { int v; return int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out v) ? v / 10f : 0f; }
         internal static void Guarda(Resultado r, string ruta)

@@ -133,7 +133,6 @@ namespace Rocola
             if (!RocolaOsMedidaTabla.Sello(ruta, out l, out c, out e) || l != m.Largo || c != m.Creada || e != m.Escrita) return null;
             return m;
         }
-        internal static void Olvida() { lock (cerrojo) hechas.Clear(); }
 
         // ---------- LA QUE SE PREPARA (para «Preparando canción…»; la pantalla lo lee en su reloj de 125 ms) ----------
         internal static volatile object Item;       // la que suena (PlayItem) que se esta preparando o se preparo

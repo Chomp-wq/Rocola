@@ -35,8 +35,6 @@ namespace Rocola
     internal sealed class RocolaOsBocinasGuardada
     {
         internal string Fecha = ""; internal int Lugares; internal double[] Curva;
-        internal double MaxCorte { get { double m = 0; foreach (double c in Curva) if (c < m) m = c; return m; } }
-        internal double MaxSube { get { double m = 0; foreach (double c in Curva) if (c > m) m = c; return m; } }
     }
 
     internal static class RocolaOsBocinasCelular
@@ -314,12 +312,6 @@ namespace Rocola
         {
             lock (cerrojo) { mediciones = new List<RocolaOsBocinasMedicion>(); resultado = null; }
             RocolaOsBocinasEscucha.Candidata = null;
-            Interlocked.Increment(ref Version);
-        }
-        internal static void PonResultado(List<RocolaOsBocinasMedicion> m, RocolaOsBocinasResultado r)
-        {
-            lock (cerrojo) { mediciones = m; resultado = r; }
-            RocolaOsBocinasEscucha.Candidata = r != null ? r.Guardar : null;
             Interlocked.Increment(ref Version);
         }
     }

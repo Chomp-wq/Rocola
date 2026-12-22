@@ -380,7 +380,6 @@ namespace Rocola
         }
 
         // =========================================================== Aprende ===========================================================
-        internal static void Aprende(params B2Aprendido[] nombres) { RocolaOsBuscador2Dic.Aprende(nombres); }
         internal static void Aprende(IList<B2Aprendido> nombres)
         {
             if (nombres == null) return;

@@ -62,7 +62,6 @@ namespace Rocola
             cache = c; cacheMs = ahora;
             return c;
         }
-        internal static void Olvida() { cache = null; cacheMs = -1000; }
         private static string Limpia(string v)
         {
             StringBuilder b = new StringBuilder();

@@ -298,7 +298,6 @@ namespace Rocola
         private static readonly List<string[]> unicaPeorVacia = new List<string[]>();
         private volatile List<string[]> unicaPeor;      // lo ultimo que se supo (null: aun nada)
         private long unicaPeorHuella, unicaPeorCuando; private int unicaPeorHaciendo;
-        internal Thread UnicaPeorHilo;                  // (para las pruebas)
 
         // en el hilo de la pantalla: rapido. Se vuelve a ordenar solo si cambio el numero de fichas o las veces pedidas (o cada minuto)
         private void UnicaPeorPide()
@@ -307,7 +306,7 @@ namespace Rocola
             {
                 if (Interlocked.CompareExchange(ref unicaPeorHaciendo, 1, 0) != 0) return;
                 Dictionary<string, int> veces = new Dictionary<string, int>(songCounts, songCounts.Comparer);
-                UnicaPeorHilo = RocolaOs.Hilo("unica:peor", delegate
+                RocolaOs.Hilo("unica:peor", delegate
                 {
                     try
                     {

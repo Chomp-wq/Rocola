@@ -54,7 +54,6 @@ namespace Rocola
         }
 
         // la orden (hilo de la pantalla). cuerpo: lo que el telefono veia (el estado sin el envoltorio). Devuelve el mensaje de error o null; hora: «21:42»
-        internal static string Orden(string nombre, Dictionary<string, string> q, string cuerpo, out string hora) { return Orden(nombre, q, cuerpo, null, out hora); }
         internal static string Orden(string nombre, Dictionary<string, string> q, string cuerpo, Form1 f, out string hora)
         {
             hora = null;

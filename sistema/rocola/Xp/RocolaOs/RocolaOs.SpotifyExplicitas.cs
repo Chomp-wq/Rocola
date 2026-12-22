@@ -30,7 +30,7 @@ namespace Rocola
         internal const string Clave = "spotify_sin_explicitas";
         // (pruebas) -1 = lo que diga rocola_os.txt; 0 apagada; 1 encendida
         internal static volatile int ForzadaPrueba = -1;
-        private static int sinCampo, avisado;
+        private static int avisado;
 
         // ¿esta encendido el interruptor? (la clave de rocola_os.txt; se lee a cada vez: lo que cambia Ctrl+F3 vale al momento)
         internal static bool Encendida
@@ -53,11 +53,10 @@ namespace Rocola
                 if (e.ValueKind == JsonValueKind.False) return 0;
             }
             // Spotify no dijo «explicit»: con el interruptor encendido esas canciones no saldrian (no se sabe); se apunta UNA vez para que se vea en la bitacora
-            if (Interlocked.Increment(ref sinCampo) == 1 && Interlocked.Exchange(ref avisado, 1) == 0)
+            if (Interlocked.Exchange(ref avisado, 1) == 0)
                 RocolaOs.Apunta("spotify_catalogo", "Spotify contesto una cancion sin el campo «explicit»: con «Ocultar las canciones explicitas» encendido esas no saldrian (no se sabe si lo son)");
             return -2;   // (S2) -2: Spotify NO lo dijo en esta respuesta (volver a pedir no serviria de nada); -1: lo guardado de antes en el disco (ahi si se vuelve a pedir)
         }
-        internal static int SinCampo { get { return Volatile.Read(ref sinCampo); } }
 
         // ¿esta cancion se esconde AHORA? (encendido y no se sabe que NO es explicita)
         internal static bool Oculta(RocolaOsSpotifyCatalogoCancion c) { return c != null && ((Encendida && c.Explicita != 0) || RocolaOsAliasEsconder.Spotify(c.Uri, c.DiscoUri)); }   // (la 55, X10) o escondida por el dueno desde el telefono (RocolaOs.Dueno55Esconder.cs)
@@ -72,15 +71,6 @@ namespace Rocola
             if (l == null) return false;
             for (int i = 0; i < l.Count; i++) if (l[i] != null && l[i].Explicita == -1) return true;   // solo lo del disco de antes: lo que Spotify no dijo (-2) no se pide otra vez en cada busqueda
             return false;
-        }
-
-        // cuantas de la lista se esconden ahora (para la bitacora)
-        internal static int CuantasOcultas(List<RocolaOsSpotifyCatalogoCancion> l)
-        {
-            if (l == null || !Encendida) return 0;
-            int n = 0;
-            for (int i = 0; i < l.Count; i++) if (l[i] != null && l[i].Explicita != 0) n++;
-            return n;
         }
     }
 }

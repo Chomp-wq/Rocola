@@ -48,9 +48,6 @@ namespace Rocola
         {
             lock (cerrojo) { List<RocolaOsTecnica> l = new List<RocolaOsTecnica>(lista); l.Sort((a, b) => a.Orden != b.Orden ? a.Orden.CompareTo(b.Orden) : string.CompareOrdinal(a.Id, b.Id)); return l.ToArray(); }
         }
-        // (55, TEB) las claves de las tecnicas de los demas encargos: cada una declara las suyas aqui desde su [ModuleInitializer]
-        private static readonly List<RocolaOsClave> extras = new List<RocolaOsClave>();
-        internal static void RegistraClaves(params RocolaOsClave[] ks) { lock (cerrojo) foreach (RocolaOsClave k in ks) { extras.RemoveAll(x => x.Nombre == k.Nombre); extras.Add(k); } }
         internal static bool Encendida(string clave) { return RocolaOs.AjusteSiNo(clave); }
 
         // las claves de las tres de este encargo (APAGADAS de fabrica)
@@ -72,7 +69,6 @@ namespace Rocola
             todas.AddRange(RocolaOsTecnicasC.ClavesC());   // (55, TEC) las tecnicas del equipo: 9, 10 y 11
             todas.AddRange(RocolaOsGolpes.Claves());   // (la 59) «golpes sueltos» (RocolaOs.Golpes.cs)
             todas.AddRange(RocolaOsGrave.Claves());   // (la 59) el grave del billar (RocolaOs.Grave.cs)
-            lock (cerrojo) todas.AddRange(extras);
             return todas.ToArray();
         }
 

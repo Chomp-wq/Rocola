@@ -53,7 +53,6 @@ namespace Rocola
                 lock (cerrojo) { if (datos == null) Volatile.Write(ref datos, Carga()); return datos; }
             }
         }
-        internal static void Olvida() { lock (cerrojo) Volatile.Write(ref datos, null); }
 
         private static RocolaOsAnuncioDatos Carga()
         {
