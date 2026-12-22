@@ -161,6 +161,7 @@ namespace Rocola
         private static double RocolaOsAnota(RocolaOsReceta r, double l, double tpAntes, float[] picos, double dtp, double otros)
         {
             r.TpAntesEqDb = tpAntes; r.PicosEq = picos; r.DtpOtrosDb = otros; r.TechoDb = RocolaOsCadenasNuevas.C - (tpAntes + dtp);
+            RocolaOsGolpesAnota(r, l, tpAntes + dtp);   // (la 59)
             return RocolaOsG(l, tpAntes + dtp);
         }
 
@@ -177,6 +178,7 @@ namespace Rocola
             {
                 double gAnt = ga.EfectivaDb;
                 double gc = Math.Max(RocolaOsCadenasNuevas.GananciaMinDb, Math.Min(gAnt, r.TechoDb));
+                if (r.GolpesDb > 0.0 || ga.Golpes.Db > 0.0) r.GolpesDb = Math.Max(0.0, Math.Min(gAnt + ga.Golpes.Db, r.TechoDb + RocolaOsGolpes.MaxDb) - gc);   // (la 59) la misma que la anterior tambien con esto
                 r.Como = "disco continuo: la de la anterior, " + RocolaOsD1(gAnt) + " dB" + (gc < gAnt - 1e-9 ? " bajada a su techo (" + RocolaOsD1(gc) + ")" : "") + "; la suya seria " + RocolaOsD1(g) + " (" + r.Como + ")";
                 return gc;
             }
@@ -385,7 +387,7 @@ namespace Rocola
             if (!esta || medidas < 2 || medidas * 2 < pistas.Count || !(peso > 0)) return false;
             if (recopilatorio && lMax > lMin && lMax - lMin > DispersionDiscoDb) return false;   // recopilatorio: cancion por cancion (solo al decidir el modo de la racha, en su primera pista: b10)
             double l = 10.0 * Math.Log10(pot / peso);
-            g = RocolaOsG(l, tpMax);
+            g = RocolaOsG(l, tpMax); RocolaOsGolpesAnota(r, l, tpMax);   // (la 59)
             r.Como = "el disco (" + medidas + " de " + pistas.Count + " pistas medidas): " + RocolaOsD1(l) + " LUFS, pico real " + RocolaOsD1(tpMax) + " dBTP";
             return true;
         }

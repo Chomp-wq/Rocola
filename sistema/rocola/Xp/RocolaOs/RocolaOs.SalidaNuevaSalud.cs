@@ -322,7 +322,7 @@ namespace Rocola
         {
             try
             {
-                SalidaNueva.SalidaDeCancion d = new SalidaNueva.SalidaDeCancion { Nombre = Path.GetFileName(ruta ?? ""), GananciaDb = r.GananciaDb, T = RocolaOsCadenasNuevas.T };
+                SalidaNueva.SalidaDeCancion d = new SalidaNueva.SalidaDeCancion { Nombre = Path.GetFileName(ruta ?? ""), GananciaDb = r.GananciaDb + (RocolaOsGolpes.Puesto ? r.GolpesDb : 0.0), T = RocolaOsCadenasNuevas.T };
                 string como = r.Como ?? "";
                 if (como.StartsWith("el disco", StringComparison.Ordinal)) d.Tipo = 'd';
                 else if (r.Medida != null && !r.Medida.Muda && como.StartsWith("medida", StringComparison.Ordinal))
@@ -330,7 +330,7 @@ namespace Rocola
                     double dl, dtp, ot;
                     RocolaOsDespues(r, r.Medida.Tercios, r.Medida.TpDb, r.Medida.PicosEq, out dl, out dtp, out ot);
                     double paraT = RocolaOsCadenasNuevas.T - (r.Medida.Lufs + dl);
-                    d.MasBajaDb = Math.Max(0.0, paraT - r.GananciaDb);
+                    d.MasBajaDb = Math.Max(0.0, paraT - d.GananciaDb);
                     d.Tipo = d.MasBajaDb > 0.05 ? 'b' : 'c';
                 }
                 else if (r.Medida != null && r.Medida.Muda) return x;

@@ -517,12 +517,13 @@ namespace Rocola
             arm.EqDueno = r.Anota(new RocolaOsEqDuenoPieza(x, this, r.Cadena == 'B', EqDuenoMedios(r.Cadena == 'B'))); x = arm.EqDueno;
             // (55, TEB) las tecnicas 4, 5 y 1 del billar (RocolaOs.TecnicasB.cs): despues del ecualizador del dueno y antes de la ganancia; la 1 conoce la ganancia fija (y su tope) para recortar en el techo de verdad
             {
-                RocolaOsArmada armB = arm; Func<double> gl = delegate { RocolaOsGananciaPieza ga = armB.Ganancia; if (ga == null) return 1.0; double gg = ga.Ganancia, tt = ga.TopeLin; return tt < gg ? tt : gg; }; double hol = RocolaOsTecnicasB.Holgura(r);
+                RocolaOsArmada armB = arm; Func<double> gl = delegate { RocolaOsGananciaPieza ga = armB.Ganancia; if (ga == null) return 1.0; double gg = ga.Ganancia, tt = ga.TopeLin; return (tt < gg ? tt : gg) * ga.Golpes.Lin; }; double hol = RocolaOsTecnicasB.Holgura(r);
                 x = r.Cadena == 'B' ? RocolaOsVivoTramo.Envuelve(x, r, "tecnicas", RocolaOsVivo.HolguraPieza, RocolaOsTecnicasB.Firma, (e, primera) => RocolaOsTecnicasB.Pon(r, e, gl, hol, primera))   // (la 57) la 4, la 5 y la 1 al momento
                     : RocolaOsTecnicasB.Pon(r, x, gl, hol);
             }
             x = RocolaOsSaludEnvuelve(x, r, sombra ? original.Path : t.Path, source, saltadoSeg);   // (la salud de la salida nueva: solo mide su sonoridad de salida; RocolaOs.SalidaNuevaSalud.cs)
             arm.Ganancia = r.Anota(new RocolaOsGananciaPieza(x, this, r.GananciaDb)); x = arm.Ganancia;
+            arm.Ganancia.Golpes.Db = r.GolpesDb;   // (la 59) «golpes sueltos»
             // a1: si el dueno mueve el EQ mientras suena, la pieza del EQ vuelve a estimar el pico con lo de esta cancion y topa la ganancia
             {
                 RocolaOsEqDuenoPieza e = arm.EqDueno;
@@ -548,7 +549,7 @@ namespace Rocola
             rocolaOsArmadas.AddOrUpdate(c, arm);
             Interlocked.Increment(ref RocolaOsCadenasNuevas.Armadas);
             string linea = r.Cadena + " " + Path.GetFileName(sombra || copia ? original.Path : t.Path) + (sombra ? " (desde Spotify)" : "") + (copia ? " (desde la mejor copia: " + t.Path + ")" : "") + ": ganancia "
-                + r.GananciaDb.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture) + " dB (" + r.Como + ")"
+                + r.GananciaDb.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture) + " dB (" + r.Como + ")" + (r.GolpesDb > 0.0 ? "; golpes sueltos " + (RocolaOsGolpes.Puesto ? "+" : "(apagado) +") + RocolaOsD1(r.GolpesDb) + " dB" : "")
                 + (r.Medida != null ? "; " + r.Medida.Resumen() : "; sin medir: se mide mientras suena")
                 + (af.Nada ? "" : "; arreglos: " + (r.CanalMudo >= 0 ? "canal mudo " : "") + (r.Invertido ? "invertido " : "") + (r.ContinuaL != 0f || r.ContinuaR != 0f ? "continua" : ""))
                 + (r.ZumbidoHz > 0 ? "; zumbido " + r.ZumbidoHz + " Hz" : "") + RocolaOsArreglosTexto(r)

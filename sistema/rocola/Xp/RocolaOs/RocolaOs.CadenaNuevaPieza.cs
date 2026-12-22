@@ -55,6 +55,7 @@ namespace Rocola
         internal float[] GraveTercios;              // (la 59) «grave limpio»: los tercios con que se decide cuanto baja su estante (RocolaOs.Grave.cs)
         // LA GANANCIA (una, fija toda la cancion o el disco: RocolaOs.CadenaNuevaGanancia.cs)
         internal double GananciaDb;
+        internal double GolpesDb;                   // (la 59) «golpes sueltos»: lo que puede pasar del techo (0 a 4 dB; RocolaOs.Golpes.cs)
         internal string Como = "";                  // de donde salio (la bitacora y la hoja)
         // (28-11-2026) lo de ESTA cancion con lo que se decidio la ganancia, para el tope si el dueno mueve el EQ mientras suena (a1) y para el
         // disco continuo (a3): su pico real antes del EQ del dueno (medido o estimado), los picos de sus sondas (o null: los tipicos), lo que le

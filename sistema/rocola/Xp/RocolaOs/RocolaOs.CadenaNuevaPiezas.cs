@@ -604,6 +604,7 @@ namespace Rocola
             // P9 (28-11-2026, la noche pareja: RocolaOs.CadenaNuevaNochePareja.cs): la compensacion de esta cancion por lo que le quitan los graves
             // y el corte de noche frente a la tipica; solo lee lo que publica el reloj. null: sin ella.
             internal RocolaOsNochePareja Pareja;
+            internal readonly RocolaOsGolpes Golpes = new RocolaOsGolpes();   // (la 59) «golpes sueltos» (RocolaOs.Golpes.cs)
             internal RocolaOsGananciaPieza(ISampleProvider s, Form1 o, double db)
             {
                 src = s; owner = o; ConNoche = o != null; GananciaDb = db;
@@ -628,12 +629,13 @@ namespace Rocola
             public int Read(float[] buffer, int offset, int count)
             {
                 if (!empezo) { empezo = true; Hereda(); }
+                bool golpes = Golpes.Prepara(src.WaveFormat.SampleRate);   // (la 59; antes de leer: la tecnica 1 pregunta la ganancia al leer)
                 int n = src.Read(buffer, offset, count);
                 if (n <= 0) return n;
                 float tope = TopeLin, meta = (tope < Ganancia ? tope : Ganancia) * Noche;
                 if (float.IsNaN(actual)) actual = meta;
                 int fin = offset + (n & ~1);
-                if (actual == meta) { for (int i = offset; i < fin; i++) buffer[i] *= meta; return n; }
+                if (actual == meta) { for (int i = offset; i < fin; i++) buffer[i] *= meta; if (golpes) Golpes.Aplica(buffer, offset, fin); return n; }
                 // el modo noche (el reloj) o el empalme con la anterior del mismo disco: hacia la meta en 20 ms por cada vez la ganancia
                 float paso = pasoMax * Math.Max(meta, actual);
                 for (int i = offset; i < fin; i += 2)
@@ -642,10 +644,11 @@ namespace Rocola
                     else if (actual > meta) { actual -= paso; if (actual < meta) actual = meta; }
                     buffer[i] *= actual; buffer[i + 1] *= actual;
                 }
+                if (golpes) Golpes.Aplica(buffer, offset, fin);
                 return n;
             }
             public void Sigue(IRocolaOsPieza a) { RocolaOsGananciaPieza p = a as RocolaOsGananciaPieza; if (p != null && !ReferenceEquals(p, this)) anterior = p; }
-            private void Hereda() { RocolaOsGananciaPieza a = anterior; anterior = null; if (a != null && !float.IsNaN(a.actual)) actual = a.actual; }
+            private void Hereda() { RocolaOsGananciaPieza a = anterior; anterior = null; if (a != null && !float.IsNaN(a.actual)) { actual = a.actual; Golpes.Hereda(a.Golpes); } }
         }
     }
 }
