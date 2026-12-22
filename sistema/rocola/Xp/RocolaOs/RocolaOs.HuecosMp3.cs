@@ -27,6 +27,8 @@
 // factores de escala o el Huffman que no caben en lo que dice la informacion lateral, mas datos de los que trae el cuadro o un deposito que no
 // hay): lo usa RocolaOsRevisaMp3 (RocolaOs.MedidaMp3.cs) para encontrar los cuadros rotos. El relleno (R1) no cambia: sin ConLsf, solo MPEG-1.
 using System;
+using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -83,6 +85,7 @@ namespace Rocola
         private readonly int[][] ausente = { new int[22], new int[22] };               // B4: granulos desde la ultima vez activa de cada banda
         private readonly int[] isMax = new int[22];                                    // B4: tope ilegal de is_pos en MPEG-2/2.5 (0 si 0 bits)
         private readonly bool[] tonal = new bool[576];                                 // B4: lineas tonales del canal actual
+        private readonly bool[] bandaTonal = new bool[22];                             // (la 59) bandas con alguna linea tonal
         private readonly double[] eLin = new double[576];                              // B4: energia sin escala de cada linea del canal actual
         private uint azar = 0x9E3779B9u;
         // la sintesis, por canal de salida
@@ -103,6 +106,7 @@ namespace Rocola
         static RocolaOsHuecosMp3()
         {
             for (int i = 0; i < pot43.Length; i++) pot43[i] = (float)Math.Pow(i, 4.0 / 3.0);
+            for (int i = 0; i < pot86.Length; i++) pot86[i] = (double)pot43[i] * pot43[i];
             for (int i = 0; i < 36; i++) for (int k = 0; k < 18; k++) cos36[k * 40 + i] = (float)Math.Cos(Math.PI / 72.0 * (2 * i + 1 + 18) * (2 * k + 1));
             for (int i = 0; i < 12; i++) for (int k = 0; k < 6; k++) cos12[i * 6 + k] = (float)Math.Cos(Math.PI / 24.0 * (2 * i + 1 + 6) * (2 * k + 1));
             for (int j = 0; j < 32; j++) for (int k = 0; k < 32; k++) dct32[k * 32 + j] = (float)Math.Cos(j * (2 * k + 1) * Math.PI / 64.0);   // (por columnas)
@@ -184,14 +188,14 @@ namespace Rocola
                     if (bitFin < ini) bitFin = ini;
                     if (lsf) LeeFactores2(c, intensidad && c == 1); else LeeFactores(gr, c);
                     if (bitPos > ini + part23[gr, c]) Error |= ErrFactores;   // los factores de escala ya no caben
-                    LeeHuffman(gr, c);
+                    if (DeAntes) LeeHuffman(gr, c); else LeeHuffmanRapido(gr, c);
                     pos = ini + part23[gr, c];
                     if (tipo[gr, c] == 2) GranulosCortos++;
                     if (ventanaSw[gr, c]) GranulosVentana++;
                 }
                 bool largoTodo = true;
                 for (int c = 0; c < ch; c++) if (tipo[gr, c] == 2) largoTodo = false;
-                Recuantiza(gr, ch);
+                if (DeAntes) Recuantiza(gr, ch); else RecuantizaRapido(gr, ch);
                 if (largoTodo) CuentaUltima(ch);
                 int isBound = 22;
                 if (intensidad && ch == 2 && largoTodo)
@@ -506,6 +510,117 @@ namespace Rocola
             return 0;
         }
 
+        // ---------- LA LECTURA RAPIDA (la 59): las mismas cuentas que LeeHuffman y Recuantiza, con lo de cada granulo en variables y la tabla de
+        // codigos de corrido. Los de antes se quedan para compararlos (`rocola-xp --prueba-huecos rapido`); ninguna instruccion especial.
+        internal bool DeAntes;                               // (la prueba)
+        private static readonly ushort[] RapidaPlana = ArmaPlana();   // Rapida, un arbol detras de otro
+        private static ushort[] ArmaPlana()
+        {
+            ushort[] t = new ushort[Rapida.Length << RapidaBits];
+            for (int a = 0; a < Rapida.Length; a++) Array.Copy(Rapida[a], 0, t, a << RapidaBits, 1 << RapidaBits);
+            return t;
+        }
+        private static readonly double[] pot86 = new double[8207 + 16];   // pot43 al cuadrado, en doble: (double)p * p (se llena con pot43)
+
+        private static readonly double[] cuartos = ArmaCuartos();   // 2^(q/4) para q de -1024 a 63 (los pasos que puede pedir un MP3)
+        private static double[] ArmaCuartos() { double[] t = new double[1088]; for (int i = 0; i < t.Length; i++) t[i] = Math.Pow(2.0, 0.25 * (i - 1024)); return t; }
+
+        // LeeHuffman. Solo se lee un bit si va antes de bitFin, y bitFin no pasa de los datos (ni de su largo)
+        private unsafe void LeeHuffmanRapido(int gr, int c)
+        {
+            byte[] f = fuente;
+            int p = bitPos, fin = bitFin, largo = f.Length;
+            if (f != datos || fin > largo * 8 || p < 0) { LeeHuffman(gr, c); return; }
+            int[] v = valor[c];
+            Array.Clear(v, 0, 576);
+            int r1 = reg1[gr, c], r2 = reg2[gr, c], t0 = tablaSel[gr, c, 0], t1 = tablaSel[gr, c, 1], t2 = tablaSel[gr, c, 2];
+            int grandes = bigValues[gr, c] * 2, i = 0;
+            fixed (byte* d = f)
+            fixed (int* o = v)
+            fixed (ushort* tab = RapidaPlana)
+            {
+                while (i < grandes && p < fin)
+                {
+                    int t = i < r1 ? t0 : i < r2 ? t1 : t2;
+                    if (t == 4 || t == 14) Error |= ErrTabla;
+                    int arbol = RocolaOsHuecosTablas.ArbolDeTabla[t];
+                    if (arbol < 0) { o[i] = 0; o[i + 1] = 0; i += 2; continue; }
+                    int xy = SimboloRapido(d, largo, tab, arbol, ref p, fin), x = xy >> 4, y = xy & 15, lb = RocolaOsHuecosTablas.LinBits[t];
+                    if (lb > 0 && x == 15) { bitPos = p; x += BitsAcotados(lb); p = bitPos; }
+                    if (x != 0) { if (p < fin && (d[p >> 3] & (0x80 >> (p & 7))) != 0) x = -x; p++; }
+                    if (lb > 0 && y == 15) { bitPos = p; y += BitsAcotados(lb); p = bitPos; }
+                    if (y != 0) { if (p < fin && (d[p >> 3] & (0x80 >> (p & 7))) != 0) y = -y; p++; }
+                    o[i] = x; o[i + 1] = y; i += 2;
+                }
+                if (i < grandes || p > fin) Error |= ErrHuffman;
+                int arbol1 = count1B[gr, c] ? 16 : 15;
+                while (i + 4 <= 576 && p < fin)
+                {
+                    int vwxy = SimboloRapido(d, largo, tab, arbol1, ref p, fin);
+                    int a = (vwxy >> 3) & 1, bb = (vwxy >> 2) & 1, x = (vwxy >> 1) & 1, y = vwxy & 1;
+                    if (a != 0) { if (p < fin && (d[p >> 3] & (0x80 >> (p & 7))) != 0) a = -1; p++; }
+                    if (bb != 0) { if (p < fin && (d[p >> 3] & (0x80 >> (p & 7))) != 0) bb = -1; p++; }
+                    if (x != 0) { if (p < fin && (d[p >> 3] & (0x80 >> (p & 7))) != 0) x = -1; p++; }
+                    if (y != 0) { if (p < fin && (d[p >> 3] & (0x80 >> (p & 7))) != 0) y = -1; p++; }
+                    if (p > fin) break;
+                    o[i] = a; o[i + 1] = bb; o[i + 2] = x; o[i + 3] = y; i += 4;
+                }
+            }
+            bitPos = p;
+        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private unsafe int SimboloRapido(byte* d, int largo, ushort* tab, int arbol, ref int p, int fin)
+        {
+            int q = p;
+            if (q + RapidaBits <= fin)
+            {
+                int i = q >> 3;
+                int w = (d[i] << 8) | (i + 1 < largo ? d[i + 1] : 0);
+                int e = tab[(arbol << RapidaBits) + ((w >> (8 - (q & 7))) & 0xFF)];
+                if (e != 0) { p = q + (e >> 8); return e & 0xFF; }
+            }
+            bitPos = q;
+            int sim = Simbolo(arbol);   // (los codigos largos y el final de la region, como siempre)
+            p = bitPos;
+            return sim;
+        }
+
+        // Recuantiza, sin un salto por linea y con el cuadrado de pot43 ya hecho
+        private unsafe void RecuantizaRapido(int gr, int ch)
+        {
+            short[] bl = RocolaOsHuecosTablas.BandasLargas[tasaIdx];
+            for (int c = 0; c < ch; c++)
+            {
+                int[] v = valor[c];
+                int mult = escalaSf[gr, c] ? 4 : 2;              // en cuartos: 1 o 0,5
+                int gan = ganancia[gr, c] - 210;
+                bool pre = preflag[gr, c];
+                int[] L = sfLarga[c], cuantos = conAlgo[c];
+                double[] en = energia[c], pa = paso2[c];
+                fixed (int* o = v)
+                fixed (double* p86 = pot86)
+                {
+                    int tope = 576;
+                    while (tope > 0 && o[tope - 1] == 0) tope--;
+                    ultima[c] = tope;
+                    for (int sfb = 0; sfb < 22; sfb++)
+                    {
+                        double e = 0; int n = 0;
+                        for (int i = bl[sfb], z = Math.Min((int)bl[sfb + 1], tope); i < z; i++)
+                        {
+                            int a = o[i], signo = a >> 31;
+                            a = (a ^ signo) - signo;
+                            e += p86[a];                 // (una linea a cero suma 0)
+                            n += (-a) >>> 31;
+                        }
+                        double g = cuartos[1024 + gan - mult * (L[sfb] + (pre ? RocolaOsHuecosTablas.Pretab[sfb] : 0))];
+                        en[sfb] = e * g * g; pa[sfb] = g * g; cuantos[sfb] = n;
+                    }
+                }
+                Array.Clear(xr[c], 0, 576);
+            }
+        }
+
         // ---------- la energia y el paso de cada banda (solo granulos largos; con Propio, el espectro entero) ----------
         private void Recuantiza(int gr, int ch)
         {
@@ -571,17 +686,22 @@ namespace Rocola
                     int a = bl[sfb], z = Math.Min(bl[sfb + 1], fin), ancho = z - a, n = conAlgo[c][sfb];
                     if (n <= 0) continue;
                     double eSum = 0;
-                    for (int i = a; i < z; i++) { int av = v[i]; double el = av == 0 ? 0.0 : (double)pot43[av < 0 ? -av : av] * pot43[av < 0 ? -av : av]; eLin[i] = el; eSum += el; }
-                    double eBanda = eSum / ancho;
+                    if (DeAntes)
+                        for (int i = a; i < z; i++) { int av = v[i]; double el = av == 0 ? 0.0 : (double)pot43[av < 0 ? -av : av] * pot43[av < 0 ? -av : av]; eLin[i] = el; eSum += el; }
+                    else
+                        for (int i = a; i < z; i++) { int av = v[i], signo = av >> 31; double el = pot86[(av ^ signo) - signo]; eLin[i] = el; eSum += el; }   // (pot86[0] = 0)
+                    double eBanda = eSum / ancho, cuatro = 4.0 * eBanda;
+                    bool hayTonal = false;
                     for (int i = a; i < z; i++)
                     {
-                        if (v[i] == 0) continue;
                         double e = eLin[i];
+                        if (!(e >= cuatro) || v[i] == 0) continue;   // (casi ninguna: las vecinas solo se miran en las que pasan)
                         // En MDCT un tono real (acordeon, metal, voz) puede repartirse en 2 lineas vecinas: comparar contra la media de la banda y +-2 lineas
                         double vec2 = 0.5 * ((i - 2 >= a ? eLin[i - 2] : 0.0) + (i + 2 < z ? eLin[i + 2] : 0.0));
-                        if (e >= 4.0 * eBanda && (vec2 == 0.0 || e >= 8.0 * vec2))
-                            tonal[i] = true;
+                        if (vec2 == 0.0 || e >= 8.0 * vec2)
+                        { tonal[i] = true; hayTonal = true; }
                     }
+                    bandaTonal[sfb] = hayTonal;
                 }
                 // (la banda 21, sobre ~16 kHz, no trae factor de escala: sin paso no se sabe cuanto pudo haber)
                 for (int sfb = desde; sfb <= sfbTope; sfb++)
@@ -626,7 +746,13 @@ namespace Rocola
                         // B4 (1): excluir energia de picos tonales de la referencia y saltar ceros pegados (+-2) a lineas tonales
                         double eFondo = 0; int nFondo = 0, llenables = 0;
                         double g2 = paso2[c][sfb];
-                        for (int i = a0; i < z0; i++)
+                        if (!bandaTonal[sfb] && !DeAntes)
+                        {
+                            // sin tonos en la banda: todo lo que trae algo cuenta (una linea a cero suma +0) y todo lo que esta a cero se rellena
+                            for (int i = a0; i < z0; i++) eFondo += eLin[i] * g2;
+                            nFondo = n0; llenables = ancho0 - n0;
+                        }
+                        else for (int i = a0; i < z0; i++)
                         {
                             if (v[i] != 0) { if (!tonal[i]) { eFondo += eLin[i] * g2; nFondo++; } }
                             else
