@@ -49,6 +49,7 @@ namespace Rocola
             // el cuadro del anillo (0 = todavia no sale): cambia 30 veces por segundo
             internal int RocolaOsAnilloCuadro()
             {
+                if (RocolaOsReservando && RocolaOsViva.Filas) return 0;   // (la 59, viva_filas) lo mueve la tarjeta: nada que rehacer
                 if (RocolaOsReservando)   // (casillas reservadas) el brillo de sus barras: un cuadro nuevo cada 33 ms mientras alguna se ve
                 {
                     Rectangle u;

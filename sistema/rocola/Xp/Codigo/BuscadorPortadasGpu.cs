@@ -699,7 +699,7 @@ namespace Rocola
                 RepartoBusca r = AseguraReparto();
                 AseguraFuentes(r.S);
                 bool suave = true;   // EN LINUX: g.SmoothingMode = SmoothingMode.AntiAlias, en una variable
-                for (int i = 0; i < atajoRects.Count; i++) DibujaAtajo(g, suave, ajuste, copia, filtro, medio, i, false, 0, 0);   // EN LINUX: con el estado del lienzo
+                RocolaOsBusVidrio(g, r); for (int i = 0; i < atajoRects.Count; i++) DibujaAtajo(g, suave, ajuste, copia, filtro, medio, i, false, 0, 0);   // EN LINUX: con el estado del lienzo   // ROCOLA OS g2075: (XP) for (int i = 0; i < atajoRects.Count; i++) DibujaAtajo(g, suave, ajuste, copia, filtro, medio, i, false, 0, 0); — (la 59, viva_vidrio) el fondo oscuro detras del teclado y de los resultados, debajo de todo (RocolaOs/RocolaOs.VivaBuscador59.cs); apagado, nada
                 for (int f = 0; f < rows.Count; f++)
                     for (int c = 0; c < rows[f].Count; c++) DibujaTeclaNueva(g, suave, ajuste, copia, filtro, medio, f, c, false, 0, 0);   // EN LINUX: con el estado del lienzo
                 DibujaAyudasNuevas(g, suave, ajuste, copia, medio, r); RocolaOsSugDibuja(g, suave, ajuste, copia, filtro, medio, r);   // ROCOLA OS g691: (XP) DibujaAyudasNuevas(g, suave, ajuste, copia, medio, r);   // EN LINUX: con el estado del lienzo — el panel de sugerencias debajo del teclado y la linea «Resultados de» (RocolaOs/RocolaOs.BuscadorSugerenciasPinta.cs); sin la funcion no dibuja nada (EN LINUX: con el estado del lienzo)
@@ -710,7 +710,7 @@ namespace Rocola
             {
                 long h = SigBase;
                 h = Mix(h, Width); h = Mix(h, Height);
-                Color ac = Accent; h = Mix(h, ac.ToArgb());
+                Color ac = Accent; h = Mix(h, ac.ToArgb()); h = Mix(h, RocolaOsBusVidrioClave());   // ROCOLA OS g2076: (XP) Color ac = Accent; h = Mix(h, ac.ToArgb()); — (la 59, viva_vidrio) la imagen quieta se rehace entera al aparecer o quitarse el fondo de los resultados (RocolaOs/RocolaOs.VivaBuscador59.cs); apagado, mezcla un 0
                 h = Mix(h, atajosVer); if (RocolaOsSugerencias.Activa) h = Mix(h, RocolaOsSugVersion());   // ROCOLA OS g690: (XP) h = Mix(h, atajosVer); — la firma de la imagen quieta lleva la version del panel de sugerencias de debajo del teclado (RocolaOs/RocolaOs.BuscadorSugerencias.cs)
                 return h;
             }
@@ -902,7 +902,7 @@ namespace Rocola
                 float wcar = Mide(ajuste, "|", fnCaja);   // EN LINUX: con el modo de letra del lienzo
                 if (Escrito.Length == 0)
                 {
-                    pincelS.Color = caret.Sk(); TextoGdiPlus.Escribe(g, "|", fnCaja, ajuste, pincelS, linea, sfIzq, copia, medio);   // EN LINUX: sbS.Color y g.DrawString("|", fnCaja, sbS, linea, sfIzq) (Nativo/TextoGdiPlus.cs)
+                    if (!RocolaOsBusCursor(x, qb, wcar, dx, dy)) pincelS.Color = caret.Sk(); TextoGdiPlus.Escribe(g, "|", fnCaja, ajuste, pincelS, linea, sfIzq, copia, medio);   // EN LINUX: sbS.Color y g.DrawString("|", fnCaja, sbS, linea, sfIzq) (Nativo/TextoGdiPlus.cs)   // ROCOLA OS g2080: (XP) pincelS.Color = caret.Sk(); TextoGdiPlus.Escribe(g, "|", fnCaja, ajuste, pincelS, linea, sfIzq, copia, medio); — (la 59, viva_luz) con nada escrito el cursor no se hornea: parpadea en la tarjeta (RocolaOs/RocolaOs.VivaBuscador59.cs); apagado, el de siempre
                     Renglon(g, ajuste, copia, medio, "Escribe un artista, un disco o una canci\u00f3n", fnCuenta, Invita, x + wcar + Px(6, s), cy, Math.Max(10f, disp - wcar - Px(6, s)));   // EN LINUX: con el estado del lienzo
                     return;
                 }
@@ -1169,7 +1169,7 @@ namespace Rocola
                     float e = Entrada(ahora - hornoDesde[j]);
                     buf[m].X0 = rr.Left; buf[m].Y0 = rr.Top; buf[m].X1 = rr.Right; buf[m].Y1 = rr.Bottom;
                     buf[m].Alfa = e * RocolaOsCartaAlfa(hornoItem[j], this); buf[m].Dy = (1f - e) * sube;   // ROCOLA OS g852: (XP) buf[m].Alfa = e; buf[m].Dy = (1f - e) * sube; — las tarjetas de Spotify se ven tenues, en su sitio, con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, por 1
-                    m++;
+                    RocolaOsBusFila(ref buf[m], j, ahora); m++;   // ROCOLA OS g2081: (XP) m++; — (la 59, viva_filas) al cambiar de fila las tarjetas se deslizan (RocolaOs/RocolaOs.VivaBuscador59.cs); apagado, nada
                     if (FocusResults && hornoIndice0 + j == SelResult) elegida = e * RocolaOsCartaAlfa(hornoItem[j], this);   // ROCOLA OS g880: (XP) if (FocusResults && hornoIndice0 + j == SelResult) elegida = e; — la tarjeta elegida de Spotify tambien se ve tenue con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, por 1
                 }
                 if (!hornoBarra.IsEmpty && m < buf.Length)

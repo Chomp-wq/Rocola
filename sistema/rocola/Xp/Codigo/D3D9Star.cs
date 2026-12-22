@@ -2373,10 +2373,10 @@ namespace Rocola
             SueltaPiezasVentana();   // las piezas que se llevo la ventana del buscador con portadas (BuscadorPortadasGpu.cs)
             if (toastTex != IntPtr.Zero) { Tarjeta.Suelta(toastTex); toastTex = IntPtr.Zero; toastVer = -1; }
             SueltaPantallaViva();   // el letrero de la elegida y la ficha rapida
-            SueltaDiscoVivo();      // el boleto
+            SueltaDiscoVivo();    RocolaOsBusSuelta();   // el boleto   // ROCOLA OS g2088: (XP) SueltaDiscoVivo();    — (la 59) la textura del destello del buscador se suelta con las demas (RocolaOs/RocolaOs.VivaBuscadorGpu59.cs)
             SueltaSuenaVivo(); RocolaOsFvSuelta();   // ROCOLA OS g1454: (XP) SueltaSuenaVivo();      // los avisos, la invitacion, la moneda y lo del panel de reposo — (la 55, FV1) suelta las texturas de esas dos tarjetas (RocolaOs/RocolaOs.FvCola.cs)
             SueltaAtraccion();      // las fichas del escaparate, sus mensajes y la lista de la noche
-            SueltaAsistente();      // panel prestado del asistente y su textura GPU
+            SueltaAsistente();    RocolaOsAyudaSuelta();   // panel prestado del asistente y su textura GPU   // ROCOLA OS g2089: (XP) SueltaAsistente();    — (la 59, viva_ayuda) las imagenes de las flechas se sueltan con las demas (RocolaOs/RocolaOs.VivaAyuda59.cs)
             SueltaAyudaIcono();
             if (uiTex != IntPtr.Zero) { Tarjeta.Suelta(uiTex); uiTex = IntPtr.Zero; }
             SueltaRepuestos();   // las guardadas para la interfaz (RespuestaGpu.cs), despues del fundido de colores, que las deja ahi
@@ -2827,7 +2827,7 @@ namespace Rocola
                 {
                     if (i == PiezaCartas || piezaTex[i] == IntPtr.Zero) continue;
                     Rectangle pr = GetPiezaRect(i);
-                    if (pr.Width < 1 || pr.Height < 1) continue;
+                    if (pr.Width < 1 || pr.Height < 1) continue; pr = RocolaOsBusDesliza(i, pr);   // ROCOLA OS g2077: (XP) if (pr.Width < 1 || pr.Height < 1) continue; — (la 59, viva_luz y viva_filas) la tecla elegida va por donde va la luz y la tarjeta elegida sube con la lista (RocolaOs/RocolaOs.VivaBuscadorGpu59.cs); apagado, pr tal cual
                     uint ink = GlassPieces ? (i == 0 ? GlassTint : 0xFFFFFFFFu) :
                         ((uint)(FocusAlpha(i, pr) * PaletteAlpha() * (i == 2 ? CartaElegidaAlfa : 1f) * 255) << 24) | 0xFFFFFFu;
                     if (GlassPieces) ink = (ink & 0xFFFFFFu) | ((uint)(SceneAlpha() * 255) << 24);
@@ -2839,7 +2839,7 @@ namespace Rocola
                     stars.DrawQuad(piezaTex[i], piezaQuad);
                 }
             }
-            if (!(gw.Has && gw.HideUi)) DibujaCintasTexto(true);
+            if (!(gw.Has && gw.HideUi)) DibujaCintasTexto(true); if (!gw.Has) RocolaOsBusPinta();   // ROCOLA OS g2078: (XP) if (!(gw.Has && gw.HideUi)) DibujaCintasTexto(true); — (la 59, viva_luz y viva_filas) el cursor, la luz entre tarjetas y el brillo de Spotify, encima de las piezas (RocolaOs/RocolaOs.VivaBuscadorGpu59.cs); apagado, nada
             if (!(gw.Has && gw.HideUi)) DibujaEq();   // las barritas de la que suena, encima de la lista y de su fila elegida
             // VENTANA del buscador abriendo/cerrando: el mismo quad de la UI, escalado desde su centro y fundido.
             if (gw.Has && gw.Alpha > 0.004f && gw.Scale > 0.01f)
@@ -2914,7 +2914,7 @@ namespace Rocola
             }
             RocolaOsVidrioEncima(); DibujaBoleto();   // la cancion pedida volando de su fila a la cola: tambien encima de todo, menos los avisos   // ROCOLA OS g360: (XP) DibujaBoleto();   // la cancion pedida volando de su fila a la cola: tambien encima de todo, menos los avisos — el brillo de luz y el filo de luz (VI5) de las piezas de vidrio de este cuadro, encima de ellas y de la ficha (RocolaOs/RocolaOs.CieloVidrio.cs); sin ROCOLA_OS o con el vidrio apagado no hace nada
             RocolaOsFvPinta(); DibujaMoneda();   // ROCOLA OS g1453: (XP) DibujaMoneda();   // la moneda que cae en la capsula de creditos y su "+4 creditos" — (la 55, FV1, F2 y F20) pinta la fila sobre «A CONTINUACION» y el letrero de «elige todas de una vez» (RocolaOs/RocolaOs.FvCola.cs); sin ellas no hace nada
-            DibujaInvita();   // sin creditos: la tarjeta que invita a meter una moneda
+            DibujaInvita(); RocolaOsBusVueloPinta();   // sin creditos: la tarjeta que invita a meter una moneda   // ROCOLA OS g2079: (XP) DibujaInvita(); — (la 59, viva_vuela) la portada pedida desde el buscador, volando a la fila: encima de todo menos los avisos (RocolaOs/RocolaOs.VivaBuscadorGpu59.cs); apagado, nada
             // AVISO flotante (moneda, cancion agregada...) por ENCIMA de todo menos el contador de FPS.
             RocolaOsVidrioToast(tt); if (tt.Has && toastTex != IntPtr.Zero && tt.Alpha > 0.004f && tt.Bmp != null)   // ROCOLA OS g367: (XP) if (tt.Has && toastTex != IntPtr.Zero && tt.Alpha > 0.004f && tt.Bmp != null) — VI6: lo de detras de la pastilla del aviso, desenfocado, antes de pintarla (RocolaOs/RocolaOs.CieloVidrio.cs); sin ROCOLA_OS o con el vidrio apagado no hace nada
             {
