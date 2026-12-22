@@ -15,7 +15,7 @@ namespace Rocola
     internal sealed class RocolaOsCnLuzCielo : RocolaOsCnPintorLuz
     {
         internal RocolaOsCnLuzCielo() : base("cn luz: rayo y pajaros", RocolaOsCieloOrden.Fiestas + 90) { }
-        internal override void Prepara(GpuPanel p) { p.RocolaOsCnPrepara(); }
+        internal override void Prepara(GpuPanel p) { p.RocolaOsCnLuzPrepara(); }
         internal override void Pinta(GpuPanel p, int capa) { p.RocolaOsCnCielo(); }
 #pragma warning disable CA2255
         [ModuleInitializer]
@@ -44,7 +44,7 @@ namespace Rocola
         private int cnN;
         private readonly float[] cnX = new float[RocolaOsVidrio.MaxPuntos], cnY = new float[RocolaOsVidrio.MaxPuntos], cnQx = new float[RocolaOsVidrio.MaxPuntos], cnQy = new float[RocolaOsVidrio.MaxPuntos];
 
-        internal void RocolaOsCnPrepara()
+        internal void RocolaOsCnLuzPrepara()
         {
             RocolaOsCnLz.Ancho = Width; RocolaOsCnLz.Alto = Height;
             cnPzN = 0; DispositivoTarjeta.CnCuboN = 0;
