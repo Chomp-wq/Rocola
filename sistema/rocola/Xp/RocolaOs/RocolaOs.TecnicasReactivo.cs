@@ -8,7 +8,8 @@
 // sobre ese promedio, menos un umbral (4,5 dB las durezas, 8 las eses), por una pendiente de 0,6, da la bajada (de 0 a 6 dB; de 2 a 6 en los saltos de verdad, de 8 dB (las durezas) o 11 dB (las eses) sobre la costumbre). Entra rapido (6 ms) y se
 // suelta despacio (100 ms) para que no se oiga como un parpadeo. Un tono parejo (siempre igual) no activa nada: el promedio lento se acostumbra. En el primer medio segundo no
 // actua (no sabe todavia cual es la costumbre) y no cuenta lo que esta mas de 25 dB bajo el promedio (silencios). Los detectores miran la entrada, no lo ya bajado: no hay
-// realimentacion. En total, con musica de verdad, la zona baja menos de medio dB de media (lo mide la prueba).
+// realimentacion. En total, con musica de verdad, la zona baja menos de medio dB de media en la mitad de las canciones; en algunas pasa
+// (12 de 20 antes del arreglo de las eses). El exceso se mide contra el cuerpo de la musica o, si este cayo (una «s», una «ch»), contra su costumbre.
 // DONDE VA: despues del ecualizador del dueno (ve el tono que de verdad va a sonar) y antes de la 5 y la 1. Sin retardo. No mueve el volumen general: baja solo esas zonas, solo en ese momento.
 // DISCO CONTINUO: sigue con los promedios y las bajadas de la pista anterior.
 using System;
@@ -27,12 +28,18 @@ namespace Rocola
         private double aPot, aMedia, aEntra, aSuelta;
         private long vistos; private bool mediaInicio;
         // (la prueba) estadisticas
+        internal double BajaAhora3 { get { return a3; } }
+        internal double BajaAhoraS { get { return aS; } }
         internal double SumaD3, SumaDS; internal long Cuadros; internal double MaxD3, MaxDS;
         internal double MediaD3 { get { return Cuadros > 0 ? SumaD3 / Cuadros : 0; } }
         internal double MediaDS { get { return Cuadros > 0 ? SumaDS / Cuadros : 0; } }
 
-        internal RocolaOsReactivoEq(NAudio.Wave.ISampleProvider s) : base(s)
+        // (la 59, clave tecnica_eq_reactivo_eses) 1: el cuerpo contra el que se mide el exceso es el mayor entre el de ahora y su costumbre; 0: como la 58
+        private readonly bool arregloEses;
+        internal RocolaOsReactivoEq(NAudio.Wave.ISampleProvider s) : this(s, RocolaOsTecnicasB.ArregloEses) { }
+        internal RocolaOsReactivoEq(NAudio.Wave.ISampleProvider s, bool eses) : base(s)
         {
+            arregloEses = eses;
             bRef = RocolaOsBq.PasoBanda(FRef, QRef, tasa); b3 = RocolaOsBq.PasoBanda(F3, Q3, tasa); bS = RocolaOsBq.PasoBanda(FS, QS, tasa);
             aPot = 1.0 - Math.Exp(-1.0 / (TauPotenciaSeg * tasa));
             double dt = (double)Trozo / tasa;
@@ -102,7 +109,14 @@ namespace Rocola
                 double aM = vistos < 3 * tasa ? aMediaInicio : aMedia;   // los primeros 3 s la costumbre se aprende mas rapido
                 if (!callado)
                 {
-                    if (vistos > SinDatosSeg * tasa) { depth3 = Baja(r3 - m3dB, Umbral3); depthS = Baja(rS - mSdB, UmbralS); }
+                    if (vistos > SinDatosSeg * tasa)
+                    {
+                        // (la 59) en una «s», «ch» o «t» el cuerpo se cae y la razon salta sola: si cayo bajo su costumbre, cuenta la costumbre. Solo aqui,
+                        // no en el promedio lento (ahi empeora)
+                        double x3 = r3, xS = rS;
+                        if (arregloEses) { double c = Db(mRef); if (c > dbRef) { x3 = Db(p3) - c; xS = Db(pS) - c; } }
+                        depth3 = Baja(x3 - m3dB, Umbral3); depthS = Baja(xS - mSdB, UmbralS);
+                    }
                     mRef += aM * (pRef - mRef); m3dB += aM * (r3 - m3dB); mSdB += aM * (rS - mSdB);
                 }
             }
