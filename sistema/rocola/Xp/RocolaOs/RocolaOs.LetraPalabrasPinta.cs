@@ -84,6 +84,7 @@ namespace Rocola
             List<string> ps = new List<string>(); List<int> fs = new List<int>(); List<float> a = new List<float>(), b = new List<float>();
             using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), px, true))
             {
+                f.Pareja = true;
                 float L = MargenIzq(f);
                 for (int r = 0; r < lineas.Length; r++)
                 {
@@ -105,6 +106,7 @@ namespace Rocola
             AjusteLetra aj = AjusteLetra.SuaveAjustada; FormatoTexto sf = Formato(true); float m = 0f;
             using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), px, true))
             {
+                f.Pareja = true;
                 float L = MargenIzq(f);
                 foreach (string l in lineas) if (l.Length > 0) m = Math.Max(m, L + TextoGdiPlus.Mide(l, f, aj, SizeF.Empty, sf).Width);
             }

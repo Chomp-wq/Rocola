@@ -50,7 +50,7 @@ namespace Rocola.Nativo
         {
             if (c == null) throw new ArgumentNullException("dc");
             if (string.IsNullOrEmpty(s) || color == Color.Transparent || f == null) return;
-            LetraGdi l = LetraGdi.De(f);
+            LetraGdi l = LetraGdi.De(f).Para(f, s);
             int dt, iz, de; Separa(banderas, l, out dt, out iz, out de);
             r = AjustaVertical(l, s, r, dt, iz, de);
             if (r.Width == int.MaxValue) r.Width -= r.X;    // (TextExtensions.DrawText: la caja sin fin de un punto)
@@ -67,7 +67,7 @@ namespace Rocola.Nativo
         public static Size Mide(string s, Letra f, Size caja, BanderasGdi banderas)
         {
             if (string.IsNullOrEmpty(s) || f == null) return Size.Empty;
-            LetraGdi l = LetraGdi.De(f);
+            LetraGdi l = LetraGdi.De(f).Para(f, s);
             int dt, iz, de; Separa(banderas, l, out dt, out iz, out de);
             int minimo = 1 + iz + de;
             if (caja.Width <= minimo) caja.Width = minimo;
@@ -118,7 +118,7 @@ namespace Rocola.Nativo
                         if (letras && t.Cadena.Length > 0)
                         {
                             ushort[] glifos; SKPoint[] pos;
-                            l.Posiciones(t.Cadena, t.X, t.Y + l.Asc, out glifos, out pos);
+                            l.Posiciones(t.Cadena, t.X, t.Y + l.Asc + l.Baja, out glifos, out pos);
                             if (glifos.Length > 0)
                                 using (SKTextBlobBuilder bb = new SKTextBlobBuilder())
                                 {
@@ -166,6 +166,50 @@ namespace Rocola.Nativo
         private readonly Dictionary<int, int> anchos = new Dictionary<int, int>();
         private readonly Dictionary<int, ushort> glifos = new Dictionary<int, ushort>();
         private static readonly Dictionary<string, LetraGdi> hechas = new Dictionary<string, LetraGdi>(StringComparer.OrdinalIgnoreCase);
+
+        // (la 59, viva_letra) la misma letra de GDI con los dibujos y los anchos de Figtree para el texto 's': mismo alto, ascenso y margenes,
+        // y nunca mas ancha que la de XP (Nativo/LetraNueva.cs)
+        internal int Baja;
+        private readonly Dictionary<string, LetraGdi> paraTexto = new Dictionary<string, LetraGdi>(StringComparer.Ordinal);
+        private Dictionary<(int, int), LetraGdi> nuevas;
+        internal LetraGdi Para(Letra f, string s)
+        {
+            if (string.IsNullOrEmpty(s) || f.SinNueva || !LetraNueva.Cambia(f.Familia)) return this;
+            lock (paraTexto)
+            {
+                LetraGdi n;
+                if (paraTexto.TryGetValue(s, out n)) return n;
+                n = this;
+                if (LetraNueva.Cubre(s))
+                {
+                    bool gorda = LetraNueva.Gorda(f.Negrita, f.Px);
+                    int antes = Extension(s, 0, s.Length) + (int)LetraNueva.Holgura(s, Ppem), px = (int)Math.Round(Ppem * LetraNueva.Grande), sx = 100;
+                    n = Nueva(gorda, px, sx);
+                    for (int i = 0; i < 40 && n.Extension(s, 0, s.Length) > antes; i++)
+                    {
+                        if (sx > 86) sx -= 2; else if (px > 5) px--; else break;
+                        n = Nueva(gorda, px, sx);
+                    }
+                }
+                if (paraTexto.Count > 1500) paraTexto.Clear();
+                paraTexto[s] = n;
+                return n;
+            }
+        }
+        private LetraGdi Nueva(bool gorda, int px, int sx)
+        {
+            if (nuevas == null) nuevas = new Dictionary<(int, int), LetraGdi>();
+            LetraGdi l; var k = (gorda ? px : -px, sx);
+            if (!nuevas.TryGetValue(k, out l)) nuevas[k] = l = new LetraGdi(this, LetraNueva.Tipo(gorda), px, sx / 100f);
+            return l;
+        }
+        private LetraGdi(LetraGdi xp, SKTypeface nuevo, int px, float sx)
+        {
+            Tipo = nuevo; Cursiva = xp.Cursiva; Ppem = xp.Ppem; Asc = xp.Asc; Desc = xp.Desc; Alto = xp.Alto; Ext = xp.Ext; Medio = xp.Medio;
+            Baja = (int)Math.Round(LetraNueva.Baja(xp.Tipo, xp.Ppem, px));
+            Sk = new SKFont(nuevo, px, sx, Cursiva ? -0.25f : 0f) { Hinting = SKFontHinting.Normal, Subpixel = false, LinearMetrics = false, Edging = SKFontEdging.Antialias };
+            SkAlias = new SKFont(nuevo, px, sx, Cursiva ? -0.25f : 0f) { Hinting = SKFontHinting.Normal, Subpixel = false, LinearMetrics = false, Edging = SKFontEdging.Alias };
+        }
 
         internal static LetraGdi De(Letra f)
         {

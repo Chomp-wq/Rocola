@@ -30,6 +30,8 @@ namespace Rocola.Nativo
         public readonly float Tamano;          // en pixeles si UnidadPixel; si no, en puntos
         public readonly bool UnidadPixel, Negrita, Cursiva, Subrayada;
         public readonly Cara Cara;
+        // (la 59, Nativo/LetraNueva.cs) SinNueva: se queda con la letra de XP; Pareja: la letra nueva a una sola medida para todos sus textos
+        public bool SinNueva, Pareja;
         private readonly SKFont[] sk = new SKFont[6];
         private Letra(string familia, float tamano, bool enPx, bool negrita, bool cursiva, bool subrayada)
         {

@@ -54,7 +54,8 @@ namespace Rocola.Nativo
             bool noClip = (sf.Banderas & BanderasTexto.SinRecortar) != 0;
             // una caja con medida negativa borra el texto (salvo NoClip), como en GDI+ (Wine, GdipDrawString)
             if (!noClip && r.Width != 0 && r.Height != 0 && (r.Width < 0 || r.Height < 0)) return;
-            SKFont sk = f.Skia(ajuste);
+            SKFont vieja = f.Skia(ajuste);
+            float baja; SKFont sk = LetraNueva.Skia(f, ajuste, vieja, s, out baja);
             Acomodo a = Acomoda(s, f, r, sf, sk);
             if (a.Piezas.Count == 0) return;
             bool recorta = !noClip && r.Width > 0 && r.Height > 0;
@@ -71,7 +72,7 @@ namespace Rocola.Nativo
                     p.IsAntialias = ajuste != AjusteLetra.SinSuavizar && ajuste != AjusteLetra.SinSuavizarAjustada;
                     foreach (Pieza x in a.Piezas)
                     {
-                        TiraSkia.Dibuja(c, x.Cadena, x.X, x.Base, sk, p);   // (rapido-general: c.DrawText(x.Cadena, x.X, x.Base, sk, p) sin los objetos de .NET de cada llamada; Nativo/TiraSkia.cs)
+                        TiraSkia.Dibuja(c, x.Cadena, x.X, x.Base + baja, sk, p);   // (rapido-general: c.DrawText(x.Cadena, x.X, x.Base, sk, p) sin los objetos de .NET de cada llamada; Nativo/TiraSkia.cs)
                         if (f.Subrayada) { float grosor = Math.Max(1f, f.Px / 14f); c.DrawRect(new SKRect(x.X, x.Base + grosor, x.X + x.Ancho, x.Base + 2 * grosor), p); }
                     }
                 }
@@ -80,7 +81,7 @@ namespace Rocola.Nativo
                     // (que el pincel guardado no se quede con el degradado de este texto, tampoco si algo lanza a medio texto)
                     if (p.Shader != null && !ReferenceEquals(p.Shader, pincel.Shader)) p.Shader.Dispose();
                     p.Shader = null;
-                    if (!f.Guarda(ajuste)) sk.Dispose();
+                    if (!f.Guarda(ajuste)) vieja.Dispose();
                     if (recorta) c.RestoreToCount(n);
                 }
             }
@@ -94,17 +95,18 @@ namespace Rocola.Nativo
             if (string.IsNullOrEmpty(s)) return new SizeF(0, 0);
             if (f == null) throw new ArgumentNullException("font");
             sf = sf ?? FormatoTexto.SinFormato;
-            SKFont sk = f.Skia(ajuste);
+            SKFont vieja = f.Skia(ajuste);
+            float baja; SKFont sk = LetraNueva.Skia(f, ajuste, vieja, s, out baja);
             try { return MideAcomodo(Acomoda(s, f, new RectangleF(0, 0, caja.Width, caja.Height), sf, sk), caja, sf, out letras, out lineas); }
-            finally { if (!f.Guarda(ajuste)) sk.Dispose(); }
+            finally { if (!f.Guarda(ajuste)) vieja.Dispose(); }
         }
         // EL TEXTO HECHO TRAZO (GraphicsPath.AddString de XP: la interrogacion de la ayuda): los contornos de las letras de 'f' (en pixeles),
         // acomodados en la caja como DrawString, se anaden a 'destino'
         public static void Trazo(SKPath destino, string s, Letra f, RectangleF caja, FormatoTexto sf)
         {
-            SKFont sk = f.Skia(AjusteLetra.Suave);
+            float baja; SKFont sk = LetraNueva.Skia(f, AjusteLetra.Suave, f.Skia(AjusteLetra.Suave), s, out baja);
             foreach (Pieza pz in Acomoda(s, f, caja, sf ?? FormatoTexto.SinFormato, sk).Piezas)
-                using (SKPath tp = sk.GetTextPath(pz.Cadena, new SKPoint(pz.X, pz.Base)))
+                using (SKPath tp = sk.GetTextPath(pz.Cadena, new SKPoint(pz.X, pz.Base + baja)))
                     destino.AddPath(tp);
         }
 
