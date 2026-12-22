@@ -144,8 +144,8 @@ namespace Rocola
         {
             bien = 0; mal = 0;
             if (!RocolaOs.Activo) { Console.Error.WriteLine("falta ROCOLA_OS=1"); return 2; }
-            if (a.Length == 0) a = new[] { "igual", "ganancia", "billar", "mono", "radio" };
-            float[] x = Senal(8.0);
+            if (a.Length == 0) a = new[] { "igual", "ganancia", "billar", "mono", "radio", "radio-sigue" };
+            float[] x = Senal(14.0);   // (la 59: radio-sigue cambia a los 8 s, con la 1 ya asentada)
             long f0 = Interlocked.Read(ref RocolaOsVivo.Fallos);
             foreach (string p in a)
             {
@@ -208,6 +208,36 @@ namespace Rocola
                             Si("radio: un cambio", cambios == 1);
                         }
                         finally { RocolaOsTecnicasB.ForzarRadio = null; RocolaOsTecnicasB.ForzarReactivo = null; RocolaOsTecnicasB.ForzarVolumen = null; RocolaOsTecnicasB.ForzarVolumenDb = null; }
+                        break;
+                    }
+                    // (la 59) la 1 encendida y se enciende la 4: la 1 sigue donde iba (antes empezaba de cero y el nivel brincaba)
+                    case "radio-sigue":
+                    {
+                        RocolaOsReceta r = new RocolaOsReceta { Cadena = 'B', Tasa = Tasa };
+                        Func<double> g = () => 0.1;
+                        RocolaOsTecnicasB.ForzarRadio = 2; RocolaOsTecnicasB.ForzarReactivo = false; RocolaOsTecnicasB.ForzarVolumen = false;
+                        try
+                        {
+                            float[] yv = Saca(RocolaOsTecnicasB.Pon(r, new Origen(x), g, 6.0, false), x.Length);
+                            RocolaOsTecnicasB.ForzarReactivo = true;
+                            float[] yn = Saca(RocolaOsTecnicasB.Pon(r, new Origen(x), g, 6.0, false), x.Length);
+                            RocolaOsTecnicasB.ForzarReactivo = false;
+                            float[] y = ConCambio(x, e => RocolaOsTecnicasB.Pon(r, e, g, 6.0, false), e =>
+                            {
+                                RocolaOsTecnicasB.ForzarReactivo = true;
+                                return RocolaOsTecnicasB.Pon(r, e, g, 6.0, false);
+                            }, 8.0, true, out paso, out cambios);
+                            double peor = 0; int v = Tasa / 10 * 2;
+                            for (long a0 = Math.Max(0, paso); paso > 0 && a0 + v <= y.Length; a0 += v)
+                            {
+                                double ly = 0, lv = 0, ln = 0;
+                                for (long i = a0; i < a0 + v; i++) { ly += (double)y[i] * y[i]; lv += (double)yv[i] * yv[i]; ln += (double)yn[i] * yn[i]; }
+                                double dy = 10 * Math.Log10(ly + 1e-20), dv = 10 * Math.Log10(lv + 1e-20), dn = 10 * Math.Log10(ln + 1e-20);
+                                peor = Math.Max(peor, Math.Max(Math.Min(dv, dn) - dy, dy - Math.Max(dv, dn)));
+                            }
+                            Si("radio-sigue: al encender la 4, la 1 no empieza de cero (nivel fuera de entre lo de antes y lo nuevo: " + N(peor, "0.00") + " dB)", paso > 0 && peor <= 0.3 && cambios == 1);
+                        }
+                        finally { RocolaOsTecnicasB.ForzarRadio = null; RocolaOsTecnicasB.ForzarReactivo = null; RocolaOsTecnicasB.ForzarVolumen = null; }
                         break;
                     }
                     default: Console.Error.WriteLine("parte desconocida: " + p); return 2;

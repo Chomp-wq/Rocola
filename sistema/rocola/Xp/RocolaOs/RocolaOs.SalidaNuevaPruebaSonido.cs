@@ -52,6 +52,8 @@ namespace Rocola
                 return Math.Max(0, Math.Min(oido, generados)) / (double)SalidaNueva.Tasa;
             }
         }
+        // (la 59) la corto otra cosa (empezo una cancion) antes de acabar y sin que nadie la parara
+        internal bool Cortada { get { return !acabo && !object.ReferenceEquals(SalidaNueva.Exclusiva, this); } }
         internal void Para() { acabo = true; SalidaNueva.SueltaPrueba(this); }
 
         // (el hilo del motor) un periodo de la prueba, en lugar de la musica

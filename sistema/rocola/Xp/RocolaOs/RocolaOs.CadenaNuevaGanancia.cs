@@ -178,7 +178,7 @@ namespace Rocola
             {
                 double gAnt = ga.EfectivaDb;
                 double gc = Math.Max(RocolaOsCadenasNuevas.GananciaMinDb, Math.Min(gAnt, r.TechoDb));
-                if (r.GolpesDb > 0.0 || ga.Golpes.Db > 0.0) r.GolpesDb = Math.Max(0.0, Math.Min(gAnt + ga.Golpes.Db, r.TechoDb + RocolaOsGolpes.MaxDb) - gc);   // (la 59) la misma que la anterior tambien con esto
+                r.GolpesDb = RocolaOsGolpesContinuo(r.GolpesDb, r.TechoDb, gAnt, gc, ga.Golpes, DateTime.Now);   // (la 59) la misma que la anterior tambien con los golpes
                 r.Como = "disco continuo: la de la anterior, " + RocolaOsD1(gAnt) + " dB" + (gc < gAnt - 1e-9 ? " bajada a su techo (" + RocolaOsD1(gc) + ")" : "") + "; la suya seria " + RocolaOsD1(g) + " (" + r.Como + ")";
                 return gc;
             }

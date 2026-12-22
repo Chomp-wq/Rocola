@@ -18,7 +18,7 @@ if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-x
 rm -rf "$W"; mkdir -p "$W/run"
 d="$W/datos"; mkdir -p "$d"; cp -r "$DATOS0"/. "$d"/
 # las tecnicas apagadas (de fabrica), sin la llave segura (T1) y con los roles (T2) encendidos; el modo billar encendido
-{ for k in tecnica_radio tecnica_mono_bandas tecnica_eq_reactivo tecnica_curva_volumen tecnica_retardo tecnica_tope tecnica_paso_alto tecnica_zumbido_mas tecnica_tono_parejo_nuevo; do
+{ for k in tecnica_radio tecnica_mono_bandas tecnica_eq_reactivo tecnica_curva_volumen tecnica_retardo tecnica_tope tecnica_paso_alto tecnica_zumbido_mas tecnica_tono_parejo_nuevo golpes_sueltos; do
     printf '%s=0\r\n' "$k"; done; printf 'telefono_seguro=0\r\ntelefono_roles=1\r\ncelular_nuevo=0\r\n'; } > "$d/rocola_os.txt"
 sed -i '/^local_auto=/d' "$d/rocola_config.txt" 2>/dev/null; printf 'local_auto=1\r\n' >> "$d/rocola_config.txt"
 llave() { python3 -c 'import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="))'; }

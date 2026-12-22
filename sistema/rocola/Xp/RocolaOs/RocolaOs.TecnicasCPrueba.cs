@@ -154,25 +154,47 @@ namespace Rocola
             float[] limpia = Grabacion(0, 0.0005, 0.5);
             RocolaOsEscaleraResultado l = RocolaOsTecnicasAnalisis.AnalizaEscalera(limpia, tasa);
             Si("rafagas: sin recorte en ningun escalon no se acusa ninguno (" + l.Mensaje + ")", l.Ok && l.Primero < 0);
-            // el amplificador recorta desde -8 dBFS: los escalones -14...-9 limpios; -8 sin recorte aun (justo), -7 en adelante recortados
+            // el amplificador recorta desde -8 dBFS: los escalones -18...-9 limpios; -8 sin recorte aun (justo), -7 en adelante recortados
             RocolaOsEscaleraResultado r = RocolaOsTecnicasAnalisis.AnalizaEscalera(Grabacion(-8.0, 0.0005, 0.5), tasa);
             Info("rafagas: recorta desde -8 dBFS; la grabacion acusa el escalon " + (r.Primero + 1) + " (" + (r.Primero >= 0 ? RocolaOsTecnicasAnalisis.Niveles(r.Primero) : "-") + " dBFS): " + r.Como);
-            Si("rafagas: la distorsion se encuentra en el escalon 7 u 8 (-8 o -7 dBFS)", r.Ok && (r.Primero == 6 || r.Primero == 7));
+            Si("rafagas: la distorsion se encuentra en el escalon 11 u 12 (-8 o -7 dBFS)", r.Ok && (r.Primero == 10 || r.Primero == 11));
             // un amplificador que recorta muy fuerte desde -12
             RocolaOsEscaleraResultado r2 = RocolaOsTecnicasAnalisis.AnalizaEscalera(Grabacion(-12.0, 0.0005, 0.5), tasa);
-            Si("rafagas: recortando desde -12 dBFS se acusa el escalon 3 o 4 (el " + (r2.Primero + 1) + ")", r2.Ok && (r2.Primero == 2 || r2.Primero == 3));
+            Si("rafagas: recortando desde -12 dBFS se acusa el escalon 7 u 8 (el " + (r2.Primero + 1) + ")", r2.Ok && (r2.Primero == 6 || r2.Primero == 7));
             // sin las marcas
             float[] mudo = new float[tasa * 30];
             Si("rafagas: una grabacion sin las marcas no sirve y lo dice", !RocolaOsTecnicasAnalisis.AnalizaEscalera(mudo, tasa).Ok);
-            Si("las rafagas suben 1 dB por escalon y la ultima es -1 dBFS", RocolaOsTecnicasSenal.NivelDelEscalon(0) == -14 && RocolaOsTecnicasSenal.NivelDelEscalon(13) == -1);
+            Si("las rafagas suben 1 dB por escalon y la ultima es -5 dBFS", RocolaOsTecnicasSenal.NivelDelEscalon(0) == -18 && RocolaOsTecnicasSenal.NivelDelEscalon(13) == -5);
+            Si("«¡Ya raspa!»: antes de los escalones no apunta; a medio escalon 3, el 3; recien empezado el 3, todavia el 2; al final, el 14",
+                RocolaOsTecnicasSenal.EscalonQueRaspo(3.0) == 0 && RocolaOsTecnicasSenal.EscalonQueRaspo(10.5) == 3 && RocolaOsTecnicasSenal.EscalonQueRaspo(9.1) == 2 && RocolaOsTecnicasSenal.EscalonQueRaspo(100) == 14);
+            // tarde: tocar hasta 2,9 s despues de que raspo la rafaga de 1 kHz del escalon 3 (empieza en el segundo 10) sigue apuntando el 3
+            bool tarde = true; for (double dt = 0.6; dt <= 2.9; dt += 0.1) tarde &= RocolaOsTecnicasSenal.EscalonQueRaspo(10.0 + dt) == 3;
+            Si("«¡Ya raspa!» tocado hasta 2,9 s tarde apunta el escalon que raspo, nunca uno mas alto; en la primera pausa no apunta nada", tarde
+                && RocolaOsTecnicasSenal.EscalonQueRaspo(12.9) == 3 && RocolaOsTecnicasSenal.EscalonQueRaspo(4.5) == 0);
             int k; int e = RocolaOsTecnicasSenal.EscaloDe(4.1, out k); int e2 = RocolaOsTecnicasSenal.EscaloDe(5.1, out k);
             Si("el reloj de la hoja: a los 4,1 s la rafaga de 80 Hz del escalon 1; a los 5,1 la de 1 kHz", e == 0 && QueEn(4.1) == 1 && QueEn(5.1) == 2 && QueEn(4.8) == 0 && e2 == 0);
             // el techo con la tecnica 10: el menor
             RocolaOsTecnicasC.ForzarTope = true;
             Si("la tecnica 10 baja el techo y nunca lo sube", RocolaOsTecnicasC.TechoEfectivo(-1.0) <= -1.0);
             RocolaOsTecnicasC.ForzarTope = null;
+            // al apagar el tope vuelve el nivel de antes, salvo que alguien lo haya movido despues
+            if (RocolaOs.Activo)
+            {
+                Func<string, string, string> apaga = (nivel, antes) =>
+                {
+                    RocolaOs.PonAjuste(RocolaOsTecnicasC.KTope, "0"); RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, nivel); RocolaOs.PonAjuste(RocolaOsTecnicasC.KNivelAntes, antes);
+                    RocolaOsTecnicasC.DevuelveNivel();
+                    return (int)RocolaOsCadenasNuevas.T + "|" + RocolaOs.Ajuste(RocolaOsTecnicasC.KNivelAntes);
+                };
+                string v1 = apaga("-30", "-24,-30"), v2 = apaga("-27", "-24,-30");
+                Si("apagar el tope devuelve el nivel de antes (" + v1 + "); si despues se movio a mano, se respeta (" + v2 + ")", v1 == "-24|" && v2 == "-27|");
+                RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, ""); RocolaOs.PonAjuste(RocolaOsTecnicasC.KTope, "");
+            }
             // los picos de la senal de las rafagas no pasan de -1 dBFS (la prueba no es mas fuerte que lo que la rocola puede mandar)
             float[] s = RocolaOsTecnicasSenal.Rafagas(); float mx = 0; foreach (float v in s) mx = Math.Max(mx, Math.Abs(v));
+            float m80 = 0, m1k = 0; int ini = (int)(RocolaOsTecnicasSenal.EscaloInicio * tasa) * 2, medio = (int)(0.5 * tasa) * 2;
+            for (int q = 0; q < medio; q++) { m80 = Math.Max(m80, Math.Abs(s[ini + q])); m1k = Math.Max(m1k, Math.Abs(s[ini + 2 * medio + q])); }
+            Si("la rafaga de 80 Hz va 10 dB por debajo de la de 1 kHz (" + N(20 * Math.Log10(m80 / m1k), "0.00") + " dB)", Math.Abs(20 * Math.Log10(m80 / m1k) + 10.0) < 0.1);
             Si("la senal no pasa de -1 dBFS (" + N(20 * Math.Log10(mx), "0.00") + ")", mx <= 0.9f);
         }
         private static int QueEn(double s) { int k; RocolaOsTecnicasSenal.EscaloDe(s, out k); return k; }
@@ -180,10 +202,12 @@ namespace Rocola
         // ---------------------------------------------------------------- la tecnica 11
         private static void Graves()
         {
-            Si("el paso alto que sale de cada eleccion: aun no sé 0; de 40 a 80 -> 80; 100; 125; ninguno -> 150",
-                RocolaOsTecnicasSenal.PasoAltoDeTono(0) == 0 && RocolaOsTecnicasSenal.PasoAltoDeTono(1) == 80 && RocolaOsTecnicasSenal.PasoAltoDeTono(2) == 80 && RocolaOsTecnicasSenal.PasoAltoDeTono(3) == 80
-                && RocolaOsTecnicasSenal.PasoAltoDeTono(4) == 80 && RocolaOsTecnicasSenal.PasoAltoDeTono(5) == 100 && RocolaOsTecnicasSenal.PasoAltoDeTono(6) == 125 && RocolaOsTecnicasSenal.PasoAltoDeTono(7) == 150);
-            Si("el tono que suena a cada segundo: 40 Hz de 1 a 4 s, pausa, 50 Hz desde 5 s", RocolaOsTecnicasSenal.TonoDe(2.0) == 0 && RocolaOsTecnicasSenal.TonoDe(4.5) == -1 && RocolaOsTecnicasSenal.TonoDe(6.0) == 1);
+            Si("el paso alto que sale de cada eleccion: aun no se 0; 80; 100; 125; ninguno -> 150",
+                RocolaOsTecnicasSenal.PasoAltoDeTono(0) == 0 && RocolaOsTecnicasSenal.PasoAltoDeTono(1) == 80 && RocolaOsTecnicasSenal.PasoAltoDeTono(2) == 100
+                && RocolaOsTecnicasSenal.PasoAltoDeTono(3) == 125 && RocolaOsTecnicasSenal.PasoAltoDeTono(4) == 150);
+            Si("el tono que suena a cada segundo: 80 Hz de 1 a 4 s, pausa, 100 Hz desde 5 s", RocolaOsTecnicasSenal.TonoDe(2.0) == 0 && RocolaOsTecnicasSenal.TonoDe(4.5) == -1 && RocolaOsTecnicasSenal.TonoDe(6.0) == 1);
+            float[] tn = RocolaOsTecnicasSenal.Tonos(); float mt = 0; foreach (float v in tn) mt = Math.Max(mt, Math.Abs(v));
+            Si("los tonos no pasan de -24 dBFS (" + N(20 * Math.Log10(mt), "0.00") + ")", mt <= 0.0632f && mt > 0.06f);
             // el recorte suave solo baja
             bool soloBaja = true, menos3 = Math.Abs(RocolaOsTecnicasC.RecorteDb(10000, 10000) + 3.0103) < 0.001, poco = RocolaOsTecnicasC.RecorteDb(1000, 10000) > -0.01;
             for (double f = 20; f < 20000; f *= 1.05) soloBaja &= RocolaOsTecnicasC.RecorteDb(f, 9000) <= 0.0;

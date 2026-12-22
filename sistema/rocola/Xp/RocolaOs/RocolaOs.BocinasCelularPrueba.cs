@@ -179,6 +179,7 @@ namespace Rocola
             internal double GananciaDb;   // (para saturar)
             internal int Semilla = 1;
             internal bool SinMarca;
+            internal double ParaEnS = -1; internal bool Encima;   // el barrido se para en ese segundo de la senal; Encima: y empieza una «cancion»
         }
         private static float[] Graba(Local l, Opc o)
         {
@@ -186,6 +187,11 @@ namespace Rocola
             float[] t = RocolaOsBocinasSenal.Todo();
             for (int i = 0; i < s.Length; i++) s[i] = t[i];
             if (o.SinMarca) { int a = (int)(RocolaOsBocinasSenal.Marca1 * Tasa), b = (int)((RocolaOsBocinasSenal.Marca2 + RocolaOsBocinasSenal.MarcaDura + 0.1) * Tasa); for (int i = a; i < b; i++) s[i] = 0; }
+            if (o.ParaEnS > 0)
+            {
+                float[] m = o.Encima ? Musica(s.Length / Tasa + 1) : null;
+                for (int i = (int)(o.ParaEnS * Tasa); i < s.Length; i++) s[i] = m != null ? m[i] * 0.3 : 0.0;
+            }
             double[] y = Conv(s, l.H);
             int lead = (int)(o.Lead * Tasa), cola = (int)(o.Cola * Tasa);
             double[] x = new double[lead + y.Length + cola];
@@ -545,6 +551,13 @@ namespace Rocola
                 double sm = 0; int cm = 0; for (int i = 0; i < 41; i++) if (res.Hz[i] >= 500 && res.Hz[i] <= 2000) { sm += res.Correccion[i]; cm++; }
                 Si("grabaciones: la parte media queda en 0 (" + N(sm / cm) + " dB entre 500 Hz y 2 kHz)", Math.Abs(sm / cm) <= 0.11);
             }
+            // (la 59) una grabacion de hace dos dias no se mezcla con las de hoy
+            File.SetLastWriteTimeUtc(nombres[0], DateTime.UtcNow.AddDays(-2));
+            string cancion = Guarda(usb, "cancion", Musica(40), "wav");
+            File.SetLastWriteTimeUtc(cancion, DateTime.UtcNow.AddHours(25));   // una cancion mas nueva que las grabaciones no aparta nada
+            RocolaOsBocinasCelular.Olvida(); RocolaOsBocinasCelular.LeeCarpetas(usb);
+            Si("grabaciones: la de hace dos dias se aparta y se dice, y la cancion mas nueva no aparta las buenas («" + RocolaOsBocinasCelular.Aviso + "»)",
+                Array.FindAll(RocolaOsBocinasCelular.Mediciones, m => m.Ok).Length == 2 && RocolaOsBocinasCelular.Resultado != null && RocolaOsBocinasCelular.Resultado.Lugares == 2 && RocolaOsBocinasCelular.Aviso.Contains("Aparté 1 grabación vieja"));
             // sin memoria o sin grabaciones: el aviso en palabras sencillas
             string vacia = Carpeta("usbvacia");
             RocolaOsBocinasCelular.Olvida(); RocolaOsBocinasCelular.LeeCarpetas(vacia);
@@ -591,6 +604,14 @@ namespace Rocola
             // cortada
             RocolaOsBocinasMedicion cor = RocolaOsBocinasMide.Analiza(Graba(l, new Opc { Semilla = 65, Lead = 2, CortaEnS = 2 + 22 }), "cortada");
             Si("fallos: cortada a mitad del barrido de bajada NO sirve y lo dice (" + MotivoPrimero(cor) + ")", !cor.Ok && cor.Problemas.Exists(p => p.Contains("se cortó")));
+            // el barrido parado a media prueba, con el celular grabando: callada o con una cancion encima
+            foreach (double en in new[] { 8.0, 13.0, 16.0, 19.0, 25.0 })
+                foreach (bool encima in new[] { false, true })
+                {
+                    RocolaOsBocinasMedicion pa = RocolaOsBocinasMide.Analiza(Graba(l, new Opc { Semilla = 70, ParaEnS = en, Encima = encima }), "parado");
+                    Si("fallos: barrido parado a los " + N(en, "0") + " s" + (encima ? " con musica encima" : "") + ": NO sirve y no culpa al celular (" + MotivoPrimero(pa) + ")",
+                        !pa.Ok && pa.Problemas.Exists(x => x.Contains("se cortó") || x.Contains("poco el barrido")) && !pa.Problemas.Exists(x => x.Contains("moviendo el volumen")));
+                }
             // sin marca
             RocolaOsBocinasMedicion sm = RocolaOsBocinasMide.Analiza(Graba(l, new Opc { Semilla = 66, SinMarca = true }), "sin marca");
             Si("fallos: sin los dos pitidos del principio NO sirve y lo dice (" + MotivoPrimero(sm) + ")", !sm.Ok && sm.Problemas.Exists(p => p.Contains("No encontré")));
@@ -803,6 +824,10 @@ namespace Rocola
             Si("guarda: ahora los parametros traen la correccion y SIN la afinacion de 8 bandas (las dos a la vez, nunca)", p.Celular != null && p.Afinacion == null);
             string hB = RocolaOsBillar2.Huella();
             Si("guarda: la huella de la medida cambia (" + hA + " -> " + hB + "): lo medido de cada cancion con la B se pide otra vez", hB != hA && hB.Contains(";cel"));
+            // (la 59) guardar una vez: apretar otra vez no la escribe de nuevo (no cambia la fecha que ya tenia)
+            string vieja = "2026-01-02|3|" + RocolaOsBocinasCurva.Texto(c);
+            RocolaOs.PonAjuste(RocolaOsBocinasCelular.KCurva, vieja);
+            Si("guarda: la misma curva otra vez no se vuelve a escribir", RocolaOsBocinasCelular.Guarda(c, 3) && RocolaOsBocinasCelular.LeeGuardada().Fecha == "2026-01-02" && RocolaOsBocinasCelular.YaGuardada(c));
             RocolaOs.PonAjuste(RocolaOsBocinasCelular.KUsar, "0");
             Si("guarda: con el interruptor apagado vuelve la afinacion de 8 bandas y la huella de antes (" + RocolaOsBillar2.Huella() + ")", RocolaOsBillar2.ParamsDeAjustes().Celular == null && RocolaOsBillar2.ParamsDeAjustes().Afinacion != null && RocolaOsBillar2.Huella() == hA);
             RocolaOs.PonAjuste(RocolaOsBocinasCelular.KUsar, "1");

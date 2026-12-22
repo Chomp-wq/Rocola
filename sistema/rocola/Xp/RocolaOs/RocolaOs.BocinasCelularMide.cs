@@ -67,6 +67,8 @@ namespace Rocola
         internal const double PisoDeconv = 1e-5;                  // el piso de la division (-50 dB del mayor |X|^2)
         internal const int Fft = 32768;                           // la FFT de la ventana
         internal const double MarcaMinima = 0.10;                 // correlacion normalizada minima de cada barrido de la marca
+        internal const double CorteCaidaDb = 15.0;               // (la 59) barrido cortado: la bajada se oye tanto menos que la subida...
+        internal const int CorteNodos = 5;                        // ...en al menos tantas bandas (casi una octava) y una de cada 8
         internal const double DiferenciaMaxDb = 2.0;              // subida contra bajada
         internal const double SnrBuenoDb = 10.0, SnrFracMin = 0.70;
         internal const double EscalonDb = 9.0, EscalonTolDb = 4.0;
@@ -372,6 +374,12 @@ namespace Rocola
             Pasada up = Responde(x, sube, true), dn = Responde(x, baja, false);
             if (!up.Ok || !dn.Ok) { m.Problemas.Add("No pude sacar la respuesta de esta grabación (no se oye el barrido)."); return; }
             int N = RocolaOsBocinasCurva.Nodos;
+            // (la 59) EL BARRIDO CORTADO (empezo una cancion, o se paro): donde la subida se oyo bien, la bajada casi no esta. No es culpa del celular
+            int bien1 = 0, falta = 0;
+            for (int i = 0; i < N; i++)
+                if (RocolaOsBocinasCurva.DentroDeLaBanda(i) && up.Snr[i] >= SnrBuenoDb) { bien1++; if (up.Snr[i] - dn.Snr[i] > CorteCaidaDb) falta++; }
+            bool cortado = falta >= CorteNodos && falta * 8 >= bien1;
+            if (cortado) m.Problemas.Add("El barrido se cortó o algo lo tapó (la bajada no se oye igual que la subida): repítelo con la rocola callada.");
             double[] su = Media500a2k(up.Db), ba = Media500a2k(dn.Db);
             m.Sube = su; m.Baja = ba;
             double s2 = 0; int cnt = 0;
@@ -382,7 +390,7 @@ namespace Rocola
                 double d = su[i] - ba[i]; s2 += d * d; cnt++;
             }
             m.DiferenciaRms = Math.Sqrt(s2 / Math.Max(1, cnt));
-            if (m.DiferenciaRms > DiferenciaMaxDb) { agc = true; pistas.Add("la subida y la bajada del barrido no dan la misma respuesta (" + m.DiferenciaRms.ToString("0.0", CultureInfo.InvariantCulture) + " dB de diferencia)"); }
+            if (!cortado && m.DiferenciaRms > DiferenciaMaxDb) { agc = true; pistas.Add("la subida y la bajada del barrido no dan la misma respuesta (" + m.DiferenciaRms.ToString("0.0", CultureInfo.InvariantCulture) + " dB de diferencia)"); }
             if (agc)
                 m.Problemas.Add("Tu celular está moviendo el volumen mientras graba (" + string.Join("; ", pistas) + "). En RecForge II elige la fuente «sin procesar» (sin ganancia automática) y vuelve a grabar.");
             // ---- la respuesta y la senal sobre el ruido

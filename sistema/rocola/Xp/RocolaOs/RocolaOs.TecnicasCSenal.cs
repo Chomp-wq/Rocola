@@ -4,9 +4,9 @@
 //     la zona de la derecha llega tarde (o pronto, si sale negativa) a ese lugar. El retraso que se propone es ese, en el canal que llega primero (el de la zona
 //     mas cercana), de 0,5 en 0,5 ms y hasta 40 ms.
 //   LAS RAFAGAS (tecnica 10): dos chirridos de marca (1 y 2 s) y 14 escalones de 2,5 s: en cada uno una rafaga de 80 Hz y, 1 s despues, una de 1 kHz, de 0,5 s
-//     y con el pico en -14, -13... -1 dBFS (sube 1 dB en cada escalon). La grabacion dice donde empieza la distorsion (los armonicos de la rafaga de 1 kHz contra
+//     y con el pico de la de 1 kHz en -18, -17... -5 dBFS (la de 80 Hz va 10 dB por debajo: a ese nivel era 16 a 23 dB mas fuerte que lo mas fuerte de la musica) (sube 1 dB en cada escalon). La grabacion dice donde empieza la distorsion (los armonicos de la rafaga de 1 kHz contra
 //     el ruido del lugar) o donde el nivel deja de subir; sin grabacion, el dueno dice desde que escalon sono mal.
-//   LOS TONOS (tecnica 11): 40, 50, 63, 80, 100 y 125 Hz, 3 s cada uno con 1 s de silencio, todos a -12 dBFS de pico. SIN grabacion: el microfono de un celular
+//   LOS TONOS (tecnica 11): 80, 100 y 125 Hz, 3 s cada uno con 1 s de silencio, todos a -24 dBFS de pico (la 59: menos de 80 Hz no se propone y a -12 eran de 10 a 30 dB de mas). SIN grabacion: el microfono de un celular
 //     no mide por debajo de unos 100 Hz, y lo que importa es lo que OYE el dueno.
 // Siempre por la salida nueva sola (SalidaNueva.EmpiezaPrueba, con el volumen del dueno puesto: es lo que pide el encargo).
 using System;
@@ -63,7 +63,7 @@ namespace Rocola
         }
         // ---- las rafagas
         internal const int Escalones = 14;
-        internal const double Marca1 = 1.0, Marca2 = 2.0, EscaloInicio = 4.0, EscaloCada = 2.5, RafagaSeg = 0.5, Rafaga1kDesde = 1.0, BordeSeg = 0.01, NivelPrimero = -14.0;
+        internal const double Marca1 = 1.0, Marca2 = 2.0, EscaloInicio = 4.0, EscaloCada = 2.5, RafagaSeg = 0.5, Rafaga1kDesde = 1.0, BordeSeg = 0.01, NivelPrimero = -18.0, Rafaga80Db = -10.0;
         internal static double NivelDelEscalon(int i) { return NivelPrimero + i; }
         internal static double RafagasSegundos { get { return EscaloInicio + Escalones * EscaloCada; } }
         internal static float[] Rafagas()
@@ -77,7 +77,7 @@ namespace Rocola
             for (int e = 0; e < Escalones; e++)
             {
                 double amp = Math.Pow(10.0, NivelDelEscalon(e) / 20.0);
-                Rafaga(y, EscaloInicio + e * EscaloCada, 80.0, amp);
+                Rafaga(y, EscaloInicio + e * EscaloCada, 80.0, amp * Math.Pow(10.0, Rafaga80Db / 20.0));
                 Rafaga(y, EscaloInicio + e * EscaloCada + Rafaga1kDesde, 1000.0, amp);
             }
             return y;
@@ -92,6 +92,16 @@ namespace Rocola
                 y[(a + i) * 2] += v; y[(a + i) * 2 + 1] += v;
             }
         }
+        // el escalon (1..14) que se apunta al apretar «¡Ya raspa!» en el segundo s: la mano llega tarde (flechas o telefono), asi que hasta que la rafaga de 1 kHz
+        // del nuevo sono y paso un rato todavia cuenta el anterior: ante la duda, el mas bajo (0: ninguno)
+        internal const double ReaccionSeg = 1.5;
+        internal static int EscalonQueRaspo(double s)
+        {
+            if (s < EscaloInicio) return 0;
+            int k, e = EscaloDe(s, out k);
+            if (s - EscaloInicio - e * EscaloCada < ReaccionSeg) e--;
+            return e + 1;
+        }
         // en el segundo s de las rafagas: que escalon (0..13), y que suena (0 nada, 1 la de 80 Hz, 2 la de 1 kHz); -1 antes de los escalones
         internal static int EscaloDe(double s, out int que)
         {
@@ -104,8 +114,8 @@ namespace Rocola
             return e;
         }
         // ---- los tonos
-        internal static readonly int[] TonosHz = { 40, 50, 63, 80, 100, 125 };
-        internal const double TonoInicio = 1.0, TonoSeg = 3.0, TonoPausa = 1.0, TonoNivelDb = -12.0, TonoBorde = 0.05;
+        internal static readonly int[] TonosHz = { 80, 100, 125 };
+        internal const double TonoInicio = 1.0, TonoSeg = 3.0, TonoPausa = 1.0, TonoNivelDb = -24.0, TonoBorde = 0.05;
         internal static double TonosSegundos { get { return TonoInicio + TonosHz.Length * (TonoSeg + TonoPausa); } }
         internal static float[] Tonos()
         {
@@ -123,7 +133,7 @@ namespace Rocola
             }
             return y;
         }
-        // en el segundo s de los tonos: cual suena (0..5) o -1
+        // en el segundo s de los tonos: cual suena (0..2) o -1
         internal static int TonoDe(double s)
         {
             if (s < TonoInicio) return -1;
@@ -131,13 +141,12 @@ namespace Rocola
             if (t >= TonosHz.Length) return -1;
             return (s - TonoInicio) - t * (TonoSeg + TonoPausa) < TonoSeg ? t : -1;
         }
-        // el paso alto que se propone si el tono bueno mas grave es el numero «desde» (1 = 40 Hz ... 6 = 125; 7 = ninguno suena bien): el minimo es 80
-        // (la 59: menos de 80 Hz aqui es mas «mmmm»)
+        // el paso alto que se propone si el tono bueno mas grave es el numero «desde» (1 = 80 Hz, 2 = 100, 3 = 125; 4 = ninguno suena bien)
         internal static int PasoAltoDeTono(int desde)
         {
             if (desde <= 0) return 0;
-            if (desde >= 7) return 150;
-            return Math.Max((int)RocolaOsBillar2Curva.PasoAltoDeFabrica, TonosHz[desde - 1]);
+            if (desde > TonosHz.Length) return 150;
+            return TonosHz[desde - 1];
         }
     }
 

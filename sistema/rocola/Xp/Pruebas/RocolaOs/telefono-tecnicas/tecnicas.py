@@ -118,6 +118,7 @@ DUENO = 'Teléfono del Dueño'
 # las tecnicas del apartado, con su clave en rocola_os.txt y si solo actuan con el modo billar (el registro: RocolaOs.Tecnicas*.cs)
 TEC = [
     ('1', 'Procesamiento tipo radio', 'tecnica_radio', True),
+    ('G', 'Golpes sueltos', 'golpes_sueltos', True),
     ('3', 'Pasar a mono sin cancelaciones', 'tecnica_mono_bandas', True),
     ('4', 'Ecualizador que reacciona', 'tecnica_eq_reactivo', True),
     ('5', 'Graves y agudos según el volumen', 'tecnica_curva_volumen', True),
@@ -200,7 +201,7 @@ st, j = pon('billar', '', mb, 0)
 a = ver('billar', 0, H)
 grises = {num: (busca(a, 'i', nom)[2].get('g') or '') for num, nom, k, solo in TEC}
 si(st == 200 and all((('Modo billar' in grises[n]) == solo) for n, _, _, solo in TEC),
-   'sin el modo billar, la 1, 3, 4, 5, 9 y 11 salen en gris con «Solo con el Modo billar (Ctrl+F3 → Billar).»; la 10, 23 y 25 se pueden tocar (%s)' % grises)
+   'sin el modo billar, la 1, 3, 4, 5, 9, 11 y los golpes sueltos salen en gris con «Solo con el Modo billar (Ctrl+F3 → Billar).»; la 10, 23 y 25 se pueden tocar (%s)' % grises)
 st, j = pon('billar', H, busca(a, 'i', 'Procesamiento tipo radio'), 1)
 si(st == 409 and espera('tecnica_radio', '0') == '0', 'y una en gris no se puede cambiar desde el teléfono (409: %s)' % j.get('error'))
 st, j = pon('billar', H, busca(a, 'i', 'Que el amplificador no recorte'), 1)
@@ -270,12 +271,15 @@ st, j = pon('bocinas', 'tope', m, 6)
 h = ver('bocinas', 0, 'tope', fresco=0)
 b = boton_de(h, 'Usar este tope')
 si(st == 200 and b is not None and not b[3]['g'] and not b[3]['fuera'], 'elegir el primer escalón malo deja tocar «Usar este tope» (%s %s; %s)' % (st, j.get('error'), b[3] if b else None))
+antes = clave('nivel_lufs')
 st, j = toca('bocinas', 'tope', b) if b else (0, {})
 time.sleep(1.0)
 tp = clave('tecnica_tope_dbfs')
 si(st == 200 and tp is not None and -20 <= int(tp) <= -1 and bitacora_tiene(DUENO, 'Usar este tope'), '«Usar este tope» guarda el tope medido (tecnica_tope_dbfs=%s) y lo apunta' % tp)
 pon('bocinas', 'tope', busca(ver('bocinas', 0, 'tope'), 'i', 'Usar el tope'), 0)
 si(espera('tecnica_tope', '0') == '0', '«Usar el tope» se apaga desde el teléfono')
+time.sleep(1.0)
+si(int(clave('nivel_lufs') or -18) == int(antes or -18) and not clave('tecnica_tope_nivel_antes'), 'al apagar el tope el nivel vuelve a como estaba (antes %s, ahora %s)' % (antes, clave('nivel_lufs')))
 req(TD, '/sal', {'s': 'bocinas', 'h': 'tope'}, 'POST')
 
 # 11: graves

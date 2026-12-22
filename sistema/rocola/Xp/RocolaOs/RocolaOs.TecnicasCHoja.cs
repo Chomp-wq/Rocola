@@ -1,6 +1,6 @@
 // ROCOLA OS (la 55, TEC): LAS HOJAS DE LAS TECNICAS DEL EQUIPO en Ctrl+F3 -> Bocinas (RocolaOs.UnicaBocinas.cs las abre): «Retraso entre las zonas» (la 9), «Tope
 // contra el recorte» (la 10), «Graves que dan las bocinas» (la 11) y «Camino hasta el convertidor» (la 13). Cada una toca su senal por la salida nueva sola
-// (RocolaOs.TecnicasCSenal.cs), con el volumen del dueno puesto y con la rocola callada; las de la 9 y la 10 leen ademas la grabacion del celular de una memoria
+// (RocolaOs.TecnicasCSenal.cs), con la rocola callada y con el volumen del dueno puesto (la del tope, desde la 59, con el volumen en 0); las de la 9 y la 10 leen ademas la grabacion del celular de una memoria
 // USB (solo se LEE). Lo que se guarda va en las claves de RocolaOs.TecnicasC.cs.
 using System;
 using System.Collections.Generic;
@@ -90,6 +90,14 @@ namespace Rocola
         // ---------------------------------------------------------------- tocar la senal de la prueba
         private SalidaNuevaPruebaSonido rocolaOsTecPrueba;
         private string rocolaOsTecQue = "";
+        private int rocolaOsTecDesde;                                    // cuando empezo (para dejar «¡Ya raspa!» vivo un poco despues de acabar)
+        internal const double TecGraciaSeg = 3.0;
+        internal bool RocolaOsTecPuedeRaspar()
+        {
+            SalidaNuevaPruebaSonido p = rocolaOsTecPrueba;
+            if (p == null || rocolaOsTecQue != "tope") return false;
+            return p.Sonando || (!p.Cortada && unchecked(Environment.TickCount - rocolaOsTecDesde) < (int)((RocolaOsTecnicasSenal.RafagasSegundos + 0.5 + TecGraciaSeg) * 1000));
+        }
         internal static volatile string RocolaOsTecDice = "";
         internal bool RocolaOsTecSonando(string que) { SalidaNuevaPruebaSonido p = rocolaOsTecPrueba; return p != null && p.Sonando && rocolaOsTecQue == que; }
         internal string RocolaOsTecToca(string que)
@@ -100,11 +108,25 @@ namespace Rocola
             if (SalidaNueva.Exclusiva != null) return "La salida está ocupada con otra prueba: espera a que acabe.";
             ParaPruebaBocinas(); RocolaOsBillar2ParaBandas(); RocolaOsAjustePara();
             float[] y = que == "retardo" ? RocolaOsTecnicasSenal.Clics() : que == "tope" ? RocolaOsTecnicasSenal.Rafagas() : RocolaOsTecnicasSenal.Tonos();
-            SalidaNuevaPruebaSonido p = SalidaNueva.EmpiezaPrueba(new RocolaOsTecnicasFuente(y), "tecnica del equipo: " + que, 1f, true);
+            // (la 59) la del tope suena sin el volumen del dueno, o sea como con el volumen en 0 (arriba del todo): se mide el amplificador, no el volumen puesto
+            SalidaNuevaPruebaSonido p = SalidaNueva.EmpiezaPrueba(new RocolaOsTecnicasFuente(y), "tecnica del equipo: " + que, 1f, que != "tope");
             if (p == null) return "No se pudo: la salida está ocupada o cerrada.";
-            rocolaOsTecPrueba = p; rocolaOsTecQue = que; RocolaOsTecDice = "";
-            RocolaOs.Apunta("tecnicas_equipo", "prueba «" + que + "» por la salida nueva sola, con el volumen del dueño puesto");
+            rocolaOsTecPrueba = p; rocolaOsTecQue = que; RocolaOsTecDice = ""; rocolaOsTecDesde = Environment.TickCount;
+            RocolaOs.Apunta("tecnicas_equipo", "prueba «" + que + "» por la salida nueva sola, " + (que == "tope" ? "con el volumen en 0" : "con el volumen del dueño puesto"));
             return "";
+        }
+        // «¡Ya raspa!»: apunta el escalon que sonaba y para las rafagas (0: todavia no habia escalones)
+        internal int RocolaOsTecYaRaspa()
+        {
+            SalidaNuevaPruebaSonido p = rocolaOsTecPrueba;
+            if (!RocolaOsTecPuedeRaspar()) return 0;
+            int n = RocolaOsTecnicasSenal.EscalonQueRaspo(p.SegundosOidos);
+            if (n > 0)
+            {
+                RocolaOsTecPara(); rocolaOsTecPrueba = null;
+                RocolaOsTecDice = "Apuntado: raspó en el escalón " + n + " (pico " + RocolaOsTecnicasAnalisis.Niveles(n - 1) + " dBFS). Si fue el anterior, baja uno.";
+            }
+            return n;
         }
         internal void RocolaOsTecPara()
         {
@@ -116,7 +138,11 @@ namespace Rocola
         {
             SalidaNuevaPruebaSonido p = rocolaOsTecPrueba;
             if (p == null || rocolaOsTecQue != que) return RocolaOsTecDice;
-            if (!p.Sonando) { rocolaOsTecPrueba = null; return "Acabó (o empezó algo pedido: la música manda)."; }
+            if (!p.Sonando)
+            {
+                if (RocolaOsTecPuedeRaspar()) return "Acabó. Si raspó, toca «¡Ya raspa!» ahora.";
+                rocolaOsTecPrueba = null; return RocolaOsTecDice = p.Cortada ? "Se cortó porque empezó una canción: repite la prueba." : "Acabó.";
+            }
             double o = p.SegundosOidos;
             if (que == "retardo")
             {
@@ -195,13 +221,15 @@ namespace Rocola
             Form1 f = this;
             Color cNaranja = Color.FromArgb(255, 196, 120), cVerde = Color.FromArgb(120, 230, 165);
             Func<bool> ocupada = () => nowPlaying != null || videoOn || !SalidaNueva.Va || !SalidaNueva.Abierta || RocolaOsTecnicasLector.Leyendo;
-            string aviso = ""; int malDesde = 0; bool puesto = false;
+            string aviso = ""; int malDesde = 0;
             Func<int> tope = delegate
             {
                 RocolaOsEscaleraResultado r = RocolaOsTecnicasLector.Escalera;
                 int e = malDesde > 0 ? malDesde - 1 : (r != null && r.Ok && r.Primero >= 0 ? r.Primero : -1);
                 if (e < 0) return 0;   // (la 55, telefono-tecnicas) 0 = sin tope que proponer: los topes van de -20 a -1 dBFS (antes -1, que nunca se distinguia de un tope y dejaba «Usar este tope» siempre en gris)
-                return Math.Max(RocolaOsTecnicasC.TopeMin, Math.Min(RocolaOsTecnicasC.TopeMax, (int)RocolaOsTecnicasSenal.NivelDelEscalon(e) - 1));   // el ultimo escalon limpio
+                int t = Math.Max(RocolaOsTecnicasC.TopeMin, Math.Min(RocolaOsTecnicasC.TopeMax, (int)RocolaOsTecnicasSenal.NivelDelEscalon(e) - 1));   // el ultimo escalon limpio
+                // (la 59) un tope muy bajo no se acepta solo por la grabacion (la ganancia automatica de un celular dio -14 falso): hace falta que lo oiga el dueno
+                return malDesde == 0 && t < RocolaOsTecnicasC.TopeSoloGrabacion ? 0 : t;
             };
             return new UnicaHoja
             {
@@ -210,40 +238,69 @@ namespace Rocola
                 Tarjetas = new[]
                 {
                     UnicaTarjeta.Nueva("LA PRUEBA", cNaranja, 0,
-                        UnicaFilas.Texto(() => "Primero «Ajustar el amplificador» (la otra hoja). Aquí: ráfagas de 80 Hz y 1 kHz que suben 1 dB en cada escalón, con el volumen puesto. Di desde qué escalón suena rasposo o se prende la luz de recorte."),
+                        UnicaFilas.Texto(() => "Primero «Ajustar el amplificador» (la otra hoja); si ya lo ajustaste, no muevas las perillas. Suenan ráfagas que suben 1 dB por escalón, con el volumen en 0 (arriba del todo). En cuanto raspe o prenda la luz de recorte, toca «¡Ya raspa!»."),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => f.RocolaOsTecSonando("tope") ? "Parar las ráfagas" : "Tocar las ráfagas (40 s)",
-                            () => { if (f.RocolaOsTecSonando("tope")) f.RocolaOsTecPara(); else aviso = f.RocolaOsTecToca("tope"); }, () => !f.RocolaOsTecSonando("tope") && ocupada())),
+                            () => { if (f.RocolaOsTecSonando("tope")) f.RocolaOsTecPara(); else aviso = f.RocolaOsTecToca("tope"); }, () => !f.RocolaOsTecSonando("tope") && ocupada()),
+                            UnicaFilas.Boton("¡Ya raspa!", () => { int n = f.RocolaOsTecYaRaspa(); if (n > 0) malDesde = n; }, () => !f.RocolaOsTecPuedeRaspar())),
                         UnicaFilas.Texto(() => { string e = f.RocolaOsTecEstado("tope"); return RocolaOsTecnicasLector.Leyendo ? RocolaOsTecnicasLector.Progreso : e.Length > 0 ? e : aviso; }),
                         UnicaFilas.Botones(UnicaFilas.Boton("Leer la grabación de la USB (opcional)", () => RocolaOsTecnicasLector.Empieza("tope"), ocupada)),
                         UnicaFilas.Texto(() => RocolaOsTecnicasLector.Aviso.Length > 0 ? RocolaOsTecnicasLector.Aviso : RocolaOsTecnicasLector.Escalera != null ? RocolaOsTecnicasLector.Escalera.Mensaje
                             : RocolaOsTecnicasLector.Archivos.Length > 0 ? RocolaOsTecnicasLector.Archivos[RocolaOsTecnicasLector.Archivos.Length - 1] : "El celular es opcional: la prueba de oído basta.")),
                     UnicaTarjeta.Nueva("EL TOPE", cVerde, 1,
-                        UnicaFilas.Deslizador("Primer escalón que sonó mal", "0 = ninguno. Si lo que oíste fue en una ráfaga, el escalón que decía la pantalla.", 0, RocolaOsTecnicasSenal.Escalones, () => malDesde,
-                            v => { malDesde = v; puesto = false; }, v => v == 0 ? "ninguno" : "el " + v, fabrica: 0, noDeFabrica: true),
-                        UnicaFilas.Texto(() => { int t = tope(); return t == 0 ? "Sin escalón malo no hay tope que proponer: el techo se queda en " + RocolaOsTechoNivel.Menos((int)RocolaOsCadenasNuevas.CBase) + " dBFS." : "Tope propuesto: " + RocolaOsTechoNivel.Menos(t) + " dBFS (el último escalón limpio)."; }),
-                        UnicaFilas.Botones(UnicaFilas.Boton("Usar este tope", () => { f.RocolaOsTecPonTope(tope()); puesto = true; }, () => tope() == 0)),
-                        UnicaFilas.Interruptor("Usar el tope", "Vale desde la siguiente canción.", () => RocolaOs.AjusteSiNo(RocolaOsTecnicasC.KTope), v => TecPon(RocolaOsTecnicasC.KTope, v ? "1" : "0"),
+                        UnicaFilas.Deslizador("Primer escalón que sonó mal", "0 = ninguno. «¡Ya raspa!» lo pone solo.", 0, RocolaOsTecnicasSenal.Escalones, () => malDesde,
+                            v => malDesde = v, v => v == 0 ? "ninguno" : "el " + v, fabrica: 0, noDeFabrica: true),
+                        UnicaFilas.Texto(() => { int t = tope(); return t == 0 ? "Sin escalón que hayas oído mal no hay tope que proponer (la grabación sola no baja de " + RocolaOsTechoNivel.Menos(RocolaOsTecnicasC.TopeSoloGrabacion) + " dBFS)." : "Tope propuesto: " + RocolaOsTechoNivel.Menos(t) + " dBFS. " + f.RocolaOsTecDiceNivel(t); }),
+                        UnicaFilas.Botones(UnicaFilas.Boton("Usar este tope", () => f.RocolaOsTecPonTope(tope()), () => tope() == 0)),
+                        UnicaFilas.Interruptor("Usar el tope", "Vale desde la siguiente canción. Al apagarlo vuelve el nivel de antes.", () => RocolaOs.AjusteSiNo(RocolaOsTecnicasC.KTope), v => { TecPon(RocolaOsTecnicasC.KTope, v ? "1" : "0"); RocolaOsTecnicasC.DevuelveNivel(); },
                             fabrica: false, clave: RocolaOsTecnicasC.KTope),
-                        UnicaFilas.Texto(() => RocolaOsTecnicasC.Tope ? "Ahora los picos no pasan de " + RocolaOsTechoNivel.Menos((int)RocolaOsCadenasNuevas.C) + " dBFS (el tope y el techo de la hoja, el menor)." + (puesto ? " Puesto: el nivel bajó con él." : "") : "Apagado: el techo es el de la hoja Bocinas (" + RocolaOsTechoNivel.Menos((int)RocolaOsCadenasNuevas.CBase) + " dBFS).")),
+                        UnicaFilas.Texto(() => RocolaOsTecnicasC.Tope ? "Ahora los picos no pasan de " + RocolaOsTechoNivel.Menos((int)RocolaOsCadenasNuevas.C) + " dBFS (el tope y el techo de la hoja, el menor)." + TecNivelBajado() : "Apagado: el techo es el de la hoja Bocinas (" + RocolaOsTechoNivel.Menos((int)RocolaOsCadenasNuevas.CBase) + " dBFS).")),
                 },
             };
         }
-        // guarda el tope, lo enciende y, como el techo, mueve el nivel con el (RocolaOs.SalidaNuevaTecho.cs: T = C - PLR95, como mucho -18)
+        private static string TecNivelBajado()
+        {
+            int antes, puesto;
+            return RocolaOsTecnicasC.NivelBajado(out antes, out puesto) ? " El nivel bajó de " + RocolaOsTechoNivel.Menos(antes) + " a " + RocolaOsTechoNivel.Menos(puesto) + "." : "";
+        }
+        // EL NIVEL QUE QUEDARIA CON EL TOPE c: como el techo, el nivel va con el (RocolaOs.SalidaNuevaTecho.cs: T = C - PLR95, como mucho -18). Nunca queda
+        // mas alto que el de antes de que el tope lo bajara. La cuenta recorre lo medido: se guarda la ultima (la hoja la pide en cada cuadro)
+        private string rocolaOsTecNivelClave = ""; private int rocolaOsTecNivelUlt;
+        private int RocolaOsTecNivelCon(int c, out int deAntes)
+        {
+            int ahora = (int)RocolaOsCadenasNuevas.T, antes, puesto;
+            deAntes = RocolaOsTecnicasC.NivelBajado(out antes, out puesto) ? antes : ahora;
+            char cadena = localAuto ? 'B' : 'A';
+            string clave = c + "|" + cadena + "|" + deAntes + "|" + RocolaOsCadenasNuevas.CBase + "|" + RocolaOsMedidaTabla.Cuantas;
+            if (clave != rocolaOsTecNivelClave)
+            {
+                double efectivo = Math.Min(c, RocolaOsCadenasNuevas.CBase);
+                RocolaOsTechoNivel.Cuenta k = RocolaOsTechoNivel.Calcula(RocolaOsTechoLp(cadena), deAntes, efectivo, cadena);
+                rocolaOsTecNivelUlt = Math.Min(deAntes, RocolaOsTechoNivel.Propone(efectivo, k.Plr95)); rocolaOsTecNivelClave = clave;
+            }
+            return rocolaOsTecNivelUlt;
+        }
+        internal string RocolaOsTecDiceNivel(int c)
+        {
+            int deAntes, ahora = (int)RocolaOsCadenasNuevas.T, t = RocolaOsTecNivelCon(c, out deAntes);
+            if (t == ahora) return "El nivel de las canciones no cambia.";
+            return "El nivel pasa de " + RocolaOsTechoNivel.Menos(ahora) + " a " + RocolaOsTechoNivel.Menos(t) + ": " + Math.Abs(t - ahora) + " dB más " + (t < ahora ? "bajo" : "alto") + " en todas las canciones.";
+        }
+        // guarda el tope, lo enciende y mueve el nivel con el (apunta el de antes para devolverlo al apagar)
         internal string RocolaOsTecPonTope(int c)
         {
             if (c < RocolaOsTecnicasC.TopeMin || c > RocolaOsTecnicasC.TopeMax) return "";
-            char cadena = localAuto ? 'B' : 'A';
-            double efectivo = Math.Min(c, RocolaOsCadenasNuevas.CBase);
-            RocolaOsTechoNivel.Cuenta k = RocolaOsTechoNivel.Calcula(RocolaOsTechoLp(cadena), RocolaOsCadenasNuevas.T, efectivo, cadena);
-            int t = RocolaOsTechoNivel.Propone(efectivo, k.Plr95);
-            bool bien = RocolaOs.PonAjuste(RocolaOsTecnicasC.KTopeDb, c.ToString(CultureInfo.InvariantCulture)) && RocolaOs.PonAjuste(RocolaOsTecnicasC.KTope, "1");
-            if (bien && t < RocolaOsCadenasNuevas.T) RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, t.ToString(CultureInfo.InvariantCulture));
-            RocolaOsCadenasNuevas.Apunta("tope contra el recorte del amplificador: " + c + " dBFS (nivel_lufs=" + (bien && t < RocolaOsCadenasNuevas.T ? t.ToString(CultureInfo.InvariantCulture) : "igual") + ")");
+            int deAntes, ahora = (int)RocolaOsCadenasNuevas.T, t = RocolaOsTecNivelCon(c, out deAntes);
+            string dice = t == ahora ? "igual" : "de " + ahora + " a " + t;
+            bool bien = RocolaOs.PonAjuste(RocolaOsTecnicasC.KTopeDb, c.ToString(CultureInfo.InvariantCulture))
+                && (t == ahora || RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, t.ToString(CultureInfo.InvariantCulture)))
+                && RocolaOs.PonAjuste(RocolaOsTecnicasC.KNivelAntes, t < deAntes ? deAntes + "," + t : "")
+                && RocolaOs.PonAjuste(RocolaOsTecnicasC.KTope, "1");
+            RocolaOsCadenasNuevas.Apunta("tope contra el recorte del amplificador: " + c + " dBFS (nivel_lufs " + (bien ? dice : "sin guardar") + ")");
             return bien ? "Tope " + c + " dBFS" : "No se pudo guardar";
         }
 
         // ---------------------------------------------------------------- la hoja de la tecnica 11
-        private static readonly string[] TecDesde = { "?", "40 Hz", "50 Hz", "63 Hz", "80 Hz", "100 Hz", "125 Hz", "ninguno" };
+        private static readonly string[] TecDesde = { "?", "80 Hz", "100 Hz", "125 Hz", "ninguno" };
         private UnicaHoja UnicaTecHojaGraves(UnicaCtx u)
         {
             Form1 f = this;
@@ -257,14 +314,14 @@ namespace Rocola
                 Tarjetas = new[]
                 {
                     UnicaTarjeta.Nueva("LA PRUEBA DE GRAVES", cNaranja, 0,
-                        UnicaFilas.Texto(() => "Suenan 6 tonos graves, uno por uno y al mismo nivel, con el volumen puesto y el amplificador ya ajustado. Escucha desde cuál hacia abajo suenan rasposos o ya no suenan. Si un tono retumba, no cuenta como bueno."),
-                        UnicaFilas.Botones(UnicaFilas.Boton(() => f.RocolaOsTecSonando("graves") ? "Parar los tonos" : "Tocar los tonos (25 s)",
+                        UnicaFilas.Texto(() => "Suenan 3 tonos graves, uno por uno y al mismo nivel, con el volumen puesto y el amplificador ya ajustado. Escucha desde cuál hacia abajo suenan rasposos o ya no suenan. Si un tono retumba, no cuenta como bueno."),
+                        UnicaFilas.Botones(UnicaFilas.Boton(() => f.RocolaOsTecSonando("graves") ? "Parar los tonos" : "Tocar los tonos (13 s)",
                             () => { if (f.RocolaOsTecSonando("graves")) f.RocolaOsTecPara(); else aviso = f.RocolaOsTecToca("graves"); }, () => !f.RocolaOsTecSonando("graves") && ocupada())),
                         UnicaFilas.Texto(() => { string e = f.RocolaOsTecEstado("graves"); return e.Length > 0 ? e : aviso; }),
                         UnicaFilas.Texto(() => "El micrófono del celular no mide bien por debajo de 100 Hz: aquí manda el oído."),
                         UnicaFilas.Texto(() => { float n = NocheCorteHz(); int pa = (int)RocolaOsBillar2.ParamsDeAjustes().PasoAltoHz; return n > 0 && n <= pa ? "El corte de noche (" + (int)n + " Hz) queda dentro del paso alto: de noche no cambia nada más ahí." : "El corte de noche es " + (int)n + " Hz."; })),
                     UnicaTarjeta.Nueva("EL CORTE", cVerde, 1,
-                        UnicaFilas.Deslizador("Buenos desde", "El tono más grave que suena limpio y se oye.", 0, 7, () => desde, v => desde = v, v => TecDesde[Math.Max(0, Math.Min(7, v))], fabrica: 0, noDeFabrica: true),
+                        UnicaFilas.Deslizador("Buenos desde", "El tono más grave que suena limpio y se oye.", 0, 4, () => desde, v => desde = v, v => TecDesde[Math.Max(0, Math.Min(4, v))], fabrica: 0, noDeFabrica: true),
                         UnicaFilas.Texto(() => { int h = RocolaOsTecnicasSenal.PasoAltoDeTono(desde); return h == 0 ? "Elige el tono y se propone el paso alto." : "Paso alto propuesto: " + h + " Hz."; }),
                         UnicaFilas.Botones(UnicaFilas.Boton("Usar este paso alto", () =>
                         {

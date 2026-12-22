@@ -230,10 +230,20 @@ namespace Rocola
             Trozos++;
             for (int b = 0; b < 3; b++) { SumaBajada[b] -= gb[b]; if (-gb[b] > MaxBajada[b]) MaxBajada[b] = -gb[b]; }
         }
+        // (la 59) AL CAMBIAR UNA TECNICA CON LA CANCION SONANDO: la nueva toma el nivel y los filtros de la que suena (aunque cambie el grado)
+        internal void SigueConLoDe(RocolaOsRadio p)
+        {
+            if (p.tasa != tasa) return;
+            Toma(p); gNivel = Math.Max(-gr.Baja, Math.Min(gr.Sube, gNivel));
+        }
         protected override void Hereda(RocolaOsPiezaMonoB a)
         {
             RocolaOsRadio p = (RocolaOsRadio)a;
             if (p.tasa != tasa || !ReferenceEquals(p.gr, gr)) return;
+            Toma(p);
+        }
+        private void Toma(RocolaOsRadio p)
+        {
             hpDet = p.hpDet; pRapida = p.pRapida; pLenta = p.pLenta; gNivel = p.gNivel;
             sg = p.sg; sa = p.sa; sgDb = p.sgDb; saDb = p.saDb; l1a = p.l1a; l1b = p.l1b; h1a = p.h1a; h1b = p.h1b; l2a = p.l2a; l2b = p.l2b; h2a = p.h2a; h2b = p.h2b; ap = p.ap;
             for (int b = 0; b < 3; b++) { pb[b] = p.pb[b]; mb[b] = p.mb[b]; gb[b] = p.gb[b]; }

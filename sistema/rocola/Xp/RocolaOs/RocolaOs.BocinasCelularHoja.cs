@@ -142,7 +142,8 @@ namespace Rocola
                         {
                             double s = f.RocolaOsBocinasSegundos();
                             if (s >= 0) return "Suena: " + ((int)s) + " s de " + ((int)Math.Round(RocolaOsBocinasSenal.Total)) + ". Los dos pitidos del principio y los dos barridos son la señal: grábalos enteros.";
-                            return aviso.Length > 0 ? aviso : "Suena en mono, con el volumen puesto y la rocola callada.";
+                            return f.rocolaOsBocinasSeCorto ? "Se cortó porque empezó una canción: esa grabación no sirve. Repite el barrido."
+                                : aviso.Length > 0 ? aviso : "Suena en mono, con el volumen puesto y la rocola callada.";
                         })),
                     UnicaTarjeta.Nueva("2 · LEER LAS GRABACIONES", cLee, 1,
                         UnicaFilas.Texto(() => "Pasa las grabaciones a una memoria USB y conéctala a la rocola, que solo las lee, o súbelas desde el celular. Sirven WAV, M4A, MP3, OGG, FLAC y 3GP."),   // (la 57) o desde el celular
@@ -194,7 +195,7 @@ namespace Rocola
                                 if (r == null) return;
                                 RocolaOsBocinasEscucha.Termina();
                                 if (RocolaOsBocinasCelular.Guarda(r.Guardar, r.Lugares)) { aviso = ""; u.Cambio(); u.Refresca(); }
-                            }, () => !RocolaOs.Activo || RocolaOsBocinasCelular.Resultado == null)),
+                            }, () => { RocolaOsBocinasResultado r = RocolaOsBocinasCelular.Resultado; return !RocolaOs.Activo || r == null || (RocolaOs.AjusteSiNo(RocolaOsBocinasCelular.KUsar) && RocolaOsBocinasCelular.YaGuardada(r.Guardar)); })),
                         UnicaFilas.Botones(UnicaFilas.Boton("Quitar la corrección guardada", () => { RocolaOsBocinasEscucha.Termina(); RocolaOsBocinasCelular.Quita(); u.Cambio(); u.Refresca(); },
                             () => !RocolaOs.Activo || RocolaOsBocinasCelular.LeeGuardada() == null)),
                         UnicaFilas.Texto(() =>

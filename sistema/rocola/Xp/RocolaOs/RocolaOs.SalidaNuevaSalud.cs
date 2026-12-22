@@ -95,6 +95,7 @@ namespace Rocola
         private readonly bool desdeElPrincipio;
         private readonly object cerrojo = new object();
         private bool cerrado;
+        internal RocolaOsGolpes Golpes;   // (la 59) los de la pieza de la ganancia de esta cancion
         private static SalidaNuevaSaludTap ultimo;   // la que sono la ultima vez (al empezar otra, si sono casi entera, cuenta)
         internal SalidaNuevaSaludTap(ISampleProvider s, SalidaNueva.SalidaDeCancion d, double esperado, bool desdeElPrincipio)
         {
@@ -131,6 +132,13 @@ namespace Rocola
                 l = med.Integrada();
             }
             if (double.IsNegativeInfinity(l) || double.IsNaN(l)) return;
+            // (la 59) «golpes sueltos»: lo que suena AHORA (el interruptor y la noche pueden haber cambiado desde que se armo)
+            double mas = Golpes != null ? Golpes.SuenaDb : 0.0;
+            if (mas != 0.0)
+            {
+                dato.GananciaDb += mas;
+                if (dato.Tipo == 'b') { dato.MasBajaDb = Math.Max(0.0, dato.MasBajaDb - mas); if (dato.MasBajaDb <= 0.05) dato.Tipo = 'c'; }
+            }
             dato.Lufs = l + dato.GananciaDb; dato.Segundos = seg;
             SalidaNueva.AnotaSalidaDeCancion(dato);
         }
@@ -322,7 +330,7 @@ namespace Rocola
         {
             try
             {
-                SalidaNueva.SalidaDeCancion d = new SalidaNueva.SalidaDeCancion { Nombre = Path.GetFileName(ruta ?? ""), GananciaDb = r.GananciaDb + (RocolaOsGolpes.Puesto ? r.GolpesDb : 0.0), T = RocolaOsCadenasNuevas.T };
+                SalidaNueva.SalidaDeCancion d = new SalidaNueva.SalidaDeCancion { Nombre = Path.GetFileName(ruta ?? ""), GananciaDb = r.GananciaDb, T = RocolaOsCadenasNuevas.T };
                 string como = r.Como ?? "";
                 if (como.StartsWith("el disco", StringComparison.Ordinal)) d.Tipo = 'd';
                 else if (r.Medida != null && !r.Medida.Muda && como.StartsWith("medida", StringComparison.Ordinal))
@@ -330,7 +338,7 @@ namespace Rocola
                     double dl, dtp, ot;
                     RocolaOsDespues(r, r.Medida.Tercios, r.Medida.TpDb, r.Medida.PicosEq, out dl, out dtp, out ot);
                     double paraT = RocolaOsCadenasNuevas.T - (r.Medida.Lufs + dl);
-                    d.MasBajaDb = Math.Max(0.0, paraT - d.GananciaDb);
+                    d.MasBajaDb = Math.Max(0.0, paraT - r.GananciaDb);
                     d.Tipo = d.MasBajaDb > 0.05 ? 'b' : 'c';
                 }
                 else if (r.Medida != null && r.Medida.Muda) return x;
