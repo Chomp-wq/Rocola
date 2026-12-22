@@ -239,7 +239,7 @@ namespace Rocola
             SearchOverlay o = searchOverlay;
             e.S = o.RocolaOsBusEscala;
             RectangleF c = o.RocolaOsBusCursorEn;
-            if (!c.IsEmpty) { c.Offset(o.Left, o.Top); e.Cursor = c; }
+            if (!c.IsEmpty && o.RocolaOsBusSinEscribir) { c.Offset(o.Left, o.Top); e.Cursor = c; }
             PointF p; float w;
             if (o.RocolaOsBusInvitacion(out p, out w)) { e.Invita = new PointF(p.X + o.Left, p.Y + o.Top); e.InvitaAncho = w; }
             int carta; e.EnCartas = o.RocolaOsBusFoco(out carta);

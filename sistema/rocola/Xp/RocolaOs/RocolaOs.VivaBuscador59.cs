@@ -36,7 +36,7 @@ namespace Rocola
             private void RocolaOsBusPaneles(RepartoBusca r, out Rectangle izq, out Rectangle der)
             {
                 float s = r.S;
-                int m = Px(16, s), arriba = r.Teclado.Top - m, abajo = r.Ayudas.Top - Px(8, s);
+                int m = Px(16, s), arriba = r.Teclado.Top - Px(32, s), abajo = r.Ayudas.Top - Px(8, s);
                 bool texto = RocolaOsBusHayTexto();
                 int fondo = texto ? abajo : r.Teclado.Bottom + m;
                 izq = Rectangle.FromLTRB(Math.Max(2, r.Teclado.Left - m), arriba, r.Teclado.Right + m, Math.Max(fondo, r.Teclado.Bottom + m));
@@ -65,6 +65,7 @@ namespace Rocola
                 ancho = 210f * s;
                 return true;
             }
+            internal bool RocolaOsBusSinEscribir { get { return Escrito.Length == 0 && ModoAtajo == null; } }
             internal float RocolaOsBusEscala { get { return AseguraReparto().S; } }
             internal bool RocolaOsBusFoco(out int carta) { carta = SelResult; return FocusResults; }
 
