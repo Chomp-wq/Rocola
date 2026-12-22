@@ -441,7 +441,7 @@ namespace Rocola
                 if (queued != underlay || (queued && UploadedCover(c))) continue; // nunca tapar el palomito
                 RectangleF r = c.CoverRect;
                 if (r.Right <= 0 || r.Left >= Width) continue;
-                stars.DrawCube(lodTex[i], lodU[i], lodV[i], r.X, r.Y, r.Width, r.Height, 0,
+                RocolaOsVivaCu.Plano = true; stars.DrawCube(lodTex[i], lodU[i], lodV[i], r.X, r.Y, r.Width, r.Height, 0,   // ROCOLA OS g2031: (XP) stars.DrawCube(lodTex[i], lodU[i], lodV[i], r.X, r.Y, r.Width, r.Height, 0, — (la 59, viva_cubos) las previas planas de la pared se quedan como estan
                     Math.Max(0, Math.Min(1, c.A * WallOpacity * lodAlpha[i])), 0);
             }
         }

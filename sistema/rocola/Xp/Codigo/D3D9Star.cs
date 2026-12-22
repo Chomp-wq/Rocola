@@ -650,7 +650,7 @@ namespace Rocola
         public void DrawCube(IntPtr tex, float uMax, float vMax, float ax, float ay, float aw, float ah, double angle, float alpha, double tilt)
         {
             if (CintaTarjeta.Graba && CintaTarjeta.Fuera) { CintaTarjeta.DrawCube(this, tex, uMax, vMax, ax, ay, aw, ah, angle, alpha, tilt); return; }   // (pruebas: ROCOLA_CINTA, Nativo/CintaTarjeta.cs)
-            if (dev == IntPtr.Zero || alpha <= 0.001f || aw < 1f || ah < 1f) return;
+            RocolaOsVivaCu.Antes(tex, ref ax, ref ay, ref aw, ref ah, angle, BufAlto); if (dev == IntPtr.Zero || alpha <= 0.001f || aw < 1f || ah < 1f) return;   // ROCOLA OS g2020: (XP) if (dev == IntPtr.Zero || alpha <= 0.001f || aw < 1f || ah < 1f) return; — (la 59, viva_cubos) la caja del cubo pasa a tener las caras cuadradas, con la portada completa
             bool textured = tex != IntPtr.Zero;
             uint av = (uint)(alpha * 255f + 0.5f); if (av > 255) av = 255;
             CuboPose pose = PreparaCubo(textured, uMax, vMax, ax, ay, aw, ah, angle, tilt, av);
@@ -2796,7 +2796,7 @@ namespace Rocola
             if (cs.Relay.Has)
                 stars.DrawCube(relTex, relU, relV, cs.Relay.X, cs.Relay.Y, cs.Relay.W, cs.Relay.H, cs.Relay.Angle, WallOpacity, cs.Relay.Tilt);
             if (cs.Sel.Has && sceneMode == 3) DibujaHaloGenero(cs.Sel.X, cs.Sel.Y, cs.Sel.W, cs.Sel.H, ShowAlbum ? WallOpacity : 1f);   // dentro del disco, el color del genero detras, con el mismo alfa que el cubo (EstiloGpu.cs)
-            if (cs.Sel.Has)
+            if (cs.Sel.Has && !RocolaOsVivaSel(ref cs))   // ROCOLA OS g2021: (XP) if (cs.Sel.Has) — (la 59, viva_piso y viva_giro) el reflejo del disco abierto y el halo de la atraccion, y el cuarto de vuelta con la portada nueva
             {
                 stars.DrawCube(selTexA, selUA, selVA, cs.Sel.X, cs.Sel.Y, cs.Sel.W, cs.Sel.H, cs.Sel.Angle, (ShowAlbum ? WallOpacity : 1f) * Form1.RocolaOsParedSelAlfa(), cs.Sel.Tilt);   // ROCOLA OS g881: (XP) stars.DrawCube(selTexA, selUA, selVA, cs.Sel.X, cs.Sel.Y, cs.Sel.W, cs.Sel.H, cs.Sel.Angle, ShowAlbum ? WallOpacity : 1f, cs.Sel.Tilt); — la portada elegida (cubo) de una casilla de Spotify de una pared del buscador, el disco dorado, tambien se ve tenue con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); por 1 si no
                 if (selTexA != IntPtr.Zero && !(cs.Sel.CoverB != null && cs.Sel.Fade > 0.002f))   // O1: el brillo de cristal (PulidoGpu.cs)

@@ -425,7 +425,7 @@ namespace Rocola
         }
         private void DibujaBrilloPortada(float x, float y, float w, float h, double angle, double tilt, float alpha, double ms)
         {
-            if (!PortadaBrillo || alpha < .05f || w < 24f || h < 24f || Math.Abs(tilt) > .03) return;
+            if (RocolaOsViva.Cubos) RocolaOsVivaCu.Caja(ref x, ref y, ref w, ref h, angle, Height); if (!PortadaBrillo || alpha < .05f || w < 24f || h < 24f || Math.Abs(tilt) > .03) return;   // ROCOLA OS g2032: (XP) if (!PortadaBrillo || alpha < .05f || w < 24f || h < 24f || Math.Abs(tilt) > .03) return; — (la 59, viva_cubos) el brillo de cristal cae sobre la cara nueva
             float s = FranjaBrillo(ms / 1000.0);
             if (float.IsNaN(s)) return;
             // La cara de delante del cubo (la misma cuenta que DrawCube): la que mas mira hacia aqui.
