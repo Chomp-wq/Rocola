@@ -34,7 +34,8 @@ namespace Rocola
             {
                 Id = "pantalla", Nombre = "Pantalla", Orden = 60, Color = unicaCLila2,
                 Subtitulo = "Lo que se ve en la rocola: la pared, el disco, lo que suena y la atracción.",
-                Pestanas = new[] { "La pared y el disco", "Lo que suena y la atracción", "La cola a la vista", "Para quien no sabe usarla", "Más claro", "Más viva" },
+                // (seis en una sola fila de 752 px: los nombres cortos; con los largos, «Más viva» quedaba fuera de la ventana y «Más claro» cortada)
+                Pestanas = new[] { "La pared y el disco", "Lo que suena", "La cola", "Para quien no sabe usarla", "Más claro", "Más viva" },
                 Tarjetas = (f, u, p) => p == 0 ? f.UnicaPantallaPared(u) : p == 1 ? f.UnicaPantallaSuena(u) : p == 2 ? f.UnicaPantallaCola(u) : p == 3 ? f.UnicaFv3Tarjetas() : p == 4 ? f.UnicaPantallaV59(u) : f.UnicaPantallaViva(u),   // (la 55, FV1: la tercera pestana, RocolaOs.FvCola.cs)
             });
         }

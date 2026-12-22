@@ -299,6 +299,13 @@ namespace Rocola
                     if (c != null && m.Clave != "noche_desde_min" && m.Clave != RocolaOsNocheHorario.ClaveDesdeMin && m.Clave != RocolaOsNocheHorario.ClaveMadrugada && int.TryParse(c.DeFabrica, out dd)) Si("«" + m.Nombre + "»: su valor de fabrica " + fab + " es el de la clave " + m.Clave + " (" + c.DeFabrica + ")", dd == fab);
                 }
             }
+            // (las pestanas en una sola fila: ninguna puede pasar de la orilla de la pagina)
+            for (int i = 0; ; i++)
+            {
+                IPieza pe = v.Dlg.PiezaLlamada("UnicaPestana" + i);
+                if (pe == null) break;
+                Si(que + ": la pestana " + i + " no pasa de la orilla (" + pe.Caja.Bounds + ")", pe.Caja.Bounds.Right <= Form1.UnicaVentana.XPag + Form1.UnicaVentana.AnchoPag);
+            }
             Si(que + ": ninguna tarjeta se sale de la zona ni se traslapa" + (dentro && sinTraslape ? "" : dice), dentro && sinTraslape);
             Si(que + ": ninguna pieza se sale de su tarjeta" + (filasDentro ? "" : dice), filasDentro);
             Si(que + ": ningun nombre, descripcion, valor ni boton se corta" + (cortes.Count == 0 ? "" : ": " + string.Join("; ", cortes)), cortes.Count == 0);

@@ -1,6 +1,6 @@
 // (la 55, encargo de pantalla, 15-12-2026) F31, F32 y F33 (AGENTS.md: lo que eligio el dueno el 15-12-2026; las maquetas en
 // Pruebas/RocolaOs/maquetas-55/). TODO CAMBIA LO QUE SE VE, asi que cada cosa va con SU CLAVE de rocola_os.txt, APAGADA DE FABRICA, y su
-// interruptor en Ctrl+F3 > Pantalla > La cola a la vista (la tarjeta «SONÓ, LA COLA Y PORTADAS»). Con las tres apagadas, la rocola
+// interruptor en Ctrl+F3 > Pantalla > La cola (la tarjeta «SONÓ, LA COLA Y PORTADAS»). Con las tres apagadas, la rocola
 // sale igual que antes (lo unico nuevo es esa tarjeta con los interruptores).
 //   acaba_de_sonar    F31: el atajo «Lo que acaba de sonar» del buscador: las ultimas 10 que sonaron enteras o casi, la mas reciente primero
 //                     (RocolaOs.AcabaDeSonar.cs; se guarda en rocola_acaba_de_sonar.txt: solo rutas o ids de Spotify y la hora)
@@ -50,7 +50,7 @@ namespace Rocola
 
     public partial class Form1
     {
-        // Pantalla > La cola a la vista (columna derecha, junto a «LA COLA A LA VISTA» de FV1)
+        // Pantalla > La cola (columna derecha, junto a «LA COLA A LA VISTA» de FV1)
         private UnicaTarjeta UnicaTarjetaPantalla55()
         {
             return UnicaTarjeta.Nueva("SONÓ, LA COLA Y PORTADAS", Color.FromArgb(150, 220, 170), 1,

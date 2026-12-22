@@ -1,6 +1,6 @@
 // (la 55, encargo FV1, 14-12-2026) LA COLA A LA VISTA DEL CLIENTE: F1, F2, F20 y F24 (AGENTS.md: F1-F9 del 9-12-2026, F20 y F24 del 10-12-2026).
 // ESTO CAMBIA LO QUE SE VE: cada una es una funcion con su clave en rocola_os.txt, APAGADA DE FABRICA (vale al reabrir la rocola; su mando va en
-// Ctrl+F3 -> Pantalla -> «La cola a la vista»); con todas apagadas la rocola sale igual que la base. Nada cambia en como se cobra ni en la cola.
+// Ctrl+F3 -> Pantalla -> «La cola»); con todas apagadas la rocola sale igual que la base. Nada cambia en como se cobra ni en la cola.
 //   F1  cola_aviso      AL PEDIR, el aviso de siempre (el «Pusiste ...» que sale arriba a la derecha) pasa a decir «Va en el lugar 4 · suena en unos 12 min»
 //                       con la PORTADA del disco en vez de la palomita (lo que falta de la que suena mas la duracion de las de delante, lo mismo que ya
 //                       calcula XP para su aviso: turnoSegs); «Tu canción suena ahora» si no habia nada, «Va siguiente · suena enseguida» si falta menos de 1 min.
@@ -412,7 +412,7 @@ namespace Rocola
             return nowPlaying != null && queue.Count > 0 && !searchOpen && !configMode && !ajustesAbiertos && !attractOn && !videoOn;
         }
 
-        // el mando de Ctrl+F3 -> Pantalla -> «La cola a la vista» (RocolaOs.UnicaFv.cs)
+        // el mando de Ctrl+F3 -> Pantalla -> «La cola» (RocolaOs.UnicaFv.cs)
         private UnicaTarjeta[] UnicaFvTarjetas()
         {
             return new[]
