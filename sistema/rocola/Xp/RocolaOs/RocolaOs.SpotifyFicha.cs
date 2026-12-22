@@ -92,6 +92,7 @@ namespace Rocola
         // g913 (EnterAlbum): despues de poner las canciones del disco (si no hay ninguna aun, el renglon)
         private void RocolaOsFichaFilaCarga(Album a)
         {
+            RocolaOsDpOrdena(a);   // (la 59, disco_pedidas) la lista recien llena, como un top (RocolaOs.DiscoPedidas.cs)
             if (songItems.Count > 0 || a == null) return;
             int total, e = RocolaOsFichaEstadoDe(a, out total);
             if (e == 0) return;

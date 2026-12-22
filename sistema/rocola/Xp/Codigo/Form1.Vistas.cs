@@ -2105,7 +2105,7 @@ namespace Rocola
                     int idx = arranque + row;
                     if (idx >= n) break;
                     Rectangle r = new Rectangle(0, row * RowH, w, RowH);
-                    if (idx == Sel)
+                    RocolaOsDpTinte(g, idx, r); if (idx == Sel)   // ROCOLA OS g2383: (XP) if (idx == Sel) — (la 59, disco_pedidas) el tinte del metal en los renglones con medalla
                     {
                         Rectangle hl = new Rectangle(r.X + 4, r.Y + 3, r.Width - 8, r.Height - 6);
 #if ROCOLA_GPU
@@ -2126,11 +2126,11 @@ namespace Rocola
                     bool enCola = pos > 0;
                     int marca = suena ? 2 : (enCola ? 1 : 0);   // el circulito manda lo mas urgente: que SUENA
                     float cy = r.Y + RowH * 0.5f;
-                    { SKBitmap im = (marca == 2) ? bmpCircSon : (marca == 1) ? bmpCircCola : RocolaOsDoradoCirculo(bmpCirc); if (im != null) Imagenes.Pinta(g, im, new SKRect(0, 0, im.Width, im.Height), new SKRect(16, (int)(cy - rad), 16 + im.Width, (int)(cy - rad) + im.Height), filtro, medio, copia); }   // EN LINUX: g.DrawImageUnscaled(imagen, x, y): entera y en su tamano en ese punto, con el filtro, el medio pixel y la copia del lienzo (Nativo/Imagenes.cs); una nula no se pinta, como en GDI+   // ROCOLA OS g679: (XP) { SKBitmap im = (marca == 2) ? bmpCircSon : (marca == 1) ? bmpCircCola : bmpCirc; if (im != null) Imagenes.Pinta(g, im, new SKRect(0, 0, im.Width, im.Height), new SKRect(16, (int)(cy - rad), 16 + im.Width, (int)(cy - rad) + im.Height), filtro, medio, copia); }   // EN LINUX: g.DrawImageUnscaled(imagen, x, y): entera y en su tamano en ese punto, con el filtro, el medio pixel y la copia del lienzo (Nativo/Imagenes.cs); una nula no se pinta, como en GDI+ — el circulo del numero de cada fila del disco dorado, de oro (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; los demas discos, el de XP)
-                    if (!(suena && RocolaOsD59Barras(g, idx, rad, cy, (Vivo & VivoEq) == 0))) PintaNumero(g, copia, filtro, medio, idx + 1, 16 + rad, cy, marca);   // EN LINUX: el lienzo y su estado   // ROCOLA OS g1934: (XP) PintaNumero(g, copia, filtro, medio, idx + 1, 16 + rad, cy, marca);   // EN LINUX: el lienzo y su estado — (la 59, disco_59) la que suena lleva las barritas en su circulo
+                    { SKBitmap im = (marca == 2) ? bmpCircSon : (marca == 1) ? bmpCircCola : RocolaOsDoradoCirculo(bmpCirc); if (im != null && !dpLetreros) Imagenes.Pinta(g, im, new SKRect(0, 0, im.Width, im.Height), new SKRect(16, (int)(cy - rad), 16 + im.Width, (int)(cy - rad) + im.Height), filtro, medio, copia); }   // EN LINUX: g.DrawImageUnscaled(imagen, x, y): entera y en su tamano en ese punto, con el filtro, el medio pixel y la copia del lienzo (Nativo/Imagenes.cs); una nula no se pinta, como en GDI+   // ROCOLA OS g679: (XP) { SKBitmap im = (marca == 2) ? bmpCircSon : (marca == 1) ? bmpCircCola : bmpCirc; if (im != null) Imagenes.Pinta(g, im, new SKRect(0, 0, im.Width, im.Height), new SKRect(16, (int)(cy - rad), 16 + im.Width, (int)(cy - rad) + im.Height), filtro, medio, copia); }   // EN LINUX: g.DrawImageUnscaled(imagen, x, y): entera y en su tamano en ese punto, con el filtro, el medio pixel y la copia del lienzo (Nativo/Imagenes.cs); una nula no se pinta, como en GDI+ — el circulo del numero de cada fila del disco dorado, de oro (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; los demas discos, el de XP)
+                    if (!dpLetreros && !(suena && RocolaOsD59Barras(g, idx, rad, cy, (Vivo & VivoEq) == 0))) PintaNumero(g, copia, filtro, medio, idx + 1, 16 + rad, cy, marca);   // EN LINUX: el lienzo y su estado   // ROCOLA OS g1934: (XP) PintaNumero(g, copia, filtro, medio, idx + 1, 16 + rad, cy, marca);   // EN LINUX: el lienzo y su estado — (la 59, disco_59) la que suena lleva las barritas en su circulo
                     // DURACION a la derecha (m:ss). Se dibuja primero para saber cuanto ancho quitarle al
                     // titulo: asi un nombre largo se corta con "..." ANTES de encimarse con la duracion.
-                    string dur = (GetRight != null) ? GetRight(idx) : "";
+                    RocolaOsDpCirculo(g, filtro, medio, copia, idx, rad, cy, enCola); string dur = (GetRight != null) ? GetRight(idx) : "";   // ROCOLA OS g2384: (XP) string dur = (GetRight != null) ? GetRight(idx) : ""; — (la 59, disco_pedidas) la medalla o el circulo azul
                     int durW = 0;
                     if (!string.IsNullOrEmpty(dur))
                     {
@@ -2184,7 +2184,7 @@ namespace Rocola
 #if ROCOLA_GPU
                         if (tColaGpu != null) t = tColaGpu;   // "EN COLA 3 · en ~9 min"
 #endif
-                        int wp = AnchoTexto(ajuste, t, fCola) + hCola;   // EN LINUX: AnchoTexto(g, t, f) (Form1.Ajustes.cs, ya traducida), directo: del Graphics solo mira su modo de letra, el del que llama; la Letra en vez de la Font
+                        int wp = AnchoTexto(ajuste, t, fCola) + (dpLetreros ? hCola * 2 / 3 : hCola);   // ROCOLA OS g2386: (XP) int wp = AnchoTexto(ajuste, t, fCola) + hCola;   // EN LINUX: AnchoTexto(g, t, f) (Form1.Ajustes.cs, ya traducida), directo: del Graphics solo mira su modo de letra, el del que llama; la Letra en vez de la Font — (la 59, disco_pedidas) «EN COLA» un poco mas angosta: le quita menos sitio al nombre
                         xMarca -= wp;
                         RectangleF cr = new RectangleF(xMarca, cy - hCola * 0.5f, wp, hCola);
                         { SKBitmap im = Pastilla(false, wp, hCola); if (im != null) Imagenes.Pinta(g, im, new SKRect(0, 0, im.Width, im.Height), new SKRect((int)cr.X, (int)cr.Y, (int)cr.X + im.Width, (int)cr.Y + im.Height), filtro, medio, copia); }   // EN LINUX: g.DrawImageUnscaled(imagen, x, y): entera y en su tamano en ese punto, con el filtro, el medio pixel y la copia del lienzo (Nativo/Imagenes.cs); una nula no se pinta, como en GDI+
@@ -2195,7 +2195,7 @@ namespace Rocola
 #if ROCOLA_GPU
                     // Con el ecualizador (DiscoVivoGpu.cs) la pastilla de SONANDO lleva el hueco de las barritas en vez
                     // del triangulito, y ya no hace falta la de siempre.
-                    if (suena && RocolaOsVista59.Disco) suena = false; if (suena && (Vivo & VivoEq) != 0) { quitaCola += PastillaSonandoEq(g, ajuste, filtro, copia, medio, idx, ref xMarca, cy, hCola); suena = false; }   // EN LINUX: PastillaSonandoEq (DiscoVivoGpu.cs, ya traducido): directo, con el lienzo y su estado   // ROCOLA OS g1935: (XP) if (suena && (Vivo & VivoEq) != 0) { quitaCola += PastillaSonandoEq(g, ajuste, filtro, copia, medio, idx, ref xMarca, cy, hCola); suena = false; }   // EN LINUX: PastillaSonandoEq (DiscoVivoGpu.cs, ya traducido): directo, con el lienzo y su estado — (la 59, disco_59) sin la pastilla SONANDO: ya estan en el circulo
+                    if (suena && RocolaOsVista59.Disco && !dpLetreros) suena = false; if (suena && dpLetreros && enCola) { quitaCola += RocolaOsDpSonandoCorta(g, filtro, copia, medio, idx, ref xMarca, cy, hCola); suena = false; } if (suena && (Vivo & VivoEq) != 0) { quitaCola += PastillaSonandoEq(g, ajuste, filtro, copia, medio, idx, ref xMarca, cy, hCola); suena = false; }   // EN LINUX: PastillaSonandoEq (DiscoVivoGpu.cs, ya traducido): directo, con el lienzo y su estado   // ROCOLA OS g1935: (XP) if (suena && (Vivo & VivoEq) != 0) { quitaCola += PastillaSonandoEq(g, ajuste, filtro, copia, medio, idx, ref xMarca, cy, hCola); suena = false; }   // EN LINUX: PastillaSonandoEq (DiscoVivoGpu.cs, ya traducido): directo, con el lienzo y su estado — (la 59, disco_59) sin la pastilla SONANDO: ya estan en el circulo
 #endif
                     if (suena)
                     {

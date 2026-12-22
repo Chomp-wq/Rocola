@@ -134,7 +134,7 @@ namespace Rocola
                         using (SKCanvas output = new SKCanvas(result))   // EN LINUX: Graphics.FromImage(result): un lienzo nuevo (estado de fabrica: Bilinear, sin medio pixel ni copia)
                         {
                             Color? key = GpuColorKey();   // EN LINUX: la clave de color (un color)
-                            if (capturandoCintas == null)
+                            RocolaOsDpDebajo(output, false, 0, 0); if (capturandoCintas == null)   // ROCOLA OS g2387: (XP) if (capturandoCintas == null) — (la 59, disco_pedidas) el tinte de las medallas, debajo de la pagina (RocolaOs/RocolaOs.DiscoPedidas.cs)
                                 Imagenes.Pinta(output, hornoPag, new SKRect(0, 0, w, h), new SKRect(0, 0, w, h), Filtro.Bilineal, false, false, Envoltura.Transparente, null, key, key);   // EN LINUX: output.DrawImage(hornoPag, caja, 0, 0, w, h, Pixel, key): con la clave de color y la envoltura de fabrica de ImageAttributes (Clamp: transparente); hornoPag (Form1.Vistas.cs) ya es un SKBitmap: directo
                             else using (SKBitmap pageRaw = Mapas.Nuevo(w, h))   // EN LINUX: new Bitmap(w, h, Format32bppPArgb)
                             {
@@ -194,7 +194,7 @@ namespace Rocola
                     // EN LINUX: using (ImageAttributes key = new ImageAttributes()): la clave de color es un color (abajo), no un objeto que soltar
                     {
                         Color key = BackColor;   // EN LINUX: key.SetColorKey(BackColor, BackColor, ColorAdjustType.Bitmap): la clave baja y la alta, el mismo color
-                        Imagenes.Pinta(g, hornoAnt, new SKRect(0, 0, Width, Height), new SKRect(0, 0, Width, Height), Filtro.Bilineal, false, false, Envoltura.Transparente, null, key, key);   // EN LINUX: g.DrawImage(hornoAnt, caja, 0, 0, Width, Height, Pixel, key): con la clave y la envoltura de fabrica (Clamp: transparente); hornoAnt (Form1.Vistas.cs) ya es un SKBitmap: directo
+                        RocolaOsDpDebajo(g, true, 0, 0); Imagenes.Pinta(g, hornoAnt, new SKRect(0, 0, Width, Height), new SKRect(0, 0, Width, Height), Filtro.Bilineal, false, false, Envoltura.Transparente, null, key, key);   // ROCOLA OS g2389: (XP) Imagenes.Pinta(g, hornoAnt, new SKRect(0, 0, Width, Height), new SKRect(0, 0, Width, Height), Filtro.Bilineal, false, false, Envoltura.Transparente, null, key, key);   // EN LINUX: g.DrawImage(hornoAnt, caja, 0, 0, Width, Height, Pixel, key): con la clave y la envoltura de fabrica (Clamp: transparente); hornoAnt (Form1.Vistas.cs) ya es un SKBitmap: directo — (la 59, disco_pedidas) y en la pagina que se va al hojear
                     }
                     return result;
                 }
@@ -243,7 +243,7 @@ namespace Rocola
                 GpuColorKey();
                 if (dx != 0f && hornoAnt != null)
                     { Rectangle d = GpuSlideVertical ? new Rectangle(0, (int)(dx-slideDesde), w, h) : new Rectangle((int)(dx-slideDesde), 0, w, h); Imagenes.Pinta(g, hornoAnt, new SKRect(0, 0, w, h), new SKRect(d.Left, d.Top, d.Right, d.Bottom), filtro, medio, copia, Envoltura.Transparente, null, claveGpu, claveGpu); }   // EN LINUX: g.DrawImage(hornoAnt, caja, 0, 0, w, h, Pixel, claveGpu): con la clave de color; hornoAnt (Form1.Vistas.cs) ya es un SKBitmap: directo
-                { Rectangle d = GpuSlideVertical ? new Rectangle(0, (int)dx, w, h) : new Rectangle((int)dx, 0, w, h); Imagenes.Pinta(g, hornoPag, new SKRect(0, 0, w, h), new SKRect(d.Left, d.Top, d.Right, d.Bottom), filtro, medio, copia, Envoltura.Transparente, null, claveGpu, claveGpu); }   // EN LINUX: g.DrawImage(hornoPag, caja, 0, 0, w, h, Pixel, claveGpu): con la clave de color; hornoPag, directo
+                { Rectangle d = GpuSlideVertical ? new Rectangle(0, (int)dx, w, h) : new Rectangle((int)dx, 0, w, h); RocolaOsDpDebajo(g, false, d.Left, d.Top); if (dx != 0f) RocolaOsDpDebajo(g, true, GpuSlideVertical ? 0 : d.Left - slideDesde, GpuSlideVertical ? d.Top - slideDesde : 0); Imagenes.Pinta(g, hornoPag, new SKRect(0, 0, w, h), new SKRect(d.Left, d.Top, d.Right, d.Bottom), filtro, medio, copia, Envoltura.Transparente, null, claveGpu, claveGpu); }   // ROCOLA OS g2388: (XP) { Rectangle d = GpuSlideVertical ? new Rectangle(0, (int)dx, w, h) : new Rectangle((int)dx, 0, w, h); Imagenes.Pinta(g, hornoPag, new SKRect(0, 0, w, h), new SKRect(d.Left, d.Top, d.Right, d.Bottom), filtro, medio, copia, Envoltura.Transparente, null, claveGpu, claveGpu); }   // EN LINUX: g.DrawImage(hornoPag, caja, 0, 0, w, h, Pixel, claveGpu): con la clave de color; hornoPag, directo — (la 59, disco_pedidas) la lista transparente sin piezas: los tintes, corridos como sus paginas
             }
             public void RenderOpaqueGpu(SKCanvas g, bool copia, Filtro filtro, bool medio)   // EN LINUX: el lienzo de Skia y lo que pesa aqui del estado del Graphics (copia, filtro y medio pixel); EnsureUiOverlay (Form1.Video.cs) la llama directo
             {

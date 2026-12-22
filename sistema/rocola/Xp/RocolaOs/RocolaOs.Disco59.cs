@@ -83,8 +83,12 @@ namespace Rocola
             if (!ReferenceEquals(rocolaOsD59De, currentAlbum) || rocolaOsD59Cuantas != songItems.Count)
             {
                 var n = new string[songItems.Count];
-                for (int k = 0; k < n.Length; k++) n[k] = songItems[k].ToString();
-                rocolaOsD59Nombres = RocolaOsD59.Limpia(n);
+                // se limpian en el orden del disco (el numero de pista se compara con su lugar) aunque la lista salga como top
+                int[] orig = rocolaOsDpOrig != null && rocolaOsDpOrig.Length == n.Length ? rocolaOsDpOrig : null;
+                for (int k = 0; k < n.Length; k++) n[orig != null ? orig[k] : k] = songItems[k].ToString();
+                string[] limpios = RocolaOsD59.Limpia(n);
+                rocolaOsD59Nombres = new string[n.Length];
+                for (int k = 0; k < n.Length; k++) rocolaOsD59Nombres[k] = limpios[orig != null ? orig[k] : k];
                 rocolaOsD59De = currentAlbum; rocolaOsD59Cuantas = songItems.Count;
             }
             return rocolaOsD59Nombres[i];
@@ -127,7 +131,7 @@ namespace Rocola
             // g1934 y g1935: las barritas de la que suena, dentro del circulo del numero. true = ya esta (no se pinta lo de XP)
             private bool RocolaOsD59Barras(SKCanvas g, int idx, float rad, float cy, bool quietas)
             {
-                if (!RocolaOsVista59.Disco) return false;
+                if (!RocolaOsVista59.Disco || dpLetreros) return false;   // (disco_pedidas: la que suena lleva su pastilla y conserva el numero)
                 float barra = Math.Max(2f, (float)Math.Round(rad * .2f)), hueco = Math.Max(1f, (float)Math.Round(rad * .12f));
                 float ancho = 4 * barra + 3 * hueco, alto = (float)Math.Round(rad * .95f);
                 float x = (float)Math.Round(16 + rad - ancho / 2f);
@@ -199,6 +203,13 @@ namespace Rocola
                     float pd = 17f * k;
                     while (pd > 13f * k && RocolaOsD59Ancho(datos, familia, pd, aj) > ancho) pd -= 1f;
                     using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(familia, pd, true)) RocolaOsD59Escribe(g, aj, datos, f, Color.FromArgb(214, 223, 238), 13, y, ancho);
+                    y += 23f * k;
+                }
+                if (songList.dpMedallas > 0)   // (disco_pedidas) solo cuando de verdad se ordeno
+                {
+                    float pt = 19f * k;
+                    while (pt > 13f * k && RocolaOsD59Ancho(RocolaOsDp.Renglon, familia, pt, aj) > ancho) pt -= 1f;
+                    using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(familia, pt, true)) RocolaOsD59Escribe(g, aj, RocolaOsDp.Renglon, f, Color.FromArgb(255, 210, 122), 13, y, ancho);
                 }
             }
             // la sombra es de la letra, difusa: el cielo y la luna no cambian
