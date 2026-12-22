@@ -1891,7 +1891,7 @@ namespace Rocola
         // Con KeyPreview, el formulario ve soltar los botones aunque el foco lo tenga otro control suyo.
         internal void OnKeyUp(PulsoTecla e)   // EN LINUX: (protected override, KeyEventArgs) no sobrescribe nada: la pantalla le da cada tecla soltada, con KeyPreview antes que al control del foco (Form.cs:4985-4993)
         {
-            ApuntaDisparos(e.KeyCode, false);
+            ApuntaDisparos(e.KeyCode, false); RocolaOsUsoSuelta(e.KeyCode);   // ROCOLA OS g1881: (XP) ApuntaDisparos(e.KeyCode, false); — (la 59) al soltar el ROJO solo: el menu o cerrar el buscador vacio (RocolaOs/RocolaOs.UsoBotones.cs)
             // EN LINUX: (XP) base.OnKeyUp(e); el aviso KeyUp de la ventana (Control.OnKeyUp): en la rocola nadie lo escucha
         }
         private bool TopeBuscadorDeja()
@@ -1968,7 +1968,7 @@ namespace Rocola
 
             bool wasFull = videoFull;
             Tecla kc = keyData & Tecla.KeyCode;   // tecla base (sin modificadores); EN LINUX: Keys -> Tecla, los mismos numeros
-            ApuntaDisparos(kc, true);   // antes de mirar ROJO + ARRIBA y ROJO + ABAJO (un disparo por pulsacion)
+            ApuntaDisparos(kc, true); if (RocolaOsUsoTecla(kc, msg.Repetida)) return true;   // ROCOLA OS g1880: (XP) ApuntaDisparos(kc, true);   // antes de mirar ROJO + ARRIBA y ROJO + ABAJO (un disparo por pulsacion) — (la 59) el toque de ROJO solo y el panel de letras (RocolaOs/RocolaOs.UsoBotones.cs); con las claves en 0, false
 
             // ===== ENTRADAS ESPECIALES: SIEMPRE funcionan (buscador, video en pantalla completa, donde sea) =====
             // MONEDA (filtra AUTO-REPETICION: si la señal queda "mantenida", el teclado la repite y sumaria
@@ -2514,7 +2514,7 @@ namespace Rocola
             // abierta una ventana de ajustes, sacarle el disco de debajo seria de lo mas molesto.
             if (panelSongs != null && panelSongs.Visible && !videoOn && !searchOpen && !maintMode
                 && (lblConfig == null || !lblConfig.Visible)
-                && (DateTime.Now - lastInput).TotalSeconds >= DiscoIdleSecs)
+                && (DateTime.Now - lastInput).TotalSeconds >= RocolaOsUsoDiscoSecs(DiscoIdleSecs))   // ROCOLA OS g1884: (XP) && (DateTime.Now - lastInput).TotalSeconds >= DiscoIdleSecs) — (la 59) con creditos el disco abierto espera 75 s
             { if (!RocolaOsSpotifyDiscoInactivo()) BackToAlbums(); return; }   // ROCOLA OS g248: (XP) { BackToAlbums(); return; } — un disco de Spotify abierto desde el buscador o desde una pared del buscador, a los 30 s sin tocar nada, cierra todo y queda la pared de XP de antes de abrir el buscador (RocolaOs/RocolaOs.BuscadorMas.cs; de XP, false)
 
             // VIDEO A PANTALLA COMPLETA tras inactividad (para apreciarlo mejor)
@@ -2533,7 +2533,7 @@ namespace Rocola
             // (nunca durante un re-escaneo: EnterAttract muestrea 'albums' y el worker lo esta mutando)
             if (!attractOn && nowPlaying == null && queue.Count == 0 && !searchOpen && !videoOn && !libBuilding && !diagEnMarcha
                 && albums.Count > 0 && (lblConfig == null || !lblConfig.Visible)
-                && (DateTime.Now - lastInput).TotalSeconds > AttractIdleSecs)
+                && (DateTime.Now - lastInput).TotalSeconds > RocolaOsUsoAtraccionSecs(AttractIdleSecs))   // ROCOLA OS g1885: (XP) && (DateTime.Now - lastInput).TotalSeconds > AttractIdleSecs) — (la 59) la atraccion no tapa ese disco antes de que se cierre
                 EnterAttract();
             if (attractOn)
             {

@@ -1578,7 +1578,7 @@ namespace Rocola
                         Invalidate();
                         return;
                     }
-                    SelCol = Math.Max(0, Math.Min(rows[SelRow].Count - 1, SelCol + dx));
+                    SelCol = RocolaOsUsoVuelta(SelCol, dx);   // ROCOLA OS g1883: (XP) SelCol = Math.Max(0, Math.Min(rows[SelRow].Count - 1, SelCol + dx)); — (la 59) en la primera tecla la izquierda da la vuelta (RocolaOs/RocolaOs.UsoBotones.cs); apagada, lo de XP
                 }
                 Invalidate();
             }

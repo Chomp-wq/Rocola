@@ -549,7 +549,7 @@ namespace Rocola
             using (Rocola.Nativo.Letra ft = Fu(fam, 35, s), fs = Fu(fam, 22, s), fn = Fu(fam, 30, s))
             {
                 float tx = 68, ancho = TXW - tx - 4;
-                string[] tl = Parte(Titulos[paso], ft, ancho * s), el = Parte(paso == 0 ? Texto1(Creditos) : Explica[paso], fs, ancho * s);
+                string[] tl = Parte(Titulos[paso], ft, ancho * s), el = Parte(paso == 0 ? Texto1(Creditos) : paso == 2 && RocolaOsUso.Detalles ? "Van de disco en disco, y siguen en otra página." : Explica[paso], fs, ancho * s);
                 float lt = 42, le = 29, alto = tl.Length * lt + 12 + el.Length * le, y0 = Math.Max(0, (TXH - alto) / 2);
                 // el numero del paso en un circulo dorado
                 using (SKPaint p = Rel(C(255, 214, 110, 40))) g.DrawCircle(27, y0 + 21, 25, p);

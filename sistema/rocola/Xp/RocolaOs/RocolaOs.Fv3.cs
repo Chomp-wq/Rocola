@@ -231,6 +231,11 @@ namespace Rocola
                     UnicaB.Funcion("Guía en la atracción", "Cada tanto, una animación de 11 pasos: moneda, flechas, verde, cola, buscador y ayuda.", RocolaOsFv3.F6, nuevo: true),
                     UnicaB.Funcion("«¿Necesitas ayuda?»", "La estrella lo pregunta si echan moneda y no eligen. VERDE sí, ROJO no.", RocolaOsFv3.F18, nuevo: true),
                     UnicaB.Funcion("Teclado fácil en el buscador", "Letras en orden ABC, más grandes, y sugerencias grandes.", RocolaOsFv3.F14, nuevo: true)),
+                // (la 59) como se usa con los botones (RocolaOs.UsoBotones.cs)
+                UnicaTarjeta.Nueva("LOS BOTONES", unicaCAzul2, 1,
+                    UnicaB.Os("Menú con el botón rojo", "Rojo solo, en los discos: buscar, ir a una letra o aprender.", RocolaOsUso.KMenu, nuevo: true),
+                    UnicaB.Os("Avisos arriba, sin tapar", "Salen en la esquina, sobre la letra, y duran 5 segundos.", RocolaOsUso.KAvisos, nuevo: true),
+                    UnicaB.Os("Detalles al usarla", "Las flechas pasan de página, el rojo sale del buscador y más.", RocolaOsUso.KDetalles, nuevo: true)),
             };
         }
     }

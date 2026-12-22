@@ -45,14 +45,15 @@ namespace Rocola
 
         // g70-g75: CUANTAS OPCIONES tiene la pregunta. De XP, AsistenteOpciones (3); con Spotify, 4 en la primera y 3 en la de Spotify.
         // (la 55, FV3, F18) con «¿Necesitas ayuda?» la pregunta lleva una sola opcion (VERDE = si; ROJO = no): las flechas no mueven nada
-        internal static int RocolaOsAsistenteOpciones { get { return rocolaOsF18 ? 1 : RocolaOsAsistenteCuatro ? 4 : AsistenteOpciones; } }
-        internal static bool RocolaOsAsistenteCuatro { get { return !rocolaOsF18 && rocolaOsAsSpotify && rocolaOsAsMenu == 0; } }
+        internal static int RocolaOsAsistenteOpciones { get { return rocolaOsF18 ? 1 : RocolaOsMenuRojoAbierto ? 3 : RocolaOsAsistenteCuatro ? 4 : AsistenteOpciones; } }
+        internal static bool RocolaOsAsistenteCuatro { get { return !rocolaOsF18 && ((rocolaOsAsSpotify && rocolaOsAsMenu == 0) || rocolaOsMrMenu); } }   // (la 59) con el menu del rojo, tambien sus medidas
 
         // g76: DONDE VA CADA OPCION con cuatro: las mismas medidas de XP (el mismo margen, el mismo ancho) un poco mas juntas, para que la
         // cuarta quepa encima de la leyenda de abajo (XP: desde el 50 % del alto, cada 13,5 %, de 11,5 % de alto; aqui desde el 47 %, cada
         // 11,2 %, de 10 %: la cuarta acaba en el 90,6 %, y la leyenda empieza hacia el 93 %).
         internal static Rectangle RocolaOsAsistenteOpcion4(int x, int derecha, int w, int h, int i)
         {
+            if (rocolaOsMrMenu) return RocolaOsMenuOpcion(x, derecha, w, h, i);
             return new Rectangle(x, (int)(h * (.47f + i * .112f)), Math.Max(1, w - x - derecha), Math.Max(22, (int)(h * .10f)));
         }
 
@@ -74,11 +75,13 @@ namespace Rocola
             if (asistenteInicioTick != rocolaOsAsAbierta || rocolaOsAsAbierta == 0)
             {
                 rocolaOsAsAbierta = asistenteInicioTick == 0 ? 1 : asistenteInicioTick;
+                if (asistenteInicioTick != rocolaOsMrTick) rocolaOsMrMenu = false;   // otra pregunta: ya no es la del boton rojo
                 bool antes = rocolaOsAsSpotify;
                 rocolaOsAsSpotify = RocolaOsAsistenteHaySpotify();
                 rocolaOsAsMenu = 0;
                 if (rocolaOsAsSpotify && !antes) RocolaOs.Apunta("asistente", "la ayuda con lo de Spotify (cuatro opciones)");
             }
+            if (rocolaOsMrMenu) return 61;   // (la 59) el menu del boton rojo
             if (rocolaOsF18) return 60;   // (la 55, FV3, F18) la pregunta «¿Necesitas ayuda?»: otra pagina del globo
             if (!rocolaOsAsSpotify) return 0;
             return 40 + rocolaOsAsMenu;
@@ -89,6 +92,13 @@ namespace Rocola
         private bool RocolaOsAsistenteElige()
         {
             if (RocolaOsFv3AyudaSi()) return true;   // (la 55, FV3, F18) VERDE en «¿Necesitas ayuda?»: SI, el buscador y la estrella juntos
+            if (rocolaOsMrMenu) { RocolaOsMenuElige(asistenteSeleccion); return true; }   // (la 59) el menu del boton rojo
+            if (RocolaOsUso.Detalles && asistenteSeleccion == 1 && !(rocolaOsAsSpotify && rocolaOsAsMenu == 1))
+            {   // (la 59) «Buscar una canción por su nombre» abre el buscador de una vez y la estrella sigue desde escribir
+                if (!searchOpen) OpenSearch();
+                EmpiezaMision(MisionBuscar);
+                return true;
+            }
             if (!rocolaOsAsSpotify) return false;
             if (rocolaOsAsMenu == 0)
             {

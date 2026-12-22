@@ -141,11 +141,13 @@ namespace Rocola
         }
 
         // g1451 (HorneaAviso): con una portada apuntada para este aviso, se pinta en el sitio del icono, encima de lo que ya dibujo XP
+        private SKBitmap rocolaOsAvisoPortada;
         private void RocolaOsAvisoSobre(SKBitmap bmp, string tit)
         {
             SKBitmap c = rocolaOsFvPortada; string pt = rocolaOsFvPortadaTit;
             rocolaOsFvPortada = null; rocolaOsFvPortadaTit = null;
             if (c == null || pt == null || bmp == null || !string.Equals(tit, pt, StringComparison.Ordinal)) return;
+            rocolaOsAvisoPortada = c;   // (la 59) si el aviso se vuelve a hornear para la esquina, con la misma portada
             try
             {
                 float w = bmp.Width, h = bmp.Height;
@@ -437,6 +439,7 @@ namespace Rocola
             if (f.Has && f.Bmp != null && (f.Ver != fvVerF || fvTexF == IntPtr.Zero)) { fvTexF = Upload(fvTexF, ref fvBwF, ref fvBhF, f.Bmp, out fvUF, out fvVF); fvVerF = f.Ver; }
             if (t.Has && t.Bmp != null && (t.Ver != fvVerT || fvTexT == IntPtr.Zero)) { fvTexT = Upload(fvTexT, ref fvBwT, ref fvBhT, t.Bmp, out fvUT, out fvVT); fvVerT = t.Ver; }
             RocolaOsFv3Prepara();   // (la 55, FV3, F6) la guia de la atraccion
+            RocolaOsLetrasPrepara();   // (la 59) la reja de «ir a una letra» (RocolaOs.UsoLetras.cs)
         }
 
         private void FvCaja(IntPtr tex, RocolaOsFvTarjeta t, float u, float v, float alfa)
@@ -470,6 +473,7 @@ namespace Rocola
                 else FvCaja(fvTexT, to, fvUT, fvVT, a * (1f - idleBlend));
             }
             RocolaOsFv3Pinta();   // (la 55, FV3, F6) la guia de la atraccion
+            RocolaOsLetrasPintaGpu(f);   // (la 59) la reja de «ir a una letra»
         }
 
         internal void RocolaOsFvSuelta()
@@ -478,6 +482,7 @@ namespace Rocola
             if (fvTexT != IntPtr.Zero) { Tarjeta.Suelta(fvTexT); fvTexT = IntPtr.Zero; }
             fvVerF = fvVerT = -1; fvBwF = fvBhF = fvBwT = fvBhT = 0;
             RocolaOsFv3Suelta();   // (la 55, FV3, F6)
+            RocolaOsLetrasSuelta();   // (la 59)
         }
     }
 }
