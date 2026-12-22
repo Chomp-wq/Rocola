@@ -377,9 +377,6 @@ namespace Rocola
                     RocolaOsTelefonoIdeas.ParaRecorrido(this);
                     return true;
                 }
-                case "api/pantalla/mira":    // el telefono abrio (o sigue mirando) la vista de la pantalla: no hace nada mas que avisar
-                    RocolaOsFotoPantalla.Mira();
-                    return true;
             }
             return false;
         }
