@@ -41,7 +41,7 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = Funcion,
-                Que = "nostalgia: el año de cada cancion (de sus etiquetas, de fondo), «Un día como hoy» en la atraccion (F28), atajos por decada en el buscador (F29) y el año en la ficha del disco (F30); cada una con su clave, apagadas de fabrica",
+                Que = "nostalgia: el año de cada cancion (de sus etiquetas, de fondo), «Un día como hoy» en la atraccion (F28), atajos por decada en el buscador (F29) y el año en la ficha del disco (F30); cada una con su clave, encendidas de fabrica",
                 DeFabrica = true,
                 Claves = new[]
                 {

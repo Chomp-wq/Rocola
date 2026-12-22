@@ -30,7 +30,7 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = FAjustes,
-                Que = "ayudas de Ctrl+F3: buscar un ajuste (F8) y el estado de un vistazo (F9); las dos con su clave, apagadas de fabrica",
+                Que = "ayudas de Ctrl+F3: buscar un ajuste (F8) y el estado de un vistazo (F9); las dos con su clave, encendidas de fabrica",
                 DeFabrica = true,
                 Claves = new[]
                 {

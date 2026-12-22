@@ -27,7 +27,7 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = F,
-                Que = "lo que se ve en la pantalla (la 55): «Lo que acaba de sonar» en el buscador (F31) y «Esa ya está en la cola» (F32) y la portada del paquete para tus discos sin portada (F33); cada una con su clave, apagadas de fabrica",
+                Que = "lo que se ve en la pantalla (la 55): «Lo que acaba de sonar» en el buscador (F31) y «Esa ya está en la cola» (F32) y la portada del paquete para tus discos sin portada (F33); cada una con su clave, encendidas de fabrica",
                 DeFabrica = true,
                 Claves = new[]
                 {

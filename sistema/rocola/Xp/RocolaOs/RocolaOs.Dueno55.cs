@@ -36,7 +36,7 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = Funcion,
-                Que = "lo del dueno de la 55: respaldo completo en una USB (X5), la semana en el telefono (X8), revisar la biblioteca con papelera (X9) y esconder canciones o discos (X10); cada una con su clave, apagadas de fabrica",
+                Que = "lo del dueno de la 55: respaldo completo en una USB (X5), la semana en el telefono (X8), revisar la biblioteca con papelera (X9) y esconder canciones o discos (X10); cada una con su clave, encendidas de fabrica",
                 DeFabrica = true,
                 Claves = new[]
                 {
