@@ -12,8 +12,7 @@ namespace Rocola
     internal static class RocolaOsViva
     {
         internal const string F = "viva_59";
-        internal static bool Cubos, Marco, Ola, Brillo, Chispas, Lista, Piso, Onda, Ritmo, Relevo, Festejo, Notas, Moneda, Giro, Ficha, Top, Vidrio, Luz, Filas, Vuela, Ayuda, Letra;
-        internal static int Vez;            // sube cuando cambia algun interruptor
+        internal static bool Cubos, Marco, Ola, Brillo, Chispas, Lista, Piso, Onda, Ritmo, Relevo, Festejo, Notas, Moneda, Giro, Ficha, Top, Vidrio, Luz, Filas, Vuela, Ayuda;
         private static int antes = -1;
 
 #pragma warning disable CA2255
@@ -81,9 +80,9 @@ namespace Rocola
             Filas = va && RocolaOs.AjusteSiNo("viva_filas"); if (Filas) n |= 1 << 18;
             Vuela = va && RocolaOs.AjusteSiNo("viva_vuela"); if (Vuela) n |= 1 << 19;
             Ayuda = va && RocolaOs.AjusteSiNo("viva_ayuda"); if (Ayuda) n |= 1 << 20;
-            Letra = va && RocolaOs.AjusteSiNo("viva_letra"); if (Letra) n |= 1 << 21;
+            if (va && RocolaOs.AjusteSiNo("viva_letra")) n |= 1 << 21;   // (la letra la pregunta RocolaOs.VivaLetra.cs)
             if (n == antes) return false;
-            antes = n; Vez++;
+            antes = n;
             return true;
         }
 
