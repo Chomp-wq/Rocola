@@ -228,7 +228,7 @@ namespace Rocola
             RocolaOsTechoNivel.CuentaDePrueba = new RocolaOsTechoNivel.Cuenta { N = 20010, NoCaben = 1578, HastaDb = 12.3, MedianaDb = 3.1, Plr95 = 19.2, Tipico = false, T = RocolaOsCadenasNuevas.T, C = RocolaOsCadenasNuevas.C, Cadena = 'A', CabePct = 100.0 * (20010 - 1578) / 20010 };
         }
 
-        // (la 59) los dos interruptores de «Las canciones» que solo actuan en la cadena normal salen en gris y lo dicen con el modo billar
+        // (la 59) los dos interruptores de «Las canciones» que solo actuan en la cadena normal, con el modo billar: el de los MP3 sale en gris y lo dice; el del tono no sale
         private static void SoloCadenaNormal(Form1.UnicaVentana v, Form1.UnicaSeccion[] secs, StringBuilder arbol, string cfg)
         {
             int si = Array.FindIndex(secs, s => s.Id == "sonido");
@@ -241,15 +241,16 @@ namespace Rocola
                     Form1.localAuto = billar;
                     v.VaASeccion(si); v.VaAPestana(0); v.Latido(true);
                     Pagina(v, "Sonido > Las canciones " + (billar ? "con" : "sin") + " el modo billar", arbol, cfg, new Dictionary<Form1.UnicaMando, int>(), new List<Form1.UnicaMando>());
-                    int grises = 0, motivos = 0;
+                    int grises = 0, motivos = 0; bool tonoOculto = false;
                     foreach (Form1.UnicaTarjeta t in v.Tarjetas) foreach (Form1.UnicaFila fila in t.Filas)
                     {
                         Form1.UnicaFilaInterruptor sw = fila as Form1.UnicaFilaInterruptor;
                         if (sw == null || (sw.Nombre != "Arreglar agudos y huecos de MP3 viejos" && sw.Nombre != "Tono parejo entre canciones")) continue;
+                        if (sw.Nombre == "Tono parejo entre canciones") tonoOculto = sw.OcultaVista;
                         string m = sw.Motivo == null ? null : sw.Motivo();
                         if (m != null) { motivos++; if (m.StartsWith("Con el modo billar no actúa")) grises++; }
                     }
-                    Si("Sonido " + (billar ? "con" : "sin") + " el modo billar: " + grises + " de 2 en gris con su motivo", billar ? grises == 2 : motivos == 0);
+                    Si("Sonido " + (billar ? "con" : "sin") + " el modo billar: " + grises + " en gris con su motivo, tono parejo " + (tonoOculto ? "oculto" : "a la vista"), billar ? grises == 1 && tonoOculto : motivos == 0 && !tonoOculto);
                 }
             }
             finally { Form1.localAuto = antes; v.Latido(true); }

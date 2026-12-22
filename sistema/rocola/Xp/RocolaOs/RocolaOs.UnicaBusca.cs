@@ -193,7 +193,7 @@ namespace Rocola
                     string primera = null;
                     foreach (UnicaFila fila in t.Filas)
                     {
-                        if (fila == null) continue;
+                        if (fila == null || fila.Oculta) continue;   // (lo que hoy no se ve tampoco se encuentra)
                         if (fila is UnicaFilaBotones fb)
                         {
                             foreach (UnicaBoton b in fb.Botones)
