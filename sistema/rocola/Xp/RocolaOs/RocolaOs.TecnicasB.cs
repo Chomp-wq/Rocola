@@ -25,11 +25,15 @@ namespace Rocola
 {
     internal static class RocolaOsTecnicasB
     {
-        internal const string KRadio = "tecnica_radio", KRadioGrado = "tecnica_radio_grado", KReactivo = "tecnica_eq_reactivo", KVolumen = "tecnica_curva_volumen", KVolumenRef = "tecnica_curva_ref";
+        internal const string KRadio = "tecnica_radio", KRadioGrado = "tecnica_radio_grado", KReactivo = "tecnica_eq_reactivo", KReactivoEses = "tecnica_eq_reactivo_eses", KRadioEstantes = "tecnica_radio_estantes", KRadioBaja = "tecnica_radio_baja_rapida", KVolumen = "tecnica_curva_volumen", KVolumenRef = "tecnica_curva_ref";
         // (solo las herramientas de escucha y las pruebas: forzar una tecnica dentro del proceso sin tocar rocola_os.txt; null = lo que dice el archivo)
         internal static int? ForzarRadio;            // 0 apagada, 1 a 3 el grado
         internal static bool? ForzarReactivo, ForzarVolumen;
         internal static int? ForzarVolumenDb;        // el volumen del dueno (dB) que ve la tecnica 5 (null: el real, SalidaNueva.VolumenDb)
+        internal static bool? ForzarEses, ForzarEstantes, ForzarBaja;   // (la 59) los arreglos de las tecnicas 4 y 1, cada uno con su clave (0 = como la 58; de fabrica: eses y bajada 1, estantes 0)
+        internal static bool ArregloEses { get { return ForzarEses ?? RocolaOs.AjusteSiNo(KReactivoEses); } }
+        internal static bool ArregloEstantes { get { return ForzarEstantes ?? RocolaOs.AjusteSiNo(KRadioEstantes); } }
+        internal static bool ArregloBaja { get { return ForzarBaja ?? RocolaOs.AjusteSiNo(KRadioBaja); } }
         internal static int? ForzarNivel;            // el nivel_lufs que ve la tecnica 5 (null: el de la rocola)
         // (la 59, bug 2 de la tecnica 5) EL NIVEL DE REFERENCIA ya no es fijo (-24): es el nivel_lufs que habia al ajustar el amplificador o, si no se ha
         // ajustado desde entonces, al encender la tecnica (clave tecnica_curva_ref; 0 = sin guardar: cuenta el de ahora, o sea ninguna diferencia)
@@ -63,6 +67,9 @@ namespace Rocola
                 RocolaOsClave.SiNo(KRadio, false, true, "tecnica 1 del billar: procesamiento tipo radio (nivel lento, compresor por bandas y recorte suave; MUEVE el volumen despacio); vale desde la siguiente cancion"),
                 RocolaOsClave.Entero(KRadioGrado, 1, 0, 2, true, "tecnica 1 del billar: el grado del procesamiento tipo radio: 0 suave, 1 media, 2 radio; vale desde la siguiente cancion"),
                 RocolaOsClave.SiNo(KReactivo, false, true, "tecnica 4 del billar: el ecualizador que reacciona (baja 2 a 6 dB la zona de 2 a 5 kHz y las eses solo cuando saltan de golpe); vale desde la siguiente cancion"),
+                RocolaOsClave.SiNo(KReactivoEses, true, true, "tecnica 4 del billar, arreglo de la 59: no confunde las eses, ch y t con una dureza (0 = como la 58); vale desde la siguiente cancion"),
+                RocolaOsClave.SiNo(KRadioEstantes, false, true, "tecnica 1 del billar, prueba de la 59: los tres tramos se ajustan con dos estantes, sin partir y sumar la musica (baja el pico en la mayoria, pero en algunas canciones lo sube hasta 1,2 dB: apagada; 0 = como la 58); vale desde la siguiente cancion"),
+                RocolaOsClave.SiNo(KRadioBaja, true, true, "tecnica 1 del billar, arreglo de la 59: baja rapido cuando entra la banda despues de una parte suave (0 = como la 58); vale desde la siguiente cancion"),
                 RocolaOsClave.SiNo(KVolumen, false, true, "tecnica 5 del billar: graves y agudos segun el volumen (curvas de igual sonoridad; de noche no devuelve los graves); vale desde la siguiente cancion"),
                 RocolaOsClave.Entero(KVolumenRef, 0, -30, 0, true, "tecnica 5 del billar: el nivel_lufs de referencia (lo guarda sola al ajustar el amplificador o al encenderla; 0 = aun no)"),
             };
@@ -82,7 +89,7 @@ namespace Rocola
             {
                 Id = "eq_reactivo", Orden = 40, Clave = KReactivo, Nombre = "Ecualizador que reacciona", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Baja las durezas (2 a 5 kHz) y las eses solo cuando saltan.",
-                Ayuda = "Cuando de golpe saltan las durezas o las eses sobre el resto de la música, baja esa zona de 2 a 6 dB solo en ese momento (en total, menos de medio dB). El resto del tiempo no toca nada. Ayuda con volumen alto y eco.",
+                Ayuda = "Cuando de golpe saltan las durezas o las eses sobre el resto de la música, baja esa zona de 2 a 6 dB solo en ese momento. El resto del tiempo no toca nada. Ayuda con volumen alto y eco.",
             });
             RocolaOsTecnicas.Registra(new RocolaOsTecnica
             {

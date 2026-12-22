@@ -44,11 +44,13 @@ namespace Rocola
                     // (la 55, claude/55-telefono) F35, B29, T1 y T2: ENCENDIDAS de fabrica (FAB2, decision del 16-12-2026); con las cuatro en 0 la pagina sale igual byte a byte
                     RocolaOsClave.SiNo(RocolaOsAnuncioBar.Clave, true, true, "F35: los anuncios del bar desde el telefono del dueno (un aviso con etiqueta y borde dorado en la atraccion y arriba en el reposo con musica)"),
                     RocolaOsClave.SiNo(RocolaOsAlgoPaso.Clave, true, true, "B29: el boton «Algo pasó» del telefono (guarda lo de esos minutos en rocola_algo_paso/ y, con «Sonó mal», los ultimos 20 s de sonido; el anillo de 20 s solo existe con esto encendido)"),
+                    RocolaOsClave.SiNo(RocolaOsSonoMal.Clave, true, true, "la 59: con «Sonó mal» se apunta en palabras sencillas la canción, lo más fuerte, lo que recortó la rocola y la protección, y el dueño puede oír la grabación en su celular (0 = como antes)"),
+                    RocolaOsClave.SiNo(RocolaOsSonoMal.ClaveLista, false, true, "la 59: en «¿Qué pasó?» el dueño ve y oye las últimas 5 veces que se apuntó «Sonó mal», también las del encargado (APAGADA: falta que el dueño vea las fotos)"),
                     RocolaOsClave.SiNo(RocolaOsTelSeguro.Clave, true, true, "T1: la llave del telefono ya no viaja por el WiFi (el QR la lleva despues del «#», cada orden va firmada con un numero de un solo uso); los ya enlazados siguen como antes hasta que se enlacen otra vez"),
                     RocolaOsClave.SiNo(RocolaOsTelSeguro.ClaveRoles, true, true, "T2: telefonos de encargado (solo poner canciones, la fila y «Algo pasó»; la rocola lo comprueba en cada orden) y el dueno puede agregarlos desde su telefono con un QR de un solo uso"),
                 },
                 Arranca = f => RocolaOsTelefono.Arranca(),
-                Latido = f => { RocolaOsTelefonoServidor.Late(f); RocolaOsAlgoPaso.Late(); },   // (la 55, B29: el anillo de 20 s se reserva o se suelta con la clave algo_paso)
+                Latido = f => { RocolaOsTelefonoServidor.Late(f); RocolaOsAlgoPaso.Late(f); },   // (la 55, B29: el anillo de 20 s se reserva o se suelta con la clave algo_paso)
                 Vivo = (f, sb) => RocolaOsTelefono.RenglonesVivos(sb),
                 ParaAlCerrar = razon => RocolaOsTelefonoServidor.Para(),
             });

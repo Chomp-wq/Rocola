@@ -126,7 +126,7 @@ namespace Rocola
         }
 
         // ================================================================== el pase de las imagenes y las descargas (una galleta, 10 minutos)
-        internal static bool EsDePase(string resto) { return resto == "api/portada" || resto == "api/pedir/portada" || resto == "api/pantalla.jpg" || resto == "descarga/bitacora.zip" || resto == "descarga/diagnostico.txt"; }
+        internal static bool EsDePase(string resto) { return resto == "api/portada" || resto == "api/pedir/portada" || resto == "api/pantalla.jpg" || resto == "descarga/bitacora.zip" || resto == "descarga/diagnostico.txt" || resto == "descarga/sonomal.wav"; }
         private static string ValorPase(string cookie)
         {
             if (string.IsNullOrEmpty(cookie)) return null;
