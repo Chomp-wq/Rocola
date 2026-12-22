@@ -68,6 +68,11 @@ namespace Rocola
             double mins = (utcAhora - Medida).TotalMinutes;
             return mins >= -10 && mins <= ValeHoras * 60;
         }
+        // (la 59) lo que se ensena: el mismo dato con el nombre, las nubes y la lluvia de lo que pinta el cielo
+        internal RocolaOsClima Mostrado(RocolaOsClimaTipo tipo, RocolaOsCieloMuestra m)
+        {
+            return new RocolaOsClima(tipo, Codigo, m.Total, m.LluviaMm + m.NieveMm, Viento, Direccion, Temperatura, Visibilidad, DeDia, Medida, Forzado, Fuente, Estacion, Km) { Serie = Serie, Obs = Obs };
+        }
         internal RocolaOsClima AClimaConMedida(DateTime medida) { return new RocolaOsClima(Tipo, Codigo, Nubes, Lluvia, Viento, Direccion, Temperatura, Visibilidad, DeDia, medida, Forzado, Fuente, Estacion, Km) { Serie = Serie, Obs = Obs, Muestra = Muestra }; }   // (las pruebas)
         internal string Nombre { get { return NombreDe(Tipo); } }
         internal static string NombreDe(RocolaOsClimaTipo t)
@@ -507,6 +512,7 @@ namespace Rocola
             if (c == null) return false;
             Interlocked.Increment(ref climaBien);
             RocolaOsClima antes = ClimaGuardado;
+            if (c.Obs != null) c.Obs.Enlaza(antes != null ? antes.Obs : null, RocolaOsCieloSerie.Unix(ahora));
             Volatile.Write(ref climaGuardado, c);
             try { Form1.RocolaOsEscribeSeguro(RocolaOs.Datos(ArchivoClima), c.Texto(la, lo)); } catch (Exception ex) { RocolaOs.Falla("cielo", "guardar " + ArchivoClima, ex); }
             // el renglon de la bitacora: cuando cambia de verdad (no cada 15 minutos), con las capas, el espesor, la bruma, las rafagas y de donde salio

@@ -225,7 +225,7 @@ namespace Rocola
         {
             if (!f.ClimaReal || !f.ClimaSabido) { mojado = 0f; return; }
             float quiere = Math.Min(1f, RocolaOsCieloAgua.Lluvia * 1.25f);
-            double tau = f.VerComo || f.Salto ? 1.5 : quiere > mojado ? 8.0 : 100.0;
+            double tau = RocolaOsCieloReal.Rapido || f.VerComo || f.Salto ? 1.5 : quiere > mojado ? 8.0 : 100.0;
             mojado += (quiere - mojado) * (float)(1.0 - Math.Exp(-dt / tau));
         }
         internal static float Humedad(float calma)

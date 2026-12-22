@@ -157,7 +157,7 @@ namespace Rocola
             {
                 // continuo por los mm: de llovizna (rayas cortas, lentas y tenues) a aguacero; y las rafagas la inclinan y la sueltan
                 float mm = RocolaOsCieloReal.LluviaMm, k = Math.Min(1f, mm / 6f);
-                dirX = RocolaOsCieloClimaVista.DireccionX(RocolaOsCieloReal.Direccion); viento = RocolaOsCieloReal.Viento;
+                dirX = RocolaOsCieloReal.DirX; viento = RocolaOsCieloReal.Viento;
                 float fuerza = Math.Max(0f, Math.Min(1f, (RocolaOsCieloReal.Rafaga - RocolaOsCieloReal.Viento) / 25f));
                 float r = fuerza * RocolaOsCieloReal.Soplo(e.Ms / 1000.0) * e.Calma;
                 soplo = 0.35f * r;
@@ -182,16 +182,17 @@ namespace Rocola
         private static bool Real { get { RocolaOsCieloFoto f = RocolaOsCielo.Foto; return f != null && f.ClimaReal && f.ClimaSabido && RocolaOsCieloReal.Listo; } }
         internal static float Lluvia { get { return Real ? CuantaLluvia(RocolaOsCieloReal.LluviaMm) : RocolaOsCieloClimaVista.Lluvia; } }
         internal static float Nieve { get { return Real ? CuantaNieve(RocolaOsCieloReal.NieveMm) : RocolaOsCieloClimaVista.Nieve; } }
-        // la franja de niebla: con lluvia o nieve, la bruma que haya; en seco solo la niebla de verdad (de 0,4 a 0,6 entra suave): la calima ligera la pinta el cielo
+        // la franja de niebla: con lluvia o nieve, la bruma que haya; en seco solo la niebla y la neblina (de 0,35 a 0,55 entra suave): la calima ligera la pinta el cielo
         internal static float Niebla
         {
             get
             {
                 if (!Real) return RocolaOsCieloClimaVista.Niebla;
-                float b = RocolaOsCieloReal.Bruma, moja = Math.Min(1f, (RocolaOsCieloReal.LluviaMm + RocolaOsCieloReal.NieveMm) / 0.3f);
-                return b * Math.Max(moja, Math.Max(0f, Math.Min(1f, (b - 0.4f) / 0.2f)));
+                return Franja(RocolaOsCieloReal.Bruma, RocolaOsCieloReal.LluviaMm + RocolaOsCieloReal.NieveMm);
             }
         }
+        // lo que se ve de la franja con tanta bruma y tantos mm/h. Pura.
+        internal static float Franja(float bruma, float mm) { return bruma * Math.Max(Math.Min(1f, mm / 0.3f), Math.Max(0f, Math.Min(1f, (bruma - 0.35f) / 0.2f))); }
         private static readonly float[] LlMm = { 0f, 0.05f, 0.3f, 1f, 2.5f, 4f, 8f, 10f, 14f }, LlV = { 0f, 0.07f, 0.25f, 0.40f, 0.56f, 0.66f, 0.85f, 0.90f, 1f };
         private static readonly float[] NiMm = { 0f, 0.1f, 0.5f, 2f, 5f, 10f }, NiV = { 0f, 0.2f, 0.45f, 0.6f, 0.85f, 1f };
         // cuantas rayas (0 a 1) con tantos mm/h: nunca mas que las del tipo de la 58 con los mismos mm. Pura.

@@ -105,7 +105,7 @@ namespace Rocola
             // ---- los METAR ----
             RocolaOsCieloMuestra few = Con("[{\"cover\":\"FEW\",\"base\":2500}]", "", todo), sct = Con("[{\"cover\":\"SCT\",\"base\":8000}]", "", todo);
             RocolaOsCieloMuestra bkn = Con("[{\"cover\":\"BKN\",\"base\":3000}]", "", todo), ovc = Con("[{\"cover\":\"OVC\",\"base\":1500}]", "", todo);
-            Si("FEW a 2500 pies: bajas 19; las medias y altas, del pronostico", Cerca(few.Bajas, 0.19f) && Cerca(few.Medias, 0.1f) && Cerca(few.Altas, 0.2f));
+            Si("FEW a 2500 pies (observador): bajas 19 y sin medias; las altas, del pronostico", Cerca(few.Bajas, 0.19f) && few.Medias < 0.01f && Cerca(few.Altas, 0.2f));
             Si("SCT a 8000 pies (2,4 km): va a las medias (44) y las bajas quedan en 0: " + RocolaOsCieloDatos.Describe(sct), Cerca(sct.Medias, 0.44f) && sct.Bajas < 0.01f);
             Si("BKN 75, OVC 100; mas tapado, mas gruesa: " + N(few.Espesor) + " " + N(bkn.Espesor) + " " + N(ovc.Espesor), Cerca(bkn.Bajas, 0.75f) && Cerca(ovc.Bajas, 1f) && Cerca(ovc.Total, 1f) && few.Espesor < bkn.Espesor && bkn.Espesor < ovc.Espesor);
             RocolaOsCieloMuestra cb = Con("[{\"cover\":\"SCT\",\"base\":3000}]", ",\"rawOb\":\"MMGL 101945Z 21005KT 7SM SCT030CB 20/15 A3000\"", todo);
@@ -172,6 +172,61 @@ namespace Rocola
                 if (!va && ini >= 0) { if (s - ini < 1.8 || s - ini > 4.1) bien = false; ini = -1; }
             }
             Si("las rafagas: cada 10 a 25 s y de 2 a 4 s (" + veces + " en una hora)", bien && veces > 150);
+
+            // ---- lo que encontro la revision ----
+            // al acabar «Ver como se veria» deja de llover en segundos (60 cuadros por segundo)
+            RocolaOsCieloReal.Reinicia();
+            RocolaOsCieloFoto despejado = new RocolaOsCieloFoto { ClimaSabido = true, Clima = viejo, Real = new RocolaOsCieloMuestra { Sabida = true } };
+            RocolaOsCieloFoto tormenta = new RocolaOsCieloFoto { VerComo = true, Real = new RocolaOsCieloMuestra { Sabida = true, LluviaMm = 10f } };
+            RocolaOsCieloFoto salta = new RocolaOsCieloFoto { Salto = true, ClimaSabido = true, Clima = viejo, Real = despejado.Real };
+            void Corre(RocolaOsCieloFoto ft, double seg) { for (int i = 0; i < (int)(seg * 60); i++) RocolaOsCieloReal.Actualiza(ft, 1f / 60f); }
+            Corre(despejado, 30); Corre(tormenta, 30);
+            float llovia = RocolaOsCieloReal.LluviaMm;
+            Corre(salta, 1); Corre(despejado, 9);
+            Si("10 s despues de quitar «tormenta»: de " + N(llovia) + " a " + N(RocolaOsCieloReal.LluviaMm) + " mm/h", llovia > 9.9f && RocolaOsCieloReal.LluviaMm < 0.02f);
+            // el clima guardado llega despues del primer cuadro: entra en segundos
+            RocolaOsCieloReal.Reinicia();
+            RocolaOsCieloFoto sinSaber = new RocolaOsCieloFoto(), agua = new RocolaOsCieloFoto { ClimaSabido = true, Clima = viejo, Real = new RocolaOsCieloMuestra { Sabida = true, LluviaMm = 8f } };
+            Corre(sinSaber, 1); Corre(agua, 10);
+            Si("el clima guardado tras un primer cuadro sin saber: " + N(RocolaOsCieloReal.LluviaMm) + " mm/h a los 10 s", RocolaOsCieloReal.LluviaMm > 7.9f);
+            Corre(agua, 5); Corre(despejado, 1);
+            Si("y despues el clima de verdad sigue cambiando despacio: " + N(RocolaOsCieloReal.LluviaMm), RocolaOsCieloReal.LluviaMm > 7.8f);
+            // la inclinacion de la lluvia al cruzar el sur y el norte
+            foreach (var (de, hasta) in new[] { (170f, 200f), (10f, 340f) })
+            {
+                RocolaOsCieloReal.Reinicia();
+                RocolaOsCieloFoto v1 = new RocolaOsCieloFoto { ClimaSabido = true, Clima = viejo, Real = new RocolaOsCieloMuestra { Sabida = true, LluviaMm = 5f, Viento = 25f, Rafaga = 25f, Direccion = de } };
+                RocolaOsCieloFoto v2 = new RocolaOsCieloFoto { ClimaSabido = true, Clima = viejo, Real = v1.Real.Copia() }; v2.Real.Direccion = hasta;
+                Corre(v1, 20);
+                float ant3 = RocolaOsCieloReal.DirX, salto = 0f, x0 = ant3;
+                for (int i = 0; i < 300 * 60; i++) { RocolaOsCieloReal.Actualiza(v2, 1f / 60f); salto = Math.Max(salto, Math.Abs(RocolaOsCieloReal.DirX - ant3)); ant3 = RocolaOsCieloReal.DirX; }
+                Si("viento de " + N(de) + " a " + N(hasta) + " grados: la inclinacion va de " + N(x0) + " a " + N(ant3) + " sin saltos (el mayor por cuadro " + salto.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture) + ")", x0 * ant3 < 0f && salto < 0.01f);
+            }
+            // el reporte nuevo entra de a poco: cerrado cada hora con pronostico despejado
+            RocolaOsClima limpio = Om(Respuesta((k, i) => k == RocolaOsCieloSerie.Total || k == RocolaOsCieloSerie.Bajas || k == RocolaOsCieloSerie.Medias || k == RocolaOsCieloSerie.Altas ? 0 : Base(k, i), true));
+            RocolaOsClima uno = Metar("[{\"cover\":\"OVC\",\"base\":1500}]", "", Ahora).AClima(limpio, Ahora, 12f);
+            RocolaOsClima dos = Metar("[{\"cover\":\"OVC\",\"base\":1500}]", "", Ahora.AddMinutes(60)).AClima(limpio, Ahora.AddMinutes(60), 12f);
+            dos.Obs.Enlaza(uno.Obs, RocolaOsCieloSerie.Unix(Ahora.AddMinutes(70)));
+            float previo = RocolaOsCieloMuestra.De(uno, Ahora.AddMinutes(70)).Bajas, escalon = 0f, b = previo;
+            for (int s = 0; s <= 900; s += 5) { float x = RocolaOsCieloMuestra.De(dos, Ahora.AddMinutes(70).AddSeconds(s)).Bajas; escalon = Math.Max(escalon, Math.Abs(x - b)); b = x; }
+            Si("al llegar el reporte nuevo las bajas pasan de " + N(previo) + " a " + N(b) + " sin escalon (el mayor en 5 s: " + N(escalon) + ")", b > previo + 0.3f && escalon < 0.03f);
+            // las medias que el reporte descarta, con 90 % de medias en el pronostico
+            RocolaOsClima manto = Om(Respuesta((k, i) => k == RocolaOsCieloSerie.Medias || k == RocolaOsCieloSerie.Total ? 90 : k == RocolaOsCieloSerie.Bajas || k == RocolaOsCieloSerie.Altas ? 0 : Base(k, i), true));
+            RocolaOsCieloMuestra skc = Con("[]", ",\"cover\":\"SKC\"", manto), clr = Con("[{\"cover\":\"CLR\"}]", ",\"rawOb\":\"KDEN 101953Z AUTO 20012KT 10SM CLR\"", manto);
+            RocolaOsCieloMuestra cok = Con("[]", ",\"cover\":\"CAVOK\"", manto), poc = Con("[{\"cover\":\"FEW\",\"base\":2000}]", "", manto), tapa = Con("[{\"cover\":\"OVC\",\"base\":1500}]", "", manto);
+            Si("medias con 90 % de pronostico: SKC " + N(skc.Medias) + " (total " + N(skc.Total) + "), CLR " + N(clr.Medias) + ", CAVOK " + N(cok.Medias) + ", FEW " + N(poc.Medias) + " (total " + N(poc.Total) + "), OVC " + N(tapa.Medias),
+                skc.Medias < 0.01f && skc.Total < 0.01f && Cerca(clr.Medias, 0.54f) && Cerca(cok.Medias, 0.9f) && poc.Medias < 0.01f && Cerca(poc.Total, 0.19f) && Cerca(tapa.Medias, 0.9f));
+            // el nombre sale de lo que se pinta, con margen
+            RocolaOsCieloMuestra nada = new RocolaOsCieloMuestra();
+            RocolaOsClima pedido = Om(Respuesta((k, i) => k == RocolaOsCieloSerie.Mm ? (i <= 8 ? 2 : 0) : k == RocolaOsCieloSerie.Codigo ? (i <= 8 ? 65 : 0) : k == RocolaOsCieloSerie.Total || k == RocolaOsCieloSerie.Bajas || k == RocolaOsCieloSerie.Medias || k == RocolaOsCieloSerie.Altas ? (i <= 8 ? 100 : 0) : Base(k, i), true));
+            RocolaOsClimaTipo ya = RocolaOsCieloNombre.De(RocolaOsCieloMuestra.De(pedido, Ahora), RocolaOsClimaTipo.SinSaber), luego = RocolaOsCieloNombre.De(RocolaOsCieloMuestra.De(pedido, Ahora.AddHours(1.5)), ya);
+            Si("sin internet, con la serie: el nombre pasa de «" + RocolaOsClima.NombreDe(ya) + "» a «" + RocolaOsClima.NombreDe(luego) + "»", ya == RocolaOsClimaTipo.Aguacero && luego == RocolaOsClimaTipo.Despejado);
+            RocolaOsCieloMuestra justo = new RocolaOsCieloMuestra { Total = 0.7f };
+            Si("el nombre no parpadea: con 70 % de nubes sigue el que estaba", RocolaOsCieloNombre.De(justo, RocolaOsClimaTipo.Nublado) == RocolaOsClimaTipo.Nublado && RocolaOsCieloNombre.De(justo, RocolaOsClimaTipo.PocoNublado) == RocolaOsClimaTipo.PocoNublado && RocolaOsCieloNombre.De(nada, RocolaOsClimaTipo.Nublado) == RocolaOsClimaTipo.Despejado);
+            // la neblina ligera (BR) se ve como en la 58
+            Si("la franja con BR: " + N(RocolaOsCieloAgua.Franja(br.Bruma, 0f)) + "; con calima (HZY): " + N(RocolaOsCieloAgua.Franja(hz.Bruma, 0f)) + "; BR se llama neblina",
+                Cerca(RocolaOsCieloAgua.Franja(br.Bruma, 0f), 0.6f) && RocolaOsCieloAgua.Franja(hz.Bruma, 0f) < 0.01f && RocolaOsCieloNombre.De(br, RocolaOsClimaTipo.SinSaber) == RocolaOsClimaTipo.Neblina);
+            RocolaOsCieloReal.Reinicia();
 
             // ---- lo que rellena la lluvia (Mpx por cuadro a 1280x1024, media de 200 cuadros): la de la 58 por su tipo frente a la continua con los mismos mm ----
             RocolaOsClimaLuces.Limpia();

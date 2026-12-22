@@ -127,11 +127,23 @@ namespace Rocola
         internal long Cuando;
         internal float Bajas, Medias = float.NaN, Altas = float.NaN, Total, Desarrollo, Tormenta, Bruma, Mm, Nieve, Viento = float.NaN, Dir = float.NaN;
         internal const float BajaPies = 6562f, MediaPies = 19685f;   // 2 000 y 6 000 m
+        // lo que queda de las medias del pronostico cuando el aparato automatico no ve nada ahi: solo ve hasta unos 3 600 m (de 2 a 6 km)
+        internal float FactorMedias = 1f;
+        // EL REPORTE NUEVO ENTRA EN MezclaS (sin escalon): el anterior y la hora a la que llego este. No se guardan en el archivo.
+        internal const int MezclaS = 600;
+        internal RocolaOsCieloObs Antes; internal long Llegada;
+        internal void Enlaza(RocolaOsCieloObs anterior, long ahora)
+        {
+            if (anterior == null) return;
+            if (anterior.Cuando == Cuando) { Antes = anterior.Antes; Llegada = anterior.Llegada; return; }
+            RocolaOsCieloObs a = (RocolaOsCieloObs)anterior.MemberwiseClone(); a.Antes = null;   // (sin cadena)
+            Antes = a; Llegada = ahora;
+        }
 
         internal string Texto()
         {
             StringBuilder sb = new StringBuilder("obs=").Append(Cuando.ToString(CultureInfo.InvariantCulture));
-            foreach (float v in new[] { Bajas, Medias, Altas, Total, Desarrollo, Tormenta, Bruma, Mm, Nieve, Viento, Dir }) sb.Append(',').Append(RocolaOsCieloSerie.Texto(v));
+            foreach (float v in new[] { Bajas, Medias, Altas, Total, Desarrollo, Tormenta, Bruma, Mm, Nieve, Viento, Dir, FactorMedias }) sb.Append(',').Append(RocolaOsCieloSerie.Texto(v));
             return sb.Append('\n').ToString();
         }
         internal static RocolaOsCieloObs DeTexto(string texto)
@@ -144,7 +156,7 @@ namespace Rocola
                 if (p.Length < 12 || !long.TryParse(p[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out h)) return null;
                 float N(int i) => RocolaOsCieloSerie.Numero(p[i]);
                 float C(int i) { float v = N(i); return float.IsNaN(v) ? 0f : v; }
-                return new RocolaOsCieloObs { Cuando = h, Bajas = C(1), Medias = N(2), Altas = N(3), Total = C(4), Desarrollo = C(5), Tormenta = C(6), Bruma = C(7), Mm = C(8), Nieve = C(9), Viento = N(10), Dir = N(11) };
+                return new RocolaOsCieloObs { Cuando = h, Bajas = C(1), Medias = N(2), Altas = N(3), Total = C(4), Desarrollo = C(5), Tormenta = C(6), Bruma = C(7), Mm = C(8), Nieve = C(9), Viento = N(10), Dir = N(11), FactorMedias = p.Length > 12 && !float.IsNaN(N(12)) ? N(12) : 1f };
             }
             return null;
         }
@@ -153,13 +165,21 @@ namespace Rocola
         {
             RocolaOsCieloObs b = new RocolaOsCieloObs { Cuando = RocolaOsCieloSerie.Unix(o.Cuando) };
             JsonElement v;
+            bool capas = false, cierra = false, skc = false, clr = false, auto = false, poco = false;
+            void Dice(string t)
+            {
+                if (t == "SKC") skc = true; else if (t == "CLR" || t == "NCD") clr = true; else if (t == "AUTO") auto = true; else if (t == "CAVOK" || t == "NSC") poco = true;
+            }
+            if (r.TryGetProperty("cover", out v) && v.ValueKind == JsonValueKind.String) Dice(v.GetString().Trim().ToUpperInvariant());
             if (r.TryGetProperty("clouds", out v) && v.ValueKind == JsonValueKind.Array)
                 foreach (JsonElement c in v.EnumerateArray())
                 {
                     if (c.ValueKind != JsonValueKind.Object || !c.TryGetProperty("cover", out JsonElement cv) || cv.ValueKind != JsonValueKind.String) continue;
                     string cov = cv.GetString().Trim().ToUpperInvariant();
                     float f = RocolaOsMetar.Cobertura(cov);
+                    Dice(cov);
                     if (f <= 0f) continue;
+                    capas = true; cierra |= f >= 0.75f;
                     double pies = RocolaOsClima.Leer(c, "base", cov == "VV" ? 0 : double.NaN);
                     if (double.IsNaN(pies) || pies < BajaPies) b.Bajas = Math.Max(b.Bajas, f);
                     else if (pies < MediaPies) b.Medias = float.IsNaN(b.Medias) ? f : Math.Max(b.Medias, f);
@@ -174,13 +194,21 @@ namespace Rocola
             foreach (string p in (rmk < 0 ? crudo : crudo.Substring(0, rmk)).Split(' '))
                 if (p.EndsWith("CB", StringComparison.Ordinal) && p.Length == 8) Torre(b, "CB");
                 else if (p.EndsWith("TCU", StringComparison.Ordinal) && p.Length == 9) Torre(b, "TCU");
+                else Dice(p);
+            // LAS MEDIAS que el reporte descarta: con SKC, o con capas de un observador que no cierran el cielo, no hay; con el automatico solo
+            // las de hasta donde ve. Con CAVOK y NSC (solo hablan de abajo) o con BKN u OVC (tapan lo de arriba), las del pronostico.
+            if (float.IsNaN(b.Medias) && !cierra && !poco)
+            {
+                if (clr || (auto && !skc)) b.FactorMedias = 0.6f;
+                else if (skc || capas) b.Medias = 0f;
+            }
             // el tiempo: truenos aqui o cerca, y la bruma (en Mexico «HZY» viene en las notas)
             foreach (string t in o.Tiempo.ToUpperInvariant().Split(' '))
             {
                 if (t.Contains("TS")) b.Tormenta = Math.Max(b.Tormenta, t.StartsWith("VC", StringComparison.Ordinal) ? 0.5f : 1f);
                 if (t.StartsWith("VC", StringComparison.Ordinal) || t.StartsWith("RE", StringComparison.Ordinal)) continue;
                 if (t.Contains("FG") && !t.Contains("MI")) b.Bruma = Math.Max(b.Bruma, 0.85f);
-                if (t.Contains("BR")) b.Bruma = Math.Max(b.Bruma, 0.4f);
+                if (t.Contains("BR")) b.Bruma = Math.Max(b.Bruma, 0.6f);   // (como la 58 con neblina de 3 km o mas)
                 if (t.Contains("HZ") || t.Contains("FU")) b.Bruma = Math.Max(b.Bruma, 0.35f);
             }
             if (rmk >= 0 && crudo.IndexOf(" HZY", rmk, StringComparison.Ordinal) >= 0) b.Bruma = Math.Max(b.Bruma, 0.35f);
@@ -254,15 +282,31 @@ namespace Rocola
             RocolaOsCieloObs o = c.Obs;
             if (o != null)
             {
+                float u = o.Antes == null ? 1f : U((t - o.Llegada) / (float)RocolaOsCieloObs.MezclaS);
+                if (u >= 1f) Observado(m, v10, c.Serie, o, t, deTipo);
+                else
+                {   // recien llegado: del reporte anterior a este, de a poco
+                    RocolaOsCieloMuestra v = m.Copia();
+                    Observado(v, v10, c.Serie, o.Antes, t, deTipo);
+                    Observado(m, v10, c.Serie, o, t, deTipo);
+                    Mezcla(m, v, 1f - u);
+                }
+            }
+            m.Espesor = Espesor(m.Bajas, m.Medias, m.LluviaMm + m.NieveMm, m.Desarrollo, c.DeDia);
+            return m;
+        }
+        private static void Observado(RocolaOsCieloMuestra m, float v10, RocolaOsCieloSerie serie, RocolaOsCieloObs o, long t, RocolaOsCieloMuestra deTipo)
+        {
                 float w = U(1f - (t - o.Cuando) / (float)(RocolaOsMetar.FrescoMin * 60));
                 if (w > 0f)
                 {
-                    RocolaOsCieloMuestra p = Pronostico(c.Serie, Math.Min(t, o.Cuando), deTipo, out float p10);
+                    RocolaOsCieloMuestra p = Pronostico(serie, Math.Min(t, o.Cuando), deTipo, out float p10);
                     m.Bajas = U(m.Bajas + w * (o.Bajas - p.Bajas));
-                    if (!float.IsNaN(o.Medias)) m.Medias = U(m.Medias + w * (o.Medias - p.Medias));
+                    float medias = float.IsNaN(o.Medias) ? p.Medias * o.FactorMedias : o.Medias;
+                    m.Medias = U(m.Medias + w * (medias - p.Medias));
                     if (!float.IsNaN(o.Altas)) m.Altas = U(m.Altas + w * Math.Max(0f, o.Altas - p.Altas));   // (el aeropuerto no ve todos los cirros: nunca los quita)
                     // lo tapado: lo observado, y lo que el aeropuerto no alcanza a ver
-                    float visto = Math.Max(o.Total, RocolaOsCieloMuestra.Tapado(0f, float.IsNaN(o.Medias) ? p.Medias : 0f, p.Altas));
+                    float visto = Math.Max(o.Total, RocolaOsCieloMuestra.Tapado(0f, float.IsNaN(o.Medias) ? medias : 0f, p.Altas));
                     m.Total = U(m.Total + w * (visto - p.Total));
                     m.LluviaMm = Math.Max(0f, m.LluviaMm + w * (o.Mm - p.LluviaMm));
                     m.NieveMm = Math.Max(0f, m.NieveMm + w * (o.Nieve - p.NieveMm));
@@ -276,9 +320,15 @@ namespace Rocola
                     }
                     if (!float.IsNaN(o.Dir)) m.Direccion = RocolaOsCieloSerie.Vuelta(m.Direccion + w * RocolaOsCieloSerie.Corto(o.Dir - p.Direccion));
                 }
-            }
-            m.Espesor = Espesor(m.Bajas, m.Medias, m.LluviaMm + m.NieveMm, m.Desarrollo, c.DeDia);
-            return m;
+        }
+        // m = m + k (v - m), en lo que mueve lo observado
+        private static void Mezcla(RocolaOsCieloMuestra m, RocolaOsCieloMuestra v, float k)
+        {
+            float H(float a, float b) { return a + (b - a) * k; }
+            m.Bajas = H(m.Bajas, v.Bajas); m.Medias = H(m.Medias, v.Medias); m.Altas = H(m.Altas, v.Altas); m.Total = H(m.Total, v.Total);
+            m.LluviaMm = H(m.LluviaMm, v.LluviaMm); m.NieveMm = H(m.NieveMm, v.NieveMm); m.Tormenta = H(m.Tormenta, v.Tormenta);
+            m.Desarrollo = H(m.Desarrollo, v.Desarrollo); m.Bruma = H(m.Bruma, v.Bruma); m.Viento = H(m.Viento, v.Viento); m.Rafaga = H(m.Rafaga, v.Rafaga);
+            m.Direccion = RocolaOsCieloSerie.Vuelta(m.Direccion + k * RocolaOsCieloSerie.Corto(v.Direccion - m.Direccion));
         }
         // LO GRUESA que se ve la nube: por lo que tapan las bajas y las medias, lo que llueve y cuanto crecio (de noche, algo menos)
         internal static float Espesor(float bajas, float medias, float mm, float desarrollo, bool dia)

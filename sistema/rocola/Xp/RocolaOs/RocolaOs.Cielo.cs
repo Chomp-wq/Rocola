@@ -330,6 +330,7 @@ namespace Rocola
 
         private static int version;
         // HACE UNA FOTO (en la pantalla: cuentas y lo que el hilo ya dejo en memoria)
+        private static RocolaOsClimaTipo nombreAntes;
         internal static RocolaOsCieloFoto HazFoto(bool salto)
         {
             RocolaOsCieloFoto f = new RocolaOsCieloFoto();
@@ -369,6 +370,12 @@ namespace Rocola
             bool lugarOk = f.LugarSabido || climaForzado != null || (verHasta > 0 && verClima != null);
             if (c != null && lugarOk && c.Vigente(DateTime.UtcNow)) { f.Clima = c; f.ClimaSabido = true; }
             if (f.ClimaSabido || RocolaOsCieloMuestra.Forzado.Length > 0) f.Real = RocolaOsCieloMuestra.De(f.Clima);
+            // (la 59) con capas u observado, el nombre y los numeros que se ensenan salen de la misma muestra que pinta el cielo
+            if (f.ClimaReal && f.ClimaSabido && !f.Clima.Forzado && (f.Clima.Serie != null || f.Clima.Obs != null))
+            {
+                nombreAntes = RocolaOsCieloNombre.De(f.Real, nombreAntes);
+                f.Clima = f.Clima.Mostrado(nombreAntes, f.Real);
+            }
             // el calendario (lo de hoy, con rocola_fechas.txt ya leido por el hilo)
             f.Hoy = RocolaOsCalendario.De(f.Local, Fechas);
             f.Esp = RocolaOsCieloLunaEsp.Calcula(f);

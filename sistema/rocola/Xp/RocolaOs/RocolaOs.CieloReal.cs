@@ -95,6 +95,25 @@ namespace Rocola
         }
     }
 
+    // EL NOMBRE DE LO QUE SE PINTA (la pastilla, el mensaje y Ctrl+F3), de la misma muestra que el cielo. 'antes': el nombre de la vez pasada;
+    // para dejarlo hay que bajar un poco mas de lo que hizo falta para entrar (que no parpadee entre dos).
+    internal static class RocolaOsCieloNombre
+    {
+        internal static RocolaOsClimaTipo De(RocolaOsCieloMuestra m, RocolaOsClimaTipo antes)
+        {
+            bool Pasa(float v, RocolaOsClimaTipo t, float entra, float sale) { return v >= (antes == t ? sale : entra); }
+            if (Pasa(m.Tormenta, RocolaOsClimaTipo.Tormenta, 0.7f, 0.6f)) return RocolaOsClimaTipo.Tormenta;
+            if (Pasa(m.NieveMm, RocolaOsClimaTipo.Nieve, 0.05f, 0.02f)) return RocolaOsClimaTipo.Nieve;
+            if (Pasa(m.LluviaMm, RocolaOsClimaTipo.Aguacero, 6f, 5f)) return RocolaOsClimaTipo.Aguacero;
+            if (Pasa(m.LluviaMm, RocolaOsClimaTipo.Lluvia, 0.5f, 0.4f)) return RocolaOsClimaTipo.Lluvia;
+            if (Pasa(m.LluviaMm, RocolaOsClimaTipo.Llovizna, 0.05f, 0.02f)) return RocolaOsClimaTipo.Llovizna;
+            if (Pasa(m.Bruma, RocolaOsClimaTipo.Neblina, 0.47f, 0.4f)) return RocolaOsClimaTipo.Neblina;
+            if (Pasa(m.Total, RocolaOsClimaTipo.Nublado, 0.75f, 0.65f)) return RocolaOsClimaTipo.Nublado;
+            if (Pasa(m.Total, RocolaOsClimaTipo.PocoNublado, 0.3f, 0.22f)) return RocolaOsClimaTipo.PocoNublado;
+            return RocolaOsClimaTipo.Despejado;
+        }
+    }
+
     // LO DE AHORA, SUAVIZADO (lo leen los pintores en el hilo de la pantalla). Actualiza se llama una vez por cuadro con lo que paso (s): la primera vez, y con «Ver como se
     // veria», en 1,5 s; el clima de verdad cambia despacio (en un minuto y medio), como afuera.
     internal static class RocolaOsCieloReal
@@ -103,6 +122,18 @@ namespace Rocola
         internal static float Bajas, Medias, Altas, Total, Espesor, Desarrollo, LluviaMm, NieveMm, Tormenta, Bruma, Viento, Rafaga, Direccion = 270f;
         internal static bool Listo;
         private static float H(float v, float o, float k) { return v + (o - v) * k; }
+        // LA VUELTA RAPIDA (1,5 s): dura VueltaS despues de «Ver como se veria» o de un clima forzado (la foto con Salto dura 1 s y con
+        // 90 s seguiria lloviendo minutos), y la primera vez que se sabe el clima en la sesion (rocola_clima.txt se lee despues del primer cuadro)
+        private const float VueltaS = 12f;
+        private static float rapido; private static bool sabido;
+        internal static bool Rapido { get { return rapido > 0f; } }
+        // hacia donde inclina la lluvia (-1 a 1), suavizado en 1,5 s: al cruzar el norte o el sur DireccionX salta de 0,3 a -0,3
+        internal static float DirX = -1f;
+        internal static void Reinicia()   // (las pruebas)
+        {
+            Bajas = Medias = Altas = Total = Espesor = Desarrollo = LluviaMm = NieveMm = Tormenta = Bruma = Viento = Rafaga = rapido = 0f;
+            Direccion = 270f; DirX = -1f; Listo = sabido = false;
+        }
         private static int veces, vistas; private static double msVisto = -1;
         // (la lluvia lo llama: una vez por cuadro, y solo actualiza si nadie mas lo hizo desde el cuadro anterior)
         internal static void SiNadie(RocolaOsCieloFoto f, double ms, double dt)
@@ -127,7 +158,10 @@ namespace Rocola
             if (f == null) return;
             veces++;
             RocolaOsCieloMuestra m = f.Real ?? RocolaOsCieloMuestra.SinSaber;
-            double tau = !Listo ? 0 : (f.VerComo || f.Salto || (f.ClimaSabido && f.Clima.Forzado) ? 1.5 : 90.0);
+            if (f.VerComo || f.Salto || (f.ClimaSabido && f.Clima.Forzado) || (m.Sabida && !sabido)) rapido = VueltaS;
+            if (m.Sabida) sabido = true;
+            double tau = !Listo ? 0 : (rapido > 0f ? 1.5 : 90.0);
+            rapido = Math.Max(0f, rapido - dt);
             float k = tau <= 0 ? 1f : 1f - (float)Math.Exp(-dt / tau);
             Bajas = H(Bajas, m.Bajas, k); Medias = H(Medias, m.Medias, k); Altas = H(Altas, m.Altas, k); Total = H(Total, m.Total, k);
             Espesor = H(Espesor, m.Espesor, k); Desarrollo = H(Desarrollo, m.Desarrollo, k); LluviaMm = H(LluviaMm, m.LluviaMm, k); NieveMm = H(NieveMm, m.NieveMm, k);
@@ -135,6 +169,8 @@ namespace Rocola
             // la direccion, por el camino corto (de 350 a 10 grados pasa por 0)
             float d = m.Direccion - Direccion; d -= 360f * (float)Math.Floor((d + 180f) / 360f);
             Direccion += d * k; Direccion -= 360f * (float)Math.Floor(Direccion / 360f);
+            float x = RocolaOsCieloClimaVista.DireccionX(Direccion);
+            DirX = !Listo ? x : H(DirX, x, 1f - (float)Math.Exp(-dt / 1.5));
             Listo = true;
         }
     }
