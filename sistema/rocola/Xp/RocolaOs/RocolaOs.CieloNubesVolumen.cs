@@ -256,6 +256,7 @@ namespace Rocola
         private static readonly float[] mantoX = new float[3], mantoY = new float[3], mantoW = new float[3], mantoH = new float[3], mantoA = new float[3];
         private static readonly int[] mantoP = { 0, 1, 0 };
         private static float cirroA, cirroDeriva, mantoTapa, mantoHasta;
+        private const float CirroMin = 0.07f;
         private static float alfaEntra; private static double entraMs = -1;
         private static Tarjeta.Vtx[] bv9 = new Tarjeta.Vtx[12000]; private static int nv9;
         // lo de cada pieza en este cuadro (para oscurecer detras de la letra)
@@ -286,7 +287,7 @@ namespace Rocola
         // cuanto manto (0 nada, 1 cerrado): de las nubes medias o de un cielo casi todo tapado
         internal static float MantoDe(float medias, float total) { return Math.Max(RocolaOsCieloAstros.Paso(medias, 0.32, 0.85) * RocolaOsCieloAstros.Paso(total, 0.55, 0.85), RocolaOsCieloAstros.Paso(total, 0.74, 0.98)); }
         // cuantos cumulos (continuo): el manto los va sustituyendo
-        internal static float CumulosDe(float bajas, float manto) { return Math.Min(Cumulos, bajas * 9.5f) * (1f - 0.72f * manto); }
+        internal static float CumulosDe(float bajas, float manto) { return Math.Min(Cumulos, bajas * 10.5f) * (1f - 0.9f * manto); }
 
         private static void LoDelCielo(RocolaOsCieloFoto f, out float bajas, out float medias, out float altas, out float total, out float espesor, out float desarrollo)
         {
@@ -315,13 +316,14 @@ namespace Rocola
             double deriva = RocolaOsCieloClimaVista.Deriva;
             float alfa = 0.95f * (0.5f + 0.5f * calma) * alfaEntra;
             Visibles = 0;
+            float grande = 1.45f - 0.65f * RocolaOsCieloAstros.Paso(CumulosDe(bajas, 0f), 2.5, 6.0);   // pocas nubes, grandes; muchas, mas chicas (el area no pasa de la de la 58)
             for (int k = 0; k < Cumulos; k++)
             {
                 float vis = RocolaOsCieloAstros.Paso(cuantos - k, 0.0, 1.0);
                 bool lejos = k % 3 == 2;
                 int p = RocolaOsNubesAtlas.Cumulo + (k * 3 + 1) % 5;
-                float w = (0.19f + 0.14f * Azar(k, 11)) * ancho * (0.82f + 0.3f * Math.Min(1f, bajas)) * (lejos ? 0.62f : 1f) * (0.35f + 0.65f * vis);
-                float h = w * RocolaOsNubesAtlas.H(p) / RocolaOsNubesAtlas.W(p) * (0.85f + 0.55f * desarrollo);
+                float w = (0.19f + 0.14f * Azar(k, 11)) * ancho * (0.82f + 0.3f * Math.Min(1f, bajas)) * (lejos ? 0.62f : 1f) * (0.35f + 0.65f * vis) * grande;
+                float h = w * RocolaOsNubesAtlas.H(p) / RocolaOsNubesAtlas.W(p) * (0.85f + 0.4f * desarrollo);
                 float span = ancho + 1.4f * w;
                 double x = ((k * 0.618f + 0.23f * Azar(k, 12)) % 1f * span + v * (lejos ? 0.55f : 1f) * deriva) % span; if (x < 0) x += span;
                 float y = (lejos ? 0.52f + 0.22f * Azar(k, 13) : 0.11f + 0.46f * Azar(k, 13)) * hz;
@@ -339,6 +341,7 @@ namespace Rocola
                 float a = Math.Max(0f, Math.Min(1f, manto * 2.4f - j * 0.7f));
                 int p = mantoP[j];
                 float w = (j == 0 ? 1.45f : j == 1 ? 1.3f : 1.16f) * ancho, h = (j == 0 ? 0.19f : j == 1 ? 0.17f : 0.145f) * alto * (0.82f + 0.18f * espesor);
+                h *= 0.76f + 0.24f * RocolaOsCieloAstros.Paso(total, 0.86, 1.0);   // con poco menos que cerrado, franjas mas delgadas (no pasar de lo de la 58)
                 float y = (j == 0 ? 0.085f : j == 1 ? 0.245f : 0.40f) * hz - (1f - a) * 0.5f * h;
                 double x = (v * (j == 0 ? 1.25f : j == 1 ? 0.8f : 0.5f) * deriva + j * 0.37 * w) % w; if (x < 0) x += w;
                 mantoX[j] = (float)x - w; mantoY[j] = y; mantoW[j] = w; mantoH[j] = h;
@@ -352,7 +355,8 @@ namespace Rocola
             }
             cirroA = RocolaOsCieloAstros.Paso(altas, 0.04, 0.7) * (1f - manto) * 0.55f * (0.5f + 0.5f * calma) * alfaEntra;
             cirroDeriva = (float)((v * 0.3 * deriva) % (ancho * 1.6));
-            if (cirroA > 0.01f && Visibles == 0) Visibles = 1;
+            if (cirroA < CirroMin) cirroA = 0f;   // casi invisibles no se pintan: cuestan lo mismo que los que se ven
+            if (cirroA > 0f && Visibles == 0) Visibles = 1;
             ArmaCobertura();
         }
 
@@ -457,10 +461,10 @@ namespace Rocola
             nv9 = 0;
             if (!delante)
             {
-                if (cirroA > 0.01f)
-                {
-                    float w = 0.62f * anchoP, h = w * 160f / 512f * 0.7f, span = anchoP + w;
-                    for (int i = 0; i < 2; i++)
+                if (cirroA > 0f)
+                {   // uno; el segundo solo cuando hay muchas nubes altas
+                    float w = 0.45f * anchoP, h = w * 160f / 512f * 0.7f, span = anchoP + w;
+                    for (int i = 0; i < (cirroA > 0.45f ? 2 : 1); i++)
                     {
                         float x = (cirroDeriva + span * (i * 0.55f + 0.12f)) % span; if (x < 0) x += span;
                         Pieza(RocolaOsNubesAtlas.Cirro, x - w, (i == 0 ? 0.04f : 0.22f) * hzP, w, h, cirroA * (i == 0 ? 1f : 0.7f), 0, 0, 0, 1);
