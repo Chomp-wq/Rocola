@@ -1,5 +1,6 @@
-// (la 59, vidrio_nuevo) LA IMAGEN BORROSA DEL CIELO, una sola para todo el vidrio: la tarjeta copia lo ya pintado del cielo a 1/4, luego a
-// 1/8, y lo desenfoca poco (dos tomas). Cada paso va en un cuadro distinto. Los paneles la estiran opaca (RocolaOs.Vidrio59.cs).
+// (la 59, vidrio_nuevo) LA IMAGEN BORROSA DEL CIELO, una sola para todo el vidrio: la tarjeta copia lo ya pintado del cielo a 1/4, a 1/8,
+// a 1/16 y la vuelve a 1/8 (el estirado la suaviza: cuatro copias chicas, sin tomas). Cada paso va en un cuadro distinto. Los paneles
+// la estiran opaca (RocolaOs.Vidrio59.cs).
 #if ROCOLA_GPU
 using System;
 using Rocola.Pantalla;
@@ -8,7 +9,7 @@ namespace Rocola
 {
     internal sealed partial class DispositivoTarjeta
     {
-        private uint v59Q, v59Qf, v59E, v59Ef, v59T, v59Tf, v59O, v59Of;   // 1/4, 1/8, de paso y la que se ve
+        private uint v59Q, v59Qf, v59E, v59Ef, v59T, v59Tf, v59O, v59Of;   // 1/4, 1/8, 1/16 y la que se ve
         private int v59W, v59H, v59Paso;   // la medida del fondo y el paso que toca (0 nada pendiente)
         internal bool V59Lista;            // hay imagen borrosa que ensenar
         internal bool V59NoPuede;
@@ -19,12 +20,12 @@ namespace Rocola
         {
             if (V59NoPuede || (CintaTarjeta.Graba && CintaTarjeta.Fuera) || dev == IntPtr.Zero || lost || !inScene || enMedia || fondoFbo == 0 || sombreadores == null) return;
             if (!capturar && v59Paso == 0) return;
-            int qw = Math.Max(1, (fondoAncho + 3) / 4), qh = Math.Max(1, (fondoAlto + 3) / 4), ew = (qw + 1) / 2, eh = (qh + 1) / 2;
+            int qw = Math.Max(1, (fondoAncho + 3) / 4), qh = Math.Max(1, (fondoAlto + 3) / 4), ew = (qw + 1) / 2, eh = (qh + 1) / 2, tw = (ew + 1) / 2, th = (eh + 1) / 2;
             if (v59W != fondoAncho || v59H != fondoAlto)
             {
                 V59Suelta();
                 if (!RocolaOsTextura(ref v59Q, ref v59Qf, qw, qh) || !RocolaOsTextura(ref v59E, ref v59Ef, ew, eh) ||
-                    !RocolaOsTextura(ref v59T, ref v59Tf, ew, eh) || !RocolaOsTextura(ref v59O, ref v59Of, ew, eh)) { V59NoPuede = true; V59Suelta(); return; }
+                    !RocolaOsTextura(ref v59T, ref v59Tf, tw, th) || !RocolaOsTextura(ref v59O, ref v59Of, ew, eh)) { V59NoPuede = true; V59Suelta(); return; }
                 v59W = fondoAncho; v59H = fondoAlto; todo = capturar;
             }
             if (capturar) v59Paso = 1;
@@ -32,8 +33,8 @@ namespace Rocola
             {
                 if (v59Paso == 1) V59Copia(fondoTex, v59Qf, qw, qh);
                 else if (v59Paso == 2) V59Copia(v59Q, v59Ef, ew, eh);
-                else if (v59Paso == 3) RocolaOsToma(v59E, v59Tf, ew, eh, true);
-                else { RocolaOsToma(v59T, v59Of, ew, eh, false); V59Lista = true; V59Hechas++; v59Paso = 0; break; }
+                else if (v59Paso == 3) V59Copia(v59E, v59Tf, tw, th);
+                else { V59Copia(v59T, v59Of, ew, eh); V59Lista = true; V59Hechas++; v59Paso = 0; break; }
                 v59Paso++;
             }
             while (todo);

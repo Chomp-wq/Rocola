@@ -1,5 +1,7 @@
-// (la 59, vidrio_nuevo) EL VIDRIO QUE PARECE VIDRIO, en la lista del disco, los dos paneles del buscador y la barra de abajo.
-//   - La tarjeta guarda UNA imagen borrosa del cielo (RocolaOs.Vidrio59Gl.cs), rehecha cada CadaMs solo si hay vidrio a la vista.
+// (la 59, vidrio_nuevo) EL VIDRIO QUE PARECE VIDRIO, en la lista del disco y en los dos paneles (y las teclas) del buscador.
+//   - La tarjeta guarda UNA imagen borrosa del cielo (RocolaOs.Vidrio59Gl.cs), rehecha una vez por segundo y solo si hay vidrio a la
+//     vista (el cielo se mueve despacio; al copiarlo hay que pintarlo entero bajo los paneles, y eso es lo unico que cuesta de mas).
+//   - La barra de abajo se queda como estaba: con vidrio costaba mas que hoy (no tenia panel que sustituir).
 //   - Cada panel la estira OPACA (la orilla la muestra corrida: el grosor) y encima va la imagen del panel de siempre, que ahora lleva
 //     horneados el tinte, el brillo, las dos franjas de reflejo y la orilla (Horneada): no hay otra pasada ni nada nuevo por cuadro.
 //   - Como es opaca, el cielo de abajo no se pinta (un hueco, como las portadas), salvo en el cuadro en que se copia para la borrosa.
@@ -12,7 +14,7 @@ namespace Rocola
 {
     internal static class RocolaOsVidrio59
     {
-        internal const double CadaMs = 80.0;                // una imagen borrosa nueva como mucho 12 veces por segundo
+        internal const double CadaMs = 1000.0;              // una imagen borrosa nueva como mucho 1 vez por segundo
         internal static volatile bool SinSoporte;
         internal static volatile bool Puesto;               // la clave (RocolaOs.Viva59.cs, el latido)
         internal static bool Va { get { return Puesto && !SinSoporte; } }
@@ -100,16 +102,23 @@ namespace Rocola
             for (int k = 0; k < nv; k++)
             {
                 Panel p = v[k];
-                if (p.Alfa < 1f || n >= cabe) continue;
-                int d = (int)Math.Ceiling(p.R * 0.3f) + 2;
-                int x0 = Math.Max(0, (int)Math.Ceiling(p.X) + d), y0 = Math.Max(0, (int)Math.Ceiling(p.Y) + d), x1 = Math.Min(ancho, (int)(p.X + p.W) - d), y1 = Math.Min(alto, (int)(p.Y + p.H) - d);
-                if (x1 - x0 < minimo || y1 - y0 < minimo) continue;
-                int o = n * 4;
-                huecos[o] = x0; huecos[o + 1] = y0; huecos[o + 2] = x1; huecos[o + 3] = y1;
-                n++;
-                cambio += (long)(x1 - x0) * (y1 - y0);
+                if (p.Alfa < 1f) continue;
+                // en cruz: todo el panel menos los cuadritos de las cuatro esquinas redondas
+                int r = (int)Math.Ceiling(p.R), x0 = Math.Max(0, (int)Math.Ceiling(p.X) + 1), y0 = Math.Max(0, (int)Math.Ceiling(p.Y) + 1);
+                int x1 = Math.Min(ancho, (int)(p.X + p.W) - 1), y1 = Math.Min(alto, (int)(p.Y + p.H) - 1);
+                n = Pon(huecos, n, cabe, x0, y0 + r, x1, y1 - r, minimo, ref cambio);
+                n = Pon(huecos, n, cabe, x0 + r, y0, x1 - r, y0 + r, minimo, ref cambio);
+                n = Pon(huecos, n, cabe, x0 + r, y1 - r, x1 - r, y1, minimo, ref cambio);
             }
             return n;
+        }
+        private static int Pon(int[] huecos, int n, int cabe, int x0, int y0, int x1, int y1, int minimo, ref long cambio)
+        {
+            if (n >= cabe || x1 - x0 < minimo || y1 - y0 < minimo) return n;
+            int o = n * 4;
+            huecos[o] = x0; huecos[o + 1] = y0; huecos[o + 2] = x1; huecos[o + 3] = y1;
+            cambio += (long)(x1 - x0) * (y1 - y0);
+            return n + 1;
         }
 
         // el brillo de la imagen borrosa: de noche se deja ver mas; con cielo claro, menos (el texto se lee)
@@ -150,7 +159,7 @@ namespace Rocola
     {
         private readonly RocolaOsVidrio59.Panel[] v59 = new RocolaOsVidrio59.Panel[4];
         private int v59N;
-        private bool v59Capturar;
+        private bool v59Capturar, v59Viejo;
         private double v59Ultima = -1e9, v59Vista = -1e9;
         private int v59Cuadros;
         private readonly Tarjeta.Vtx[] v59V = new Tarjeta.Vtx[RocolaOsVidrio.MaxPuntos * 9];
@@ -186,10 +195,11 @@ namespace Rocola
                     V59Pon(izq, radio, al); V59Pon(der, radio, al);
                 }
             }
-            if (fo != null && uiBotTex != IntPtr.Zero && uiBotH > 0 && idleBlend < 0.997f && fo.RocolaOsVidrio59Barra())
-                V59Pon(new Rectangle(0, Height - uiBotH, Width, uiBotH), 0f, 1f - idleBlend);
             if (v59N == 0) return;
-            v59Capturar = RocolaOsVidrio59.Toca(AhoraMs(), ref v59Ultima, stars.V59Lista, ref v59Cuadros);
+            double ahora = AhoraMs();
+            v59Viejo = ahora - v59Vista > 500 || !stars.V59Lista;   // no habia vidrio: se rehace ya, de golpe
+            v59Vista = ahora;
+            v59Capturar = RocolaOsVidrio59.Toca(ahora, ref v59Ultima, !v59Viejo, ref v59Cuadros);
             long cambio;
             nHuecos = RocolaOsVidrio59.Recorta(huecos, nHuecos, MaxCells + 1, v59, v59N, v59Capturar, Width, Height, (int)HuecoMinimo, out cambio);
             PixelesHueco += cambio;
@@ -198,10 +208,7 @@ namespace Rocola
         internal void RocolaOsVidrio59Copia()
         {
             if (v59N == 0) return;
-            double ahora = AhoraMs();
-            bool viejo = ahora - v59Vista > 500;   // no habia vidrio: de golpe
-            v59Vista = ahora;
-            stars.V59Avanza(v59Capturar || viejo, viejo);
+            stars.V59Avanza(v59Capturar, v59Viejo);
         }
 
         // cada panel: la imagen borrosa estirada, con la orilla corrida (el grosor) y mas clara
@@ -252,15 +259,6 @@ namespace Rocola
             izq = der = Rectangle.Empty; radio = 0f;
             if (!searchOpen || searchOverlay == null || !searchOverlay.Nuevo || !RocolaOsViva.Vidrio) return false;
             return searchOverlay.RocolaOsBusVidrio59(out izq, out der, out radio);
-        }
-        internal bool RocolaOsVidrio59Barra() { return !attractOn && !videoFull && !configMode; }
-
-        // (gancho de EnsureUiBotOverlay) el vidrio de la barra de abajo, debajo de lo que lleva
-        private void RocolaOsVidrio59Franja(SKCanvas g, int w, int bh)
-        {
-            if (!RocolaOsVidrio59.Va || !RocolaOsVidrio59Barra()) return;
-            float s = Math.Max(0.8f, ClientSize.Height / 1024f);
-            RocolaOsVidrio59.Horneada(g, new SKRect(0, 0, w, bh), 0f, s);
         }
         // (gancho de BakeSongGlassTint, por EnsureSongPiece) el vidrio de la lista del disco
         private static SKBitmap RocolaOsVidrio59Lista(int w, int h)

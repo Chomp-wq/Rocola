@@ -29,11 +29,11 @@ namespace Rocola
             // 2: a 60 cuadros por segundo, cuantas veces se copia el cielo en 10 s
             double ultima = -1e9; int veces = 0, cuadros = 0;
             for (int i = 0; i < 600; i++) if (RocolaOsVidrio59.Toca(i * 1000.0 / 60.0, ref ultima, true, ref cuadros)) veces++;
-            Ve(veces >= 100 && veces <= 125, "se rehace " + (veces / 10.0).ToString("0.0") + " veces por segundo");
-            // (un equipo lento, a 5 cuadros por segundo: tampoco copia en cada cuadro)
+            Ve(veces >= 9 && veces <= 11, "se rehace " + veces + " veces en 10 segundos");
+            // (un equipo lento, a 2 cuadros por segundo: tampoco copia en cada cuadro)
             ultima = -1e9; veces = 0; cuadros = 0;
-            for (int i = 0; i < 100; i++) if (RocolaOsVidrio59.Toca(i * 200.0, ref ultima, true, ref cuadros)) veces++;
-            Ve(veces <= 21, "a 5 cuadros por segundo copia " + veces + " de 100 cuadros");
+            for (int i = 0; i < 100; i++) if (RocolaOsVidrio59.Toca(i * 500.0, ref ultima, true, ref cuadros)) veces++;
+            Ve(veces <= 21, "a 2 cuadros por segundo copia " + veces + " de 100 cuadros");
             // 3: huecos: dos portadas lejos y una bajo el panel
             int[] h = new int[64];
             RocolaOsVidrio59.Panel[] v = new RocolaOsVidrio59.Panel[1];
@@ -44,9 +44,19 @@ namespace Rocola
             Ve(n == 2 && h[0] == 10 && h[4] == 100 && cambio == -200L * 200L, "al copiar el cielo: se quitan solo los huecos cerca del panel (" + n + ")");
             Portadas(h);
             n = RocolaOsVidrio59.Recorta(h, 3, 16, v, 1, false, 1280, 1024, 24, out cambio);
-            int x0 = h[12], y0 = h[13], x1 = h[14], y1 = h[15];
-            double dentro = 28 * (1 - Math.Sqrt(0.5));   // lo que la esquina redonda deja fuera
-            Ve(n == 4 && x0 >= 546 + dentro && y0 >= 233 + dentro && x1 <= 1252 - dentro && y1 <= 907 - dentro, "el hueco del panel queda por dentro de sus esquinas: " + x0 + "," + y0 + " a " + x1 + "," + y1);
+            bool dentro = n == 6;
+            long area = 0;
+            for (int i = 3; i < n; i++)
+            {
+                int x0 = h[i * 4], y0 = h[i * 4 + 1], x1 = h[i * 4 + 2], y1 = h[i * 4 + 3];
+                area += (long)(x1 - x0) * (y1 - y0);
+                foreach (int x in new[] { x0, x1 }) foreach (int y in new[] { y0, y1 })
+                {   // cada punta del hueco, dentro del panel redondo
+                    double ex = Math.Max(0, Math.Max(546 + 28 - x, x - (1252 - 28))), ey = Math.Max(0, Math.Max(233 + 28 - y, y - (907 - 28)));
+                    if (x < 546 || x > 1252 || y < 233 || y > 907 || Math.Sqrt(ex * ex + ey * ey) > 28.01) dentro = false;
+                }
+            }
+            Ve(dentro && area > 0.97 * 706 * 674, "los huecos del panel: dentro de sus esquinas y casi todo el panel (" + (100 * area / (706 * 674)) + " %)");
             v[0].Alfa = 0.6f; Portadas(h);
             Ve(RocolaOsVidrio59.Recorta(h, 3, 16, v, 1, false, 1280, 1024, 24, out cambio) == 3, "un panel a medio aparecer no deja hueco");
             // 4: sin memoria nueva por cuadro
