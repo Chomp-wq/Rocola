@@ -14,6 +14,7 @@ namespace Rocola
         // Spotify. null = el de XP.
         private SKBitmap RocolaOsAsistenteMenuPinta(int w, int h, int seleccion)
         {
+            if (rocolaOsMrMenu) return RocolaOsMenuPinta(w, h, seleccion);   // (la 59) el menu del boton rojo
             if (rocolaOsF18) return RocolaOsFv3AyudaPinta(w, h);   // (la 55, FV3, F18) «¿Necesitas ayuda?» con VERDE = si y ROJO = no
             if (!rocolaOsAsSpotify) return null;
             if (rocolaOsAsMenu == 0)

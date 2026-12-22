@@ -2172,7 +2172,7 @@ namespace Rocola
         private void MoveInPage(int delta)
         {
             int cnt = PageDiscCount();
-            if (cnt == 0) return;
+            if (cnt == 0 || RocolaOsUsoPagina(delta, cnt)) return;   // ROCOLA OS g1882: (XP) if (cnt == 0) return; — (la 59) la derecha en el ultimo disco pasa de pagina (RocolaOs/RocolaOs.UsoBotones.cs); apagada, la vuelta de XP
             int local = selAlbumIndex - page * PageSize + delta;
             local = RocolaOsSaltaPared(((local % cnt) + cnt) % cnt, cnt, delta);   // modulo con negativos: -1 -> ultimo, cnt -> primero   // ROCOLA OS g851: (XP) local = ((local % cnt) + cnt) % cnt;   // modulo con negativos: -1 -> ultimo, cnt -> primero — en una pared del buscador con Spotify no disponible, las flechas saltan las casillas de Spotify tenues (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, el mismo valor
             selAlbumIndex = page * PageSize + local;

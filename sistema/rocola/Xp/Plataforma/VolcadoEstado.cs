@@ -71,6 +71,7 @@ namespace Rocola
             sb.Append("asistente_botones=").Append(VolcadoEstado.B(configMode)).Append('\n');
             sb.Append("atraccion=").Append(VolcadoEstado.B(attractOn)).Append('\n');
             sb.Append("mantenimiento=").Append(VolcadoEstado.B(maintMode)).Append('\n');
+            RocolaOsUsoEstado(sb);   // (la 59) el menu del rojo, el panel de letras y el disco abierto (RocolaOs/RocolaOs.UsoBotones.cs)
             // (port nativo, ventanas2 H) el foco y la activa son de una hoja nativa (Nativo/Hoja.cs) o, si no, de la ventana de la rocola
             // (form1-sin-form), que es la pantalla nativa y da los nombres ya hechos (PantallaRocola.Ventana.cs: «Form1'Rocola'», la vista, «nadie»)
             sb.Append("foco=").Append(Hoja.Foco != null ? TrazaVentanas.Pieza(Hoja.Foco) : PantallaRocola.NombreDelFoco).Append('\n');
