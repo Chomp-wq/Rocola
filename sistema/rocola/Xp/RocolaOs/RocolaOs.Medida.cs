@@ -662,6 +662,7 @@ namespace Rocola
             for (int size = 2; size <= n; size <<= 1)
             {
                 int half = size >> 1, o = half - 1;
+                if (RocolaOsFftVectores.DosEtapas(re, im, cs, sn, n, half)) { size <<= 1; continue; }   // (la 59) esta y la siguiente de una pasada
                 if (RocolaOsFftVectores.Etapa(re, im, cs, sn, n, half)) continue;   // (la 55, PH: de cuatro en cuatro con AVX, las mismas cuentas; RocolaOs.FftVectores.cs)
                 for (int i = 0; i < n; i += size)
                     for (int j = i, k = o; j < i + half; j++, k++)
