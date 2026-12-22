@@ -305,7 +305,7 @@ namespace Rocola
                 V3(filo, f++, x0, y0, dentro); V3(filo, f++, x1, y1, dentro); V3(filo, f++, x1 + qx, y1 + qy, fuera);
                 V3(filo, f++, x0, y0, dentro); V3(filo, f++, x1 + qx, y1 + qy, fuera); V3(filo, f++, x0 + qx, y0 + qy, fuera);
             }
-            nFilo = f - f0;
+            nFilo = f - f0; if (!eco) RocolaOsCnEstrella(caras, c0, v - c0, filo, f0, f - f0, cx, cy);   // ROCOLA OS g2343: (XP) nFilo = f - f0; — (cielo nuevo) la estrella toma la luz del astro
             return v - c0;
         }
         private static void V3(Tarjeta.Vtx[] a, int i, float x, float y, uint c)

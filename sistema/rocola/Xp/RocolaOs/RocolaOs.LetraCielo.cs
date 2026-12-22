@@ -549,7 +549,7 @@ namespace Rocola
                 float d = (y - gAnc) / gNom, a, b, s, pv = 0f;
                 if (it.Sinc)
                 {
-                    a = RocolaOsLetraModelo.AlfaD(d); b = RocolaOsLetraModelo.BlurD(d); s = RocolaOsLetraModelo.EscalaD(d);
+                    a = RocolaOsCnLz.Verso(RocolaOsLetraModelo.AlfaD(d)); b = RocolaOsLetraModelo.BlurD(d); s = RocolaOsLetraModelo.EscalaD(d);
                     if (it.Verso[k] < 0) { if (k != letraCurNew) continue; pv = RocolaOsLetraModelo.PuntosVis(it, k, pos); if (pv <= 0.004f) continue; }
                     if (k == letraCurNew) letraCurY = y;
                 }

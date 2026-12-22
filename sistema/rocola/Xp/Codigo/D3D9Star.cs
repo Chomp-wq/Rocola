@@ -659,7 +659,7 @@ namespace Rocola
             // Solo geometria y sombreado: la textura y la opacidad siguen vivas en cada dibujo.
             // Cuatro poses acotadas; ninguna referencia a texturas ni bitmaps en esta cache.
             cubeBatchV = pose.Vertices;
-            if (pose.N > 0) Draw(cubeBatchV, pose.N / 3);
+            if (pose.N > 0) { Draw(RocolaOsCnCubo(cubeBatchV, pose.N, ax, ay, aw, ah, textured, alpha), pose.N / 3); RocolaOsCnCanto(); }   // ROCOLA OS g2345: (XP) if (pose.N > 0) Draw(cubeBatchV, pose.N / 3); — (cielo nuevo) las caras del cubo toman la luz y su canto brilla
         }
         // Construye la cara (2 triangulos) con sus 4 esquinas ROTADAS el bamboleo alrededor de (cx,cy).
         private static void CubeFace(Tarjeta.Vtx[] v, float x0, float y0, float x1, float y1,
@@ -3023,7 +3023,7 @@ namespace Rocola
         private void DrawAtlasCell(IntPtr tex, GpuGridCell c, float u, float v, uint color)
         {
             AtlasCellVertices(c, u, v, color, atlasQuad);
-            stars.DrawTexturedBatch(tex, atlasQuad, c.Layout.Separate ? 14 : 6); // etiquetas/contorno, un envio
+            stars.DrawTexturedBatch(tex, RocolaOsCnCelda(atlasQuad, c), c.Layout.Separate ? 14 : 6); // etiquetas/contorno, un envio   // ROCOLA OS g2342: (XP) stars.DrawTexturedBatch(tex, atlasQuad, c.Layout.Separate ? 14 : 6); // etiquetas/contorno, un envio — (cielo nuevo) la cara de la portada toma la luz
         }
         internal static void AtlasCellVertices(GpuGridCell c, float u, float v, uint color, Tarjeta.Vtx[] result)
         {
