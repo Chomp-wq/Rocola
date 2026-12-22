@@ -33,9 +33,10 @@ namespace Rocola
         private static string ultimo = "";   // «21:42» del ultimo guardado de esta sesion
 
         // cada latido (hilo de la pantalla): el anillo de 20 s solo existe con la clave encendida
-        internal static void Late()
+        internal static void Late(Form1 f)
         {
             bool on = Activa;
+            if (on && f != null && RocolaOsSonoMal.Activa) RocolaOsSonoMal.Marca(f.RocolaOsSonoMalCancion());   // (la 59) lo de los ultimos 20 s
             if (on && !SalidaNueva.AnilloReservado) SalidaNueva.AnilloReserva();
             else if (!on && SalidaNueva.AnilloReservado) SalidaNueva.AnilloSuelta();
         }
@@ -53,7 +54,8 @@ namespace Rocola
         }
 
         // la orden (hilo de la pantalla). cuerpo: lo que el telefono veia (el estado sin el envoltorio). Devuelve el mensaje de error o null; hora: «21:42»
-        internal static string Orden(string nombre, Dictionary<string, string> q, string cuerpo, out string hora)
+        internal static string Orden(string nombre, Dictionary<string, string> q, string cuerpo, out string hora) { return Orden(nombre, q, cuerpo, null, out hora); }
+        internal static string Orden(string nombre, Dictionary<string, string> q, string cuerpo, Form1 f, out string hora)
         {
             hora = null;
             string que; q.TryGetValue("que", out que);
@@ -67,9 +69,11 @@ namespace Rocola
             try { string r = RocolaOs.Run("rocola-vivo.txt"); if (File.Exists(r)) vivo = File.ReadAllText(r); } catch (Exception ex) { vivo = "(no se pudo leer: " + ex.Message + ")"; }
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«Algo pasó» desde el telefono «" + nombre + "»: " + Texto[i] + " (se guarda lo de los ultimos " + MinutosAtras + " min" + (i == 2 ? " y los ultimos 20 s de sonido" : "") + ")");
             string h = hora;
+            RocolaOsSonoMal.Ultimos? datos = i == 2 && RocolaOsSonoMal.Activa ? RocolaOsSonoMal.Lee(f != null ? f.RocolaOsSonoMalCancion() : null) : (RocolaOsSonoMal.Ultimos?)null;
+            int vol = SalidaNueva.VolumenDb;
             Thread t = new Thread(delegate ()
             {
-                try { Guarda(ahora, nombre, i, cuerpo, vivo); ultimo = h; }
+                try { Guarda(ahora, nombre, i, cuerpo, vivo, datos, vol); ultimo = h; }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "«Algo pasó»: guardar", ex); }
                 finally { guardando = false; }
             }) { IsBackground = true, Name = "algo paso: guarda", Priority = ThreadPriority.BelowNormal };
@@ -78,7 +82,8 @@ namespace Rocola
         }
 
         // ------------------------------------------------------------------ guardar (en su hilo)
-        internal static void Guarda(DateTime ahora, string nombre, int i, string cuerpo, string vivo)
+        internal static void Guarda(DateTime ahora, string nombre, int i, string cuerpo, string vivo) { Guarda(ahora, nombre, i, cuerpo, vivo, null, 0); }
+        internal static void Guarda(DateTime ahora, string nombre, int i, string cuerpo, string vivo, RocolaOsSonoMal.Ultimos? datos, int volumenDb)
         {
             string dir = Dir; Directory.CreateDirectory(dir);
             string bas = "algo-paso-" + ahora.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture) + "-" + Que[i];
@@ -99,6 +104,7 @@ namespace Rocola
                       .Append(" s de lo que salio al convertidor: 44 100 Hz, estereo, 16 bits)\n");
                 }
                 else sb.Append("Sonido: no hay (la salida nueva no estaba sonando por la tarjeta, o un video la tenia)\n");
+                if (datos.HasValue) sb.Append('\n').Append(RocolaOsSonoMal.Titulo).Append('\n').Append(RocolaOsSonoMal.Resumen(datos.Value, pcm, n, volumenDb));
             }
             sb.Append('\n');
             sb.Append("== Lo que veia el telefono (lo que suena, la cola y los creditos)\n").Append(cuerpo ?? "").Append("\n\n");

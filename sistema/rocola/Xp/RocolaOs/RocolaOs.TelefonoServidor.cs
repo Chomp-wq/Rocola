@@ -303,7 +303,7 @@ namespace Rocola
         // ================================================================== lo que se contesta
         private const string SinGuardar = "Cache-Control: no-store\r\n", UnDia = "Cache-Control: private, max-age=86400\r\n";
         private const string Seguridad = "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n"
-            + "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n";
+            + "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; media-src blob:; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n";
         internal static byte[] Bytes(string s) { return new UTF8Encoding(false).GetBytes(s); }
         private static string Frase(int c)
         {
@@ -443,6 +443,17 @@ namespace Rocola
                         string c2 = RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out cod, out mal2, out nada, false);
                         if (c2 == null) { Envia(ns, cod, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(mal2 ?? "") + "}")); return; }
                         Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, c2)); return;
+                    }
+                    // (la 59) «Sono mal»: las grabaciones y lo apuntado, solo para el dueno (el encargado ya recibio su 403 arriba)
+                    case "api/sonomal":
+                        if (!RocolaOsSonoMal.Activa) break;
+                        Envia(ns, 200, "application/json; charset=utf-8", Bytes(RocolaOsSonoMal.ListaJson())); return;
+                    case "descarga/sonomal.wav":
+                    {
+                        string f9; p.Q.TryGetValue("f", out f9);
+                        string r9 = RocolaOsSonoMal.Activa ? RocolaOsSonoMal.Ruta(f9) : null;
+                        if (r9 == null) break;
+                        EnviaArchivo(ns, r9, "audio/wav", f9); return;
                     }
                     case "descarga/bitacora.zip":
                     {
