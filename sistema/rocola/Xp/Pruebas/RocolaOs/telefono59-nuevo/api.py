@@ -373,14 +373,23 @@ def escena_reabre():
     print('== reabre (SIGUSR1: aleatorio, repetir, «enterado» y la fila siguen; con SIGTERM se apagan)')
     r = Rocola('reabre')
     if not r.arranca(): return
-    for q in ('Amanecer Contigo', 'Ruido de Fondo', 'Mirando la Luna'): pon(q)
+    for q in ('Amanecer Contigo', 'Ruido de Fondo', 'Mirando la Luna', 'Noche de Tormenta'): pon(q)
+    l = locales('Sin Portada'); pide('POST', 'api/pedir/poner', k=KE, id=l[0]['ref'])
+    time.sleep(1.2)
+    orden0 = titulos(); por0 = dict(zip(titulos(), [x['por'] for x in fila()]))
     pide('POST', 'api/c59/aleatorio', on=1); pide('POST', 'api/c59/repetir', modo=1); pide('POST', 'api/c59/visto')
     time.sleep(2)
     n = len(fila())
     r.cierra(signal.SIGUSR1)
     if not r.arranca(): return
     c = c59()
-    si('reapertura: siguen aleatorio 1, repetir 1, la fila «celular» y «nuevo» visto', c.get('aleatorio') == 1 and c.get('repetir') == 1 and c.get('nuevo') == 0 and espera(lambda: len(fila()) >= n - 1, 20) and all(x['por'] == 'celular' for x in fila()), c)
+    si('reapertura: siguen aleatorio 1, repetir 1, la fila «celular» y «nuevo» visto', c.get('aleatorio') == 1 and c.get('repetir') == 1 and c.get('nuevo') == 0 and espera(lambda: len(fila()) >= n - 1, 20) and all(x['por'] in ('celular', 'encargado') for x in fila()), c)
+    por1 = dict(zip(titulos(), [x['por'] for x in fila()]))
+    si('reapertura: se conserva quien puso cada una (el encargado sigue «encargado»)', 'encargado' in por0.values() and all(por0.get(t) == v for t, v in por1.items()), (por0, por1))
+    pide('POST', 'api/c59/aleatorio', on=0); time.sleep(1.2)
+    ord1 = titulos()
+    si('reapertura y apagar el aleatorio: vuelve el orden de antes', ord1 == [t for t in orden0 if t in ord1] and len(ord1) >= 3, (orden0, ord1))
+    pide('POST', 'api/c59/aleatorio', on=1)
     si('reapertura: sin aviso de caida', not any(a['id'].startswith('caida-') for a in c.get('avisos', [])), c.get('avisos'))
     r.cierra(signal.SIGTERM)
     if not r.arranca(): return
@@ -425,7 +434,7 @@ def escena_spotify():
         si('abrir un disco de Spotify: llegan sus canciones', espera(abre, 40), v)
         s, p = pide('POST', 'api/c59/pon-disco', clave=sd[0]['clave'])
         si('pon-disco de Spotify: entran, creditos igual', s == 200 and p.get('entraron', 0) >= 1 and creditos() == cr, (s, p.get('error'), p.get('entraron'), p.get('fuera')))
-        si('... y quedan de telefono (celular), no como de un cliente', all(x['por'] == 'celular' for x in fila()), fila())
+        si('... y quedan de telefono (celular), no como de un cliente', all(x['por'] in ('celular', 'encargado') for x in fila()), fila())
     sa = [a for a in j.get('artistas', []) if a['spotify']]
     if sa:
         v = {}
