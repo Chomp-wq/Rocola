@@ -21,7 +21,7 @@ namespace Rocola
         private static int mal;
         private static void Si(string que, bool ok) { Console.WriteLine((ok ? "  BIEN " : "  MAL  ") + que); if (!ok) mal++; }
 
-        private const long NuevasPreguntas = 1L << RocolaOsAdivinaQ.Lugar | 1L << RocolaOsAdivinaQ.Cuantos | 1L << RocolaOsAdivinaQ.Voz | 1L << RocolaOsAdivinaQ.Familia | 1L << RocolaOsAdivinaQ.Sombrero;
+        private const long NuevasPreguntas = 1L << RocolaOsAdivinaQ.Lugar | 1L << RocolaOsAdivinaQ.Cuantos | 1L << RocolaOsAdivinaQ.Voz | 1L << RocolaOsAdivinaQ.Familia | 1L << RocolaOsAdivinaQ.Sombrero | 1L << RocolaOsAdivinaQ.PaisFuera;
 
         private static RocolaOsAdivinaTabla DeTexto(string s, RocolaOsAdivinaMemoria m = null) { return RocolaOsAdivinaTabla.Lee(new StringReader(s), m); }
 
@@ -35,10 +35,10 @@ namespace Rocola
             {
                 string quien = Uno("h", "h", "m", "g", "g"), musica = Uno("r", "n", "b", "c", "k", "p", "u", "rb", "nc", "kp"), pais = Uno("mx", "mx", "mx", "es", "ot");
                 bool g = quien == "g";
-                sb.Append(Uno("", "Los ", "Grupo ") + "Artista" + i.ToString(CultureInfo.InvariantCulture)).Append("\t\t").Append(quien).Append('\t').Append(musica).Append('\t')
+                sb.Append(Uno("", "Los ", "Grupo ") + "Artista" + i.ToString(CultureInfo.InvariantCulture)).Append("\tid").Append(i.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(quien).Append('\t').Append(musica).Append('\t')
                   .Append(Uno("1", "2", "3", "4", "23")).Append('\t').Append(pais).Append('\t').Append(g ? "" : Uno("v", "v", "v", "m")).Append('\t').Append(g ? "" : Uno("s", "n", "n")).Append('\t')
                   .Append(Uno("m", "a", "b", "g", "q", "o", "l", "t")).Append('\t').Append((1 + r.Next(100)).ToString(CultureInfo.InvariantCulture)).Append('\t')
-                  .Append(pais == "mx" ? Uno("no", "si", "ja", "ce", "su") : "US").Append('\t').Append(g ? Uno("2", "3", "4", "5", "5") : "").Append('\t').Append(g ? Uno("h", "h", "m", "a") : "").Append('\t')
+                  .Append(pais == "mx" ? Uno("no", "si", "ja", "ce", "su") : pais == "es" ? Uno("ES", "ES", "CO", "PR", "AR", "CL") : "US").Append('\t').Append(g ? Uno("2", "3", "4", "5", "5") : "").Append('\t').Append(g ? Uno("h", "h", "m", "a") : "").Append('\t')
                   .Append(Uno("s", "n", "n", "n")).Append('\t').Append(musica.IndexOf('r') >= 0 || musica.IndexOf('n') >= 0 ? Uno("s", "n") : "").Append("\tCancion\n");
             }
             return sb.ToString();
@@ -169,6 +169,35 @@ namespace Rocola
             Si("el mas pedido pesa mas", sp.Probabilidad(3) > sp.Probabilidad(2) * 1.3);
             RocolaOsAdivinaPartida cs = new RocolaOsAdivinaPartida(t, tuyos, true);
             Si("con Spotify salen todos y lo tuyo pesa 1,5", cs.Probabilidad(25) > 0 && Math.Abs(cs.Probabilidad(0) / cs.Probabilidad(25) - 1.5) < 1e-9);
+
+            RocolaOsAdivinaTabla ids = DeTexto("Con\tid1\th\tr\t1\tmx\t\t\t\t50\nSin\t\th\tr\t1\tmx\t\t\t\t50\n");
+            RocolaOsAdivinaPartida si = new RocolaOsAdivinaPartida(ids, nada, true, exigeId: true);
+            Si("en la rocola, el que no es tuyo y no trae id de Spotify no sale", si.Probabilidad(0) > 0 && si.Probabilidad(1) == 0);
+
+            // ---- lo que se anadio para la pantalla: de que pais, el sonido despues de la musica, el nombre
+            RocolaOsAdivinaTabla pa = DeTexto("A\t\th\tr\t1\tes\t\t\t\t50\t\t\t\t\t\t\nB\t\th\tr\t1\tes\t\t\t\t50\tCO\nC\t\th\tr\t1\tes\t\t\t\t50\tCL\n");
+            int pf = RocolaOsAdivinaQ.PaisFuera;
+            Si("de que pais: ES, CO, PR, AR y «De otro»", pa.Artistas[1].Dato[pf] == 1 << RocolaOsAdivinaQ.Indice(pf, "CO") && pa.Artistas[2].Dato[pf] == 1 << RocolaOsAdivinaQ.Indice(pf, "XX"));
+            int antesSonido = 0, antesPais = 0, paises = 0, nombreOtro = 0;
+            RocolaOsAdivinaTabla inv2 = DeTexto(Inventada(400, 9));
+            Random r2 = new Random(4);
+            for (int n = 0; n < 200; n++)
+            {
+                RocolaOsAdivinaPartida a = new RocolaOsAdivinaPartida(inv2, nada, true);
+                while (a.Estado != RocolaOsAdivinaEstado.Rendida)
+                {
+                    RocolaOsAdivinaPregunta q = a.Pregunta();
+                    if (q == null) { a.Ninguno(); continue; }
+                    int[] ya = a.Respuestas;
+                    if (q.Q == RocolaOsAdivinaQ.Sonido && ya[RocolaOsAdivinaQ.Musica] == -2) antesSonido++;
+                    if (q.Q == pf) { paises++; if (ya[RocolaOsAdivinaQ.Pais] != 1) antesPais++; }
+                    a.Contesta(q.Respuestas[r2.Next(q.Respuestas.Length)]);
+                }
+            }
+            foreach (RocolaOsAdivinaArtista a in inv2.Artistas) if ((a.Dato[RocolaOsAdivinaQ.Nombre] & (1 << RocolaOsAdivinaQ.Indice(RocolaOsAdivinaQ.Nombre, "o"))) != 0) nombreOtro++;
+            Si("el sonido no se pregunta antes que la musica", antesSonido == 0);
+            Si("de que pais solo si ya dijo «otro donde hablan espanol» (" + paises + " veces)", antesPais == 0 && paises > 0);
+            Si("el nombre no usa la forma «otro»", nombreOtro == 0);
 
             // ---- la primera pregunta y que cada una sea la mejor
             RocolaOsAdivinaTabla inv = DeTexto(Inventada(300, 3));

@@ -53,7 +53,7 @@ namespace Rocola
 
         internal static Rectangle AsistentePanelRect(int w, int h)
         {
-            w = Math.Max(1, w); h = Math.Max(1, h);
+            w = Math.Max(1, w); h = Math.Max(1, h); if (Form1.RocolaOsAdvTipo != 0) return Form1.RocolaOsAdvRect(w, h, Form1.RocolaOsAdvTipo);   // ROCOLA OS g2400: (XP) w = Math.Max(1, w); h = Math.Max(1, h); — (la 59) «No me acuerdo quién canta» (RocolaOs/RocolaOs.AdivinaPantalla.cs); sin partida abierta, igual
             int margen = Math.Min(20, Math.Max(2, w / 40));
             int x = Math.Min(w - 1, Math.Max(margen, (int)(w * .42f)));
             int y = Math.Min(h - 1, Math.Max(8, (int)(h * .12f)));
@@ -132,7 +132,7 @@ namespace Rocola
 
         internal static PointF AsistenteCentroFrente(int w, int h)
         {
-            Rectangle r = AsistentePanelRect(w, h);
+            Rectangle r = AsistentePanelRect(w, h); if (Form1.RocolaOsAdvRejilla) return Form1.RocolaOsAdvEstrellaCentro(w, h);   // ROCOLA OS g2401: (XP) Rectangle r = AsistentePanelRect(w, h); — (la 59) «No me acuerdo quién canta» (RocolaOs/RocolaOs.AdivinaPantalla.cs); sin partida abierta, igual
             float radio = AsistenteRadioFrente(w, h);
             // Mantenerla junto al globo tambien en 4K/ultrapanoramico: el tope
             // del tamano de la estrella no debe dejar medio metro de hueco.
@@ -143,7 +143,7 @@ namespace Rocola
 
         internal static float AsistenteRadioFrente(int w, int h)
         {
-            Rectangle r = AsistentePanelRect(w, h);
+            Rectangle r = AsistentePanelRect(w, h); if (Form1.RocolaOsAdvRejilla) return Form1.RocolaOsAdvEstrellaRadio(w, h);   // ROCOLA OS g2402: (XP) Rectangle r = AsistentePanelRect(w, h); — (la 59) «No me acuerdo quién canta» (RocolaOs/RocolaOs.AdivinaPantalla.cs); sin partida abierta, igual
             return Math.Max(1, Math.Min(220, Math.Min(w * .115f, r.Height * .32f)));
         }
 
@@ -171,7 +171,7 @@ namespace Rocola
         private float asistenteSelVis = -1f; private double asistenteSelMs;
         private void LatidoOpcionAsistente(Rectangle panel, float sube, float alfa)
         {
-            if (!(alfa > .02f) || panel.Width < 64 || panel.Height < 64) return;
+            if (Form1.RocolaOsAdvTipo != 0 || !(alfa > .02f) || panel.Width < 64 || panel.Height < 64) return;   // ROCOLA OS g2405: (XP) if (!(alfa > .02f) || panel.Width < 64 || panel.Height < 64) return; — (la 59) «No me acuerdo quién canta» (RocolaOs/RocolaOs.AdivinaPantalla.cs); sin partida abierta, igual
             double ahora = cuadroMs >= 0 ? cuadroMs : AhoraMs();
             int sel = Math.Max(0, Math.Min(Form1.RocolaOsAsistenteOpciones - 1, asistenteEstado.Seleccion));   // ROCOLA OS g73: (XP) int sel = Math.Max(0, Math.Min(Form1.AsistenteOpciones - 1, asistenteEstado.Seleccion)); — el latido del VERDE llega a la cuarta opcion (RocolaOs/RocolaOs.Asistente.cs; sin Spotify, las tres de XP)
             asistenteSelVis = AsistenteSigueSeleccion(asistenteSelVis, sel, (ahora - asistenteSelMs) / 1000.0, asistenteEstado.Animada);

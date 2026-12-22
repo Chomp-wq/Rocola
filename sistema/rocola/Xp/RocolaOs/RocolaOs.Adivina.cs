@@ -27,8 +27,8 @@ namespace Rocola
     // LAS PREGUNTAS y sus respuestas (los codigos de la tabla). El orden no se cambia: en rocola_adivina.txt van por su nombre.
     internal static class RocolaOsAdivinaQ
     {
-        internal const int Quien = 0, Musica = 1, Epoca = 2, Pais = 3, Lugar = 4, Vive = 5, Actua = 6, Sonido = 7, Nombre = 8, Cuantos = 9, Voz = 10, Familia = 11, Sombrero = 12;
-        internal static readonly string[] Claves = { "quien", "musica", "epoca", "pais", "lugar", "vive", "actua", "sonido", "nombre", "cuantos", "voz", "familia", "sombrero" };
+        internal const int Quien = 0, Musica = 1, Epoca = 2, Pais = 3, Lugar = 4, Vive = 5, Actua = 6, Sonido = 7, Nombre = 8, Cuantos = 9, Voz = 10, Familia = 11, Sombrero = 12, PaisFuera = 13;
+        internal static readonly string[] Claves = { "quien", "musica", "epoca", "pais", "lugar", "vive", "actua", "sonido", "nombre", "cuantos", "voz", "familia", "sombrero", "paisfuera" };
         internal static readonly string[][] Codigos =
         {
             new[] { "h", "m", "g" },                               // hombre, mujer, grupo o duo
@@ -44,8 +44,9 @@ namespace Rocola
             new[] { "h", "m", "a" },                               // la voz del grupo: hombre, mujer, los dos
             new[] { "s", "n" },                                    // hijo, padre, hermano o pareja de otro cantante
             new[] { "s", "n" },                                    // sombrero
+            new[] { "ES", "CO", "PR", "AR", "XX" },                // de que pais (solo si ya dijo «otro donde hablan espanol»)
         };
-        internal const int Cuantas = 13;
+        internal const int Cuantas = 14;
         internal static int Indice(int q, string codigo)
         {
             string[] c = Codigos[q];
@@ -216,7 +217,8 @@ namespace Rocola
             a.Dato[RocolaOsAdivinaQ.Vive] = Bits(RocolaOsAdivinaQ.Vive, c[6]);
             a.Dato[RocolaOsAdivinaQ.Actua] = Bits(RocolaOsAdivinaQ.Actua, c[7]);
             a.Dato[RocolaOsAdivinaQ.Sonido] = Bits(RocolaOsAdivinaQ.Sonido, c[8]);
-            if (c.Length > 10) a.Dato[RocolaOsAdivinaQ.Lugar] = Bits(RocolaOsAdivinaQ.Lugar, c[10]);   // (un pais ISO de fuera: aqui no se pregunta)
+            if (c.Length > 10) a.Dato[RocolaOsAdivinaQ.Lugar] = Bits(RocolaOsAdivinaQ.Lugar, c[10]);
+            if (c.Length > 10) a.Dato[RocolaOsAdivinaQ.PaisFuera] = PaisDeFuera(c[10].Trim());
             if (c.Length > 11) a.Dato[RocolaOsAdivinaQ.Cuantos] = Bits(RocolaOsAdivinaQ.Cuantos, c[11]);
             if (c.Length > 12) a.Dato[RocolaOsAdivinaQ.Voz] = Bits(RocolaOsAdivinaQ.Voz, c[12]);
             if (c.Length > 13) a.Dato[RocolaOsAdivinaQ.Familia] = Bits(RocolaOsAdivinaQ.Familia, c[13]);
@@ -243,17 +245,24 @@ namespace Rocola
             return bits;
         }
 
+        // el pais ISO de los de fuera: ES, CO, PR, AR; cualquier otro, XX («De otro»)
+        private static int PaisDeFuera(string v)
+        {
+            if (v.Length != 2 || !char.IsUpper(v[0]) || !char.IsUpper(v[1])) return 0;
+            int o = RocolaOsAdivinaQ.Indice(RocolaOsAdivinaQ.PaisFuera, v);
+            return 1 << (o >= 0 ? o : RocolaOsAdivinaQ.Indice(RocolaOsAdivinaQ.PaisFuera, "XX"));
+        }
+
         internal static int FormaDelNombre(string nombre, int quien)
         {
             string[] p = MotorBusqueda.Normaliza(nombre).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             if (p.Length == 0) return 0;
             string[] c = RocolaOsAdivinaQ.Codigos[RocolaOsAdivinaQ.Nombre];
             int bits = 0;
-            if (p[0] == "los" || p[0] == "las" || p[0] == "the") bits |= 1 << Array.IndexOf(c, "l");
+            if (p[0] == "los" || p[0] == "las" || p[0] == "la" || p[0] == "the") bits |= 1 << Array.IndexOf(c, "l");
             foreach (string x in p) if (x == "banda" || x == "grupo" || x == "sonora" || x == "conjunto") bits |= 1 << Array.IndexOf(c, "b");
             if (bits != 0) return bits;
-            bool persona = quien == 1 || quien == 2;   // (h o m)
-            return 1 << Array.IndexOf(c, p.Length == 1 ? "1" : persona ? "n" : "o");
+            return 1 << Array.IndexOf(c, p.Length == 1 ? "1" : "n");   // («otro» se junta con «Dos palabras o mas»)
         }
 
         private void Prepara()
@@ -344,10 +353,16 @@ namespace Rocola
 
         internal RocolaOsAdivinaEstado Estado { get; private set; }
         internal int Preguntas { get { return hechas; } }
+        internal int Ronda { get { return ronda; } }
+        // que tan cerca va: lo que juntan las 8 mejores (0 a 1)
+        internal double Cerca
+        {
+            get { double s = 0; foreach (int i in Mejores()) s += p[i]; return Math.Min(1, s); }
+        }
         internal int[] Respuestas { get { return (int[])respuesta.Clone(); } }
         internal double Probabilidad(int i) { return p[i]; }
 
-        internal RocolaOsAdivinaPartida(RocolaOsAdivinaTabla tabla, RocolaOsAdivinaCuentas cuentas, bool spotifyListo, int tope = TopeDeFabrica, long sinPreguntas = 0)
+        internal RocolaOsAdivinaPartida(RocolaOsAdivinaTabla tabla, RocolaOsAdivinaCuentas cuentas, bool spotifyListo, int tope = TopeDeFabrica, long sinPreguntas = 0, bool exigeId = false)
         {
             Tabla = tabla; this.tope = tope; this.sinPreguntas = sinPreguntas;
             int n = tabla == null ? 0 : tabla.Artistas.Count;
@@ -360,7 +375,7 @@ namespace Rocola
                 RocolaOsAdivinaArtista a = tabla.Artistas[i];
                 int veces = 0;
                 bool tuya = cuentas != null && cuentas.Veces.TryGetValue(a.Clave, out veces);
-                if (!tuya && !spotifyListo) continue;   // no hay nada que poner de el
+                if (!tuya && (!spotifyListo || exigeId && a.Id.Length == 0)) continue;   // no hay nada que poner de el
                 RocolaOsAdivinaMemoria.Uno u = tabla.Memoria.De(a.Clave);
                 double w = a.Peso * (tuya ? 1.5 : 1.0);
                 if (veces > 0) w *= 1 + Math.Min(0.5, 0.1 * Math.Log(1 + veces, 2));
@@ -466,6 +481,8 @@ namespace Rocola
             switch (q)
             {
                 case RocolaOsAdivinaQ.Lugar: return respuesta[RocolaOsAdivinaQ.Pais] == 0;   // solo si ya dijo Mexico
+                case RocolaOsAdivinaQ.PaisFuera: return respuesta[RocolaOsAdivinaQ.Pais] == 1;   // solo si dijo otro donde hablan espanol
+                case RocolaOsAdivinaQ.Sonido: return musica != -2;                            // despues de preguntar la musica
                 case RocolaOsAdivinaQ.Vive:
                 case RocolaOsAdivinaQ.Actua: return !grupo;
                 case RocolaOsAdivinaQ.Cuantos:
@@ -558,6 +575,7 @@ namespace Rocola
         internal static bool Encendida { get { return RocolaOs.Activo && RocolaOs.Encendida(Nombre); } }
 
         private static RocolaOsAdivinaTabla tabla;
+        internal static volatile bool Fallo;   // no se pudo leer la tabla
         private static int cargando;
         internal static RocolaOsAdivinaTabla Tabla { get { return Volatile.Read(ref tabla); } }   // null mientras no este
 
@@ -570,8 +588,10 @@ namespace Rocola
                 {
                     RocolaOsAdivinaTabla t = Carga(RocolaOs.Datos(Archivo));
                     if (t.Malos > 0) RocolaOs.Apunta(Nombre, "la tabla trae " + t.Malos.ToString(CultureInfo.InvariantCulture) + " renglones malos o repetidos (se saltan; el primero, " + t.PrimerMalo + ")");
+                    Fallo = t.Artistas.Count == 0;
                     Volatile.Write(ref tabla, t);
                 }
+                catch (Exception ex) { Fallo = true; RocolaOs.Falla(Nombre, "cargar la tabla", ex); }
                 finally { Volatile.Write(ref cargando, 0); }
             });
         }
@@ -641,29 +661,88 @@ namespace Rocola
         internal sealed class RocolaOsAdivinaFotoMusica
         {
             private readonly SearchItem[] indice; private readonly Dictionary<string, int> cuentas;
+            // (salen de Cuentas) tus discos y tu nombre de carpeta, por la clave de la tabla; y los otros nombres de tu biblioteca (clave tuya -> clave de la tabla)
+            internal readonly Dictionary<string, List<object>> Tuyos = new Dictionary<string, List<object>>(StringComparer.Ordinal);
+            internal readonly Dictionary<string, string> Nombres = new Dictionary<string, string>(StringComparer.Ordinal);
+            internal readonly Dictionary<string, string> Alias = new Dictionary<string, string>(StringComparer.Ordinal);
             private RocolaOsAdivinaFotoMusica(SearchItem[] i, Dictionary<string, int> c) { indice = i; cuentas = c; }
             internal static RocolaOsAdivinaFotoMusica De(Form1 f) { return new RocolaOsAdivinaFotoMusica(f.searchIndex.ToArray(), new Dictionary<string, int>(f.songCounts, f.songCounts.Comparer)); }
-            internal RocolaOsAdivinaCuentas Cuentas()
+
+            internal static string Clave(string nombre) { return RocolaOsInfArtKey(nombre).Replace("|", " "); }
+
+            // tabla y catalogo (el de la pared, ya en memoria; null vale) sirven para reconocer tu carpeta con otro nombre («Banda MS de Sergio Lizarraga»)
+            internal RocolaOsAdivinaCuentas Cuentas(RocolaOsAdivinaTabla t = null, byte[] catalogo = null)
             {
+                Dictionary<string, string> otros = OtrosNombres(t, catalogo);
+                HashSet<string> enTabla = new HashSet<string>(StringComparer.Ordinal);
+                if (t != null) foreach (RocolaOsAdivinaArtista a in t.Artistas) enTabla.Add(a.Clave);
                 RocolaOsAdivinaCuentas r = new RocolaOsAdivinaCuentas();
                 Dictionary<string, int> pedidas = RocolaOsPedidas.PorCancion();
                 foreach (SearchItem si in indice)
                 {
                     if (si == null || si.Kind != 0 || si.Albums == null || si.Albums.Count == 0) continue;
-                    string clave = RocolaOsInfArtKey(si.Display).Replace("|", " ");
+                    string suya = Clave(si.Display), clave = suya, o;
                     if (clave.Length == 0) continue;
+                    if (t != null && !enTabla.Contains(clave))
+                    {
+                        if (otros.TryGetValue(clave, out o) && o != null) clave = o;
+                        else if ((o = Corto(si.Display)) != null && enTabla.Contains(o)) clave = o;
+                    }
+                    if (clave != suya) Alias[suya] = clave;
                     int veces; r.Veces.TryGetValue(clave, out veces);
+                    List<object> l;
+                    if (!Tuyos.TryGetValue(clave, out l)) { Tuyos[clave] = l = new List<object>(); Nombres[clave] = si.Display; }
                     foreach (Album al in si.Albums)
                     {
                         if (al == null || al.Tracks == null) continue;
-                        foreach (Track t in al.Tracks)
+                        if (!l.Contains(al)) l.Add(al);
+                        foreach (Track tr in al.Tracks)
                         {
-                            if (t == null || t.Path == null) continue;
-                            int a, b; cuentas.TryGetValue(t.Path, out a); pedidas.TryGetValue(t.Path, out b);
+                            if (tr == null || tr.Path == null) continue;
+                            int a, b; cuentas.TryGetValue(tr.Path, out a); pedidas.TryGetValue(tr.Path, out b);
                             veces += Math.Max(a, b);   // (las dos cuentan las mismas pedidas: no se suman)
                         }
                     }
                     r.Veces[clave] = veces;
+                }
+                return r;
+            }
+
+            // «Banda MS de Sergio Lizarraga» -> la clave de «Banda MS». Solo grupos que empiezan asi y con dos palabras o mas antes del « de »: si duda, no
+            private static string Corto(string nombre)
+            {
+                string n = MotorBusqueda.Normaliza(nombre);
+                if (!(n.StartsWith("banda ", StringComparison.Ordinal) || n.StartsWith("grupo ", StringComparison.Ordinal) || n.StartsWith("conjunto ", StringComparison.Ordinal))) return null;
+                int i = n.IndexOf(" de ", StringComparison.Ordinal);
+                if (i < 0 || n.Substring(0, i).IndexOf(' ') < 0) return null;
+                return Clave(n.Substring(0, i));
+            }
+
+            // por el id de Spotify: el nombre que da el catalogo a ese artista -> su clave en la tabla (null: dos de la tabla caen en el mismo nombre)
+            private static Dictionary<string, string> OtrosNombres(RocolaOsAdivinaTabla t, byte[] d)
+            {
+                Dictionary<string, string> r = new Dictionary<string, string>(StringComparer.Ordinal);
+                if (t == null || d == null) return r;
+                Dictionary<string, string> porId = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (RocolaOsAdivinaArtista a in t.Artistas) if (a.Id.Length > 0) porId[a.Id] = a.Clave;
+                if (porId.Count == 0) return r;
+                int[] lim = new int[16];
+                for (int pos = 0; pos < d.Length;)
+                {
+                    int fin = Array.IndexOf(d, (byte)'\n', pos);
+                    if (fin < 0) fin = d.Length;
+                    if (fin - pos >= 2 && d[pos] == (byte)'A' && d[pos + 1] == (byte)'\t')
+                    {
+                        int f = d[fin - 1] == (byte)'\r' ? fin - 1 : fin, n = RocolaOsPgCampos(d, pos, f, lim);
+                        string clave;
+                        if (n > 4 && porId.TryGetValue(RocolaOsPgTexto(d, lim, 4, n).Trim(), out clave))
+                        {
+                            string otro = Clave(RocolaOsPgTexto(d, lim, 1, n));
+                            string ya;
+                            if (otro.Length > 0 && otro != clave) r[otro] = r.TryGetValue(otro, out ya) && ya != clave ? null : clave;
+                        }
+                    }
+                    pos = fin + 1;
                 }
                 return r;
             }
