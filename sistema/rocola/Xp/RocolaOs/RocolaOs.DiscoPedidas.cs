@@ -1,8 +1,8 @@
 // (la 59; el dueno, 22-12-2026) EL DISCO COMO UN TOP (clave disco_pedidas, encendida). Al ENTRAR a un disco sus canciones salen de la mas
 // pedida a la menos; las que nadie ha pedido, despues, y los empates, en el orden del disco. Las 3 primeras llevan medalla (oro, plata,
 // bronce) y un tinte de su metal; los demas numeros, circulo azul (en cola, verde), y la que suena su pastilla «SONANDO». Sin veces.
-// Solo se ordena songItems (NUNCA a.Tracks) y se queda fijo mientras el disco esta abierto. Ni videos, «Lo mas sonado» o el disco dorado
-// (ese no se ordena, pero lleva los mismos circulos y letreros). Las cuentas, una sola funcion para la lista y la ficha rapida: las tuyas
+// Solo se ordena songItems (NUNCA a.Tracks) y se queda fijo mientras el disco esta abierto: si llegan mas canciones, van al final.
+// Ni videos ni «Lo mas sonado». «Lo mejor de ARTISTA» (dorado o no) no se ordena, pero lleva los mismos circulos y letreros. Las cuentas, una sola funcion para la lista y la ficha rapida: las tuyas
 // las de la ficha (songCounts) y las de Spotify sus ultimos 7 dias. Con la clave en 0, como antes.
 using System;
 using System.Collections.Generic;
@@ -108,8 +108,50 @@ namespace Rocola
             return RocolaOsDp.Puesta && a != null && a.TrackInfo == null && !a.IsTop && !a.TopIsVideo && currentLetter != VideoMark;
         }
 
-        // cada vez que la lista del disco se llena (al entrar, o al llegar las canciones de Spotify): el orden y lo que llevara
-        // pintado, que se quedan fijos hasta que se vuelva a llenar
+        // «Lo mejor de ARTISTA», con su disco dorado o sin el: ya es una lista de lo mejor y se sigue completando sola
+        private bool RocolaOsDpLoMejor(Album a)
+        {
+            return RocolaOsDoradoEs(a) || (a != null && rocolaOsSpCancionesDe != null && rocolaOsSpCancionesDe.ContainsKey(a));
+        }
+
+        // Llegaron canciones de Spotify con el disco abierto. Si ya habia lista, no se vuelve a ordenar: las que estan se quedan en
+        // su sitio y con su medalla (se buscan por su ruta), las nuevas van al final y el cursor sigue en su cancion. Si solo estaba
+        // «Cargando canciones…» (o con la clave apagada), como al entrar.
+        private void RocolaOsDpLlena(Album a)
+        {
+            bool habia = songList != null && songList.dpLetreros && songItems.Count > 0 && !RocolaOsFichaEsFila(songItems[0] as Track);
+            if (!habia)
+            {
+                songItems.Clear();
+                for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
+                RocolaOsDpOrdena(a);
+                songSel = 0;
+                return;
+            }
+            int n = a.Tracks.Count, medallas = 0, sel = -1;
+            var orden = new List<int>(n);
+            var puesta = new bool[n];
+            for (int k = 0; k < songItems.Count; k++)
+            {
+                string ruta = (songItems[k] as Track)?.Path;
+                int i = 0;
+                while (i < n && (puesta[i] || a.Tracks[i].Path != ruta)) i++;
+                if (i == n) continue;
+                puesta[i] = true;
+                if (k < songList.dpMedallas) medallas++;
+                if (k == songSel) sel = orden.Count;
+                orden.Add(i);
+            }
+            for (int i = 0; i < n; i++) if (!puesta[i]) orden.Add(i);
+            songItems.Clear();
+            foreach (int i in orden) songItems.Add(a.Tracks[i]);
+            if (sel >= 0) songSel = sel;
+            rocolaOsDpOrig = orden.ToArray();
+            songList.dpMedallas = medallas;
+            rocolaOsD59De = null; rocolaOsD59TituloDe = null; songList.Datos++;
+        }
+
+        // al entrar al disco: el orden y lo que llevara pintado, que se quedan fijos mientras esta abierto
         private void RocolaOsDpOrdena(Album a)
         {
             if (songList == null) return;
@@ -117,7 +159,7 @@ namespace Rocola
             songList.dpLetreros = gpuEnabled && RocolaOsDpVa(a);
             songList.dpMedallas = 0;
             int n = songItems.Count;
-            if (songList.dpLetreros && !RocolaOsDoradoEs(a) && n > 1)
+            if (songList.dpLetreros && !RocolaOsDpLoMejor(a) && n > 1)
             {
                 var antes = songItems.ToArray();
                 var rutas = new string[n];
@@ -141,7 +183,7 @@ namespace Rocola
         private static bool rocolaOsDpFichaMetal;
         private IDictionary<string, int> RocolaOsDpCuentasFicha(Album a, IList<string> rutas)
         {
-            rocolaOsDpFichaMetal = RocolaOsDpVa(a) && !RocolaOsDoradoEs(a);
+            rocolaOsDpFichaMetal = RocolaOsDpVa(a) && !RocolaOsDpLoMejor(a);
             return rocolaOsDpFichaMetal ? RocolaOsDpCuentas(rutas) : songCounts;
         }
         private static bool RocolaOsDpFicha(SKCanvas g, int k, RectangleF rc, int[] veces, string familia)
@@ -163,10 +205,13 @@ namespace Rocola
             // de fondo exacto, asi que un tinte mezclado dentro saldria como mancha del color del genero: va DEBAJO de la pagina, al componerla
             // (g2387 a g2389). Con la lista opaca, dentro de la pagina (g2383).
             private int dpVisto, dpPrevio;   // la primera cancion de la pagina de ahora y de la que se va (para el hojeo)
+            // LAS MEDALLAS, igual: su orilla suave mezclada con el fondo que se quita dejaba puntitos oscuros. Con la lista
+            // transparente van debajo, sobre su tinte y con su sombra, y la pagina no pinta nada en su sitio (salvo la elegida).
+            private bool DpPorDebajo { get { return RocolaOs.LaRocola?.cancionesTransparentes ?? true; } }
 
             private void RocolaOsDpTinte(SKCanvas g, int idx, Rectangle r)
             {
-                if (idx >= dpMedallas || (RocolaOs.LaRocola?.cancionesTransparentes ?? true)) return;
+                if (idx >= dpMedallas || DpPorDebajo) return;
                 RocolaOsDpPintaTinte(g, idx, r);
             }
             // los tintes de la pagina de ahora o de la que se va, corrida (dx, dy) como ella
@@ -187,30 +232,76 @@ namespace Rocola
                 using (SKShader s = SKShader.CreateLinearGradient(new SKPoint(caja.Left, 0), new SKPoint(caja.Right, 0), new[] { c.WithAlpha(82), c.WithAlpha(13), c.WithAlpha(0) }, new[] { 0f, .62f, 1f }, SKShaderTileMode.Clamp))
                 using (SKPaint p = new SKPaint { IsAntialias = true, Shader = s })
                     g.DrawRoundRect(caja, 12, 12, p);
+                if (DpPorDebajo)
+                {
+                    float rad = Math.Min(11f, RowH * 0.34f);
+#if ROCOLA_GPU
+                    if ((Vivo & VivoGrande) != 0) rad = RadioGrande(RowH);
+#endif
+                    RocolaOsDpPintaCirculo(g, Filtro.Bilineal, false, false, idx, idx, rad, r.X, r.Y + RowH * 0.5f, true);
+                }
 #if ROCOLA_GPU
                 if (recorte != -1) g.RestoreToCount(recorte);
 #endif
             }
 
-            // el circulo nuevo, encima del de XP (es un poco mas grande y lo tapa entero)
+            // LA QUE SUENA Y ADEMAS ESTA EN COLA: la pastilla ambar solo con sus barritas, sin «SONANDO», para que el nombre quepa
+            private int RocolaOsDpSonandoCorta(SKCanvas g, Filtro filtro, bool copia, bool medio, int idx, ref float xMarca, float cy, int hCola)
+            {
+                int barra = Math.Max(2, (int)Math.Round(hCola * .12f)), hueco = Math.Max(1, (int)Math.Round(hCola * .08f));
+                int ancho = 4 * barra + 3 * hueco, pad = (int)(hCola * .5f), wp = ancho + 2 * pad;
+                float alto = (float)Math.Round(hCola * .56f);
+                xMarca -= wp;
+                int px = (int)xMarca, py = (int)(cy - hCola * 0.5f);
+                SKBitmap pas = Pastilla(true, wp, hCola);
+                if (pas != null) Imagenes.Pinta(g, pas, new SKRect(0, 0, pas.Width, pas.Height), new SKRect(px, py, px + pas.Width, py + pas.Height), filtro, medio, copia);
+#if ROCOLA_GPU
+                if ((Vivo & VivoEq) != 0)   // las barritas que se mueven las pone la tarjeta, como en la pastilla larga
+                {
+                    eqIdx = idx; eqX = px + pad; eqW = ancho; eqH = alto; eqBarra = barra; eqHueco = hueco;
+                }
+                else
+#endif
+                {
+                    float[] h = { .45f, .9f, .65f, 1f };
+                    using (SKPaint p = new SKPaint { IsAntialias = true, Color = SonAmbar.Sk() })
+                        for (int k = 0; k < 4; k++) g.DrawRect(px + pad + k * (barra + hueco), cy + alto / 2f - alto * h[k], barra, alto * h[k], p);
+                }
+                xMarca -= 8;
+                return wp + 8;
+            }
+
+            // el circulo nuevo (con dpLetreros, el de XP y su numero no se pintan)
             private void RocolaOsDpCirculo(SKCanvas g, Filtro filtro, bool medio, bool copia, int idx, float rad, float cy, bool enCola)
             {
-                if (!dpLetreros) return;
+                if (!dpLetreros || (idx < dpMedallas && idx != Sel && DpPorDebajo)) return;
+                RocolaOsDpPintaCirculo(g, filtro, medio, copia, idx, idx < dpMedallas ? idx : enCola ? RocolaOsDp.Verde : RocolaOsDp.Azul, rad, 0, cy, false);
+            }
+            private void RocolaOsDpPintaCirculo(SKCanvas g, Filtro filtro, bool medio, bool copia, int idx, int tipo, float rad, int x, float cy, bool sombra)
+            {
                 if (rad != dpRad || dpFamilia != Font.Familia)
                 {
-                    foreach (SKBitmap x in dpCirculos.Values) x.Dispose();
+                    foreach (SKBitmap v in dpCirculos.Values) v.Dispose();
                     dpCirculos.Clear(); dpRad = rad; dpFamilia = Font.Familia;
                 }
-                int tipo = idx < dpMedallas ? idx : enCola ? RocolaOsDp.Verde : RocolaOsDp.Azul;
+                int clave = idx * 16 + tipo + (sombra ? 8 : 0);
                 SKBitmap b;
-                if (!dpCirculos.TryGetValue(idx * 8 + tipo, out b))
+                if (!dpCirculos.TryGetValue(clave, out b))
                 {
                     float r = tipo < 3 ? rad * 1.2f : rad + 1;
-                    int lado = 2 * ((int)Math.Ceiling(r) + 1);
-                    dpCirculos[idx * 8 + tipo] = b = Mapas.Nuevo(lado, lado);
-                    using (SKCanvas t = new SKCanvas(b)) { t.Clear(SKColors.Transparent); RocolaOsDp.Circulo(t, lado / 2f, lado / 2f, r, tipo, idx + 1, dpFamilia); }
+                    int lado = 2 * ((int)Math.Ceiling(r) + (sombra ? 9 : 1));
+                    dpCirculos[clave] = b = Mapas.Nuevo(lado, lado);
+                    using (SKCanvas t = new SKCanvas(b))
+                    {
+                        t.Clear(SKColors.Transparent);
+                        if (sombra)   // la de la maqueta: 2 px abajo, difusa
+                            using (SKMaskFilter m = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 3f))
+                            using (SKPaint p = new SKPaint { IsAntialias = true, Color = new SKColor(0, 0, 0, 115), MaskFilter = m })
+                                t.DrawCircle(lado / 2f, lado / 2f + 2, r, p);
+                        RocolaOsDp.Circulo(t, lado / 2f, lado / 2f, r, tipo, idx + 1, dpFamilia);
+                    }
                 }
-                int px = (int)(16 + rad) - b.Width / 2, py = (int)Math.Round(cy) - b.Height / 2;
+                int px = x + (int)(16 + rad) - b.Width / 2, py = (int)Math.Round(cy) - b.Height / 2;
                 Imagenes.Pinta(g, b, new SKRect(0, 0, b.Width, b.Height), new SKRect(px, py, px + b.Width, py + b.Height), filtro, medio, copia);
             }
         }

@@ -121,6 +121,32 @@ namespace Rocola
             DpSi("el disco dorado: su orden, sin medallas, con los circulos y letreros; su ficha como estaba", f.DpOrden() == "a b" && f.songList.dpMedallas == 0 && f.songList.dpLetreros
                 && ReferenceEquals(f.RocolaOsDpCuentasFicha(oro, rOro), f.songCounts) && !rocolaOsDpFichaMetal);
 
+            // el disco que llego incompleto: con el ya abierto y el cursor dentro, llegan mas (una de ellas, la mas pedida)
+            f.songCounts.Clear(); f.songCounts["/m/02 B.mp3"] = 2; f.songCounts["/m/05 E.mp3"] = 9;
+            Album medio = DpDisco("Medio", "/m/01 A.mp3", "/m/02 B.mp3", "/m/03 C.mp3");
+            f.DpEntra(medio);
+            f.songSel = 1;   // sobre «01 A»
+            var llegan = DpDisco("Medio", "/m/01 A.mp3", "/m/02 B.mp3", "/m/03 C.mp3", "/m/04 D.mp3", "/m/05 E.mp3");
+            medio.Tracks.Clear(); medio.Tracks.AddRange(llegan.Tracks);   // objetos nuevos, como al volver a pedirlo
+            f.songCounts["/m/03 C.mp3"] = 30;   // (se pidio con el disco abierto)
+            f.RocolaOsDpLlena(medio);
+            DpSi("llegan mas con el disco abierto: las que estaban, en su sitio; las nuevas, al final", f.DpOrden() == "02 B 01 A 03 C 04 D 05 E" && f.songList.dpMedallas == 1);
+            DpSi("el cursor sigue en su cancion", ((Track)f.songItems[f.songSel]).Title == "01 A");
+            DpSi("cada renglon dice el nombre de SU cancion y son las del disco nuevo", f.DpNombres() == "B|A|C|D|E" && f.songItems.All(o => medio.Tracks.Contains((Track)o)));
+            f.songItems.Clear(); f.songItems.Add(rocolaOsFichaFila); f.songSel = 0;
+            f.RocolaOsDpLlena(medio);
+            DpSi("si solo estaba «Cargando canciones…», salen como al entrar", f.DpOrden() == "03 C 05 E 02 B 01 A 04 D" && f.songList.dpMedallas == 3 && f.songSel == 0);
+
+            // «Lo mejor de ARTISTA» con el disco dorado apagado: se sigue completando, no se ordena
+            Album mejor = DpDisco("Mejor", "/m/01 A.mp3", "/m/02 B.mp3", "/m/03 C.mp3");
+            f.rocolaOsSpCancionesDe = new Dictionary<Album, RocolaOsSpotifyCancionesDe> { { mejor, new RocolaOsSpotifyCancionesDe() } };
+            f.DpEntra(mejor);
+            DpSi("«Lo mejor» sin dorado: su orden, sin medallas, con circulos y letreros", f.DpOrden() == "01 A 02 B 03 C" && f.songList.dpMedallas == 0 && f.songList.dpLetreros
+                && ReferenceEquals(f.RocolaOsDpCuentasFicha(mejor, mejor.Tracks.Select(t => t.Path).ToList()), f.songCounts));
+            f.songSel = 2; mejor.Tracks.Add(DpDisco("x", "/m/05 E.mp3").Tracks[0]);
+            f.RocolaOsDpLlena(mejor);
+            DpSi("y al llegar mas, nada se mueve", f.DpOrden() == "01 A 02 B 03 C 05 E" && f.songSel == 2);
+
             // apagada: como antes
             RocolaOs.PonAjuste(RocolaOsDp.K, "0");
             f.songCounts.Clear(); f.songCounts["/m/04 D.mp3"] = 9;

@@ -1185,12 +1185,9 @@ namespace Rocola
             generoVer++; duracionesVer++;
             if (dentro)
             {
-                songItems.Clear();
-                for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
-                RocolaOsDpOrdena(a);
-                songSel = 0;
+                RocolaOsDpLlena(a);
                 songList.OlvidaPagina();
-                if (songPager != null) songPager.PonSinAnimar(0);
+                if (songPager != null) songPager.PonSinAnimar(songSel / Math.Max(1, SongRowsPerPage()));
                 FillSongPage();
                 songList.Invalidate();
             }
