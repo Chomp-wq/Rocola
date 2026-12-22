@@ -119,7 +119,7 @@ namespace Rocola
         {
             double baja, esc, vol; Lee(out baja, out esc, out vol);
             RocolaOsContorno.Estantes(baja, tasa, out graves, out agudos);
-            graves *= esc;
+            graves *= RocolaOsGrave.Limpio ? 0.0 : esc;   // (la 59) con «grave limpio», la 5 no devuelve grave (los agudos siguen)
             double tope = holguraDb + Math.Max(0.0, -vol);
             graves = Math.Min(graves, tope); agudos = Math.Min(agudos, tope);
         }

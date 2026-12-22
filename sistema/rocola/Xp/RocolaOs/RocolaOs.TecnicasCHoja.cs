@@ -257,7 +257,7 @@ namespace Rocola
                 Tarjetas = new[]
                 {
                     UnicaTarjeta.Nueva("LA PRUEBA DE GRAVES", cNaranja, 0,
-                        UnicaFilas.Texto(() => "Suenan 6 tonos graves, uno por uno y al mismo nivel, con el volumen puesto y el amplificador ya ajustado. Escucha desde cuál hacia abajo suenan rasposos o ya no suenan."),
+                        UnicaFilas.Texto(() => "Suenan 6 tonos graves, uno por uno y al mismo nivel, con el volumen puesto y el amplificador ya ajustado. Escucha desde cuál hacia abajo suenan rasposos o ya no suenan. Si un tono retumba, no cuenta como bueno."),
                         UnicaFilas.Botones(UnicaFilas.Boton(() => f.RocolaOsTecSonando("graves") ? "Parar los tonos" : "Tocar los tonos (25 s)",
                             () => { if (f.RocolaOsTecSonando("graves")) f.RocolaOsTecPara(); else aviso = f.RocolaOsTecToca("graves"); }, () => !f.RocolaOsTecSonando("graves") && ocupada())),
                         UnicaFilas.Texto(() => { string e = f.RocolaOsTecEstado("graves"); return e.Length > 0 ? e : aviso; }),

@@ -4,6 +4,7 @@
 // version suena al nivel que le da su ganancia fija (la 1 si mueve el nivel, a proposito).
 //   --escucha-tecnicas-b elige CARPETA_MP3        para cada cancion: lo dinamica que es, cuanto mas bajita es su intro, y cuanto bajaria la 4 (media y mayor) y la 1 (lo que sube y baja)
 //   --escucha-tecnicas-b SALIDA.wav CANCION.mp3 DESDE_S DURA_S BANDERAS     BANDERAS: «base» o una lista separada por comas de r1, r2, r3 (la 1 en su grado), reactivo (la 4), curva (la 5)
+//                                                 (la 59) limpio1, limpio2, limpio3 (el grave limpio en poco, medio o mucho), nota=HZ y cuanto=1..3 (la nota que retumba), sinbv (callar el bajo virtual)
 //                                                 y vol=-10 (el volumen del dueno que ve la 5 y que se APLICA a lo que sale, como la salida de la rocola: asi el archivo suena tan
 //                                                 bajo como sonaria con ese volumen). Ejemplo: «curva,vol=-20» es la 5 con el volumen en -20 dB; «vol=-20» solo es lo mismo sin la 5.
 using System;
@@ -25,16 +26,25 @@ namespace Rocola
         {
             if (!RocolaOs.Activo) { Console.Error.WriteLine("falta ROCOLA_OS=1"); return 2; }
             if (a.Length >= 2 && a[0] == "elige") return RocolaOsEscuchaEligeB(a[1]);
+            if (a.Length >= 2 && a[0] == "grave") return RocolaOsEscuchaGraveB(a[1]);   // (la 59)
             if (a.Length < 5) { Console.Error.WriteLine("uso: rocola-xp --escucha-tecnicas-b SALIDA.wav CANCION.mp3 DESDE_S DURA_S BANDERAS|elige DIR   (con ROCOLA_OS=1 y ROCOLA_DATOS)"); return 2; }
             string salida = a[0], ruta = a[1];
             double desde = double.Parse(a[2], CultureInfo.InvariantCulture), dura = double.Parse(a[3], CultureInfo.InvariantCulture);
             int radio = 0; bool reactivo = false, curva = false; int? vol = null;
+            (bool Limpio, int Grado, int NotaHz, int Cuanto) grave = (false, 0, 0, 0);
             foreach (string b in a[4].Split(','))
             {
                 if (b == "r1") radio = 1; else if (b == "r2") radio = 2; else if (b == "r3") radio = 3;
                 else if (b == "reactivo") reactivo = true; else if (b == "curva") curva = true;
                 else if (b.StartsWith("vol=", StringComparison.Ordinal)) vol = int.Parse(b.Substring(4), CultureInfo.InvariantCulture);
+                // (la 59) «el grave»: limpio1..limpio3 (poco, medio, mucho), nota=HZ (la que retumba) y cuanto=1..3
+                else if (b.Length == 7 && b.StartsWith("limpio", StringComparison.Ordinal)) { grave.Limpio = true; grave.Grado = b[6] - '1'; }
+                else if (b == "sinbv") RocolaOsGrave.ForzarCallaBajo = true;
+                else if (b.StartsWith("nota=", StringComparison.Ordinal)) grave.NotaHz = int.Parse(b.Substring(5), CultureInfo.InvariantCulture);
+                else if (b.StartsWith("cuanto=", StringComparison.Ordinal)) grave.Cuanto = int.Parse(b.Substring(7), CultureInfo.InvariantCulture) - 1;
             }
+            RocolaOsGrave.ForzarLimpio = grave.Limpio; RocolaOsGrave.ForzarGrado = grave.Grado;
+            RocolaOsGrave.ForzarNota = grave.NotaHz > 0; RocolaOsGrave.ForzarNotaHz = grave.NotaHz; RocolaOsGrave.ForzarCuanto = grave.Cuanto;
             RocolaOsTecnicasB.ForzarRadio = radio; RocolaOsTecnicasB.ForzarReactivo = reactivo; RocolaOsTecnicasB.ForzarVolumen = curva;
             RocolaOsTecnicasB.ForzarVolumenDb = vol ?? 0;
             string cfg = Path.Combine(CarpetaDatos, "rocola_config.txt");
@@ -50,6 +60,8 @@ namespace Rocola
             RocolaOsReceta r = new RocolaOsReceta { Cadena = 'B', Ruta = ruta, Tasa = s0.WaveFormat.SampleRate, Medida = m };
             r.CanalMudo = m.CanalMudo; r.Invertido = m.Invertido; r.ContinuaL = m.ContinuaL; r.ContinuaR = m.ContinuaR; r.ZumbidoHz = m.ZumbidoHz;
             r.Mp3 = RocolaOsArreglosDe(ruta);
+            r.GraveTercios = m.Tercios;
+            RocolaOsEscuchaTonoB(r, ruta);   // (la 59) con la tecnica 25 (tecnica_tono_parejo_nuevo en rocola_os.txt y su tabla: --escucha-tecnicas tabla)
             int[] eq = (int[])eqDuenoBillar.Clone();
             double dl, dtp, ot;
             RocolaOsDespuesCon(r, eq, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
@@ -63,6 +75,8 @@ namespace Rocola
             x = RocolaOsArreglosNuevos(r, x);
             ISampleProvider b2 = RocolaOsCadenaB.Arma(r, x);
             x = b2 ?? r.Anota(new RocolaOsPiezaDePaso(x));
+            if (r.TonoDb != null) x = r.Anota(new RocolaOsTonoParejo(x, TonoParejoGanancias(r.TonoDb, r.Tasa)));
+            { RocolaOsGraveLimpio gr = RocolaOsGraveLimpio.Crea(x, r.GraveTercios); if (gr != null) x = r.Anota(gr); }   // (la 59)
             x = r.Anota(new RocolaOsEqDuenoPieza(x, null, true, eq));
             RocolaOsGananciaPieza ga = null;
             x = RocolaOsTecnicasB.Pon(r, x, delegate { if (ga == null) return 1.0; double gg = ga.Ganancia, tt = ga.TopeLin; return tt < gg ? tt : gg; }, RocolaOsTecnicasB.Holgura(r));
@@ -80,7 +94,7 @@ namespace Rocola
             s0.Dispose();
             using (FileStream fs = File.Create(salida)) EscribeWavFlotante(fs, pcm, hechos, tasa);
             double pico = 0, s2 = 0; for (int i = 0; i < hechos; i += 2) { pico = Math.Max(pico, Math.Abs(pcm[i])); s2 += (double)pcm[i] * pcm[i]; }
-            Console.WriteLine("ESCUCHA-TECNICAS-B " + Path.GetFileName(salida) + " tasa=" + tasa + " muestras=" + (hechos / 2) + " ganancia_db=" + g.ToString("0.00", CultureInfo.InvariantCulture)
+            Console.WriteLine("ESCUCHA-TECNICAS-B " + Path.GetFileName(salida) + " grave=" + (RocolaOsGrave.Firma().Length > 0 ? RocolaOsGrave.Firma() : "no") + " baja_estante=" + RocolaOsGrave.BajaEstante(m.Tercios, grave.Grado, r.Tasa).ToString("0.0", CultureInfo.InvariantCulture) + " tasa=" + tasa + " muestras=" + (hechos / 2) + " ganancia_db=" + g.ToString("0.00", CultureInfo.InvariantCulture)
                 + " medida=" + m.Lufs.ToString("0.0", CultureInfo.InvariantCulture) + "LUFS/" + m.TpDb.ToString("0.0", CultureInfo.InvariantCulture) + "dBTP"
                 + " radio=" + radio + " reactivo=" + (reactivo ? 1 : 0) + " curva=" + (curva ? 1 : 0) + " vol=" + (vol ?? 0)
                 + " pico_dbfs=" + (20.0 * Math.Log10(Math.Max(1e-9, pico))).ToString("0.0", CultureInfo.InvariantCulture) + " eficaz_dbfs=" + (10.0 * Math.Log10(Math.Max(1e-18, s2 / Math.Max(1, hechos / 2)))).ToString("0.0", CultureInfo.InvariantCulture));
@@ -88,6 +102,99 @@ namespace Rocola
         }
 
         // para elegir las canciones de la prueba: lo dinamica que es cada una, su intro y lo que haria la 4 y la 1 en sus primeros 90 s
+        // (la 59) lo que le hace «grave limpio» a la ganancia de cada cancion, con el nivel, el techo y el ecualizador de ROCOLA_DATOS
+        private static int RocolaOsEscuchaGraveB(string dir)
+        {
+            string cfg = Path.Combine(CarpetaDatos, "rocola_config.txt");
+            if (File.Exists(cfg))
+                foreach (string l in File.ReadAllLines(cfg)) { string s = l.Trim(); if (s.StartsWith("eq_dueno_billar=")) EqDuenoLee(s.Substring(16), eqDuenoBillar); }
+            int[] eq = (int[])eqDuenoBillar.Clone();
+            CultureInfo ci = CultureInfo.InvariantCulture;
+            // primero se miden todas: de paso queda su tono (la tecnica 25 pide 30 canciones para tener objetivo)
+            var medidas = new List<(string ruta, RocolaOsMedidaNueva m, RocolaOsFicha ficha)>();
+            foreach (string ruta in Directory.GetFiles(dir, "*.mp3"))
+            {
+                RocolaOsFicha fi;
+                RocolaOsMedidaNueva mm = RocolaOsMideCancion(ruta, 'B', 0, null, null, out fi);
+                if (mm != null && !mm.Muda) medidas.Add((ruta, mm, fi));
+            }
+            foreach (var (ruta, m, ficha) in medidas)
+            {
+                RocolaOsReceta r = new RocolaOsReceta { Cadena = 'B', Ruta = ruta, Tasa = 44100 };
+                string linea = "GRAVE " + Path.GetFileName(ruta) + "\t" + m.Lufs.ToString("0.00", ci) + "\t" + m.TpDb.ToString("0.00", ci);
+                GraveMono.NocheMezcla = 0f; SalaLocal.GravesNocheDb = 0f; RocolaOsPublicaNoche(1f);
+                RocolaOsGrave.ForzarLimpio = true; RocolaOsGrave.ForzarNota = false; RocolaOsGrave.ForzarNotaHz = 0;
+                RocolaOsEscuchaTonoB(r, ruta);
+                float[] pcm = RocolaOsEscuchaSinEstanteB(r, ruta, m, ficha, eq);
+                double picoSin = RocolaOsEscuchaPicoB(pcm, r.Tasa, null, 0).pico;
+                // y como suena apagado (el tono entero), para comparar lo que de verdad sale
+                r.TonoDb = r.TonoEnteroDb;
+                var apag = RocolaOsEscuchaPicoB(RocolaOsEscuchaSinEstanteB(r, ruta, m, ficha, eq), r.Tasa, null, 0);
+                double gApag = 0;
+                for (int g = -1; g < 3; g++)
+                {
+                    RocolaOsGrave.ForzarLimpio = g >= 0; RocolaOsGrave.ForzarGrado = Math.Max(0, g);
+                    r.TonoDb = RocolaOsGrave.SinGrave(r.TonoEnteroDb);
+                    double dl, dtp, ot;
+                    RocolaOsDespuesCon(r, eq, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
+                    double porNivel = RocolaOsCadenasNuevas.T - (m.Lufs + dl), porTecho = RocolaOsCadenasNuevas.C - (m.TpDb + dtp);
+                    linea += "\t" + RocolaOsG(m.Lufs + dl, m.TpDb + dtp).ToString("0.00", ci) + "\t" + (porTecho < porNivel ? 1 : 0) + "\t" + dl.ToString("0.00", ci)
+                        + "\t" + (g < 0 ? 0.0 : RocolaOsGrave.BajaEstante(m.Tercios, g, 44100)).ToString("0.00", ci);
+                    double ganancia = RocolaOsG(m.Lufs + dl, m.TpDb + dtp);
+                    if (g < 0) gApag = ganancia;
+                    // MEDIDO en lo que sale: lo que cambia el pico real al poner el estante (contra lo reservado), lo que cambian la sonoridad y el grave de 40 a
+                    // 180 Hz frente a apagado, con su ganancia
+                    var on = g < 0 ? apag : RocolaOsEscuchaPicoB(pcm, r.Tasa, m.Tercios, g);
+                    linea += "\t" + (g < 0 ? 0.0 : on.pico - picoSin).ToString("0.00", ci) + "\t" + (on.lufs + ganancia - apag.lufs - gApag).ToString("0.00", ci)
+                        + "\t" + (on.grave + ganancia - apag.grave - gApag).ToString("0.00", ci);
+                }
+                Console.WriteLine(linea);
+            }
+            RocolaOsGrave.Suelta();
+            return 0;
+        }
+
+        private static void RocolaOsEscuchaTonoB(RocolaOsReceta r, string ruta)
+        {
+            if (!RocolaOsTecnicas.TonoNuevo) return;
+            r.TonoEnteroDb = RocolaOsTonoPedidoNuevo(ruta);
+            r.TonoDb = RocolaOsGrave.SinGrave(r.TonoEnteroDb);
+        }
+        // la cancion entera por la cadena B (con su tono y el ecualizador del dueno), sin el estante y sin ganancia
+        private static float[] RocolaOsEscuchaSinEstanteB(RocolaOsReceta r, string ruta, RocolaOsMedidaNueva m, RocolaOsFicha ficha, int[] eq)
+        {
+            IAudioSource s0 = RocolaOsAbreParaMedir(ruta, null, ficha);
+            if (s0 == null) return new float[0];
+            using (s0)
+            {
+                RocolaOsReceta r2 = new RocolaOsReceta { Cadena = 'B', Ruta = ruta, Tasa = r.Tasa, Medida = m };
+                r2.CanalMudo = m.CanalMudo; r2.Invertido = m.Invertido; r2.ContinuaL = m.ContinuaL; r2.ContinuaR = m.ContinuaR; r2.ZumbidoHz = m.ZumbidoHz; r2.Mp3 = RocolaOsArreglosDe(ruta);
+                ISampleProvider x = RocolaOsA441Pon(s0, r2, false);
+                x = r2.Anota(new RocolaOsPiezaEntrada(x, null, false));
+                if (r2.ZumbidoHz > 0) x = RocolaOsZumbidoPon(x, r2.ZumbidoHz);
+                x = r2.Anota(new RocolaOsArreglosFijos(x, r2));
+                x = RocolaOsArreglosNuevos(r2, x);
+                x = RocolaOsCadenaB.Arma(r2, x) ?? r2.Anota(new RocolaOsPiezaDePaso(x));
+                if (r.TonoDb != null) x = r2.Anota(new RocolaOsTonoParejo(x, TonoParejoGanancias(r.TonoDb, r2.Tasa)));
+                x = r2.Anota(new RocolaOsEqDuenoPieza(x, null, true, eq));
+                var v = new List<float>(); float[] b = new float[8192]; int n;
+                while ((n = x.Read(b, 0, b.Length)) > 0) for (int i = 0; i < n; i++) v.Add(b[i]);
+                return v.ToArray();
+            }
+        }
+        private static (double pico, double lufs, double grave) RocolaOsEscuchaPicoB(float[] pcm, int tasa, float[] tercios, int grado)
+        {
+            ISampleProvider x = new RocolaOsEscuchaOrigenB(pcm, tasa);
+            if (tercios != null) x = RocolaOsGraveLimpio.Crea(x, tercios) ?? x;
+            RocolaOsMedidorVivo v = new RocolaOsMedidorVivo(x);
+            RocolaOsBq a1 = RocolaOsBq.PasoAlto(40, 0.7071, tasa), a2 = a1, b1 = RocolaOsBq.PasoBajo(180, 0.7071, tasa), b2 = b1;
+            double e = 0;
+            float[] b = new float[8192]; int n;
+            while ((n = v.Read(b, 0, b.Length)) > 0) for (int i = 0; i < n; i += 2) { double y = b2.Proc(b1.Proc(a2.Proc(a1.Proc(b[i])))); e += y * y; }
+            RocolaOsMedidaNueva m = new RocolaOsMedidaNueva(); v.Medidor.Cierra(m);
+            return (m.TpDb, m.Lufs, 10.0 * Math.Log10(e + 1e-20));
+        }
+
         private static int RocolaOsEscuchaEligeB(string dir)
         {
             foreach (string ruta in Directory.GetFiles(dir, "*.mp3"))

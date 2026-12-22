@@ -419,8 +419,13 @@ namespace Rocola
                 if (RocolaOsTecnicas.TonoNuevo) r.TonoDb = RocolaOsTonoPedidoNuevo(sombra ? original.Path : t.Path);   // (55, TEA) la tecnica 25: el tono de la medida nueva
                 else if (RocolaOsCadenasNuevas.Tono) r.TonoDb = RocolaOsTonoPedido(sombra ? original.Path : t.Path);
             }
-            else if (RocolaOsTecnicas.TonoNuevo) r.TonoDb = RocolaOsTonoPedidoNuevo(sombra ? original.Path : t.Path);   // (55, TEA) y en la B, donde tono_parejo no hacia nada
+            else if (RocolaOsTecnicas.TonoNuevo)
+            {   // (55, TEA) y en la B, donde tono_parejo no hacia nada (la 59: con grave limpio, sin lo que subia de grave)
+                r.TonoEnteroDb = RocolaOsTonoPedidoNuevo(sombra ? original.Path : t.Path);
+                r.TonoDb = RocolaOsGrave.SinGrave(r.TonoEnteroDb);
+            }
             r.GananciaDb = RocolaOsGananciaNueva(r, t, original, sombra || copia, copia ? null : anterior);
+            if (r.Cadena == 'B') r.GraveTercios = RocolaOsGraveTercios(r, original, sombra, anterior);
 
             RocolaOsArmada arm = new RocolaOsArmada { Receta = r };
             string ca;
@@ -431,7 +436,7 @@ namespace Rocola
             if (x is RocolaOsA441) arm.Fuente += "; a 44,1 kHz desde " + source.WaveFormat.SampleRate + " Hz";
             bool nocheEnB = false;
             // (un MP3 que abrio el lector de XP, a 16 bits y recortado, no se mide en vivo: su pico real saldria corto; lo mide la cola o el repaso)
-            bool medirEnVivo = (r.Medida == null || rapida) && saltadoSeg <= 0 && (flotante || !t.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase));
+            bool medirEnVivo = (r.Medida == null || rapida || RocolaOsMedidaDeNocheSeRehace(r)) && saltadoSeg <= 0 && (flotante || !t.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase));
             arm.Entrada = r.Anota(new RocolaOsPiezaEntrada(x, this, medirEnVivo)); x = arm.Entrada;
             if (r.ZumbidoHz > 0)
             x = RocolaOsVivoTramo.Envuelve(x, r, "zumbido", RocolaOsVivo.HolguraPieza, () => RocolaOsTecnicas.ZumbidoMas ? "6" : "2", (e, primera) =>   // (la 57) la 23 al momento (RocolaOs.TecnicasVivo.cs)
@@ -500,14 +505,15 @@ namespace Rocola
             if (r.Cadena == 'B')   // (la 57: al momento, RocolaOs.TecnicasVivo.cs)
             {
                 string rutaTono = sombra ? original.Path : t.Path;
-                x = RocolaOsVivoTramo.Envuelve(x, r, "tono", RocolaOsVivo.HolguraPieza, () => RocolaOsTecnicas.TonoNuevo ? "nuevo" : "-", (e, primera) =>
+                x = RocolaOsVivoTramo.Envuelve(x, r, "tono", RocolaOsVivo.HolguraPieza, () => !RocolaOsTecnicas.TonoNuevo ? "-" : RocolaOsGrave.Limpio ? "nuevo-g" : "nuevo", (e, primera) =>
                 {
-                    float[] td = primera ? r.TonoDb : RocolaOsTecnicas.TonoNuevo ? RocolaOsTonoPedidoNuevo(rutaTono) : null;
+                    float[] td = primera ? r.TonoDb : RocolaOsTecnicas.TonoNuevo ? RocolaOsGrave.SinGrave(RocolaOsTonoPedidoNuevo(rutaTono)) : null;
                     if (td == null) return e;
                     RocolaOsTonoParejo tp = new RocolaOsTonoParejo(e, TonoParejoGanancias(td, r.Tasa));
                     return primera ? r.Anota(tp) : tp;
                 });
             }   // (55, TEA) la tecnica 25 en la B: despues de lo medido, antes del ecualizador del dueno
+            if (r.Cadena == 'B') x = RocolaOsGravePon(x, r);   // (la 59) el grave limpio y la nota que retumba (RocolaOs.Grave.cs); apagados, de paso
             arm.EqDueno = r.Anota(new RocolaOsEqDuenoPieza(x, this, r.Cadena == 'B', EqDuenoMedios(r.Cadena == 'B'))); x = arm.EqDueno;
             // (55, TEB) las tecnicas 4, 5 y 1 del billar (RocolaOs.TecnicasB.cs): despues del ecualizador del dueno y antes de la ganancia; la 1 conoce la ganancia fija (y su tope) para recortar en el techo de verdad
             {
@@ -552,6 +558,20 @@ namespace Rocola
             RocolaOsCadenasNuevas.Ultima = linea;
             RocolaOsCadenasNuevas.Apunta(linea);
             return c;
+        }
+
+        // (la 59) los tercios con que la B decide cuanto baja el estante de «grave limpio»: los de su medida (entera o rapida); en la sustitucion, los de tu
+        // MP3; en el disco continuo, los de la anterior (asi el tono no cambia en la union). null (Spotify la primera vez): sin estante.
+        private static float[] RocolaOsGraveTercios(RocolaOsReceta r, Track original, bool sombra, RocolaOsArmada anterior)
+        {
+            if (anterior != null && anterior.Receta != null && anterior.Receta.Cadena == 'B' && r.Como.StartsWith("disco continuo", StringComparison.Ordinal)) return anterior.Receta.GraveTercios;
+            if (r.Medida != null) return r.Medida.Tercios;
+            if (sombra && original != null && original.Path != null)
+            {
+                RocolaOsMedidaNueva mp3 = RocolaOsMedidaTabla.Valida(original.Path, r.Cadena);
+                if (mp3 != null && mp3.Alg == RocolaOsMedidaNueva.Algoritmo) return mp3.Tercios;
+            }
+            return null;
         }
 
         // el fundido de salida y la entrada de XP (ArmaCadena), con lo que dura la musica

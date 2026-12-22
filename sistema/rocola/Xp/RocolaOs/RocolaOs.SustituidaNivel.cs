@@ -117,7 +117,7 @@ namespace Rocola
                 foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.DeSpotify(cadena))
                 {
                     if (m.Muda || m.Segundos < 30 || double.IsInfinity(m.Lufs) || double.IsNaN(m.Lufs) || double.IsNaN(m.TpDb) || double.IsInfinity(m.TpDb)) continue;
-                    if (cadena == 'B' && m.HuellaB != RocolaOsCadenaB.HuellaAhora) continue;
+                    if (cadena == 'B' && !RocolaOsMedidaTabla.HuellaVale(m.HuellaB)) continue;
                     ls.Add(m.Lufs); tps.Add(m.TpDb);
                 }
             }
@@ -247,7 +247,7 @@ namespace Rocola
                 Dictionary<string, RocolaOsMedidaNueva> sp = new Dictionary<string, RocolaOsMedidaNueva>(StringComparer.Ordinal);
                 foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.DeSpotify(cadena))
                 {
-                    if (m.Muda || m.Segundos < 30 || double.IsInfinity(m.Lufs) || (cadena == 'B' && m.HuellaB != RocolaOsCadenaB.HuellaAhora)) continue;
+                    if (m.Muda || m.Segundos < 30 || double.IsInfinity(m.Lufs) || (cadena == 'B' && !RocolaOsMedidaTabla.HuellaVale(m.HuellaB))) continue;
                     sp[m.Ruta] = m;
                 }
                 if (sp.Count > 0)

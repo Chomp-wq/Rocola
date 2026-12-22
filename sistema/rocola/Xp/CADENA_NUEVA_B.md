@@ -6,7 +6,8 @@ piezas de la B (mono, paso alto, curva del billar, bajo virtual), la afinacion d
 NADA de esto se oyo ni se probo en el billar ni en el A4: todo son cuentas con senales sinteticas.
 
 El billar: bocinas repartidas por zonas (dos medios-graves de 6,5" y dos tweeters en el gabinete; tres cajas de 12" con puertos en la nave),
-sin subwoofer, varias en paralelo en el mismo amplificador, sala ruidosa. La B trata todo eso con piezas FIJAS: ninguna sigue a la musica.
+y, segun el dueno, una parte de graves encerrada en el mueble (no se sabe cual ni donde resuena), varias en paralelo en el mismo amplificador, sala
+ruidosa. La B trata todo eso con piezas FIJAS: ninguna sigue a la musica.
 
 ## 0. Donde esta
 
