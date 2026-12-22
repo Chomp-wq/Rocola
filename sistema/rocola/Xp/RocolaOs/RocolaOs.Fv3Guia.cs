@@ -770,7 +770,7 @@ namespace Rocola
             Caja(g, 1, 1, 268, 28, 10, C(12, 24, 52, 235), C(120, 170, 240, 200), 2);
             using (SKPaint p = Rel(C(255, 214, 110))) g.DrawCircle(15, 15, 5, p);
             using (Rocola.Nativo.Letra f = Fu(fam, 15, s)) Escribe(g, "LETRA " + letra, f, C(255, 255, 255), 26, 1, 100, 28, Alinea.Cerca);
-            using (Rocola.Nativo.Letra f = Fu(fam, 13, s)) Escribe(g, "pagina " + pagina + " de " + total, f, C(190, 210, 255), 130, 1, 130, 28, Alinea.Lejos);
+            using (Rocola.Nativo.Letra f = Fu(fam, 13, s)) Escribe(g, RocolaOsT59.PaginaChica + pagina + " de " + total, f, C(190, 210, 255), 130, 1, 130, 28, Alinea.Lejos);
         }
 
         private static void PintaLetras(SKCanvas g, float s, string fam)

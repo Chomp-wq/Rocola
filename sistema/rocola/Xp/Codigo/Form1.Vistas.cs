@@ -124,7 +124,7 @@ namespace Rocola
                     {
                         float x = 4;
                         x = CtrlDirLeft(g, suave, ajuste, copia, medio, x, cy, 11, yellow) + 5;   // EN LINUX: CtrlDirLeft(g, ...) (Form1.Pared.cs, ya traducida), directo con el lienzo y el estado de este (el suavizado, el modo de letra, la copia y el medio pixel)
-                        CtrlTxt(g, suave, ajuste, copia, medio, f, "pagina " + Page, x, cy, dim);   // EN LINUX: CtrlTxt(g, f, ...) (Form1.Pared.cs, ya traducida), directo con el lienzo y el estado de este (el suavizado, el modo de letra, la copia y el medio pixel) y la Letra
+                        CtrlTxt(g, suave, ajuste, copia, medio, f, RocolaOsT59.PaginaChica + Page, x, cy, dim);   // EN LINUX: CtrlTxt(g, f, ...) (Form1.Pared.cs, ya traducida), directo con el lienzo y el estado de este (el suavizado, el modo de letra, la copia y el medio pixel) y la Letra   // ROCOLA OS g2185: (XP) CtrlTxt(g, suave, ajuste, copia, medio, f, "pagina " + Page, x, cy, dim);   // EN LINUX: CtrlTxt(g, f, ...) (Form1.Pared.cs, ya traducida), directo con el lienzo y el estado de este (el suavizado, el modo de letra, la copia y el medio pixel) y la Letra — (la 59, textos_59) «página»
                     }
                     // Derecha: pagina siguiente [>] (solo si existe)
                     if (Page < Pages - 1)

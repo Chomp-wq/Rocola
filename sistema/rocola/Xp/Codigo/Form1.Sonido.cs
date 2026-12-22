@@ -1112,7 +1112,7 @@ namespace Rocola
                 // (AudioStartFailed): si no, cada vez sonaba un trozo, se cortaba y devolvia el credito.
                 if (deLaSalida == null && nowPlaying != null && !nowPlaying.IsVideo && nowPlaying.Song != null) MarcaDanada(nowPlaying.Song.Path, e.Exception);
                 RefundCredit();   // la cancion que el cliente pago fallo al reproducirse: se le devuelve el credito
-                ShowToast("No se pudo reproducir: credito devuelto", Color.FromArgb(200, 80, 70));
+                ShowToast(RocolaOsSinCobro(nowPlaying) ? "No se pudo reproducir" : "No se pudo reproducir: credito devuelto", Color.FromArgb(200, 80, 70));   // ROCOLA OS g2184: (XP) ShowToast("No se pudo reproducir: credito devuelto", Color.FromArgb(200, 80, 70)); — (la 59) lo que no se cobro (libre, del telefono, del infinito) no dice que devolvio un credito (RocolaOs/RocolaOs.SpotifyEspera.cs)
                 playFailStreak++;
                 if (playFailStreak >= 3)
                 {

@@ -41,6 +41,7 @@ namespace Rocola
         private static volatile bool rocolaOsSpSono;       // una de Spotify sono: se acabo la caida
         private long spNoHastaMs; private int spFallos; private bool spCaidaAntes, spParada;
 
+        private bool RocolaOsSinCobro(PlayItem it) { return RocolaOs.Activo && it != null && (RocolaOsTfNoDevuelve(it) || RocolaOsInfEs(it)); }
         internal static void RocolaOsSpEsperaSono() { rocolaOsSpSono = true; }
 
         private static bool SpEsDeSpotify(PlayItem it) { return it != null && !it.IsVideo && it.Song != null && RocolaOsSpotify.EsUriDeCancion(it.Song.Path); }

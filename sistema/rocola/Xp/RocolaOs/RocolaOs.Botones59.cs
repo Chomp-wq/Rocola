@@ -15,6 +15,12 @@ namespace Rocola
             internal Func<bool> EnDisco;   // lo pone el latido
             private Rocola.Nativo.Letra rocolaOsB59Letra; private float rocolaOsB59Px;
 
+            // (la pared angosta dibuja los de XP: con los botones nuevos dicen lo mismo que la ancha, que es mas corto)
+            private static string RocolaOsB59Corto(string xp)
+            {
+                if (!RocolaOsVista59.Disco) return xp;
+                return xp != "Volver" ? "Abrir" : RocolaOs.AjusteSiNo("menu_rojo") ? "Menú" : xp;
+            }
             private static bool RocolaOsB59Grande(int alto, bool enDisco, bool justa) { return RocolaOsVista59.Disco && alto >= 44 && (enDisco || !justa); }
             private static float RocolaOsB59Tam(int alto, bool enDisco) { return enDisco ? Math.Max(17f, Math.Min(24f, alto * .36f)) : Math.Max(15f, Math.Min(20f, alto * .29f)); }
             private static string[] RocolaOsB59Textos(bool enDisco)

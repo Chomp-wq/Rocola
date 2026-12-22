@@ -902,7 +902,7 @@ namespace Rocola
                 float wcar = Mide(ajuste, "|", fnCaja);   // EN LINUX: con el modo de letra del lienzo
                 if (Escrito.Length == 0)
                 {
-                    if (!RocolaOsBusCursor(x, qb, wcar, dx, dy)) pincelS.Color = caret.Sk(); TextoGdiPlus.Escribe(g, "|", fnCaja, ajuste, pincelS, linea, sfIzq, copia, medio);   // EN LINUX: sbS.Color y g.DrawString("|", fnCaja, sbS, linea, sfIzq) (Nativo/TextoGdiPlus.cs)   // ROCOLA OS g2080: (XP) pincelS.Color = caret.Sk(); TextoGdiPlus.Escribe(g, "|", fnCaja, ajuste, pincelS, linea, sfIzq, copia, medio); — (la 59, viva_luz) con nada escrito el cursor no se hornea: parpadea en la tarjeta (RocolaOs/RocolaOs.VivaBuscador59.cs); apagado, el de siempre
+                    if (!RocolaOsBusCursor(x, qb, wcar, dx, dy)) { pincelS.Color = caret.Sk(); TextoGdiPlus.Escribe(g, "|", fnCaja, ajuste, pincelS, linea, sfIzq, copia, medio); }   // EN LINUX: sbS.Color y g.DrawString("|", fnCaja, sbS, linea, sfIzq) (Nativo/TextoGdiPlus.cs)   // ROCOLA OS g2080: (XP) pincelS.Color = caret.Sk(); TextoGdiPlus.Escribe(g, "|", fnCaja, ajuste, pincelS, linea, sfIzq, copia, medio); — (la 59, viva_luz) con nada escrito el cursor no se hornea: parpadea en la tarjeta (RocolaOs/RocolaOs.VivaBuscador59.cs); apagado, el de siempre
                     Renglon(g, ajuste, copia, medio, "Escribe un artista, un disco o una canci\u00f3n", fnCuenta, Invita, x + wcar + Px(6, s), cy, Math.Max(10f, disp - wcar - Px(6, s)));   // EN LINUX: con el estado del lienzo
                     return;
                 }
