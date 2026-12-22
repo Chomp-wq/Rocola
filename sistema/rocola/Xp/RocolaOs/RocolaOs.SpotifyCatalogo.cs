@@ -742,6 +742,7 @@ namespace Rocola
                 if (a.Tracks.Count == 0 && rocolaOsSpTodasOcultas.Contains(a)) RocolaOsSpotifyCatalogoTodasOcultasAviso(a);   // (2-12-2026, S2) sale vacio, con el aviso
                 songItems.Clear();
                 for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
+                RocolaOsDpOrdena(a);
                 RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: abierto, " + a.Tracks.Count.ToString(CultureInfo.InvariantCulture) + " canciones (llegaron)");
                 songSel = 0;
                 songList.OlvidaPagina();

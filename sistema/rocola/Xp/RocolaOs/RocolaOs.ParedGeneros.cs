@@ -1187,6 +1187,7 @@ namespace Rocola
             {
                 songItems.Clear();
                 for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
+                RocolaOsDpOrdena(a);
                 songSel = 0;
                 songList.OlvidaPagina();
                 if (songPager != null) songPager.PonSinAnimar(0);

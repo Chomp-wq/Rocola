@@ -335,7 +335,7 @@ namespace Rocola
                 int quitaGen = AnchoGenero(gen, r.Width, xTexto);
                 float queda = TituloCabe(r, durW, xTexto, AnchoTexto(ajuste, largo, fCola) + hCola + 8f + quitaSon);   // EN LINUX: AnchoTexto, directo, con el modo de letra del lienzo
                 float titulo = AnchoTexto(ajuste, (GetText != null) ? GetText(idx) : "", Font);   // EN LINUX: AnchoTexto, directo, con el modo de letra del lienzo; la Letra de la vista, directo
-                if (titulo <= queda - quitaGen || queda - quitaGen >= sitio * TituloMinimo) return largo;
+                if (dpLetreros) return !suena && titulo <= queda - quitaGen ? largo : t; if (titulo <= queda - quitaGen || queda - quitaGen >= sitio * TituloMinimo) return largo;   // ROCOLA OS g2385: (XP) if (titulo <= queda - quitaGen || queda - quitaGen >= sitio * TituloMinimo) return largo; — (la 59, disco_pedidas) la larga solo si el nombre cabe entero a su tamano; con SONANDO, las dos cortas
                 if (!grande && quitaGen > 0 && (titulo <= queda || queda >= sitio * TituloMinimo)) { gen = null; return largo; }
                 return t;
             }
