@@ -329,30 +329,42 @@ namespace Rocola
                 Si("midiendo no se pone la pieza (la medida no la lleva)", ReferenceEquals(RocolaOsGravePon(fm, rm), fm) && rm.Piezas.Count == 0);
             }
 
-            private static bool SeGuarda(char cadena)
+            // lo que la medida en vivo deja en la cola (null: nada)
+            private static RocolaOsMedidaNueva SeGuarda(char cadena, string ruta)
             {
                 Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
-                RocolaOsReceta r = new RocolaOsReceta { Cadena = cadena, Ruta = "spotify:track:pruebagrave", Tasa = 44100 };
+                RocolaOsReceta r = new RocolaOsReceta { Cadena = cadena, Ruta = ruta, Tasa = 44100 };
                 RocolaOsArmada arm = new RocolaOsArmada { Receta = r };
                 arm.Vivo = new RocolaOsMedidorVivo(new Fuente(31));
-                f.RocolaOsMedidaVivoPrepara(arm, r.Ruta, null, true);
-                RocolaOsMedidaNueva m; while (RocolaOsMedidaTrabajo.Vivas.TryDequeue(out m)) { }
+                f.RocolaOsMedidaVivoPrepara(arm, r.Ruta, null, !ruta.EndsWith(".wav", StringComparison.Ordinal));
+                RocolaOsMedidaNueva m, hay = null; while (RocolaOsMedidaTrabajo.Vivas.TryDequeue(out m)) { }
                 float[] b = new float[8192]; while (arm.Vivo.Read(b, 0, b.Length) > 0) { }
-                bool hay = false; while (RocolaOsMedidaTrabajo.Vivas.TryDequeue(out m)) hay |= m.Ruta == r.Ruta && m.Cadena == cadena;
+                while (RocolaOsMedidaTrabajo.Vivas.TryDequeue(out m)) if (m.Ruta == r.Ruta && m.Cadena == cadena) hay = m;
                 return hay;
             }
             private static void Noche()
             {
                 float antes = RocolaOsGravesNocheDb;
+                string tuya = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rocola-prueba-grave-" + Environment.ProcessId + ".wav");
+                const string sp = "spotify:track:pruebagrave";
                 try
                 {
+                    System.IO.File.WriteAllBytes(tuya, new byte[64]);
                     RocolaOsGravesNocheDb = 0f;
-                    Si("de dia la medida en vivo de la B se guarda", SeGuarda('B'));
+                    RocolaOsMedidaNueva dia = SeGuarda('B', sp);
+                    Si("de dia la medida en vivo de la B se guarda, sin marca", dia != null && dia.HuellaB == RocolaOsCadenaB.HuellaAhora && SeGuarda('B', tuya) != null);
+                    Si("la de dia no se vuelve a medir", !RocolaOsMedidaDeNocheSeRehace(new RocolaOsReceta { Cadena = 'B', Medida = dia }));
                     RocolaOsGravesNocheDb = 8f;
-                    Si("con la noche quitando grave, la de la B no se guarda", !SeGuarda('B'));
-                    Si("la de la A, como siempre", SeGuarda('A'));
+                    RocolaOsMedidaNueva noche = SeGuarda('B', sp);
+                    Si("de noche la de Spotify se guarda MARCADA y vale", noche != null && noche.HuellaB == RocolaOsCadenaB.HuellaAhora + RocolaOsMedidaTabla.MarcaNoche && RocolaOsMedidaTabla.HuellaVale(noche.HuellaB));
+                    Si("de noche la de lo tuyo no se guarda (la mide la cola)", SeGuarda('B', tuya) == null);
+                    Si("la de la A, como siempre", SeGuarda('A', sp) != null);
+                    RocolaOsReceta rn = new RocolaOsReceta { Cadena = 'B', Medida = noche };
+                    Si("la marcada no se vuelve a medir de noche", !RocolaOsMedidaDeNocheSeRehace(rn));
+                    RocolaOsGravesNocheDb = 0f;
+                    Si("y de dia si", RocolaOsMedidaDeNocheSeRehace(rn));
                 }
-                finally { RocolaOsGravesNocheDb = antes; }
+                finally { RocolaOsGravesNocheDb = antes; try { System.IO.File.Delete(tuya); } catch { } }
             }
 
             // EL GASTO por bloque de 1 024 cuadros (ms de maquina de pruebas, no del A4) y sin pedir memoria

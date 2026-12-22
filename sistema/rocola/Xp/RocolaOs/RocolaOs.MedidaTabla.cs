@@ -55,13 +55,16 @@ namespace Rocola
         private static RocolaOsClaveMedida Clave(string ruta, char cadena) { return new RocolaOsClaveMedida(ruta, cadena); }
         internal static string Ruta { get { return RocolaOs.Datos(Archivo); } }
 
+        // (la 59) la medida de Spotify hecha con la noche quitando grave lleva esta marca tras la huella: vale como las demas, y se rehace de dia
+        internal const string MarcaNoche = "~noche";
+        internal static bool HuellaVale(string h) { string ya = RocolaOsCadenaB.HuellaAhora; return h == ya || h == ya + MarcaNoche; }
         // LO MEDIDO de esa cancion con esa cadena, sin mirar el archivo (el disco: las demas pistas)
         internal static RocolaOsMedidaNueva Busca(string ruta, char cadena)
         {
             if (ruta == null) return null;
             RocolaOsMedidaNueva m;
             if (!tabla.TryGetValue(Clave(ruta, cadena), out m)) return null;
-            if (cadena == 'B' && m.HuellaB != RocolaOsCadenaB.HuellaAhora) return null;
+            if (cadena == 'B' && !HuellaVale(m.HuellaB)) return null;
             return m;
         }
         // LO MEDIDO QUE VALE: el mismo archivo (su sello) y, con la B, sus mismas piezas
@@ -724,17 +727,20 @@ namespace Rocola
                 double dura = 0; try { dura = fuente.TotalTime.TotalSeconds; } catch { }
                 double sonado = v.Medidor.Cuadros / (double)Math.Max(1, v.Medidor.Tasa);
                 if (sonado < 30.0 || (dura > 0 && sonado < 0.97 * dura)) return;
-                // (la 59) EL MEDIDOR VA DETRAS DEL TRAMO QUE DE NOCHE QUITA EL GRAVE: si la noche actuo al empezar o al acabar, lo oido no es como de dia y no se guarda
-                if (cadena == 'B' && (noche0 || RocolaOsNocheQuitaGrave())) return;
+                // (la 59) el tono se oye a la entrada (antes de la noche): vale a cualquier hora
                 if (tonoVivo != null) { RocolaOsTonoAcum tv = tonoVivo; RocolaOs.Hilo("tono-guarda", delegate { RocolaOsTonoTabla.Guarda(ruta, largo, creada, escrita, tv); }); }   // (55, TEA)
                 if (conLoDeDespues) return;   // (la 59, sonido-3)
+                // (la 59) EL MEDIDOR VA DETRAS DEL TRAMO QUE DE NOCHE QUITA EL GRAVE. Si la noche actuo al empezar o al acabar, lo tuyo no se guarda (lo mide
+                // la cola o el repaso, sin noche); Spotify solo se mide sonando, asi que se guarda marcada y la siguiente vez de dia se rehace
+                bool deNoche = cadena == 'B' && (noche0 || RocolaOsNocheQuitaGrave());
+                if (deNoche && !spotify) return;
                 if (cadena == 'B' && RocolaOsCadenaB.HuellaAhora != huella0) return;   // cambio un ajuste del billar mientras sonaba: no se guarda
                 RocolaOsMedidaNueva m = new RocolaOsMedidaNueva();
                 v.Medidor.Cierra(m);
                 RocolaOsMedidaNueva crudo = new RocolaOsMedidaNueva();
                 if (ent != null && ent.Crudo != null) ent.Crudo.Arreglos(crudo);
                 m.Ruta = ruta; m.Cadena = cadena; m.Largo = largo; m.Creada = creada; m.Escrita = escrita; m.ZumbidoHz = zumb;
-                m.HuellaB = huella0; m.Unix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                m.HuellaB = deNoche ? huella0 + RocolaOsMedidaTabla.MarcaNoche : huella0; m.Unix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 bool pide = crudo.CanalMudo >= 0 || crudo.Invertido || crudo.ContinuaL != 0f || crudo.ContinuaR != 0f;
                 if (conArreglos)
                 {   // ya sono con sus arreglos (los de una medida en vivo de antes): esta medida vale
@@ -751,6 +757,12 @@ namespace Rocola
                 RocolaOsMedidaTrabajo.Vivas.Enqueue(m);
                 RocolaOsMedidaTrabajo.Despierta();
             };
+        }
+
+        // (la 59) la que se armo con una medida de noche y ahora es de dia: se vuelve a medir mientras suena
+        private static bool RocolaOsMedidaDeNocheSeRehace(RocolaOsReceta r)
+        {
+            return r.Medida != null && r.Medida.HuellaB != null && r.Medida.HuellaB.EndsWith(RocolaOsMedidaTabla.MarcaNoche, StringComparison.Ordinal) && !RocolaOsNocheQuitaGrave();
         }
 
         // (la 59) ¿la noche le esta quitando grave a lo que suena? (la mezcla del corte o los dB del estante de 120 Hz)
