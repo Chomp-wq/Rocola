@@ -102,7 +102,7 @@ namespace Rocola
                 case "caducado": return "La llave de Soloist caducó: se baja otra.";
                 case "bajando": return "Bajando una versión nueva de Soloist…";
             }
-            if (RocolaOsSpotifyCatalogoApi.SinRed) return "Sin internet.";
+            if (RocolaOsSpotifyCatalogoApi.SinRed || RocolaOsRedVigila.SinInternet) return "Sin internet.";
             if (v.Fase == "arrancando" || v.Fase == "esperando") return "Soloist está arrancando…";
             if (!v.Ws) return "Soloist todavía no contesta.";
             if (!v.Sesion) return "Sin sesión: emparéjala desde el celular.";

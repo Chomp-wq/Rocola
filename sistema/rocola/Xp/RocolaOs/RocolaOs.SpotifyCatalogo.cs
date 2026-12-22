@@ -169,7 +169,7 @@ namespace Rocola
                         if (error == RocolaOsSpotifyCatalogoApi.Dejada) { rocolaOsSpTarjetasAdelantadas.Remove(a); if (rocolaOsSpAdelantosBuscador > 0) rocolaOsSpAdelantosBuscador--; return; }   // (la 53, A2) el cursor se fue: ni red ni tope gastado
                         RocolaOsSpotifyCatalogoLlegoPrevisto(a, r as RocolaOsSpotifyCatalogoDisco);
                     });
-                }, delegate { return ReferenceEquals(Volatile.Read(ref rocolaOsSpTarjetaMirada), it); });
+                }, delegate { return ReferenceEquals(Volatile.Read(ref rocolaOsSpTarjetaMirada), it); }, RocolaOsSpotifyCatalogoApi.NivelFondo);
             }
             else if (rocolaOsSpParedDe != null && rocolaOsSpParedDe.TryGetValue(a, out q) && !string.IsNullOrEmpty(q.De))
             {   // «Todos los discos de «lo escrito»»
@@ -191,8 +191,8 @@ namespace Rocola
             {
                 RocolaOsSpotifyCatalogoPagina pg = r as RocolaOsSpotifyCatalogoPagina;
                 if (pg != null && pg.Total > RocolaOsSpotifyCatalogoApi.PorPaginaPared && pg.Crudos > 0 && !RocolaOsSpotifyCatalogoApi.Frena)
-                    RocolaOsSpotifyCatalogoApi.PidePagina(tipo, de, RocolaOsSpotifyCatalogoApi.PorPaginaPared, null, sigue);
-            }, sigue);
+                    RocolaOsSpotifyCatalogoApi.PidePagina(tipo, de, RocolaOsSpotifyCatalogoApi.PorPaginaPared, null, sigue, RocolaOsSpotifyCatalogoApi.NivelFondo);
+            }, sigue, RocolaOsSpotifyCatalogoApi.NivelFondo);
             return true;
         }
         private static bool RocolaOsEsSpotify(Track t) { return t != null && t.Path != null && t.Path.StartsWith("spotify:track:", StringComparison.Ordinal); }
@@ -702,8 +702,8 @@ namespace Rocola
             {
                 RocolaOs.Encarga("spotify_catalogo:disco", delegate { RocolaOsSpotifyCatalogoLlegoDisco(a, r as RocolaOsSpotifyCatalogoDisco, error, desdeBuscador, yo, enPared, escritoAl); });
             };
-            if (d.Tipo == "playlist") RocolaOsSpotifyCatalogoApi.AbreLista(d.Id, listo);
-            else if (d.Tipo == "album") RocolaOsSpotifyCatalogoApi.AbreDisco(d.Id, listo);
+            if (d.Tipo == "playlist") RocolaOsSpotifyCatalogoApi.AbreLista(d.Id, listo, null, RocolaOsSpotifyCatalogoApi.NivelAbre);
+            else if (d.Tipo == "album") RocolaOsSpotifyCatalogoApi.AbreDisco(d.Id, listo, null, RocolaOsSpotifyCatalogoApi.NivelAbre);
         }
         private void RocolaOsSpotifyCatalogoLlegoDisco(Album a, RocolaOsSpotifyCatalogoDisco d, string error, bool desdeBuscador, int yo, bool enPared, string escritoAl)
         {
@@ -1125,7 +1125,7 @@ namespace Rocola
         // (2-12-2026, C3) lo que puede tardar la bajada ENTERA de una portada (cabeceras y cuerpo); ROCOLA_SPOTIFY_PORTADA_TOPE_MS lo acorta en las pruebas
         private static readonly int TopeBajadaMs = TopeDeLaBajada();
         private static int TopeDeLaBajada() { int t; return int.TryParse(Environment.GetEnvironmentVariable("ROCOLA_SPOTIFY_PORTADA_TOPE_MS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && t >= 500 ? t : 15000; }
-        internal sealed class Pedido { internal string Url, Ruta; internal long Lote, Orden; }   // (la 53: internal para la prueba --prueba-portada-imagen, que baja sin hilos)
+        internal sealed class Pedido { internal string Url, Ruta; internal long Lote, Orden; internal RocolaOsSpotifyPista Pista; }   // (la 53: internal para la prueba --prueba-portada-imagen, que baja sin hilos)
         private static readonly object cerrojo = new object();
         private static readonly List<Pedido> cola = new List<Pedido>();
         private static int hilos;
@@ -1155,6 +1155,20 @@ namespace Rocola
                 Monitor.Pulse(cerrojo);
             }
         }
+        // (spotify-11) la portada de una cancion de la fila, de lo que suena o de un celular (con su Pista, Lote 0: no se tira por vieja y no hace vieja a la
+        // pagina que se mira). Va detras del ultimo lote de la pantalla y delante de lo demas, y como mucho 2 a la vez
+        internal const int FijasALaVez = 2;
+        private static int fijas;
+        internal static void BajaFija(string url, string ruta, RocolaOsSpotifyPista pista)
+        {
+            lock (cerrojo)
+            {
+                cola.Add(new Pedido { Url = url, Ruta = ruta, Orden = ++orden, Pista = pista });
+                while (hilos < Hilos) { hilos++; RocolaOs.Hilo("spotify_portadas_" + hilos.ToString(CultureInfo.InvariantCulture), Corre); }
+                Monitor.Pulse(cerrojo);
+            }
+        }
+        private static int Turno(Pedido p) { return p.Lote > 0 && p.Lote == lote ? 2 : p.Pista != null ? 1 : 0; }
         // la siguiente: la del ultimo lote y, dentro de el, la primera que se pidio (bajo el cerrojo)
         private static Pedido Siguiente()
         {
@@ -1170,7 +1184,12 @@ namespace Rocola
                 }
             int mejor = -1;
             for (int i = 0; i < cola.Count; i++)
-                if (mejor < 0 || cola[i].Lote > cola[mejor].Lote || (cola[i].Lote == cola[mejor].Lote && cola[i].Orden < cola[mejor].Orden)) mejor = i;
+            {
+                if (cola[i].Pista != null && fijas >= FijasALaVez) continue;
+                if (mejor < 0) { mejor = i; continue; }
+                int a = Turno(cola[i]), b = Turno(cola[mejor]);
+                if (a > b || (a == b && (cola[i].Lote > cola[mejor].Lote || (cola[i].Lote == cola[mejor].Lote && cola[i].Orden < cola[mejor].Orden)))) mejor = i;
+            }
             if (mejor < 0) return null;
             Pedido p = cola[mejor];
             cola.RemoveAt(mejor);
@@ -1195,8 +1214,10 @@ namespace Rocola
                         if (p != null) break;
                         Monitor.Wait(cerrojo, espera);
                     }
+                    if (p.Pista != null) fijas++;
                 }
-                Baja(p);
+                try { Baja(p); }
+                finally { if (p.Pista != null) lock (cerrojo) { fijas--; Monitor.Pulse(cerrojo); } }
             }
         }
         // (la 53, L4) a la pantalla: esas ya no se esperan (no es un fallo: no se recuerda en la lista de fallos de 10 min)
@@ -1206,9 +1227,11 @@ namespace Rocola
         }
         internal static void Baja(Pedido p)
         {
-            bool bien = false, otraVez = false;
+            bool bien = false, otraVez = false, noEsImagen = false;
             try
             {
+                // (spotify-11) la de una cancion puede haberla bajado ya la pantalla
+                if (p.Pista != null && File.Exists(p.Ruta)) { Avisa(p, true, false); return; }
                 string dir = Path.GetDirectoryName(p.Ruta);
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
                 string mini = Path.Combine(Path.GetDirectoryName(dir), "miniaturas");
@@ -1235,7 +1258,7 @@ namespace Rocola
                             b = m.ToArray();
                         }
                         // (la 53, L2) una respuesta 200 que no es una imagen no se guarda: sale como fallo y se vuelve a pedir pasados 10 min
-                        if (!RocolaOsPortadaBytes.EsImagen(b, b.Length)) throw new RocolaOsNoEsImagen();
+                        if (!RocolaOsPortadaBytes.EsImagen(b, b.Length) || (p.Pista != null && (b[0] != 0xFF || b[1] != 0xD8))) throw new RocolaOsNoEsImagen();   // (la de una cancion, JPEG: asi la sirve el celular)
                         // (cada hilo con su archivo de paso: dos pedidos de la misma ruta -un reintento y uno nuevo- no se pisan)
                         string t = p.Ruta + ".t" + Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture);
                         File.WriteAllBytes(t, b);
@@ -1254,7 +1277,8 @@ namespace Rocola
             }
             catch (Exception ex)
             {
-                otraVez = !(ex is InvalidDataException || ex is RocolaOsNoEsImagen);   // (la de mas de 4 MB, no: es la misma la proxima vez)
+                noEsImagen = ex is RocolaOsNoEsImagen;
+                otraVez = !(ex is InvalidDataException || noEsImagen);   // (la de mas de 4 MB, no: es la misma la proxima vez)
                 RocolaOsSpotifyCatalogoApi.ApuntaCallado("una portada no se bajo (" + ex.GetType().Name + ")");
             }
             bool reencolada = false;
@@ -1267,11 +1291,21 @@ namespace Rocola
                 }
             else if (!bien) lock (cerrojo) intentos.Remove(p.Ruta);
             if (bien) lock (cerrojo) intentos.Remove(p.Ruta);
-            if (bien || !reencolada)
+            if (bien || !reencolada) Avisa(p, bien, noEsImagen);
+        }
+        // (ya no se va a intentar mas) a la pantalla: al disco que la espera y, si es de una cancion, a la fila y a lo que suena
+        private static void Avisa(Pedido p, bool bien, bool noEsImagen)
+        {
+            string ruta = p.Ruta; RocolaOsSpotifyPista pista = p.Pista;
+            if (pista != null && !noEsImagen) RocolaOsSpotify.SueltaPortada(ruta);
+            if (pista != null && !bien) RocolaOsSpotify.Apunta(noEsImagen ? "la portada de " + pista.Uri + " no es un JPEG: no se usa" : "no se pudo bajar la portada de " + pista.Uri);
+            RocolaOs.Encarga("spotify_catalogo:portada", delegate
             {
-                string ruta = p.Ruta; bool ok = bien;
-                RocolaOs.Encarga("spotify_catalogo:portada", delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsSpotifyCatalogoLlegoPortada(ruta, ok); });
-            }
+                Form1 f = RocolaOs.LaRocola;
+                if (f == null) return;
+                f.RocolaOsSpotifyCatalogoLlegoPortada(ruta, bien);
+                if (bien && pista != null) f.RocolaOsSpotifyPortadaLlego(pista, ruta);
+            });
         }
     }
 

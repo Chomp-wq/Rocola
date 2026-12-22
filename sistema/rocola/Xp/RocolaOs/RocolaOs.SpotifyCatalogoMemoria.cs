@@ -44,6 +44,9 @@ namespace Rocola
         // (15-12-2026, encargo DORADO) el id de Spotify de TU artista, por su nombre: «artistaid» (lo tiene: 7 dias) y «artistano» (Spotify no lo tiene: 1 dia)
         internal const string TArtistaId = "artistaid", TArtistaNo = "artistano";
 
+        // (spotify-12) que disco de Spotify es cada disco de la pared que vino sin id: 30 dias
+        internal const string TDiscoId = "discoid";
+
         // cuanto vale lo guardado de cada tipo (horas)
         internal static double CaducaHoras(string tipo)
         {
@@ -59,6 +62,7 @@ namespace Rocola
                 case TDisco: return 24 * 30;
                 case TArtistaId: return 7 * 24;   // (15-12-2026) solo el nombre normalizado y el id: memoria TEMPORAL con fecha, como lo demas
                 case TArtistaNo: return 24;       // un artista que Spotify no tiene: 1 dia (para no preguntar en cada busqueda)
+                case TDiscoId: return 24 * 30;
                 default: return 0;
             }
         }
@@ -264,6 +268,18 @@ namespace Rocola
             ls = Lee(TArtistaNo, clave, viejo, out h);
             if (ls != null) { horas = h; return 0; }
             return -1;
+        }
+        // (spotify-12) «artista + disco = id» (claves: los nombres normalizados); null = no se sabe. Solo en el hilo de la API
+        internal static void GuardaDiscoId(string clave, string id) { if (DatosGrandes.EnDiscoAparte && !string.IsNullOrEmpty(id)) Guarda(TDiscoId, clave, "i\t" + Esc(id) + "\n"); }
+        internal static string DiscoId(string clave)
+        {
+            List<string[]> ls = Lee(TDiscoId, clave, false);
+            return ls != null && ls.Count == 1 && ls[0].Length == 2 && ls[0][0] == "i" && ls[0][1].Length > 0 ? ls[0][1] : null;
+        }
+        internal static void OlvidaDiscoId(string clave)
+        {
+            if (!DatosGrandes.EnDiscoAparte) return;
+            try { string carpeta = Carpeta(); if (carpeta != null) TryBorra(Archivo(carpeta, TDiscoId, clave)); } catch { }
         }
         internal static RocolaOsSpotifyCatalogoBusqueda Busqueda(string clave, string consulta, bool viejo)
         {

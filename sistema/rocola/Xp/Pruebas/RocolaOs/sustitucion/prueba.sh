@@ -19,7 +19,7 @@ export ROCOLA_LETRA_API="${ROCOLA_LETRA_API:-http://127.0.0.1:7}" ROCOLA_GENIUS_
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SX="$G/../spotify-xp"; CA="$G/../catalogo"
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3 redlenta medida sustnivel sustfija}"
+partes="${*:-reglas isrc titulo sinpareja nx corte forma frena apagado sinllave sinsesion caida atasca seguida apagon tarde nivelmp3 sombra mudo fallo3 redlenta medida sustnivel sustfija adelanta}"
 W=${W:-/root/rocola-trabajo/fase11/sustitucion/prueba}
 API=${API:-/root/rocola-trabajo/fase11/sustitucion/api-falsa}
 FALSO=${FALSO:-/root/rocola-trabajo/fase11/sustitucion/falso}
@@ -189,6 +189,31 @@ if [[ " $partes " == *" isrc "* ]]; then
   si "isrc: ni cobrada ni devuelta como de Spotify (rocola_spotify.txt sin COBRADA ni DEVUELTA)" bash -c "! grep -qE 'COBRADA|DEVUELTA' '$d/rocola_spotify.txt'"
   si "isrc: ninguna tabla de lo aprendido de XP con «spotify:» (R7)" bash -c "! grep -rlsF 'spotify:' '$d' --include='rocola_*.txt' | grep -vE 'rocola_spotify.txt|rocola_os_bitacora.txt|rocola_error.txt|rocola_estado.txt' | grep -q ."
   si "isrc: el estado: 2 desde Spotify, 1 confirmada, 0 al MP3" bash -c "[ '$(cal isrc desde_spotify)/$(cal isrc confirmadas)/$(cal isrc al_mp3)' = '2/1/0' ]"
+fi
+
+# ---------------------------------------------------------------- adelanta (spotify-6): tu MP3 que va a sonar desde Spotify se adelanta como las de Spotify
+if [[ " $partes " == *" adelanta "* ]]; then
+  sec "adelanta (la sustituida que sigue se le pide a Soloist antes; con SOLOIST_FALSO_LENTO=1; con y sin spotify_adelanta_sustituidas)"
+  declare -A hueco
+  for v in 1 0; do
+    d=$(datos adelanta-$v); apifalsa adelanta-$v; printf 'spotify_adelanta_sustituidas=%s\r\n' $v >> "$d/rocola_os.txt"
+    siembra "$d" "MP3:01 bolero.mp3	1	1	f440d032m1bo	MXA112600001	32000	32000	1	1	-3.0	-5.0	-8.0	0.95	isrc"
+    abre adelanta-$v "$d" "7:67" "9:pon relleno.mp3;9.5:pon 01 bolero.mp3;45:copia" 48 TERM $ROS SOLOIST_FALSO_LENTO=1
+    fin; o="$W/adelanta-$v"; f="$o/frec.txt"
+    a=$(ultimo "$f" 180); b=$(primero "$f" 440); hueco[$v]=$(python3 -c "print(round(float('${b:-0}')-float('$a'),2))")
+    echo "   (con $v: el MP3 acaba en $a s, la de Spotify empieza en $b s: silencio ${hueco[$v]} s)"
+    grep -E 'adelantado|COBRADA|DEVUELTA' "$d/rocola_spotify.txt" | sed 's/^/   /'
+    si "adelanta-$v: se oyo la de Spotify (440 Hz) y las dos cobraron como XP, sin creditos de Spotify" bash -c "[ -n '$b' ] && grep -q 'pon 01 bolero.mp3 creditos 3->2' '$(log adelanta-$v)' && ! grep -qE 'COBRADA|DEVUELTA' '$d/rocola_spotify.txt'"
+  done
+  si "adelanta-1: se adelanto y se uso" grep -q 'play adelantado usado: spotify:track:f440d032m1bo' "$W/datos-adelanta-1/rocola_spotify.txt"
+  si "adelanta-0: con la clave en 0 no se adelanta" bash -c "! grep -q 'play adelantado' '$W/datos-adelanta-0/rocola_spotify.txt'"
+  si "adelanta: el silencio baja al menos 0,8 s (${hueco[0]} -> ${hueco[1]})" python3 -c "import sys; sys.exit(0 if ${hueco[0]}-${hueco[1]} >= 0.8 else 1)"
+  # sin poder tocarla, vuelve a tu MP3 como hoy
+  d=$(datos adelanta-n); apifalsa adelanta-n
+  siembra "$d" "MP3:01 bolero.mp3	1	1	f440d032m1bo	MXA112600001	32000	32000	1	1	-3.0	-5.0	-8.0	0.95	isrc"
+  abre adelanta-n "$d" "7:67" "9:pon relleno.mp3;9.5:pon 01 bolero.mp3;58:copia" 60 TERM $ROS SOLOIST_FALSO_NOTOCA=1
+  fin; f="$W/adelanta-n/frec.txt"
+  si "adelanta-n: Soloist no toca: suena tu MP3 (330 Hz), sin mover creditos" bash -c "[ \$(python3 -c \"print(int($(oye "$f" 330)>5))\") = 1 ] && grep -q 'pon 01 bolero.mp3 creditos 3->2' '$(log adelanta-n)' && ! grep -q 'DEVUELTA' '$d/rocola_spotify.txt'"
 fi
 
 # ---------------------------------------------------------------- titulo: sin ISRC, la regla 2 (y una buena no se toca)

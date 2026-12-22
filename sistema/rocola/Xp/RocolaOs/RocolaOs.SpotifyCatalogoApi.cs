@@ -55,6 +55,7 @@ namespace Rocola
     }
     internal sealed class RocolaOsSpotifyCatalogoDisco
     {
+        internal bool Recordado;   // (spotify-12) solo su id, sacado de lo que se guardo al buscarlo
         internal string Id, Uri, Nombre, Artista, PortadaUrl, Tipo;   // Tipo: «album», «playlist» o «favoritas»
         internal List<RocolaOsSpotifyCatalogoCancion> Canciones;       // null = aun sin abrir
         internal int NumCanciones;                                     // (27-11-2026) total_tracks (0 = no lo dijo): entre dos ediciones, la de mas canciones
@@ -113,6 +114,7 @@ namespace Rocola
             internal string Que;              // «busca», «disco», «lista», «cuenta», las paginas de las paredes y los atajos
             internal string Clave;            // la consulta o el id
             internal bool Alguien;            // lo espera alguien (va antes que lo de la cuenta)
+            internal int Nivel = 1;           // (spotify-7) 0 lo que alguien acaba de abrir o buscar; 1 lo del cursor (la ficha); 2 lo que solo se previene (ver Elige)
             internal long NoAntesDe;          // (las busquedas: a los 300 ms de la ultima tecla)
             internal string Alterna;          // (buscador nuevo) lo escrito tal cual, cuando se pregunta por lo corregido: si ESO ya estaba guardado, se usa (no se vuelve a preguntar)
             internal Func<long> UltimaTecla;  // (buscador nuevo) cuando fue la ultima tecla (TickCount64): la pregunta no sale hasta 400 ms despues de ella, aunque hubiera otra tecla despues
@@ -179,6 +181,7 @@ namespace Rocola
         internal const string ErrorSinRedEspera = "sin red (se vuelve a probar en unos segundos)";   // (lo que contesta Pide mientras dura el plazo: no se apunta otra vez)
         private static long sinRedHasta, sinRedPaso;
         internal static bool SinRed { get { long h = Volatile.Read(ref sinRedHasta); return h != 0 && Environment.TickCount64 < h; } }
+        internal static void SinRedPrueba(long ms) { Volatile.Write(ref sinRedHasta, ms > 0 ? Environment.TickCount64 + ms : 0); }   // (--prueba-infinito)
         private static bool SinRedBloquea()
         {
             long h = Volatile.Read(ref sinRedHasta);
@@ -197,6 +200,7 @@ namespace Rocola
             Volatile.Write(ref sinRedHasta, Environment.TickCount64 + paso);
             frenoEstado = estado;
             api = estado;
+            if (estado == "sin_red") RocolaOsRedVigila.Sospecha("la API de Spotify no contesta");
             ApuntaCallado(texto ?? "sin red: Spotify no contesta; no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");   // (el mismo renglon, a lo mas uno cada 10 min)
         }
         // (la 53, E3) UNA respuesta lenta (nuestro tope de 6 s para lo que alguien espera; el A4 con pausas de memoria de 0,5-1,5 s) no es «sin red»: a la
@@ -210,6 +214,7 @@ namespace Rocola
         }
         private static void SinRedOk()
         {
+            RocolaOsRedVigila.Bien("la API de Spotify contesto");
             Volatile.Write(ref lentosSeguidos, 0);
             Volatile.Write(ref cincoSeguidos, 0);
             if (Volatile.Read(ref sinRedHasta) == 0) return;
@@ -289,8 +294,8 @@ namespace Rocola
         private static long ahorradasPorTeclaLenta;
         // (letras, revision) UNA BUSQUEDA APARTE (la de Genius: «titulo artista»): va en la cola como un pedido propio, NO en busquedaPendiente,
         // asi ni la reemplaza lo que se escribe despues ni ella reemplaza lo escrito; siempre se contesta (Listo con la busqueda o con el error)
-        // (la 59) `sigue`: la del telefono la pone para que la que ya nadie quiere se deje sin preguntar a la red (Dejada); null = siempre
-        internal static void BuscaAparte(string consulta, Action<object, string> listo, Func<bool> sigue = null) { Encola(new Pedido { Que = "busca", Clave = consulta, Alguien = true, Listo = listo, Sigue = sigue }); }
+        // (la 59) `sigue`: la del telefono la pone para que la que ya nadie quiere se deje sin preguntar a la red (Dejada); null = siempre. `nivel`: que tan urgente
+        internal static void BuscaAparte(string consulta, Action<object, string> listo, int nivel = NivelFondo, Func<bool> sigue = null) { Encola(new Pedido { Que = "busca", Clave = consulta, Alguien = true, Listo = listo, Nivel = nivel, Sigue = sigue }); }
         internal static RocolaOsSpotifyCatalogoDisco DiscoYa(string id)
         {
             lock (cerrojo)
@@ -302,12 +307,13 @@ namespace Rocola
             }
         }
         // (la 53, A2) sigue: lo de la ficha y el adelanto (lo que solo se PREVIENE) lo lleva: si cuando le toque al hilo el cursor ya se fue, no sale a la red y contesta Dejada
-        internal static void AbreDisco(string id, Action<object, string> listo, Func<bool> sigue = null) { Encola(new Pedido { Que = "disco", Clave = id, Alguien = true, Listo = listo, Sigue = sigue }); }
-        internal static void AbreLista(string id, Action<object, string> listo, Func<bool> sigue = null) { Encola(new Pedido { Que = "lista", Clave = id, Alguien = true, Listo = listo, Sigue = sigue }); }
+        internal static void AbreDisco(string id, Action<object, string> listo, Func<bool> sigue = null, int nivel = NivelFicha) { Encola(new Pedido { Que = "disco", Clave = id, Alguien = true, Listo = listo, Sigue = sigue, Nivel = nivel }); }
+        internal static void AbreLista(string id, Action<object, string> listo, Func<bool> sigue = null, int nivel = NivelFicha) { Encola(new Pedido { Que = "lista", Clave = id, Alguien = true, Listo = listo, Sigue = sigue, Nivel = nivel }); }
         // (pared-generos) UN DISCO DEL CATALOGO SIN ID DE SPOTIFY: 1 busqueda por su nombre y su artista (type=album); contesta el disco (sin sus
         // canciones: luego AbreDisco) o NoEsta si Spotify no da ninguno que se llame asi
         internal const string CatalogoBusca = "catalogo_busca", NoEsta = "Spotify no lo tiene";
-        internal static void BuscaDiscoDelCatalogo(string artista, string nombre, Action<object, string> listo, string idArtista = null) { Encola(new Pedido { Que = CatalogoBusca, Clave = (artista ?? "") + "\n" + (nombre ?? "") + "\n" + (idArtista ?? ""), Alguien = true, Listo = listo }); }
+        internal static void BuscaDiscoDelCatalogo(string artista, string nombre, Action<object, string> listo, string idArtista = null) { Encola(new Pedido { Que = CatalogoBusca, Clave = (artista ?? "") + "\n" + (nombre ?? "") + "\n" + (idArtista ?? ""), Alguien = true, Listo = listo, Nivel = NivelAbre }); }
+        internal static string ClaveDiscoId(string artista, string nombre) { return MotorBusqueda.Normaliza(artista ?? "") + "\n" + MotorBusqueda.Normaliza(nombre ?? ""); }
         // UNA PAGINA DE UNA PARED (que: ParedArtista, ParedTodos o ParedCanciones; de: el id del artista, lo escrito o el nombre del artista;
         // desde: el offset, de 10 en 10). Lo que alguien mira: va antes que lo de la cuenta. La contestada, de memoria toda la sesion.
         internal static string ClavePagina(string de, int desde) { return desde.ToString(CultureInfo.InvariantCulture) + "\n" + (de ?? ""); }
@@ -326,7 +332,7 @@ namespace Rocola
         // sin preguntar y se contesta Dejada. Al hojear deprisa (mantener ARRIBA), cada pagina que pasa pediria lo suyo y la cola lo pediria
         // TODO despues, pagina por pagina, aunque ya nadie lo mire: con esto, solo la que se mira.
         internal const string Dejada = "ya no se mira";
-        internal static void PidePagina(string que, string de, int desde, Action<object, string> listo, Func<bool> sigue = null) { Encola(new Pedido { Que = que, Clave = ClavePagina(de, desde), Alguien = true, Listo = listo, Sigue = sigue }); }
+        internal static void PidePagina(string que, string de, int desde, Action<object, string> listo, Func<bool> sigue = null, int nivel = NivelFicha) { Encola(new Pedido { Que = que, Clave = ClavePagina(de, desde), Alguien = true, Listo = listo, Sigue = sigue, Nivel = nivel }); }
         // LOS ATAJOS DE SP9 (AtajoTop, AtajoRecientes): solo con la cuenta, una vez por sesion, detras de lo que alguien espera
         internal static List<RocolaOsSpotifyCatalogoCancion> AtajoYa(string que)
         {
@@ -379,8 +385,35 @@ namespace Rocola
                 catch { }   // (sin red: la busqueda dira lo suyo)
         }
 
+        // (spotify-7) LO QUE ALGUIEN ACABA DE ABRIR, PRIMERO. Antes salia el mas viejo de «alguien espera»: un disco recien abierto hacia fila detras de fichas,
+        // letras e infinito (0,35 s cada uno). Ahora sale el de nivel mas bajo y, dentro, el mas viejo; lo que lleva 5 s esperando sube un nivel (nada se
+        // queda sin salir). Las mismas peticiones, en otro orden.
+        internal const int NivelSubeMs = 5000, NivelAbre = 0, NivelFicha = 1, NivelFondo = 2;
+        private static int Elige(List<Pedido> l, long ahora)
+        {
+            int mejor = -1; long nivelMejor = long.MaxValue;
+            for (int i = 0; i < l.Count; i++)
+            {
+                Pedido x = l[i];
+                if (!x.Alguien || x.NoAntesDe > ahora) continue;
+                long n = Math.Max(0, x.Nivel - (ahora - x.CreadoMs) / NivelSubeMs);
+                if (n < nivelMejor) { mejor = i; nivelMejor = n; }
+            }
+            return mejor;
+        }
+        // (la prueba) pedidos (nivel, hace cuantos ms se pidio), en el orden en que llegaron: en que orden salen
+        internal static string PruebaOrden(int[][] pedidos)
+        {
+            const long ahora = 1000000;
+            List<Pedido> l = new List<Pedido>();
+            for (int i = 0; i < pedidos.Length; i++) l.Add(new Pedido { Clave = i.ToString(CultureInfo.InvariantCulture), Alguien = true, Nivel = pedidos[i][0], CreadoMs = ahora - pedidos[i][1] });
+            StringBuilder sb = new StringBuilder();
+            for (int i; (i = Elige(l, ahora)) >= 0; l.RemoveAt(i)) sb.Append(l[i].Clave);
+            return sb.ToString();
+        }
         private static void Encola(Pedido p)
         {
+            if (p.CreadoMs == 0) p.CreadoMs = Environment.TickCount64;
             lock (cerrojo)
             {
                 if (Junta(cola, p)) return;
@@ -396,6 +429,7 @@ namespace Rocola
                 // (2-12-2026, C14) tope a lo que se junta en un mismo pedido (cada union mete un delegado dentro de otro): pasado el tope, el pedido va aparte y,
                 // cuando le toca, sale de la memoria sin preguntar a la red (lo ya contestado)
                 q.Fusiones++;
+                q.Nivel = Math.Min(q.Nivel, p.Nivel);   // (spotify-7: el que mas prisa tiene)
                 Action<object, string> a = q.Listo, b = p.Listo; q.Listo = delegate (object r, string e)
                 {   // (23-11-2026, revision) si el primero truena, el segundo igual recibe su respuesta (si no, su pantalla esperaba para siempre)
                     try { if (a != null) a(r, e); } catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "al contestar (1)", ex); }
@@ -482,7 +516,7 @@ namespace Rocola
                     if (b != null && Efectiva(b) <= ahora) { p = b; busquedaPendiente = null; }
                     else
                     {
-                        int i = cola.FindIndex(x => x.Alguien && x.NoAntesDe <= ahora);
+                        int i = Elige(cola, ahora);
                         if (i < 0 && b == null) i = cola.FindIndex(x => x.NoAntesDe <= ahora);   // lo de la cuenta, solo si nadie espera nada
                         if (i >= 0) { p = cola[i]; cola.RemoveAt(i); }
                         else
@@ -622,6 +656,9 @@ namespace Rocola
                 int corte = p.Clave.IndexOf('\n');
                 string art = p.Clave.Substring(0, corte), nom = p.Clave.Substring(corte + 1), idArt = "";
                 int corteId = nom.LastIndexOf('\n'); if (corteId >= 0) { idArt = nom.Substring(corteId + 1); nom = nom.Substring(0, corteId); }   // (la 59, revision) el id del artista en Spotify, si el catalogo lo trae
+                // (spotify-12) el que ya se busco otra vez (30 dias): su id sin preguntar (quien lo abre lo vuelve a buscar si ese id ya no esta)
+                string deQuien = ClaveDiscoId(art, nom), sabido = RocolaOsSpotifyMemoria.DiscoId(deQuien);
+                if (sabido != null) return new RocolaOsSpotifyCatalogoDisco { Id = sabido, Nombre = nom, Artista = art, Tipo = "album", Recordado = true };
                 string q = "album:\"" + nom.Replace('"', ' ') + "\" artist:\"" + art.Replace('"', ' ') + "\"";
                 JsonDocument d = Pide(c, false, "/search?q=" + Uri.EscapeDataString(q) + "&type=album&limit=5&market=" + m, ref peticionesBusqueda, true, out error);
                 if (d == null) return null;
@@ -642,6 +679,7 @@ namespace Rocola
                     error = NoEsta; return null;
                 }
                 lock (cerrojo) { if (!discos.ContainsKey(mejor.Id)) Pon(discos, ordenDiscos, mejor.Id, mejor, TopeDiscos, false); }
+                RocolaOsSpotifyMemoria.GuardaDiscoId(deQuien, mejor.Id);
                 return mejor;
             }
             if (p.Que == ParedArtista || p.Que == ParedTodos || p.Que == ParedCanciones) return AtiendePagina(c, m, p, out error);

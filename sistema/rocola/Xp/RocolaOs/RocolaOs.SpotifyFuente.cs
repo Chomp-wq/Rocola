@@ -234,6 +234,7 @@ namespace Rocola
                             Volatile.Write(ref p.SilencioAntesMs, (int)Math.Min(int.MaxValue, Interlocked.Read(ref cuadrosEntregados) * 1000 / Math.Max(1, hz)));
                             Volatile.Write(ref p.SuenaTrasMs, (int)Math.Min(int.MaxValue, Math.Max(0, ahora - inicioMs)));
                             subdesbAlSonar = a.Subdesbordes;
+                            Form1.RocolaOsInfSpotifyBien();   // (fiesta-4) Spotify vuelve a sonar
                             RocolaOsSpotifySono.PrimerSonido(uri);   // (4-12-2026, SV) el primer sonido: «Cargando de Spotify…» se va
                         }
                         Interlocked.Add(ref cuadrosSonido, n);
@@ -390,7 +391,10 @@ namespace Rocola
                 p.DevueltaPorMitad = devolver && motivo != RocolaOsSpotifyPeticion.NoEmpezo && motivo != RocolaOsSpotifyPeticion.Rechazada && enCancion >= PocoSonidoSeg;
                 p.EnCancionMs = (int)Math.Min(int.MaxValue, enCancion * 1000);
                 if (motivo == RocolaOsSpotifyPeticion.NoEmpezo) RocolaOsSpotify.NotaNoEmpezo();   // (30-11-2026, revision) Soloist con sesion que no toca
+                if (motivo == RocolaOsSpotifyPeticion.NoEmpezo || motivo == RocolaOsSpotifyPeticion.SinSonido) RocolaOsRedVigila.Sospecha("una de Spotify no sono");   // (spotify-3)
                 p.FinMotivo = natural ? RocolaOsSpotifyPeticion.Termino : motivo;
+                if (motivo == RocolaOsSpotifyPeticion.NoEmpezo || motivo == RocolaOsSpotifyPeticion.SinSonido || motivo == RocolaOsSpotifyPeticion.SinSesion || motivo == RocolaOsSpotifyPeticion.WsCaido)
+                    Form1.RocolaOsInfSpotifyNoSono(p.Uri);   // (fiesta-4) la del infinito que no sono: despues, tu musica
                 if (!natural) Form1.RocolaOsInfFalloSpotify(p.Uri);   // (la 59, bug infinito-6) acabo sola sin llegar a su final: si era del infinito, no la salto el dueno
                 p.Devolver = devolver;
                 p.SegundosSonados = seg; p.RecortadoSeg = recortados / (double)hz;

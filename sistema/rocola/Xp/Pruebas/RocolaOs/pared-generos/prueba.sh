@@ -273,7 +273,26 @@ PY
     si "abre: «Disco Uno Por Nombre»: 1 busqueda y el disco (catb...)" bash -c "[ \$(grep -c 'q=album:\"Disco Uno Por Nombre\"' '$a') = 1 ] && [ \$(grep -c 'GET /v1/albums/catb' '$a') = 1 ]"
     si "abre: dos escondidos y la eleccion en su sitio (casilla $R: $(est $o elegido))" bash -c "[ '$(est $o ocultos)' = 2 ] && [ '$(est $o elegido)' = $R ]"
     si "abre: lo que Spotify no tiene se guardo 30 dias (rocola_pared_sin_spotify.txt: 2 claves con su fecha de hoy)" bash -c "[ \$(grep -vc '^#' '$d/rocola_pared_sin_spotify.txt') = 2 ] && awk -F'\t' '!/^#/ && \$2 > 1700000000 {n++} END {exit n != 2}' '$d/rocola_pared_sin_spotify.txt'"
-    si "abre: en total 5 peticiones a /v1 ($(v1 $a))" test "$(v1 $a)" = 5 ;;
+    si "abre: en total 5 peticiones a /v1 ($(v1 $a))" test "$(v1 $a)" = 5
+    # (spotify-12) EL MISMO «Disco Uno Por Nombre» despues de reabrir, tres veces con lo guardado: tal cual (0 peticiones); sin las canciones
+    # guardadas (1: el disco, sin busqueda); y con un id guardado que ya no esta (el 404, 1 busqueda y el disco: 3, y no se repite)
+    mem="$o/disco/ia-xp/rocola_spotify_cache"
+    R3=$(awk -F'\t' '$5=="Disco Uno Por Nombre"{print $1; exit}' "$V"); R3=$((R3 - $(awk -F'\t' -v r="$R3" '$1<r && ($5=="Disco Que No Esta" || $5=="Disco Sin Spotify")' "$V" | wc -l)))   # los dos ya escondidos corren la casilla
+    pg=$((R3 / 18)); sl=$((R3 % 18))
+    T="$BASE"; t=12; [ $pg -gt 0 ] && { T="$T,$(veces $t $pg 38 0.3)"; t=$(echo "$t + $pg * 0.3 + 1" | bc); }
+    [ $sl -gt 0 ] && { T="$T,$(veces $t $sl 39 0.3)"; t=$(echo "$t + $sl * 0.3 + 1" | bc); }; T="$T,$t:13"; seg=$(echo "$t + 6" | bc | cut -d. -f1)
+    si "recuerda: quedo guardado que disco de Spotify es (1 archivo discoid)" test "$(ls "$mem"/discoid-*.txt 2>/dev/null | wc -l)" = 1
+    for x in igual solo-id id-malo; do
+      [ $x != igual ] && rm -f "$mem"/disco-*.txt
+      [ $x = id-malo ] && sed -i 's/^i\t.*/i\tcatno0001/' "$mem"/discoid-*.txt
+      apifalsa $e-$x "$CAT"; abre $e-$x "$d" "$T" $seg ROCOLA_OS=1 ROCOLA_PARED_RELLENO=0 ROCOLA_IA_DATOS="$o/disco/ia-xp"
+      espera $e-$x; a3="$W/$e-$x/api/peticiones.txt"
+      case $x in
+        igual) si "recuerda: la 2a vez, 0 peticiones ($(v1 $a3))" test "$(v1 $a3)" = 0 ;;
+        solo-id) si "recuerda: sin las canciones guardadas, 1 peticion, el disco, sin buscar ($(v1 $a3))" bash -c "[ $(v1 $a3) = 1 ] && grep -q 'GET /v1/albums/catb' '$a3'" ;;
+        id-malo) si "recuerda: un id guardado que da 404 se olvida y se busca una vez ($(v1 $a3) peticiones)" bash -c "[ $(v1 $a3) = 3 ] && grep -q 'GET /v1/albums/catno0001 .* 404' '$a3' && [ \$(grep -c 'q=album:\"Disco Uno Por Nombre\"' '$a3') = 1 ] && grep -q 'GET /v1/albums/catb' '$a3' && ! grep -q 'catno0001' '$mem'/discoid-*.txt" ;;
+      esac
+    done ;;
   portadas)
     # LAS PORTADAS DEL CATALOGO, A LA MANO (27-11-2026; antes se bajaban del Cover Art Archive al verse): solo entran en la pared los discos cuya
     # portada ya esta en el PAQUETE (sembrado aqui) o en la cache; al verse una pagina (y por adelantado las de al lado y la que sigue hacia donde se
