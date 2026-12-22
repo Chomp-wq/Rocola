@@ -195,8 +195,8 @@ namespace Rocola
         private bool RocolaOsFiestaPastilla()
         {
             if (!RocolaOsFiestaLibreVa) return false;
-            pastCred.Etiqueta = credits > 0 ? "Libres · Créditos" : "Fiesta: canciones libres";
-            pastCred.Valor = credits > 0 ? credits.ToString(CultureInfo.InvariantCulture) : "";
+            pastCred.Etiqueta = credits > 0 ? "Libres · Créditos: " + credits.ToString(CultureInfo.InvariantCulture) : "Fiesta: canciones libres";
+            pastCred.Valor = "";
             pastCred.Acento = System.Drawing.Color.FromArgb(122, 92, 255);
             return true;
         }

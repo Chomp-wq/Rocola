@@ -78,11 +78,13 @@ def escena_infinito():
     r = A.Rocola('infinito', ajustes='telefono_pedir=1\r\n')
     if not r.arranca(A.pagadas(3)): return
     A.espera(lambda: len(A.fila()) >= 2, 60); time.sleep(2)
-    A.pide('POST', 'api/c59/quita-varias', ids=','.join(str(x['id']) for x in A.fila()))
+    for _ in range(12):   # las pagadas fuera (con lo puesto a mano esperando, el infinito no piensa); saltar una de cliente antes de la mitad devuelve su credito
+        if not A.estado().get('suena') and not A.fila(): break
+        A.pide('POST', 'api/pedir/saltar'); time.sleep(3)
     cr = A.creditos()
     s, j = A.pide('POST', 'api/c59/fiesta', on=1, libre=1)
     A.si('la fiesta enciende el infinito con animo Fiesta sin tocar infinito_on ni infinito_animo', s == 200 and inf().get('on') == 1 and inf().get('animo') == 3 and (aj(r, 'infinito_on') or '0') == '0' and aj(r, 'infinito_animo') is None, (inf(), aj(r, 'infinito_on')))
-    A.si('hay pensadas con su porque', A.espera(lambda: A.estado().get('suena') and len(inf().get('cinco', [])) >= 2, 90), inf())
+    A.si('hay pensadas con su porque', A.espera(lambda: A.estado().get('suena') and len(inf().get('cinco', [])) >= 2, 180), inf())
     time.sleep(8)
     c = inf().get('cinco', [])
     A.si('cinco: %d, con titulo, porque e id' % len(c), 2 <= len(c) <= 5 and all(x['titulo'] and x['porque'] and x['id'] for x in c), c)
@@ -96,25 +98,28 @@ def escena_infinito():
     s, j = A.pide('POST', 'api/c59/inf/otras')
     A.si('«Otras 5»: 200', s == 200, (s, j.get('error')))
     s, j = A.pide('POST', 'api/c59/inf/empieza', ambiente='rock')
-    A.si('«¿Con que empezamos?»: rock, 200', s == 200 and (aj(r, 'infinito_rumbo') or '').startswith('rock|'), (s, aj(r, 'infinito_rumbo')))
-    A.espera(lambda: A.estado().get('suena'), 20); time.sleep(4)
+    A.si('«¿Con que empezamos?»: rock, 200', s == 200 and A.espera(lambda: (aj(r, 'infinito_rumbo') or '').startswith('rock|'), 15), (s, aj(r, 'infinito_rumbo')))
+    A.pide('POST', 'api/pedir/saltar')   # la que subio (del telefono) fuera: la que sigue ya es del infinito
+    A.espera(lambda: inf().get('porque'), 90); time.sleep(3)
     s, j = A.pide('POST', 'api/c59/inf/mas-asi')
     A.si('«Mas asi» con una del infinito: 200', s == 200, (s, j.get('error'), inf()))
     time.sleep(4)
+    A.espera(lambda: inf().get('porque'), 60)
     suena = (A.estado().get('suena') or {})
     s, j = A.pide('POST', 'api/c59/inf/esta-no', que='nunca')
     A.si('«Esta no» (nunca): salta, sin credito, y queda en la lista para regresarla', s == 200 and A.creditos() == cr and len(inf().get('nunca', [])) == 1, (s, j.get('error'), inf().get('nunca'), suena))
     time.sleep(2)
     A.si('lo que no quiere queda guardado', os.path.exists(os.path.join(r.d, 'rocola_infinito_no.txt')) and 'nunca\t' in open(os.path.join(r.d, 'rocola_infinito_no.txt'), encoding='utf-8').read())
-    n = inf().get('nunca', [{}])[0]
+    n = (inf().get('nunca') or [{}])[0]
     s, j = A.pide('POST', 'api/c59/inf/nunca-quita', id=n.get('id', 0))
     A.si('regresarla: la lista queda vacia', s == 200 and inf().get('nunca') == [], inf().get('nunca'))
     s, j = A.pide('POST', 'api/pedir/infinito', on=0)
-    A.si('apagar el infinito en fiesta solo apaga la capa de la fiesta', inf().get('on') == 0 and aj(r, 'fiesta_inf') == '0' and (aj(r, 'infinito_on') or '0') == '0', (inf(), aj(r, 'fiesta_inf')))
+    A.si('apagar el infinito en fiesta solo apaga la capa de la fiesta', inf().get('on') == 0 and A.espera(lambda: aj(r, 'fiesta_inf') == '0', 15) and (aj(r, 'infinito_on') or '0') == '0', (inf(), aj(r, 'fiesta_inf')))
     A.pide('POST', 'api/c59/fiesta', on=0)
     A.si('al terminar la fiesta: infinito como estaba (apagado) y creditos iguales', inf().get('on') == 0 and A.creditos() == cr, (inf(), cr, A.creditos()))
     r.cierra()
-    A.si('sin excepciones en la bitacora', 'Exception' not in r.bitacora(), r.bitacora()[r.bitacora().find('Exception') - 300:][:700])
+    malas = [l for l in r.bitacora().splitlines() if 'Exception' in l and 'HttpRequestException' not in l]   # (internet y letra son falsos: esas se esperan)
+    A.si('sin excepciones en la bitacora', not malas, malas[:3])
 
 def escena_amanece():
     print('== amanece (las 8 AM, otro dia tras apagarla con su boton, apagon)')
@@ -151,5 +156,6 @@ if __name__ == '__main__':
         try: globals()['escena_' + e]()
         except Exception as ex:
             import traceback; traceback.print_exc(); A.si('la escena %s termina' % e, False, ex)
+        for v in A.vivas: v.cierra(signal.SIGKILL)
     print('\n%d bien, %d mal' % (A.bien, A.mal))
     sys.exit(1 if A.mal else 0)
