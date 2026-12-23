@@ -117,7 +117,7 @@ namespace Rocola
                 {
                     if (m.Muda || m.Segundos < 30 || double.IsInfinity(m.Lufs) || double.IsNaN(m.Lufs) || double.IsNaN(m.TpDb) || double.IsInfinity(m.TpDb)) continue;
                     if (cadena == 'B' && !RocolaOsMedidaTabla.HuellaVale(m.HuellaB)) continue;
-                    ls.Add(m.Lufs); tps.Add(m.TpDb);
+                    ls.Add(m.Lufs); tps.Add(m.TpCurvaDb);   // (la 59: sin el margen de las puenteadas)
                 }
             }
             catch { ls.Clear(); tps.Clear(); }
@@ -258,7 +258,7 @@ namespace Rocola
                         if (!sp.TryGetValue(p.Uri, out s)) continue;
                         RocolaOsMedidaNueva t = RocolaOsMedidaTabla.Busca(p.Ruta, cadena);
                         if (t == null || t.Alg != RocolaOsMedidaNueva.Algoritmo || t.Muda || t.Segundos < 30 || double.IsInfinity(t.Lufs)) continue;
-                        dl.Add(s.Lufs - t.Lufs); dtp.Add(s.TpDb - t.TpDb);
+                        dl.Add(s.Lufs - t.Lufs); dtp.Add(s.TpCurvaDb - t.TpCurvaDb);
                     }
             }
             catch { dl.Clear(); dtp.Clear(); }

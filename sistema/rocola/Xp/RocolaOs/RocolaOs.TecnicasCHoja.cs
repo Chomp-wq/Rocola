@@ -270,12 +270,12 @@ namespace Rocola
             int ahora = (int)RocolaOsCadenasNuevas.T, antes, puesto;
             deAntes = RocolaOsTecnicasC.NivelBajado(out antes, out puesto) ? antes : ahora;
             char cadena = localAuto ? 'B' : 'A';
-            string clave = c + "|" + cadena + "|" + deAntes + "|" + RocolaOsCadenasNuevas.CBase + "|" + RocolaOsMedidaTabla.Cuantas;
+            string clave = c + "|" + cadena + "|" + deAntes + "|" + RocolaOsCadenasNuevas.CBase + "|" + RocolaOsMedidaTabla.Cuantas + "|" + RocolaOsGolpesCuenta(cadena);
             if (clave != rocolaOsTecNivelClave)
             {
                 double efectivo = Math.Min(c, RocolaOsCadenasNuevas.CBase);
-                RocolaOsTechoNivel.Cuenta k = RocolaOsTechoNivel.Calcula(RocolaOsTechoLp(cadena), deAntes, efectivo, cadena);
-                rocolaOsTecNivelUlt = Math.Min(deAntes, RocolaOsTechoNivel.Propone(efectivo, k.Plr95)); rocolaOsTecNivelClave = clave;
+                RocolaOsTechoNivel.Cuenta k = RocolaOsTechoNivel.Calcula(RocolaOsTechoLp(cadena), deAntes, efectivo, cadena, RocolaOsGolpesCuenta(cadena));
+                rocolaOsTecNivelUlt = Math.Min(deAntes, RocolaOsTechoNivel.Propone(k)); rocolaOsTecNivelClave = clave;
             }
             return rocolaOsTecNivelUlt;
         }

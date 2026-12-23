@@ -303,7 +303,7 @@ namespace Rocola
             foreach (char cad in new char[] { 'A', 'B' })
             {
                 RocolaOsMedidaNueva m = RocolaOsMedidaTabla.Busca(vieja.Ruta, cad);
-                if (m == null || m.Alg != RocolaOsMedidaNueva.Algoritmo) continue;
+                if (m == null || m.Puente || m.Alg != RocolaOsMedidaNueva.Algoritmo) continue;
                 RocolaOsMedidaNueva n = m.Copia();
                 n.Ruta = ruta; n.Largo = l; n.Creada = c; n.Escrita = e;
                 RocolaOsMedidaTabla.Pon(n);
