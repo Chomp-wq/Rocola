@@ -1,7 +1,8 @@
 // ROCOLA OS (la 59): EL MP3 CUYA ETIQUETA ID3 DICE MEDIR MAS QUE EL ARCHIVO. El audio se buscaba donde la etiqueta dice que acaba: fuera del archivo,
-// asi que no habia ni un cuadro, la cancion no abria, devolvia el credito y quedaba como danada aunque la musica estuviera entera. Ahora, solo en ese
-// caso, se busca el audio de verdad detras de la cabecera de la etiqueta: el primer sitio con cinco cuadros seguidos de la misma frecuencia (una
-// portada dentro de la etiqueta no los tiene). Si no hay, como antes. Los demas MP3 no pasan por aqui: ni se lee de mas.
+// asi que no habia ni un cuadro. La cadena nueva no la abria: sonaba con el lector de respaldo de XP, tras 2,5 s de espera cada vez, siempre a -10 dB y
+// sin medirse nunca (comprobado pidiendola: se cobraba y no quedaba danada). Ahora, solo en ese caso, se busca el audio de verdad detras de la cabecera
+// de la etiqueta: el primer sitio con cinco cuadros seguidos de la misma frecuencia (una portada dentro de la etiqueta no los tiene). Si no hay, como
+// antes. Los demas MP3 no pasan por aqui: ni se lee de mas.
 using System;
 using System.IO;
 
