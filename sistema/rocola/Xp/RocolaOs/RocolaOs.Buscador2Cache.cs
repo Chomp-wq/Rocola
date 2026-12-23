@@ -147,17 +147,18 @@ namespace Rocola
 
         internal void Escribe(BinaryWriter w, Stream fs)
         {
-            lock (Cerrojo)
-            {
-                w.Write(N); w.Write(NPal);
-                Arr(w, fs, Tipo); Arr(w, fs, Fama); Arr(w, fs, Tuyo); Arr(w, fs, Off); Arr(w, fs, Cnt); Arr(w, fs, Pal); Arr(w, fs, Dueno);
-                Cadenas(w, fs, Txt, null); Cadenas(w, fs, Son, Txt); Cadenas(w, fs, Ing, null);
-                Arr(w, fs, MTxt); Arr(w, fs, MSon);
-                Arr(w, fs, ordTxt); Arr(w, fs, ordSon); Arr(w, fs, ordIng);
-                Arr(w, fs, porLargoIni); Arr(w, fs, porLargo); Arr(w, fs, porLargoSonIni); Arr(w, fs, porLargoSon);
-                Arr(w, fs, postIni); Arr(w, fs, post); Arr(w, fs, pegIt);
-                Arr(w, fs, OrigIni); Arr(w, fs, OrigLargo);
-            }
+            lock (Cerrojo) EscribeSin(w, fs, Fama, OrigIni, OrigLargo);
+        }
+        private void EscribeSin(BinaryWriter w, Stream fs, float[] fama, int[] origIni, int[] origLargo)
+        {
+            w.Write(N); w.Write(NPal);
+            Arr(w, fs, Tipo); Arr(w, fs, fama); Arr(w, fs, Tuyo); Arr(w, fs, Off); Arr(w, fs, Cnt); Arr(w, fs, Pal); Arr(w, fs, Dueno);
+            Cadenas(w, fs, Txt, null); Cadenas(w, fs, Son, Txt); Cadenas(w, fs, Ing, null);
+            Arr(w, fs, MTxt); Arr(w, fs, MSon);
+            Arr(w, fs, ordTxt); Arr(w, fs, ordSon); Arr(w, fs, ordIng);
+            Arr(w, fs, porLargoIni); Arr(w, fs, porLargo); Arr(w, fs, porLargoSonIni); Arr(w, fs, porLargoSon);
+            Arr(w, fs, postIni); Arr(w, fs, post); Arr(w, fs, pegIt);
+            Arr(w, fs, origIni); Arr(w, fs, origLargo);
         }
 
         internal static B2Indice Lee(BinaryReader r, Stream fs)

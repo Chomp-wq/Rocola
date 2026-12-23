@@ -62,7 +62,12 @@ namespace Rocola
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 Dictionary<string, int> porRuta, porArtista;
-                B2Indice ix = RocolaOsB2Construye(foto, out porRuta, out porArtista);
+                // (d60) el ya armado de ESTA biblioteca se lee del disco de la rocola (RocolaOs.Buscador2Musica.cs); si no hay o no es de lo mismo, se arma como siempre
+                string guardado = RocolaOsBuscador2.Sincrono ? null : RocolaOsBuscador2Musica.Archivo(); byte[] clave = null;
+                try { if (guardado != null) clave = RocolaOsB2Clave(foto); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "la clave del indice guardado (se arma)", ex); }
+                B2Indice ix = RocolaOsBuscador2Musica.Lee(guardado, clave, foto.Length); bool leido = ix != null;
+                if (leido) RocolaOsB2Nombres(ix, foto, out porRuta, out porArtista);
+                else ix = RocolaOsB2Construye(foto, out porRuta, out porArtista);
                 ix.ArmaSuyas();   // (la 59, rend-pantalla-3) aqui y no en la primera tecla
                 int[] marca = new int[foto.Length];
                 lock (rocolaOsB2Lista)   // (comprobar la version y publicar, de una vez: mira RocolaOsBuscador2Invalida)
@@ -75,11 +80,13 @@ namespace Rocola
                     RocolaOsBuscador2.PonLocal(ix);
                 }
                 long ms = (long)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
-                RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el indice del buscador nuevo: " + ix.N + " cosas, " + ix.NPal + " palabras, " + ms + " ms, unos "
+                RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el indice del buscador nuevo: " + ix.N + " cosas, " + ix.NPal + " palabras, " + ms + " ms" + (leido ? " (leido ya armado del disco)" : "") + ", unos "
                     + (ix.Bytes() / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB");
                 RocolaOsBuscador2Dic.Mira();   // (y de paso el catalogo, para que sugerir no espere al primer uso)
                 // (la 59, rend-pantalla-3) la fama, hecha antes de que alguien escriba (en la pantalla: es la que tiene las cuentas)
                 RocolaOs.Encarga("buscador2-fama", delegate { if (rocolaOsB2Listo && ReferenceEquals(rocolaOsB2Ix, ix)) RocolaOsB2Fama(ix, false); });
+                // (d60) y se guarda para la proxima vez (al final: ya se puede buscar), si la biblioteca es la misma con la que se armo (otro hilo pudo cambiar un texto entre medias)
+                if (!leido && clave != null && ver == Volatile.Read(ref rocolaOsB2Ver) && RocolaOsB2Clave(foto).AsSpan().SequenceEqual(clave)) RocolaOsBuscador2Musica.Guarda(guardado, clave, ix);
             });
         }
 
@@ -87,65 +94,42 @@ namespace Rocola
         private static B2Indice RocolaOsB2Construye(SearchItem[] foto, out Dictionary<string, int> porRuta, out Dictionary<string, int> porArtista)
         {
             B2Indice.Armador a = new B2Indice.Armador();
-            porRuta = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            porArtista = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            Dictionary<string, string> normGen = new Dictionary<string, string>(StringComparer.Ordinal);
-            Dictionary<Album, string> generoDisco = new Dictionary<Album, string>();
-            Func<string, string> gen = delegate (string g)
-            {
-                if (string.IsNullOrEmpty(g)) return null;
-                string r; if (!normGen.TryGetValue(g, out r)) { r = MotorBusqueda.Normaliza(g); normGen[g] = r; }
-                return r;
-            };
-            // (la 55, P2) lo normalizado de un artista y de un disco se recuerda: sale una vez por nombre y no una por cancion (Normaliza da siempre lo mismo para el mismo texto)
-            Dictionary<string, string> normArt = new Dictionary<string, string>(StringComparer.Ordinal), normDisco = new Dictionary<string, string>(StringComparer.Ordinal);
+            // (la 55, P2) lo normalizado de un genero, un artista y un disco se recuerda: sale una vez por nombre y no una por cancion (Normaliza da siempre lo mismo para el
+            // mismo texto). (d60) los textos salen de RocolaOsB2Crudas, de donde sale tambien la clave del indice guardado
+            Dictionary<string, string> normGen = new Dictionary<string, string>(StringComparer.Ordinal), normArt = new Dictionary<string, string>(StringComparer.Ordinal), normDisco = new Dictionary<string, string>(StringComparer.Ordinal);
             Func<Dictionary<string, string>, string, string> memo = delegate (Dictionary<string, string> m, string t)
             {
-                if (string.IsNullOrEmpty(t)) return MotorBusqueda.Normaliza(t ?? "");
+                if (t == null) return null;
                 string r; if (!m.TryGetValue(t, out r)) { r = MotorBusqueda.Normaliza(t); m[t] = r; }
                 return r;
             };
-            Func<Album, string> generoDe = delegate (Album al)
-            {
-                if (al == null) return null;
-                string r; if (generoDisco.TryGetValue(al, out r)) return r;
-                r = null;
-                if (al.Tracks != null) for (int t = 0; t < al.Tracks.Count && t < 8 && r == null; t++) if (al.Tracks[t] != null && !string.IsNullOrEmpty(al.Tracks[t].Genre)) r = gen(al.Tracks[t].Genre);
-                generoDisco[al] = r; return r;
-            };
-            int n = foto.Length;
+            RocolaOsB2Crudas c = new RocolaOsB2Crudas(); int n = foto.Length; string[] duenos = new string[n];
+            Dictionary<string, int> artistas = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             // las cosas, en el orden del indice de XP (su numero es el de la cosa); el dueno (el artista) de cada disco y cancion se pone despues
             for (int i = 0; i < n; i++)
             {
-                SearchItem si = foto[i];
-                int k = si.Kind;
-                string f0 = null, f1 = null, f2 = null, f3 = null;
-                if (k == 0)
-                {
-                    f0 = MotorBusqueda.Normaliza(si.Display ?? "");
-                    if (si.Albums != null) for (int j = 0; j < si.Albums.Count && f3 == null && j < 6; j++) f3 = generoDe(si.Albums[j]);
-                }
-                else if (k == 1 && si.AlbumRef != null)
-                {
-                    f0 = memo(normDisco, si.AlbumRef.Name ?? ""); f1 = memo(normArt, si.AlbumRef.Artist ?? ""); f3 = generoDe(si.AlbumRef);
-                }
-                else if (k == 2 && si.TrackRef != null)
-                {
-                    f0 = MotorBusqueda.Normaliza(RocolaOsB2QuitaPista(si.TrackRef.Title ?? "")); f1 = memo(normArt, si.TrackRef.Artist ?? "");
-                    f2 = si.AlbumRef != null ? memo(normDisco, si.AlbumRef.Name ?? "") : null;
-                    f3 = gen(si.TrackRef.Genre) ?? generoDe(si.AlbumRef);
-                }
-                a.Agrega(k < 0 || k > 2 ? 2 : k, 0f, true, f0, f1, f2, f3);
+                c.De(foto[i]); int k = c.Clase;
+                string f0 = c.F0 == null ? null : k == 1 ? memo(normDisco, c.F0) : MotorBusqueda.Normaliza(k == 2 ? RocolaOsB2QuitaPista(c.F0) : c.F0);
+                a.Agrega(k < 0 || k > 2 ? 2 : k, 0f, true, f0, memo(normArt, c.F1), memo(normDisco, c.F2), memo(normGen, c.F3));
+                duenos[i] = c.F1;
+                if (k == 0 && !string.IsNullOrEmpty(c.F0) && !artistas.ContainsKey(c.F0)) artistas[c.F0] = i;
+            }
+            for (int i = 0; i < n; i++) { int d; if (!string.IsNullOrEmpty(duenos[i]) && artistas.TryGetValue(duenos[i], out d)) a.PonDueno(i, d); }
+            B2Indice ix = a.Cierra();
+            RocolaOsB2Nombres(ix, foto, out porRuta, out porArtista);
+            return ix;
+        }
+        // (d60: aparte, para el indice armado y para el leido) lo que sale siempre de la biblioteca de ahora: donde esta cada cancion y cada artista, y los nombres que se ven
+        private static void RocolaOsB2Nombres(B2Indice ix, SearchItem[] foto, out Dictionary<string, int> porRuta, out Dictionary<string, int> porArtista)
+        {
+            porRuta = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            porArtista = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < foto.Length; i++)
+            {
+                SearchItem si = foto[i]; int k = si.Kind;
                 if (k == 0 && !string.IsNullOrEmpty(si.Display) && !porArtista.ContainsKey(si.Display)) porArtista[si.Display] = i;
                 if (k == 2 && si.TrackRef != null && !string.IsNullOrEmpty(si.TrackRef.Path) && !porRuta.ContainsKey(si.TrackRef.Path)) porRuta[si.TrackRef.Path] = i;
             }
-            for (int i = 0; i < n; i++)
-            {
-                SearchItem si = foto[i]; int d;
-                string ar = si.Kind == 1 && si.AlbumRef != null ? si.AlbumRef.Artist : si.Kind == 2 && si.TrackRef != null ? si.TrackRef.Artist : null;
-                if (!string.IsNullOrEmpty(ar) && porArtista.TryGetValue(ar, out d)) a.PonDueno(i, d);
-            }
-            B2Indice ix = a.Cierra();
             ix.NombreDe = delegate (int i) { return RocolaOsB2Nombre(foto[i]); };
             ix.DeDe = delegate (int i)
             {
@@ -153,7 +137,6 @@ namespace Rocola
                 // (la 59) en un disco de varios, quien canta lo que diga su archivo (ya leido al abrir: RocolaOs.Dudas59b.cs), no «Varios»
                 return si.Kind == 1 && si.AlbumRef != null ? si.AlbumRef.Artist : si.Kind == 2 && si.TrackRef != null ? (RocolaOsD59b.Va ? RocolaOsD59b.De(si.TrackRef.Path) : null) ?? si.TrackRef.Artist : null;
             };
-            return ix;
         }
         // el nombre de una cosa como se muestra: el artista, el disco o el titulo de la cancion (sin su numero de pista)
         private static string RocolaOsB2Nombre(SearchItem si)
