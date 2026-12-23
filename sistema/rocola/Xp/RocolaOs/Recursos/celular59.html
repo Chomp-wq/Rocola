@@ -219,6 +219,7 @@ async function manda(ruta,q,ya,callado){
   if(r&&r.j.sigue&&unaVez)r=await comoAcabo(ruta,q,r);
   vuelo--;seq++;
   if(!r){if(!fuera)avisa(SINRESP);$('#tel').classList.add('sinred');lee();return null}
+  if(callado&&r.st==callado){lee();return{_mal:r.st}}
   if(r.st!=200||r.j.error){avisa(esc(r.j.error||'No se pudo.'));lee();return null}
   if(!vuelo)estado(r.j);return r.j}
 async function trae(ruta,q){
@@ -523,10 +524,26 @@ function recuerda(q){q=q.trim();if(q.length<2)return;const l=lee_('pdRecientes',
 function hallado(ref){
   const r=S.r||{};
   return [].concat(r.local||[],r.spotify||[],(D.disco&&D.disco.canciones)||[],(D.artista&&D.artista.mejores)||[]).find(x=>x.ref==ref)}
+/* (cel-3) la rocola ya no recuerda esa cancion de un disco o de un artista abierto (se reabrio, o lleva mucho): se vuelve a pedir el disco y se busca la misma, sin que nadie lo note */
+async function otraRef(v,clave,ref,x){
+  const lis=d=>(d&&(v=='disco'?d.canciones:d.mejores))||[],aqui=()=>vista()==v&&nodoVista().x.clave===clave,an=lis(D[v]),igual=(a,b)=>a&&b&&a.titulo===b.titulo&&a.artista===b.artista;
+  for(let i=0;i<8;i++){
+    const j=await trae('api/c59/'+v,{clave:clave});
+    if(!j){avisa(SINRESP);return null}
+    if(j._mal&&j._mal!=404)return null;   /* (trae ya lo dijo) */
+    const nu=lis(j),h=[nu[an.findIndex(y=>y.ref==ref)]].concat(nu).find(y=>igual(y,x));
+    if(h){an.forEach((y,k)=>{if(S.puestas[y.ref]&&igual(nu[k],y))S.puestas[nu[k].ref]=1});if(aqui()){j._c=clave;D[v]=j}return h.ref}
+    if(!+j.buscando||!aqui())break;
+    await new Promise(f=>setTimeout(f,1500))}
+  avisa(v=='disco'?'Esa canción ya no está en el disco.':'Esa canción ya no está en la lista.');return null}
 async function poner(ref,primero){
-  const x=hallado(ref)||{titulo:'',artista:''};
+  const x=hallado(ref)||{titulo:'',artista:''},v=vista(),clave=v=='disco'||v=='artista'?nodoVista().x.clave:null;
   S.puestas[ref]=1;vibra();pinta();
-  const j=await manda('api/pedir/poner',{id:ref});
+  let j=await manda('api/pedir/poner',{id:ref},null,clave?404:0);
+  if(j&&j._mal){
+    delete S.puestas[ref];const nu=await otraRef(v,clave,ref,x);
+    if(!nu){pinta();return}
+    ref=nu;S.puestas[ref]=1;pinta();j=await manda('api/pedir/poner',{id:ref})}
   if(!j){delete S.puestas[ref];pinta();return}
   recuerda(S.q);
   if(x.titulo){const l=lee_('c59Puestas',[]).filter(y=>y.t!==x.titulo);l.unshift({t:x.titulo,a:x.artista});pon_('c59Puestas',l.slice(0,6))}

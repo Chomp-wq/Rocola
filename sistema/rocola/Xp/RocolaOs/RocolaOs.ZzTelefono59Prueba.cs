@@ -138,6 +138,17 @@ namespace Rocola
 
             // ---------------- abrir discos y artistas (C59PonCancion) y la busqueda de esconder tampoco vacian todo
             f.tfRes.Clear();
+            // (cel-3) un disco abierto en el celular: las busquedas de despues de ese mismo telefono no le quitan sus canciones; lo de una busqueda vieja si se va
+            List<string> vieja = busca("Dueno", 1);
+            System.Text.StringBuilder disco = new System.Text.StringBuilder(); List<C59Cancion> del = new List<C59Cancion>(), suelta = new List<C59Cancion>();
+            for (int i = 0; i < 12; i++) del.Add(new C59Cancion { Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:disco" + i, Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" } });
+            suelta.Add(del[3]);
+            f.C59PonCanciones(disco, del, "Dueno", true);
+            HashSet<string> suyas = new HashSet<string>(StringComparer.Ordinal); foreach (string k in f.tfRes.Keys) if (!vieja.Contains(k)) suyas.Add(k);
+            for (int i = 0; i < 8; i++) { busca("Dueno", 3); f.C59PonCanciones(disco, suelta, "Dueno"); }   // (la lista de atras sigue preguntando, y una de ellas tambien sale ahi)
+            int siguen = 0; foreach (string k in suyas) if (f.tfRes.ContainsKey(k)) siguen++;
+            si("celular59: tras 8 busquedas mas del mismo telefono, las 12 del disco abierto siguen valiendo (" + siguen + ") y lo de la busqueda vieja se fue", suyas.Count == 12 && siguen == 12 && !f.tfRes.ContainsKey(vieja[0]));
+            f.tfRes.Clear();
             List<string> deA = busca("Dueno", 1);
             C59Cancion cs1 = new C59Cancion { Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:abc", Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" } };
             System.Text.StringBuilder abre = new System.Text.StringBuilder();
