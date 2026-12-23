@@ -2091,7 +2091,7 @@ namespace Rocola
             if (IsLeft(kc) || IsRight(kc) || IsUp(kc) || IsDown(kc))
             {
                 int ahora = Environment.TickCount;
-                if (ahora - ultimaFlecha < MsEntreFlechas) return true;   // demasiado seguidas: esta se descarta
+                if (RocolaOsFlechaSobra(kc, msg.Repetida, ahora)) return true;   // ROCOLA OS g2620: (XP) if (ahora - ultimaFlecha < MsEntreFlechas) return true; — el freno es para el boton mantenido: una pulsacion nueva no se tira aunque la pantalla venga atrasada (RocolaOs/RocolaOs.DetallesUso.cs)
                 ultimaFlecha = ahora;
             }
 

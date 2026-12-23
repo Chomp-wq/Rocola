@@ -60,13 +60,15 @@ namespace Rocola
         // (la 55, B27) la hora del nucleo del evento que se esta entregando (la pone Lee, dentro del candado, alrededor de Motor.Tecla); 0 = no viene
         // de un evento (un soltar corregido, la repeticion de XP...). Solo la de una pulsacion nueva va a la medida de los botones.
         private static long horaDelEvento;
+        // la misma, mientras la rocola atiende esa pulsacion (solo en el hilo de la pantalla; 0 = no se sabe): Form1.RocolaOsFlechaSobra
+        internal static long HoraDeLaTecla;
         private static void EntregaReal(Tecla t, bool abajo, bool? repetida, PulsoMoneda pm)
         {
             long us = abajo && repetida == false ? horaDelEvento : 0;
             PantallaRocola.Entrada(delegate
             {
                 Form1 f = RocolaOs.LaRocola;
-                if (pm == null) { PantallaRocola.LlegaTecla(t, abajo, repetida); if (us > 0) RocolaOsLatenciaBotones.Atendida(us); return; }
+                if (pm == null) { HoraDeLaTecla = us; try { PantallaRocola.LlegaTecla(t, abajo, repetida); } finally { HoraDeLaTecla = 0; } if (us > 0) RocolaOsLatenciaBotones.Atendida(us); return; }
                 if (abajo)
                 {
                     pm.Antes = f != null ? f.RocolaOsCreditos() : -1;
@@ -147,7 +149,7 @@ namespace Rocola
         {
             lock (candado) pruebaAbajo[(int)t & 0xFF] = abajo;
             long us = abajo ? Rocola.Pantalla.Kms.AhoraUs() : 0;   // (la 55, B27) la de una tecla de prueba: cuando el hilo de las pruebas la manda
-            PantallaRocola.Entrada(delegate { PantallaRocola.LlegaTecla(t, abajo); if (us > 0) RocolaOsLatenciaBotones.Atendida(us); });
+            PantallaRocola.Entrada(delegate { HoraDeLaTecla = us; try { PantallaRocola.LlegaTecla(t, abajo); } finally { HoraDeLaTecla = 0; } if (us > 0) RocolaOsLatenciaBotones.Atendida(us); });
         }
 
         internal static void Arranca(string carpeta)

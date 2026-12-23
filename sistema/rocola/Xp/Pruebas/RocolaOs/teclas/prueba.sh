@@ -8,7 +8,7 @@
 # (ROCOLA_TRAZA_VENTANAS: «tecla 43 a ...», «tecla 28 rep a ...») y la bitacora de Rocola OS.
 #   bash prueba.sh PROGRAMA [escenas...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   escenas (de fabrica todas): verdepulsa verde moneda monedarep monedero flecha rojo dropped placa bitacora soloswitch
+#   escenas (de fabrica todas): verdepulsa verde moneda monedarep monedero flecha pegadas rojo dropped placa bitacora soloswitch
 #   monedero (la 55, SP): un monedero a ritmo de verdad con la rocola entera, como el A4 (TASKSET='taskset -c 0,1' de fabrica en esa escena: 2 nucleos; CARGA=N procesos que
 #   ocupan esos nucleos, 2 de fabrica; MONEDERO_S los segundos de monedas, 60; SEMILLA, 55; en el A4 de verdad: TASKSET= y CARGA=0)
 #   W: la carpeta de trabajo (/root/rocola-trabajo/obra49-T/teclas; se rehace); DATOS0 (/root/rocola-trabajo/port/ventanas/datos0: la musica y
@@ -21,7 +21,7 @@
 set -u
 G=$(cd "$(dirname "$0")" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-verdepulsa verde moneda monedarep monedero flecha rojo dropped placa bitacora soloswitch}"
+partes="${*:-verdepulsa verde moneda monedarep monedero flecha pegadas rojo dropped placa bitacora soloswitch}"
 W=${W:-/root/rocola-trabajo/obra49-T/teclas}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -148,6 +148,22 @@ if [[ " $partes " == *" flecha "* ]]; then
   si "flecha: sigue repitiendo ($r repeticiones; entre 25 y 36 como en XP: a los 500 ms y unas 30 por segundo)" entre "$r" 25 36
   si "flecha: la primera repeticion llega unos 500 ms despues de la pulsacion (entre 450 y 600)" bash -c "$(declare -f hora_de primera_rep entre); a=\$(hora_de $o/traza.txt '	tecla 28 a '); b=\$(primera_rep $o/traza.txt 28); entre \$((b - a)) 450 600"
   si "flecha: llega un soltar al final" grep -qE '^[0-9]+	keyup 28 a ' "$o/traza.txt"
+fi
+# (23-12-2026) DOS PULSACIONES PEGADAS: cinco DERECHA que el nucleo vio cada 90 ms y que la rocola atiende todas juntas (la pantalla venia atrasada) dejan el foco donde lo dejan
+# las mismas cinco despacio; antes el freno de 40 ms las contaba cuando se atendian y se quedaba con una. Y el rebote de un contacto (la misma cada 8 ms) sigue contando una
+if [[ " $partes " == *" pegadas "* ]]; then
+  echo "== pegadas: cinco flechas DERECHA despacio, las mismas pegadas, y el rebote de un contacto"
+  donde() { echo "$(val $1 letra)/$(val $1 pagina)/$(val $1 disco)"; }
+  corre pegadas-lento "9 tap 106 50
+9.4 tap 106 50
+9.8 tap 106 50
+10.2 tap 106 50
+10.6 tap 106 50" - 16 "8:a,13:b"; o=$W/pegadas-lento; ini=$(donde $o/est-a.txt); lento=$(donde $o/est-b.txt)
+  corre pegadas-juntas "9 pegadas 106 5 90" - 14 "11.5:b"; juntas=$(donde $W/pegadas-juntas/est-b.txt)
+  corre pegadas-una "9 tap 106 50" - 14 "11.5:b"; una=$(donde $W/pegadas-una/est-b.txt)
+  corre pegadas-rebote "9 pegadas 106 5 8" - 14 "11.5:b"; rebote=$(donde $W/pegadas-rebote/est-b.txt)
+  si "pegadas: cinco flechas atendidas juntas mueven lo mismo que despacio (letra/pagina/disco: $ini -> $juntas; despacio $lento; una sola $una)" bash -c "[ '$juntas' = '$lento' ] && [ '$lento' != '$una' ] && [ '$una' != '$ini' ]"
+  si "pegadas: el rebote de un contacto (cinco en 32 ms) cuenta una sola vez ($rebote)" bash -c "[ '$rebote' = '$una' ] && [ '$una' != // ]"
 fi
 if [[ " $partes " == *" rojo "* ]]; then
   echo "== rojo: REGRESAR (ESC) mantenido 2,5 s"
