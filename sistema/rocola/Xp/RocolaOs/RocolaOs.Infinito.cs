@@ -1110,7 +1110,7 @@ namespace Rocola
                 if (p.Ruta == null && (a == null || a.Clase != 'R')) return false;
                 bool deSemilla = false; foreach (InfSemilla s in sem) if (s.Manual && s.P.ArtKey == p.ArtKey) deSemilla = true;
                 int anio = p.Anio > 0 ? p.Anio : (a != null ? a.Anio : 0);
-                if (!deSemilla && (anio <= 0 || anio > 2005)) return false;   // (viejito: hasta 2005)
+                if (anio <= 0 || (!deSemilla && anio > 2005)) return false;   // (viejito: hasta 2005; sin ano no se sabe si es de ahora: ni la de quien puso un cliente)
             }
             return true;
         }

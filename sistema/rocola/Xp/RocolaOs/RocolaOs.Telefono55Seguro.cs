@@ -186,7 +186,8 @@ function t55hex(b){var s='';for(var i=0;i<b.length;i++)s+=(b[i]<16?'0':'')+b[i].
 var K=t55sha(t55bytes(h)),of=window.fetch?window.fetch.bind(window):null,nums=[],numsT=0,pend=null;
 window.T55H=K;window.T55hmac=t55hmac;window.T55bytes=t55bytes;
 function deNum(p){return p.indexOf('/e/')==0?'/e/api/num':'/s/api/num'}
-function pide(u){if(pend)return pend;pend=of(u+'?n=16',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){nums=j&&j.num||[];numsT=Date.now();pend=null},function(e){pend=null;throw e});return pend}
+function pide(u){if(pend)return pend;var ac=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ac)ac.abort()},5000);
+ pend=of(u+'?n=16',{cache:'no-store',signal:ac?ac.signal:undefined}).then(function(r){return r.json()}).then(function(j){clearTimeout(t);nums=j&&j.num||[];numsT=Date.now();pend=null},function(e){clearTimeout(t);pend=null;throw e});return pend}
 function num(u){if(nums.length&&Date.now()-numsT<90000)return Promise.resolve(nums.shift());nums=[];return pide(u).then(function(){return nums.shift()||''})}
 function firma(m,p,n){return t55hex(t55hmac(K,t55bytes(m+'\n'+p+'\n'+n)))}
 function nuestra(u){var p;try{p=new URL(u,location.href)}catch(e){return null}if(p.origin!=location.origin)return null;var r=p.pathname+p.search;

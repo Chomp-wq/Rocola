@@ -676,7 +676,7 @@ namespace Rocola
             PlayItem p = tfAnterior, c = nowPlaying;
             bool existe = false; try { existe = File.Exists(p.Song.Path); } catch { }
             if (!existe || EstaDanada(p.Song.Path)) { codigo = 409; mal = "Esa canción ya no se puede tocar."; return null; }
-            if (c != null) { TfDe(c, true).NoDevuelve = true; queue.Insert(0, c); }
+            if (c != null) { if (!TfSaltaDevuelve(c, reader)) TfDe(c, true).NoDevuelve = true; queue.Insert(0, c); }   // (la 59) la de un cliente que no llevaba la mitad sigue siendo pagada (la misma regla de SALTAR)
             TfDe(p, true).NoDevuelve = true;   // (si falla al abrirse no se devuelve nada: no se cobro)
             queue.Insert(0, p);
             RefrescaCola();

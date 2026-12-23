@@ -98,11 +98,17 @@ namespace Rocola
         private static bool C59SpVa { get { return RocolaOs.Encendida("spotify") && RocolaOsSpDisp.Disponible; } }
 
         // ---------------------------------------------------------------- una cancion en la respuesta (su «ref» vale para api/pedir/poner)
+        // la MISMA cancion lleva la misma «ref» en ese telefono mientras la rocola esta abierta: la pagina vuelve a preguntar mientras Spotify contesta (hasta 8 veces) y con una
+        // nueva cada vez se perdia la palomita de la que acababa de poner (y la podian poner otra vez) y la hoja «···» abierta se quedaba con una ya caducada
+        // (la 59) y vale toda la noche: con 10 minutos, un disco que se dejaba abierto en el celular contestaba «Esa búsqueda ya caducó» al tocar una (lo viejo se poda por el tope y por busqueda)
+        private const long C59RefDuraMs = 12L * 3600000;
+        private static readonly string c59Sal = TfToken();
+        private static string C59Ref(string tel, string ruta) { return C59Hash(c59Sal + "\n" + tel + "\n" + ruta); }
         private void C59PonCancion(StringBuilder s, C59Cancion c, string tel)
         {
             if (tfRes.Count > TfResTope * 2) TfPodaViejos(tfRes, TfResDeja, v => v.Hasta, v => v.Tel);   // (nunca vaciar: lo del otro telefono sigue)
             long vez; tfVueltas.TryGetValue(tel, out vez);
-            string id = TfToken(); long hasta = Environment.TickCount64 + 600000;
+            string id = C59Ref(tel, c.Spotify != null ? c.Spotify.Uri : c.Pista.Path); long hasta = Environment.TickCount64 + C59RefDuraMs;
             string titulo, artista, disco, tapa; int seg; bool sp = c.Spotify != null;
             if (sp)
             {

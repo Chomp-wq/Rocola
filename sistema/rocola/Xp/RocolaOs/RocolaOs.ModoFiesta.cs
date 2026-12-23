@@ -115,8 +115,10 @@ namespace Rocola
         private bool rocolaOsFiestaMirada, rocolaOsFiestaPintada, rocolaOsFiestaPintadaLibre;
         internal void RocolaOsFiestaLatido()
         {
-            if (!rocolaOsFiestaMirada) { rocolaOsFiestaMirada = true; RocolaOsFiestaAlPrender(DateTime.Now); }
-            if ((RocolaOs.Ajuste(RocolaOsFiestaClaveHasta) ?? "").Length > 0 && !RocolaOsFiestaVa) RocolaOsFiestaTermina("ya son las " + DateTime.Now.ToString("H:mm", CultureInfo.InvariantCulture));
+            // (la 59) con el reloj sin hora (la placa sin pila tras un corte de luz) no se decide nada: al llegar la hora de internet la fiesta sigue
+            bool reloj = RocolaOsRelojCreible(DateTime.Now);
+            if (reloj && !rocolaOsFiestaMirada) { rocolaOsFiestaMirada = true; RocolaOsFiestaAlPrender(DateTime.Now); }
+            if (reloj && (RocolaOs.Ajuste(RocolaOsFiestaClaveHasta) ?? "").Length > 0 && !RocolaOsFiestaVa) RocolaOsFiestaTermina("ya son las " + DateTime.Now.ToString("H:mm", CultureInfo.InvariantCulture));
             bool va = RocolaOsFiestaVa, libre = RocolaOsFiestaLibreVa;
             if (va != rocolaOsFiestaPintada || libre != rocolaOsFiestaPintadaLibre) { rocolaOsFiestaPintada = va; rocolaOsFiestaPintadaLibre = libre; RocolaOsFiestaRepinta(); }
             RocolaOsDoceLatido();

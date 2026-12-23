@@ -279,7 +279,7 @@ namespace Rocola
             try
             {
                 PlayItem n = nowPlaying;
-                if (!C59DeTelefono(n) || queue.Count >= RocolaOsTelefonoPedir.FilaMaxima) return;
+                if (!C59DeTelefono(n) || queue.Count > (RocolaOsFiestaVa ? RocolaOsFiestaFilaDueno : RocolaOsTelefonoPedir.FilaMaxima)) return;   // (la 59) el tope de la fila que el dueno pudo cargar (en la fiesta, 80); la primera sale enseguida a sonar
                 IAudioSource r = reader; if (r == null) return;
                 double tot = r.TotalTime.TotalSeconds, va = r.CurrentTime.TotalSeconds;
                 if (!(tot > 0) || tot - va > Math.Max(10, tot * 0.1)) return;   // (cortada a medias: no se repite)
