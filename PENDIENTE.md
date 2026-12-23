@@ -276,5 +276,5 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 - **Cielo nuevo:** una manchita gris azulada de unos 6 puntos en alguna nube grande de día (tres arreglos probados, los tres se veían peor).
 - **Raros, sin arreglo hoy:** apagar o reiniciar DESDE EL CELULAR en los primeros 2 minutos de un sistema recién instalado cuenta como arranque fallido (a la tercera vuelve al anterior); con los datos llenos se puede perder lo puesto en el último minuto antes de que se suelte lo apartado.
 - **Mirar en el bar:** las líneas [cielo] «medida» y «la guardia» de la bitácora; las flechas con la placa de botones; recuperar por su id un disco de Spotify abierto en el celular después de reabrir la rocola.
-- **Esperan respuesta del dueño:** si el cielo clásico de la 58 va como tercer estilo; si se quitan los interruptores de lo que ya aprobó, dejando uno por grupo.
+- **Esperan respuesta del dueño:** en la fiesta, si él llena la fila, si las canciones libres de los invitados van al final (como está) o intercaladas con las suyas; si el cielo clásico de la 58 va como tercer estilo; si se quitan los interruptores de lo que ya aprobó, dejando uno por grupo.
 - **Para después de Navidad:** la letra a tiempo con IA (no lista, y su licencia no está clara) y «Medir mi local».

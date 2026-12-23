@@ -237,9 +237,13 @@ namespace Rocola
             // sin memoria por cuadro
             Pon(0, 1);
             for (int i = 0; i < 40; i++) Cuadro(1);
-            long antes = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 120; i++) Cuadro(1);
-            long pedido = GC.GetAllocatedBytesForCurrentThread() - antes;
+            long pedido = long.MaxValue;   // (dos tandas y vale la menor: algo que se arma una sola vez -48 bytes en NativeAOT- no es memoria por cuadro)
+            for (int v = 0; v < 2; v++)
+            {
+                long antes = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < 120; i++) Cuadro(1);
+                pedido = Math.Min(pedido, GC.GetAllocatedBytesForCurrentThread() - antes);
+            }
             Ve(pedido == 0, "memoria pedida en 120 cuadros: " + pedido + " bytes");
             int vueltas = RocolaOsCnMotor.Vueltas, franjasN = 0, franjasC = 0, peorC = 0;
             for (int i = 0; i < 120; i++) { Cuadro(1); franjasN += RocolaOsCnMotor.FranjasNube; franjasC += RocolaOsCnMotor.FranjasC; peorC = Math.Max(peorC, RocolaOsCnMotor.FranjasC); }
