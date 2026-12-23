@@ -292,7 +292,7 @@ namespace Rocola
                 if (conTeclas) PintaTeclas(g, suave, ajuste, copia, medio, teclas, x, (int)(h * .775f), Math.Max(14, (int)(h * .18f)), fTitulo);   // EN LINUX: el lienzo y su estado
                 if (!logro)
                     // EN LINUX: using (StringFormat derecha = new StringFormat { Alignment = Far }): un FormatoTexto (no se suelta), en la linea de abajo
-                        TextoGdiPlus.Escribe(g, RocolaOsRojoSolo.PieGuia, fPie, ajuste, azul, new RectangleF(x, h * .885f, tw, h * .10f), new FormatoTexto { Horizontal = Alinea.Lejos }, copia, medio);   // ROCOLA OS g2227: (XP) TextoGdiPlus.Escribe(g, "ROJO + ABAJO: guardar la ayuda", fPie, ajuste, azul, new RectangleF(x, h * .885f, tw, h * .10f), new FormatoTexto { Horizontal = Alinea.Lejos }, copia, medio); — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
+                        TextoGdiPlus.Escribe(g, RocolaOsRojoSolo.PieGuia, fPie, ajuste, azul, new RectangleF(x, h * (RocolaOs.Activo ? .862f : .885f), tw, h * .10f), new FormatoTexto { Horizontal = Alinea.Lejos }, copia, medio);   // ROCOLA OS g2227: (XP) TextoGdiPlus.Escribe(g, "ROJO + ABAJO: guardar la ayuda", fPie, ajuste, azul, new RectangleF(x, h * .885f, tw, h * .10f), new FormatoTexto { Horizontal = Alinea.Lejos }, copia, medio); — (la 59) el ROJO solo (RocolaOs/RocolaOs.RojoSolo.cs); con menu_rojo=0, lo de antes
             }
             return bmp;
         }

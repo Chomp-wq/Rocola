@@ -23,12 +23,12 @@ namespace Rocola
             caja = RectangleF.Empty;
             return searchOpen && searchOverlay != null && searchOverlay.Nuevo && searchOverlay.RocolaOsBusTextoCaja(out caja);
         }
-        // el rotulo «EN ESTA ROCOLA» de la ficha del escaparate (lo deja puesto AtraccionGpu.cs; Y < 0: no hay ficha)
-        internal static float RocolaOsRotuloX, RocolaOsRotuloY = -1f, RocolaOsRotuloW;
-        // con el disco abierto: la estrella tambien se apaga sobre la cabecera del disco y sobre el renglon de la pagina; en el escaparate, sobre el rotulo
+        // la ficha del escaparate entera («EN ESTA ROCOLA», nombre y artista) (lo deja puesto AtraccionGpu.cs; Y < 0: no hay ficha)
+        internal static float RocolaOsRotuloX, RocolaOsRotuloY = -1f, RocolaOsRotuloW, RocolaOsRotuloH;
+        // con el disco abierto: la estrella tambien se apaga sobre la cabecera del disco y sobre el renglon de la pagina; en el escaparate, sobre la ficha
         internal float RocolaOsEstrellaDeDisco(float v, float cx, float cy, float radio)
         {
-            if (attractOn) { if (RocolaOsRotuloY >= 0f) v = Math.Min(v, RocolaOsLejosDe(new RectangleF(RocolaOsRotuloX, RocolaOsRotuloY, RocolaOsRotuloW * .6f, 34f), cx, cy, radio)); return v; }
+            if (attractOn) { if (RocolaOsRotuloY >= 0f) v = Math.Min(v, RocolaOsLejosDe(new RectangleF(RocolaOsRotuloX, RocolaOsRotuloY, RocolaOsRotuloW, RocolaOsRotuloH), cx, cy, radio)); return v; }
             if (searchOpen || panelSongs == null || !panelSongs.Visible || songList == null) return v;
             float k = Math.Max(.78f, Math.Min(1.4f, ClientSize.Height / 1024f));
             float izq = panelSongs.Left + songList.Left - 26f;

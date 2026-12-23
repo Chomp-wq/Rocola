@@ -25,8 +25,10 @@ namespace Rocola
             if (r < 4f) return;
             if (GuiaSenala)
             {
-                float dx = asistenteEstado.Objetivo.X + asistenteEstado.Objetivo.Width * .5f - cx;
-                rocolaOsSenala = dx >= 0 ? 1 : -1;
+                // la misma cuenta que ExpresionGuia (la que levanta la mano): si no, el dedo sale en la otra
+                RectangleF o = asistenteEstado.Objetivo;
+                float dx = o.X + o.Width * .5f - cx, dy = o.Y + o.Height * .5f - cy, l = (float)Math.Sqrt(dx * dx + dy * dy);
+                rocolaOsSenala = l <= 1f || dx / l >= -.25f ? 1 : -1;
                 rocolaOsSenalaX = rocolaOsSenala > 0 ? e.ManoDerX : e.ManoIzqX;
                 rocolaOsSenalaY = rocolaOsSenala > 0 ? e.ManoDerY : e.ManoIzqY;
             }
