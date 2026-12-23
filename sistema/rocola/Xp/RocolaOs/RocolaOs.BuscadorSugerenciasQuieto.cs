@@ -182,9 +182,11 @@ namespace Rocola
                 elegido = EnSug;
                 // (53, B14) la franja de la linea «Resultados de» (DibujaSugCorr): sus renglones van de cy - h a cy + h (h, el mas alto de sus dos letras) y del principio de los
                 // resultados hasta su ancho (con lo que le suma Renglon), con un respiro de 2 puntos
+                // (23-12-2026) su altura es la de DibujaSugCorr: el letrero bajo a la mitad de la banda y la franja se habia quedado donde estaba antes; y por la derecha no llega a la
+                // esquina redonda del recuadro (cortada por el recorte salian tres puntos distintos)
                 float k = SugK(r); SugFuentes(k);
-                float cy = r.Atajos.Bottom + 4f + 10f * k, hl = Math.Max(sgCorr.AltoRenglon, sgCorrS.AltoRenglon);
-                Rectangle zl = Rectangle.FromLTRB(r.Resultados.X - 2, (int)Math.Floor(cy - hl) - 2, r.Resultados.Right + 8, (int)Math.Ceiling(cy + hl) + 2);
+                float cy = r.Resultados.Y - Px(16, r.S), hl = Math.Max(sgCorr.AltoRenglon, sgCorrS.AltoRenglon);
+                Rectangle zl = Rectangle.FromLTRB(r.Resultados.X - 2, (int)Math.Floor(cy - hl) - 2, r.Resultados.Right + 2, (int)Math.Ceiling(cy + hl) + 2);
                 zl.Intersect(new Rectangle(0, 0, Width, Height));
                 zl.Offset(Left, Top);
                 zl.Intersect(new Rectangle(0, 0, bw, bh));
