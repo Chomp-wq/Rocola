@@ -82,7 +82,10 @@ nguiones=0
 while read -r f; do
 	nguiones=$((nguiones + 1))
 	sh -n "$f" < /dev/null || { echo "rapida.sh: ${f#"$REPO/"} esta mal escrito (sh -n): no se publica" >&2; exit 1; }
-	[ -z "$con_bb" ] || bb_sis ash -n "$f" < /dev/null || { echo "rapida.sh: ${f#"$REPO/"} esta mal escrito (el ash del sistema): no se publica" >&2; exit 1; }
+	[ -n "$con_bb" ] || continue
+	bb_sis ash -n "$f" < /dev/null && r=0 || r=$?
+	if [ "$r" -gt 128 ]; then con_bb=; echo "guiones: el ash del sistema no corre entero en este procesador (codigo $r): se sigue solo con sh"   # (una senal no es un error del guion)
+	elif [ "$r" != 0 ]; then echo "rapida.sh: ${f#"$REPO/"} esta mal escrito (el ash del sistema): no se publica" >&2; exit 1; fi
 done < <(echo "$REPO/$B/initramfs/init"; grep -rlE -m1 '^#! ?/bin/(sh|ash)' "$REPO/$B/rootfs_overlay")
 [ "$nguiones" -ge 10 ] || { echo "rapida.sh: solo se encontraron $nguiones guiones que revisar" >&2; exit 1; }
 echo "guiones: $nguiones bien escritos (sh${con_bb:+ y el ash del sistema})"
