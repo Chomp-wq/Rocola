@@ -202,6 +202,19 @@ namespace Rocola
             t.Sort((a, b) => b.Cuando.CompareTo(a.Cuando));
             return t;
         }
+        // (cel-4, 23-12-2026) LO QUE «REVISAR LA MUSICA» ENSENA DEL DISCO: si se puede borrar en cada raiz y lo que hay en la papelera. Lo lee el hilo que
+        // atiende al telefono, antes de pedirle lo demas a la pantalla; antes lo leia la pantalla cada 10 s (un vistazo al disco por cada pieza)
+        internal sealed class FotoDisco { internal string[] Raices = new string[0]; internal string General; internal readonly Dictionary<string, string> No = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); internal List<RocolaOsPiezaMusica> Piezas = new List<RocolaOsPiezaMusica>(); }
+        internal static volatile FotoDisco Foto; internal static volatile int FotoHilo;   // (FotoHilo: para las pruebas, el hilo que la leyo)
+        internal static void TomaFoto() { string[] rs = Raices; Foto = rs.Length > 0 ? TomaFoto(rs) : null; }   // (recien prendida aun no se saben las raices: lo arma la pantalla, como antes)
+        internal static FotoDisco TomaFoto(string[] raices)
+        {
+            FotoDisco f = new FotoDisco { Raices = raices ?? new string[0] }; FotoHilo = Environment.CurrentManagedThreadId;
+            try { if (File.Exists(RocolaOs.Run("rocola-disco-revisar"))) f.General = RocolaOsMusicaUsb.MotivoSinRevisar; } catch { }
+            foreach (string r in f.Raices) if (!string.IsNullOrEmpty(r)) { string k = r.TrimEnd('/'); if (!f.No.ContainsKey(k)) f.No[k] = NoSePuede(k + "/x"); }
+            f.Piezas = Lista(f.Raices);
+            return f;
+        }
         // VACIAR lo de mas de 30 dias (cuantos se borraron); en un disco que no se puede escribir, nada
         internal static int Vacia(IList<string> raices, DateTime ahora)
         {

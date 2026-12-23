@@ -440,6 +440,7 @@ namespace Rocola
                     {
                         // (la 55) leer los ajustes no cuenta para el tope de ordenes (como leer el estado), pero tambien pasa por el hilo de la pantalla
                         int cod; string mal2; Action nada;
+                        if (resto == "api/dueno/revision" && RocolaOsDueno.RevisaTel) RocolaOsPapeleraMusica.TomaFoto();   // (cel-4) lo del disco, en este hilo y no en el de la pantalla
                         string c2 = RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out cod, out mal2, out nada, false);
                         if (c2 == null) { Envia(ns, cod, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(mal2 ?? "") + "}")); return; }
                         Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, c2)); return;
@@ -476,8 +477,9 @@ namespace Rocola
             int codigo; string mal;
             string tq = null; if (RocolaOsC59.Activa) p.Q.TryGetValue("tq", out tq);   // (la 59) el numero del toque: la misma orden repetida no se hace dos veces
             string c = RocolaOsC59Repetida.Una(tel.Hash, resto, tq, Environment.TickCount64,
-                (out int co, out string ma, out Action de) => RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out co, out ma, out de), out codigo, out mal, out despues);
-            if (c == null) { Envia(ns, codigo, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(mal ?? "") + "}")); return; }
+                (RocolaOsC59Toque toque, out int co, out string ma, out Action de) => RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out co, out ma, out de, true, toque), out codigo, out mal, out despues, p.Q.ContainsKey("sabe"));
+            if (c == null && codigo == 200) c = "\"yahecha\":1," + (tel.Encargado ? CuerpoParaEncargado() : CuerpoFresco(false));   // (cel-2) quedo hecha antes de reabrirse la rocola: el estado de ahora
+            if (c == null) { bool sigue = codigo == RocolaOsTelefonoMando.Sigue; Envia(ns, sigue ? 503 : codigo, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(mal ?? "") + (sigue ? ",\"sigue\":1}" : "}"))); return; }   // (cel-1) sigue: ya empezo; la pagina pregunta como acabo
             Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, RocolaOsTelSeguro.DelTelefono(tel, porS) + c));
         }
     }

@@ -350,7 +350,6 @@ namespace Rocola
             long corte = v.Ms - RocolaOsInfHistorialMs;
             while (vistos.Count > 0 && (vistos[0].Ms < corte || vistos.Count > RocolaOsInfHistorialMax)) vistos.RemoveAt(0);
         }
-        private int rocolaOsInfGuardando;
         private void RocolaOsInfGuardaHistorial()
         {
             StringBuilder sb = new StringBuilder(4096);
@@ -358,14 +357,9 @@ namespace Rocola
             foreach (InfVisto v in rocolaOsInfVistos)
                 sb.Append(v.Ms.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(v.Manual ? '1' : '0').Append('\t').Append(v.DeInf ? '1' : '0').Append('\t')
                   .Append(Limpio(v.Llave)).Append('\t').Append(Limpio(v.Titulo)).Append('\t').Append(Limpio(v.Artista)).Append('\t').Append(Limpio(v.GeneroCrudo)).Append('\n');
-            string texto = sb.ToString();
-            if (Interlocked.Exchange(ref rocolaOsInfGuardando, 1) != 0) return;
-            RocolaOs.Hilo("infinito-guarda", delegate
-            {
-                try { RocolaOsEscribeSeguro(RocolaOs.Datos(RocolaOsInfArchivoHistorial), texto); }
-                catch (Exception ex) { RocolaOs.Falla(RocolaOsInfFuncion, "guardar lo que sono", ex); }
-                finally { Interlocked.Exchange(ref rocolaOsInfGuardando, 0); }
-            });
+            string texto = sb.ToString(), ruta = RocolaOs.Datos(RocolaOsInfArchivoHistorial);
+            // (cel-7) por RocolaOsEscribeDetras: vale siempre el ultimo. Antes, si aun se escribia el de antes, el nuevo no se guardaba (se perdia lo ultimo hasta la siguiente cancion)
+            RocolaOsEscribeDetras.Guarda(RocolaOsGuardaDetras, ruta, () => RocolaOsEscribeSeguro(ruta, texto), ex => RocolaOs.Falla(RocolaOsInfFuncion, "guardar lo que sono", ex));
         }
         private static string Limpio(string s) { return (s ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' '); }
         private void RocolaOsInfLeeHistorial()

@@ -231,15 +231,20 @@ namespace Rocola
         // ---------- guardar ----------
         // De un tiron, con el EscribeSeguro de XP (el de paso, el .bak y el cambio de nombre). Antes de la rocola (al abrir la pantalla), aqui
         // mismo; con ella, por su GuardaDetras (lo espera el cierre).
-        private static void GuardaPantallaYa(RocolaOsAjustesPantalla a) { Form1.RocolaOsEscribeSeguro(Datos(ArchivoPantalla), a.Texto()); }
+        private static void GuardaPantallaYa(RocolaOsAjustesPantalla a)
+        {
+            string texto = a.Texto(), ruta = Datos(ArchivoPantalla); Exception mal = null;
+            RocolaOsEscribeDetras.Guarda(null, ruta, () => Form1.RocolaOsEscribeSeguro(ruta, texto), ex => mal = ex);   // (cel-7: con numero de version, lo viejo que siga en la cola al cerrar no la pisa)
+            if (mal != null) throw mal;
+        }
         internal static void GuardaPantalla()
         {
             RocolaOsAjustesPantalla a = pantalla;
             if (a == null) return;
             string texto = a.Texto(), ruta = Datos(ArchivoPantalla);
             Form1 r = LaRocola;
-            if (r != null) r.RocolaOsGuardaDetras(delegate { Form1.RocolaOsEscribeSeguro(ruta, texto); });
-            else { try { Form1.RocolaOsEscribeSeguro(ruta, texto); } catch (Exception ex) { RocolaOs.Falla("pantalla", "guardar la pantalla", ex); } }   // (la 53, Y1) disco lleno o solo lectura: se apunta y sigue
+            // (cel-7) por RocolaOsEscribeDetras: solo vale el ultimo guardado; dos seguidos en la cola podian escribirse al reves y quedaba el viejo.  (la 53, Y1) disco lleno o solo lectura: se apunta y sigue
+            RocolaOsEscribeDetras.Guarda(r != null ? r.RocolaOsGuardaDetras : null, ruta, () => Form1.RocolaOsEscribeSeguro(ruta, texto), ex => RocolaOs.Falla("pantalla", "guardar la pantalla", ex));
         }
 
         // ---------- los colores ----------

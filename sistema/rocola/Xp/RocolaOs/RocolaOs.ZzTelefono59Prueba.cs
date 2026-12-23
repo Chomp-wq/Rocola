@@ -138,14 +138,28 @@ namespace Rocola
 
             // ---------------- abrir discos y artistas (C59PonCancion) y la busqueda de esconder tampoco vacian todo
             f.tfRes.Clear();
+            // (cel-3) un disco abierto en el celular: las busquedas de despues de ese mismo telefono no le quitan sus canciones; lo de una busqueda vieja si se va
+            List<string> vieja = busca("Dueno", 1);
+            System.Text.StringBuilder disco = new System.Text.StringBuilder(); List<C59Cancion> del = new List<C59Cancion>(), suelta = new List<C59Cancion>();
+            for (int i = 0; i < 12; i++) del.Add(new C59Cancion { Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:disco" + i, Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" } });
+            suelta.Add(del[3]);
+            f.C59PonCanciones(disco, del, "Dueno", true);
+            HashSet<string> suyas = new HashSet<string>(StringComparer.Ordinal); foreach (string k in f.tfRes.Keys) if (!vieja.Contains(k)) suyas.Add(k);
+            for (int i = 0; i < 8; i++) { busca("Dueno", 3); f.C59PonCanciones(disco, suelta, "Dueno"); }   // (la lista de atras sigue preguntando, y una de ellas tambien sale ahi)
+            int siguen = 0; foreach (string k in suyas) if (f.tfRes.ContainsKey(k)) siguen++;
+            si("celular59: tras 8 busquedas mas del mismo telefono, las 12 del disco abierto siguen valiendo (" + siguen + ") y lo de la busqueda vieja se fue", suyas.Count == 12 && siguen == 12 && !f.tfRes.ContainsKey(vieja[0]));
+            f.tfRes.Clear();
             List<string> deA = busca("Dueno", 1);
             C59Cancion cs1 = new C59Cancion { Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:abc", Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" } };
             System.Text.StringBuilder abre = new System.Text.StringBuilder();
-            for (int i = 0; i < 1200; i++) { cs1.Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:abc" + i, Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" }; f.C59PonCancion(abre, cs1, "Encargado"); }
-            string misma = abre.ToString(); abre.Clear(); f.C59PonCancion(abre, cs1, "Encargado");
+            for (int i = 0; i < 1200; i++) { cs1.Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:abc" + i, Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" }; f.C59PonCanciones(abre, new[] { cs1 }, "Encargado"); }
+            string misma = abre.ToString(); abre.Clear(); f.C59PonCanciones(abre, new[] { cs1 }, "Encargado");
             si("celular59: la misma cancion, preguntada otra vez, lleva la misma ref", misma.EndsWith(abre.ToString(), StringComparison.Ordinal));
             { TfResultado ult = null; foreach (TfResultado v in f.tfRes.Values) if (ult == null || v.Hasta > ult.Hasta) ult = v; si("celular59: la ref de una lista abierta vale toda la noche (antes 10 minutos), y la de otro telefono es otra", ult.Hasta - Environment.TickCount64 > 11L * 3600000 && C59Ref("Dueno", "x") != C59Ref("Encargado", "x") && C59Ref("Dueno", "x") == C59Ref("Dueno", "x")); }
             si("telefono-2: 1 200 canciones abiertas por el otro telefono (antes, al pasar de 800 se vaciaba todo): la del dueno sigue (" + f.tfRes.Count + " en total)", f.tfRes.ContainsKey(deA[0]) && f.tfRes.Count <= TfResTope * 2 + 1 && f.tfRes.Count >= TfResDeja);
+            List<C59Cancion> muchas = new List<C59Cancion>(); for (int i = 0; i < 900; i++) muchas.Add(new C59Cancion { Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:gr" + i, Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" } });
+            f.C59PonCanciones(abre, muchas, "Encargado", true); int valen = 0; foreach (C59Cancion x in muchas) if (f.tfRes.ContainsKey(C59Ref("Encargado", x.Spotify.Uri))) valen++;
+            si("un disco de 900 canciones: valen las 900 (" + valen + "; antes se quitaba a si mismo las primeras) y la del dueno sigue", valen == 900 && f.tfRes.ContainsKey(deA[0]));
             typeof(Form1).GetField("duenoHallados", Priv).SetValue(f, new Dictionary<string, DuenoHallado>(StringComparer.Ordinal));
             f.duenoHallados["a"] = new DuenoHallado { Dato = "a", Hasta = ms + 600000, Tel = "Dueno" };
             for (int i = 0; i < 500; i++) f.duenoHallados["b" + i] = new DuenoHallado { Dato = i, Hasta = Environment.TickCount64 + 600000 + i, Tel = "Segundo" };

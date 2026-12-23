@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const HTML = path.join(AQUI, '../../../RocolaOs/Recursos/celular59.html');
+const HTML = process.env.HTML || path.join(AQUI, '../../../RocolaOs/Recursos/celular59.html');   // (HTML: otra pagina, para comparar con la de antes)
 export const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 export const MALO = 'Don\'t "Stop" <img src=x onerror=window.__mal=1> & </script> fin';
 export const LARGO = 'Una canción con un nombre larguísimo que no cabe en un renglón del celular ni en dos porque sigue y sigue (versión en vivo desde la Arena, remasterizada)';
@@ -32,13 +32,13 @@ function estado(R) {
   const fila = R.cola.slice(0, 24).map((q, i) => ({ id: 1000 + q.k, seg: 200, min: 2 + i * 3, por: q.por }));
   const c59 = enc ? { fila, resta: R.dur - R.pos, pos: R.pos, dur: R.dur } : Object.assign({ fila, resta: R.dur - R.pos }, R.c59);
   const E = {
-    nombre: enc ? 'Ana' : 'Teléfono del Dueño', suena: { hay: !!R.suena, titulo: R.suena?.t, artista: R.suena?.a, deLaCasa: false }, cola: R.cola.length, creditos: 2, version: 'sistema-59',
-    pedir: { on: true, creditos: 2, suena: R.suena, cola: R.cola.slice(0, 24).map(({ por, ...q }) => q), mas: Math.max(0, R.cola.length - 24), regresa: false, motivoRegresa: 'No hay canción anterior.', salta: true, motivoSalta: '', spotify: { ok: true, aviso: '' }, deshacer: R.quitada ? { hay: true, t: R.quitada.q.t, seg: 5 } : { hay: false }, inf: { on: !!R.c59.inf?.on, animo: R.c59.inf?.animo || 0, sigue: 'Infinita 1', de: 'local', aviso: '' }, tope: 6 },
+    nombre: enc ? 'Ana' : 'Teléfono del Dueño', suena: { hay: !!R.suena, titulo: R.suena?.t, artista: R.suena?.a, deLaCasa: false }, cola: R.cola.length, creditos: R.creditos ?? 2, version: 'sistema-59',
+    pedir: { on: true, creditos: R.creditos ?? 2, suena: R.suena, cola: R.cola.slice(0, 24).map(({ por, ...q }) => q), mas: Math.max(0, R.cola.length - 24), regresa: false, motivoRegresa: 'No hay canción anterior.', salta: true, motivoSalta: '', spotify: { ok: true, aviso: '' }, deshacer: R.quitada ? { hay: true, t: R.quitada.q.t, seg: 5 } : { hay: false }, inf: { on: !!R.c59.inf?.on, animo: R.c59.inf?.animo || 0, sigue: 'Infinita 1', de: 'local', aviso: '' }, tope: 6 },
     c59, t55tel: enc ? { rol: 'encargado' } : { rol: 'dueno', agrega: true, agregaSeguro: true, avisoEnlazar: false }, algoPaso: { on: true },
   };
   if (!enc) Object.assign(E, {
     spotify: { disponible: true, encendida: false }, volumen: R.vol, noche: R.noche, anuncio: R.anuncio, mon: R.mon, sistema: R.sistema, reabrir: { posible: true, motivo: '', texto: 'La rocola se cierra y vuelve a abrir.' }, bitacora: R.bitacora, diagnostico: R.diagnostico,
-    ideas: { avisos: R.rojos || [], fila: { creditos: 2, suena: { t: R.suena?.t, a: R.suena?.a, pos: R.pos, dur: R.dur }, sigue: [], mas: 0 }, diario: { noches: [] }, perfiles: R.perfiles, subida: { puede: true, motivo: '', ultimo: '', tope: 524288000 }, pantalla: { libre: true, motivo: '' }, recorrido: { puede: true, motivo: '', suena: false, lado: '', restan: 0, ultimos: [{ cuando: 'ayer', zonas: [{ z: 'La barra', n: 'bien' }] }] } },
+    ideas: { avisos: R.rojos || [], fila: { creditos: R.creditos ?? 2, suena: { t: R.suena?.t, a: R.suena?.a, pos: R.pos, dur: R.dur }, sigue: [], mas: 0 }, diario: { noches: [] }, perfiles: R.perfiles, subida: { puede: true, motivo: '', ultimo: '', tope: 524288000 }, pantalla: { libre: true, motivo: '' }, recorrido: { puede: true, motivo: '', suena: false, lado: '', restan: 0, ultimos: [{ cuando: 'ayer', zonas: [{ z: 'La barra', n: 'bien' }] }] } },
   });
   return E;
 }

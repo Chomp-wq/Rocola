@@ -2,6 +2,7 @@
 // palabras, el porque de las que no salen parejas y «Lo que moviste» con mandos de mentira. Las rutas por el servidor de verdad, con la rocola entera:
 // Pruebas/RocolaOs/telefono59-nuevo/prueba.sh. Pide ROCOLA_OS=1 y ROCOLA_DATOS (una carpeta de prueba).
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -41,7 +42,7 @@ namespace Rocola
 
             // ------------------------------------------------------------ la misma orden no se hace dos veces
             int hechas = 0, cod; string m9; Action d9;
-            RocolaOsC59Repetida.Hace pon = (out int co, out string ma, out Action de) => { hechas++; co = hechas == 1 ? 200 : 409; ma = null; de = () => { }; return "\"n\":" + hechas; };
+            RocolaOsC59Repetida.Hace pon = (RocolaOsC59Toque to, out int co, out string ma, out Action de) => { hechas++; co = hechas == 1 ? 200 : 409; ma = null; de = () => { }; return "\"n\":" + hechas; };
             string r1 = RocolaOsC59Repetida.Una("tel", "api/pedir/saltar", "t1", 1000, pon, out cod, out m9, out d9);
             string r2 = RocolaOsC59Repetida.Una("tel", "api/pedir/saltar", "t1", 2000, pon, out cod, out m9, out d9);
             si("la misma orden (mismo numero) a 1 s: se hace una vez, contesta lo mismo y sin lo de despues", hechas == 1 && r1 == r2 && cod == 200 && d9 == null);
@@ -50,6 +51,60 @@ namespace Rocola
             RocolaOsC59Repetida.Una("tel", "api/pedir/saltar", null, 2300, pon, out cod, out m9, out d9);
             RocolaOsC59Repetida.Una("tel", "api/pedir/saltar", "t1", 1000 + RocolaOsC59Repetida.Dura, pon, out cod, out m9, out d9);
             si("otro telefono, otra ruta, sin numero o pasados 60 s: se hace", hechas == 5);
+
+            // ------------------------------------------------------------ (cel-1) la que ya empezo y va lenta (la «pantalla» de mentira tarda 11 s)
+            int veces = 0, luego = 0; Func<Action, bool> pantalla = w => { new Thread(() => w()) { IsBackground = true }.Start(); return true; };
+            Func<string, RocolaOsC59Repetida.Hace> lenta = clave => (RocolaOsC59Toque to, out int co, out string ma, out Action de) =>
+                RocolaOsTelefonoMando.CorrePrueba("tel\napi/pedir/poner\nid=" + clave, pantalla, () => { Thread.Sleep(11000); return "\"v\":" + Interlocked.Increment(ref veces); }, to, out co, out ma, out de, () => Interlocked.Increment(ref luego));
+            int cA = 0, cB = 0, cC = 0; string mA = null, tB = null, tC = null; Action dA, dB, dC;
+            long t0 = Environment.TickCount64, tA = 0; string pr = "prueba-" + Guid.NewGuid().ToString("N");   // (lo de /run de otra vez no cuenta)
+            Thread hA = new Thread(() => { RocolaOsC59Repetida.Una(pr, "api/pedir/poner", "L1", Environment.TickCount64, lenta("k"), out cA, out mA, out dA); tA = Environment.TickCount64 - t0; });
+            Thread hD = new Thread(() => { int c; string m; Action d; RocolaOsC59Repetida.Una(pr, "api/pedir/poner", "L3", Environment.TickCount64, lenta("sola"), out c, out m, out d); });
+            hA.Start(); hD.Start(); Thread.Sleep(2000);
+            tB = RocolaOsC59Repetida.Una(pr, "api/pedir/poner", "L2", Environment.TickCount64, lenta("k"), out cB, out m9, out dB);   // (la persona repite)
+            tC = RocolaOsC59Repetida.Una(pr, "api/pedir/poner", "L1", Environment.TickCount64, lenta("k"), out cC, out m9, out dC, true);   // (la pagina pregunta por el primer toque)
+            hA.Join(); hD.Join(); for (int i = 0; i < 100 && Volatile.Read(ref luego) < 1; i++) Thread.Sleep(20);
+            si("orden de 11 s: el primero sabe a los " + tA + " ms que ya se esta haciendo (codigo " + cA + ")", cA == RocolaOsTelefonoMando.Sigue && mA == RocolaOsTelefonoMando.YaVa && tA >= 9900 && tA < 10900);
+            si("la repetida se junta con ella y las dos reciben lo mismo (" + tB + "); se hizo una vez", cB == 200 && cC == 200 && tB != null && tB == tC && veces == 2);   // (2: la de «k» y la «sola»)
+            si("lo que sigue a la orden (reiniciar, apagar) se hace una vez aunque ya nadie espere", luego == 1 && dB != null && dC == null);
+            // (revision) la pantalla ocupada 3 s y en la cola volumen 50, 60 y otra vez 50: queda en 50 (la tercera no es la persona repitiendo la primera). Y «poner» con otra orden en medio, una vez
+            int vol50 = 0, pone = 0; Queue<Action> enFila = new Queue<Action>(); Func<Action, bool> ocupada = w => { lock (enFila) enFila.Enqueue(w); return true; };
+            Action<string, Func<string>> manda = (cl, que) => new Thread(() => { int c; string m; Action d; RocolaOsTelefonoMando.CorrePrueba("tel\n" + cl, ocupada, que, null, out c, out m, out d); }) { IsBackground = true }.Start();
+            Func<int, Func<string>> pct = n => () => { vol50 = n; return ""; };
+            manda("api/volumen\npct=50", pct(50)); Thread.Sleep(200); manda("api/pedir/poner\nid=z", () => { pone++; return ""; }); Thread.Sleep(200); manda("api/volumen\npct=60", pct(60)); Thread.Sleep(1500);
+            manda("api/volumen\npct=50", pct(50)); manda("api/pedir/poner\nid=z", () => { pone++; return ""; }); Thread.Sleep(300); int enCola = vol50; Action[] hazlas; lock (enFila) hazlas = enFila.ToArray(); foreach (Action w in hazlas) w();   // (la pantalla vuelve)
+            si("volumen 50, 60 y 50 con la pantalla ocupada: queda en 50 (" + vol50 + "); poner la misma con otra orden en medio: una vez (" + pone + ")", enCola == 0 && hazlas.Length == 4 && vol50 == 50 && pone == 1);
+            // la pantalla ocupada: nadie la tomo en 4 s, no se hace nunca
+            Action guardada = null; int hizo = 0; t0 = Environment.TickCount64;
+            string tE = RocolaOsC59Repetida.Una(pr, "api/pedir/poner", "L4", t0, (RocolaOsC59Toque to, out int co, out string ma, out Action de) =>
+                RocolaOsTelefonoMando.CorrePrueba("ocupada", w => { guardada = w; return true; }, () => { hizo++; return "\"v\":0"; }, to, out co, out ma, out de), out cod, out m9, out d9);
+            tA = Environment.TickCount64 - t0; guardada();
+            si("nadie la toma en 4 s: se anula, lo dice («" + m9 + "») y no se hace despues", tE == null && cod == 503 && m9 == RocolaOsTelefonoMando.NoSeHizo && hizo == 0 && tA >= 3900 && tA < 6000);
+
+            // ------------------------------------------------------------ (cel-2) la rocola se reabre a media orden
+            RocolaOsC59Repetida.Hace entera = (RocolaOsC59Toque to, out int co, out string ma, out Action de) => { hizo++; to.Empieza(); co = 200; ma = null; de = null; to.Acaba(200, null, "\"n\":1"); return "\"n\":1"; };
+            RocolaOsC59Repetida.Hace amedias = (RocolaOsC59Toque to, out int co, out string ma, out Action de) => { hizo++; to.Empieza(); throw new OperationCanceledException(); };
+            Directory.CreateDirectory(Path.GetDirectoryName(RocolaOs.Run("x")));   // (ROCOLA_RUN de la prueba)
+            long ah = Environment.TickCount64; hizo = 0;
+            RocolaOsC59Repetida.Una(pr, "api/c59/pon-disco", "R1", ah, entera, out cod, out m9, out d9);
+            try { RocolaOsC59Repetida.Una(pr, "api/pedir/saltar", "R2", ah, amedias, out cod, out m9, out d9); } catch (OperationCanceledException) { }
+            RocolaOsC59Repetida.ReabrePrueba();
+            tE = RocolaOsC59Repetida.Una(pr, "api/c59/pon-disco", "R1", ah + 3000, entera, out cod, out m9, out d9);
+            si("reabierta: el disco que ya quedo no entra otra vez (codigo " + cod + ")", hizo == 2 && cod == 200 && tE == null);
+            RocolaOsC59Repetida.Una(pr, "api/pedir/saltar", "R2", ah + 3000, amedias, out cod, out m9, out d9);
+            si("reabierta a la mitad de «Saltar»: no se repite y lo dice (" + cod + " «" + m9 + "»)", hizo == 2 && cod == 409 && m9 == RocolaOsC59Repetida.AMedias);
+            RocolaOsC59Repetida.Una(pr, "api/c59/pon-disco", "R1", ah + RocolaOsC59Repetida.Dura + 5000, entera, out cod, out m9, out d9);
+            RocolaOsC59Repetida.Una(pr, "api/pedir/saltar", "nunca", ah, entera, out cC, out m9, out d9, true);
+            RocolaOsC59Repetida.Una(pr, "api/pedir/saltar", null, ah, entera, out int cS, out m9, out d9, true);
+            si("pasados 60 s se hace; y con «sabe» nunca se hace nada (tampoco sin numero de toque)", hizo == 3 && cod == 200 && cC == 409 && cS == 409);
+            RocolaOsC59Toque tarde = new RocolaOsC59Toque { K = "tarde", Desde = ah }; tarde.Acaba(200, null, "x"); tarde.Empieza();
+            string ultRen = File.ReadAllLines(RocolaOs.Run("rocola-c59-toques"))[^1];
+            si("la repetida que se junta cuando la primera ya acababa no deja una «E» detras de su «H»", ultRen.StartsWith("H\ttarde", StringComparison.Ordinal));
+            for (int i = 0; i < 450; i++) RocolaOsC59Repetida.Una(pr, "api/pedir/mover", "M" + i, Environment.TickCount64, entera, out cod, out m9, out d9);
+            RocolaOsC59Repetida.ReabrePrueba(); hizo = 0;
+            RocolaOsC59Repetida.Una(pr, "api/pedir/mover", "M449", Environment.TickCount64, entera, out cod, out m9, out d9);
+            int ren = File.ReadAllLines(RocolaOs.Run("rocola-c59-toques")).Length;
+            si("450 toques seguidos: el archivo de /run no crece sin fin (" + ren + " renglones) y el ultimo se recuerda", ren <= 900 && hizo == 0 && cod == 200);
 
             // ------------------------------------------------------------ las fechas y las parejas
             DateTime hoy = new DateTime(2026, 12, 21, 21, 14, 0);

@@ -4,7 +4,8 @@
 // Las «ref» son las mismas de api/pedir/poner. A Spotify se le pregunta por el mismo camino de «Pedir musica» (lo ya contestado sale al momento; si no, una
 // sola pregunta y «buscando»): los discos y artistas de Spotify salen de esa misma busqueda. La lista de un disco de Spotify se pide solo al abrirlo.
 // La letra es la que la rocola ya tiene para el cielo: aqui no se pide nada a nadie.
-// Claves (estables, no caducan): «d…» un disco de la rocola, «a…» un artista de la rocola, «sd.id» y «sa.id» los de Spotify (vistos en una busqueda).
+// Claves (estables, no caducan): «d…» un disco de la rocola, «a…» un artista de la rocola, «sd.id» y «sa.id» los de Spotify (vistos en una busqueda; un disco
+// de Spotify que la rocola ya no recuerda -se reabrio- se vuelve a pedir por su id).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -104,11 +105,14 @@ namespace Rocola
         private const long C59RefDuraMs = 12L * 3600000;
         private static readonly string c59Sal = TfToken();
         private static string C59Ref(string tel, string ruta) { return C59Hash(c59Sal + "\n" + tel + "\n" + ruta); }
-        private void C59PonCancion(StringBuilder s, C59Cancion c, string tel)
+        // (cel-3, 23-12-2026) queda: las de un disco o de un artista ABIERTO no las quita una busqueda nueva de ese telefono (la de atras sigue preguntando por
+        // Spotify, y cada pregunta cuenta como otra): al tocar una cancion del disco contestaba «Esa búsqueda ya caducó». Solo se van por viejas, pasado el tope
+        private const long C59VezQueda = long.MaxValue;
+        private void C59PonCancion(StringBuilder s, C59Cancion c, string tel, bool queda = false)
         {
-            if (tfRes.Count > TfResTope * 2) TfPodaViejos(tfRes, TfResDeja, v => v.Hasta, v => v.Tel);   // (nunca vaciar: lo del otro telefono sigue)
             long vez; tfVueltas.TryGetValue(tel, out vez);
             string id = C59Ref(tel, c.Spotify != null ? c.Spotify.Uri : c.Pista.Path); long hasta = Environment.TickCount64 + C59RefDuraMs;
+            TfResultado ya; if (queda || (tfRes.TryGetValue(id, out ya) && ya.Vez == C59VezQueda)) vez = C59VezQueda;
             string titulo, artista, disco, tapa; int seg; bool sp = c.Spotify != null;
             if (sp)
             {
@@ -126,10 +130,12 @@ namespace Rocola
                 .Append(",\"disco\":").Append(C59Q(disco)).Append(",\"seg\":").Append(seg).Append(",\"spotify\":").Append(sp ? 1 : 0)
                 .Append(",\"apagada\":").Append(sp && !C59SpVa ? 1 : 0).Append(",\"tapa\":").Append(RocolaOsTelefonoServidor.Q(tapa)).Append('}');
         }
-        private void C59PonCanciones(StringBuilder s, IList<C59Cancion> l, string tel)
+        private void C59PonCanciones(StringBuilder s, IList<C59Cancion> l, string tel, bool queda = false)
         {
+            // (nunca vaciar: lo del otro telefono sigue. Antes de empezar y contando las que vienen: a media lista, un disco de mas de 800 se quitaba a si mismo las primeras)
+            if (tfRes.Count + l.Count > TfResTope * 2) TfPodaViejos(tfRes, TfResDeja, v => v.Hasta, v => v.Tel);
             s.Append('[');
-            for (int i = 0; i < l.Count; i++) { if (i > 0) s.Append(','); C59PonCancion(s, l[i], tel); }
+            for (int i = 0; i < l.Count; i++) { if (i > 0) s.Append(','); C59PonCancion(s, l[i], tel, queda); }
             s.Append(']');
         }
         private void C59PonDiscoLocal(StringBuilder s, Album a, List<Track> l)
@@ -239,14 +245,17 @@ namespace Rocola
         // ---------------------------------------------------------------- un disco (lo usan «disco» y «pon-disco»)
         private bool C59DiscoDe(string clave, out C59Disco d, out string mal)
         {
-            d = null; mal = "Ese disco ya no está. Busca otra vez.";
+            d = null; mal = libBuilding ? C59Leyendo : "Ese disco ya no está. Busca otra vez.";
             if (string.IsNullOrEmpty(clave)) return false;
             if (clave.StartsWith("sd.", StringComparison.Ordinal))
             {
-                C59Sp<RocolaOsSpotifyCatalogoDisco> g; if (!c59SpDiscos.TryGetValue(clave.Substring(3), out g)) return false;
-                RocolaOsSpotifyCatalogoDisco v = g.Dato;
+                string idSp = clave.Substring(3);
+                C59Sp<RocolaOsSpotifyCatalogoDisco> g; bool sabido = c59SpDiscos.TryGetValue(idSp, out g);
+                if (!sabido && !C59IdSp(idSp)) return false;
+                RocolaOsSpotifyCatalogoDisco v = sabido ? g.Dato : new RocolaOsSpotifyCatalogoDisco { Id = idSp, Nombre = "", Artista = "" };   // (cel-3) la rocola se reabrio con el disco abierto en el celular: se pide por su id
                 if (!C59SpVa || !RocolaOsSpotifyCatalogoApi.HayLlave) { mal = "Spotify no disponible"; return false; }
                 RocolaOsSpotifyCatalogoDisco lleno = v.Canciones != null ? v : RocolaOsSpotifyCatalogoApi.DiscoYa(v.Id);
+                if (!sabido && lleno != null) v = lleno;
                 d = new C59Disco { Nombre = v.Nombre, Artista = v.Artista, Spotify = true, Tapa = C59TapaSp(v.PortadaUrl, v.Uri, v.Nombre), Buscando = lleno == null };
                 if (lleno == null)
                 {
@@ -278,6 +287,9 @@ namespace Rocola
             return false;
         }
 
+        private const string C59Leyendo = "La rocola está leyendo la música. Prueba en un momento.";   // (recien abierta, los discos aun no estan: no es que ya no esten)
+        private static bool C59IdSp(string s) { if (s.Length == 0 || s.Length > 22) return false; foreach (char c in s) if (!char.IsAsciiLetterOrDigit(c)) return false; return true; }   // (un id de Spotify: 22 letras y numeros; mas cortos, los de la API falsa de las pruebas)
+
         private string C59VerDisco(RocolaOsC59Pide p)
         {
             C59Disco d; string mal;
@@ -288,7 +300,7 @@ namespace Rocola
             s.Append("\"disco\":").Append(C59Q(d.Nombre)).Append(",\"artista\":").Append(C59Q(d.Artista)).Append(",\"anio\":").Append(d.Anio).Append(",\"genero\":").Append(C59Q(RocolaOsGenero.Visto(d.Genero)))
                 .Append(",\"seg\":").Append((int)Math.Round(seg)).Append(",\"tapa\":").Append(RocolaOsTelefonoServidor.Q(d.Tapa)).Append(",\"spotify\":").Append(d.Spotify ? 1 : 0)
                 .Append(",\"buscando\":").Append(d.Buscando ? 1 : 0).Append(",\"canciones\":");
-            C59PonCanciones(s, d.Canciones, p.Nombre ?? "");
+            C59PonCanciones(s, d.Canciones, p.Nombre ?? "", true);
             return s.ToString();
         }
 
@@ -315,7 +327,7 @@ namespace Rocola
             else
             {
                 C59Art a = C59Artistas().Find(x => C59ClaveArtista(x.Norm) == clave);
-                if (a == null) return p.No(404, "Ese artista ya no está. Busca otra vez.");
+                if (a == null) return p.No(404, libBuilding ? C59Leyendo : "Ese artista ya no está. Busca otra vez.");
                 nombre = a.Nombre;
                 List<List<Track>> pistas = new List<List<Track>>();
                 foreach (Album d in a.Discos) { List<Track> l = C59Pistas(d); pistas.Add(l); if (l.Count == 0) continue; if (nd++ > 0) discos.Append(','); C59PonDiscoLocal(discos, d, l); }
@@ -328,7 +340,7 @@ namespace Rocola
             }
             StringBuilder s = new StringBuilder(4096);
             s.Append("\"artista\":").Append(C59Q(nombre)).Append(",\"mejores\":");
-            C59PonCanciones(s, mejores, tel);
+            C59PonCanciones(s, mejores, tel, true);
             s.Append(",\"discos\":[").Append(discos).Append("],\"buscando\":").Append(buscando ? 1 : 0);
             return s.ToString();
         }

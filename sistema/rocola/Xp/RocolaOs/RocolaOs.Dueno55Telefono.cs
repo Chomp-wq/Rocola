@@ -1,6 +1,6 @@
 // ROCOLA OS (la 55, encargo del dueno: X8, X9 y X10 en el TELEFONO). Las ordenes api/dueno/... y lo que la pagina del telefono pone para ellas.
 //   La semana (X8, clave telefono_semana)        GET api/dueno/semana
-//   Revisar la biblioteca (X9, revisa_biblioteca) GET api/dueno/revision;  POST api/dueno/revisar, juntar?k=&n=, separar?k=, distintos?k=, borrar?r=, deshacer?t=, devolver-papelera?p=
+//   Revisar la biblioteca (X9, revisa_biblioteca) GET api/dueno/revision;  POST api/dueno/revisar, listo, juntar?k=&n=, separar?k=, distintos?k=, borrar?r=, deshacer?t=, devolver-papelera?p=
 //   Cosas escondidas (X10, esconder)             GET api/dueno/escondidas, api/dueno/buscar?q=;  POST api/dueno/esconder?id=&disco=, devolver?t=&r=
 // Todo corre en el hilo de la pantalla (RocolaOsTelefonoMando.Ejecuta -> RocolaOs.Encarga), como lo de Ctrl+F3, y la bitacora apunta el NOMBRE del telefono.
 // Solo el telefono del DUENO: uno de encargado (RocolaOsDueno.EsEncargado, que pone la rama de los encargados) recibe 403.
@@ -41,6 +41,10 @@ namespace Rocola
                     if (RocolaOsRevisa.Corriendo) return TfRespuesta("\"resultado\":{\"ok\":true,\"ya\":true}");
                     RocolaOsRevisaPide();
                     RocolaOs.Apunta(RocolaOsDueno.Bitacora, "el telefono «" + nombre + "» pidio revisar la biblioteca ahora");
+                    return TfRespuesta("\"resultado\":{\"ok\":true}");
+                case "listo":   // (cel-6) salio de «Revisar la música» o de «Escondidas»: la biblioteca se vuelve a leer ya, sin esperar los 15 s
+                    if (!RocolaOsDueno.RevisaTel && !RocolaOsDueno.EsconderTel) break;
+                    RocolaOsDuenoReleeYa();
                     return TfRespuesta("\"resultado\":{\"ok\":true}");
                 case "juntar":
                 case "separar":
@@ -106,18 +110,15 @@ namespace Rocola
             s.Append("{\"corriendo\":").Append(RocolaOsRevisa.Corriendo ? "true" : "false");
             s.Append(",\"aviso\":").Append(DQ(RocolaOsDuenoAviso));
             // borrar: en gris con el motivo si el disco quedo «sin revisar» (cada archivo dice luego si su disco es de solo lectura)
-            string general = null;
-            try { if (File.Exists(RocolaOs.Run("rocola-disco-revisar"))) general = RocolaOsMusicaUsb.MotivoSinRevisar; } catch { }
+            RocolaOsPapeleraMusica.FotoDisco disco = RocolaOsPapeleraMusica.Foto ?? RocolaOsPapeleraMusica.TomaFoto(AllMusicRoots().ToArray());   // (cel-4) ya leida por el hilo del telefono
+            string general = disco.General;
             s.Append(",\"noBorra\":").Append(DQ(general));
-            List<string> raices = AllMusicRoots();
-            Dictionary<string, string> porRaiz = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             Func<string, string> motivo = delegate (string ruta)
             {
                 if (general != null) return general;
-                string raiz = RocolaOsPapeleraMusica.RaizDe(ruta, raices);
+                string raiz = RocolaOsPapeleraMusica.RaizDe(ruta, disco.Raices);
                 if (raiz == null) return "Ese archivo ya no está en la música de la rocola.";
-                string m; if (!porRaiz.TryGetValue(raiz, out m)) { m = RocolaOsPapeleraMusica.NoSePuede(ruta); porRaiz[raiz] = m; }
-                return m;
+                string m; disco.No.TryGetValue(raiz, out m); return m;
             };
             if (r == null) s.Append(",\"hay\":false");
             else
@@ -171,7 +172,7 @@ namespace Rocola
                 s.Append("]}");
             }
             s.Append("],\"pap\":[");
-            List<RocolaOsPiezaMusica> pap = RocolaOsPapeleraMusica.Lista(raices);
+            List<RocolaOsPiezaMusica> pap = disco.Piezas;
             duenoPapelera = pap;
             for (int i = 0; i < pap.Count && i < 200; i++)
             {
