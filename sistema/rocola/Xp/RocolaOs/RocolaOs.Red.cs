@@ -8,6 +8,8 @@
 //      nada) a 1.1.1.1:443 y, si falla, a 8.8.8.8:53, esperando 3 s: «Internet: conectada» o «Internet: sin conexion». Con la ventana cerrada el hilo
 //      no existe y no sale ni un paquete (AbreUnica lo arranca al abrir y lo para al cerrar).
 // PRUEBAS: ROCOLA_RED_PRUEBA=0 apaga el hilo (solo valen las fuentes 1 y 2); ROCOLA_RED_PRUEBA=host:puerto cambia el destino (el unico: sin respaldo).
+// EL DNS (d60), solo para el vigia de internet (RocolaOs.RedVigila.cs): con la conexion por numero bien, que ademas se sepa el numero de un nombre de Spotify.
+// ROCOLA_RED_NOMBRES=a,b cambia los nombres; con ROCOLA_RED_PRUEBA puesta y sin ella, no se mira (un equipo de prueba puede no tener DNS).
 // Lo de la prueba de enlace y ruta se puede cambiar con ROCOLA_RED_SYS (en vez de /sys/class/net) y ROCOLA_RED_RUTAS (en vez de /proc/net/route).
 using System;
 using System.Collections.Generic;
@@ -146,7 +148,36 @@ namespace Rocola
             string p = null;
             try { p = Environment.GetEnvironmentVariable("ROCOLA_RED_PRUEBA"); } catch { }
             if (p != null && p.Trim() == "0") return null;
-            return Prueba(p, false);
+            SinNombres = false;
+            return Prueba(p, false) && HayNombres(p);
+        }
+        // (d60) ¿CONTESTA EL DNS? Con el DNS caido y la red llegando por numero, el vigia decia que habia internet: Spotify se dejaba pedir, y como Soloist (que busca
+        // sus servidores por nombre) no tenia sesion, se gastaban los reinicios del dia. Basta un nombre; se buscan a la vez y se espera lo que tarda el sistema en
+        // probar su segundo servidor (8 s): uno lento no es uno caido. Solo una consulta de DNS: ni una peticion a Spotify
+        internal const int EsperaNombreMs = 8000;
+        internal static bool SinNombres;   // (la ultima prueba: la red llega por numero y ningun nombre contesta; para la bitacora)
+        private static bool HayNombres(string prueba)
+        {
+            string l = null;
+            try { l = Environment.GetEnvironmentVariable("ROCOLA_RED_NOMBRES"); } catch { }
+            if (string.IsNullOrWhiteSpace(l)) { if (!string.IsNullOrWhiteSpace(prueba)) { SinNombres = false; return true; } l = "api.spotify.com,accounts.spotify.com"; }
+            string[] ns = l.Split(',');
+            System.Threading.Tasks.Task<IPAddress[]>[] ts = new System.Threading.Tasks.Task<IPAddress[]>[ns.Length];
+            for (int i = 0; i < ns.Length; i++) { try { ts[i] = Dns.GetHostAddressesAsync(ns[i].Trim()); } catch { } }
+            long fin = Environment.TickCount64 + EsperaNombreMs;
+            while (true)
+            {
+                int faltan = 0;
+                foreach (System.Threading.Tasks.Task<IPAddress[]> t in ts)
+                {
+                    if (t == null) continue;
+                    if (!t.IsCompleted) { faltan++; continue; }
+                    if (t.Status == System.Threading.Tasks.TaskStatus.RanToCompletion && t.Result != null && t.Result.Length > 0) { SinNombres = false; return true; }
+                    Exception _ = t.Exception;   // (vista: no molesta despues)
+                }
+                if (faltan == 0 || Environment.TickCount64 >= fin) { SinNombres = true; return false; }
+                Thread.Sleep(50);
+            }
         }
         // abrir y cerrar una conexion TCP (sin mandar nada); true si alguna se abrio
         private static bool Prueba(string destino, bool deLaVentana = true)

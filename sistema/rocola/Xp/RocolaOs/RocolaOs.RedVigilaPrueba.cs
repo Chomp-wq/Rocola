@@ -87,6 +87,22 @@ namespace Rocola
                 ok(espera(true, 1000), "y sin ruta si");
                 File.WriteAllText(rutas, Ruta);
                 ok(espera(false, 2000), "vuelve la ruta (sin prueba): se quita");
+
+                // (d60) EL DNS: la conexion por numero sale, pero no se sabe el numero de ningun nombre (Soloist no puede entrar)
+                abre();
+                Environment.SetEnvironmentVariable("ROCOLA_RED_PRUEBA", "127.0.0.1:" + puerto);
+                Environment.SetEnvironmentVariable("ROCOLA_RED_NOMBRES", "no-hay.invalid,tampoco.invalid");
+                reloj.Restart(); RocolaOsRedVigila.Sospecha("prueba");
+                ok(espera(true, 20000), "la red llega por numero pero el DNS no contesta: SIN INTERNET (" + reloj.ElapsedMilliseconds + " ms)");
+                suena = true;
+                ok(espera(false, 3000), "con el DNS caido, si llega sonido nuevo de Spotify se quita");
+                RocolaOsRedVigila.Sospecha("prueba");
+                ok(!espera(true, 4000), "y mientras llegue sonido no se vuelve a poner");
+                suena = false;
+                RocolaOsRedVigila.Sospecha("prueba"); espera(true, 20000);
+                Environment.SetEnvironmentVariable("ROCOLA_RED_NOMBRES", "no-hay.invalid,localhost");
+                ok(espera(false, 20000) && RocolaOsRedVigila.VolvioMs != 0, "vuelve a contestar el DNS (con un nombre basta): se quita solo");
+                Environment.SetEnvironmentVariable("ROCOLA_RED_NOMBRES", null);
             }
             finally
             {
