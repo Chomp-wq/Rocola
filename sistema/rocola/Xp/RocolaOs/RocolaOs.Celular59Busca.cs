@@ -340,7 +340,7 @@ namespace Rocola
             string ruta = n != null && !n.IsVideo && n.Song != null ? n.Song.Path : null;
             RocolaOsLetra l = ruta == null ? null : RocolaOsLetraSuena.Actual;
             if (l != null && l.Ruta != ruta) l = null;
-            string estado = l != null ? "si" : ruta != null && RocolaOsLetraSuena.Buscando(ruta) ? "buscando" : "no";
+            string estado = l != null ? "si" : ruta != null && RocolaOsLetraBuscando(ruta) ? "buscando" : "no";
             StringBuilder s = new StringBuilder(4096);
             s.Append("\"ref\":\"").Append(ruta == null ? "" : C59Hash(ruta)).Append("\",\"titulo\":").Append(C59Q(n != null ? TfTitulo(n) : ""))
                 .Append(",\"sincronizada\":").Append(l != null && l.Sincronizada ? 1 : 0).Append(",\"renglones\":[");

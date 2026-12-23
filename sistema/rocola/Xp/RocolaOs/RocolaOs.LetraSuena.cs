@@ -235,10 +235,10 @@ namespace Rocola
             lock (cerrojo)
             {
                 sinLetra.Remove(p.Ruta);
-                if (!cache.ContainsKey(p.Ruta)) { orden.Enqueue(p.Ruta); while (orden.Count > CacheMax) cache.Remove(orden.Dequeue()); }
-                cache[p.Ruta] = m;
+                if (!cache.ContainsKey(p.Ruta) && p.Duracion > 0) { orden.Enqueue(p.Ruta); while (orden.Count > CacheMax) cache.Remove(orden.Dequeue()); }
+                if (p.Duracion > 0) cache[p.Ruta] = m;   // (d60: sin saber cuanto dura no se guarda; mira Busca)
             }
-            ARun(m, p.Ruta);
+            if (p.Duracion > 0) ARun(m, p.Ruta);
             if (Volatile.Read(ref pidiendo) != p.Ruta || !SePuedeCambiar(Actual, m, Volatile.Read(ref posAhora))) return;
             Pon(p, m);
         }
@@ -362,8 +362,11 @@ namespace Rocola
                     l = DeTexto(p.Ruta, "el MP3", false, uslt);
                 }
                 if (l == null && sinTiempos != null) l = DeTexto(p.Ruta, "LRCLIB", false, sinTiempos);
+                // (d60) SIN SABER CUANTO DURA la cancion, la que contesto LRCLIB puede ser la de otra grabacion (con otros tiempos): vale para ahora, no se guarda (ni en
+                // memoria ni en /run); en cuanto se sepa la duracion (RocolaOsLetraLatido) se pide con ella
+                if (l != null && p.Duracion <= 0 && l.Proveedor == "LRCLIB") return l;
                 if (l != null) ARun(l, p.Ruta);
-                else if (contesto) lock (cerrojo) sinLetra.Add(p.Ruta);   // (sin contestar -freno, sin red, 5xx, 429-: la siguiente vez que suene)
+                else if (contesto && p.Duracion > 0) lock (cerrojo) sinLetra.Add(p.Ruta);   // (sin contestar -freno, sin red, 5xx, 429-: la siguiente vez que suene)
             }
             if (l == null) return null;
             lock (cerrojo)
@@ -496,7 +499,8 @@ namespace Rocola
             if (ruta != null && ruta.StartsWith("spotify:", StringComparison.Ordinal))
             {
                 RocolaOsSpotifyPista pi;
-                return RocolaOsSpotify.Pistas.TryGetValue(ruta, out pi) && pi != null && pi.DuracionMs >= 1000 ? (int)Math.Round(pi.DuracionMs / 1000.0) : 0;
+                if (RocolaOsSpotify.Pistas.TryGetValue(ruta, out pi) && pi != null && pi.DuracionMs >= 1000) return (int)Math.Round(pi.DuracionMs / 1000.0);
+                lectorSeg = 0;   // (d60) si el catalogo no la tiene, la que dice Soloist al sonar ('duracionParejaMs'); la del lector nunca
             }
             if (duracionParejaMs >= 1000) return (int)Math.Round(duracionParejaMs / 1000.0);
             return lectorSeg >= 1 ? (int)Math.Round(lectorSeg) : 0;
@@ -791,7 +795,7 @@ namespace Rocola
     {
         private string rocolaOsLetraRuta;            // lo que suena (su ruta), visto por el latido
         private long rocolaOsLetraDesdeMs;
-        private bool rocolaOsLetraPedida;
+        private bool rocolaOsLetraPedida, rocolaOsLetraSinDur;   // (SinDur, d60: se pidio sin saber cuanto dura)
 
 #pragma warning disable CA2255
         [ModuleInitializer]
@@ -839,37 +843,50 @@ namespace Rocola
             }
             string ruta = np.Song.Path;
             long ahora = Environment.TickCount64;
-            if (ruta != rocolaOsLetraRuta) { rocolaOsLetraRuta = ruta; rocolaOsLetraDesdeMs = ahora; rocolaOsLetraPedida = false; RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(ruta); }
-            if (!rocolaOsLetraPedida)
+            if (ruta != rocolaOsLetraRuta) { rocolaOsLetraRuta = ruta; rocolaOsLetraDesdeMs = ahora; rocolaOsLetraPedida = rocolaOsLetraSinDur = false; RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(ruta); }
+            if (!rocolaOsLetraPedida || rocolaOsLetraSinDur)
             {
                 // (2-12-2026) la duracion de la GRABACION (RocolaOsLetraSuena.DuracionDe): la del catalogo si es de Spotify, la de su pareja si es una
                 // tuya que suena desde Spotify; reader.TotalTime solo para una tuya de siempre
                 bool deSp = ruta.StartsWith("spotify:", StringComparison.Ordinal);
-                double total = 0; int durPar = 0; bool sust = false;
+                double total = 0; int durPar = 0; bool sust = false, mudo = false;
                 try
                 {
                     IAudioSource r = reader;
                     RocolaOsFuenteCalidad fc = r as RocolaOsFuenteCalidad;
                     if (fc != null && fc.Par != null) { durPar = fc.Par.DurSpMs > 0 ? fc.Par.DurSpMs : fc.Par.DurMp3Ms; sust = true; }
                     else if (!deSp && r != null) total = r.TotalTime.TotalSeconds;
+                    RocolaOsFuenteSpotify sp = r as RocolaOsFuenteSpotify;
+                    if (sp != null) { durPar = sp.CancionMs; mudo = sp.CuadrosSonido == 0; }   // (d60: la que dice Soloist al sonar)
                 }
                 catch { }
                 int dur = RocolaOsLetraSuena.DuracionDe(ruta, total, durPar);
-                if (dur < 1 && !deSp && ahora - rocolaOsLetraDesdeMs < 5000) return;   // (la duracion aun no se sabe: hasta 5 s, y si no, sin ella)
-                rocolaOsLetraPedida = true;
-                Track t = np.Song;
-                string artista = !string.IsNullOrEmpty(t.Artist) ? t.Artist : np.Disc != null ? np.Disc.Artist ?? "" : "";
-                string disco = !string.IsNullOrEmpty(t.Album) ? t.Album : np.Disc != null && !RocolaOsEsSpotify(np.Disc) ? np.Disc.Name ?? "" : "";
-                if (disco.Length == 0 && np.Disc != null && RocolaOsEsSpotify(np.Disc)) disco = np.Disc.Name ?? "";
-                bool mp3 = ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && !ruta.StartsWith("spotify:", StringComparison.Ordinal);
-                RocolaOsLetraSuena.Pide(new RocolaOsLetraSuena.Pedido
-                {
-                    Ruta = ruta, Titulo = deSp ? (t.Title ?? "") : TituloSinPista(t.Title ?? ""), Artista = artista, Disco = disco,
-                    Duracion = dur, Mp3 = mp3 ? ruta : null, DeSpotify = deSp, Sustituida = sust,
-                });
+                // (la duracion aun no se sabe: hasta 5 s, y si no, sin ella; d60: una de Spotify que el catalogo no tiene, hasta que suene, 30 s como mucho)
+                if (dur < 1 && !rocolaOsLetraPedida && ahora - rocolaOsLetraDesdeMs < (mudo ? 30000 : 5000)) return;
+                if (dur >= 1 || !rocolaOsLetraPedida) RocolaOsLetraPideLa(np, ruta, dur, deSp, sust);
             }
             RocolaOsLetraSuena.Mira(ruta, RocolaOsLetraPos());
             if (RocolaOsLetraAlinea.Va) RocolaOsLetraAlineaSiguiente();
+        }
+        private void RocolaOsLetraPideLa(PlayItem np, string ruta, int dur, bool deSp, bool sust)
+        {
+            rocolaOsLetraPedida = true; rocolaOsLetraSinDur = dur < 1;   // (d60: pedida sin saber cuanto dura, se pide otra vez en cuanto se sepa)
+            Track t = np.Song;
+            string artista = !string.IsNullOrEmpty(t.Artist) ? t.Artist : np.Disc != null ? np.Disc.Artist ?? "" : "";
+            string disco = !string.IsNullOrEmpty(t.Album) ? t.Album : np.Disc != null && !RocolaOsEsSpotify(np.Disc) ? np.Disc.Name ?? "" : "";
+            if (disco.Length == 0 && np.Disc != null && RocolaOsEsSpotify(np.Disc)) disco = np.Disc.Name ?? "";
+            bool mp3 = ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && !ruta.StartsWith("spotify:", StringComparison.Ordinal);
+            RocolaOsLetraSuena.Pide(new RocolaOsLetraSuena.Pedido
+            {
+                Ruta = ruta, Titulo = deSp ? (t.Title ?? "") : TituloSinPista(t.Title ?? ""), Artista = artista, Disco = disco,
+                Duracion = dur, Mp3 = mp3 ? ruta : null, DeSpotify = deSp, Sustituida = sust,
+            });
+        }
+        // (d60, el celular) ¿la letra de esa cancion aun se busca, o ni se ha pedido (el latido la pide en cuanto sabe cuanto dura)?
+        private bool RocolaOsLetraBuscando(string ruta)
+        {
+            if (!RocolaOs.Encendida("letra_cielo")) return false;
+            return ruta != rocolaOsLetraRuta || !rocolaOsLetraPedida || RocolaOsLetraSuena.Buscando(ruta);
         }
         // (la 55, encargo L) LA SIGUIENTE DE LA COLA, para alinear su letra antes de que suene (solo un MP3 tuyo; su duracion la pone el hilo)
         private void RocolaOsLetraAlineaSiguiente()

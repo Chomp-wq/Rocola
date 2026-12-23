@@ -112,6 +112,7 @@ namespace Rocola
             {
                 espera = Interlocked.Read(ref silencioAntes) / (double)hz; recorte = Interlocked.Read(ref recortados) / (double)hz; huecos = Interlocked.Read(ref huecoCuadros) / (double)hz;
             }
+            internal int CancionMs { get { RocolaOsSpotifyPeticion q = p; int ms = q != null ? Volatile.Read(ref q.DuracionMs) : 0; return ms > 0 ? ms : duracionCatalogoMs; } }   // (d60) lo que dura la cancion (la que dice Soloist al sonar, o la del catalogo; 0: no se sabe)
             internal long CuadrosSonido { get { return Interlocked.Read(ref cuadrosSonido); } }   // lo que de verdad llego de Soloist
             internal bool Terminada { get { return acabada; } }                                    // (la lee el mismo hilo que lee)
             internal int FinMotivo { get { RocolaOsSpotifyPeticion q = p; return q != null ? q.FinMotivo : 0; } }
