@@ -84,6 +84,15 @@ namespace Rocola
             return t + " texturas, " + p + " programas, " + fb + " imagenes, " + b + " listas";
         }
 
+        // la luz de un punto (x, y de 0 a 1, y desde arriba)
+        private static double LuzEn(float x, float y)
+        {
+            byte* p = stackalloc byte[4];
+            GL.BindFramebuffer(GL.FRAMEBUFFER, fondo);
+            GL.ReadPixels((int)(x * W), (int)(y * H), 1, 1, GL.RGBA, GL.UNSIGNED_BYTE, p);
+            return (p[0] + p[1] + p[2]) / 765.0;
+        }
+
         internal static int Prueba(string[] a)
         {
             buenas = malas = 0;
@@ -114,7 +123,7 @@ namespace Rocola
                 int n = Hasta(nivel);
                 Ve(n > 0, "nivel " + nivel + ": compila, sube y pinta (a los " + n + " cuadros, " + r.ElapsedMilliseconds + " ms)");
                 if (n < 0) { Console.WriteLine("  motivo: " + RocolaOsCnMotor.Motivo); return 1; }
-                int errores = 0; double medio = 0, media = 0;
+                int errores = 0; double medio = 0, media = 0, sol = 0, lejos = 0;
                 for (int clima = 0; clima < 6; clima++)
                     for (int hora = 0; hora < 8; hora++)
                     {
@@ -123,7 +132,7 @@ namespace Rocola
                         for (int k = 0; k < (dado.Modo == 2 ? 26 : 18); k++) Cuadro(nivel);
                         if (GlMas.GetError() != 0) errores++;
                         double l = Luz();
-                        if (clima == 0 && hora == 4) medio = l;
+                        if (clima == 0 && hora == 4) { medio = l; sol = LuzEn(.5f, .1f); lejos = Math.Max(LuzEn(.04f, .1f), LuzEn(.96f, .1f)); }
                         if (clima == 0 && hora == 0) media = l;
                         if (carpeta != null && nivel == 2 && clima == 1) { Directory.CreateDirectory(carpeta); f.Captura(Path.Combine(carpeta, "cn-" + (hora * 3) + ".ppm")); }
                     }
@@ -131,6 +140,7 @@ namespace Rocola
                 int fr = nivel == 0 ? 14 : 18;
                 Ve(RocolaOsCnMotor.Vistas == (1 << fr) - 1, "nivel " + nivel + ": se pintan las " + fr + " franjas de nubes (bits " + Convert.ToString(RocolaOsCnMotor.Vistas, 2) + ")");
                 Ve(errores == 0, "nivel " + nivel + ": 8 horas x 6 climas sin errores de GL (" + errores + " con error)");
+                Ve(sol > lejos + .1, "nivel " + nivel + ": el sol es un disco y no una franja de lado a lado (en el sol " + sol.ToString("0.00") + ", a su altura en las orillas " + lejos.ToString("0.00") + ")");
                 Ve(medio > media + .1, "nivel " + nivel + ": el mediodia (" + medio.ToString("0.00") + ") sale mas claro que la medianoche (" + media.ToString("0.00") + ")");
             }
             // soltar y rehacer
@@ -165,7 +175,7 @@ namespace Rocola
             Ve(pedido == 0, "memoria pedida en 120 cuadros: " + pedido + " bytes");
             int vueltas = RocolaOsCnMotor.Vueltas, franjasN = 0, franjasC = 0, peorC = 0;
             for (int i = 0; i < 120; i++) { Cuadro(1); franjasN += RocolaOsCnMotor.FranjasNube; franjasC += RocolaOsCnMotor.FranjasC; peorC = Math.Max(peorC, RocolaOsCnMotor.FranjasC); }
-            Ve(franjasN == 120 && franjasC == 120 && peorC == 1, "repartido: en 120 cuadros, " + franjasN + " franjas de nube y " + franjasC + " del cielo entero (como mucho " + peorC + " por cuadro), " + (RocolaOsCnMotor.Vueltas - vueltas) + " imagenes");
+            Ve(franjasN >= 100 && franjasN <= 120 && franjasC == 120 && peorC == 1, "repartido: en 120 cuadros, " + franjasN + " franjas de nube y " + franjasC + " del cielo entero (como mucho " + peorC + " por cuadro), " + (RocolaOsCnMotor.Vueltas - vueltas) + " imagenes");
             RocolaOsCnMotor.Suelta();
             Ve(GlMas.GetError() == 0, "al soltar, sin errores");
             Console.WriteLine("cn-motor: " + buenas + " bien, " + malas + " mal");

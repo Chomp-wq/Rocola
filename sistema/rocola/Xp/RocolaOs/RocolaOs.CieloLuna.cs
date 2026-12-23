@@ -152,7 +152,7 @@ namespace Rocola
             if (f == null || !f.Cielo || NucleoCaido) return deXp;
             if (!lunaPorFechaLeida) { lunaPorFechaLeida = true; lunaPorFecha = Environment.GetEnvironmentVariable("ROCOLA_CIELO_LUNA") == "1"; }
             if (f.Esp != null && f.Esp.FaseFija) return 0.5;   // (lunas especiales: sangre de «Tus fechas» o forzada: la luna se ve llena)
-            return f.VerComo || lunaPorFecha ? f.LunaFase : deXp;
+            return f.VerComo || lunaPorFecha || RocolaOsCn.Va ? f.LunaFase : deXp;   // (con el cielo nuevo, la misma luna que sus cuentas)
         }
     }
 
