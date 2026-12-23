@@ -113,7 +113,7 @@ namespace Rocola
             else
             {
                 tfRes[id] = new TfResultado { Dato = new SearchItem { Kind = 2, TrackRef = c.Pista, AlbumRef = c.Album }, Hasta = hasta, Tel = tel, Vez = vez };
-                titulo = TelTitulo(c.Pista.Title, c.Pista.Path); artista = c.Pista.Artist; disco = !string.IsNullOrEmpty(c.Pista.Album) || c.Album == null ? c.Pista.Album : c.Album.Name; seg = (int)Math.Round(SegundosDe(c.Pista.Path));
+                titulo = TelTitulo(c.Pista.Title, c.Pista.Path); artista = RocolaOsD59bQuien(c.Album, c.Pista, c.Pista.Artist); disco = !string.IsNullOrEmpty(c.Pista.Album) || c.Album == null ? c.Pista.Album : c.Album.Name; seg = (int)Math.Round(SegundosDe(c.Pista.Path));
                 tapa = C59TapaLocal(c.Album);
             }
             s.Append("{\"ref\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"titulo\":").Append(C59Q(titulo)).Append(",\"artista\":").Append(C59Q(artista))

@@ -325,7 +325,7 @@ namespace Rocola
             // Arriba el artista y debajo el disco, como en el boceto; si el disco no trae artista, solo su nombre.
             string artista = string.IsNullOrEmpty(a.Artist) ? a.Name : a.Artist;
             string disco = string.IsNullOrEmpty(a.Artist) ? "" : a.Name;
-            PintaFicha(fichaBmp, tapa, artista, disco, TextoFoco(can, vid, seg), EtiquetaDisco(a), ColorDisco(a), enCola,
+            PintaFicha(fichaBmp, tapa, artista, disco, RocolaOsD59bResumen(a, TextoFoco(can, vid, seg)), EtiquetaDisco(a), ColorDisco(a), enCola,   // ROCOLA OS g2526: (XP) PintaFicha(fichaBmp, tapa, artista, disco, TextoFoco(can, vid, seg), EtiquetaDisco(a), ColorDisco(a), enCola, — (la 59, dudas_59) el año del letrerito pasa a la ficha
                        pedidas, filas, durs, veces, can, FamiliaUi());   // EN LINUX: FamiliaUi() (Form1.Ajustes.cs) da ya el nombre de la familia de la interfaz, lo que pide la Letra
             fichaVer++;
         }
@@ -671,7 +671,7 @@ namespace Rocola
             if (enfoque <= 0.01f || !cs.Sel.Has || !focoCuadro.Has || focoTex == IntPtr.Zero || focoCuadro.Bmp == null) return;
             float bw = focoCuadro.Bmp.Width, bh = focoCuadro.Bmp.Height;
             float x = cs.Sel.X + cs.Sel.W * .5f - bw * .5f, y = LetreroY(cs.Sel.Y, cs.Sel.H, bh);
-            int a = (int)(enfoque * Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f + .5f); if (a > 255) a = 255; else if (a < 0) a = 0;
+            int a = (int)(enfoque * Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f + .5f); if (a > 255) a = 255; else if (a < 0) a = 0; if (fichaCuadro.Has && fichaTex != IntPtr.Zero && RocolaOsD59b.Va) a = (int)(a * (1f - fichaCuadro.Alpha) + .5f);   // ROCOLA OS g2525: (XP) int a = (int)(enfoque * Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f + .5f); if (a > 255) a = 255; else if (a < 0) a = 0; — (la 59, dudas_59) el letrerito de la portada se va mientras se ve la ficha (RocolaOs/RocolaOs.Dudas59b.cs)
             if (a <= 0) return;
             SetTexQuadA(focoQuad, x, y, x + bw, y + bh, focoU, focoV, ((uint)a << 24) | 0x00FFFFFFu);
             stars.DrawQuad(focoTex, focoQuad);

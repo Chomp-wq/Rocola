@@ -597,7 +597,7 @@ namespace Rocola
             if (!RocolaOsInfVa) return "";
             bool on = RocolaOsInfOn;
             string sigue = "", de = "";
-            foreach (PlayItem q in queue) if (RocolaOsInfEs(q) && q.Song != null) { sigue = RocolaOsVida.Limpia(TelTitulo(q.Song.Title, q.Song.Path)) + " · " + RocolaOsVida.Limpia(q.Song.Artist); de = RocolaOsSpotify.EsUriDeCancion(q.Song.Path) ? "spotify" : "local"; break; }
+            foreach (PlayItem q in queue) if (RocolaOsInfEs(q) && q.Song != null) { sigue = RocolaOsVida.Limpia(TelTitulo(q.Song.Title, q.Song.Path)) + " · " + RocolaOsVida.Limpia(RocolaOsD59bArtista(q, q.Song.Artist)); de = RocolaOsSpotify.EsUriDeCancion(q.Song.Path) ? "spotify" : "local"; break; }
             if (sigue.Length == 0)
             {
                 InfEleccion l; lock (rocolaOsInfCerrojo) l = rocolaOsInfPensadas.Count > 0 ? rocolaOsInfPensadas[0] : null;

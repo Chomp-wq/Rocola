@@ -84,6 +84,7 @@ namespace Rocola
             string titulo = RocolaOsParedCabecera;
             float sep = gap * 2.2f, anchoTit = 0f;
             if (!string.IsNullOrEmpty(titulo)) anchoTit = (RocolaOsParedConIcono ? d + gap : 0f) + TextoGdiPlus.Mide(titulo, rocolaOsParedLetra, ajuste, new SizeF(0, 0), null).Width + sep;
+            if (RocolaOsD59b.Va) { titulo = null; anchoTit = 0f; }   // (la 59, dudas_59) el nombre ya esta en la cabecera
             if (anchoTit > 0f && anchoTit + d + gap + sz.Width + 2 * padX > w - 8) { titulo = null; anchoTit = 0f; }
             float total = anchoTit + d + gap + sz.Width;
             float x0 = (w - total) / 2f; if (x0 < 4f) x0 = 4f;

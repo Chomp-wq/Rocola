@@ -638,7 +638,7 @@ namespace Rocola
                     Resplandor(g, suave, copia, medio, r, radio, c1, Px(20, s), .9f);   // EN LINUX: con el estado del lienzo
                     using (SKPath gp = ContornoRedondo(r, radio))   // EN LINUX: RoundedPath da un GraphicsPath: aqui su SKPath (ContornoRedondo, Form1.Fondo.cs: el mismo trazo) y se suelta como en XP
                     {
-                        pincelS.Color = c1.Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs)
+                        pincelS.Color = RocolaOsD59b.Relleno(c1, c2).Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs)   // ROCOLA OS g2528: (XP) pincelS.Color = c1.Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs) — (la 59, dudas_59) el elegido va relleno de blanco (RocolaOs/RocolaOs.Dudas59b.cs)
                         plumaS.Color = c2.Sk(); plumaS.StrokeWidth = 2f; Pixel.Traza(g, gp, plumaS, suave, medio, copia);   // EN LINUX: pnS.Color, pnS.Width y g.DrawPath (Nativo/Pixel.cs)
                     }
                 }
@@ -648,7 +648,7 @@ namespace Rocola
                     Resplandor(g, suave, copia, medio, r, radio, c1, Px(16, s), .8f);   // EN LINUX: con el estado del lienzo
                     using (SKPath gp = ContornoRedondo(r, radio))   // EN LINUX: RoundedPath da un GraphicsPath: aqui su SKPath (ContornoRedondo, Form1.Fondo.cs: el mismo trazo) y se suelta como en XP
                     {
-                        pincelS.Color = c1.Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs)
+                        pincelS.Color = RocolaOsD59b.Relleno(c1, c2).Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs)   // ROCOLA OS g2529: (XP) pincelS.Color = c1.Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs) — (la 59, dudas_59) el elegido va relleno de blanco (RocolaOs/RocolaOs.Dudas59b.cs)
                         plumaS.Color = Lighten(c1, .4).Sk(); plumaS.StrokeWidth = 2f; Pixel.Traza(g, gp, plumaS, suave, medio, copia);   // EN LINUX: pnS.Color, pnS.Width y g.DrawPath (Nativo/Pixel.cs)
                     }
                 }
@@ -733,7 +733,7 @@ namespace Rocola
                 bool borrar = k.Kind == KKind.Back;
                 int radio = Math.Max(3, Px(10, s));
                 Color fondo, borde, tinta;
-                if (sel) { fondo = borrar ? SRed : v; borde = Lighten(fondo, .35); tinta = Color.White; }
+                if (sel) { fondo = borrar ? SRed : v; borde = Lighten(fondo, .35); tinta = Color.White; RocolaOsD59b.Tecla(ref borde, ref tinta); }   // ROCOLA OS g2527: (XP) if (sel) { fondo = borrar ? SRed : v; borde = Lighten(fondo, .35); tinta = Color.White; } — (la 59, dudas_59) la tecla elegida, en blanco con letra oscura
                 else if (borrar) { fondo = BorrarFondo; borde = BorrarBorde; tinta = BorrarTinta; }
                 else { fondo = FondoTecla(v); borde = Color.FromArgb(115, v); tinta = Lighten(v, .8); } if (!sel) RocolaOsVidrio59.Tecla(borrar, ref fondo, ref borde);   // ROCOLA OS g2140: (XP) else { fondo = FondoTecla(v); borde = Color.FromArgb(115, v); tinta = Lighten(v, .8); } — (la 59, vidrio_nuevo) las teclas de vidrio
                 if (sel) PegaQuieto(g, suave, copia, filtro, medio, QuietoTecla, kr, fondo, borde);   // su resplandor, su fondo y su borde, horneados (EN LINUX: con el estado del lienzo)
@@ -751,14 +751,14 @@ namespace Rocola
                 if (i < 0 || i >= atajoRects.Count || i >= atajos.Count) return;
                 Rectangle cr = atajoRects[i]; cr.Offset(dx, dy);
                 Color v = Vivo(Accent);
-                if (sel) PegaQuieto(g, suave, copia, filtro, medio, QuietoAtajo, cr, v, v);   // EN LINUX: con el estado del lienzo
+                if (sel) PegaQuieto(g, suave, copia, filtro, medio, QuietoAtajo, cr, v, RocolaOsD59b.Borde(v));   // EN LINUX: con el estado del lienzo   // ROCOLA OS g2530: (XP) if (sel) PegaQuieto(g, suave, copia, filtro, medio, QuietoAtajo, cr, v, v);   // EN LINUX: con el estado del lienzo — (la 59, dudas_59) el atajo elegido, en blanco
                 else
                     using (SKPath gp = ContornoRedondo(cr, Math.Max(2, cr.Height / 2)))   // EN LINUX: RoundedPath da un GraphicsPath: aqui su SKPath (ContornoRedondo, Form1.Fondo.cs: el mismo trazo) y se suelta como en XP
                     {
                         pincelS.Color = FondoAtajo.Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);   // EN LINUX: sbS.Color y g.FillPath (Nativo/Pixel.cs)
                         plumaS.Color = BordeAtajo.Sk(); plumaS.StrokeWidth = 1f; Pixel.Traza(g, gp, plumaS, suave, medio, copia);   // EN LINUX: pnS.Color, pnS.Width y g.DrawPath (Nativo/Pixel.cs)
                     }
-                pincelS.Color = (sel ? Color.White : TextoAtajo).Sk();   // EN LINUX: sbS.Color
+                pincelS.Color = (sel ? RocolaOsD59b.Tinta(Color.White) : TextoAtajo).Sk();   // EN LINUX: sbS.Color   // ROCOLA OS g2531: (XP) pincelS.Color = (sel ? Color.White : TextoAtajo).Sk();   // EN LINUX: sbS.Color — (la 59, dudas_59) con letra oscura
                 TextoGdiPlus.Escribe(g, atajos[i], fnAtajo, ajuste, pincelS, cr, sfCentro, copia, medio);   // EN LINUX: g.DrawString(texto, fnAtajo, sbS, cr, sfCentro) (Nativo/TextoGdiPlus.cs)
             }
             private void DibujaAyudasNuevas(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, bool medio, RepartoBusca r)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa lo que pinta aqui (CtrlPad, CtrlTxt y CtrlDot de Form1.Pared.cs y FlechaArriba de Form1.Buscador.cs, ya traducidos: directo)
@@ -1265,7 +1265,7 @@ namespace Rocola
                     Track t = it.TrackRef;
                     titulo = (t != null && !string.IsNullOrEmpty(t.Title)) ? TituloSinPista(t.Title) : (it.Display ?? "");   // sin "03 - " (AcabadoGpu.cs)
                     string artista = (t != null && !string.IsNullOrEmpty(t.Artist)) ? t.Artist : (it.AlbumRef != null ? (it.AlbumRef.Artist ?? "") : "");
-                    string dur = (GetDuracion != null) ? (GetDuracion(it) ?? "") : "";
+                    artista = RocolaOsD59bQuien(it.AlbumRef, t, artista); string dur = (GetDuracion != null) ? (GetDuracion(it) ?? "") : "";   // ROCOLA OS g2537: (XP) string dur = (GetDuracion != null) ? (GetDuracion(it) ?? "") : ""; — (la 59, dudas_59) quien canta en la tarjeta del resultado
                     // La duracion si ya se sabe; si no, el disco: lo que ayude a reconocerla.
                     string extra = dur.Length > 0 ? dur : (it.AlbumRef != null ? (it.AlbumRef.Name ?? "") : "");
                     sub = artista.Length > 0 ? (extra.Length > 0 ? artista + " \u00b7 " + extra : artista) : extra;

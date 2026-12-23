@@ -328,7 +328,7 @@ namespace Rocola
                     if (si.Kind != 2 || si.TrackRef == null || string.IsNullOrEmpty(si.TrackRef.Path) || !vistas.Add(si.TrackRef.Path)) continue;
                     if (RocolaOsAliasEsconder.Cancion(si.TrackRef.Path) || (si.AlbumRef != null && RocolaOsAliasEsconder.Disco(si.AlbumRef.Folder))) continue;
                     string id = TfToken(); duenoHallados[id] = new DuenoHallado { Dato = si, Hasta = ahora + 600000, Tel = nombre };
-                    s.Append(n++ > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"disco\":false,\"t\":").Append(DQ(TelTitulo(si.TrackRef.Title, si.TrackRef.Path))).Append(",\"a\":").Append(DQ(si.TrackRef.Artist))
+                    s.Append(n++ > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"disco\":false,\"t\":").Append(DQ(TelTitulo(si.TrackRef.Title, si.TrackRef.Path))).Append(",\"a\":").Append(DQ(RocolaOsD59bQuien(si.AlbumRef, si.TrackRef, si.TrackRef.Artist)))
                      .Append(",\"d\":").Append(DQ(si.TrackRef.Album)).Append('}');
                     nc++;
                 }

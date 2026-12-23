@@ -260,7 +260,7 @@ namespace Rocola
                 Color v = Vivo(Accent);
                 int radio = Math.Max(3, (int)Math.Round(9f * k));
                 Color tinta, escrito = Color.White, de;
-                if (sel) { PegaQuieto(g, suave, copia, filtro, medio, QuietoTecla, rr, v, Lighten(v, .35)); tinta = Color.FromArgb(236, 241, 255); de = Color.FromArgb(226, 233, 255); }
+                if (sel) { PegaQuieto(g, suave, copia, filtro, medio, QuietoTecla, rr, v, RocolaOsD59b.Borde(Lighten(v, .35))); tinta = RocolaOsD59b.Tinta(Color.FromArgb(236, 241, 255)); de = Color.FromArgb(226, 233, 255); if (RocolaOsD59b.Va) { escrito = tinta; de = RocolaOsD59b.OscuroSuave; } }
                 else
                 {
                     Color fondo = f.Corr ? Color.FromArgb(RocolaOsVidrio59.Va ? 140 : 209, 58, 44, 20) : RocolaOsVidrio59.Carta(FondoCarta, false), borde = f.Corr ? Color.FromArgb(204, 255, 206, 120) : RocolaOsVidrio59.Orilla(Color.FromArgb(115, v));
@@ -275,7 +275,7 @@ namespace Rocola
                 float cy = rr.Y + rr.Height / 2f, d = 22f * k;
                 float ix = rr.X + 12f * k;
                 if (f.Pista != null) RocolaOsIconoSpotify(g, ix + d / 2f, cy, d / 2f, copia, medio);   // (4-12-2026, SV) lo de Spotify lleva su marca verde en vez de la nota
-                else SugIcono(g, suave, copia, medio, f.Tipo, ix, cy, d);
+                else SugIcono(g, suave, copia, medio, f.Tipo, ix, cy, d, sel && RocolaOsD59b.Va);
                 float tx = ix + d + 10f * k, der = rr.Right - 12f * k;
                 string tipoDe = f.Tipo == 0 ? "Artista" : f.Tipo == 1 ? (RocolaOsVista59.Buscador && !string.IsNullOrEmpty(f.De) ? "Disco · " + f.De : "Disco") : (f.De ?? "");   // (la 59, buscador_59: el disco dice de quien es)
                 float anchoDe = 0f;
@@ -289,7 +289,7 @@ namespace Rocola
                 }
                 float ancho = der - anchoDe - tx;
                 if (ancho < 8f) return;
-                if (m.Semana) { Renglon(g, ajuste, copia, medio, f.Texto, sgTxt, Color.White, tx, cy, ancho); return; }
+                if (m.Semana) { Renglon(g, ajuste, copia, medio, f.Texto, sgTxt, escrito, tx, cy, ancho); return; }
                 // lo ya escrito en blanco y lo que se completa mas tenue (palabra por palabra)
                 string t2 = Recorta(ajuste, f.Texto, sgTxt, ancho);
                 List<int> tr = RocolaOsSugTramos(t2, qn);
@@ -311,14 +311,14 @@ namespace Rocola
                 Renglon(g, ajuste, copia, medio, t.Substring(desde, hasta - desde), f, c, x0, cy, Math.Max(4f, w + 3f));
             }
             // el icono del tipo: un circulo (artista, con una cabeza y los hombros; disco, con su aro) o un cuadrado verde (cancion, con una nota)
-            private void SugIcono(SKCanvas g, bool suave, bool copia, bool medio, int tipo, float x, float cy, float d)
+            private void SugIcono(SKCanvas g, bool suave, bool copia, bool medio, int tipo, float x, float cy, float d, bool sobreBlanco = false)
             {
                 RectangleF b = new RectangleF(x, cy - d / 2f, d, d);
                 float cx = x + d / 2f;
                 Color glifo = Color.FromArgb(223, 232, 255);
                 if (tipo == 2)
                 {
-                    pincelS.Color = Color.FromArgb(140, 60, 150, 120).Sk();
+                    pincelS.Color = (sobreBlanco ? Color.FromArgb(40, 120, 96) : Color.FromArgb(140, 60, 150, 120)).Sk();
                     using (SKPath gp = ContornoRedondo(Rectangle.Round(b), Math.Max(2, (int)Math.Round(d * .23f)))) Pixel.Rellena(g, gp, pincelS, suave, medio, copia);
                     pincelS.Color = glifo.Sk();
                     Pixel.RellenaOvalo(g, new RectangleF(cx - .24f * d, cy + .02f * d, .27f * d, .21f * d), pincelS, suave, medio, copia);
@@ -326,7 +326,7 @@ namespace Rocola
                     Pixel.Rellena(g, new RectangleF(cx + .01f * d, cy - .27f * d, .21f * d, .09f * d), pincelS, suave, medio, copia);
                     return;
                 }
-                pincelS.Color = Color.FromArgb(128, 90, 120, 220).Sk();
+                pincelS.Color = (sobreBlanco ? Color.FromArgb(70, 90, 190) : Color.FromArgb(128, 90, 120, 220)).Sk();
                 Pixel.RellenaOvalo(g, b, pincelS, suave, medio, copia);
                 if (tipo == 0)
                 {

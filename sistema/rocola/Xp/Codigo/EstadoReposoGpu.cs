@@ -131,7 +131,7 @@ namespace Rocola
             }
             idlePanelDatosDe = idlePanelDatos;
             Color acento = estadoColorDirecto ? bgAccentTarget : bgAccent;
-            string title, artist; nowPlaying.TituloArtista(out title, out artist);
+            string title, artist; nowPlaying.TituloArtista(out title, out artist); artist = RocolaOsD59bArtista(nowPlaying, artist);   // ROCOLA OS g2533: (XP) string title, artist; nowPlaying.TituloArtista(out title, out artist); — (la 59, dudas_59) y en lo que suena
             title = RocolaOsNombreFila(nowPlaying, TituloSinPista(title));   // ROCOLA OS g2479: (XP) title = TituloSinPista(title); — (la 59) tambien «10 Titulo» si es su lugar en el disco
             string[] qt = new string[Math.Min(colaDoce ? 12 : 3, queue.Count)], qa = new string[qt.Length];
             SKBitmap[] covers = new SKBitmap[qt.Length];   // EN LINUX: las portadas, SKBitmap
@@ -142,7 +142,7 @@ namespace Rocola
             sig.Append('|').Append(estadoTransparente).Append('|').Append(EstadoOpacoActivo).Append('|').Append(iaBadgeKind).Append(RocolaOsCargandoSigReposo());   // ROCOLA OS g857: (XP) sig.Append('|').Append(estadoTransparente).Append('|').Append(EstadoOpacoActivo).Append('|').Append(iaBadgeKind); — el panel del reposo se rehace cuando sale o cambia el «Cargando de Spotify…» (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); sin el, la cadena vacia
             for (int i = 0; i < qt.Length; i++)
             {
-                queue[i].TituloArtista(out qt[i], out qa[i]);
+                queue[i].TituloArtista(out qt[i], out qa[i]); qa[i] = RocolaOsD59bArtista(queue[i], qa[i]);   // ROCOLA OS g2532: (XP) queue[i].TituloArtista(out qt[i], out qa[i]); — (la 59, dudas_59) quien canta en la fila del reposo
                 qt[i] = RocolaOsNombreFila(queue[i], TituloSinPista(qt[i]));   // ROCOLA OS g2480: (XP) qt[i] = TituloSinPista(qt[i]); — (la 59) tambien en la fila
                 covers[i] = queue[i].Disc != null ? LoadCoverAsync(queue[i].Disc) : null;
                 sig.Append('|').Append(queue[i].PathKey()).Append('|').Append(qt[i]).Append('|').Append(qa[i])

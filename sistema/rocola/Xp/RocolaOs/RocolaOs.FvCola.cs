@@ -127,7 +127,7 @@ namespace Rocola
             if (it != null && yaSuena) rocolaOsFvInmediato = it;
             bool video = it != null && it.IsVideo;
             if (it == null || video || !RocolaOsFv.Activa(RocolaOsFv.F1)) { TextoPedido(tit, puesto, seg, yaSuena, video, out t, out d); return; }
-            string art; string tx; it.TituloArtista(out tx, out art);
+            string art; string tx; it.TituloArtista(out tx, out art); art = RocolaOsD59bArtista(it, art); if (RocolaOsD59b.Va) tit = RocolaOsNombreFila(it, tit);
             string cual = string.IsNullOrEmpty(tit) ? (art ?? "") : ("«" + tit + "»");   // (dos renglones: el aviso de XP no pasa de un 40 % de la pantalla de ancho)
             if (yaSuena) { t = "Tu canción suena ahora"; d = string.IsNullOrEmpty(tit) ? (art ?? "") : (cual + (string.IsNullOrEmpty(art) ? "" : " · " + art)); }
             else if (puesto <= 0) { t = "Va a la cola"; d = cual; }
@@ -193,7 +193,7 @@ namespace Rocola
             rocolaOsFvFestejo = null;
             try
             {
-                string tit, art; it.TituloArtista(out tit, out art); tit = RocolaOsNombreFila(it, TituloSinPista(tit));
+                string tit, art; it.TituloArtista(out tit, out art); tit = RocolaOsNombreFila(it, TituloSinPista(tit)); art = RocolaOsD59bArtista(it, art);
                 const string titulo = "¡Tu canción ya suena!";
                 PreparaAvisoPropio(TipoAviso.Novedad, titulo, string.IsNullOrEmpty(tit) ? (art ?? "") : ("«" + tit + "»" + (string.IsNullOrEmpty(art) ? "" : " · " + art)));
                 rocolaOsFvPortada = it.Disc != null ? LoadCoverAsync(it.Disc) : null; rocolaOsFvPortadaTit = titulo;
@@ -413,7 +413,7 @@ namespace Rocola
         // cada cuadro (GpuPanel): ¿se ve la fila? Solo con la franja de abajo a la vista (la pared y el disco), con algo sonando y en la cola
         internal bool RocolaOsFvFilaSigue()
         {
-            return nowPlaying != null && queue.Count > 0 && !searchOpen && !configMode && !ajustesAbiertos && !attractOn && !videoOn;
+            return nowPlaying != null && queue.Count > 0 && (!searchOpen || RocolaOsD59b.Va) && !configMode && !ajustesAbiertos && !attractOn && !videoOn;
         }
 
         // el mando de Ctrl+F3 -> Pantalla -> «La cola» (RocolaOs.UnicaFv.cs)

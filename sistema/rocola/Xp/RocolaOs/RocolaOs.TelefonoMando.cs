@@ -35,7 +35,7 @@ namespace Rocola
                 try
                 {
                     if (n.IsVideo) n.TituloArtista(out titulo, out artista);
-                    else if (n.Song != null) { titulo = n.Song.Title ?? ""; artista = n.Song.Artist ?? ""; }
+                    else if (n.Song != null) { titulo = n.Song.Title ?? ""; artista = RocolaOsD59bArtista(n, n.Song.Artist ?? ""); }
                 }
                 catch { }
             }
@@ -64,7 +64,7 @@ namespace Rocola
                 try
                 {
                     if (n.IsVideo) n.TituloArtista(out titulo, out artista);
-                    else if (n.Song != null) { titulo = n.Song.Title ?? ""; artista = n.Song.Artist ?? ""; }
+                    else if (n.Song != null) { titulo = n.Song.Title ?? ""; artista = RocolaOsD59bArtista(n, n.Song.Artist ?? ""); }
                 }
                 catch { }
             }

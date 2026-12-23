@@ -1528,7 +1528,7 @@ namespace Rocola
                 SearchItem it = Results[SelResult];
                 string title, sub;
                 if (it.Kind == 1) { title = (it.AlbumRef != null) ? it.AlbumRef.Name : it.Display; sub = (it.AlbumRef != null) ? it.AlbumRef.Artist : ""; }
-                else if (it.Kind == 2 && it.TrackRef != null) { title = it.TrackRef.Title; sub = it.TrackRef.Artist + ((it.AlbumRef != null) ? "   -   " + it.AlbumRef.Name : ""); }
+                else if (it.Kind == 2 && it.TrackRef != null) { title = it.TrackRef.Title; sub = RocolaOsD59bQuien(it.AlbumRef, it.TrackRef, it.TrackRef.Artist) + ((it.AlbumRef != null) ? "   -   " + it.AlbumRef.Name : ""); }   // ROCOLA OS g2538: (XP) else if (it.Kind == 2 && it.TrackRef != null) { title = it.TrackRef.Title; sub = it.TrackRef.Artist + ((it.AlbumRef != null) ? "   -   " + it.AlbumRef.Name : ""); } — (la 59, dudas_59) y en la vista previa
                 else { title = it.Display; int dc = (it.Albums != null) ? it.Albums.Count : 0; sub = dc + (dc == 1 ? " disco" : " discos"); }
 
 #if ROCOLA_GPU

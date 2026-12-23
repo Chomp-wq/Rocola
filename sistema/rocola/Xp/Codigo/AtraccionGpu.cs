@@ -428,7 +428,7 @@ namespace Rocola
                     FilaNoche f = new FilaNoche();
                     f.Ruta = t.Path; f.Veces = RocolaOsCuentaTop(nocheCuenta)[cand[j]];   // ROCOLA OS g275: (XP) f.Ruta = t.Path; f.Veces = nocheCuenta[cand[j]]; — con Rocola OS las veces son las de la semana; sin Rocola OS, nocheCuenta
                     f.Titulo = TituloSinPista(string.IsNullOrEmpty(t.Title) ? t.ToString() : t.Title);
-                    f.Artista = string.IsNullOrEmpty(t.Artist) ? (a.Artist ?? "") : t.Artist;
+                    f.Artista = string.IsNullOrEmpty(t.Artist) ? (a.Artist ?? "") : t.Artist; f.Artista = RocolaOsD59bQuien(a, t, f.Artista);   // ROCOLA OS g2539: (XP) f.Artista = string.IsNullOrEmpty(t.Artist) ? (a.Artist ?? "") : t.Artist; — (la 59, dudas_59) y en lo mas pedido de la atraccion
                     f.Portada = a.CoverPath;
                     string e = GeneroDeCancion(t, a);
                     f.Color = (e.Length > 0) ? ColorDeEtiqueta(e) : Color.FromArgb(96, 110, 170);
