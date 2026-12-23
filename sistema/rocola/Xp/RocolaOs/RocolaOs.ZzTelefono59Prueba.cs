@@ -132,9 +132,34 @@ namespace Rocola
             List<string> d2 = busca("Dueno", 8), d3 = busca("Dueno", 8);
             si("telefono-2: con un solo telefono se guardan sus dos ultimas busquedas y la de antes se va", !delDueno.Exists(x => f.tfRes.ContainsKey(x)) && d2.TrueForAll(x => f.tfRes.ContainsKey(x)) && d3.TrueForAll(x => f.tfRes.ContainsKey(x)));
             for (int i = 0; i < 20; i++) busca("Tel " + i, 30);
-            si("telefono-2: con muchos telefonos el total no pasa del tope y se van los mas viejos (" + f.tfRes.Count + ")", f.tfRes.Count <= TfResTope && f.tfRes.Count >= TfResDeja && !d2.Exists(x => f.tfRes.ContainsKey(x)));
+            si("telefono-2: con muchos telefonos el total no pasa del tope y cada uno conserva lo suyo (" + f.tfRes.Count + ")", f.tfRes.Count <= TfResTope && f.tfRes.Count >= TfResDeja && d3.TrueForAll(x => f.tfRes.ContainsKey(x)));
             ms += 700000; busca("Otro", 1);
             si("telefono-2: lo vencido (10 min) se quita", f.tfRes.Count == 1);
+
+            // ---------------- abrir discos y artistas (C59PonCancion) y la busqueda de esconder tampoco vacian todo
+            f.tfRes.Clear();
+            List<string> deA = busca("Dueno", 1);
+            C59Cancion cs1 = new C59Cancion { Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:abc", Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" } };
+            System.Text.StringBuilder abre = new System.Text.StringBuilder();
+            for (int i = 0; i < 1200; i++) f.C59PonCancion(abre, cs1, "Encargado");
+            si("telefono-2: 1 200 canciones abiertas por el otro telefono (antes, al pasar de 800 se vaciaba todo): la del dueno sigue (" + f.tfRes.Count + " en total)", f.tfRes.ContainsKey(deA[0]) && f.tfRes.Count <= TfResTope * 2 + 1 && f.tfRes.Count >= TfResDeja);
+            typeof(Form1).GetField("duenoHallados", Priv).SetValue(f, new Dictionary<string, DuenoHallado>(StringComparer.Ordinal));
+            f.duenoHallados["a"] = new DuenoHallado { Dato = "a", Hasta = ms + 600000, Tel = "Dueno" };
+            for (int i = 0; i < 500; i++) f.duenoHallados["b" + i] = new DuenoHallado { Dato = i, Hasta = Environment.TickCount64 + 600000 + i, Tel = "Segundo" };
+            f.duenoHallados["a"].Hasta = Environment.TickCount64 + 500000;   // (la mas vieja de todas)
+            f.RocolaOsDuenoBusca("Segundo", "");
+            si("telefono-2: 500 hallazgos de esconder de otro telefono: el del dueno sigue y quedan 300 (" + f.duenoHallados.Count + ")", f.duenoHallados.ContainsKey("a") && f.duenoHallados.Count == 300 && f.duenoHallados.ContainsKey("b499"));
+
+            // ---------------- las listas de discos y de artistas de Spotify tampoco se vacian enteras
+            typeof(Form1).GetField("c59SpDiscos", Priv).SetValue(f, new Dictionary<string, C59Sp<RocolaOsSpotifyCatalogoDisco>>(StringComparer.Ordinal));
+            typeof(Form1).GetField("c59SpArtistas", Priv).SetValue(f, new Dictionary<string, C59Sp<RocolaOsSpotifyCatalogoArtista>>(StringComparer.Ordinal));
+            System.Text.StringBuilder sp = new System.Text.StringBuilder();
+            f.C59PonDiscoSp(sp, new RocolaOsSpotifyCatalogoDisco { Id = "mio" }, "Dueno");
+            for (int i = 0; i < 1000; i++) f.C59PonDiscoSp(sp, new RocolaOsSpotifyCatalogoDisco { Id = "d" + i }, "Encargado");
+            si("telefono-2: 1 000 discos de Spotify de otro telefono: el del dueno sigue, el ultimo tambien y no pasan del tope (" + f.c59SpDiscos.Count + ")", f.c59SpDiscos.ContainsKey("mio") && f.c59SpDiscos.ContainsKey("d999") && f.c59SpDiscos.Count >= C59SpDeja && f.c59SpDiscos.Count <= C59SpTope);
+            for (int i = 0; i < 1000; i++) f.C59SpGuarda(f.c59SpArtistas, "a" + i, new RocolaOsSpotifyCatalogoArtista { Id = "a" + i }, "Dueno");
+            bool recientes = true; for (int i = 850; i < 1000; i++) recientes &= f.c59SpArtistas.ContainsKey("a" + i);
+            si("telefono-2: artistas de Spotify: se van los mas viejos, quedan los 150 ultimos como minimo (" + f.c59SpArtistas.Count + ")", recientes && !f.c59SpArtistas.ContainsKey("a0") && f.c59SpArtistas.Count <= C59SpTope);
         }
     }
 }

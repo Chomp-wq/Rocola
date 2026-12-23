@@ -38,7 +38,8 @@ namespace Rocola
         internal static Color Orilla(Color antes) { return Va ? Color.FromArgb(92, 235, 242, 255) : antes; }
         internal static Color Fila(Color antes) { return Va ? Color.FromArgb(70, 205, 222, 255) : antes; }
         internal static Color FilaOrilla(Color antes) { return Va ? Color.FromArgb(180, 240, 246, 255) : antes; }
-        internal static Color Gris(Color antes) { return Va ? Color.FromArgb(207, 220, 245) : antes; }
+        internal static readonly Color GrisVidrio = Color.FromArgb(222, 232, 251);   // (con el brillo de arriba llega a contraste 4,5)
+        internal static Color Gris(Color antes) { return Va ? GrisVidrio : antes; }
         internal static float Borde(float s) { return 12f * s; }
         // lo unico que se hornea y va encima de la imagen borrosa: la raya de la orilla
         internal static void Horneada(SKCanvas g, SKRect r, float radio, float s)

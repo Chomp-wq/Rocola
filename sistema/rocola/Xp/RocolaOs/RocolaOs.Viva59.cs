@@ -1,8 +1,8 @@
 // (la 59, maqueta «Rocola mas viva» aprobada el 22-12-2026) LAS MEJORAS DE COMO SE VE Y SE MUEVE LA ROCOLA: cada una con SU CLAVE de
 // rocola_os.txt, encendida de fabrica, y su interruptor en Ctrl+F3 > Pantalla > Mas viva. Con la clave en 0 esa parte queda como antes, pixel por
 // pixel. Aqui solo estan las claves, los interruptores y las cuentas de movimiento que comparten; el dibujo de cada zona, en RocolaOs.Viva*.cs.
-// El dibujo lee los campos de aqui (sin buscar en los ajustes en cada cuadro): los pone el latido, una vez por segundo. Vez sube cuando cambia
-// alguno: lo que este horneado con otra clave se rehace.
+// El dibujo lee los campos de aqui (sin buscar en los ajustes en cada cuadro): los pone el latido, una vez por segundo. Cuando cambia alguno, el
+// latido manda rehornear los mensajes de la atraccion (sus pastillas dependen de viva_ficha); el resto lo mira cada dibujo.
 using System;
 using System.Drawing;
 using System.Runtime.CompilerServices;
@@ -51,7 +51,7 @@ namespace Rocola
                     RocolaOsClave.SiNo("viva_ayuda", true, true, "la estrella de la ayuda lleva brazos con volumen, guantes y zapatos, y senala (sin cara); la opcion elegida se desliza"),
                     RocolaOsClave.SiNo("viva_letra", true, true, "la letra nueva (Figtree), mas facil de leer de lejos"),
                 },
-                Latido = f => Lee(),
+                Latido = f => { if (Lee()) f.RocolaOsVivaRehornea(); },
             });
         }
 
@@ -98,6 +98,7 @@ namespace Rocola
 
     public partial class Form1
     {
+        internal void RocolaOsVivaRehornea() { msgsW = -1; }   // (los mensajes de la atraccion y sus pastillas, en el siguiente paso)
         // Ctrl+F3 > Pantalla > Mas viva
         private UnicaTarjeta[] UnicaPantallaViva(UnicaCtx u)
         {

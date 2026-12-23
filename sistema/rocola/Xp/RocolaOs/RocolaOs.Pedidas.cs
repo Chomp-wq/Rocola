@@ -251,6 +251,7 @@ namespace Rocola
         // g1510 (AddItem, despues de `credits--`): la pedida ya cobrada. Nunca truena; con las claves apagadas, nada.
         private void RocolaOsPedidaApunta(PlayItem it, int creditosQuedan)
         {
+            RocolaOsAdvPuso(it);   // (la 59) «No me acuerdo quien canta» aprende de lo que se cobra (no de la fiesta ni del telefono)
             try
             {
                 if (rocolaOsFiestaPoniendo || !RocolaOsFv4.Guardar && !RocolaOsFv4.Juntas) return;

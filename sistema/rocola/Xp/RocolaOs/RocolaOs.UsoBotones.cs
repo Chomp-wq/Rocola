@@ -123,6 +123,7 @@ namespace Rocola
             }
             else AbreAsistente();
             if (!asistenteVisible) { rocolaOsMrMenu = false; return; }
+            advEnMenu = RocolaOsAdvOfrece();
             rocolaOsMrTick = asistenteInicioTick;
             RocolaOs.Apunta(RocolaOsUso.F, "ROJO solo: el menu «¿Qué quieres hacer?»");
         }
@@ -130,6 +131,7 @@ namespace Rocola
         // VERDE en una opcion del menu (llamado desde RocolaOsAsistenteElige)
         private void RocolaOsMenuElige(int cual)
         {
+            if (cual == 3) { RocolaOs.Apunta(RocolaOsUso.F, "menu: no me acuerdo quien canta"); rocolaOsMrGuia = 0; RocolaOsAdvEmpieza(true); return; }
             if (cual != 2 && RocolaOsMenuVuelveAGuia())
             {
                 RocolaOs.Apunta(RocolaOsUso.F, cual == 0 ? "menu (guiando): buscar por nombre" : "menu (guiando): ir a una letra");
@@ -178,6 +180,7 @@ namespace Rocola
             sb.Append("uso=menu:").Append(rocolaOsMrMenu && asistenteVisible ? 1 : 0).Append(" letras:").Append(rocolaOsLetrasOn ? 1 : 0)
               .Append(" abierto:").Append(panelSongs != null && panelSongs.Visible ? 1 : 0)
               .Append(" ayuda:").Append(asistenteVisible && !rocolaOsMrMenu ? 1 : 0).Append(" mision:").Append(asistenteMision).Append(" paso:").Append(asistentePaso).Append('\n');
+            RocolaOsAdvEstado(sb);
         }
 
         // ================================================================ «Buscar y pedir ayuda» se cambio con la rocola abierta
@@ -202,6 +205,7 @@ namespace Rocola
         internal void RocolaOsUsoLatido()
         {
             RocolaOsRojoSoloLatido();
+            RocolaOsAdvLimpia();
             RocolaOsRejaLatido();
             // la pared regresa a «Lo mas sonado» (o a la primera letra) 60 s despues de quedar sola y sin creditos
             if (RocolaOsCredVe > 0 || !RocolaOsUso.Detalles) { rocolaOsSinCreditosDesde = 0; return; }
@@ -270,7 +274,8 @@ namespace Rocola
                 int x = AsistenteGloboMargen(w), tw = Math.Max(1, w - x - Math.Max(12, w / 20));
                 TextoGdiPlus.Escribe(g, "APRETASTE EL BOTÓN ROJO", pequeno, aj, azul, new RectangleF(x, h * .045f, tw, h * .06f), null, copia, medio);
                 TextoGdiPlus.Escribe(g, "¿Qué quieres hacer?", titulo, aj, blanco, new RectangleF(x, h * .115f, tw, h * .11f), null, copia, medio);
-                string[] nombres = { "Buscar una canción por su nombre", "Ir a una letra", "Aprender a moverme" };
+                string[] nombres = advEnMenu ? new[] { "Buscar una canción por su nombre", "Ir a una letra", "Aprender a moverme", "No me acuerdo quién canta" }
+                    : new[] { "Buscar una canción por su nombre", "Ir a una letra", "Aprender a moverme" };
                 FormatoTexto fc = new FormatoTexto(); fc.Vertical = Alinea.Centro; fc.Banderas = BanderasTexto.SinPartir;
                 Rectangle r0 = AsistenteOpcionRect(w, h, 0);
                 float libre = Math.Max(1, r0.Width - 24 - AsistenteAnchoControles(r0));

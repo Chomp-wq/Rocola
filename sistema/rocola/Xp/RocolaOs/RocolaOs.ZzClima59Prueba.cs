@@ -102,6 +102,33 @@ namespace Rocola
             float dd = RocolaOsCieloMuestra.De(sube, Ahora.AddMinutes(7.5)).Direccion;
             Si("de 359 a 1 grados pasa por 0, no por 180: " + N(dd), dd < 1.5f || dd > 358.5f);
 
+            // sin codigo o sin visibilidad en los pasos valen los del tiempo de ahora (antes, cielo limpio: la neblina sin bruma y la tormenta sin relampagos)
+            Func<int, bool, RocolaOsClima> sinDatos = (ahora, sin) =>
+            {
+                string j = Respuesta((k, i) => k == RocolaOsCieloSerie.Codigo ? ahora : Base(k, i), true);
+                if (!sin) return Om(j);
+                int p = j.IndexOf("\"minutely_15\"", StringComparison.Ordinal);
+                string cola = j.Substring(p);
+                foreach (int k in new[] { RocolaOsCieloSerie.Codigo, RocolaOsCieloSerie.Vis })
+                    cola = System.Text.RegularExpressions.Regex.Replace(cola, "\"" + RocolaOsCieloSerie.Nombres[k] + "\":\\[[^\\]]*\\]", "\"" + RocolaOsCieloSerie.Nombres[k] + "\":[" + string.Join(",", System.Linq.Enumerable.Repeat("null", 34)) + "]");
+                return Om(j.Substring(0, p) + cola);
+            };
+            RocolaOsCieloMuestra neb = RocolaOsCieloMuestra.De(sinDatos(45, true), Ahora), tor = RocolaOsCieloMuestra.De(sinDatos(95, true), Ahora);
+            Si("sin codigo ni visibilidad en los pasos, con neblina ahora: hay bruma (" + N(neb.Bruma) + "); con tormenta ahora: tormenta " + N(tor.Tormenta), neb.Bruma > 0f && tor.Tormenta > 0.99f && tor.Desarrollo > 0.99f);
+            Si("con todos los datos la cuenta no cambia (neblina 0,6 y tormenta 1 de su codigo)", Cerca(RocolaOsCieloMuestra.De(sinDatos(45, false), Ahora).Bruma, 0.6f) && Cerca(RocolaOsCieloMuestra.De(sinDatos(95, false), Ahora).Tormenta, 1f));
+
+            // «El cielo sigue el clima de verdad» (clima_real) no le quita los datos al estilo «Nuevo» (cielo_nuevo), que pinta con ellos
+            if (RocolaOs.Activo)
+            {
+                string cr = RocolaOs.Ajuste(RocolaOsCieloReal.Clave), cn = RocolaOs.Ajuste(RocolaOsCn.Clave);
+                RocolaOs.PonAjuste(RocolaOsCieloReal.Clave, "0"); RocolaOs.PonAjuste(RocolaOsCn.Clave, "1");
+                bool conNuevo = RocolaOsCieloReal.Pedida && RocolaOsMetar.Vigencia == RocolaOsMetar.RealMin;
+                RocolaOs.PonAjuste(RocolaOsCn.Clave, "0");
+                Si("clima_real=0: con el cielo nuevo se piden las capas igual; con el anterior no", conNuevo && !RocolaOsCieloReal.Pedida && RocolaOsMetar.Vigencia == RocolaOsMetar.FrescoMin);
+                RocolaOs.PonAjuste(RocolaOsCieloReal.Clave, cr ?? "1"); RocolaOs.PonAjuste(RocolaOsCn.Clave, cn ?? "1");
+            }
+            else Console.WriteLine("(sin ROCOLA_OS=1 no se mira lo de clima_real con el cielo nuevo)");
+
             // ---- los METAR ----
             RocolaOsCieloMuestra few = Con("[{\"cover\":\"FEW\",\"base\":2500}]", "", todo), sct = Con("[{\"cover\":\"SCT\",\"base\":8000}]", "", todo);
             RocolaOsCieloMuestra bkn = Con("[{\"cover\":\"BKN\",\"base\":3000}]", "", todo), ovc = Con("[{\"cover\":\"OVC\",\"base\":1500}]", "", todo);
@@ -158,6 +185,14 @@ namespace Rocola
             Si("ROCOLA_CIELO_REAL: " + RocolaOsCieloDatos.Describe(fz), Cerca(fz.Bajas, 0.4f) && Cerca(fz.Total, 0.46f) && fz.Rafaga == 20f && fz.Direccion == 270f && fz.Sabida);
             RocolaOsCieloMuestra claro = RocolaOsCieloMuestra.De(RocolaOsClima.Forzar("claro")), oscuro = RocolaOsCieloMuestra.De(RocolaOsClima.Forzar("oscuro"));
             Si("nublado claro y oscuro no se ven igual", claro.Espesor < 0.2f && oscuro.Espesor > 0.7f && claro.Altas > 0.9f && oscuro.Bajas > 0.9f && RocolaOsClima.Forzar("pocas") != null && RocolaOsClima.Forzar("medio") != null);
+
+            // ---- la clave con el estilo «Nuevo»: cuenta solo si el nuevo de verdad anda ----
+            string antesReal = RocolaOs.Ajuste(RocolaOsCieloReal.Clave), antesCn = RocolaOs.Ajuste(RocolaOsCn.Clave); bool caido = RocolaOsCn.Caido;
+            RocolaOs.PonAjuste(RocolaOsCieloReal.Clave, "0"); RocolaOs.PonAjuste(RocolaOsCn.Clave, "1"); RocolaOsCn.Caido = false;
+            bool valeConNuevo = RocolaOsCieloReal.Pedida;
+            RocolaOsCn.Caido = true;
+            Si("clima_real=0: con el nuevo andando vale igual; si el nuevo se cayo, apagarla quita el clima de verdad", valeConNuevo && !RocolaOsCieloReal.Pedida);
+            RocolaOsCn.Caido = caido; RocolaOs.PonAjuste(RocolaOsCieloReal.Clave, antesReal); RocolaOs.PonAjuste(RocolaOsCn.Clave, antesCn);
 
             // ---- la lluvia continua ----
             bool sigue = true; float ant2 = 0f;

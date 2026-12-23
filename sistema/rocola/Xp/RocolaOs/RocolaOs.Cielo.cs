@@ -371,7 +371,7 @@ namespace Rocola
             f.FiestaComoNoche = f.Fiestas && RocolaOsFiestaDia.Pide();   // (la 55, DD) los adornos de dia como de noche
             f.CL1 = f.ClimaVa; f.CL2 = f.ClimaVa && RocolaOs.AjusteSiNo("lluvia"); f.CL3 = f.ClimaVa && RocolaOs.AjusteSiNo("tormenta");
             f.CL4 = f.ClimaVa && RocolaOs.AjusteSiNo("neblina"); f.CL5 = f.ClimaVa && RocolaOs.AjusteSiNo("clima_escaparate");
-            f.ClimaReal = f.ClimaVa && RocolaOs.AjusteSiNo(RocolaOsCieloReal.Clave);
+            f.ClimaReal = f.ClimaVa && RocolaOsCieloReal.Pedida;
             f.VI1 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_ficha"); f.VI2 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_franja"); f.VI3 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_pastillas");
             f.VI4 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_lista"); f.VI5 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_luz"); f.VI6 = f.Vidrio && RocolaOs.AjusteSiNo("vidrio_buscador");
             // el clima: el de «Ver como se veria», el de ROCOLA_CLIMA o el de afuera si aun vale (3 h); si no, despejado

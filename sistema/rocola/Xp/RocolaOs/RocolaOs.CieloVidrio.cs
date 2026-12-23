@@ -316,7 +316,7 @@ namespace Rocola
                     st.DrawMesh(v, t / 3);
                 }
                 // el filo de luz (VI5): un anillo de 1,2 px por dentro del contorno, mas claro arriba
-                if (f.VI5 && pz.Tipo == RocolaOsVidrio.Pastillas) VidrioFiloPastilla(st, pz, filo);
+                if (f.VI5 && (pz.Tipo == RocolaOsVidrio.Pastillas || pz.Tipo == RocolaOsVidrio.Ficha || pz.Tipo == RocolaOsVidrio.Lista)) VidrioFiloPastilla(st, pz, filo);   // (sobre la raya de XP: una sola)
                 else if (f.VI5 && pz.Tipo != RocolaOsVidrio.Aviso) VidrioFilo(st, pz, filo, k);
             }
             VidrioFiloVacia(st);

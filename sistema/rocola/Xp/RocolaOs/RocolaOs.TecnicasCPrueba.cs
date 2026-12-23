@@ -11,6 +11,22 @@ namespace Rocola
     internal static partial class SalidaNueva
     {
         internal static bool PruebaAbreYCierra() { bool ok = AbreLaTarjeta(false); if (ok) Cierra("prueba", false); return ok; }
+        // (--prueba-tecnicas-c) un periodo de la mezcla de verdad, sin fuentes: con la prueba a solas puesta o sin ella; false sin tarjeta
+        private sealed class PruebaCallada : ISalidaNuevaGenerador { public int Genera(float[] m, int cuadros) { return cuadros; } }
+        internal static bool PruebaMezclaTrasPrueba(int n, out float[] sale)
+        {
+            sale = null;
+            if (!AbreLaTarjeta(false)) return false;
+            try
+            {
+                cerosQuedan = 0;
+                Exclusiva = new PruebaCallada(); Mezcla(n, 0);
+                Exclusiva = null; Mezcla(n, n);
+                sale = new float[n * 2]; Array.Copy(mezcla, sale, n * 2);
+            }
+            finally { Exclusiva = null; Cierra("prueba", false); }
+            return true;
+        }
     }
 
     internal static class RocolaOsTecnicasCPrueba
@@ -110,6 +126,17 @@ namespace Rocola
             bool calla = true; for (int i = 0; i < bloque.Length; i++) calla &= bloque[i] == 0f;
             if (abrio) Si("al abrir la tarjeta el canal retrasado sale en silencio (nada de lo de antes)", calla);
             else Info("sin ALSA en esta maquina: no se comprueba el retraso al abrir la tarjeta");
+            // (la 59) musica, prueba a solas (como «Tocar los clics») y musica: el canal retrasado no suelta lo de antes de la prueba
+            RocolaOsRetardoCanal.Pon(d, 1);
+            bloque = new float[2 * 3 * d]; for (int i = 0; i < bloque.Length; i++) bloque[i] = 0.5f;
+            RocolaOsRetardoCanal.Aplica(bloque, 3 * d);
+            float[] sale;
+            if (SalidaNueva.PruebaMezclaTrasPrueba(2 * d, out sale))
+            {
+                bool cero = true; for (int i = 0; i < sale.Length; i++) cero &= sale[i] == 0f;
+                Si("despues de una prueba a solas el canal retrasado sale en silencio (nada de la musica de antes)", cero);
+            }
+            else Info("sin ALSA en esta maquina: no se comprueba lo de la prueba a solas");
             RocolaOsRetardoCanal.Pon(0, 0);
             Si("con el retraso en 0 el motor no lo llama", RocolaOsRetardoCanal.Cuadros == 0);
             Si("0,5 ms son 22 cuadros y 40 ms 1 764", RocolaOsTecnicasC.RetardoCuadros(1) == 22 && RocolaOsTecnicasC.RetardoCuadros(80) == 1764 && RocolaOsTecnicasC.RetardoTexto(25) == (RocolaOsDudas59.Va ? "12.5 ms" : "12,5 ms") && RocolaOsTecnicasC.RetardoTexto(80) == (RocolaOsDudas59.Va ? "40.0 ms" : "40,0 ms"));
