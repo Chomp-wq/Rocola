@@ -81,6 +81,8 @@ rm -rf "$W"; mkdir -p "$W"
 bien=0; mal=0
 # colores PNG R G B X Y W H: cuantos puntos de ese color (a 28 por canal) hay en el rectangulo
 colores() { python3 -c "import sys;from PIL import Image;a=Image.open(sys.argv[1]).convert('RGB');r,g,b,x,y,w,h=map(int,sys.argv[2:9]);c=a.crop((x,y,x+w,y+h));print(sum(1 for p in c.getdata() if abs(p[0]-r)<=28 and abs(p[1]-g)<=28 and abs(p[2]-b)<=28))" "$@" 2>/dev/null || echo 0; }
+# tono A REGLA X Y W H: cuantos puntos cumplen la regla de color (r, g, b), para lo que la luz del cielo aclara u oscurece (la 59)
+tono() { python3 -c "import sys;from PIL import Image;a=Image.open(sys.argv[1]).convert('RGB');x,y,w,h=map(int,sys.argv[3:7]);f=eval('lambda r,g,b: '+sys.argv[2]);print(sum(1 for p in a.crop((x,y,x+w,y+h)).getdata() if f(*p)))" "$@" 2>/dev/null || echo 0; }
 # distintos A B X Y W H U: cuantos puntos difieren mas de U entre las dos capturas en el rectangulo
 distintos() { python3 -c "import sys;from PIL import Image,ImageChops;a=Image.open(sys.argv[1]).convert('RGB');b=Image.open(sys.argv[2]).convert('RGB');x,y,w,h,u=map(int,sys.argv[3:8]);d=ImageChops.difference(a.crop((x,y,x+w,y+h)),b.crop((x,y,x+w,y+h)));print(sum(1 for p in d.getdata() if max(p)>u))" "$@" 2>/dev/null || echo 0; }
 si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; bien=$((bien + 1)); else echo "MAL   $d"; mal=$((mal + 1)); fi; }
@@ -1168,14 +1170,14 @@ PY
     si "dorado: la pared unida se abre con el dorado y tu disco (2 casillas; los de Spotify llegan detras), ya o al llegar el id de Spotify de tu artista (15-12-2026)" bash -c "grep -qE 'pared del buscador: pared_artista \(2 casillas\)|ahora unida' '$b'"
     dor=$(colores "$ca/dorado-pared.png" 244 197 66 20 90 140 160)
     si "dorado: la 1a casilla de la pared se ve dorada ($dor puntos dorados en su sitio)" test "$dor" -gt 400
-    gdor=$(colores "$ca/dorado-disco.png" 244 197 66 40 170 360 380)
+    gdor=$(tono "$ca/dorado-disco.png" 'r>150 and g>110 and b<130 and r-b>70' 40 170 360 380)   # (la 59: el dorado de noche, con la luz del cielo)
     si "dorado: el disco abierto lleva la portada dorada ($gdor puntos dorados)" test "$gdor" -gt 1500
     si "dorado: UNA pagina de canciones del artista (artist:\"Otra Banda\" off=0: son 9, no hay 2a)" bash -c "[ \$(grep -c 'q=artist:' '$a') = 1 ] && grep -q 'q=artist:\"Otra Banda\" t=track off=0\$' '$a'"
     si "dorado: el disco con 3 canciones (3 distintas), 1 tuya, en el orden de Spotify" contiene "$b" "Lo mejor de Otra Banda»: 3 canciones (1 tuyas, en 1 paginas)"
     np=$(pedidos $o); p1=$(pedido $o 1)
     si "dorado: la de Spotify se pidio (1 sola pedida: $np) y la tuya sono de su MP3 (no es una pedida de Spotify)" test "$np" = 1 -a "$p1" = "$(printf 'pedida\tspotify:track:can6491')"
     si "dorado: las dos cobraron 1 credito cada una (la de Spotify: quedan 3 de 4)" bash -c "cobradas $o | sed -n 1p | grep -qF 'quedan 3 creditos'"
-    pun=$(colores "$ca/dorado-pedida-tuya.png" 85 156 52 446 245 548 44)   # (la 59: el verde de la fila elegida con el disco nuevo)
+    pun=$(tono "$ca/dorado-pedida-tuya.png" 'g-r>12 and g-b>12' 446 245 548 44)   # (la 59: el verde de la fila elegida, sobre el vidrio y el cielo que toque; sin pedir da 0)
     si "dorado: la tuya quedo EN COLA en su sitio de la lista (la fila verde de la lista: $pun puntos) y suena ya la de Spotify (cobro 2: quedan 2)" test "$pun" -gt 600
     si "dorado: ni el secreto ni las llaves en los datos ni en /run" sinsecretos "$d" "$o/run" ;;
   aura)
