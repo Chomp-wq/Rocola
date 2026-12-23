@@ -49,7 +49,7 @@ namespace Rocola
             List<PlayItem> cola = new List<PlayItem>();
             typeof(Form1).GetField("queue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(f, cola);
             foreach (System.Reflection.FieldInfo c in typeof(Form1).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-                if ((c.Name == "tfSpPedidas" || c.Name == "tfSpFallos" || c.Name == "tfSpQuiere" || c.Name == "tfSpUltima") && c.GetValue(f) == null) c.SetValue(f, Activator.CreateInstance(c.FieldType));
+                if ((c.Name == "tfSpPedidas" || c.Name == "tfSpFallos" || c.Name == "tfSpQuiere" || c.Name == "tfSpUltima" || c.Name == "rocolaOsInfPensadas") && c.GetValue(f) == null) c.SetValue(f, Activator.CreateInstance(c.FieldType));
                 else if (c.FieldType == typeof(object) && c.GetValue(f) == null) c.SetValue(f, new object());   // los candados: el Form1 sin construir no los tiene
             for (int i = 0; i < 30; i++) cola.Add(new PlayItem { IsVideo = false, Song = new Track { Path = "/m/" + i + ".mp3", Title = "03 - Cielito Lindo " + i, Artist = "A" } });
             f.TfDe(cola[0], true).Tel = true;
