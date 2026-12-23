@@ -139,7 +139,7 @@ namespace Rocola
             else Info("sin ALSA en esta maquina: no se comprueba lo de la prueba a solas");
             RocolaOsRetardoCanal.Pon(0, 0);
             Si("con el retraso en 0 el motor no lo llama", RocolaOsRetardoCanal.Cuadros == 0);
-            Si("0,5 ms son 22 cuadros y 40 ms 1 764", RocolaOsTecnicasC.RetardoCuadros(1) == 22 && RocolaOsTecnicasC.RetardoCuadros(80) == 1764 && RocolaOsTecnicasC.RetardoTexto(25) == "12,5 ms" && RocolaOsTecnicasC.RetardoTexto(80) == "40,0 ms");
+            Si("0,5 ms son 22 cuadros y 40 ms 1 764", RocolaOsTecnicasC.RetardoCuadros(1) == 22 && RocolaOsTecnicasC.RetardoCuadros(80) == 1764 && RocolaOsTecnicasC.RetardoTexto(25) == (RocolaOsDudas59.Va ? "12.5 ms" : "12,5 ms") && RocolaOsTecnicasC.RetardoTexto(80) == (RocolaOsDudas59.Va ? "40.0 ms" : "40,0 ms"));
             // la medida de los clics: la derecha llega 12,5 ms tarde, con 0,3 s de latencia del celular, un eco y ruido
             foreach (int tasa in new[] { 48000, 44100 })
             {

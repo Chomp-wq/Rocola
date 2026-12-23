@@ -171,7 +171,7 @@ namespace Rocola
         private static string UnicaVistazoMb(long kb)
         {
             if (kb < 1024L * 1024) return (kb / 1024) + " MB";
-            return (kb / (1024.0 * 1024)).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " GB";
+            return (kb / (1024.0 * 1024)).ToString("0.0", CultureInfo.InvariantCulture).Dec() + " GB";
         }
         private static string UnicaVistazoMedir(out UnicaLuz luz)
         {

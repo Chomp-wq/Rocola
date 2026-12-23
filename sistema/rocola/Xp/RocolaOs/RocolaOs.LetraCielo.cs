@@ -120,6 +120,11 @@ namespace Rocola
         {
             float a = Math.Abs(d);
             float s = Suave(Math.Min(1f, a));
+            if (d > 0f && RocolaOsDudas59.Va)
+            {   // (dudas_59) el renglon que sigue se lee: casi entero; del segundo en adelante, como antes
+                if (d <= 1f) return Lerp(1f, SigueAlfa, s);
+                return Lerp(SigueAlfa, 0.38f * (1f - 0.20f * Suave(1f / 3f)), Suave(Math.Min(1f, d - 1f))) * (d > 2f ? 1f - 0.14f * Suave((d - 2f) / 2f) : 1f);
+            }
             if (d < 0f) return Lerp(1f, 0.34f, s) * (1f - 0.55f * Suave((a - 1f) / 1.2f));   // (el de arriba, y los que ya pasaron, se apagan)
             float v = Lerp(1f, 0.38f, s);
             if (d > 1f) v *= 1f - 0.20f * Suave((d - 1f) / 3f);                               // (los de abajo, un poco menos cuanto mas lejos)
@@ -128,8 +133,18 @@ namespace Rocola
         internal static float BlurD(float d)
         {
             float a = Math.Abs(d);
+            if (d > 0f && d <= 1f && RocolaOsDudas59.Va) return 0f;   // (dudas_59) el que sigue, sin desenfocar
+            if (d > 1f && d < 2f && RocolaOsDudas59.Va) return (0.45f + 0.55f / 1.6f) * Suave(d - 1f);   // (hasta lo que ya tenia a distancia 2: sin salto)
             if (a <= 1f) return 0.45f * Suave(a);
             return 0.45f + 0.55f * Math.Min(1f, (a - 1f) / 1.6f);
+        }
+        internal const float SigueAlfa = 0.86f;   // (dudas_59) lo que se ve el renglon que sigue (el que se canta, 1)
+        // (dudas_59) su color: blanco azulado, para que no le quite la vista al que se canta
+        internal static uint TinteD(float d)
+        {
+            if (d <= 0f || !RocolaOsDudas59.Va) return 0xFFFFFFu;
+            float s = Suave(Math.Min(1f, d));
+            return ((uint)Lerp(255f, 205f, s) << 16) | ((uint)Lerp(255f, 210f, s) << 8) | (uint)Lerp(255f, 236f, s);
         }
         internal static float EscalaD(float d) { return 1f - 0.04f * Suave(Math.Min(1f, Math.Abs(d))); }
         // el desvanecido de arriba y de abajo de la columna: 0 fuera, 1 en el cuerpo (suave)
@@ -205,9 +220,45 @@ namespace Rocola
                     else lin = cand;
                 }
                 if (lin.Length > 0) r.Add(lin);
+                if (r.Count > 1 && RocolaOsDudas59.Va) Parejo(r, pal, f, ajuste, sf, anchoMax);
             }
             if (r.Count == 0) r.Add("");
             return r.ToArray();
+        }
+
+        // (dudas_59) LOS RENGLONES PAREJOS: el ancho mas angosto que da la misma cuenta de renglones (y ninguna palabra sola si se puede)
+        private static void Parejo(List<string> r, string[] pal, Rocola.Nativo.Letra f, AjusteLetra ajuste, FormatoTexto sf, int anchoMax)
+        {
+            int lo = anchoMax / (r.Count + 1), hi = anchoMax, n = r.Count;
+            while (lo < hi)
+            {
+                int m = (lo + hi) / 2;
+                if (Voraz(pal, m, f, ajuste, sf).Count <= n) hi = m; else lo = m + 1;
+            }
+            List<string> nuevo = Voraz(pal, hi, f, ajuste, sf);
+            if (nuevo.Count != n) return;
+            for (int i = n - 1; i > 0; i--)
+            {   // una palabra sola: se le pasa la ultima del renglon de arriba (si le quedan al menos dos y cabe)
+                if (nuevo[i].IndexOf(' ') >= 0) continue;
+                int c = nuevo[i - 1].LastIndexOf(' ');
+                if (c < 0 || nuevo[i - 1].IndexOf(' ') == c) continue;
+                string abajo = nuevo[i - 1].Substring(c + 1) + " " + nuevo[i];
+                if (TextoGdiPlus.Mide(abajo, f, ajuste, SizeF.Empty, sf).Width > anchoMax) continue;
+                nuevo[i] = abajo; nuevo[i - 1] = nuevo[i - 1].Substring(0, c);
+            }
+            r.Clear(); r.AddRange(nuevo);
+        }
+        private static List<string> Voraz(string[] pal, int ancho, Rocola.Nativo.Letra f, AjusteLetra ajuste, FormatoTexto sf)
+        {
+            var r = new List<string>(); string lin = "";
+            foreach (string p in pal)
+            {
+                string cand = lin.Length == 0 ? p : lin + " " + p;
+                if (lin.Length > 0 && TextoGdiPlus.Mide(cand, f, ajuste, SizeF.Empty, sf).Width > ancho) { r.Add(lin); lin = p; }
+                else lin = cand;
+            }
+            if (lin.Length > 0) r.Add(lin);
+            return r;
         }
 
         // LO QUE MIDE UN TEXTO de una linea (el credito: su mapa no lleva mas ancho que el)
@@ -426,6 +477,15 @@ namespace Rocola
             return Math.Max(1, letraRen[k + 1] != null ? letraRen[k + 1].Length : 1) * gLh + gGap;
         }
         // lo que hay de la cosa k (su borde de arriba) a la c: lo que se baja si la c esta en su sitio
+        // (dudas_59) la distancia con que se decide como se ve el renglon k: si el que se canta ocupa dos o tres lineas, el que sigue queda mas abajo en
+        // pixeles pero sigue siendo «el que sigue»: a los de abajo se les quita ese alto de mas
+        private float LetraVistaD(int k, float y)
+        {
+            float d = (y - gAnc) / gNom;
+            if (d <= 0f || !RocolaOsDudas59.Va || letraCurNew < 0 || k < letraCurNew) return d;
+            float s = Math.Min(d, 1f);
+            return k == letraCurNew ? s : Math.Max(s, d - (LetraPitch(letraCurNew) - gNom) / gNom);
+        }
         private float LetraRel(int k, int c)
         {
             float r = 0;
@@ -549,7 +609,7 @@ namespace Rocola
                 float d = (y - gAnc) / gNom, a, b, s, pv = 0f;
                 if (it.Sinc)
                 {
-                    a = RocolaOsCnLz.Verso(RocolaOsLetraModelo.AlfaD(d)); b = RocolaOsLetraModelo.BlurD(d); s = RocolaOsLetraModelo.EscalaD(d);
+                    float dv = LetraVistaD(k, y); a = RocolaOsCnLz.Verso(RocolaOsLetraModelo.AlfaD(dv)); b = RocolaOsLetraModelo.BlurD(dv); s = RocolaOsLetraModelo.EscalaD(d);
                     if (it.Verso[k] < 0) { if (k != letraCurNew) continue; pv = RocolaOsLetraModelo.PuntosVis(it, k, pos); if (pv <= 0.004f) continue; }
                     if (k == letraCurNew) letraCurY = y;
                 }
@@ -765,8 +825,10 @@ namespace Rocola
                     LetraPalabras(st, ln, cj, x0, y0, s, aTot);
                     continue;
                 }
+                if (it.Sinc) letraTinte = RocolaOsLetraModelo.TinteD(LetraVistaD(k, letraPzY[q]));
                 if (bw < 0.995f) LetraCaja(st, ln.TexA, x0, y0, x1, y1, ln.UA, ln.VA, aTot * (1f - bw));
                 if (bw > 0.005f) LetraCaja(st, ln.TexN, x0, y0, x1, y1, ln.UN, ln.VN, aTot * bw);
+                letraTinte = 0xFFFFFFu;
             }
             // «Letra: LRCLIB»: en la fila de AHORA SUENA del panel (lo pinta la capa de antes de la ficha, ya con el panel debajo) o, si no cabe o no hay capas, abajo a la derecha
             if (letraCreditoTex != IntPtr.Zero && ReferenceEquals(letraCreditoDe, st) && !LetraRotuloLejos)
@@ -790,8 +852,9 @@ namespace Rocola
         private uint LetraCol(float y, float a)
         {
             int al = (int)Math.Max(0, Math.Min(255, 255f * a * LetraAlfaEn(y) + 0.5f));
-            return ((uint)al << 24) | 0xFFFFFFu;
+            return ((uint)al << 24) | letraTinte;
         }
+        private uint letraTinte = 0xFFFFFFu;
         private static Tarjeta.Vtx LetraVt(float x, float y, float u, float v, uint c) { Tarjeta.Vtx r = new Tarjeta.Vtx(); r.X = x - 0.5f; r.Y = y - 0.5f; r.Z = 0; r.Rhw = 1; r.Color = c; r.U = u; r.V = v; return r; }
 
         // (las pruebas: ROCOLA_LETRA_LOG=archivo: una linea por cuadro como mucho cada 50 ms, con la hora de pared, la posicion, la cosa de la columna, donde esta

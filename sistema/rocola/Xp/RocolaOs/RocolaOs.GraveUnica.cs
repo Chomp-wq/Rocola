@@ -54,7 +54,7 @@ namespace Rocola
             if (r == null || r.Cadena != 'B') return "";
             if (r.GraveTercios == null) return "En la que suena: todavía sin medir, no baja nada.";
             double baja = RocolaOsGrave.BajaEstante(r.GraveTercios, RocolaOsGrave.Grado, r.Tasa);
-            return baja > 0.05 ? "En la que suena: baja el grave " + baja.ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',') + " dB." : "En la que suena: no trae grave de más.";
+            return baja > 0.05 ? "En la que suena: baja el grave " + baja.ToString("0.#", CultureInfo.InvariantCulture).Dec() + " dB." : "En la que suena: no trae grave de más.";
         }
         // las barras de 63 o 125 Hz del ecualizador del billar mas abajo de lo que el tenia (63 en -7 o menos, o 125 en -5,5 o menos; van en medios dB)
         private bool UnicaGraveBarrasBajas()

@@ -2449,7 +2449,7 @@ namespace Rocola
             }
             if (songSel < 0) songSel = 0;
             if (songSel >= songItems.Count) songSel = songItems.Count - 1;
-            int rpp = SongRowsPerPage();
+            RocolaOsDudasFilas(); int rpp = SongRowsPerPage();   // ROCOLA OS g2512: (XP) int rpp = SongRowsPerPage(); — (la 59, dudas_59) los renglones segun las canciones del disco, antes de repartir las paginas
             int pages = (songItems.Count + rpp - 1) / rpp;
             int pg = songSel / rpp;
             // HOJEO ANIMADO: si la pagina cambia y el disco tiene mas de una, la que dejas sale por un lado y

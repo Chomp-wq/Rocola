@@ -92,7 +92,7 @@ namespace Rocola
         internal const int TopeSoloGrabacion = -8;   // (la 59) el tope mas bajo que se acepta si solo lo dice la grabacion
         // el techo de los picos que vale: el menor del de la cadena y el tope medido (si esta encendido)
         internal static double TechoEfectivo(double techo) { return Tope ? Math.Min(techo, TopeDb) : techo; }
-        internal static string RetardoTexto(int medios) { return (medios / 2).ToString(CultureInfo.InvariantCulture) + "," + (medios % 2 == 0 ? "0" : "5") + " ms"; }
+        internal static string RetardoTexto(int medios) { return (medios / 2).ToString(CultureInfo.InvariantCulture) + (RocolaOsDudas59.Va ? "." : ",") + (medios % 2 == 0 ? "0" : "5") + " ms"; }
         internal static int RetardoCuadros(int medios) { return (int)Math.Round(medios * 0.0005 * SalidaNueva.Tasa); }
 
         // ---------- sus filas en el apartado de las tecnicas ----------
@@ -103,7 +103,7 @@ namespace Rocola
             {
                 Id = "retardo_zonas", Orden = 90, Clave = KRetardo, Nombre = "Las dos zonas al mismo tiempo", Motivo = RocolaOsTecnicas.SoloConBillar,
                 Que = "Retrasa unos milisegundos el canal de la zona más cercana.",
-                Ayuda = "Con el retraso en 0,0 ms (como viene) hoy no hace nada, aunque la enciendas. Sirve si donde se sienta la gente se oye doble: retrasa un poco un canal (hasta 40 ms). Se mide en Ctrl+F3 → Bocinas → Retraso. Solo con el Modo billar.",
+                Ayuda = "Con el retraso en 0.0 ms (como viene) hoy no hace nada, aunque la enciendas. Sirve si donde se sienta la gente se oye doble: retrasa un poco un canal (hasta 40 ms). Se mide en Ctrl+F3 → Bocinas → Retraso. Solo con el Modo billar.",
                 Falta = () => RocolaOs.AjusteGuardado(KRetardoMs) ? null : "Falta medir el retraso: sin medirlo, no retrasa nada.", MedirBoton = "Medir el retraso…", MedirHoja = "retardo",   // (la 57)
             });
             RocolaOsTecnicas.Registra(new RocolaOsTecnica

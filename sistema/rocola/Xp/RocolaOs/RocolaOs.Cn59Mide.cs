@@ -239,7 +239,7 @@ namespace Rocola
             float[] c = new float[n]; Array.Copy(v, c, n); Array.Sort(c);   // (solo al acabar una muestra)
             return c[(int)Math.Min(n - 1, p * n)];
         }
-        private static string F(float v) { return v.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ','); }
+        private static string F(float v) { return v.ToString("0.0", CultureInfo.InvariantCulture).Dec(); }
 
         // una vez por noche (de las 18 a las 18) con 5 minutos de cuadros, y al cambiar de estilo o de nivel
         private static void Bitacora()

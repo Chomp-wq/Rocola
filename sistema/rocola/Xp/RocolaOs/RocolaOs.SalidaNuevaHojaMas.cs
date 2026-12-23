@@ -33,12 +33,12 @@ namespace Rocola
             else
             {
                 sb.Append("  ").Append(n).Append(" medidas que cabían");
-                if (n >= 2) sb.Append(": ").Append(SalidaNuevaMide.D(media)).Append(" LU de su objetivo de media, dispersión ").Append(disp.ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ','))
+                if (n >= 2) sb.Append(": ").Append(SalidaNuevaMide.D(media)).Append(" LU de su objetivo de media, dispersión ").Append(disp.ToString("0.00", CultureInfo.InvariantCulture).Dec())
                     .Append(" LU — ").Append(disp <= 0.5 ? "bien (meta 0,5 o menos)" : "MAL (meta 0,5 o menos)");
                 sb.Append('\n');
                 if (d + b + e > 0) sb.Append("  aparte: ").Append(d).Append(" del disco en racha, ").Append(b).Append(" más bajas por el techo").Append(b > 0 ? " (hasta " + SalidaNuevaMide.D1(bMax) + " dB)" : "").Append(", ").Append(e).Append(" estimadas\n");
                 SalidaNueva.SalidaDeCancion u = ss[ss.Length - 1];
-                sb.Append("  la última: ").Append(u.Nombre).Append(", ").Append(u.Lufs.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',')).Append(" LUFS\n");
+                sb.Append("  la última: ").Append(u.Nombre).Append(", ").Append(u.Lufs.ToString("0.0", CultureInfo.InvariantCulture).Dec()).Append(" LUFS\n");
             }
             return sb.ToString();
         }

@@ -118,7 +118,7 @@ namespace Rocola
             }
         }
 
-        private static string BocinasDb(double v) { return v.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',').Replace("-", "−"); }
+        private static string BocinasDb(double v) { return v.ToString("0.0", CultureInfo.InvariantCulture).Dec().Replace("-", "−"); }
 
         // la hoja interior (Ctrl+F3 -> Billar -> «Corregir las bocinas con el celular…»)
         private UnicaHoja UnicaBillarHojaBocinas(UnicaCtx u)

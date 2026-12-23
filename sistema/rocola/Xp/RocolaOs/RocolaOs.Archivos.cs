@@ -354,7 +354,7 @@ namespace Rocola
             double v = b / 1024.0; string u = "KB";
             if (v >= 1024) { v /= 1024; u = "MB"; }
             if (v >= 1024) { v /= 1024; u = "GB"; }
-            return (v < 10 ? v.ToString("0.0", CultureInfo.InvariantCulture) : Math.Round(v).ToString(CultureInfo.InvariantCulture)).Replace('.', ',') + " " + u;
+            return (v < 10 ? v.ToString("0.0", CultureInfo.InvariantCulture) : Math.Round(v).ToString(CultureInfo.InvariantCulture)).Dec() + " " + u;
         }
         internal static long Libre(string dir) { try { return new DriveInfo(dir).AvailableFreeSpace; } catch { return -1; } }
 

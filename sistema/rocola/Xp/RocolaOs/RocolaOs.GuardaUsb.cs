@@ -319,8 +319,8 @@ namespace Rocola
         internal static string Tam(long b)
         {
             double g = b / 1073741824.0, m = b / 1048576.0;
-            if (g >= 1) return g.ToString(g >= 10 ? "0" : "0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " GB";
-            if (m >= 1) return m.ToString(m >= 10 ? "0" : "0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " MB";
+            if (g >= 1) return g.ToString(g >= 10 ? "0" : "0.0", CultureInfo.InvariantCulture).Dec() + " GB";
+            if (m >= 1) return m.ToString(m >= 10 ? "0" : "0.0", CultureInfo.InvariantCulture).Dec() + " MB";
             return Math.Max(0, b / 1024).ToString(CultureInfo.InvariantCulture) + " KB";
         }
         // el tipo de sistema de archivos por su primer trozo (sin montar): vfat, exfat, ntfs, ext u otro

@@ -173,7 +173,7 @@ namespace Rocola
             string[] nom = { "31 Hz", "63 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz" };
             List<string> l = new List<string>();
             for (int i = 0; i < m.Length && i < nom.Length; i++)
-                if (m[i] != 0) l.Add(nom[i] + " " + (m[i] > 0 ? "+" : "−") + Math.Abs(m[i] * 0.5).ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ','));
+                if (m[i] != 0) l.Add(nom[i] + " " + (m[i] > 0 ? "+" : "−") + Math.Abs(m[i] * 0.5).ToString("0.#", CultureInfo.InvariantCulture).Dec());
             string mem = bil ? " (memoria del billar)" : "";
             if (l.Count == 0) return "Tu ecualizador: todo en 0." + mem;
             return "Tu ecualizador: " + string.Join(", ", l.GetRange(0, Math.Min(3, l.Count))) + (l.Count > 3 ? " y " + (l.Count - 3) + " más" : "") + " dB." + mem;
@@ -247,7 +247,7 @@ namespace Rocola
             string[] nom = { "31 Hz", "63 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz" };
             Func<int, string> txt = v =>
             {
-                double d = v * 0.5; string t = d == 0.0 ? "0" : d.ToString("+0.0;-0.0", CultureInfo.InvariantCulture).Replace('.', ',').Replace('-', '−');
+                double d = v * 0.5; string t = d == 0.0 ? "0" : d.ToString("+0.0;-0.0", CultureInfo.InvariantCulture).Dec().Replace('-', '−');
                 if (t.EndsWith(",0")) t = t.Substring(0, t.Length - 2);
                 return t + " dB";
             };

@@ -42,7 +42,7 @@ namespace Rocola
         {
             if (RocolaOs.PonAjuste(clave, valor)) { RocolaOs.Apunta("ventana", "Billar: " + clave + "=" + valor); RocolaOsBillar2.Precalienta(44100); }
         }
-        private static string UnicaBillarDec(double v) { return v.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',').Replace('-', '−'); }
+        private static string UnicaBillarDec(double v) { return v.ToString("0.##", CultureInfo.InvariantCulture).Dec().Replace('-', '−'); }
 
         private UnicaTarjeta[] UnicaBillarTarjetas(UnicaCtx u)
         {
