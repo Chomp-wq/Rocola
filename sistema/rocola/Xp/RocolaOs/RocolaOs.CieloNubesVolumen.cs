@@ -63,6 +63,24 @@ namespace Rocola
             Volatile.Write(ref estado, 1);
             aviso.Set();
         }
+        // (23-12-2026) CON EL ESTILO «NUEVO» ESTAS NUBES YA NO SE PINTAN: quien pasa del «Anterior» al «Nuevo» dejaba cargado todo lo suyo (la textura, 4,6 MB en la
+        // tarjeta; los PNG abiertos y el lienzo, mas de 10 MB de memoria). Se suelta (RocolaOsCnPrepara) y, si se vuelve al «Anterior», se hace otra vez como
+        // al prender. En el hilo de la pantalla; con el hilo de fondo tinendo se deja para el cuadro siguiente. true = ya no queda nada
+        internal static long SueltaTarjeta, SueltaMemoria;  // (la bitacora) lo ultimo que se solto, en bytes
+        internal static bool Cargado { get { return Textura != 0 || lienzo != IntPtr.Zero || planoA != null; } }
+        internal static bool Suelta()
+        {
+            if (Volatile.Read(ref estado) == 1) return false;   // (en 0 y en 2 el hilo de fondo solo espera)
+            SueltaTarjeta = TexturasGl.Bytes; SueltaMemoria = lienzo != IntPtr.Zero ? Piezas1(Piezas) : 0;
+            foreach (byte[][] x in new[] { planoA, planoB }) if (x != null) foreach (byte[] y in x) if (y != null) SueltaMemoria += y.Length;
+            if (Textura != 0) { TexturasGl.Borra(Textura); Textura = 0; }
+            SueltaTarjeta -= TexturasGl.Bytes;
+            Lista = false; subida = 0;
+            if (lienzo != IntPtr.Zero) { NativeMemory.Free((void*)lienzo); lienzo = IntPtr.Zero; }
+            planoA = planoB = null;
+            Volatile.Write(ref estado, 0);
+            return true;
+        }
         // una pieza por cuadro, en el hilo de la pantalla
         internal static void Sube()
         {

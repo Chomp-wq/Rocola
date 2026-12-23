@@ -43,6 +43,7 @@ namespace Rocola
         private RecorteGuardado cnRecorte;
         private bool cnQuiere;
         private int cnNivel = 1;
+        private long cnNubesDesde;   // desde cuando esta a la vista el cielo nuevo con las nubes de antes cargadas (0: no)
 
         // g120 (antes de abrir el cuadro, desde RocolaOsCieloCuadro): si toca, con que nivel, y las cuentas del cuadro
         private void RocolaOsCnPrepara()
@@ -61,6 +62,13 @@ namespace Rocola
                 catch (Exception ex) { cnQuiere = false; RocolaOs.Falla("cielo nuevo", "sus cuentas", ex); RocolaOsCn.Caido = true; }
             }
             RocolaOsCn.Va = cnQuiere && cnNivel >= 0 && !RocolaOsCnMotor.NoPuede;
+            // (23-12-2026) lo de las nubes del estilo «Anterior» se suelta cuando el nuevo lleva 5 s a la vista
+            if (!RocolaOsCn.Va || !RocolaOsCnMotor.Lista) cnNubesDesde = 0;
+            else if (RocolaOsNubesAtlas.Cargado)
+            {
+                if (cnNubesDesde == 0) cnNubesDesde = Environment.TickCount64;
+                else if (Environment.TickCount64 - cnNubesDesde > 5000 && RocolaOsNubesAtlas.Suelta()) RocolaOs.Apunta("cielo", "estilo «Nuevo»: soltadas las nubes del «Anterior» (" + RocolaOsNubesAtlas.SueltaTarjeta / 1024 + " KB de la tarjeta y " + RocolaOsNubesAtlas.SueltaMemoria / 1024 + " KB de memoria)");
+            }
         }
 
         // g2310 (al empezar CieloMedioBase): true si el cielo ya quedo pintado
