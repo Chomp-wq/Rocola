@@ -6,6 +6,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Runtime.Intrinsics;
 using SkiaSharp;
 
 namespace Rocola.Nativo
@@ -169,16 +170,31 @@ namespace Rocola.Nativo
             using (SKShader sh = si.ToShader(tx, ty, muestreo, local)) { p.Shader = sh; C.DrawRect(caja, p); p.Shader = null; }
         }
         private static bool Entero(float v) { return Math.Abs(v - Math.Round(v)) < 1e-4; }
+        private static Vector128<byte> Clave128(int r, int g, int b)
+        { return Vector128.Create(0xFF000000u | ((uint)Math.Clamp(r, 0, 255) << 16) | ((uint)Math.Clamp(g, 0, 255) << 8) | (uint)Math.Clamp(b, 0, 255)).AsByte(); }
         private static unsafe SKBitmap ConClave(SKBitmap b, SKRectI o, Color bajo, Color alto)
         {
             SKBitmap t = new SKBitmap(new SKImageInfo(o.Width, o.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
             using (SKCanvas c = new SKCanvas(t)) { c.Clear(SKColors.Transparent); using (SKPaint p = new SKPaint { BlendMode = SKBlendMode.Src }) c.DrawBitmap(b, o, new SKRect(0, 0, o.Width, o.Height), p); }
             byte* px = (byte*)t.GetPixels(); int paso = t.RowBytes;
+            // (rendimiento, 23-12-2026) de cuatro en cuatro los puntos con alfa 0 o 255 (casi toda la lista del disco): la misma cuenta de abajo sin
+            // dividir (un punto con alfa 0 nunca cumple: el alfa de la clave es 255); los grupos con algun punto semitransparente, punto a punto
+            Vector128<uint> alfa = Vector128.Create(0xFF000000u);
+            Vector128<byte> menor = Clave128(bajo.R - 1, bajo.G - 1, bajo.B - 1), mayor = Clave128(alto.R + 1, alto.G + 1, alto.B + 1);
             for (int y = 0; y < o.Height; y++)
             {
                 byte* f = px + (long)y * paso;
                 for (int x = 0; x < o.Width; x++, f += 4)
                 {
+                    while (x + 4 <= o.Width)
+                    {
+                        Vector128<uint> v = Vector128.Load((uint*)f), va = v & alfa;
+                        if ((Vector128.Equals(va, alfa) | Vector128.Equals(va, Vector128<uint>.Zero)) != Vector128<uint>.AllBitsSet) break;
+                        Vector128<uint> m = Vector128.Equals(Vector128.Min(Vector128.Max(v.AsByte(), menor), mayor).AsUInt32(), v);
+                        if (m != Vector128<uint>.Zero) Vector128.AndNot(v, m).Store((uint*)f);
+                        x += 4; f += 16;
+                    }
+                    if (x >= o.Width) break;
                     int a = f[3]; if (a == 0) continue;
                     int bb = f[0], g = f[1], r = f[2];
                     if (a < 255) { bb = (bb * 255 + a / 2) / a; g = (g * 255 + a / 2) / a; r = (r * 255 + a / 2) / a; }   // sin premultiplicar, como lo ve GDI+
