@@ -867,7 +867,7 @@ H.algo=()=>D.algo?titH('Apuntado','Guardado a las '+esc(D.algo)+' con lo que pas
 H.sonomal=()=>titH('Sonó mal','Las últimas veces que se apuntó.')+(D.smTodas||[]).map((x,i)=>`<div class="t" data-k="sml${i}" style="margin-bottom:12px"><b>${esc(x.cuando)}</b><p style="white-space:pre-line;text-align:left;font-size:17px;line-height:1.35">${esc(x.texto)}</p>${smOir(x)}</div>`).join('')+`<button type="button" class="bt s" data-a="cierra">Cerrar</button>`;
 const smOir=x=>D.smUrl&&D.smF==x.f?`<audio controls data-k="sma" data-fijo="${esc(x.f)}" src="${esc(D.smUrl)}" style="width:100%;min-height:48px"></audio>`:`<button type="button" class="bt s" data-k="smb" data-a="sm-oir" data-v="${esc(x.f)}">Oír la grabación (20 segundos)</button>`;
 /* «Sonó mal»: lo apuntado y la grabación de esos 20 segundos (solo el teléfono del dueño) */
-function sonoMalHtml(){const l=D.sm;if(!l||!l.length)return `<p class="ch" data-k="sm0">${l?'':'Preparando la grabación…'}</p>`;const x=l[0];
+function sonoMalHtml(){const l=D.sm;if(!l||!l.length)return `<p class="ch" data-k="sm0">${l?'Quedó apuntado, pero sin grabación.':'Preparando la grabación…'}</p>`;const x=l[0];
   return `<div class="t" data-k="sm"><p style="white-space:pre-line;text-align:left;font-size:17px;line-height:1.35">${esc(x.texto)}</p>${smOir(x)}</div>`}
 async function sonoMalLee(vez){
   for(let i=0;i<20;i++){const j=await trae('api/sonomal');if(D.smVez!=vez)return;

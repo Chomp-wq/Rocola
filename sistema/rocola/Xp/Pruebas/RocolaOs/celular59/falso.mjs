@@ -121,6 +121,7 @@ export function servidor(R) {
     if (r == 'api/c59/enterado') { c.avisos = c.avisos.filter(a => a.id != q.id); return ok({}); }
     if (r == 'api/c59/ab') { c.ab.lado = q.lado; return ok({}); }
     if (r == 'api/c59/pon-disco') return ok({ entraron: 12, fuera: 0, min: 40, ids: [1, 2, 3] });
+    if (r == 'api/sonomal') return manda(res, 200, { lista: [] });   // (no quedo grabacion)
     if (r == 'api/t55/algo-paso') return manda(res, 200, Object.assign({ apuntado: '22:15' }, estado(R)));
     if (r == 'api/t55/anuncio') { Object.assign(R.anuncio, { on: q.on == '1', texto: q.texto, dias: +q.dias, desde: +q.desde, hasta: +q.hasta }); return E(); }
     if (r == 'api/t55/encargado') return manda(res, 200, Object.assign({ qr: { n: 21, d: 'a5'.repeat(56), cifrado: false, num: 'n1', seg: 600, nombre: q.nombre } }, estado(R)));
