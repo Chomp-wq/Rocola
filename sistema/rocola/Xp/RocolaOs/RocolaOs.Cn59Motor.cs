@@ -80,6 +80,7 @@ namespace Rocola
         internal static bool Asentado { get { return Lista && prisa <= 0 && texVieja == 0; } }   // (la medida: ya no se rehacen las nubes de prisa)
         internal static object Dueno;   // el dispositivo que lo pinta (la ventana de prueba F12 no le suelta lo suyo al cerrarse)
         internal static bool Tiene { get { return compilados > 0 || subidos > 0; } }
+        private static float lunaVe;                   // la luna se hornea de fondo: cuando llega, entra suave
         // (pruebas y medidas) cuanto se ha pintado en el cuadro de ahora
         internal static int Vueltas, FranjasNube, FranjasC, Vistas;   // (Vistas: un bit por franja de nube pintada)
         internal static string Motivo = "";
@@ -112,7 +113,7 @@ namespace Rocola
             for (int i = 0; i < 4; i++) { Borra(ref texB[i]); verB[i] = 0; }
             if (vboE != 0) { uint b = vboE; GlMas.DeleteBuffers(1, &b); vboE = 0; }
             if (vboGr != 0) { uint b = vboGr; GlMas.DeleteBuffers(1, &b); vboGr = 0; }
-            subidos = 0;
+            subidos = 0; lunaVe = 0f;
         }
 
         // ------------------------------------------------------------ programas
@@ -554,6 +555,7 @@ namespace Rocola
                 }
             }
             float* q = stackalloc float[12];
+            lunaVe = d.LunaTex == 0 ? 0f : Math.Min(1f, lunaVe + d.Dt / .6f);
             // f) el relampago, sin esperar la vuelta (de arriba al horizonte)
             if (c.Rayo > .004f && progRayo != null)
             {
@@ -575,7 +577,7 @@ namespace Rocola
                     Prog l = progLuna;
                     GL.UseProgram(l.P); GL.Uniform2f(l.U("m"), mx, my);
                     GlMas.Uniform4f(l.U("uL"), c.LunaXy[0], c.LunaXy[1], r, d.W / (float)d.H);
-                    GlMas.Uniform4f(l.U("uK"), c.Fa[2] * RocolaOsCielo.CuerpoDe(c.Calma) * entra, c.Ex[1], d.LunaU, d.LunaV);
+                    GlMas.Uniform4f(l.U("uK"), c.Fa[2] * RocolaOsCielo.CuerpoDe(c.Calma) * entra * lunaVe, c.Ex[1], d.LunaU, d.LunaV);
                     GlMas.Uniform3f(l.U("uTint"), 1f, 1f - .2f * d.Oro, 1f - .5f * d.Oro);
                     Camara(l, c); Corrida(l, c); LunaNubes(l, c);
                     GL.VertexAttribPointer(0, 2, GL.FLOAT, 0, 8, (IntPtr)q); GL.DrawArrays(GL.TRIANGLES, 0, 6);

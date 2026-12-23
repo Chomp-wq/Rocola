@@ -8,7 +8,8 @@
 // Mismo lado, misma geometria (centro lado/2, radio lado/2 - 1) y mismo formato que HorneaLuna: el cuadrilatero de XP (DibujaLunaCielo) y el de DN3
 // (RocolaOsLunaPinta) sirven tal cual; el halo no cambia. Se hornea cuando cambia el paso de la fase o el lado, como hoy.
 // Clave luna_real (encendida de fabrica; vale en vivo): apagada, con el cielo vivo apagado o sin ROCOLA_OS, la luna es la de XP bit a bit.
-// Ganchos: g652 (EnsureLunaCielo: ¿cambio la clave desde que se horneo?) y g653 (el horno).
+// LA CUENTA VA EN UN HILO DE FONDO (la 59, RocolaOsLunaFondo): la pantalla solo la sube cuando esta lista; mientras, sigue la que habia.
+// Ganchos: g652 (EnsureLunaCielo: ¿cambio la clave desde que se horneo?), g2630 (¿ya esta horneada?) y g653 (el horno).
 using System;
 using System.IO;
 using System.Reflection;
@@ -21,7 +22,7 @@ namespace Rocola
     {
         internal const int LadoMapa = 384;
         private static readonly object candado = new object();
-        private static bool intentado; private static bool hay;
+        private static volatile bool intentado, hay;
         private static float[] cR, cG, cB;   // el color del mapa, 0 a 255
         private static float[] nX, nZ;       // la normal: x y z (de -1 a 1)
 
@@ -35,8 +36,8 @@ namespace Rocola
                 return f != null && f.Cielo && f.LunaReal;
             }
         }
-        // la luna de verdad se va a usar: la clave puesta Y los mapas en memoria (si faltan, la de XP)
-        internal static bool Usa { get { return Activa && CargaMapas(); } }
+        // la luna de verdad se va a usar: la clave puesta y los mapas no faltan (si faltan, la de XP). No los lee ni espera: eso es del hilo de fondo
+        internal static bool Usa { get { return Activa && (hay || !intentado); } }
 
         // los dos mapas, decodificados una vez (unos 1,2 MB); false (y una linea en la bitacora, una sola vez) si faltan o fallan
         internal static bool CargaMapas()
@@ -44,7 +45,6 @@ namespace Rocola
             lock (candado)
             {
                 if (intentado) return hay;
-                intentado = true;
                 try
                 {
                     byte[] col = Lee("luna-color.jpg"), rel = Lee("luna-relieve.png");
@@ -57,9 +57,9 @@ namespace Rocola
                 }
                 catch (Exception ex)
                 {
-                    hay = false;
                     RocolaOs.Apunta("cielo", "la luna de verdad: faltan o fallan los mapas (" + ex.Message + "): queda la luna de XP");
                 }
+                intentado = true;   // (al final: 'hay' ya dice la verdad)
                 return hay;
             }
         }
@@ -212,6 +212,47 @@ namespace Rocola
         private static int Cuantiza(double v) { return v <= 0 ? 0 : v >= 255 ? 255 : (int)(v + 0.5); }
     }
 
+    // EL HORNO DE FONDO: una luna cada vez, la ultima que se pidio. La pantalla pregunta en cada cuadro y se lleva la suya cuando esta lista
+    internal static class RocolaOsLunaFondo
+    {
+        private sealed class Pedido
+        {
+            internal int Lado, Llave; internal double Fase; internal bool Nueva; internal RocolaOsLunaEsp Esp; internal SKBitmap B; internal volatile bool Hecho;
+            internal bool Es(int lado, double fase, bool nueva, RocolaOsLunaEsp esp) { return Lado == lado && Fase == fase && Nueva == nueva && Llave == (esp != null ? esp.Llave : 0); }
+        }
+        private static Pedido actual;       // (solo la toca el hilo de la pantalla)
+        internal static double UltimaMs;    // (pruebas) lo que tardo la ultima cuenta, en su hilo
+        // true si esa luna ya esta (o si no se pudo: entonces la de XP); si no, la pide y no espera
+        internal static bool Lista(int lado, double fase, bool nueva, RocolaOsLunaEsp esp)
+        {
+            Pedido p = actual;
+            if (p != null)
+            {
+                if (!p.Hecho) return false;
+                if (p.Es(lado, fase, nueva, esp)) return true;
+                if (p.B != null) p.B.Dispose();   // (se pidio y ya no es la que toca)
+            }
+            Pedido q = new Pedido { Lado = lado, Fase = fase, Nueva = nueva, Esp = esp, Llave = esp != null ? esp.Llave : 0 };
+            actual = q;
+            RocolaOs.Hilo("luna de verdad", delegate
+            {
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                try { q.B = RocolaOsCieloLunaReal.Hornea(q.Lado, q.Fase, q.Esp, q.Nueva); }
+                catch (Exception ex) { RocolaOs.Falla("cielo", "hornear la luna", ex); }
+                UltimaMs = System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+                q.Hecho = true;
+            });
+            return false;
+        }
+        // la que Lista dijo que ya estaba (null si no se pudo); quien se la lleva la suelta
+        internal static SKBitmap Toma(int lado, double fase, bool nueva, RocolaOsLunaEsp esp)
+        {
+            Pedido p = actual;
+            if (p == null || !p.Hecho || !p.Es(lado, fase, nueva, esp)) return null;
+            actual = null; return p.B;
+        }
+    }
+
     internal sealed partial class GpuPanel
     {
         private bool lunaRealHorneada, lunaNuevaHorneada; private int lunaRealLlave;   // la textura de la luna que hay se horneo con la luna de verdad (y con esta sombra: 0 ninguna)
@@ -226,12 +267,16 @@ namespace Rocola
             RocolaOsLunaEsp e = RocolaOsEspAhora();
             return (e != null ? e.Llave : 0) != lunaRealLlave;
         }
+        // g2630 (EnsureLunaCielo): ¿todavia se esta horneando? (se queda la que haya). Con la de XP, nunca: se hornea ahi mismo, como siempre
+        private bool RocolaOsLunaEspera(int lado, double fase)
+        { return RocolaOsCieloLunaReal.Usa && !RocolaOsLunaFondo.Lista(lado, fase, RocolaOsCieloLunaReal.Nueva, RocolaOsEspAhora()); }
         // g653 (EnsureLunaCielo): el horno de la luna: la de verdad con la clave luna_real y el cielo vivo; si no (o si faltan los mapas), Form1.HorneaLuna, como siempre.
         private SKBitmap RocolaOsHornoLuna(int lado, double fase)
         {
             RocolaOsLunaEsp e = RocolaOsEspAhora();
-            bool real; SKBitmap b = RocolaOsCieloLunaReal.Horno(RocolaOsCieloLunaReal.Usa, lado, fase, e, out real);
-            lunaRealHorneada = real; lunaNuevaHorneada = RocolaOsCieloLunaReal.Nueva; lunaRealLlave = real && e != null ? e.Llave : 0;
+            bool usa = RocolaOsCieloLunaReal.Usa, real; SKBitmap b = usa ? RocolaOsLunaFondo.Toma(lado, fase, RocolaOsCieloLunaReal.Nueva, e) : null;
+            if (b != null) real = true; else b = RocolaOsCieloLunaReal.Horno(false, lado, fase, e, out real);
+            lunaRealHorneada = real || usa; lunaNuevaHorneada = RocolaOsCieloLunaReal.Nueva; lunaRealLlave = real && e != null ? e.Llave : 0;
             return b;
         }
     }

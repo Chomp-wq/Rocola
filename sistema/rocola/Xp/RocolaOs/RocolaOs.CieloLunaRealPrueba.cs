@@ -16,7 +16,7 @@ namespace Rocola
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void Registra() { RocolaOsOrdenes.Si("--prueba-luna-real", Prueba); }
+        internal static void Registra() { RocolaOsOrdenes.ConHilos("--prueba-luna-real", Prueba); }
 
         private static int bien, mal;
         private static void Si(string que, bool ok) { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) bien++; else mal++; }
@@ -89,6 +89,24 @@ namespace Rocola
             }
             using (SKBitmap b2 = RocolaOsCieloLunaReal.Hornea(lado, fases[1]))
                 Si("hornear dos veces la misma fase da los mismos bytes", b2.GetPixelSpan().SequenceEqual(bytes[1]));
+            // EN UN HILO DE FONDO (la 59): pedirla no espera, y la que llega es la misma bit a bit
+            foreach (int l in new[] { 128, 192 })
+            {
+                System.Diagnostics.Stopwatch r = System.Diagnostics.Stopwatch.StartNew();
+                byte[] fija; using (SKBitmap b = RocolaOsCieloLunaReal.Hornea(l, .4042, null, true)) fija = b.GetPixelSpan().ToArray();
+                double enPantalla = r.Elapsed.TotalMilliseconds, peor = 0; bool lista = false; int veces = 0;
+                while (!lista && veces < 4000)
+                {
+                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    lista = RocolaOsLunaFondo.Lista(l, .4042, true, null); veces++;
+                    if (veces > 1) peor = Math.Max(peor, System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
+                    System.Threading.Thread.Sleep(1);
+                }
+                using (SKBitmap b = RocolaOsLunaFondo.Toma(l, .4042, true, null))
+                    Si(l + " de lado, en un hilo de fondo: sale igual bit a bit; en el hilo de la pantalla costaba " + enPantalla.ToString("0.0") + " ms y ahora preguntar cuesta como mucho " + peor.ToString("0.000") + " ms",
+                        lista && veces > 1 && b != null && b.GetPixelSpan().SequenceEqual(fija));
+                Si("se la lleva una vez (la siguiente se vuelve a pedir)", RocolaOsLunaFondo.Toma(l, .4042, true, null) == null);
+            }
             // el enchufe (g653): apagada la clave, la luna de XP tal cual
             bool real; using (SKBitmap x1 = RocolaOsCieloLunaReal.Horno(false, lado, 0.3, null, out real)) using (SKBitmap x2 = Form1.HorneaLuna(lado, 0.3))
                 Si("luna_real apagada: el enchufe da los mismos bytes que Form1.HorneaLuna", !real && x1.GetPixelSpan().SequenceEqual(x2.GetPixelSpan()));
