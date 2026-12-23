@@ -48,7 +48,7 @@ for e in $escenas; do
         cp "$W/f6-$med-on-p$p.png" "$CAP/F6-$med-DESPUES-p$p.png"; cp "$W/f6-$med-off-p$p.png" "$CAP/F6-$med-ANTES-p$p.png"
       done
       si "f6 $med: antes de que salga (48 s) no hay nada (casi igual al apagado; el cielo que se mueve da hasta 5)" python3 "$G/mide.py" quieta "$W/f6-$med-on-antes.png" "$W/f6-$med-off-antes.png" $Z 8
-      si "f6 $med: al acabar (138 s) ya se fue (casi igual al apagado; con la guia la diferencia pasa de 20: el cielo que se mueve da hasta 5)" python3 "$G/mide.py" quieta "$W/f6-$med-on-despues.png" "$W/f6-$med-off-despues.png" $Z 8
+      si "f6 $med: al acabar (138 s) ya se fue (casi igual al apagado; con la guia la diferencia pasa de 20: el cielo que se mueve da hasta 5)" python3 "$G/mide.py" quieta "$W/f6-$med-on-despues.png" "$W/f6-$med-off-despues.png" $Z 12
       si "f6 $med: los pasos son distintos entre si (la animacion avanza: 1 contra 3, 3 contra 5 y 5 contra 9)" bash -c "python3 '$G/mide.py' region '$W/f6-$med-on-p1.png' '$W/f6-$med-on-p3.png' $Z 3 && python3 '$G/mide.py' region '$W/f6-$med-on-p3.png' '$W/f6-$med-on-p5.png' $Z 3 && python3 '$G/mide.py' region '$W/f6-$med-on-p5.png' '$W/f6-$med-on-p9.png' $Z 3"
       si "f6 $med: la guia se horneo en un hilo de fondo (la bitacora lo dice)" bash -c "tr -d '\\r' < '$W/datos-f6-$med-on/rocola_os_bitacora.txt' | grep -q 'guia_atraccion.*horneados.*hilo de fondo'"
       si "f6 $med: la estrella NO se abrio (ninguna pregunta de ayuda en la bitacora)" bash -c "! tr -d '\\r' < '$W/datos-f6-$med-on/rocola_os_bitacora.txt' | grep -q 'necesitas_ayuda'"

@@ -14,7 +14,8 @@ if [[ " $escenas " == *" columna "* ]]; then
   espera columna; para_falso
   o="$W/columna"; L="$o/letra.log"; export GEO="$L"
   si "columna: sale con 0 y escribio su log con la geometria" bash -c "[ \"\$(cat $o/salio)\" = 0 ] && grep -q '^geo ' $L"
-  si "columna: UNA peticion a LRCLIB (la letra de la que suena)" test "$(wc -l < "$o/falso/peticiones.txt")" = 1
+  # (la 59, letra_a_tiempo: ademas de la peticion de siempre, UNA busqueda por si hay una letra mejor, con tiempo por palabra)
+  si "columna: UNA peticion a LRCLIB (la letra de la que suena) y como mucho una busqueda de una mejor" bash -c "[ \$(grep -c '^/api/get ' '$o/falso/peticiones.txt') = 1 ] && [ \$(wc -l < '$o/falso/peticiones.txt') -le 2 ]"
   read -r gL gR gT gB gA glh gnom <<< "$(analiza geo)"; glh=${glh%.*}; echo "   la columna: x $gL a $gR, y $gT a $gB, el verso que se canta en y $gA (renglon $glh px)"
   # la estrella en su extremo izquierdo (centro 117 + 1,5 radios de 71) queda a la izquierda de la columna: la cuenta es la de la rocola con 1024x768
   si "columna: el borde izquierdo ($gL) esta a la derecha de la estrella en su extremo izquierdo (centro minimo 117 + 1,05 radios de 71 = 192) y el derecho cerca del borde (1024 x 0,985)" test "$gL" -ge 185 -a "$gL" -le 230 -a "$gR" -ge 1000 -a "$gR" -le 1015
@@ -68,7 +69,7 @@ if [[ " $escenas " == *" palabras "* ]]; then
   o="$W/pal1"; export GEO="$o/letra.log"
   b44=$(analiza blanco "$CAPTURAS/pal1-44.png"); a44=$(analiza blanco "$CAPTURAS/pal0-44.png"); b46=$(analiza blanco "$CAPTURAS/pal1-46.png"); a46=$(analiza blanco "$CAPTURAS/pal0-46.png")
   echo "   blanco opaco a los 44 s: palabra por palabra $b44, renglon entero $a44; a los 46 s: $b46 y $a46"
-  si "palabras: sale con 0 y UNA peticion a LRCLIB" bash -c "[ \"\$(cat $o/salio)\" = 0 ] && [ \"\$(wc -l < $o/falso/peticiones.txt)\" = 1 ]"
+  si "palabras: sale con 0 y UNA peticion a LRCLIB (y como mucho una busqueda de una mejor)" bash -c "[ \"\$(cat $o/salio)\" = 0 ] && [ \$(grep -c '^/api/get ' $o/falso/peticiones.txt) = 1 ] && [ \$(wc -l < $o/falso/peticiones.txt) -le 2 ]"
   si "palabras: a media cancion solo lo ya dicho es blanco opaco (44 s: $b44 contra $a44 con el renglon entero) y algo ya se dijo" bash -c "[ $b44 -gt 300 ] && awk 'BEGIN { exit !($b44 < $a44 * 0.95) }'"
   si "palabras: el verso se va diciendo (a los 46 s hay mas blanco opaco que a los 44 s: $b46 contra $b44)" test "$b46" -gt "$b44"
   si "palabras: apagada (letra_palabras=0) el renglon entero esta opaco desde el principio (a los 44 s y a los 46 s igual: $a44 y $a46)" bash -c "awk 'BEGIN { d = $a46 - $a44; if (d < 0) d = -d; exit !(d < $a44 * 0.15) }'"
