@@ -8,6 +8,7 @@ set -u
 G=$(cd "$(dirname "$0")" && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA}"
 W=${W:-/tmp/rocola-infinito}
+export DUR=${DUR:-25}   # (tonos de 25 s: telefono-fila los hace de 120, y con esos esta prueba no alcanza a oir cuatro seguidas)
 export W SOLO_CORRE=1 SEGUNDOS=${SEGUNDOS:-600} PUERTO=${PUERTO:-18851}
 export EXTRA_ENV="ROCOLA_INF_MIN_SEG=5 ${EXTRA_ENV:-}"   # (la musica inventada son tonos de 25 s: el limite de 1:30 del infinito, bajado)
 bash "$G/../telefono-fila/prueba.sh" "$prog" > "$W.enlaces" 2>&1 &
