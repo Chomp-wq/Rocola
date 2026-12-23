@@ -2,7 +2,7 @@
 // reposo con musica) prueba el ligero y, mientras quepa en 60, el de arriba: unos segundos cada uno, solo con el cielo nuevo (nada de alternar con el
 // de antes) y contando solo cuadros asentados. De cada cuadro ENTERO se miran aparte la tarjeta (GL_EXT_disjoint_timer_query; sin el, glFinish) y
 // el procesador del hilo de la pantalla: esperar al monitor no cuenta. La guardia vuelve a mirar unos segundos cada 10 minutos (cada 2 si algo salio
-// mal) y baja el detalle si el tropiezo se repite; lo que bajo se vuelve a probar solo, con calma, y sube si cabe.
+// mal) y baja el detalle si el tropiezo se repite; lo que bajo se vuelve a probar solo, con calma, y sube si cabe. En la fiesta tambien se mide.
 // La bitacora dice el estilo, el nivel, los ms y los cuadros por segundo de cada pantalla: una vez por noche y al cambiar.
 // Pruebas: ROCOLA_CN_MIDE=nunca|ya (fuera de pantalla: nunca, y nivel el pedido o alto); ROCOLA_CN_MIDE_SEG (lo que dura cada muestra),
 // ROCOLA_CN_MIDE_CADA (segundos entre guardias y entre los dos fallos), ROCOLA_CN_INVENTA=«ligero,medio,alto» (ms de tarjeta inventados) o @ARCHIVO con
@@ -191,7 +191,8 @@ namespace Rocola
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             bool nuevo = RocolaOsCn.Encendido && !RocolaOsCn.Caido && !RocolaOsCnMotor.NoPuede && f != null && f.Cielo;
             bool mide = nuevo && RocolaOsCn.NivelPedido == 0;
-            int s = e.Eligiendo || Form1.RocolaOsFiestaVa ? -1 : e.Reposo > .99f ? 1 : (e.Pared && e.Reposo < .01f && e.Modo == 1) ? 0 : -1;
+            // (en la fiesta tambien: si no, una rocola que nunca se midio se quedaba en el ligero toda la noche. El cambio de detalle va con fundido)
+            int s = e.Eligiendo ? -1 : e.Reposo > .99f ? 1 : (e.Pared && e.Reposo < .01f && e.Modo == 1) ? 0 : -1;
             if (muestra == 1)
             {
                 if (!mide || s != sit) { if (!subiendo) sigue[sit] = prueba; muestra = 0; quietoDesde = -1; return; }   // (alguien toco o cambio la escena: otro rato)
