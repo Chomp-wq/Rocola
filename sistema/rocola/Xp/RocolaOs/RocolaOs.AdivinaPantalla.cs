@@ -548,6 +548,14 @@ namespace Rocola
             return advFoto.Tuyos.TryGetValue(a.Clave, out l) && l.Count > 0 || a.Id.Length > 0 && RocolaOsDoradoVa && RocolaOsAdvSpotifyListo();
         }
 
+        // UN DISCO QUE SE ABRE O SE LLENA SOLO (el del artista al acabar el «¡Lo encontramos!», el de Spotify elegido en el buscador, que se abre al llegar
+        // sus canciones, o el que ya se veia con «Cargando canciones…»): un VERDE de mas del que aprieta con prisa caia en la lista recien puesta y le
+        // cobraba la primera cancion. Mientras empieza a verse, ese VERDE no hace nada (desde RocolaOsUsoTecla).
+        private const int AbrioSoloMs = 1000;
+        private long abrioSoloMs;
+        private void RocolaOsAbrioSolo() { abrioSoloMs = Environment.TickCount64; }
+        private bool RocolaOsRecienAbierto(Tecla kc) { return abrioSoloMs != 0 && IsOK(kc) && Environment.TickCount64 - abrioSoloMs < AbrioSoloMs; }
+
         // ================================================================ el artista elegido: lo que la rocola ya tiene
         private void RocolaOsAdvAbreArtista()
         {
@@ -567,7 +575,7 @@ namespace Rocola
                 return;
             }
             CierraAsistente(); asistenteRegresando = false;
-            RocolaOsAdvSuelta();
+            RocolaOsAdvSuelta(); RocolaOsAbrioSolo();
             if (al == null) { RocolaOsAdvSueltaGuardada(); NavigateToAlbum(tuyos[0]); RocolaOs.Apunta(RocolaOsAdivina.Nombre, "«" + a.Nombre + "»: su pared"); return; }
             // como un disco abierto desde el buscador: ROJO vuelve a las 8 y a los 30 s sin tocar se cierra todo
             RocolaOsSpotifyVuelta v = new RocolaOsSpotifyVuelta { Escrito = "", Letra = currentLetter, Pagina = page, Elegido = selAlbumIndex };

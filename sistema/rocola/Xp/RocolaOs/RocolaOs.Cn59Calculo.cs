@@ -151,6 +151,7 @@ namespace Rocola
                 }
             }
         }
+        internal const double SinSol = -.32;   // (18 grados bajo la raya: de ahi para abajo las bovedas del sol van en cero)
         // LLEVA EL JUEGO a ese sol, luna y bruma (solo lo que cambio). Sin memoria nueva.
         internal void Calcula(RocolaOsCnJuego s, double alS, double alL, double haze)
         {
@@ -158,7 +159,7 @@ namespace Rocola
             bruma = haze;
             if (alS != s.AlS)
             {
-                if (alS > -.32) Boveda(s, alS, s.SA, s.SB); else { Array.Clear(s.SA); Array.Clear(s.SB); }
+                if (alS > SinSol) Boveda(s, alS, s.SA, s.SB); else { Array.Clear(s.SA); Array.Clear(s.SB); }
                 s.AlS = alS;
             }
             if (alL != s.AlL)

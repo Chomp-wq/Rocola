@@ -391,7 +391,7 @@ namespace Rocola
             songItems.Clear();
             for (int i = 0; i < a.Tracks.Count; i++) songItems.Add(a.Tracks[i]);
             if (songItems.Count == 0) RocolaOsFichaFilaCarga(a);   // (la 55, E1) sin ninguna: el renglon («Cargando canciones…» o «No hay canciones…»: PONER sobre el no cobra)
-            if (primera) { songSel = 0; songList.OlvidaPagina(); if (songPager != null) songPager.PonSinAnimar(0); }
+            if (primera) { songSel = 0; songList.OlvidaPagina(); if (songPager != null) songPager.PonSinAnimar(0); if (a.Tracks.Count > 0) RocolaOsAbrioSolo(); }   // (la 59) el «Cargando canciones…» se volvio la lista: un VERDE de mas no cobra la primera
             FillSongPage();
             songList.Invalidate();
         }

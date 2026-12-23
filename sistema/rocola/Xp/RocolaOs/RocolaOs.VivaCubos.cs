@@ -237,7 +237,7 @@ namespace Rocola
         // g2182: con los cubos cuadrados el de la elegida es mas ancho que el contorno: se vuelve a pintar encima, como en la maqueta
         private void RocolaOsVivaMarcoEncima()
         {
-            if (!RocolaOsViva.Cubos || !ShowAlbum || contourTex == IntPtr.Zero || GetContourRect == null) return;
+            if (!RocolaOsViva.Cubos || !ShowAlbum || !(WallOpacity * 255f >= 1f) || contourTex == IntPtr.Zero || GetContourRect == null) return;
             Rectangle r = GetContourRect();
             if (r.Width > 0 && r.Height > 0) stars.DrawQuad(contourTex, contourQuad);   // (contourQuad ya quedo puesto antes de los cubos)
         }

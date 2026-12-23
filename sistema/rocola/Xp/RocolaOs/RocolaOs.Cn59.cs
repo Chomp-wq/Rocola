@@ -42,6 +42,7 @@ namespace Rocola
         // LAS BOVEDAS (sol: 0 y 1; luna: 2 y 3), Nx x Ny x RGBA: las calcula un hilo de fondo. El motor las sube cuando cambia su numero (una por cuadro)
         internal readonly float[][] Boveda = new float[4][];
         internal readonly int[] BovedaVer = new int[4];
+        internal bool SinSol;                                               // las dos bovedas del sol estan en cero (el sol a mas de 18 grados bajo la raya)
         internal bool Listo;                                                // ya hay bovedas y todo tiene valor
         internal bool Salto;                                                // la hora o el clima saltaron («Ver como se veria», primer cuadro): que las nubes se rehagan de prisa
     }

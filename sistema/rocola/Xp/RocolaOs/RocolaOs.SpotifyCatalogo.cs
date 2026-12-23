@@ -697,7 +697,7 @@ namespace Rocola
                 RocolaOsSpotifyCatalogoDisco medio;
                 if (a.Tracks.Count > 0 && rocolaOsSpDeDisco.TryGetValue(a, out medio) && medio.Incompleto)
                 {
-                    if (yo == rocolaOsSpAbriendo && desdeBuscador && searchOpen && (searchOverlay.Escrito ?? "") == escritoAl) RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared);
+                    if (yo == rocolaOsSpAbriendo && desdeBuscador && searchOpen && (searchOverlay.Escrito ?? "") == escritoAl) { RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared); RocolaOsAbrioSolo(); }
                     return;
                 }
                 if (yo == rocolaOsSpAbriendo && (desdeBuscador ? searchOpen : (panelSongs.Visible && currentAlbum == a))) RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.Aviso);
@@ -714,7 +714,7 @@ namespace Rocola
                 if (searchOpen && (searchOverlay.Escrito ?? "") == escritoAl)
                 {
                     if (a.Tracks.Count == 0 && rocolaOsSpTodasOcultas.Contains(a)) RocolaOsSpotifyCatalogoTodasOcultasAviso(a);   // (2-12-2026, S2) no se abre
-                    else RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared);
+                    else { RocolaOsSpotifyCatalogoEntraDesdeBuscador(a, enPared); RocolaOsAbrioSolo(); }   // (la 59: se abrio al llegar, no al apretar)
                 }
                 return;
             }
@@ -722,6 +722,7 @@ namespace Rocola
             if (panelSongs.Visible && currentAlbum == a)
             {
                 if (a.Tracks.Count == 0 && rocolaOsSpTodasOcultas.Contains(a)) RocolaOsSpotifyCatalogoTodasOcultasAviso(a);   // (2-12-2026, S2) sale vacio, con el aviso
+                if (a.Tracks.Count > 0 && songItems.Count <= 1 && (songItems.Count == 0 || ReferenceEquals(songItems[0] as Track, rocolaOsFichaFila))) RocolaOsAbrioSolo();   // (la 59) estaba en «Cargando canciones…»: un VERDE de mas no cobra la primera
                 RocolaOsDpLlena(a);
                 RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: abierto, " + a.Tracks.Count.ToString(CultureInfo.InvariantCulture) + " canciones (llegaron)");
                 songList.OlvidaPagina();

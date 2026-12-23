@@ -140,6 +140,7 @@ namespace Rocola
             }
             j = hiloAire.Ahora;
             if (j == null) { Luz.Hay = false; c.Listo = false; return; }
+            c.SinSol = j.AlS <= RocolaOsCnAire.SinSol;
 
             // la escena: el horizonte, cuanto se oscurece y el agua, sin golpes (0,4 s)
             double ho = Lim(e.Horizonte / e.Alto - .012);

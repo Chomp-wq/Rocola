@@ -36,7 +36,7 @@ namespace Rocola
         // Cada tecla apretada (tambien sus repeticiones). true = la atendio el panel de letras.
         private bool RocolaOsUsoTecla(Tecla kc, bool repetida)
         {
-            rocolaOsRepetida = repetida;
+            rocolaOsRepetida = repetida; if (RocolaOsRecienAbierto(kc)) { rocolaOsRojo = 0; return true; }
             if (RocolaOsLetrasTecla(kc, repetida)) return true;
             if (!IsBack(kc)) { rocolaOsRojo = 0; return false; }   // cualquier otra tecla: era una combinacion
             if (searchOpen && searchOverlay != null && searchOverlay.Escrito.Length > 0) rocolaOsBorradoMs = Environment.TickCount64;

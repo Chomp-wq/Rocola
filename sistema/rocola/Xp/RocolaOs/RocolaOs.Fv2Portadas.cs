@@ -147,6 +147,7 @@ namespace Rocola
                 a.CoverPath = ruta;
                 Form1 r = RocolaOs.LaRocola;
                 if (r != null && r.albumView != null) r.albumView.Invalidate();
+                if (r != null && r.currentAlbum == a && r.panelSongs != null && r.panelSongs.Visible && r.cubeBox != null) r.cubeBox.Cover = r.LoadCover(a);   // el disco ya esta abierto: su cubo se quedaba sin portada hasta salir y volver a entrar
                 if (r != null && r.nowPlaying != null && r.nowPlaying.Disc == a) r.UpdateNowPlayingUI();   // es el de la que suena: su portada tambien abajo
             }
             catch { }

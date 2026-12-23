@@ -2745,7 +2745,7 @@ namespace Rocola
                     // Con la portada enfocada el halo crece con ella y toma su color (HaloArgb); si no, el de siempre.
                     float hx = hr.X, hy = hr.Y, hw = hr.Width, hh = hr.Height;
                     EnfocaCaja(ref hx, ref hy, ref hw, ref hh); RocolaOsVpaMarco(hr, ref hx, ref hy, ref hw, ref hh);   // ROCOLA OS g2041: (XP) EnfocaCaja(ref hx, ref hy, ref hw, ref hh); — (la 59, viva_marco) el halo viaja de un disco a otro
-                    stars.DrawGlow(hx + hw * 0.5f, hy + hh * 0.5f, Math.Max(hw, hh) * 0.85f, RocolaOsVpaHalo(HaloArgb()));   // ROCOLA OS g2042: (XP) stars.DrawGlow(hx + hw * 0.5f, hy + hh * 0.5f, Math.Max(hw, hh) * 0.85f, HaloArgb()); — (la 59, viva_marco) el halo respira
+                    if (WallOpacity * 255f >= 1f) stars.DrawGlow(hx + hw * 0.5f, hy + hh * 0.5f, Math.Max(hw, hh) * 0.85f, RocolaOsVpaHalo(HaloArgb()));   // ROCOLA OS g2042: (XP) stars.DrawGlow(hx + hw * 0.5f, hy + hh * 0.5f, Math.Max(hw, hh) * 0.85f, HaloArgb()); — (la 59, viva_marco) el halo respira
                 }
             }
             // Rejilla de discos: un quad por celda (textura ya resuelta arriba). Las celdas aun sin textura (recien
@@ -2789,7 +2789,7 @@ namespace Rocola
                     float rx = r.X, ry = r.Y, rw = r.Width, rh = r.Height;
                     EnfocaCaja(ref rx, ref ry, ref rw, ref rh); RocolaOsVpaMarco(r, ref rx, ref ry, ref rw, ref rh);   // el contorno crece con la portada enfocada   // ROCOLA OS g2043: (XP) EnfocaCaja(ref rx, ref ry, ref rw, ref rh);   // el contorno crece con la portada enfocada — (la 59, viva_marco) el contorno viaja de un disco a otro
                     SetTexQuadA(contourQuad, rx, ry, rx + rw, ry + rh, contU, contV, ((uint)(Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f) << 24) | RocolaOsDoradoTinte());   // ROCOLA OS g675: (XP) SetTexQuadA(contourQuad, rx, ry, rx + rw, ry + rh, contU, contV, ((uint)(Math.Max(0f, Math.Min(1f, WallOpacity)) * 255f) << 24) | 0x00FFFFFFu); — el contorno de la casilla elegida, dorado si es el disco dorado (RocolaOs/RocolaOs.DiscoDoradoCubierta.cs; los demas, el blanco de XP)
-                    stars.DrawQuad(contourTex, contourQuad);
+                    if (WallOpacity * 255f >= 1f) stars.DrawQuad(contourTex, contourQuad);   // ROCOLA OS g2560: (XP) stars.DrawQuad(contourTex, contourQuad); — en el reposo va transparente del todo: no se dibuja (las cuentas de arriba siguen)
                 }
             }
             // Cubos girando ENCIMA del contorno (igual orden que en CPU): primero el relevo, luego el seleccionado.
