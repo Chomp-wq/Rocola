@@ -149,6 +149,17 @@ namespace Rocola
             f.duenoHallados["a"].Hasta = Environment.TickCount64 + 500000;   // (la mas vieja de todas)
             f.RocolaOsDuenoBusca("Segundo", "");
             si("telefono-2: 500 hallazgos de esconder de otro telefono: el del dueno sigue y quedan 300 (" + f.duenoHallados.Count + ")", f.duenoHallados.ContainsKey("a") && f.duenoHallados.Count == 300 && f.duenoHallados.ContainsKey("b499"));
+
+            // ---------------- las listas de discos y de artistas de Spotify tampoco se vacian enteras
+            typeof(Form1).GetField("c59SpDiscos", Priv).SetValue(f, new Dictionary<string, C59Sp<RocolaOsSpotifyCatalogoDisco>>(StringComparer.Ordinal));
+            typeof(Form1).GetField("c59SpArtistas", Priv).SetValue(f, new Dictionary<string, C59Sp<RocolaOsSpotifyCatalogoArtista>>(StringComparer.Ordinal));
+            System.Text.StringBuilder sp = new System.Text.StringBuilder();
+            f.C59PonDiscoSp(sp, new RocolaOsSpotifyCatalogoDisco { Id = "mio" }, "Dueno");
+            for (int i = 0; i < 1000; i++) f.C59PonDiscoSp(sp, new RocolaOsSpotifyCatalogoDisco { Id = "d" + i }, "Encargado");
+            si("telefono-2: 1 000 discos de Spotify de otro telefono: el del dueno sigue, el ultimo tambien y no pasan del tope (" + f.c59SpDiscos.Count + ")", f.c59SpDiscos.ContainsKey("mio") && f.c59SpDiscos.ContainsKey("d999") && f.c59SpDiscos.Count >= C59SpDeja && f.c59SpDiscos.Count <= C59SpTope);
+            for (int i = 0; i < 1000; i++) f.C59SpGuarda(f.c59SpArtistas, "a" + i, new RocolaOsSpotifyCatalogoArtista { Id = "a" + i }, "Dueno");
+            bool recientes = true; for (int i = 850; i < 1000; i++) recientes &= f.c59SpArtistas.ContainsKey("a" + i);
+            si("telefono-2: artistas de Spotify: se van los mas viejos, quedan los 150 ultimos como minimo (" + f.c59SpArtistas.Count + ")", recientes && !f.c59SpArtistas.ContainsKey("a0") && f.c59SpArtistas.Count <= C59SpTope);
         }
     }
 }

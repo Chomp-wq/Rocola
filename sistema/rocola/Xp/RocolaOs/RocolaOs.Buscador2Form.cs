@@ -159,7 +159,9 @@ namespace Rocola
         {
             if (si.Kind == 0) return si.Display;
             if (si.Kind == 1) return si.AlbumRef != null ? si.AlbumRef.Name : si.Display;
-            return si.TrackRef != null ? RocolaOsB2QuitaPista(si.TrackRef.Title ?? "").Trim() : si.Display;
+            if (si.TrackRef == null) return si.Display;
+            string n = RocolaOsB2QuitaPista(si.TrackRef.Title ?? "").Trim(); RocolaOsT59SinCero(ref n);   // (la 59) tambien «08 Titulo», sin guion, como en las tarjetas
+            return n;
         }
         // «03 - Titulo» -> «Titulo» (lo mismo que hace XP con el numero de pista al buscar: MotorBusqueda.PrefijoPista)
         internal static string RocolaOsB2QuitaPista(string t)

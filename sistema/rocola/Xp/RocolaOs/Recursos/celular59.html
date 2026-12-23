@@ -497,7 +497,7 @@ async function busca(intento,desde){
   /* Spotify contesta despues: se le vuelve a preguntar a la rocola un par de veces */
   const falta=(+j.buscando&&i<8)||(!desde&&(S.tipo=='todo'||S.tipo=='spotify')&&!(j.spotify||[]).length&&!+j.frenado&&sp&&sp.ok&&i<2);
   S.buscando=!!falta;
-  if(falta)S.t=setTimeout(()=>{if(turno==S.turno&&vista()=='buscar')busca(i+1)},[700,1500][i]||2000);
+  if(falta)S.t=setTimeout(()=>{if(turno==S.turno)busca(i+1)},[700,1500][i]||2000);
   pinta()}
 function escrito(v){
   S.q=v;S.turno++;S.ambos=false;S.puestas={};S.r=null;clearTimeout(S.t);
@@ -867,13 +867,15 @@ H.algo=()=>D.algo?titH('Apuntado','Guardado a las '+esc(D.algo)+' con lo que pas
 H.sonomal=()=>titH('Sonó mal','Las últimas veces que se apuntó.')+(D.smTodas||[]).map((x,i)=>`<div class="t" data-k="sml${i}" style="margin-bottom:12px"><b>${esc(x.cuando)}</b><p style="white-space:pre-line;text-align:left;font-size:17px;line-height:1.35">${esc(x.texto)}</p>${smOir(x)}</div>`).join('')+`<button type="button" class="bt s" data-a="cierra">Cerrar</button>`;
 const smOir=x=>D.smUrl&&D.smF==x.f?`<audio controls data-k="sma" data-fijo="${esc(x.f)}" src="${esc(D.smUrl)}" style="width:100%;min-height:48px"></audio>`:`<button type="button" class="bt s" data-k="smb" data-a="sm-oir" data-v="${esc(x.f)}">Oír la grabación (20 segundos)</button>`;
 /* «Sonó mal»: lo apuntado y la grabación de esos 20 segundos (solo el teléfono del dueño) */
-function sonoMalHtml(){const l=D.sm;if(!l||!l.length)return `<p class="ch" data-k="sm0">${l?'Quedó apuntado, pero sin grabación.':'Preparando la grabación…'}</p>`;const x=l[0];
+function sonoMalHtml(){const l=D.sm;if(!l||!l.length)return `<p class="ch" data-k="sm0">${l?(D.smNoSe?'Quedó apuntado. No se pudo leer la grabación.':'Quedó apuntado, pero sin grabación.'):'Preparando la grabación…'}</p>`;const x=l[0];
   return `<div class="t" data-k="sm"><p style="white-space:pre-line;text-align:left;font-size:17px;line-height:1.35">${esc(x.texto)}</p>${smOir(x)}</div>`}
 async function sonoMalLee(vez){
+  let bien=false;   /* una lectura fallida no dice nada: se sigue preguntando, y «sin grabación» solo si la última contestó */
   for(let i=0;i<20;i++){const j=await trae('api/sonomal');if(D.smVez!=vez)return;
-    if(!j||j._mal){D.sm=[];break}
-    if(j.lista&&j.lista.length&&j.lista[0].f!=D.smAntes){D.sm=j.lista;break}
+    bien=!!j&&!j._mal;
+    if(bien&&j.lista&&j.lista.length&&j.lista[0].f!=D.smAntes){D.sm=j.lista;break}
     await new Promise(r=>setTimeout(r,700))}
+  D.smNoSe=!bien;
   if(!D.sm)D.sm=[];
   pinta()}
 H.revisa=x=>{const r=D.rv;if(!r)return titH('Revisando «'+esc(x.n)+'»','La rocola está revisando…')+cancela;
@@ -961,7 +963,7 @@ const A={
     const ids=j.ids||[];avisa(`<b>Entraron ${j.entraron}</b>${j.fuera?' ('+j.fuera+' ya no cupieron)':''}${j.min?'<br>Empieza en unos '+j.min+' min':''}`,ids.length?'Deshacer':'',()=>manda('api/c59/quita-varias',{ids:ids.join(',')}))},
   revisa:el=>{const n={nosuena:'No suena',spotify:'Spotify no sirve',semal:'Se ve mal',lenta:'Va lenta'}[el.dataset.v];D.rv=null;hoja('revisa',{n:n});trae('api/c59/revisa',{que:el.dataset.v}).then(j=>{if(j&&!j._mal){D.rv=j;pinta()}else if(hojaAct()=='revisa')cierraHoja()})},
   'revisa-boton':()=>{const r=D.rv;if(/pitido/.test(r.ruta))manda(r.ruta).then(j=>{if(j)avisa('Sonó el pitido')});else trasHoja(()=>rutaBoton(r.ruta))},
-  algo:async el=>{const que=el.dataset.v;D.sm=null;D.smUrl=null;D.smAntes='';if(que=='sono_mal'&&!esEnc()){const a=await trae('api/sonomal');D.smAntes=a&&a.lista&&a.lista[0]?a.lista[0].f:''}
+  algo:async el=>{const que=el.dataset.v;D.sm=null;D.smNoSe=false;D.smUrl=null;D.smAntes='';if(que=='sono_mal'&&!esEnc()){const a=await trae('api/sonomal');D.smAntes=a&&a.lista&&a.lista[0]?a.lista[0].f:''}
     const j=await manda('api/t55/algo-paso',{que:que});if(j&&j.apuntado){D.algo=j.apuntado;D.algoQue=que;pinta();if(que=='sono_mal'&&!esEnc())sonoMalLee(D.smVez=(D.smVez||0)+1)}},
   'sm-ver':()=>hoja('sonomal'),
   'sm-oir':async el=>{const f=el.dataset.v;try{const r=await fetch(B+'descarga/sonomal.wav?f='+enc(f),{cache:'no-store'});if(!r.ok)throw 0;D.smUrl=URL.createObjectURL(await r.blob());D.smF=f;pinta();const a=$('audio');if(a)a.play().catch(()=>{})}catch(e){avisa('No se pudo bajar la grabación')}},

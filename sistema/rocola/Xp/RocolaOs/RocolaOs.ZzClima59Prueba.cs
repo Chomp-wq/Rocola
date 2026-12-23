@@ -186,6 +186,14 @@ namespace Rocola
             RocolaOsCieloMuestra claro = RocolaOsCieloMuestra.De(RocolaOsClima.Forzar("claro")), oscuro = RocolaOsCieloMuestra.De(RocolaOsClima.Forzar("oscuro"));
             Si("nublado claro y oscuro no se ven igual", claro.Espesor < 0.2f && oscuro.Espesor > 0.7f && claro.Altas > 0.9f && oscuro.Bajas > 0.9f && RocolaOsClima.Forzar("pocas") != null && RocolaOsClima.Forzar("medio") != null);
 
+            // ---- la clave con el estilo «Nuevo»: cuenta solo si el nuevo de verdad anda ----
+            string antesReal = RocolaOs.Ajuste(RocolaOsCieloReal.Clave), antesCn = RocolaOs.Ajuste(RocolaOsCn.Clave); bool caido = RocolaOsCn.Caido;
+            RocolaOs.PonAjuste(RocolaOsCieloReal.Clave, "0"); RocolaOs.PonAjuste(RocolaOsCn.Clave, "1"); RocolaOsCn.Caido = false;
+            bool valeConNuevo = RocolaOsCieloReal.Pedida;
+            RocolaOsCn.Caido = true;
+            Si("clima_real=0: con el nuevo andando vale igual; si el nuevo se cayo, apagarla quita el clima de verdad", valeConNuevo && !RocolaOsCieloReal.Pedida);
+            RocolaOsCn.Caido = caido; RocolaOs.PonAjuste(RocolaOsCieloReal.Clave, antesReal); RocolaOs.PonAjuste(RocolaOsCn.Clave, antesCn);
+
             // ---- la lluvia continua ----
             bool sigue = true; float ant2 = 0f;
             for (float mm = 0f; mm <= 30f; mm += 0.05f) { float c = RocolaOsCieloAgua.CuantaLluvia(mm); if (c < ant2 || c - ant2 > 0.08f) sigue = false; ant2 = c; }
