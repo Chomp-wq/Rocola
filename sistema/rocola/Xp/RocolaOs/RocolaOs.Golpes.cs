@@ -56,6 +56,8 @@ namespace Rocola
 
         internal double Db;                                              // lo que le toca a esta cancion (0: ni se mira)
         private int visto = int.MinValue;
+        // (la 59) cambiar lo que le toca mientras suena (el interruptor del ecualizador automatico y el reparto al mover una barra)
+        internal void Pon(double db) { if (db != Db) { Db = db; visto = int.MinValue; } }
         private bool puesto;
         private double codo, techo, lleno;
         private float actual = float.NaN, meta = 1f, paso, pasoRapido, pasoNoche;

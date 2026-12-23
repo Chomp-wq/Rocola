@@ -462,6 +462,20 @@ namespace Rocola
             private int[] estimado;             // con que se estimo la ultima vez
             private bool asentado = true;
             internal long Topes;                // cuantas veces bajo la ganancia
+            // (la 59) el ecualizador automatico: las barras de ESTA cancion (null: la memoria de siempre). Van en la pieza: puede haber dos armadas a la vez
+            internal volatile int[] Auto;
+            internal double RealDb = double.NaN;   // (pico_real) el pico medido con que se armo (NaN: la cuenta)
+            internal bool Reparte;                 // (pico_real) al mover una barra, primero repartir «golpes sueltos» y despues bajar
+            internal bool Movio;                   // (pico_real, Spotify) cambio lo pedido mientras sonaba
+            private int[] inicial;                 // lo pedido al armar
+            private double subeArma = double.NaN;  // lo que la cuenta le sumaba a eso
+            private volatile bool rehaz;           // cambiaron los datos (el interruptor): volver a mirar el tope
+            internal void PonAuto(int[] barras, double tpAntes, double otros, float[] picos, double real)
+            {
+                TpAntesDb = tpAntes; OtrosDb = otros; Picos = picos; RealDb = real;
+                if (picos == null) { float[] tt, tp; RocolaOsPicosEq.Tipico('B', out tt, out tp); Tipicos = tp; }
+                Auto = barras; inicial = null; subeArma = double.NaN; rehaz = true;
+            }
             internal RocolaOsEqDuenoPieza(ISampleProvider s, Form1 o, bool memoriaBillar, int[] inicial)
             {
                 src = s; owner = o; billar = memoriaBillar; tasa = s.WaveFormat.SampleRate;
@@ -473,6 +487,7 @@ namespace Rocola
                     obj[b] = m; act[b] = m * 0.5; if (m != 0) { corre[b] = true; algo = true; }
                 }
                 estimado = (int[])obj.Clone();
+                this.inicial = (int[])obj.Clone();
             }
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }
             System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
@@ -484,6 +499,13 @@ namespace Rocola
                 Form1 o = owner;
                 if (o == null) return;
                 bool sin = o.EqDuenoSinPuesto;
+                int[] auto = billar ? Auto : null;
+                if (auto != null)
+                {   // (la 59) las barras de esta cancion mas los retoques; «oir sin ecualizador» quita solo los retoques
+                    int[] ret = RocolaOsEqAuto.RetoquesVivos;
+                    for (int b = 0; b < EcualizadorDueno.Bandas; b++) obj[b] = !valida[b] ? 0 : EcualizadorDueno.Acota(auto[b] + (sin ? 0 : ret[b]));
+                    return;
+                }
                 int[] mem = billar ? eqDuenoBillar : eqDuenoNormal;
                 for (int b = 0; b < EcualizadorDueno.Bandas; b++) obj[b] = (sin || !valida[b]) ? 0 : EcualizadorDueno.Acota(mem[b]);
             }
@@ -584,18 +606,31 @@ namespace Rocola
             }
             private void RevisaTope()
             {
-                bool cambio = techoCambio, quieto = true;
-                techoCambio = false;
+                bool cambio = techoCambio || rehaz, quieto = true;
+                techoCambio = false; rehaz = false;
                 for (int b = 0; b < EcualizadorDueno.Bandas; b++) { if (obj[b] != estimado[b]) cambio = true; if (act[b] != obj[b] * 0.5) quieto = false; }
                 if (!cambio && (asentado || !quieto)) return;
                 int[] m = new int[EcualizadorDueno.Bandas];
                 for (int b = 0; b < m.Length; b++) m[b] = quieto ? obj[b] : Math.Max(obj[b], (int)Math.Ceiling(act[b] * 2.0 - 1e-9));
                 Array.Copy(obj, estimado, obj.Length); asentado = quieto;
+                if (cambio) Movio = true;
                 if (double.IsNaN(TpAntesDb)) return;
                 double sube = RocolaOsPicosEq.SubeDb(m, tasa, TpAntesDb, Picos, Tipicos);
                 double lim = CDb - (TpAntesDb + OtrosDb + sube);
+                if (!double.IsNaN(RealDb))
+                {   // (la 59, pico_real) se parte del medido: solo cuenta lo que la cuenta dice que sube DE MAS que al armar
+                    if (double.IsNaN(subeArma)) subeArma = inicial != null ? RocolaOsPicosEq.SubeDb(inicial, tasa, TpAntesDb, Picos, Tipicos) : sube;
+                    lim = CDb - (RealDb + (sube - subeArma));
+                }
                 RocolaOsGananciaPieza g = Tope;
-                if (lim < g.GananciaDb - 1e-6) { g.TopeLin = (float)Math.Pow(10.0, lim / 20.0); Interlocked.Increment(ref Topes); }
+                double ganancia = g.ArmadaDb;
+                if (Reparte && billar && RocolaOsGolpes.Puesto && !RocolaOsGolpes.NocheCerca && RocolaOsNocheAhora >= 0.9999f)
+                {   // (la 59, C3) antes de bajar la cancion, «golpes sueltos» cubre lo que se pueda: la cancion no baja toda
+                    double golpes = g.GolpesArmaDb;
+                    if (lim < ganancia - 1e-6) golpes = Math.Min(RocolaOsGolpes.MaxDb, Math.Max(0.0, ganancia + g.GolpesArmaDb - lim));
+                    g.Golpes.Pon(golpes);
+                }
+                if (lim < ganancia - 1e-6) { g.TopeLin = (float)Math.Pow(10.0, lim / 20.0); Interlocked.Increment(ref Topes); }
                 else g.TopeLin = float.PositiveInfinity;
             }
         }
@@ -612,6 +647,16 @@ namespace Rocola
             private volatile RocolaOsGananciaPieza anterior;
             private bool empezo;
             internal readonly double GananciaDb;
+            // (la 59) el interruptor del ecualizador automatico: la otra ganancia (sobre la fija, en 0,3 s; 1 = la de armar, bit a bit)
+            private volatile float autoMeta = 1f;
+            private float autoAhora = 1f;
+            internal double GolpesArmaDb;              // los «golpes sueltos» con que se armo (o con la otra ganancia)
+            internal double ArmadaDb { get { float a = autoMeta; return a == 1f ? GananciaDb : GananciaDb + 20.0 * Math.Log10(a); } }
+            internal void PonAuto(double db, double golpes)
+            {
+                autoMeta = (float)Math.Pow(10.0, (db - GananciaDb) / 20.0); GolpesArmaDb = golpes; TopeLin = float.PositiveInfinity;
+                Golpes.Pon(golpes);
+            }
             // EL TOPE (a1 del 28-11-2026): si el dueno sube el ecualizador mientras suena y con la curva nueva el pico pasaria el techo, la pieza del
             // EQ pone aqui lo mas que puede ir la ganancia (lineal); nunca la sube de la fija. Infinito: sin tope.
             internal volatile float TopeLin = float.PositiveInfinity;
@@ -640,7 +685,7 @@ namespace Rocola
                 }
             }
             // la ganancia que lleva de verdad (dB): la fija o, si el EQ del dueno la topo, el tope
-            internal double EfectivaDb { get { float t = TopeLin; return t < Ganancia ? 20.0 * Math.Log10(Math.Max(1e-9, t)) : GananciaDb; } }
+            internal double EfectivaDb { get { float t = TopeLin; return t < Ganancia * autoMeta ? 20.0 * Math.Log10(Math.Max(1e-9, t)) : ArmadaDb; } }
             public WaveFormat WaveFormat { get { return src.WaveFormat; } }
             System.Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // NAudio 3 (Puente.cs)   // (30-11-2026, rendimiento) el delegado guardado en un campo: sin reservar uno por lectura
             public int Read(float[] buffer, int offset, int count)
@@ -649,7 +694,18 @@ namespace Rocola
                 bool golpes = Golpes.Prepara(src.WaveFormat.SampleRate);   // (la 59; antes de leer: la tecnica 1 pregunta la ganancia al leer)
                 int n = src.Read(buffer, offset, count);
                 if (n <= 0) return n;
-                float tope = TopeLin, meta = (tope < Ganancia ? tope : Ganancia) * Noche;
+                float am = autoMeta;
+                if (autoAhora != am)
+                {   // (la 59) de una ganancia a la otra en 0,3 s
+                    if (float.IsNaN(actual)) autoAhora = am;
+                    else
+                    {
+                        float p = (float)(n / 2 / (0.3 * Math.Max(1, src.WaveFormat.SampleRate)));
+                        autoAhora = autoAhora < am ? Math.Min(am, autoAhora + p) : Math.Max(am, autoAhora - p);
+                    }
+                }
+                float fija = Ganancia * autoAhora;
+                float tope = TopeLin, meta = (tope < fija ? tope : fija) * Noche;
                 if (float.IsNaN(actual)) actual = meta;
                 int fin = offset + (n & ~1);
                 if (actual == meta) { for (int i = offset; i < fin; i++) buffer[i] *= meta; if (golpes) Golpes.Aplica(buffer, offset, fin); return n; }
@@ -674,7 +730,9 @@ namespace Rocola
                 // anterior llevaba de golpes (o lo que le toca a esta): la diferencia entre las dos ganancias se va con la rampa de 20 ms de siempre
                 float de = a.Golpes.Suena;
                 if (de == 1f && !(Golpes.Db > 0.0 && RocolaOsGolpes.Puesto)) return;
-                float t = TopeLin, g = (t < Ganancia ? t : Ganancia) * Noche;
+                autoAhora = autoMeta;
+                float fija = Ganancia * autoAhora;
+                float t = TopeLin, g = (t < fija ? t : fija) * Noche;
                 if (!(g > 0f)) return;
                 float total = actual * de, golpes = Golpes.Parte(total / g, de);
                 Golpes.Arranca(golpes); actual = total / golpes;

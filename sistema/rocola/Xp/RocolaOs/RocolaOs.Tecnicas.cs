@@ -69,6 +69,8 @@ namespace Rocola
             todas.AddRange(RocolaOsTecnicasC.ClavesC());   // (55, TEC) las tecnicas del equipo: 9, 10 y 11
             todas.AddRange(RocolaOsGolpes.Claves());   // (la 59) «golpes sueltos» (RocolaOs.Golpes.cs)
             todas.AddRange(RocolaOsGrave.Claves());   // (la 59) el grave del billar (RocolaOs.Grave.cs)
+            todas.AddRange(RocolaOsEqAuto.Claves());   // (la 59) el ecualizador automatico (RocolaOs.EqAuto.cs)
+            todas.AddRange(RocolaOsPicoReal.Claves());   // (la 59) el golpe de verdad (RocolaOs.PicoReal.cs)
             return todas.ToArray();
         }
 
@@ -111,7 +113,8 @@ namespace Rocola
             {
                 RocolaOsTecnica tt = t;
                 List<UnicaFila> filas = mitades[n++ < mitad ? 0 : 1];
-                filas.Add(UnicaFilas.Interruptor(tt.Nombre, tt.Que, () => RocolaOs.AjusteSiNo(tt.Clave), v => UnicaTecnicaPon(tt.Clave, v), fabrica: RocolaOs.ClaveDe(tt.Clave)?.DeFabrica == "1", clave: tt.Clave, motivo: tt.Motivo, ayuda: tt.Ayuda));
+                Func<string> motivo = tt.Clave != RocolaOsTecnicas.KTono ? tt.Motivo : () => localAuto && RocolaOsEqAuto.Puesto ? "Lo sustituye el «Ecualizador automático»." : tt.Motivo == null ? null : tt.Motivo();   // (la 59)
+                filas.Add(UnicaFilas.Interruptor(tt.Nombre, tt.Que, () => RocolaOs.AjusteSiNo(tt.Clave), v => UnicaTecnicaPon(tt.Clave, v), fabrica: RocolaOs.ClaveDe(tt.Clave)?.DeFabrica == "1", clave: tt.Clave, motivo: motivo, ayuda: tt.Ayuda));
                 if (tt.MedirHoja != null)   // (la 57) lo que falta medir, en ambar, y su boton (en Ctrl+F3 y en el telefono)
                 {
                     UnicaFila ft = UnicaFilas.Texto(() => tt.Falta != null ? tt.Falta() : null, () => UnicaLuz.Aviso);

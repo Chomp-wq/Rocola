@@ -113,6 +113,8 @@ namespace Rocola
             internal RocolaOsMedidorVivo Vivo;
             internal RocolaOsGananciaPieza Ganancia;
             internal RocolaOsEqDuenoPieza EqDueno;
+            internal Track Original; internal bool Sombra, Copia;   // (la 59) para rehacer la ganancia al prender o apagar el ecualizador automatico
+            internal RocolaOsMedidorVivo Pico;   // (la 59, pico_real) Spotify: el medidor de su pico real
             internal SpectralTap Sbr;      // el DSEE de agudos_mp3 (a7 del 28-11-2026: aqui y no en CadenaCancion.Sbr, que XP enciende y apaga)
             internal float SbrCorteHz;     // su corte fijo, el de la cancion
             internal bool Respaldo;        // la nueva minima (a6): leer, ganancia fija, noche, fundido
@@ -413,21 +415,24 @@ namespace Rocola
                 if (q != null) { r.Medida = q; rapida = true; r.Como = "medida rapida al pedir"; }
             }
             { PlayItem npa = nowPlaying; if (npa != null && ReferenceEquals(npa.Song, original)) RocolaOsMedidaRapida.Armada = npa; }   // («Preparando canción…» se va)
+            // (la 59) EL ECUALIZADOR AUTOMATICO del billar: las barras de esta cancion, ANTES que la ganancia (RocolaOs.EqAuto.cs)
+            if (r.Cadena == 'B' && RocolaOsEqAuto.Puesto)
+                r.BarrasAuto = RocolaOsAutoBarras(r, t.Path, sombra ? original.Path : null, source.WaveFormat != null ? source.WaveFormat.SampleRate : 0, copia ? null : anterior);
             if (r.Cadena == 'A')
             {
                 r.Agudos = RocolaOsCadenasNuevas.Agudos;
                 if (RocolaOsTecnicas.TonoNuevo) r.TonoDb = RocolaOsTonoPedidoNuevo(sombra ? original.Path : t.Path);   // (55, TEA) la tecnica 25: el tono de la medida nueva
                 else if (RocolaOsCadenasNuevas.Tono) r.TonoDb = RocolaOsTonoPedido(sombra ? original.Path : t.Path);
             }
-            else if (RocolaOsTecnicas.TonoNuevo)
+            else if (RocolaOsTecnicas.TonoNuevo && r.BarrasAuto == null)
             {   // (55, TEA) y en la B, donde tono_parejo no hacia nada (la 59: con grave limpio, sin lo que subia de grave)
                 r.TonoEnteroDb = RocolaOsTonoPedidoNuevo(sombra ? original.Path : t.Path);
                 r.TonoDb = RocolaOsGrave.SinGrave(r.TonoEnteroDb);
             }
-            r.GananciaDb = RocolaOsGananciaNueva(r, t, original, sombra || copia, copia ? null : anterior);
+            r.GananciaDb = RocolaOsAutoGanancia(r, t, original, sombra || copia, copia ? null : anterior);   // (sin el automatico, la de siempre)
             if (r.Cadena == 'B') r.GraveTercios = RocolaOsGraveTercios(r, original, sombra, anterior);
 
-            RocolaOsArmada arm = new RocolaOsArmada { Receta = r };
+            RocolaOsArmada arm = new RocolaOsArmada { Receta = r, Original = original, Sombra = sombra, Copia = copia };
             string ca;
             bool flotante = rocolaOsComoSeAbrio.TryGetValue(source, out ca);
             if (flotante) arm.Fuente = ca;
@@ -505,16 +510,23 @@ namespace Rocola
             if (r.Cadena == 'B')   // (la 57: al momento, RocolaOs.TecnicasVivo.cs)
             {
                 string rutaTono = sombra ? original.Path : t.Path;
-                x = RocolaOsVivoTramo.Envuelve(x, r, "tono", RocolaOsVivo.HolguraPieza, () => !RocolaOsTecnicas.TonoNuevo ? "-" : RocolaOsGrave.Limpio ? "nuevo-g" : "nuevo", (e, primera) =>
+                x = RocolaOsVivoTramo.Envuelve(x, r, "tono", RocolaOsVivo.HolguraPieza, () => !RocolaOsTecnicas.TonoNuevo || RocolaOsEqAuto.Puesto ? "-" : RocolaOsGrave.Limpio ? "nuevo-g" : "nuevo", (e, primera) =>
                 {
-                    float[] td = primera ? r.TonoDb : RocolaOsTecnicas.TonoNuevo ? RocolaOsGrave.SinGrave(RocolaOsTonoPedidoNuevo(rutaTono)) : null;
+                    float[] td = primera ? r.TonoDb : RocolaOsTecnicas.TonoNuevo && !RocolaOsEqAuto.Puesto ? RocolaOsGrave.SinGrave(RocolaOsTonoPedidoNuevo(rutaTono)) : null;
                     if (td == null) return e;
                     RocolaOsTonoParejo tp = new RocolaOsTonoParejo(e, TonoParejoGanancias(td, r.Tasa));
                     return primera ? r.Anota(tp) : tp;
                 });
             }   // (55, TEA) la tecnica 25 en la B: despues de lo medido, antes del ecualizador del dueno
             if (r.Cadena == 'B') x = RocolaOsGravePon(x, r);   // (la 59) el grave limpio y la nota que retumba (RocolaOs.Grave.cs); apagados, de paso
-            arm.EqDueno = r.Anota(new RocolaOsEqDuenoPieza(x, this, r.Cadena == 'B', EqDuenoMedios(r.Cadena == 'B'))); x = arm.EqDueno;
+            arm.EqDueno = r.Anota(new RocolaOsEqDuenoPieza(x, this, r.Cadena == 'B', RocolaOsEqBarras(r))); x = arm.EqDueno;
+            if (r.Cadena == 'B') { arm.EqDueno.Auto = r.BarrasAuto; arm.EqDueno.RealDb = r.PicoRealDb; arm.EqDueno.Reparte = RocolaOsPicoReal.Puesto; }
+            // (la 59, pico_real) Spotify solo se puede medir sonando: un medidor mas, detras del ecualizador (no va en r.Piezas: el disco continuo empareja por tipo)
+            if (r.Cadena == 'B' && saltadoSeg <= 0 && RocolaOsPicoReal.Puesto && t.Path.StartsWith("spotify:", StringComparison.Ordinal) && !RocolaOsEqAutoDeNoche())
+            {
+                arm.Pico = new RocolaOsMedidorVivo(x); x = arm.Pico;
+                RocolaOsPicoVivoPrepara(arm, arm.Pico, t.Path, source);
+            }
             // (55, TEB) las tecnicas 4, 5 y 1 del billar (RocolaOs.TecnicasB.cs): despues del ecualizador del dueno y antes de la ganancia; la 1 conoce la ganancia fija (y su tope) para recortar en el techo de verdad
             {
                 RocolaOsArmada armB = arm; Func<double> gl = delegate { RocolaOsGananciaPieza ga = armB.Ganancia; if (ga == null) return 1.0; double gg = ga.Ganancia, tt = ga.TopeLin; return (tt < gg ? tt : gg) * ga.Golpes.Lin; }; double hol = RocolaOsTecnicasB.Holgura(r);
@@ -525,6 +537,7 @@ namespace Rocola
             SalidaNuevaSaludTap salud = x as SalidaNuevaSaludTap;
             arm.Ganancia = r.Anota(new RocolaOsGananciaPieza(x, this, r.GananciaDb)); x = arm.Ganancia;
             arm.Ganancia.Golpes.Db = r.GolpesDb;   // (la 59) «golpes sueltos»
+            arm.Ganancia.GolpesArmaDb = r.GolpesDb;
             if (salud != null) salud.Golpes = arm.Ganancia.Golpes;
             // a1: si el dueno mueve el EQ mientras suena, la pieza del EQ vuelve a estimar el pico con lo de esta cancion y topa la ganancia
             {

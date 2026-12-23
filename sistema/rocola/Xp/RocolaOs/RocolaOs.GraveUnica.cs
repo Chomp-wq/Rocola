@@ -14,7 +14,7 @@ namespace Rocola
         private UnicaHoja UnicaBillarHojaGrave()
         {
             Func<string> billar = RocolaOsTecnicas.SoloConBillar;
-            Func<string> sinLimpio = () => billar() ?? (RocolaOsGrave.Limpio ? null : "Primero enciende «Grave limpio».");
+            Func<string> sinLimpio = () => billar() ?? (RocolaOsGrave.Limpio ? null : RocolaOsEqAuto.Puesto ? "Lo sustituye el «Ecualizador automático»." : "Primero enciende «Grave limpio».");
             Func<string> sinNota = () => billar() ?? (RocolaOsGrave.Nota ? null : "Primero enciende «Quitar la nota que retumba».");
             string[] tres = { "Poco", "Medio", "Mucho" };
             // los avisos en ambar: solo salen cuando pasan
@@ -29,7 +29,7 @@ namespace Rocola
             return new UnicaHoja { Titulo = "El grave", Tarjetas = new[] {
                 UnicaTarjeta.Nueva("GRAVE LIMPIO", color, 0,
                 UnicaFilas.Interruptor("Grave limpio", "Baja el grave solo en las canciones que traen de más.", () => RocolaOs.AjusteSiNo(RocolaOsGrave.KLimpio),
-                    v => UnicaBillarPon(RocolaOsGrave.KLimpio, v ? "1" : "0"), fabrica: false, clave: RocolaOsGrave.KLimpio, motivo: billar,
+                    v => UnicaBillarPon(RocolaOsGrave.KLimpio, v ? "1" : "0"), fabrica: false, clave: RocolaOsGrave.KLimpio, motivo: () => billar() ?? (RocolaOsEqAuto.Puesto ? "Lo sustituye el «Ecualizador automático»." : null),
                     ayuda: "La 5 y la 25 dejan de subir grave; no sube el de ninguna canción ni las vuelve a medir. Con el tope de volumen bajo, las que toca quedan cerca de 1 dB más bajitas (alguna, 3)."),
                 UnicaFilas.Eleccion("Cuánto limpiar", "Se nota al momento.", tres, () => RocolaOsGrave.Grado,
                     k => UnicaBillarPon(RocolaOsGrave.KGrado, k.ToString(CultureInfo.InvariantCulture)), fabrica: 0, clave: RocolaOsGrave.KGrado, motivo: sinLimpio),

@@ -846,6 +846,7 @@ namespace Rocola
             PlayItem np = nowPlaying;
             if (np != null) RocolaOsMedidaMira(np, cadena);
             for (int i = 0; i < queue.Count && i < 16; i++) RocolaOsMedidaMira(queue[i], cadena);
+            if (cadena == 'B' && RocolaOsPicoReal.Puesto) RocolaOsPicoRealMira(ahoraL);   // (la 59) el pico de verdad de las de la cola
             // EL REPASO: la foto de la biblioteca (al empezar a trabajar, al acabar de armarse o cambiar, o si cambia la cadena). (2-12-2026, F3) La de
             // cada hora ya no se rehace aqui, en el hilo de la pantalla (recorrer y ordenar 30 000 canciones, de 30 a 50 ms con la biblioteca
             // llena): se le da otra vez al repaso la ultima lista y la pasada (mirar cada archivo) la hace el hilo de fondo; la lista solo se rehace

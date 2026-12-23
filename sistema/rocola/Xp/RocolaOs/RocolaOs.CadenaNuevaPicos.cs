@@ -117,9 +117,10 @@ namespace Rocola
         // (la 59, rendimiento) LA PRIMERA VEZ se calcula ahi mismo; despues la pantalla usa SIEMPRE la ultima hecha y la nueva se cuenta en un
         // hilo de fondo (la mediana de miles de medidas no se mueve de forma que se oiga, y antes el tiron caia al armar la cancion).
         private sealed class Res { internal float[] Tercios, Picos; internal bool Parcial; }   // (Parcial: contada antes de acabar de leer la tabla)
-        private sealed class Tip { internal int Version = -1, Calculando; internal long Ms; internal Res R; internal RocolaOsMedidaNueva[] RefT = new RocolaOsMedidaNueva[0], RefP = new RocolaOsMedidaNueva[0]; internal float[] Col = new float[0]; }
+        private sealed class Tip { internal int Version = -1, Calculando; internal long Ms; internal Res R; internal RocolaOsMedidaNueva[] RefT = new RocolaOsMedidaNueva[0], RefP = new RocolaOsMedidaNueva[0]; internal float[] Col = new float[0]; internal volatile int N; }
         private static readonly Tip[] tipicos = { new Tip(), new Tip() };
         internal const int TipicoMinimo = 3;
+        internal static int Medidas(char cadena) { return tipicos[cadena == 'B' ? 1 : 0].N; }   // (la 59) cuantas entraron en la ultima cuenta
         internal static object NuevoEstadoParaPrueba() { return new Tip(); }
         internal static bool CalculandoParaPrueba(object estado) { return Volatile.Read(ref ((Tip)estado).Calculando) != 0; }
         internal static void Tipico(char cadena, out float[] tercios, out float[] picos)
@@ -175,6 +176,7 @@ namespace Rocola
                 if (m.Tercios != null && m.Tercios.Length == RocolaOsMedidaNueva.Bandas) { if (nT == t.RefT.Length) Array.Resize(ref t.RefT, Math.Max(1024, nT * 2)); t.RefT[nT++] = m; }
                 if (m.PicosEq != null && m.PicosEq.Length == EcualizadorDueno.Bandas && m.TpDb > -150) { if (nP == t.RefP.Length) Array.Resize(ref t.RefP, Math.Max(1024, nP * 2)); t.RefP[nP++] = m; }
             }
+            t.N = nT;
             int cap = Math.Max(nT, nP);
             if (t.Col.Length < cap) t.Col = new float[Math.Max(1024, cap + (cap >> 3))];
             tercios = null; picos = null;

@@ -86,7 +86,7 @@ namespace Rocola
         // a1 del 28-11-2026; hasta entonces, lo maximo de la curva). 'otros': lo del tono parejo y los agudos (sin el EQ del dueno).
         private void RocolaOsDespues(RocolaOsReceta r, float[] tercios, double tpDb, float[] picos, out double dl, out double dtp, out double otros)
         {
-            RocolaOsDespuesCon(r, EqDuenoMedios(r.Cadena == 'B'), tercios, tpDb, picos, out dl, out dtp, out otros);
+            RocolaOsDespuesCon(r, RocolaOsEqBarras(r), tercios, tpDb, picos, out dl, out dtp, out otros);
         }
         internal static void RocolaOsDespuesCon(RocolaOsReceta r, int[] eq, float[] tercios, double tpDb, float[] picos, out double dl, out double dtp, out double otros)
         {
@@ -160,9 +160,19 @@ namespace Rocola
         // lo de esta cancion para el tope del EQ y el disco continuo (RocolaOsReceta: TpAntesEqDb, PicosEq, DtpOtrosDb, TechoDb)
         private static double RocolaOsAnota(RocolaOsReceta r, double l, double tpAntes, float[] picos, double dtp, double otros)
         {
-            r.TpAntesEqDb = tpAntes; r.PicosEq = picos; r.DtpOtrosDb = otros; r.TechoDb = RocolaOsCadenasNuevas.C - (tpAntes + dtp);
-            RocolaOsGolpesAnota(r, l, tpAntes + dtp);   // (la 59)
-            return RocolaOsG(l, tpAntes + dtp);
+            double tp = tpAntes + dtp;
+            r.PicoRealDb = RocolaOsPicoDe(r);   // (la 59, pico_real) medido de verdad, si lo hay
+            if (!double.IsNaN(r.PicoRealDb)) tp = r.PicoRealDb;
+            r.LDb = l;
+            r.TpAntesEqDb = tpAntes; r.PicosEq = picos; r.DtpOtrosDb = otros; r.TechoDb = RocolaOsCadenasNuevas.C - tp;
+            RocolaOsGolpesAnota(r, l, tp);   // (la 59)
+            return RocolaOsG(l, tp);
+        }
+        // el pico guardado de esta cancion con este ajuste (con su margen), solo de dia y con pico_real; NaN: la cuenta de siempre
+        private static double RocolaOsPicoDe(RocolaOsReceta r)
+        {
+            if (r.Cadena != 'B' || r.Midiendo || r.Ruta == null || !RocolaOsPicoReal.Puesto || RocolaOsEqAutoDeNoche()) return double.NaN;
+            return RocolaOsPicoReal.Busca(r.Ruta, RocolaOsPicoReal.Huella(r, RocolaOsEqBarras(r))) + RocolaOsPicoReal.MargenDb;
         }
 
         // LA GANANCIA DE ESTA CANCION en esta receta (en dB); r.Como dice de donde salio. En el hilo de la pantalla. 'anterior': la que suena, si esta
@@ -373,6 +383,7 @@ namespace Rocola
         private void RocolaOsTonoDePista(RocolaOsReceta r, string ruta)
         {
             if (r.Cadena == 'A') { r.TonoDb = RocolaOsTonoPedidoNuevo(ruta); return; }
+            if (r.BarrasAuto != null) return;   // (la 59) con el ecualizador automatico la 25 no va en la B
             r.TonoEnteroDb = RocolaOsTonoPedidoNuevo(ruta);
             r.TonoDb = RocolaOsGrave.SinGrave(r.TonoEnteroDb);
         }
@@ -390,10 +401,15 @@ namespace Rocola
                 if (m == null || m.Alg != RocolaOsMedidaNueva.Algoritmo || m.Muda) continue;
                 double dl, dtp, ot;
                 float[] tono = r.TonoDb, entero = r.TonoEnteroDb;
-                if (RocolaOsTecnicas.TonoNuevo && !string.Equals(tr.Path, ruta, StringComparison.OrdinalIgnoreCase)) RocolaOsTonoDePista(r, tr.Path);
+                int[] barras = r.BarrasAuto;
+                bool otra = !string.Equals(tr.Path, ruta, StringComparison.OrdinalIgnoreCase);
+                if (otra && barras != null) r.BarrasAuto = RocolaOsEqAuto.Barras(m.Tercios, RocolaOsEqAuto.Meta(false), m.CorteHz);   // (la 59) cada pista con SUS barras
+                if (RocolaOsTecnicas.TonoNuevo && otra) RocolaOsTonoDePista(r, tr.Path);
                 RocolaOsDespues(r, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
-                r.TonoDb = tono; r.TonoEnteroDb = entero;
-                if (string.Equals(tr.Path, ruta, StringComparison.OrdinalIgnoreCase)) { r.TpAntesEqDb = m.TpDb; r.PicosEq = m.PicosEq; r.DtpOtrosDb = ot; r.TechoDb = RocolaOsCadenasNuevas.C - (m.TpDb + dtp); }
+                r.BarrasAuto = barras; r.TonoDb = tono; r.TonoEnteroDb = entero;
+                double real = otra ? double.NaN : RocolaOsPicoDe(r);   // (la 59, pico_real) el de esta; las demas, la cuenta
+                if (!double.IsNaN(real)) dtp = real - m.TpDb;
+                if (!otra) { r.TpAntesEqDb = m.TpDb; r.PicosEq = m.PicosEq; r.DtpOtrosDb = ot; r.TechoDb = RocolaOsCadenasNuevas.C - (m.TpDb + dtp); r.PicoRealDb = real; }
                 double lp = m.Lufs + dl, w = Math.Max(1.0, m.Segundos);
                 pot += w * Math.Pow(10.0, lp / 10.0); peso += w; medidas++;
                 if (m.Segundos >= 30) { if (m.Lufs < lMin) lMin = m.Lufs; if (m.Lufs > lMax) lMax = m.Lufs; }
@@ -404,6 +420,7 @@ namespace Rocola
             if (recopilatorio && lMax > lMin && lMax - lMin > DispersionDiscoDb) return false;   // recopilatorio: cancion por cancion (solo al decidir el modo de la racha, en su primera pista: b10)
             double l = 10.0 * Math.Log10(pot / peso);
             g = RocolaOsG(l, tpMax); RocolaOsGolpesAnota(r, l, tpMax);   // (la 59)
+            r.LDb = l;
             r.Como = "el disco (" + medidas + " de " + pistas.Count + " pistas medidas): " + RocolaOsD1(l) + " LUFS, pico real " + RocolaOsD1(tpMax) + " dBTP";
             return true;
         }
