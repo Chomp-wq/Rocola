@@ -61,12 +61,12 @@ namespace Rocola
         // g2350 (al sacar una fugaz): con el cielo nuevo, ninguna cae casi a plomo
         private static void RocolaOsCnFugazInclina(bool radiante, ref float vx, float vy)
         {
-            if (!radiante && RocolaOsCnLz.Va && Math.Abs(vx) < .55f * Math.Abs(vy)) vx = (vx < 0 ? -.65f : .65f) * Math.Abs(vy);
+            if (!radiante && RocolaOsCn.Va && Math.Abs(vx) < .55f * Math.Abs(vy)) vx = (vx < 0 ? -.65f : .65f) * Math.Abs(vy);
         }
         // g2351 (al mandar las fugaces)
         private void RocolaOsCnFugaz(Tarjeta.Vtx[] v, int n)
         {
-            if (!RocolaOsCnLz.Va) { gpu.DrawShootStreaks(v, n / 3); return; }
+            if (!RocolaOsCn.Va) { gpu.DrawShootStreaks(v, n / 3); return; }
             if (cnFugazV == null) cnFugazV = new Tarjeta.Vtx[2 * RocolaOsCnFugazForma.Por];
             gpu.DrawShootStreaks(cnFugazV, RocolaOsCnFugazForma.Haz(v, n, cnFugazV) / 3);
         }
