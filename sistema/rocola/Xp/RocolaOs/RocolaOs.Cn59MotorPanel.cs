@@ -48,6 +48,7 @@ namespace Rocola
         private void RocolaOsCnPrepara()
         {
             cnQuiere = false;
+            if (!RocolaOsCn.Leido) RocolaOsCn.Lee();   // (al prender: sin esto, hasta el primer latido se veia el cielo anterior)
             RocolaOsCnMide.Empieza(this);
             int nivel = RocolaOsCnMide.Nivel();   // -1: el de antes
             RocolaOsCieloFoto fc = RocolaOsCielo.Foto;

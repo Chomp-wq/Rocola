@@ -96,13 +96,13 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  if(uFa.z>0.){vec2 w=(U-uAl)*a1/.052;float r=length(w);float hl=(exp(-r*r*.10)*.34+exp(-r*.55)*.26)*mix(1.,.34,nf);c=1.-(1.-c)*(1.-uTL*hl*uCq.x*uFa.z*(1.-.6*uW.w)*mix(.5,1.,gr));}
 #endif
 #ifdef SOL
- float dd=ds/.031;sd=smoothstep(1.10,.78,dd)*step(-.1,uSol.y+.12)*smoothstep(-.02,.0,su)*(1.-cx*.5)*(1.-uW.w);vec3 cd=pow(max(uTS,0.)/max(.001,max(uTS.r,max(uTS.g,uTS.b))),vec3(.55));cd=mix(cd,vec3(1.,.98,.86),alto);es=alto*smoothstep(-.02,.0,su)*(1.-cx*.6)*uCq.x;c=1.-(1.-c)*(1.-vec3(1.,.76,.38)*(exp(-ds*ds*140.)*.48+exp(-ds*ds*30.)*.16)*es);c=1.-(1.-c)*(1.-min(vec3(1.),cd*1.25)*(smoothstep(1.10,.78,dd)*mix(uCq.y,1.,.65*(1.-nf))+.55*exp(-dd*dd*.55)*uCq.x)*step(-.1,uSol.y+.12)*smoothstep(-.02,.0,su)*(1.-cx*.5)*(1.-uW.w));
+ float dd=ds/.031;sd=smoothstep(1.10,.78,dd)*step(-.1,uSol.y+.12)*smoothstep(-.02,.0,su)*(1.-cx*.5)*(1.-uW.w);vec3 cd=pow(max(uTS,0.)/max(.001,max(uTS.r,max(uTS.g,uTS.b))),vec3(.55));cd=mix(cd,vec3(1.,.98,.86),alto);es=alto*smoothstep(-.02,.0,su)*(1.-cx*.6)*mix(uCq.x,1.,.65*(1.-nf));c=1.-(1.-c)*(1.-vec3(1.,.76,.38)*(exp(-ds*ds*140.)*.48+exp(-ds*ds*30.)*.16)*es);c=1.-(1.-c)*(1.-min(vec3(1.),cd*1.25)*(smoothstep(1.10,.78,dd)*mix(uCq.y,1.,.65*(1.-nf))+.55*exp(-dd*dd*.55)*uCq.x)*step(-.1,uSol.y+.12)*smoothstep(-.02,.0,su)*(1.-cx*.5)*(1.-uW.w));
 #endif
  float dn=1.6/(v.y+.03),ai=1.-exp(-dn*.017*(1.+uW.z*.6));vec3 mu=vec3(0);for(int i=0;i<3;i++){float k=(U.x-uMu[i].w)*3.2;mu+=uMu[i].rgb*exp(-k*k);}
  vec3 Ln=(uCS+uCL)*n.r*.62*(1.-.10*uCq.w)+uAz*n.g*1.02+uAh*n.b*(.07+.30*pow(.5+.5*dot(normalize(v.xz+1e-5),normalize(uSol.xz+1e-5)),3.))*(.5+texture(uM,v.xz/(v.y+.06)*.11).b);vec3 cn=tm(Ln);cn=1.-(1.-cn)*(1.-(na*1.25+vec3(.03,.035,.05))*nf*(.55+.45*n.g));cn+=mu*(n.b*.55+n.g*.10)*uRa.x*smoothstep(.55,.0,v.y)*mix(1.,.62,nf);
  cn*=mix(1.,.45+1.25*n.g*n.g,nf*uW.w);cn+=vec3(.035,.05,.095)*nf*uW.w*smoothstep(.15,.85,n.b);
- // el relieve: grano por dentro, luz de un lado y sombra del otro
- cn*=1.+grano*(.30-.10*uW.w)*(.4+.6*ce.y)+(clamp(lado,-.45,.35)*(.40-.18*uW.w)+bu*(.55-.3*uW.w)*(.3+.7*ce.y))*(1.-.6*nk);
+ // el relieve: grano por dentro, luz de un lado y sombra del otro (el tope de bu: sin puntos blancos sueltos)
+ cn*=1.+grano*(.30-.10*uW.w)*(.4+.6*ce.y)+(clamp(lado,-.45,.35)*(.40-.18*uW.w)+min(bu,.05)*(.55-.3*uW.w)*(.3+.7*ce.y))*(1.-.6*nk);
  if(nk>0.)cn+=uTL*max(lado,0.)*.10*nk*uCq.x;
  cn=mix(cn,aire,clamp(ai,0.,.92));
  // la orilla se deshace con el ruido (el centro, lleno, se queda entero); de noche, pocas y delgadas
@@ -131,13 +131,18 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  // de dia, mientras alguien elige, todo el fondo mas tenue (nubes igual que el cielo); el disco del sol baja menos: ya lo baja su cuerpo
  c*=1.-.25*uCq.w*(1.-nf)*(1.-.6*sd);
  // una sombra suave de dia detras de las letras sin vidrio: la ficha de la atraccion (uAc.r > 0) o el renglon de arriba de la pared (uAc.r < 0)
- vec2 ls=(uv-vec2(.64,.57))*vec2(3.3,4.2);c*=1.-max(uAc.r,0.)*.34*exp(-dot(ls,ls)*dot(ls,ls))-max(-uAc.r,0.)*.40*smoothstep(.85,.96,uv.y);c+=(hz(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1.);}
+ vec2 ls=(uv-vec2(.64,.57))*vec2(3.3,4.2);c*=1.-max(uAc.r,0.)*.34*exp(-dot(ls,ls)*dot(ls,ls))-max(-uAc.r,0.)*.40*smoothstep(.85,.96,uv.y);
+#ifdef SOL
+ // el disco del sol, al final: las bajas del fondo (la pared, mientras alguien elige) no lo dejan gris
+ c=mix(c,max(c,cd*vec3(1.,.95,.78)),sd*(1.-nf));
+#endif
+ c+=(hz(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1.);}
 ";
         }
-        internal static readonly string VsEstrellas = Ini + Prec + Corr + @"in vec4 e;uniform mat3 uIn;uniform vec4 uCam;uniform vec2 uCen;uniform sampler2D uN;uniform vec4 uS,uAl,uTx;uniform float uTop,uKx;out vec4 co;
+        internal static readonly string VsEstrellas = Ini + Prec + Corr + @"in vec4 e;uniform mat3 uIn;uniform vec4 uCam;uniform vec2 uCen;uniform sampler2D uN;uniform vec4 uS,uAl,uTx;uniform float uTop,uKx,uTa;out vec4 co;
 void main(){vec3 v=uIn*vec3(cos(e.y)*cos(e.x),cos(e.y)*sin(e.x),sin(e.y));vec3 c=vec3(v.x,v.y*uCam.w-v.z*uCam.z,v.z*uCam.w+v.y*uCam.z);if(v.y<.01||c.z<.05){gl_Position=vec4(9,9,9,1);gl_PointSize=1.;co=vec4(0);return;}
  vec2 q=c.xy/c.z/uCam.xy+uCen;float m=e.z,br=pow(10.,-.4*(m-4.1)*.60);float h=fract(sin(dot(e.xy,vec2(127.1,311.7)))*43758.5),ti=1.-(.42-.22*v.y)*pow(.5+.5*sin(uS.x*(2.1+5.*h)+h*40.),2.)*step(m,6.4);
- float tr=1.-textureLod(uN,rn(v),0.).a;float d=length((q-uAl.xy)*vec2(uAl.w,1.));br*=ti*tr*uS.y*smoothstep(.0,.30,v.y)*smoothstep(uAl.z*1.0,uAl.z*2.6,d);if(m<4.5)br*=1.-uTop*.96*(1.-smoothstep(.12,.17,1.-q.y));
+ float tr=(1.-textureLod(uN,rn(v),0.).a)*(1.-.95*smoothstep(.75,.97,uTa));float d=length((q-uAl.xy)*vec2(uAl.w,1.));br*=ti*tr*uS.y*smoothstep(.0,.30,v.y)*smoothstep(uAl.z*1.0,uAl.z*2.6,d);if(m<4.5)br*=1.-uTop*.96*(1.-smoothstep(.12,.17,1.-q.y));
  // detras de los letreros de la atraccion (uTx: su caja, y desde arriba)
  vec2 fu=max(uTx.xy-q,q-uTx.zw);br*=1.-uKx*(m<5.6?.86:.5)*(1.-smoothstep(0.,.04,max(fu.x,fu.y)));
  vec3 k=mix(vec3(.62,.74,1.),vec3(1.,.97,.93),smoothstep(-.2,.55,e.w));k=mix(k,vec3(1.,.74,.48),smoothstep(.6,1.7,e.w));
@@ -147,12 +152,12 @@ void main(){vec3 v=uIn*vec3(cos(e.y)*cos(e.x),cos(e.y)*sin(e.x),sin(e.y));vec3 c
 ";
         internal const string FsEstrellas = Ini + "precision mediump float;in vec4 co;uniform float uCf;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;float g=exp(-r*(co.a>1.?9.:3.4))+(co.a>1.1?.16*(exp(-abs(p.x)*4.-abs(p.y)*26.)+exp(-abs(p.y)*4.-abs(p.x)*26.)):0.)*1.6;o=vec4(min(co.bgr*g*(1.-r),vec3(1.))*uCf,0.);}\n";
         // LAS GRANDES (graves) Y LAS MEDIANAS (voz y agudos). uS: tiempo, brillo, escala, renglon de abajo; uMs: graves, agudos, corte de grandes y de medianas
-        internal static readonly string VsGrandes = Ini + Prec + Corr + @"in vec4 e;uniform mat3 uIn;uniform vec4 uCam;uniform vec2 uCen;uniform sampler2D uN;uniform vec4 uS,uAl,uMs,uGe,uPo,uTx;uniform float uTop,uKx;out vec4 co;out float fo;
+        internal static readonly string VsGrandes = Ini + Prec + Corr + @"in vec4 e;uniform mat3 uIn;uniform vec4 uCam;uniform vec2 uCen;uniform sampler2D uN;uniform vec4 uS,uAl,uMs,uGe,uPo,uTx;uniform float uTop,uKx,uTa;out vec4 co;out float fo;
 void main(){co=vec4(0);fo=0.;float m=e.z;float gr=1.-smoothstep(uMs.z-.2,uMs.z+.2,m),me=(1.-smoothstep(uMs.w-.2,uMs.w+.2,m))*(1.-gr);
  vec3 v=uIn*vec3(cos(e.y)*cos(e.x),cos(e.y)*sin(e.x),sin(e.y));vec3 c=vec3(v.x,v.y*uCam.w-v.z*uCam.z,v.z*uCam.w+v.y*uCam.z);
  if(gr+me<.01||(e.x>6.2832&&e.x<=12.566)||v.y<.03||c.z<.05){gl_Position=vec4(9,9,9,1);gl_PointSize=1.;return;}
  vec2 q=c.xy/c.z/uCam.xy+uCen;float h=fract(sin(dot(e.xy,vec2(127.1,311.7)))*43758.5),h2=fract(h*57.31),ju=e.x>12.566?.55:1.;
- float tr=1.-textureLod(uN,rn(v),0.).a,d=length((q-uAl.xy)*vec2(uAl.w,1.)),sp=.80+.75*clamp((3.3-m)/4.2,0.,1.),gp=uMs.x*(.6+.4*h2),ch=uMs.y*pow(.5+.5*sin(uS.x*(4.+5.*h)+h*60.),5.);
+ float tr=(1.-textureLod(uN,rn(v),0.).a)*(1.-.95*smoothstep(.75,.97,uTa)),d=length((q-uAl.xy)*vec2(uAl.w,1.)),sp=.80+.75*clamp((3.3-m)/4.2,0.,1.),gp=uMs.x*(.6+.4*h2),ch=uMs.y*pow(.5+.5*sin(uS.x*(4.+5.*h)+h*60.),5.);
  float vi=tr*min(1.25,uS.y)*smoothstep(.03,.16,v.y)*smoothstep(uAl.z*1.0,uAl.z*1.9,d)*(.80+.20*sin(uS.x*(.9+1.9*h2)+h*40.));
  float tp=uTop*(1.-smoothstep(.12,.17,1.-q.y));vi*=1.-.9*tp;
  vec2 fu=max(uTx.xy-q,q-uTx.zw);float le=uKx*(1.-smoothstep(0.,.05,max(fu.x,fu.y)));vi*=1.-.9*le;
@@ -165,7 +170,7 @@ void main(){co=vec4(0);fo=0.;float m=e.z;float gr=1.-smoothstep(uMs.z-.2,uMs.z+.
 ";
         internal const string FsGrandes = Ini + "precision mediump float;in vec4 co;in float fo;uniform float uCf;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;vec2 a=abs(p);if(r>.42&&min(a.x,a.y)>.12)discard;float nu=exp(-r*mix(44.,150.,fo)),fi=mix(26.,62.,fo),cz=exp(-a.x*4.2-a.y*fi*(1.+a.x*1.6))+exp(-a.y*4.2-a.x*fi*(1.+a.y*1.6)),ha=exp(-r*13.),b=1.-r;vec3 c=(co.rgb*(ha*.30+cz)+mix(co.rgb,vec3(dot(co.rgb,vec3(.34))),.55)*nu*2.1)*b*b;o=vec4(min(c.bgr,vec3(1.))*uCf,0.);}\n";
         // la pantalla: la vuelta de antes y la nueva, segun lo que va
-        internal const string FsEstira = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uP,uQ;uniform float uK,uBase;uniform vec2 uDy;\nvoid main(){vec3 c=mix(texture(uP,uv-vec2(0.,uDy.x)).rgb,texture(uQ,uv-vec2(0.,uDy.y)).rgb,uK);float ab=1.-smoothstep(uBase-.02,uBase+.035,uv.y);c*=mix(1.,min(1.,.17/max(dot(c,vec3(.3,.55,.15)),.001)),ab);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;o=vec4(c.bgr,1.);}\n";
+        internal const string FsEstira = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uP,uQ;uniform float uK,uBase;uniform vec2 uDy;\nvec3 co(sampler2D t,float y){float e=max(-y,y-1.);if(e<=0.)return texture(t,vec2(uv.x,y)).rgb;y=clamp(y,.002,.998);float w=min(e*8.,.25);vec3 s=vec3(0);for(int i=-4;i<=4;i++)s+=texture(t,vec2(uv.x+float(i)*.25*w,y)).rgb*(5.-abs(float(i)));return s/25.;}\nvoid main(){vec3 c=mix(co(uP,uv.y-uDy.x),co(uQ,uv.y-uDy.y),uK);float ab=1.-smoothstep(uBase-.02,uBase+.035,uv.y);c*=mix(1.,min(1.,.17/max(dot(c,vec3(.3,.55,.15)),.001)),ab);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;o=vec4(c.bgr,1.);}\n";
         // el relampago, sobre lo ya pintado (suma): alumbra la nube por dentro
         internal const string FsRayo = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uN;uniform vec4 uR;\nvoid main(){vec4 n=texture(uN,(uv-.5)/1.08+.5);float g=n.g/max(n.a,.004);g*=g;vec2 d=(uv-uR.yz)*vec2(uR.w,1.);float ra=exp(-dot(d,d)*9.)*(.25+1.1*g)+.10;vec3 c=vec3(.66,.74,1.)*ra*uR.x*n.a+vec3(.30,.36,.62)*uR.x*.16;o=vec4(c.bgr,0.);}\n";
         // la luna: la textura que ya hornea el programa (fase, relieve, lunas especiales); de dia se suma, de noche casi tapa; la nube la tapa

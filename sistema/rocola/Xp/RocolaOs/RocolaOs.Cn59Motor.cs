@@ -60,6 +60,7 @@ namespace Rocola
         private static float dia;
         private static uint texVieja;                  // lo que se veia: se queda en la pantalla mientras se rehacen las imagenes (cambio de nivel)
         private static bool arrancado;                 // ya se puso el degradado del arranque
+        private static bool deArranque;                // lo que se esta fundiendo es ese degradado: la luna y las estrellas entran con el
         private static float mezcla;                   // de la vieja a la nueva (0 a 1)
         // EL HORIZONTE CON QUE SE PINTO cada imagen: si la escena cambio (pared, reposo), se ensenan corridas al de ahora (sin sol doble ni raya)
         private static readonly float[] horC = new float[3];
@@ -483,8 +484,8 @@ namespace Rocola
             // (ya con el cielo puesto, los programas que faltan, uno por cuadro)
             if (compilados < Programas && prisa <= 0) { int f = Falta(); if (f >= 0) { CompilaUno(f); GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); } }
             if (!pinta) return false;
-            if (texVieja != 0 && (mezcla += d.Dt / .8f) < 1f) Pantalla(d, texVieja, texC[a], mezcla, horVieja, horC[a]);
-            else { Borra(ref texVieja); Pantalla(d, texC[de], texC[a], k, horC[de], horC[a]); }
+            if (texVieja != 0 && (mezcla += d.Dt / .8f) < 1f) Pantalla(d, texVieja, texC[a], mezcla, horVieja, horC[a], deArranque ? mezcla : 1f);
+            else { Borra(ref texVieja); deArranque = false; Pantalla(d, texC[de], texC[a], k, horC[de], horC[a], 1f); }
             return true;
         }
         // AL PRENDER: un degradado del color de la hora (se ve mientras compila y sube) que luego se funde en el cielo
@@ -505,17 +506,17 @@ namespace Rocola
             }
             GL.ActiveTexture(GL.TEXTURE0 + 10);
             texVieja = Textura2D(1, n, (int)GL.RGBA, GL.RGBA, GL.UNSIGNED_BYTE, p, GL.CLAMP_TO_EDGE, GL.CLAMP_TO_EDGE, false);
-            horVieja = RocolaOsCn.Cuadro.Horizonte; mezcla = 0;
+            horVieja = RocolaOsCn.Cuadro.Horizonte; mezcla = 0; deArranque = true;
         }
         private static bool Vieja(in Dado d, bool pinta)
         {
             if (texVieja == 0 || !pinta) return false;
             GL.EnableVertexAttribArray(0); GL.Disable(GL.BLEND); GL.Disable(GL.SCISSOR_TEST);
-            Pantalla(d, texVieja, texVieja, 1f, horVieja, horVieja);
+            Pantalla(d, texVieja, texVieja, 1f, horVieja, horVieja, deArranque ? 0f : 1f);
             return true;
         }
 
-        private static void Pantalla(in Dado d, uint de, uint a, float k, float horDe, float horA)
+        private static void Pantalla(in Dado d, uint de, uint a, float k, float horDe, float horA, float entra)
         {
             RocolaOsCnCuadro c = RocolaOsCn.Cuadro;
             GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); GL.Viewport(0, 0, d.W, d.H);
@@ -541,7 +542,7 @@ namespace Rocola
                 GL.VertexAttribPointer(0, 2, GL.FLOAT, 0, 8, (IntPtr)q); GL.DrawArrays(GL.TRIANGLES, 0, 6);
             }
             // d) la luna, a resolucion entera
-            if (c.Fa[2] > .01f && d.LunaTex != 0 && c.LunaTapa > 0 && progLuna != null)
+            if (entra > 0f && c.Fa[2] > .01f && d.LunaTex != 0 && c.LunaTapa > 0 && progLuna != null)
             {
                 float r = .052f * d.LunaEscala, cx = c.LunaXy[0] * d.W, cy = (1 - c.LunaXy[1]) * d.H, rp = r * d.H * 1.04f;
                 if (cx > -rp && cx < d.W + rp && cy > -rp && cy < d.H + rp)
@@ -552,38 +553,38 @@ namespace Rocola
                     Prog l = progLuna;
                     GL.UseProgram(l.P); GL.Uniform2f(l.U("m"), mx, my);
                     GlMas.Uniform4f(l.U("uL"), c.LunaXy[0], c.LunaXy[1], r, d.W / (float)d.H);
-                    GlMas.Uniform4f(l.U("uK"), c.Fa[2] * RocolaOsCielo.CuerpoDe(c.Calma), c.Ex[1], d.LunaU, d.LunaV);
+                    GlMas.Uniform4f(l.U("uK"), c.Fa[2] * RocolaOsCielo.CuerpoDe(c.Calma) * entra, c.Ex[1], d.LunaU, d.LunaV);
                     GlMas.Uniform3f(l.U("uTint"), 1f, 1f - .2f * d.Oro, 1f - .5f * d.Oro);
                     Camara(l, c); Corrida(l, c); LunaNubes(l, c);
                     GL.VertexAttribPointer(0, 2, GL.FLOAT, 0, 8, (IntPtr)q); GL.DrawArrays(GL.TRIANGLES, 0, 6);
                 }
             }
             // e) las estrellas, una por una
-            if (c.Estrellas > .003f && progE != null && vboE != 0)
+            if (entra > 0f && c.Estrellas > .003f && progE != null && vboE != 0)
             {
                 GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE);
                 Prog e = progE;
                 GL.UseProgram(e.P); M3(e, "uIn", c.In); Camara(e, c); Corrida(e, c);
-                GL.Uniform1f(e.U("uTop"), modo == 1 ? 1f : 0f); Letreros(e, d); GL.Uniform1f(e.U("uCf"), RocolaOsCnCalma.Fina(c.Calma));
+                GL.Uniform1f(e.U("uTop"), modo == 1 ? 1f : 0f); Letreros(e, d); GL.Uniform1f(e.U("uCf"), RocolaOsCnCalma.Fina(c.Calma) * entra); GL.Uniform1f(e.U("uTa"), c.W[3]);
                 GlMas.Uniform4f(e.U("uS"), (float)(c.T % 4096), c.Estrellas * (1f + .22f * c.Fa[2]), d.W / 1280f, 1f);   // (con luna se siguen viendo)
                 GlMas.Uniform4f(e.U("uAl"), c.LunaXy[0], c.LunaXy[1], c.LunaTapa, d.W / (float)d.H);
                 GL.BindBuffer(GL.ARRAY_BUFFER, vboE);
                 GL.VertexAttribPointer(0, 4, GL.FLOAT, 0, 16, IntPtr.Zero);
                 GL.DrawArrays(GlMas.POINTS, 0, nEstrellas);
                 GL.BindBuffer(GL.ARRAY_BUFFER, 0);
-                if (RocolaOsCnGrandes.Encendido && progGr != null) LasGrandes(d, c);
+                if (RocolaOsCnGrandes.Encendido && progGr != null) LasGrandes(d, c, entra);
             }
             GL.Disable(GL.BLEND);
         }
         private static void Letreros(Prog p, in Dado d) { GlMas.Uniform4f(p.U("uTx"), d.Letreros.X, d.Letreros.Y, d.Letreros.Z, d.Letreros.W); GL.Uniform1f(p.U("uKx"), d.LetrerosK); }
         // las grandes y medianas, encima de las finas (RocolaOs.Cn59Grandes.cs)
-        private static void LasGrandes(in Dado d, RocolaOsCnCuadro c)
+        private static void LasGrandes(in Dado d, RocolaOsCnCuadro c, float entra)
         {
             RocolaOsCnGrandes.Corte(RocolaOsCnDatos.Listos.Grandes, c.In, c.Cam, d.Dt);
             Prog g = progGr;
             GL.UseProgram(g.P); M3(g, "uIn", c.In); Camara(g, c); Corrida(g, c);
             GlMas.Uniform4f(g.U("uS"), (float)(c.T % 4096), c.Estrellas, d.W / 1280f, d.Base);
-            GL.Uniform1f(g.U("uTop"), modo == 1 ? 1f : 0f); Letreros(g, d); GL.Uniform1f(g.U("uCf"), c.Calma);
+            GL.Uniform1f(g.U("uTop"), modo == 1 ? 1f : 0f); Letreros(g, d); GL.Uniform1f(g.U("uCf"), c.Calma * entra); GL.Uniform1f(g.U("uTa"), c.W[3]);
             GlMas.Uniform4f(g.U("uAl"), c.LunaXy[0], c.LunaXy[1], c.LunaTapa, d.W / (float)d.H);
             GlMas.Uniform4f(g.U("uMs"), RocolaOsCnGrandes.Graves, RocolaOsCnGrandes.Agudos, RocolaOsCnGrandes.CorteG, RocolaOsCnGrandes.CorteM);
             V4(g, "uGe", RocolaOsCnGrandes.Genero); V4(g, "uPo", RocolaOsCnGrandes.Portada);
