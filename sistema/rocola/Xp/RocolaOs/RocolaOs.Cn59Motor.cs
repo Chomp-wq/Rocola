@@ -516,9 +516,10 @@ namespace Rocola
             }
             // (ya con el cielo puesto, los programas que faltan, de uno en uno y espaciados; mientras alguien elige se espera, hasta 20 segundos)
             if (libres > 0) libres--;
-            else if (compilados < Programas && prisa <= 0 && (c.Calma > .99f || ++aplazado > LibresMax))
+            else if (compilados < Programas && prisa <= 0)
             {
-                int f = Falta(v0);
+                bool ya = v0 >= 0 && (v0 & 3) == 3 && !Hay(3 + Normales + (v0 >> 2));   // (el de la noche cerrada no espera: ahorra trabajo desde ahora)
+                int f = ya || c.Calma > .99f || ++aplazado > LibresMax ? Falta(v0) : -1;
                 if (f >= 0) { CompilaUno(f); if (noPuede) return false; GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); }
             }
             if (!pinta) return false;
