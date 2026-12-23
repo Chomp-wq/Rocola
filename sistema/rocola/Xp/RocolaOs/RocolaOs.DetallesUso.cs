@@ -10,7 +10,7 @@
 //   - EL SOL (O LA LUNA) DETRAS DEL TITULO DE LA FICHA (g2629): al mediodia el sol, amarillo claro, quedaba detras de la primera letra blanca de
 //     «En esta rocola». Solo mientras un astro cae sobre las letras, estas llevan una orilla oscura (las mismas letras en negro, corridas un
 //     poco); con el cielo libre detras no se dibuja nada de mas y todo se ve como siempre.
-//   - UN NOMBRE LARGUISIMO QUE SE RECORTA no parte un emoji ni una letra con su acento suelto por la mitad (g2628 y los demas recortes).
+//   - UN NOMBRE LARGUISIMO QUE SE RECORTA no parte un emoji ni una letra con su acento suelto por la mitad (g2628, g2670 a g2672 y los demas recortes).
 using System;
 using System.Globalization;
 
@@ -85,6 +85,18 @@ namespace Rocola
             if (!RocolaOs.Activo || alfa < .5f || !avisoCuadro.Has || avisoCuadro.Bmp == null) return;
             if (avisoCuadro.X >= panel.Right || avisoCuadro.X + avisoCuadro.Bmp.Width <= panel.Left || avisoCuadro.Y >= panel.Bottom || avisoCuadro.Y + avisoCuadro.Bmp.Height <= panel.Top) return;
             DibujaAviso();
+        }
+
+        // (CieloEnchufes, ya decidido con que cielo va este cuadro) lo de las nubes del estilo «Anterior» se suelta cuando el nuevo lleva 5 s a la vista
+        private long cnNubesDesde;   // desde cuando esta a la vista el cielo nuevo con las nubes de antes cargadas (0: no)
+        private void RocolaOsCnSueltaNubes()
+        {
+            if (!RocolaOsCn.Va || !RocolaOsCnMotor.Lista) cnNubesDesde = 0;
+            else if (RocolaOsNubesAtlas.Cargado)
+            {
+                if (cnNubesDesde == 0) cnNubesDesde = Environment.TickCount64;
+                else if (Environment.TickCount64 - cnNubesDesde > 5000 && RocolaOsNubesAtlas.Suelta()) RocolaOs.Apunta("cielo", "estilo «Nuevo»: soltadas las nubes del «Anterior» (" + RocolaOsNubesAtlas.SueltaTarjeta / 1024 + " KB de la tarjeta y " + RocolaOsNubesAtlas.SueltaMemoria / 1024 + " KB de memoria)");
+            }
         }
 
         private Tarjeta.Vtx[] fichaSombraV; private float fichaSombraK; private double fichaSombraMs; private SkiaSharp.SKBitmap fichaSombraDe;
