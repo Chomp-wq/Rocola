@@ -199,7 +199,7 @@ namespace Rocola
             if (estado == "sin_red") RocolaOsRedVigila.Sospecha("la API de Spotify no contesta");
             ApuntaCallado(texto ?? "sin red: Spotify no contesta; no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");   // (el mismo renglon, a lo mas uno cada 10 min)
         }
-        // (la 53, E3) UNA respuesta lenta (nuestro tope de 6 s para lo que alguien espera; el A4 con pausas de memoria de 0,5-1,5 s) no es «sin red»: a la
+        // (d60: y una cortada a la mitad cuenta igual) (la 53, E3) UNA respuesta lenta (nuestro tope de 6 s para lo que alguien espera; el A4 con pausas de memoria de 0,5-1,5 s) no es «sin red»: a la
         // primera solo se dice que no llego a tiempo y se sirve lo de la memoria; a la 2.a seguida, el freno de siempre (15 s a 5 min). Cualquier otro fallo, como antes.
         private static int lentosSeguidos;
         private static bool MarcaSinRedSiToca(Exception ex, bool conTope)
@@ -882,9 +882,24 @@ namespace Rocola
                     ultimoCodigo = cod;
                     if (cod == 200)
                     {
-                        api = "bien"; SinRedOk(); Interlocked.Exchange(ref ultimoExitoUnix, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                        try { using (Stream s = r.Content.ReadAsStream()) return JsonDocument.Parse(s); }
-                        catch (Exception ex) { error = "respuesta rara (" + ex.GetType().Name + ")"; return null; }
+                        // (d60) UN 200 CON LA RESPUESTA CORTADA (o que no es de Spotify) es una falla de la red, no una respuesta: se pide otra vez (si alguien la espera),
+                        // y si no, vale la copia guardada (Pasajero) y a la 2.a seguida el freno de «sin red». Antes la busqueda salia vacia teniendo copia. Y lo de «bien»
+                        // (que quita el freno y le dice al vigia que hay internet), solo con la respuesta entera
+                        JsonDocument doc = null; string cortada = null;
+                        try { using (Stream s = r.Content.ReadAsStream()) doc = JsonDocument.Parse(s); }
+                        catch (Exception ex) { cortada = ex.GetType().Name; }
+                        if (doc != null)
+                        {
+                            api = "bien"; SinRedOk(); Interlocked.Exchange(ref ultimoExitoUnix, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                            return doc;
+                        }
+                        Interlocked.Increment(ref fallos);
+                        bool otra = Interlocked.Increment(ref lentosSeguidos) >= 2;
+                        if (otra) MarcaSinRed();
+                        error = "sin red (la respuesta llego cortada: " + cortada + ")";
+                        ApuntaCallado(error + " (" + RutaSinConsulta(ruta) + ")");
+                        if (intento == 0 && reintenta && !otra) continue;
+                        return null;
                     }
                     if (cod == 429) { Frenada(r); error = "Spotify frena"; return null; }
                     if (cod == 401 && intento == 0) { OlvidaLlave(deUsuario); continue; }
@@ -1122,7 +1137,7 @@ namespace Rocola
                         return t;
                     }
                 }
-                catch (Exception ex) { error = "la llave vino rara (" + ex.GetType().Name + ")"; return null; }
+                catch (Exception ex) { error = "sin red al pedir la llave (llego cortada: " + ex.GetType().Name + ")"; return null; }   // (d60: es la red; vale la copia guardada)
             }
         }
 
