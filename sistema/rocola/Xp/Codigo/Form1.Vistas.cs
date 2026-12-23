@@ -2216,7 +2216,7 @@ namespace Rocola
                     // tocarla; ahora se calcula desde el mismo borde para los dos y siempre queda separacion.
                     int derContenido = r.Right - 14 - durW - quitaGen - quitaCola;
                     Rectangle tr = new Rectangle(r.X + (int)xTexto, r.Y, Math.Max(10, derContenido - 6 - r.X - (int)xTexto), r.Height);
-                    string text = (GetText != null) ? GetText(idx) : "";
+                    string text = (GetText != null) ? GetText(idx) : ""; RocolaOsD59bFila(g, ajuste, copia, medio, idx, text, ref tr);   // ROCOLA OS g2536: (XP) string text = (GetText != null) ? GetText(idx) : ""; — (la 59, dudas_59) quien canta en el renglon del disco de varios
 #if ROCOLA_GPU
                     PintaTextoMovil(g, ajuste, copia, medio, text, RocolaOsD59Letra(ajuste, text, tr.Width), txtB, tr, txtFmt);   // EN LINUX: PintaTextoMovil (TextoMovilGpu.cs, ya traducido): directo, con el lienzo y su estado; la letra es la de la vista: su Letra, directo   // ROCOLA OS g1931: (XP) PintaTextoMovil(g, ajuste, copia, medio, text, Font, txtB, tr, txtFmt);   // EN LINUX: PintaTextoMovil (TextoMovilGpu.cs, ya traducido): directo, con el lienzo y su estado; la letra es la de la vista: su Letra, directo — (la 59, disco_59) el nombre entero: letra mas chica antes de deslizarse
 #else

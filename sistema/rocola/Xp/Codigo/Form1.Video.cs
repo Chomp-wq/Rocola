@@ -535,7 +535,7 @@ namespace Rocola
 #if ROCOLA_GPU
                 if (gpuEnabled) tit = TituloSinPista(tit);
 #endif
-                nowFullText = tit; nowArtista = art;
+                nowFullText = tit; nowArtista = RocolaOsD59bArtista(nowPlaying, art);   // ROCOLA OS g2535: (XP) nowFullText = tit; nowArtista = art; — (la 59, dudas_59) y en la franja de lo que suena
             }
             else { nowFullText = RocolaOsT59Nada(); nowArtista = RocolaOsT59NadaSub(); }   // ROCOLA OS g1903: (XP) else { nowFullText = "Nada reproduciendose"; nowArtista = ""; } — (la 59, textos_59) sin nada sonando invita
             iaBadgeKind = MejActivo() ? 2 : 0;   // dorado = el DSEE espectral reconstruyendo DE VERDAD
@@ -545,7 +545,7 @@ namespace Rocola
             lblNext.Text = (queue.Count > 0) ? "Sigue:  " + queue[0].Display() : "Sigue:  -";
 #if ROCOLA_GPU
             if (gpuEnabled && queue.Count > 0 && !queue[0].IsVideo && queue[0].Song != null)
-                lblNext.Text = "Sigue:  " + queue[0].Song.Artist + " - " + TituloSinPista(queue[0].Song.Title);
+                lblNext.Text = "Sigue:  " + RocolaOsD59bArtista(queue[0], queue[0].Song.Artist) + " - " + TituloSinPista(queue[0].Song.Title);   // ROCOLA OS g2534: (XP) lblNext.Text = "Sigue:  " + queue[0].Song.Artist + " - " + TituloSinPista(queue[0].Song.Title); — (la 59, dudas_59) quien canta en lo que sigue
 #endif
             pastCola.Valor = queue.Count.ToString();
             LlenaPortaditas();

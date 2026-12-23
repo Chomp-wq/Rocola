@@ -224,7 +224,7 @@ namespace Rocola
             else
             {
                 string titulo = "", artista = "";
-                try { if (n.IsVideo) n.TituloArtista(out titulo, out artista); else if (n.Song != null) { titulo = n.Song.Title ?? ""; artista = n.Song.Artist ?? ""; } } catch { }
+                try { if (n.IsVideo) n.TituloArtista(out titulo, out artista); else if (n.Song != null) { titulo = n.Song.Title ?? ""; artista = RocolaOsD59bArtista(n, n.Song.Artist ?? ""); } } catch { }
                 double pos = -1, dur = -1;
                 try { IAudioSource r = n.IsVideo ? null : reader; if (r != null) { pos = r.CurrentTime.TotalSeconds; dur = r.TotalTime.TotalSeconds; } } catch { }
                 s.Append("{\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(TelTitulo(n, titulo)))).Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(artista)))
@@ -237,7 +237,7 @@ namespace Rocola
             {
                 PlayItem q = queue[i]; if (q == null) continue;
                 string t2 = "", a2 = "";
-                try { if (q.IsVideo) q.TituloArtista(out t2, out a2); else if (q.Song != null) { t2 = q.Song.Title ?? ""; a2 = q.Song.Artist ?? ""; } } catch { }
+                try { if (q.IsVideo) q.TituloArtista(out t2, out a2); else if (q.Song != null) { t2 = q.Song.Title ?? ""; a2 = RocolaOsD59bArtista(q, q.Song.Artist ?? ""); } } catch { }
                 s.Append(i > 0 ? "," : "").Append("{\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(TelTitulo(q, t2)))).Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(a2)))
                     .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(q))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(q))).Append('}');
             }
