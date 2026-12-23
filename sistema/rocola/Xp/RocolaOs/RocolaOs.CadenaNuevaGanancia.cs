@@ -146,7 +146,7 @@ namespace Rocola
             }
             if (r.Agudos) dtp0 += RocolaOsAgudosMargenDb;
             double margen = double.MaxValue; foreach (double v in quita) margen = Math.Min(margen, v);
-            if (RocolaOsNocheAhora < 0.999f || RocolaOsNocheQuitaGrave()) margen = Math.Min(margen, 0.0);
+            if (RocolaOsNocheAhora < 0.999f || RocolaOsNocheQuitaGrave() || RocolaOsGrave.DeNoche) margen = Math.Min(margen, 0.0);
             if (dl < dl0 - margen) dl = dl0 - margen;
             if (dtp < dtp0 - margen) { otros += dtp0 - margen - dtp; dtp = dtp0 - margen; }
         }

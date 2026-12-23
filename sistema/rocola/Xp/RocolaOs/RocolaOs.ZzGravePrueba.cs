@@ -78,13 +78,13 @@ namespace Rocola
                 bool local = localAuto;
                 try
                 {
-                    localAuto = true; RocolaOsGrave.Suelta();
+                    localAuto = true; RocolaOsGrave.Suelta(); RocolaOsGrave.ForzarNoche = false;
                     Claves(); Apagado(); Curvas(); Huella(); Ganancia(); Con25(); Renglon(); Otras(); Disco(); AlMomento(); Noche(); Gasto();
                 }
                 finally
                 {
                     for (int i = 0; i < claves.Length; i++) RocolaOs.PonAjuste(claves[i], antes[i]);
-                    localAuto = local; RocolaOsGrave.Suelta();
+                    localAuto = local; RocolaOsGrave.Suelta(); RocolaOsGrave.ForzarNoche = null;
                 }
                 Console.WriteLine(bien + " bien, " + mal + " mal");
                 return mal == 0 ? 0 : 1;
