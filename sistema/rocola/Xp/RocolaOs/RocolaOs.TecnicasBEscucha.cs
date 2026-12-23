@@ -25,6 +25,7 @@ namespace Rocola
         private static int RocolaOsEscuchaTecnicasB(string[] a)
         {
             if (!RocolaOs.Activo) { Console.Error.WriteLine("falta ROCOLA_OS=1"); return 2; }
+            RocolaOsGrave.ForzarNoche = false;   // (la 59) siempre «de dia», corra a la hora que corra (tambien «grave»)
             if (a.Length >= 2 && a[0] == "elige") return RocolaOsEscuchaEligeB(a[1]);
             if (a.Length >= 2 && a[0] == "grave") return RocolaOsEscuchaGraveB(a[1]);   // (la 59)
             if (a.Length < 5) { Console.Error.WriteLine("uso: rocola-xp --escucha-tecnicas-b SALIDA.wav CANCION.mp3 DESDE_S DURA_S BANDERAS|elige DIR   (con ROCOLA_OS=1 y ROCOLA_DATOS)"); return 2; }
