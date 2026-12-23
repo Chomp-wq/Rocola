@@ -193,6 +193,7 @@ namespace Rocola
                 if (hilo == null) hilo = RocolaOs.Hilo("dudas59-artista", delegate { Trabaja(avisa); });
             }
         }
+        internal static void OlvidaDespacio() { lock (cerrojo) despacio.Clear(); }   // (biblioteca nueva: lo que faltaba por leer de la anterior ya no sirve)
         private const int RespiroMs = 5;
         private static bool HayPrisa() { lock (cerrojo) return cola.Count > 0; }   // (alguien mira un disco que falta por leer)
         private static void Trabaja(Action avisa)
@@ -258,6 +259,7 @@ namespace Rocola
         // si la biblioteca es otra, se copia la LISTA de discos; los nombres se sacan y se limpian en un hilo de fondo
         internal void RocolaOsD59bTitulos()
         {
+            if (libBuilding) return;   // (las listas son del hilo que arma la biblioteca: se mira cuando acabe)
             int n = albums.Count;
             if (n == 0 || (n == rocolaOsD59bCuantos && ReferenceEquals(albums[0], rocolaOsD59bPrimero) && ReferenceEquals(albums[n - 1], rocolaOsD59bUltimo))) return;
             rocolaOsD59bCuantos = n; rocolaOsD59bPrimero = albums[0]; rocolaOsD59bUltimo = albums[n - 1];
@@ -291,8 +293,10 @@ namespace Rocola
         internal void RocolaOsD59bPrecarga()
         {
             if (!RocolaOsD59b.Va || ++rocolaOsD59bLatidos < 20) return;
+            if (libBuilding) return;   // (idem)
             int n = albums.Count;
             if (n == 0 || (n == rocolaOsD59bLeidos && ReferenceEquals(albums[0], rocolaOsD59bLeido1) && ReferenceEquals(albums[n - 1], rocolaOsD59bLeido2))) return;
+            rocolaOsD59bPedidos.Clear(); RocolaOsD59b.OlvidaDespacio();   // (biblioteca nueva: los discos de la anterior se sueltan)
             rocolaOsD59bLeidos = n; rocolaOsD59bLeido1 = albums[0]; rocolaOsD59bLeido2 = albums[n - 1];
             foreach (Album a in albums) if (a != null && !a.IsTop && RocolaOsD59b.Generico(a.Artist)) RocolaOsD59bPide(a, true);
         }
