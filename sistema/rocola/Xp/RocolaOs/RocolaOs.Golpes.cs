@@ -57,7 +57,13 @@ namespace Rocola
         internal double Db;                                              // lo que le toca a esta cancion (0: ni se mira)
         private int visto = int.MinValue;
         // (la 59) cambiar lo que le toca mientras suena (el interruptor del ecualizador automatico y el reparto al mover una barra)
-        internal void Pon(double db) { if (db != Db) { Db = db; visto = int.MinValue; } }
+        internal void Pon(double db, double seg = RampaSeg)
+        {
+            if (db == Db && seg == rampa) return;
+            if (db != Db && seg < RampaSeg && float.IsNaN(actual)) actual = 1f;   // (entran con su rampa, no de golpe)
+            Db = db; rampa = seg; visto = int.MinValue;
+        }
+        private double rampa = RampaSeg;
         private bool puesto;
         private double codo, techo, lleno;
         private float actual = float.NaN, meta = 1f, paso, pasoRapido, pasoNoche;
@@ -78,7 +84,7 @@ namespace Rocola
                 techo = Math.Pow(10.0, t / 20.0); codo = Math.Pow(10.0, (t - CodoDb) / 20.0);
                 // el redondeo entra del todo al llegar a su meta (o a 0,5 dB): asi, al volver a 1, se va sin escalon
                 lleno = 1.0 / Math.Max(1e-4, Math.Min(0.06, Db > 0.0 ? Math.Pow(10.0, Db / 20.0) - 1.0 : 0.06));
-                pasoRapido = (float)(1.0 / (RampaSeg * tasa));
+                pasoRapido = (float)(1.0 / (rampa * tasa));
                 pasoNoche = (float)((Math.Pow(10.0, MaxDb / 20.0) - 1.0) / (RampaNocheSeg * tasa));
             }
             float noche = Form1.RocolaOsNocheAhora;

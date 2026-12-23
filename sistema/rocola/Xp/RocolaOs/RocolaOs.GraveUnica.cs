@@ -14,7 +14,7 @@ namespace Rocola
         private UnicaHoja UnicaBillarHojaGrave()
         {
             Func<string> billar = RocolaOsTecnicas.SoloConBillar;
-            Func<string> sinLimpio = () => billar() ?? (RocolaOsGrave.Limpio ? null : RocolaOsEqAuto.Puesto ? "Lo sustituye el «Ecualizador automático»." : "Primero enciende «Grave limpio».");
+            Func<string> sinLimpio = () => billar() ?? (RocolaOsEqAuto.Puesto ? "Lo sustituye el «Ecualizador automático»." : RocolaOsGrave.Limpio ? null : "Primero enciende «Grave limpio».");
             Func<string> sinNota = () => billar() ?? (RocolaOsGrave.Nota ? null : "Primero enciende «Quitar la nota que retumba».");
             string[] tres = { "Poco", "Medio", "Mucho" };
             // los avisos en ambar: solo salen cuando pasan

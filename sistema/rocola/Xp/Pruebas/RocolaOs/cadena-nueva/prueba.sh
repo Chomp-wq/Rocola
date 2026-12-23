@@ -247,7 +247,7 @@ if [[ " $partes " == *" escena "* ]]; then
 fi
 if [[ " $partes " == *" billar "* ]]; then
   echo "== billar (la misma escena con el modo billar guardado: la B entera, medida despues de sus piezas)"
-  d=$(datos billar); printf 'noche=0\r\nlocal_auto=1\r\n' > "$d/rocola_config.txt"
+  d=$(datos billar); printf 'noche=0\r\nlocal_auto=1\r\n' > "$d/rocola_config.txt"; printf 'eq_auto_billar=0\n' >> "$d/rocola_os.txt"
   escena billar "$d" 78 ROCOLA_OS=cadena_nueva,medida_nueva,calidad-prueba,prueba-andamio
   o=$W/billar; b="$d/rocola_os_bitacora.txt"
   grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep '] B ' | sed 's/^/   bitacora: /' | cut -c1-300

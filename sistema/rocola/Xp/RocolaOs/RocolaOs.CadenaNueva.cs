@@ -78,7 +78,7 @@ namespace Rocola
                 Que = "la cadena de sonido nueva, la unica (la A; con el modo billar, la B); sus ajustes en Ctrl+F3 -> Sonido (agudos, tono parejo, copias), Bocinas (nivel y tope de los picos) y Billar",
                 DeFabrica = true, Siempre = true, Sonido = true,
                 Arranca = f => RocolaOsCadenaVieja.Arranca(),
-                Latido = f => { f.RocolaOsLatidoAprendida(); f.RocolaOsLatidoTresFallas(); },   // (4-12-2026, encargo N) la estimacion de las sin medir ya aprendida antes de que se pida una (RocolaOs.CadenaNuevaEstima.cs); (la 59, punto 26) tras 3 fallas seguidas, seguir con la cola (RocolaOs.TresFallas.cs)
+                Latido = f => { f.RocolaOsLatidoAprendida(); f.RocolaOsLatidoTresFallas(); f.RocolaOsEqAutoLatido(); },   // (4-12-2026, encargo N) la estimacion de las sin medir ya aprendida antes de que se pida una (RocolaOs.CadenaNuevaEstima.cs); (la 59, punto 26) tras 3 fallas seguidas, seguir con la cola (RocolaOs.TresFallas.cs)
                 Claves = new RocolaOsClave[]
                 {
                     RocolaOsClave.Entero(RocolaOsCadenasNuevas.ClaveNivel, -18, -30, -6, true, "cadena nueva: la sonoridad a la que va cada cancion (LUFS, BS.1770); desde la siguiente cancion"),
@@ -114,6 +114,7 @@ namespace Rocola
             internal RocolaOsGananciaPieza Ganancia;
             internal RocolaOsEqDuenoPieza EqDueno;
             internal Track Original; internal bool Sombra, Copia;   // (la 59) para rehacer la ganancia al prender o apagar el ecualizador automatico
+            internal bool Seguida, Auto0, Noche0, Noche; internal int[] Barras0; internal double Ganancia0, Golpes0;   // como se armo (RocolaOs.EqAuto.cs)
             internal RocolaOsMedidorVivo Pico;   // (la 59, pico_real) Spotify: el medidor de su pico real
             internal SpectralTap Sbr;      // el DSEE de agudos_mp3 (a7 del 28-11-2026: aqui y no en CadenaCancion.Sbr, que XP enciende y apaga)
             internal float SbrCorteHz;     // su corte fijo, el de la cancion
@@ -433,6 +434,7 @@ namespace Rocola
             if (r.Cadena == 'B') r.GraveTercios = RocolaOsGraveTercios(r, original, sombra, anterior);
 
             RocolaOsArmada arm = new RocolaOsArmada { Receta = r, Original = original, Sombra = sombra, Copia = copia };
+            if (r.Cadena == 'B') RocolaOsAutoRecuerda(arm, !copia && anterior != null && r.Como.StartsWith("disco continuo", StringComparison.Ordinal));
             string ca;
             bool flotante = rocolaOsComoSeAbrio.TryGetValue(source, out ca);
             if (flotante) arm.Fuente = ca;
@@ -529,7 +531,7 @@ namespace Rocola
             }
             // (55, TEB) las tecnicas 4, 5 y 1 del billar (RocolaOs.TecnicasB.cs): despues del ecualizador del dueno y antes de la ganancia; la 1 conoce la ganancia fija (y su tope) para recortar en el techo de verdad
             {
-                RocolaOsArmada armB = arm; Func<double> gl = delegate { RocolaOsGananciaPieza ga = armB.Ganancia; if (ga == null) return 1.0; double gg = ga.Ganancia, tt = ga.TopeLin; return (tt < gg ? tt : gg) * ga.Golpes.Lin; }; double hol = RocolaOsTecnicasB.Holgura(r);
+                RocolaOsArmada armB = arm; Func<double> gl = delegate { RocolaOsGananciaPieza ga = armB.Ganancia; if (ga == null) return 1.0; double gg = ga.Ahora, tt = ga.TopeLin; return (tt < gg ? tt : gg) * ga.Golpes.Lin; }; double hol = RocolaOsTecnicasB.Holgura(r);
                 x = r.Cadena == 'B' ? RocolaOsVivoTramo.Envuelve(x, r, "tecnicas", RocolaOsVivo.HolguraPieza, RocolaOsTecnicasB.Firma, (e, primera) => RocolaOsTecnicasB.Pon(r, e, gl, hol, primera))   // (la 57) la 4, la 5 y la 1 al momento
                     : RocolaOsTecnicasB.Pon(r, x, gl, hol);
             }

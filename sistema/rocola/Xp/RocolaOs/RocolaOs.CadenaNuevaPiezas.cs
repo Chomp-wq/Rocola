@@ -628,7 +628,7 @@ namespace Rocola
                 {   // (la 59, C3) antes de bajar la cancion, «golpes sueltos» cubre lo que se pueda: la cancion no baja toda
                     double golpes = g.GolpesArmaDb;
                     if (lim < ganancia - 1e-6) golpes = Math.Min(RocolaOsGolpes.MaxDb, Math.Max(0.0, ganancia + g.GolpesArmaDb - lim));
-                    g.Golpes.Pon(golpes);
+                    g.Golpes.Pon(golpes, RocolaOsGananciaPieza.RampaSeg);   // (al paso del tope: la suma no baja y vuelve a subir)
                 }
                 if (lim < ganancia - 1e-6) { g.TopeLin = (float)Math.Pow(10.0, lim / 20.0); Interlocked.Increment(ref Topes); }
                 else g.TopeLin = float.PositiveInfinity;
@@ -651,6 +651,7 @@ namespace Rocola
             private volatile float autoMeta = 1f;
             private float autoAhora = 1f;
             internal double GolpesArmaDb;              // los «golpes sueltos» con que se armo (o con la otra ganancia)
+            internal float Ahora { get { return Ganancia * autoMeta; } }   // la fija de ahora, en lineal (la tecnica 1 recorta con ella)
             internal double ArmadaDb { get { float a = autoMeta; return a == 1f ? GananciaDb : GananciaDb + 20.0 * Math.Log10(a); } }
             internal void PonAuto(double db, double golpes)
             {
@@ -694,6 +695,7 @@ namespace Rocola
                 bool golpes = Golpes.Prepara(src.WaveFormat.SampleRate);   // (la 59; antes de leer: la tecnica 1 pregunta la ganancia al leer)
                 int n = src.Read(buffer, offset, count);
                 if (n <= 0) return n;
+                golpes = Golpes.Prepara(src.WaveFormat.SampleRate);   // (otra vez: la pieza del EQ pudo cambiarlos junto con el tope al leer)
                 float am = autoMeta;
                 if (autoAhora != am)
                 {   // (la 59) de una ganancia a la otra en 0,3 s

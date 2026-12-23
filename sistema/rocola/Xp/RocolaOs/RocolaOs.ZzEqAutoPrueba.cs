@@ -17,7 +17,7 @@ namespace Rocola
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void RocolaOsRegistraEqAutoPrueba() { RocolaOsOrdenes.ConHilos("--prueba-eq-auto", RocolaOsPruebaEqAuto.Corre); }
+        internal static void RocolaOsRegistraEqAutoPrueba() { RocolaOsOrdenes.ConHilos("--prueba-eq-auto", RocolaOsPruebaEqAuto.Corre); RocolaOsOrdenes.ConHilos("--prueba-eq-auto-huella", RocolaOsPruebaEqAuto.Huella); }
 
         private static class RocolaOsPruebaEqAuto
         {
@@ -110,7 +110,7 @@ namespace Rocola
 
             private static void Cuentas()
             {
-                Si("de fabrica los dos apagados", RocolaOs.ClaveDe(RocolaOsEqAuto.Clave).DeFabrica == "0" && RocolaOs.ClaveDe(RocolaOsPicoReal.Clave).DeFabrica == "0");
+                Si("de fabrica: el automatico encendido y el golpe de verdad apagado", RocolaOs.ClaveDe(RocolaOsEqAuto.Clave).DeFabrica == "1" && RocolaOs.ClaveDe(RocolaOsPicoReal.Clave).DeFabrica == "0");
                 Si("sin medir, solo la curva fija (" + T(RocolaOsEqAuto.Barras(null, null, 0)) + ")", string.Join(",", RocolaOsEqAuto.Barras(null, null, 0)) == string.Join(",", RocolaOsEqAuto.Fija));
                 int[] carga = RocolaOsEqAuto.Barras(Tercios(10, 0), RocolaOsEqAuto.Fabrica, 0), flaca = RocolaOsEqAuto.Barras(Tercios(-10, 0), RocolaOsEqAuto.Fabrica, 0);
                 Si("a la cargada de grave le baja mas que a la flaca (63/125: " + T(carga) + " contra " + T(flaca) + ")", carga[1] < flaca[1] && carga[2] < flaca[2]);
@@ -142,6 +142,7 @@ namespace Rocola
                 Form1 f = Rocola();
 
                 // APAGADO
+                RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "0");
                 CadenaCancion c0 = Arma(f, uno, x);
                 RocolaOsArmada a0 = RocolaOsArmadaDe(c0);
                 Si("apagado: sin barras propias, sin medidor de mas, y la pieza nace con la curva guardada", a0.Receta.BarrasAuto == null && a0.EqDueno.Auto == null && a0.Pico == null && !a0.EqDueno.Reparte);
@@ -214,6 +215,8 @@ namespace Rocola
                     bajo && an.Ganancia.ArmadaDb <= ah.Ganancia.ArmadaDb + 1e-9);
                 Noche(f, false);
 
+                Fallas(f, d, x, uno, dos);
+
                 // SIN MEMORIA NUEVA POR BLOQUE
                 CadenaCancion cq = Arma(f, uno, x);
                 float[] bl = new float[2048];
@@ -235,6 +238,132 @@ namespace Rocola
                 t0 = Stopwatch.GetTimestamp();
                 RocolaOsNocheAhora = 0.8f; for (int i = 0; i < 20; i++) f.RocolaOsAutoBarras(rd, dos, null, 44100, null); RocolaOsNocheAhora = 1f;
                 Console.WriteLine("GASTO las barras de una cancion: " + N(us) + " us de dia; de noche " + N((Stopwatch.GetTimestamp() - t0) * 1e3 / Stopwatch.Frequency / 20) + " ms (en el hilo de la pantalla, al armar)");
+            }
+
+            // lo que encontro la revision (23-12-2026)
+            private static double[] Curva(RocolaOsArmada a) { return EcualizadorDueno.Respuesta(RocolaOsEqBarras(a.Receta), 44100, RocolaOsEqAuto.NocheHz); }
+            // ninguna frecuencia de 40 a 280 Hz pasa de la de hoy (sus barras guardadas; las canciones de la prueba no tienen tono) - 0,5 dB
+            private static bool BajoHoy(RocolaOsArmada a)
+            {
+                double[] c = Curva(a), h = EcualizadorDueno.Respuesta(eqDuenoBillar, 44100, RocolaOsEqAuto.NocheHz);
+                for (int i = 0; i < c.Length; i++) if (c[i] > h[i] - 0.48) return false;
+                return true;
+            }
+            private static double Vol(RocolaOsArmada a) { return a.Ganancia.ArmadaDb; }
+            // la que entra sin pausa detras de 'ant' (como el relevo del mismo disco)
+            private static CadenaCancion Detras(Form1 f, CadenaCancion ant, string ruta, float[] x)
+            {
+                f.cadenaSonando = ant; f.corteNocheRelevo = 0f;
+                try { return Arma(f, ruta, x); } finally { f.corteNocheRelevo = -1f; f.cadenaSonando = null; }
+            }
+            private static void Fallas(Form1 f, string d, float[] x, string uno, string dos)
+            {
+                // 'uno' cargada de grave (le baja mucho), 'dos' flaca (le sube): de flaca a cargada es el caso malo
+                RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "1"); Noche(f, false);
+                CadenaCancion a = Arma(f, dos, x);
+                Noche(f, true);
+                CadenaCancion b = Detras(f, a, uno, x);
+                RocolaOsArmada ab = RocolaOsArmadaDe(b);
+                Si("disco seguido de dia a noche: la que entra de noche no pasa de hoy aunque herede las barras de la flaca (" + T(ab.Receta.BarrasAuto) + " / " + T(RocolaOsArmadaDe(a).Receta.BarrasAuto) + ")",
+                    ab.Seguida && BajoHoy(ab));
+                Noche(f, false);
+                CadenaCancion a2 = Arma(f, dos, x), b2 = Detras(f, a2, uno, x);
+                Si("disco seguido de flaca a cargada de dia: las mismas barras y la misma ganancia o menos (techo)",
+                    T(RocolaOsArmadaDe(b2).Receta.BarrasAuto) == T(RocolaOsArmadaDe(a2).Receta.BarrasAuto) && Vol(RocolaOsArmadaDe(b2)) <= Vol(RocolaOsArmadaDe(a2)) + 1e-6);
+
+                // LA NOCHE ENTRA DE GOLPE con dos armadas de dia
+                f.cadenaSonando = a2; f.cadenaPreparada = b2;
+                double va = Vol(RocolaOsArmadaDe(a2)), vb = Vol(RocolaOsArmadaDe(b2));
+                Noche(f, true); RocolaOsNocheAhora = 0.8f; f.RocolaOsEqAutoLatido();
+                Si("la noche entra de golpe: las dos se rehacen sin pasar de hoy y sin subir (" + N(va) + " -> " + N(Vol(RocolaOsArmadaDe(a2))) + ", " + N(vb) + " -> " + N(Vol(RocolaOsArmadaDe(b2))) + ")",
+                    BajoHoy(RocolaOsArmadaDe(a2)) && BajoHoy(RocolaOsArmadaDe(b2)) && Vol(RocolaOsArmadaDe(a2)) <= va + 1e-9 && Vol(RocolaOsArmadaDe(b2)) <= vb + 1e-9);
+                Noche(f, false); f.RocolaOsEqAutoLatido();
+                Si("y al salir de golpe vuelven como estaban", Math.Abs(Vol(RocolaOsArmadaDe(a2)) - va) < 1e-6 && Math.Abs(Vol(RocolaOsArmadaDe(b2)) - vb) < 1e-6);
+
+                // INTERRUPTOR EN DISCO SEGUIDO (la segunda suena, la tercera preparada)
+                CadenaCancion c1 = Arma(f, uno, x), c2 = Detras(f, c1, dos, x), c3 = Detras(f, c2, uno, x);
+                f.cadenaSonando = c2; f.cadenaPreparada = c3;
+                double v2 = Vol(RocolaOsArmadaDe(c2)), v3 = Vol(RocolaOsArmadaDe(c3));
+                string b0 = T(RocolaOsArmadaDe(c2).Receta.BarrasAuto);
+                RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "0"); f.RocolaOsEqAutoCambio();
+                Si("apagado en disco seguido: la que suena conserva el volumen que heredo (" + N(v2) + " -> " + N(Vol(RocolaOsArmadaDe(c2))) + ") y la preparada no sube (" + N(Vol(RocolaOsArmadaDe(c3))) + ")",
+                    Math.Abs(Vol(RocolaOsArmadaDe(c2)) - v2) < 1e-6 && Vol(RocolaOsArmadaDe(c3)) <= Vol(RocolaOsArmadaDe(c2)) + 1e-6);
+                RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "1"); f.RocolaOsEqAutoCambio();
+                Si("y al volver a encender, las mismas barras y ganancias de antes", T(RocolaOsArmadaDe(c2).Receta.BarrasAuto) == b0 && T(RocolaOsArmadaDe(c3).Receta.BarrasAuto) == b0
+                    && Math.Abs(Vol(RocolaOsArmadaDe(c2)) - v2) < 1e-6 && Math.Abs(Vol(RocolaOsArmadaDe(c3)) - v3) < 1e-6);
+                // encender a media cancion una que entro apagada en disco seguido
+                RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "0");
+                c1 = Arma(f, uno, x); c2 = Detras(f, c1, dos, x); c3 = Detras(f, c2, uno, x);
+                f.cadenaSonando = c2; f.cadenaPreparada = c3; v2 = Vol(RocolaOsArmadaDe(c2));
+                RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "1"); f.RocolaOsEqAutoCambio();
+                Si("encendido en disco seguido: la union sigue con las mismas barras, la que suena a su volumen", Math.Abs(Vol(RocolaOsArmadaDe(c2)) - v2) < 1e-6
+                    && T(RocolaOsArmadaDe(c2).Receta.BarrasAuto) == T(RocolaOsArmadaDe(c3).Receta.BarrasAuto) && Vol(RocolaOsArmadaDe(c3)) <= Vol(RocolaOsArmadaDe(c2)) + 1e-6);
+
+                // LA TECNICA 1 recorta con la ganancia de ahora
+                RocolaOsArmada r2 = RocolaOsArmadaDe(c2);
+                Si("la tecnica 1 usa la ganancia de ahora", Math.Abs(20 * Math.Log10(r2.Ganancia.Ahora) - r2.Ganancia.ArmadaDb) < 1e-4);
+                f.cadenaSonando = null; f.cadenaPreparada = null;
+
+                // GRAVE LIMPIO encendido: de noche se sigue armando, y encima de el las barras quedan 0,5 dB bajo las suyas
+                RocolaOs.PonAjuste(RocolaOsGrave.KLimpio, "1");
+                Noche(f, true);
+                CadenaCancion g1 = Arma(f, uno, x);
+                Si("de noche con «Grave limpio»: su estante se sigue armando y las barras no pasan de las suyas", RocolaOsGrave.Limpio && BajoHoy(RocolaOsArmadaDe(g1)));
+                RocolaOs.PonAjuste(RocolaOsGrave.KLimpio, "0"); Noche(f, false);
+
+                // DATOS ROTOS: la curva fija, por la cadena B
+                string fija = T(RocolaOsEqAuto.Fija);
+                float[] mal = Tercios(5, 0); mal[6] = float.NaN; float[] mal2 = Tercios(5, 0); mal2[14] = float.PositiveInfinity;
+                bool rotos = T(RocolaOsEqAuto.Barras(mal, null, 0)) == fija && T(RocolaOsEqAuto.Barras(mal2, null, 0)) == fija;
+                string roto = Path.Combine(d, "roto.wav"); File.WriteAllBytes(roto, new byte[150]); Medida(roto, mal, -14, -3);
+                CadenaCancion r = f.RocolaOsCadenaNueva(new Track { Path = roto }, new Fuente(x), false, 0); f.publicacionAudio++;
+                RocolaOsArmada ar = RocolaOsArmadaDe(r);
+                Si("un tercio roto: la curva fija, con la cadena B (no el respaldo)", rotos && !ar.Respaldo && T(ar.Receta.BarrasAuto) == fija && double.IsFinite(Vol(ar)));
+                RocolaOs.PonAjuste(RocolaOsEqAuto.KMeta, "-12,-6,-8,-8,-9.9,-11.5,-14.5,1e30");
+                Si("una meta rara no se usa", RocolaOsEqAuto.Meta(false)[7] == RocolaOsEqAuto.Fabrica[7]);
+                RocolaOs.PonAjuste(RocolaOsEqAuto.KMeta, "");
+
+                // LOS RETOQUES no se borran al mover el sonido normal con el modo billar apagado
+                RocolaOs.PonAjuste(RocolaOsEqAuto.KRetoques, "0,0,0,0,0,0,0,1,0,0");
+                localAuto = false; f.EqDuenoCambiaBanda(3, 1.5); RocolaOsEqAuto.GuardaRetoques(); f.EqDuenoCero(false); RocolaOsEqAuto.GuardaRetoques(); localAuto = true;
+                Si("con el modo billar apagado los retoques no se tocan", RocolaOs.Ajuste(RocolaOsEqAuto.KRetoques) == "0,0,0,0,0,0,0,1,0,0");
+                RocolaOs.PonAjuste(RocolaOsEqAuto.KRetoques, "0,0,0,0,0,0,0,0,0,0");
+                RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "1");
+            }
+
+            // LA HUELLA CON EL ENCENDIDO (--prueba-eq-auto-huella): lo que sale de tres canciones inventadas (medida, Spotify sin medir y de noche)
+            internal static int Huella(string[] a)
+            {
+                string d = Path.Combine(Path.GetTempPath(), "eqauto-h-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(d);
+                bool local = localAuto, noche = nocheOn;
+                try
+                {
+                    localAuto = true; nocheOn = false; RocolaOsNocheAhora = 1f; RocolaOsGolpes.ForzarCerca = false;
+                    for (int i = 0; i < EcualizadorDueno.Bandas; i++) eqDuenoBillar[i] = new[] { -7, -9, -9, -3, -3, -1, 2, 3, 3, 0 }[i];
+                    RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "1"); RocolaOs.PonAjuste(RocolaOsEqAuto.KRetoques, "0,0,0,0,0,0,0,0,0,0"); RocolaOs.PonAjuste(RocolaOsEqAuto.KMeta, "");
+                    string uno = Path.Combine(d, "uno.wav"); File.WriteAllBytes(uno, new byte[100]);
+                    RocolaOsCadenasNuevas.Apunta("prueba"); RocolaOsMedidaTabla.Carga(); Medida(uno, Tercios(9, -3), -14, -3);
+                    Form1 f = Rocola(); float[] x = Musica(6);
+                    ulong todas = 14695981039346656037UL;
+                    foreach (string que in new[] { "medida", "spotify", "noche" })
+                    {
+                        Noche(f, que == "noche");
+                        CadenaCancion c = Arma(f, que == "spotify" ? "spotify:track:0000000000000000000001" : uno, x);
+                        float[] y = Saca(c.Salida, 88200 * 5);
+                        ulong h = 14695981039346656037UL;
+                        foreach (float v in y) { uint b = BitConverter.SingleToUInt32Bits(v); for (int k = 0; k < 32; k += 8) { h ^= (b >> k) & 255; h *= 1099511628211UL; } }
+                        todas = (todas ^ h) * 1099511628211UL;
+                        Console.WriteLine("HUELLA eq-auto " + que + " " + h.ToString("x16", CultureInfo.InvariantCulture) + " barras " + T(RocolaOsArmadaDe(c).Receta.BarrasAuto) + " ganancia " + N(RocolaOsArmadaDe(c).Ganancia.ArmadaDb));
+                    }
+                    Console.WriteLine("HUELLA eq-auto todas juntas " + todas.ToString("x16", CultureInfo.InvariantCulture));
+                    return 0;
+                }
+                finally
+                {
+                    Noche(Rocola(), false); localAuto = local; nocheOn = noche; RocolaOsNocheAhora = 1f; RocolaOsGolpes.ForzarCerca = null;
+                    try { Directory.Delete(d, true); } catch { }
+                }
             }
 
             // el pico real de un WAV de 16 bits en la cadena, y lo que la rocola hace con el

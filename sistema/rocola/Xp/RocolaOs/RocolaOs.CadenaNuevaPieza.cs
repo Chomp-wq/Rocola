@@ -54,6 +54,7 @@ namespace Rocola
         internal float[] TonoEnteroDb;              // (la 59) en la B con grave limpio: el pedido sin recortar (lo que sonaria apagado)
         internal int[] BarrasAuto;                  // (la 59) el ecualizador automatico: las barras de esta cancion (medios de dB); null: sin el
         internal double LDb = double.NaN;           // la sonoridad (con lo que va despues) con que se decidio su ganancia
+        internal double LHoyDb = double.NaN, GHoyDb = double.NaN;   // (la 59) con el ecualizador automatico: la sonoridad y la ganancia que saldrian hoy
         internal double PicoRealDb = double.NaN;    // (la 59, pico_real) el pico medido de verdad que se uso (dBTP, con su margen); NaN: la cuenta
         internal RocolaOsReceta Clon() { return (RocolaOsReceta)MemberwiseClone(); }
         internal float[] GraveTercios;              // (la 59) «grave limpio»: los tercios con que se decide cuanto baja su estante (RocolaOs.Grave.cs)

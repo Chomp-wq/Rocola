@@ -265,6 +265,7 @@ namespace Rocola
         // LA RACHA (b10): la carpeta de la racha que va y el modo que decidio su primera pista. true con la ganancia del disco si va por disco; false
         // si va cancion por cancion (r.Como lo dice) o no hay racha.
         private string rocolaOsRachaCarpeta; private bool rocolaOsRachaDisco;
+        private int[] rocolaOsRachaBarras;   // (la 59) las barras automaticas de la primera pista: con ellas se cuenta el disco (son las que van a sonar)
         private bool RocolaOsRacha(RocolaOsReceta r, Track original, string ruta, out double g)
         {
             g = 0;
@@ -279,8 +280,9 @@ namespace Rocola
             bool medida = r.Medida != null && !r.Medida.Muda;
             if (!sigue)
             {   // la PRIMERA de la racha (o suelta): decide el modo con las reglas de siempre
+                rocolaOsRachaBarras = r.BarrasAuto;
                 bool porDisco = disco != null && medida && RocolaOsGananciaDisco(r, disco, ruta, true, out g);
-                rocolaOsRachaCarpeta = carpeta; rocolaOsRachaDisco = porDisco;
+                rocolaOsRachaCarpeta = carpeta; rocolaOsRachaDisco = porDisco; rocolaOsRachaBarras = r.BarrasAuto;
                 return porDisco;
             }
             if (rocolaOsRachaDisco && disco != null && medida && RocolaOsGananciaDisco(r, disco, ruta, false, out g)) return true;
@@ -403,7 +405,7 @@ namespace Rocola
                 float[] tono = r.TonoDb, entero = r.TonoEnteroDb;
                 int[] barras = r.BarrasAuto;
                 bool otra = !string.Equals(tr.Path, ruta, StringComparison.OrdinalIgnoreCase);
-                if (otra && barras != null) r.BarrasAuto = RocolaOsEqAuto.Barras(m.Tercios, RocolaOsEqAuto.Meta(false), m.CorteHz);   // (la 59) cada pista con SUS barras
+                if (otra && barras != null) r.BarrasAuto = rocolaOsRachaBarras ?? barras;   // (la 59) en el disco seguido suenan las de la primera
                 if (RocolaOsTecnicas.TonoNuevo && otra) RocolaOsTonoDePista(r, tr.Path);
                 RocolaOsDespues(r, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
                 r.BarrasAuto = barras; r.TonoDb = tono; r.TonoEnteroDb = entero;
