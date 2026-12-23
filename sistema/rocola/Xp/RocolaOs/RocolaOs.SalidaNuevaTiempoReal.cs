@@ -198,7 +198,7 @@ namespace Rocola
                 if (d0 <= 0) return "";
                 GCKind k = d2 > 0 ? GCKind.FullBlocking : GCKind.Ephemeral;
                 GCMemoryInfo gi = GC.GetGCMemoryInfo(k);
-                if (d2 > 0) { GCMemoryInfo fo = GC.GetGCMemoryInfo(GCKind.Background); if (fo.Index > gi.Index) gi = fo; }   // (la 60) la mas nueva de las dos: antes, con UNA bloqueante en la sesion (las hay al arrancar), se echaba la culpa siempre a esa vieja aunque la del hueco fuera de fondo
+                if (d2 > 0) { GCMemoryInfo fo = GC.GetGCMemoryInfo(GCKind.Background); if (fo.Index > gi.Index) gi = fo; }   // (la 59) la mas nueva de las dos: antes, con UNA bloqueante en la sesion (las hay al arrancar), se echaba la culpa siempre a esa vieja aunque la del hueco fuera de fondo
                 System.Text.StringBuilder sb = new System.Text.StringBuilder(160);
                 sb.Append("; limpiezas en ese hueco: ").Append(d0 - d1).Append(" de generacion 0, ").Append(d1 - d2).Append(" de 1 y ").Append(d2).Append(" de 2");
                 if (gi.Index > 0)

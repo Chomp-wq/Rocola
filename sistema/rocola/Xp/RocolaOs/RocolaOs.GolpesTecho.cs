@@ -17,6 +17,13 @@ namespace Rocola
         private const int Pasos = 64, Gruesos = 8;
         private const double BajoTechoDb = 0.02;                               // al bajarlo, un pelo por debajo
         private static readonly float[] sinc = Tabla();                        // [paso, 48]: el valor en i + paso/64 con los cuadros i-23 a i+24
+        private static readonly float norma = Norma();                         // lo mas que puede multiplicar ese sinc
+        private static float Norma()
+        {
+            float m = 1f;
+            for (int f = 0; f < Pasos; f++) { float s = 0f; for (int k = 0; k < 2 * Medio; k++) s += Math.Abs(sinc[f * 2 * Medio + k]); if (s > m) m = s; }
+            return m;
+        }
         private static float[] Tabla()
         {
             float[] h = new float[Pasos * 2 * Medio];
@@ -108,16 +115,24 @@ namespace Rocola
         // los pares (i, i+1) de desde a hasta
         private void Mira(int desde, int hasta)
         {
-            float mitad = 0.5f * techo, cerca = 0.97f * techo;
+            float mitad = 0.5f * techo, cerca = 0.97f * techo, poco = techo / norma, algo = 0.6f * techo;
             float[] a = iz, b = de;
+            if (hasta <= desde) return;
+            int de0 = desde - Medio + 1, cuantos = hasta - desde + 2 * Medio - 1;
+            bool dos = !a.AsSpan(de0, cuantos).SequenceEqual(b.AsSpan(de0, cuantos));   // (la B es mono: casi siempre basta un canal)
+            int alta = int.MinValue;       // la ultima muestra de las que entran en la cuenta que no es floja
+            for (int k = desde - Medio + 1; k < desde + Medio; k++) if (Math.Abs(a[k]) > poco || Math.Abs(b[k]) > poco) alta = k;
             for (int i = desde; i < hasta; i++)
             {
+                if (Math.Abs(a[i + Medio]) > poco || Math.Abs(b[i + Medio]) > poco) alta = i + Medio;
+                if (alta < i - Medio + 1) continue;   // (sus 48 cuadros son flojos: ni entre muestras llega)
                 float m = Math.Max(Math.Max(Math.Abs(a[i]), Math.Abs(a[i + 1])), Math.Max(Math.Abs(b[i]), Math.Abs(b[i + 1])));
-                if (m < mitad) continue;   // (lejos del techo: ni entre muestras llega)
+                // con las dos vecinas bajo la mitad, un pico entre ellas (solo pasa con agudos de mas de 14,7 kHz) cae cerca del centro: basta mirar ahi
+                if (m < mitad && Suma(a.AsSpan(i - Medio + 1, 2 * Medio), Pasos / 2) <= algo && (!dos || Suma(b.AsSpan(i - Medio + 1, 2 * Medio), Pasos / 2) <= algo)) continue;
                 for (int v = 0; v < 8; v++)
                 {
                     int f, f2; float p = Pico(a, i, cerca, out f);
-                    if (a[i] != b[i] || a[i + 1] != b[i + 1]) { float p2 = Pico(b, i, cerca, out f2); if (p2 > p) { p = p2; f = f2; } }
+                    if (dos) { float p2 = Pico(b, i, cerca, out f2); if (p2 > p) { p = p2; f = f2; } }
                     if (p <= techo) break;
                     Baja(i, f, 1.0 - techo * Math.Pow(10.0, -BajoTechoDb / 20.0) / p);
                     if (v == 0) { Bajadas++; System.Threading.Interlocked.Increment(ref BajadasDeTodas); }

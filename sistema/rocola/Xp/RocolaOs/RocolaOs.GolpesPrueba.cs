@@ -171,6 +171,22 @@ namespace Rocola
                         Si("doce senales de golpes al azar: lo peor, " + N(peor) + " dB del techo (sin la pieza +" + N(peorSin) + "), sin perder ni una muestra", peor <= 0.0 && peorSin > 0.5 && largos == 0);
                     }
                     {
+                        // agudos de mas de 14,7 kHz: el pico cae entre dos muestras flojas (y estereo con las dos vecinas iguales)
+                        float[] x = new float[Sr], z = new float[Sr]; uint s = 7;
+                        for (int i = 0; i < Sr / 2; i++)
+                        {
+                            x[2 * i] = x[2 * i + 1] = (float)(Lin(C - g) * Math.Clamp(1.6 * Math.Sin(2 * Math.PI * 20000.0 / Sr * i * (1 + 0.00001 * i)), -1, 1));
+                            for (int c = 0; c < 2; c++) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; z[2 * i + c] = (float)(Lin(C - g) * ((s >> 16 & 1) != 0 ? 1 : -1)); }
+                        }
+                        double[] p = new double[4]; int k = 0;
+                        foreach (float[] y in new[] { x, z })
+                        {
+                            float[] o = Lee(Techo(y, g, 4.0), y.Length), der = new float[o.Length]; for (int i = 0; i < o.Length; i += 2) der[i] = o[i + 1];
+                            p[k++] = PicoVerdadero(Lee(Pieza(y, g, 4.0), y.Length)) - C; p[k++] = Math.Max(PicoVerdadero(o), PicoVerdadero(der)) - C;
+                        }
+                        Si("agudos de 20 kHz recortados: " + N(p[1]) + " dB del techo (sin la pieza +" + N(p[0]) + "); estereo al azar: " + N(p[3]) + " (sin ella +" + N(p[2]) + ")", p[0] > 0.5 && p[1] <= 0.0 && p[2] > 0.5 && p[3] <= 0.0);
+                    }
+                    {
                         RocolaOsGolpesTecho q = Techo(ct, g, 4.0); float[] b = new float[882]; q.Read(b, 0, b.Length); q.Read(b, 0, b.Length);
                         long m0 = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 80; i++) q.Read(b, 0, b.Length);
                         m0 = GC.GetAllocatedBytesForCurrentThread() - m0; Si("sin memoria nueva por bloque (" + m0 + " bytes en 80; " + q.Bajadas + " golpes bajados)", m0 == 0 && q.Bajadas > 0);
