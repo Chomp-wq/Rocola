@@ -2,7 +2,7 @@
 # Hechos: Wikidata y MusicBrainz (CC0), consultados el 2026-12-22. Peso: vistas de Wikipedia desde Mexico (Wikimedia, CC0), ListenBrainz (CC0) y catalogo.
 # musica, epoca, sonido, voz, sombrero y cancion: criterio a mano (vacio = no se sabe).
 Juan Gabriel	2MRBDr0crHWE5JwPceFncq	h	rb	123	mx	m	s	mo	100					n	Querida
-Los Tigres del Norte	3hYtANQYrE6pd2PbtEyTIy	g	n	1234	mxot			a	100	si	5	h		s	Contrabando y traición
+Los Tigres del Norte	3hYtANQYrE6pd2PbtEyTIy	g	n	1234	mxot			a	100	nosi	5	h		s	Contrabando y traición
 Vicente Fernández	4PPoI9LuYeFX8V674Z1R6l	h	r	123	mx	m	s	m	100	ja			s	s	Volver, volver
 Antonio Aguilar	0PN0fbe41KbuzlRYnoajNm	h	rn	12	mx	m	s	mb	96	ja			s	s	Triste recuerdo
 Joan Sebastian	7FsRH5bw8iWpSbMX1G7xf1	h	rnb	23	mx	m	s	mb	96	su			s	s	Secreto de amor
@@ -28,7 +28,7 @@ Julión Álvarez	5FUhtVYuGgL4UVeD5uFk2m	h	nb	34	mx	v	n	b	92	su				s	Terrenal
 Los Bukis	16kOCiqZ1auY4sokSeZuKf	g	bc	12	mx			tg	92	ja	5	h			Tu cárcel
 Los Temerarios	3YbOSxo85kla7RID8ugnW3	g	b	23	mx			qot	92	ja	5	h			Mi vida eres tú
 Los Ángeles Azules	0ZCO8oVkMj897cKgFH7fRW	g	c	234	mx			a	92	ce	5	a			Cómo te voy a olvidar
-Maná	7okwEbXzyT2VffBmyQBWLz	g	k	23	mx			g	92	ja	4	h			Rayando el sol
+Maná	7okwEbXzyT2VffBmyQBWLz	g	kp	23	mx			g	92	ja	4	h			Rayando el sol
 Peso Pluma	12GqGscKJx3aE4t07u7eVZ	h	n	4	mx	v	n	qb	92	ja				n	Ella baila sola
 Selena	6IE6z7DcZIT4Ml3Fh5Ivch	m	cp	2	mxot	m	s	at	92				s		Amor prohibido
 Shakira	0EmeFodog0BfCgMzAIvKQp	m	p	234	es	v	s	gt	92	CO					Antología
@@ -112,12 +112,12 @@ Danna Paola	5xSx2FM8mQnrfgM1QsHniB	m	p	34	mx	v	s	t	75	ce					Mala fama
 El Bebeto	1YhMWppPt9RVODKD1KCs7W	h	nb	34	mx	v	n	b	75	si					Lo legal
 El Chapo de Sinaloa	3ouM0GF3QQg7WlWO0XPV0X	h	nb	3	mx	v	n	b	75	si				s	Para qué regreses
 Elvis Presley	43ZHCT0cAZBISjO8DG9PnE	h	kp	1	ot	m	s	g	75	US					Jailhouse Rock
-Enanitos Verdes	4TK1gDgb7QKoPFlzRrBRgR	g	k	23	es			g	75	AR	3	h			Lamento boliviano
+Enanitos Verdes	4TK1gDgb7QKoPFlzRrBRgR	g	kp	23	es			g	75	AR	3	h			Lamento boliviano
 Gerardo Ortiz	4J13m9IZh03PEhoxAxRhXO	h	n	34	mxot	v	n	a	75						Dámaso
 Grupo Bryndis	44WCHvwXBOMz6nm7Mu2ReO	g	bc	23	mx			t	75		5	h			Te esperaré
 Grupo Frontera	6XkjpgcEsYab502Vr1bBeW	g	n	4	mxot			a	75		5	h		s	No se va
 Guns N' Roses	3qm84nBOXUEQ2vnTfUTTFC	g	k	2	ot			g	75	US	5	h			Sweet Child o' Mine
-Hombres G	60uh2KYYSCqAgJNxcU4DA0	g	k	23	es			g	75	ES	4	h			Devuélveme a mi chica
+Hombres G	60uh2KYYSCqAgJNxcU4DA0	g	kp	23	es			g	75	ES	4	h			Devuélveme a mi chica
 Héroes del Silencio	3qAPxVwIQRBuz5ImPUxpZT	g	k	2	es			g	75	ES	4	h			Entre dos tierras
 La Sonora Santanera	3CsPxFJGyNa9ep79CFWN77	g	c	12	mx			l	75		5	h			Perfume de gardenias
 Liberación	5xwugJ4uudppmOCCZateE5	g	bn	23	mx			t	75	no	5	h		n	Ese loco soy yo
@@ -302,7 +302,7 @@ Daniela Luján	1V81ME19fkBcwOD72f6Ags	m	p	3	mx	v	s	t	60	ce					El diario de Dani
 Edith Márquez	7afXSXOa8dE3c2C5XIguAv	m	bp	23	mx	v	s	qo	60	ce					Mi error, mi fantasía
 El Coyote	7sQ3Q6yYyg0SdpEezJN8UT	h	nb	34	mx	v		b	60	si				s	No puedo olvidar tu voz
 El Fantasma	0my6Pg4I28dVcZLSpAkqhv	h	n	34	mx	v	n	a	60	no				s	Vengo a aclarar
-Elefante	5oYHL2SijkMY52gKIhYJNb	g	k	23	mx			g	60	ce		h			Así es la vida
+Elefante	5oYHL2SijkMY52gKIhYJNb	g	kp	23	mx			g	60	ce		h			Así es la vida
 Eydie Gormé	6HnHBbeScFiQKXt3sUQA3Z	m	b	1	ot	m	n	q	60	US					Sabor a mí
 Ha*Ash	5xd2Tg7Zo8755eCy8Gxkp8	g	pk	34	mxot			g	60		2	m			Lo aprendí de ti
 Julio Jaramillo	6HqPNOo6OV9rPbEY7MP9T8	h	b	1	es	m	n	q	60	EC					Nuestro juramento
@@ -874,7 +874,7 @@ El Plan	6hC4K4CHuu5MRsNUHAqqdy	g	n	4	mx			qa	24			h
 Eladio Carrión	5XJDexmWFLWOkjOEjOVX3e	h	u	4	es	v	n	t	24	PR					Mbappé
 Los Gorriones del Topo Chico	3lH69143AuUsAA9AFoUteI	g	n	12	mx			a	24	no				s	
 María Dolores Pradera	58LNn3iNPmmHusH1EkyBm4	m	b	12	es	m	s	o	24	ES					Amarraditos
-Motel	19IsMFpELM7g2UDuwDlZvU	g	k	3	mx			g	24	ce		h			Dime ven
+Motel	19IsMFpELM7g2UDuwDlZvU	g	kp	3	mx			g	24	ce		h			Dime ven
 New Order	0yNLKJebCb8Aueb54LYya3	g	p	2	ot			t	24	GB	4	h			Blue Monday
 Queens of the Stone Age	4pejUc4iciQfgdX6OKulQn	g	k	23	ot			g	24	US	5	h			No One Knows
 Shawn Mendes	7n2wHs1TKAczGzO7Dd2rGr	h	p	34	ot	v		t	24	CA					Stitches
@@ -1087,7 +1087,7 @@ Antonio Machín	30iuQTTr3l7QihN6KKgJrG	h	b	1	es	m	n	o	12	CU					Angelitos negros
 Axel	0il86oS73LDWKEE1zls70h	h	bp	34	es	v		qo	12	AR					Celebra la vida
 Chino & Nacho	5NS0854TqZQVoRmJKSWtFZ	g	up	3	es			t	12	VE	2	h			Mi niña bonita
 Daniel, me estás matando	51yyeVxyvecgePAWXmeLUE	g	p	34	mx			g	12	ce	2	h			¿Qué se siente que me gustes tanto?
-Duncan Dhu	2MLHBMApNE5h8wIufiTPs7	g	k	2	es			g	12	ES	2	h			En algún lugar
+Duncan Dhu	2MLHBMApNE5h8wIufiTPs7	g	kp	2	es			g	12	ES	2	h			En algún lugar
 El Alfa	2oQX8QiMXOyuqbcZEFsZfm	h	u	4	es	v	n	t	12	DO					La mamá de la mamá
 Elsa y Elmar	5nKGeITSNCVP76muyOlszy	m	p	34	es	v	n	g	12	CO					Ojos noche
 Jhayco	0EFisYRi20PTADoJrifHrz	h	u	4	es	v	n	t	12	PR					Dákiti
@@ -1142,7 +1142,7 @@ Juan Bau	3anoxp3DkA74doyHgkDngp	h	b	12	es	v	n	o	10	ES					La estrella de David
 Jumbo	55qSbU11psT1e0HlLaTZPB	g	k	23	mx			g	10	no		h			Siento que
 Lito & Polaco	1CLPoZyoqBo2z444JtmBAF	g	u	34	es			t	10	PR	2	h			
 Lolita	1Jl0XzEt7csnco2FUybCrK	m	b	12	es	v	s	o	10	ES			s		Amor, amor
-Los Claxons	4AgfaZvOiSS97uy5ekQ7bf	g	k	34	mx			g	10	no	5	h			Ahí estaré
+Los Claxons	4AgfaZvOiSS97uy5ekQ7bf	g	kp	34	mx			g	10	no	5	h			Ahí estaré
 Los Dug Dug's	4NJDvfZdkJBPqecQ83THVT	g	k	12	mx			g	10	no					Smog
 Los Moonlights	5jq7ZBcwUEaVSZYYcoONEH	g	b	12	mx			t	10						
 Luis Alfonso	0GchaVw5KfSVEm0xl0OXEe	h	b	34	es	v	n	q	10	CO					Contentoso
@@ -1170,7 +1170,7 @@ Los Suaves	1Z3i5hUtelWqBwEA1RoWhL	g	k	23	es			g	9	ES	5	h			Dolores se llamaba Lo
 Mala Rodríguez	3Ces1OJeGOVGcUB0wPaPXJ	m	u	34	es	v	n	t	9	ES					La niña
 Marea	5EBH204cwRkvAWknwTAjCQ	g	k	23	es			g	9	ES	5	h			El perro verde
 Nach	66ArjpKRgw8vYBf9yhktto	h	u	34	es	v		t	9	ES					Tercer mundo
-Nacha Pop	1CdLG4i1rTEOsex2UE0jCH	g	k	2	es			g	9	ES	3	h			Chica de ayer
+Nacha Pop	1CdLG4i1rTEOsex2UE0jCH	g	kp	2	es			g	9	ES	3	h			Chica de ayer
 Pereza	6mfK6Q2tzLMEchAr0e9Uzu	g	pk	3	es			g	9	ES	3	h			Estrella polar
 Platero y Tú	1fQt5j7DTPuAOjdbTYgWav	g	k	2	es			g	9	ES	4	h			Hay poco rock & roll
 Porta	3p7Bs02UWDt5ENoJeUGqaB	h	u	34	es	v	n	t	9	ES					Nota de suicidio

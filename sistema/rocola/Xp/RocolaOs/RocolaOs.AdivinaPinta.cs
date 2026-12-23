@@ -46,6 +46,8 @@ namespace Rocola
             // (las 8 a 1024x768: la barra de abajo mide mas que la reserva)
             if (tipo == 2) return new Rectangle(margen / 2, margen / 2, Math.Max(1, w - margen), Math.Max(1, h - (h <= 800 ? Math.Max(reserva, (int)(h * .135f)) : reserva) - margen / 2));
             int x = (int)(w * .34f), y = Math.Max(8, (int)(h * .07f));
+            // (a 1024x768 tapaba la orilla de «En cola» y «Creditos»: la misma reserva de abajo que las 8)
+            if (h <= 800) reserva = Math.Max(reserva, (int)(h * .135f));
             return new Rectangle(x, y, Math.Max(1, Math.Min(1120, w - x - margen)), Math.Max(1, Math.Min(900, Math.Min((int)(h * .82f), h - y - reserva))));
         }
 

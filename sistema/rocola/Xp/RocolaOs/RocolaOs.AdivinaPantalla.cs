@@ -113,6 +113,9 @@ namespace Rocola
                     rocolaOsMrMenu = false;
                     RocolaOsAdvCambia(0);
                 });
+                // de una vez, mientras contesta: las portadas del catalogo (para que las 8 no tarden)
+                try { if (p != null && datos != null) RocolaOsAdvMbids(t, datos); }
+                catch (Exception ex) { RocolaOs.Falla(RocolaOsAdivina.Nombre, "buscar las portadas", ex); }
             });
         }
 
@@ -201,9 +204,10 @@ namespace Rocola
             advOcupado = true;
             AnimaAsistente(AsistenteGestoGpu.Senalar);   // (se vio el boton: mientras se arma, la estrella se mueve)
             Size tam = RocolaOsAdvTam(v.Tipo);
-            string[] portadas = null, claves = null, ids = null;
-            if (v.Tipo == RocolaOsAdvVista.Ocho) portadas = RocolaOsAdvPortadas(out claves, out ids);
+            string[] portadas = null, claves = null;
+            if (v.Tipo == RocolaOsAdvVista.Ocho) portadas = RocolaOsAdvPortadas(out claves);
             byte[] datos = v.Tipo == RocolaOsAdvVista.Ocho && RocolaOsPgDescarga.Actual != null ? RocolaOsPgDescarga.Actual.Datos : null;
+            RocolaOsAdivinaTabla tabla = advTabla;
             string tmp = RocolaOs.Run("adivina-portada-" + gen.ToString(CultureInfo.InvariantCulture) + ".tmp");
             RocolaOs.Hilo("adivina-globo", delegate
             {
@@ -211,7 +215,7 @@ namespace Rocola
                 Stopwatch sw = Stopwatch.StartNew();
                 try
                 {
-                    if (portadas != null) RocolaOsAdvMinis(v, portadas, claves, ids, datos, AdvTapaLado(tam.Width, tam.Height), tmp);
+                    if (portadas != null) RocolaOsAdvMinis(v, portadas, claves, tabla, datos, AdvTapaLado(tam.Width, tam.Height), tmp);
                     v.Base = RocolaOsAdvHornea(v, tam.Width, tam.Height); hecho = RocolaOsAdvCompon(v, v.Base, sel);
                     if (ocho != null) lock (ocho) if (!ocho.Soltada) { if (ocho.Listo != null) ocho.Listo.Dispose(); ocho.Listo = RocolaOsAdvCompon(ocho, ocho.Base, marcada); ocho.ListoSel = marcada; }
                 }
@@ -274,13 +278,13 @@ namespace Rocola
         { get { return advVuelta != null && ReferenceEquals(rocolaOsSpVueltaDisco, advVuelta) && ReferenceEquals(currentAlbum, rocolaOsSpVueltaAlbum); } }
 
         // ---------------- las portadas de verdad: la de un disco tuyo, la del paquete del catalogo o la dibujada. Sin red.
-        private string[] RocolaOsAdvPortadas(out string[] claves, out string[] ids)
+        private string[] RocolaOsAdvPortadas(out string[] claves)
         {
             int[] ocho = advPartida.Ocho();
-            string[] r = new string[ocho.Length]; claves = new string[ocho.Length]; ids = new string[ocho.Length];
+            string[] r = new string[ocho.Length]; claves = new string[ocho.Length];
             for (int i = 0; i < ocho.Length; i++)
             {
-                claves[i] = advTabla.Artistas[ocho[i]].Clave; ids[i] = advTabla.Artistas[ocho[i]].Id;
+                claves[i] = advTabla.Artistas[ocho[i]].Clave;
                 List<object> l;
                 if (!advFoto.Tuyos.TryGetValue(claves[i], out l)) continue;
                 foreach (Album a in l) if (!string.IsNullOrEmpty(a.CoverPath)) { r[i] = a.CoverPath; break; }
@@ -289,9 +293,9 @@ namespace Rocola
         }
 
         // (en el hilo de fondo) cada portada, chica: del tamano de su casilla. La grande se suelta enseguida (la memoria se iba a 1,5 GB)
-        private static void RocolaOsAdvMinis(RocolaOsAdvVista v, string[] rutas, string[] claves, string[] ids, byte[] datos, int lado, string tmp)
+        private static void RocolaOsAdvMinis(RocolaOsAdvVista v, string[] rutas, string[] claves, RocolaOsAdivinaTabla t, byte[] datos, int lado, string tmp)
         {
-            Dictionary<string, string> mb = null;
+            Dictionary<string, List<string>> mb = null;
             for (int i = 0; i < rutas.Length; i++)
             {
                 SKBitmap p = null;
@@ -300,9 +304,11 @@ namespace Rocola
                     if (rutas[i] != null && File.Exists(rutas[i])) p = AdvMini(rutas[i], lado);
                     if (p == null && datos != null)
                     {
-                        if (mb == null) mb = RocolaOsAdvMbids(datos, claves, ids);
-                        string m;
-                        if (mb.TryGetValue(claves[i], out m) && RocolaOsPgPaquete.Extrae(m, tmp) > 0) { p = AdvMini(tmp, lado); File.Delete(tmp); }
+                        if (mb == null) mb = RocolaOsAdvMbids(t, datos);
+                        List<string> l;
+                        // (el primero de sus discos que este en el paquete: se mira cada vez, el paquete puede llegar despues)
+                        string m = mb.TryGetValue(claves[i], out l) ? l.Find(RocolaOsPgPaquete.Tiene) : null;
+                        if (m != null && RocolaOsPgPaquete.Extrae(m, tmp) > 0) { p = AdvMini(tmp, lado); File.Delete(tmp); }
                     }
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsAdivina.Nombre, "una portada", ex); }
@@ -318,43 +324,56 @@ namespace Rocola
                 return g == null ? null : g.Resize(new SKImageInfo(lado, lado), advSuave);
         }
 
-        // el disco del catalogo de cada artista que tiene su portada en el paquete (el primero): por su id de Spotify o por su nombre
-        private static Dictionary<string, string> RocolaOsAdvMbids(byte[] d, string[] claves, string[] ids)
+        // los discos del catalogo de cada artista de la tabla (por su id de Spotify o por su nombre), para buscar su portada en el paquete.
+        // Recorrer el catalogo entero cuesta (44 000 artistas): se hace UNA vez por catalogo, en un hilo de fondo
+        private static readonly object advMbCerrojo = new object();
+        private static WeakReference<byte[]> advMbDe;
+        private static Dictionary<string, List<string>> advMb;
+        internal static Dictionary<string, List<string>> RocolaOsAdvMbids(RocolaOsAdivinaTabla t, byte[] d)
         {
-            Dictionary<string, string> r = new Dictionary<string, string>(StringComparer.Ordinal);
-            HashSet<string> quiero = new HashSet<string>(claves, StringComparer.Ordinal);
-            Dictionary<string, string> porId = new Dictionary<string, string>(StringComparer.Ordinal);
-            for (int i = 0; i < ids.Length; i++) if (ids[i].Length > 0) porId[ids[i]] = claves[i];
-            string actual = null; int[] lim = new int[16];
-            for (int pos = 0; pos < d.Length;)
+            lock (advMbCerrojo)
             {
-                int fin = Array.IndexOf(d, (byte)'\n', pos);
-                if (fin < 0) fin = d.Length;
-                if (fin - pos >= 2 && d[pos + 1] == (byte)'\t')
+                byte[] de;
+                if (advMb != null && advMbDe.TryGetTarget(out de) && ReferenceEquals(de, d)) return advMb;
+                Stopwatch sw = Stopwatch.StartNew();
+                Dictionary<string, List<string>> r = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                HashSet<string> quiero = new HashSet<string>(StringComparer.Ordinal);
+                Dictionary<string, string> porId = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (RocolaOsAdivinaArtista a in t.Artistas) { quiero.Add(a.Clave); if (a.Id.Length > 0) porId[a.Id] = a.Clave; }
+                string actual = null; int[] lim = new int[16];
+                for (int pos = 0; pos < d.Length;)
                 {
-                    int f = d[fin - 1] == (byte)'\r' ? fin - 1 : fin;
-                    if (d[pos] == (byte)'A')
+                    int fin = Array.IndexOf(d, (byte)'\n', pos);
+                    if (fin < 0) fin = d.Length;
+                    if (fin - pos >= 2 && d[pos + 1] == (byte)'\t')
                     {
-                        int k = RocolaOsPgCampos(d, pos, f, lim);
-                        actual = null;
-                        string c = null;
-                        if (k > 4) porId.TryGetValue(RocolaOsPgTexto(d, lim, 4, k).Trim(), out c);
-                        if (c == null && k > 1) { c = RocolaOsAdivinaFotoMusica.Clave(RocolaOsPgTexto(d, lim, 1, k)); if (!quiero.Contains(c)) c = null; }
-                        if (c != null && !r.ContainsKey(c)) actual = c;
-                    }
-                    else if (d[pos] == (byte)'D' && actual != null)
-                    {
-                        int k = RocolaOsPgCampos(d, pos, f, lim);
-                        if (k > 4)
+                        int f = d[fin - 1] == (byte)'\r' ? fin - 1 : fin;
+                        if (d[pos] == (byte)'A')
                         {
-                            string m = RocolaOsPgTexto(d, lim, 4, k).Trim().ToLowerInvariant();
-                            if (RocolaOsPgMbidValido(m) && RocolaOsPgPaquete.Tiene(m)) { r[actual] = m; actual = null; }
+                            int k = RocolaOsPgCampos(d, pos, f, lim);
+                            actual = null;
+                            string c = null;
+                            if (k > 4) porId.TryGetValue(RocolaOsPgTexto(d, lim, 4, k).Trim(), out c);
+                            if (c == null && k > 1) { c = RocolaOsAdivinaFotoMusica.Clave(RocolaOsPgTexto(d, lim, 1, k)); if (!quiero.Contains(c)) c = null; }
+                            actual = c;
+                        }
+                        else if (d[pos] == (byte)'D' && actual != null)
+                        {
+                            int k = RocolaOsPgCampos(d, pos, f, lim);
+                            if (k > 4)
+                            {
+                                string m = RocolaOsPgTexto(d, lim, 4, k).Trim().ToLowerInvariant();
+                                List<string> l;
+                                if (RocolaOsPgMbidValido(m)) { if (!r.TryGetValue(actual, out l)) r[actual] = l = new List<string>(); l.Add(m); }
+                            }
                         }
                     }
+                    pos = fin + 1;
                 }
-                pos = fin + 1;
+                advMb = r; advMbDe = new WeakReference<byte[]>(d);
+                RocolaOs.Apunta(RocolaOsAdivina.Nombre, "portadas del catalogo buscadas en " + sw.Elapsed.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture) + " ms (fondo)");
+                return r;
             }
-            return r;
         }
 
         // ================================================================ el globo (desde RocolaOsAsistenteMenuPinta)
@@ -498,7 +517,9 @@ namespace Rocola
 
         private void RocolaOsAdvSuelta()
         {
-            advGen++; advOn = false; advOcupado = false; advTipo = 0; advAbrirMs = 0;
+            advGen++; advOn = false; advOcupado = false; advAbrirMs = 0;
+            // (al cerrarse la ayuda el globo se desvanece con SU tamano: si cambiara, se veria estirado)
+            if (asistenteVisible) advTipo = 0;
             RocolaOsAdvTira();
             advVista = null;
         }
@@ -517,6 +538,8 @@ namespace Rocola
             if (advOn && !RocolaOsAdvAbierta && !AsistenteVisible) RocolaOsAdvSuelta();
             // el disco de la partida ya no esta (se cerro solo o por otro camino): su vuelta y sus portadas se olvidan
             if (!advOn && (advVuelta != null || advGuardada != null) && !RocolaOsAdvEnSuDisco) RocolaOsAdvOlvidaDisco();
+            // ya no hace falta saber que discos son de quien (si se vuelve a leer la musica, los viejos no se quedan en memoria)
+            if (!advOn && advVuelta == null && advGuardada == null && advFoto != null && advFoto.Hecha) advFoto.Tuyos.Clear();
             if (advPorBuscar && !searchOpen && !RocolaOsEnLoDelBuscador()) { advPorBuscar = false; RocolaOsAdivina.Olvida(); }
         }
 

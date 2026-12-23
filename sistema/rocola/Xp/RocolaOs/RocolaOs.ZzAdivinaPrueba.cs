@@ -162,6 +162,16 @@ namespace Rocola
             Si("varias letras y columnas nuevas: nc, 23, mxot, ab, sinaloa, 5, su cancion", d.Dato[1] == (2 | 8) && d.Dato[2] == (2 | 4) && d.Dato[3] == (1 | 4) && d.Dato[7] == (2 | 4)
                 && d.Dato[4] == 2 && d.Dato[9] == 8 && d.Cancion == "Su cancion");
             Si("las letras que no existen se dejan", rota.Artistas[0].Dato[1] == 1);
+            // (las portadas del catalogo: por id o por nombre, en el orden del catalogo, y recorrido una sola vez)
+            byte[] cat = Encoding.UTF8.GetBytes("A\tOtro nombre\tg\t9\tid1\tmx\tw\nD\tx\ty\tz\t11111111-1111-1111-1111-111111111111\nA\tDos\tg\t9\t\tmx\tw\nD\tx\ty\tz\t22222222-2222-2222-2222-222222222222\nD\tx\ty\tz\t33333333-3333-3333-3333-333333333333\n");
+            RocolaOsAdivinaTabla tc = DeTexto("Uno\tid1\th\tr\t1\tmx\t\t\t\t50\nDos\t\th\tr\t1\tmx\t\t\t\t50\n");
+            Dictionary<string, List<string>> mb = Form1.RocolaOsAdvMbids(tc, cat);
+            Si("las portadas del catalogo: por id y por nombre, en orden, y una sola vez", mb.Count == 2 && mb[tc.Artistas[0].Clave][0].StartsWith("1111", StringComparison.Ordinal)
+                && mb[tc.Artistas[1].Clave].Count == 2 && ReferenceEquals(mb, Form1.RocolaOsAdvMbids(tc, cat)));
+            // (dos lugares y dos musicas: lo que pidio el juez para Los Tigres del Norte y Mana)
+            RocolaOsAdivinaArtista tigres = t.Artistas[t.Busca(RocolaOsAdivinaTabla.Lee(new StringReader("Los Tigres del Norte\t\tg\tn\t1\tmx\t\t\t\t1\n"), null).Artistas[0].Clave)];
+            RocolaOsAdivinaArtista mana = t.Artistas[t.Busca(RocolaOsAdivinaTabla.Lee(new StringReader("Maná\t\tg\tk\t1\tmx\t\t\t\t1\n"), null).Artistas[0].Clave)];
+            Si("Los Tigres valen «Del norte» y «De Sinaloa»; Mana, «Rock» y «Pop»", tigres.Dato[RocolaOsAdivinaQ.Lugar] == (1 | 2) && mana.Dato[RocolaOsAdivinaQ.Musica] == (16 | 32));
             Si("tabla vacia o sin nadie que poner: se rinde sin preguntar", new RocolaOsAdivinaPartida(DeTexto(""), nada, true).Estado == RocolaOsAdivinaEstado.Rendida
                 && new RocolaOsAdivinaPartida(t, nada, false).Estado == RocolaOsAdivinaEstado.Rendida);
 

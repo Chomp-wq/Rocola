@@ -231,13 +231,12 @@ namespace Rocola
             return a;
         }
 
-        // «rb» -> r y b; «mxot» -> mx y ot. Lo que no se conoce se deja (sin dato)
+        // «rb» -> r y b; «mxot» -> mx y ot; «nosi» (lugar) -> el norte y Sinaloa. Lo que no se conoce se deja (sin dato)
         private static int Bits(int q, string v)
         {
             v = v.Trim();
             string[] c = RocolaOsAdivinaQ.Codigos[q];
             int bits = 0;
-            if (q == RocolaOsAdivinaQ.Lugar) { int o = RocolaOsAdivinaQ.Indice(q, v); return o >= 0 ? 1 << o : 0; }
             for (int p = 0; p < v.Length;)
             {
                 int cual = -1;
@@ -699,7 +698,9 @@ namespace Rocola
         // LA FOTO de tu musica y lo pedido: se toma en el hilo de la pantalla (barata: copiar el indice y las cuentas) y Cuentas() se hace en uno de fondo
         internal sealed class RocolaOsAdivinaFotoMusica
         {
-            private readonly SearchItem[] indice; private readonly Dictionary<string, int> cuentas;
+            // (la copia del indice y de las cuentas solo sirve hasta que Cuentas() termina: ahi se suelta)
+            private SearchItem[] indice; private Dictionary<string, int> cuentas;
+            internal volatile bool Hecha;   // Cuentas() ya termino: Tuyos ya no se toca desde el hilo de fondo
             // (salen de Cuentas) tus discos y tu nombre de carpeta, por la clave de la tabla; y los otros nombres de tu biblioteca (clave tuya -> clave de la tabla)
             internal readonly Dictionary<string, List<object>> Tuyos = new Dictionary<string, List<object>>(StringComparer.Ordinal);
             internal readonly Dictionary<string, string> Nombres = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -747,6 +748,7 @@ namespace Rocola
                 // tambien los nombres del catalogo de quien no esta en tu musica: para aprender de lo de Spotify
                 foreach (KeyValuePair<string, string> kv in otros)
                     if (kv.Value != null && !enTabla.Contains(kv.Key) && !Alias.ContainsKey(kv.Key)) Alias[kv.Key] = kv.Value;
+                indice = null; cuentas = null; Hecha = true;
                 return r;
             }
 
