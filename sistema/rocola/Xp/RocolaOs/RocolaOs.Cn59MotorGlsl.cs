@@ -72,9 +72,9 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  // la cara al sol (o a la luna): donde hacia alla hay menos nube, le pega la luz; donde hay mas, sombra
  vec2 al=(uSol.y>-.06?uAs:uAl)-U;float lado=n.a-texture(uN,un+normalize(al+1e-4)*(.010+.018*ce.y)).a;
  n.rgb/=max(n.a,.004);n.rgb*=n.rgb;n.r*=6.;
- float grano=g1.r*.30+g2.b*.40+g2.r*.30-.45,nk=smoothstep(.35,.9,uEx.y)*(1.-uW.w);
+ float grano=mix(g1.r*.30+g2.b*.40+g2.r*.30-.45,g1.r*.55+g1.b*.35+g2.b*.20-.52,uW.w),nk=smoothstep(.35,.9,uEx.y)*(1.-uW.w);
  // nublado: sin parches blancos sueltos (la luz directa apretada); de noche con pocas nubes, sin anillos (la luz pareja, sin cerco claro)
- n.r=mix(n.r,.10+.55*n.r/(1.+2.*n.r),uW.w);n.r=mix(n.r,.16,nk*.75);n.g=mix(n.g,.62,nk*.55);
+ float hu=smoothstep(.75,.97,uW.w)*(1.-nk)*(1.-smoothstep(.2,.85,n.a));n.r=mix(n.r,.20,hu);n.g=mix(n.g,.6,hu);n.b=mix(n.b,.3,hu);n.r=mix(n.r,.10+.55*n.r/(1.+2.*n.r),uW.w);n.r=mix(n.r,.16,nk*.75);n.g=mix(n.g,.62,nk*.55);
  float cx=0.,sd=0.,es=0.,ds=length((U-uAs)*a1);
 #ifdef SOL
  float hal=exp(-ds*ds*150.)*.55+exp(-ds*8.)*.22+.008/(ds*ds*60.+.05);vec3 so=uTS*hal*mix(.25,1.4,gr*gr);
@@ -102,12 +102,13 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  vec3 Ln=(uCS+uCL)*n.r*.62*(1.-.10*uCq.w)+uAz*n.g*1.02+uAh*n.b*(.07+.30*pow(.5+.5*dot(normalize(v.xz+1e-5),normalize(uSol.xz+1e-5)),3.))*(.5+texture(uM,v.xz/(v.y+.06)*.11).b);vec3 cn=tm(Ln);cn=1.-(1.-cn)*(1.-(na*1.25+vec3(.03,.035,.05))*nf*(.55+.45*n.g));cn+=mu*(n.b*.55+n.g*.10)*uRa.x*smoothstep(.55,.0,v.y)*mix(1.,.62,nf);
  cn*=mix(1.,.45+1.25*n.g*n.g,nf*uW.w);cn+=vec3(.035,.05,.095)*nf*uW.w*smoothstep(.15,.85,n.b);
  // el relieve: grano por dentro, luz de un lado y sombra del otro
- cn*=1.+grano*(.30+.14*uW.w)*(.4+.6*ce.y)+(clamp(lado,-.45,.35)*(.40-.18*uW.w)+bu*(.55-.3*uW.w)*(.3+.7*ce.y))*(1.-.6*nk);
+ cn*=1.+grano*(.30-.10*uW.w)*(.4+.6*ce.y)+(clamp(lado,-.45,.35)*(.40-.18*uW.w)+bu*(.55-.3*uW.w)*(.3+.7*ce.y))*(1.-.6*nk);
  if(nk>0.)cn+=uTL*max(lado,0.)*.10*nk*uCq.x;
  cn=mix(cn,aire,clamp(ai,0.,.92));
  // la orilla se deshace con el ruido (el centro, lleno, se queda entero); de noche, pocas y delgadas
  float na2=clamp(n.a*1.04,0.,1.);na2=clamp(na2+grano*2.2*na2*(1.-na2)*ce.x,0.,1.);
  na2*=mix(1.,.80*smoothstep(.28,.62,g1.b+.25*n.a)*smoothstep(.0,.16,v.y),nk);
+ na2=mix(na2,max(na2,.95),smoothstep(.75,.97,uW.w)*(1.-nk));
 #ifdef NOCHE
  // cerca de la luna: con pocas nubes se vuelven claras y delgadas; con nublado queda su resplandor detras
  if(uCm.x>0.){float dl=length((U-uAl)*a1)/uCm.x,cer=(1.-smoothstep(1.1,2.3,dl))*(1.-uCm.y)*nf;cn+=vec3(.17,.20,.29)*cer*uCq.x;na2*=1.-.55*cer;cn+=uTL*exp(-dl*dl*.16)*.30*uCm.y*nf*uCq.x;na2=mix(na2,max(na2,.93),uCm.y*nf*exp(-dl*dl*.07));}
