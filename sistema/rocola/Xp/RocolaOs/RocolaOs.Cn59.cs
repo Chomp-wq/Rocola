@@ -80,13 +80,15 @@ namespace Rocola
                 Claves = new[] {
                     RocolaOsClave.SiNo(Clave, true, true, "estilo del cielo (1: el nuevo; 0: el anterior)"),
                     RocolaOsClave.SiNo(ClaveLuz, true, true, "la luz del cielo sobre los discos, el vidrio, la estrella y los adornos"),
-                    RocolaOsClave.Entero(ClaveNivel, 0, 0, 3, true, "que tan detallado: 0 el que mide la rocola, 1 ligero, 2 medio, 3 alto") },
+                    RocolaOsClave.Entero(ClaveNivel, 0, 0, 3, true, "que tan detallado: 0 el que mide la rocola, 1 ligero, 2 medio, 3 alto"),
+                    RocolaOsClave.SiNo(RocolaOsCnGrandes.Clave, true, true, "estrellas grandes que siguen la musica (solo con el estilo nuevo)") },
                 Latido = f => Lee(),
             });
         }
         internal static void Lee()
         {
             Encendido = RocolaOs.Activo && RocolaOs.AjusteSiNo(Clave); LuzEncendida = RocolaOs.AjusteSiNo(ClaveLuz); NivelPedido = RocolaOs.AjusteEntero(ClaveNivel);
+            RocolaOsCnGrandes.Encendido = RocolaOs.AjusteSiNo(RocolaOsCnGrandes.Clave);
         }
     }
 }

@@ -1420,7 +1420,7 @@ namespace Rocola
                         else
                         Form1.TiraFugaz(srnd, w, h, out shoots[i].X, out shoots[i].Y,
                                         out shoots[i].VX, out shoots[i].VY,
-                                        out shoots[i].MaxLife, out shoots[i].Wdt, out shoots[i].Tail, out gorda);
+                                        out shoots[i].MaxLife, out shoots[i].Wdt, out shoots[i].Tail, out gorda); RocolaOsCnFugazInclina(shoots[i].Nace, ref shoots[i].VX, shoots[i].VY);   // ROCOLA OS g2350: (XP) out shoots[i].MaxLife, out shoots[i].Wdt, out shoots[i].Tail, out gorda); — con el cielo nuevo ninguna fugaz cae casi vertical (RocolaOs.Cn59Fugaz.cs); sin ROCOLA_OS o con el estilo anterior, lo de XP
                         shoots[i].Life = shoots[i].MaxLife;
                         // Las gordas salen blancas o doradas: una bola de fuego no es rosa. Las demas, de la
                         // paleta de siempre.
@@ -1459,7 +1459,7 @@ namespace Rocola
                                  || s.Y > h + Form1.FugazBorra || s.Y < -Form1.FugazBorra) s.On = false;
                 shoots[i] = s;
             }
-            if (vi > 0) gpu.DrawShootStreaks(shootV, vi / 3);
+            if (vi > 0) RocolaOsCnFugaz(shootV, vi);   // ROCOLA OS g2351: (XP) if (vi > 0) gpu.DrawShootStreaks(shootV, vi / 3); — con el cielo nuevo la fugaz es un trazo fino con la cabeza suave (RocolaOs.Cn59Fugaz.cs); sin ROCOLA_OS o con el estilo anterior, lo de XP
         }
         private static void VShoot(Tarjeta.Vtx[] v, int o, float x, float y, uint c) { v[o].X = x; v[o].Y = y; v[o].Z = 0f; v[o].Rhw = 1f; v[o].Color = c; v[o].U = 0f; v[o].V = 0f; }
         public void DrawQuad(IntPtr tex, Tarjeta.Vtx[] quad) { if (Ok) gpu.DrawTexQuad(tex, quad); }

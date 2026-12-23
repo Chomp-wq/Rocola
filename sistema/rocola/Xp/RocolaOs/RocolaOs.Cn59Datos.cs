@@ -13,8 +13,9 @@ namespace Rocola
     {
         internal byte[] Forma, Detalle;                 // 3D, un byte por punto: 128x64x128 y 32x32x32
         internal byte[] Mapa; internal int MapaW, MapaH;         // RGBA
-        internal byte[] Lactea, LacteaTenues; internal int LacteaW, LacteaH;   // RGBA; la segunda con las estrellas tenues horneadas (nivel ligero)
+        internal byte[] Lactea; internal int LacteaW, LacteaH;   // RGBA
         internal float[] Estrellas; internal int Catalogo, Todas;              // (rumbo, altura, magnitud, color) x estrella; primero las del catalogo
+        internal float[] Grandes;                                                // las candidatas a grande o mediana
 
         internal static volatile RocolaOsCnDatos Listos;
         internal static volatile bool Fallo;
@@ -61,6 +62,7 @@ namespace Rocola
                 d.Mapa = Imagen("cn-mapa.png", out d.MapaW, out d.MapaH);
                 d.Lactea = Imagen("cn-lactea.webp", out d.LacteaW, out d.LacteaH);
                 EstrellasDe(d);
+                d.Grandes = RocolaOsCnGrandes.Arma(d.Estrellas, d.Catalogo);
                 Listos = d;
             }
             catch (Exception ex) { Fallo = true; RocolaOs.Falla("cielo nuevo", "abrir sus datos (queda el cielo de antes)", ex); }
@@ -83,7 +85,6 @@ namespace Rocola
             float[] chica = new float[256 * 128]; int[] cuantos = new int[256 * 128];
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int q = y * 128 / h * 256 + x * 256 / w; chica[q] += d.Lactea[(y * w + x) * 4 + 1]; cuantos[q]++; }
             for (int i = 0; i < chica.Length; i++) chica[i] /= 255f * Math.Max(1, cuantos[i]);
-            d.LacteaTenues = (byte[])d.Lactea.Clone();
             long s7 = 7; int n = cat;
             double Az() { s7 = s7 * 16807 % 2147483647; return s7 / 2147483647.0; }
             int k = 0;
@@ -95,10 +96,6 @@ namespace Rocola
                 if (Az() > .12 + br * 1.1) continue;
                 double mg = 6.6 + 1.5 * Math.Sqrt(Az()), bv = Az() * 1.1;
                 a[n * 4] = (float)ra; a[n * 4 + 1] = (float)de; a[n * 4 + 2] = (float)mg; a[n * 4 + 3] = (float)bv; n++; k++;
-                // la misma, como un punto en la Via Lactea (nivel ligero)
-                int tx = Math.Min(w - 1, (int)(((.5 - ra / (2 * Math.PI) + 1) % 1) * w)), ty = Math.Min(h - 1, (int)((.5 - de / Math.PI) * h)), q = (ty * w + tx) * 4;
-                int suma = (int)(130 * Math.Pow(10, -.24 * (mg - 6.6)));
-                for (int c = 0; c < 3; c++) d.LacteaTenues[q + c] = (byte)Math.Min(255, d.LacteaTenues[q + c] + suma);
             }
             d.Estrellas = a; d.Catalogo = cat; d.Todas = n;
         }

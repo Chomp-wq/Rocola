@@ -160,6 +160,7 @@ namespace Rocola
             uint[] fecha = f.FI1 && f.Hoy.Fiestas.Length > 0 ? f.Hoy.Fiestas[0].Colores : null;
             double ritmo, latido;
             Musica(hay, reposo, suena, genero, portada, fecha, RocolaOsNebulosas.Toma, RocolaOsNebulosas.Reaccion, e.Calma, RocolaOsCnAire.Su(-7, 9, astros.AlSol / G), dt, bandas, out ritmo, out latido);
+            RocolaOsCnGrandes.Musica(musica.Golpe, bandas, hay, suena, genero, portada, e.Calma, dt);
 
             // la tormenta: el mismo momento que las gotas y los discos (RocolaOs.CieloLluvia.cs)
             float fuerte = f.ClimaReal ? RocolaOsCieloReal.Tormenta : RocolaOsCieloClimaVista.Tormenta;

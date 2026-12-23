@@ -72,6 +72,7 @@ namespace Rocola
                     UnicaFilas.ConCondicion(UnicaFilas.Texto(() => "Tu equipo no puede con el nuevo: se ve el anterior.", () => UnicaLuz.Aviso),
                         () => !(RocolaOs.AjusteSiNo(RocolaOsCn.Clave) && UnicaCieloNoPuede)),
                     UnicaB.Os("Su luz en los discos y el vidrio", "El sol o la luna alumbran lo demás.", "cielo_nuevo_luz", sinNuevo, nuevo: true),
+                    UnicaB.Os("Estrellas grandes con la música", "De noche crecen y chispean con la canción.", "cielo_nuevo_grandes", sinNuevo, nuevo: true),
                     UnicaFilas.Eleccion("Detalle", "Auto: la rocola se mide y deja el que no le pese.", new[] { "Auto", "Ligero", "Medio", "Alto" },
                         () => Math.Max(0, Math.Min(3, RocolaOs.AjusteEntero("cielo_nuevo_nivel"))), k => RocolaOs.PonAjuste("cielo_nuevo_nivel", k.ToString(CultureInfo.InvariantCulture)),
                         fabrica: 0, clave: "cielo_nuevo_nivel", motivo: sinDetalle)),
