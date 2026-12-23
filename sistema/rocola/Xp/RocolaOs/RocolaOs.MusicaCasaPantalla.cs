@@ -116,8 +116,8 @@ namespace Rocola
             if (!RocolaOsCasaReg.EnPantalla) return;
             float hw = TextoGdiPlus.Mide("A H O R A   S U E N A", small, ajuste, SizeF.Empty, null).Width;
             float tw = TextoGdiPlus.Mide(RocolaOsCasaPildora.Marquita, small, ajuste, SizeF.Empty, null).Width;
-            float x = 24 + hw + 16 * scale, h = small.AltoRenglon + 4;
-            RectangleF r = new RectangleF(x, 12 + (26 * scale - h) / 2f + 1, tw + 20 * scale, h);
+            float x = rep59RotuloFin > 0f ? rep59RotuloFin + 4 * scale : 24 + hw + 16 * scale, h = small.AltoRenglon + 4;
+            RectangleF r = new RectangleF(x, rep59RotuloFin > 0f ? rep59RotuloY - h * .5f : 12 + (26 * scale - h) / 2f + 1, tw + 20 * scale, h);
             RocolaOsCasaPildora.Dibuja(g, r, small, ajuste, line, RocolaOsCasaPildora.Marquita, true);
         }
 

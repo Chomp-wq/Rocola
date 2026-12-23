@@ -76,7 +76,7 @@ namespace Rocola
             if (ms < 600)
             {
                 float e = RocolaOsViva.Suave(ms / 600f), sx, sy, sl;
-                RocolaOsRep59.Tarjeta1(Width, idleH, out sx, out sy, out sl);
+                RocolaOsRep59.Tarjeta1(Width, idleH, RocolaOsRep59.RelevoN, out sx, out sy, out sl);
                 mx = RocolaOsViva.Mez(sx, mx, e); my = RocolaOsViva.Mez(py + sy, my, e) - 70f * (float)Math.Sin(Math.PI * e);
                 mw = RocolaOsViva.Mez(sl, mw, e); mh = RocolaOsViva.Mez(sl, mh, e);
             }
@@ -109,7 +109,7 @@ namespace Rocola
             if (k > .01f && RocolaOsViva.Moneda && RocolaOsRep59.MonedaLado > 0) VvMoneda(seg, k, py);
             if (k > .5f && RocolaOsViva.Relevo && RocolaOsVs.YaCasi)
             {
-                float x0, y0, x1, y1; RocolaOsRep59.Caja1(Width, idleH, out x0, out y0, out x1, out y1);
+                float x0, y0, x1, y1; RocolaOsRep59.Caja1(Width, idleH, RocolaOsRep59.Cuantas, out x0, out y0, out x1, out y1);
                 float pulso = .5f + .5f * (float)Math.Sin(seg * 5.0);
                 uint c = VvArgb((.55f + .45f * pulso) * k, 213, 236, 140);
                 stars.DrawGlow((x0 + x1) * .5f, py + (y0 + y1) * .5f, (y1 - y0) * 1.6f, VvArgb((.1f + .12f * pulso) * k, 213, 236, 140));

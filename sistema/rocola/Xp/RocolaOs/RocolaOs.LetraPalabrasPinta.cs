@@ -390,9 +390,10 @@ namespace Rocola
                     FormatoTexto line = new FormatoTexto(); line.Corte = CorteTexto.PuntosPorLetra; line.Banderas = BanderasTexto.SinPartir;
                     labelW = TextoGdiPlus.Mide("A H O R A   S U E N A", small, AjusteLetra.SuaveAjustada, SizeF.Empty, line).Width;
                 }
+                if (RocolaOsVista59.Reposo) labelW = GpuPanel.IdleCoverRect(Width, idleH).Right + 20 - 24 - 12 * scale;   // (la 59) el letrero grande va encima de la portada: esta fila empieza donde el titulo
                 float x = 24 + labelW + 15 * scale * 0.9f;
                 if (x + textoAncho > split - 16) return;
-                letraRotX = x; letraRotY = 12 + 15 * scale * 0.6f;   // (el centro del renglon del rotulo de XP: su letra mide 15 x escala y arranca en y = 12)
+                letraRotX = x; letraRotY = RocolaOsVista59.Reposo ? RocolaOsRep59.LetreroY(Width, idleH) : 12 + 15 * scale * 0.6f;   // (el centro del renglon del rotulo de XP: su letra mide 15 x escala y arranca en y = 12)
                 letraRotuloCabe = true;
                 // (la sesion al juntar con la musica de la casa, 5-12-2026) con «★ Puesta por la casa» en la misma fila (g833: empieza a 16 x escala del rotulo
                 // de XP y mide su texto + 20 x escala), el rotulo de la letra va detras de ella; si ahi no cabe, no se pinta mientras suene la de la casa
