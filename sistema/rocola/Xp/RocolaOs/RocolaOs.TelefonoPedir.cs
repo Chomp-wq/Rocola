@@ -96,18 +96,20 @@ namespace Rocola
         private static char RocolaOsTfTipo(PlayItem it)
         {
             if (it == null || it.IsVideo) return 'V';
-            if (RocolaOs.Activo && RocolaOsInfEs(it)) return 'I';   // (fiesta-9: la del infinito que suena)
+            // (la 59) sin mirar si Rocola OS esta encendido: si abrio sin el (arranque seguro), la marca que venia guardada sigue y se vuelve a guardar; si no,
+            // lo del celular y lo gratis pasaba por pagado y devolvia creditos. En la de XP nada lleva marca: siempre «S»
+            if (RocolaOsInfEs(it)) return 'I';   // (fiesta-9: la del infinito que suena)
             TfMarca m;
-            if (!RocolaOs.Activo || !tfMarcas.TryGetValue(it, out m)) return 'S';
+            if (!tfMarcas.TryGetValue(it, out m)) return 'S';
             return m.Tel ? 'T' : m.NoDevuelve ? 'N' : 'S';
         }
         // (RestoreState) la que ya no esta: solo la de un cliente vuelve como credito (lo del telefono y lo que no devuelve no lo pago nadie)
-        private static bool RocolaOsTfDaCredito(char tipo) { return !RocolaOs.Activo || (tipo != 'T' && tipo != 'N' && tipo != 'I'); }
+        private static bool RocolaOsTfDaCredito(char tipo) { return tipo != 'T' && tipo != 'N' && tipo != 'I'; }
         // (RestoreState) la marca vuelve a su lugar de la fila; devuelve lo mismo que recibe
         private PlayItem RocolaOsTfRestaura(PlayItem it, char tipo)
         {
-            if (RocolaOs.Activo && tipo == 'I') return RocolaOsInfRestaura(it);
-            if (it != null && RocolaOs.Activo && (tipo == 'T' || tipo == 'N'))
+            if (tipo == 'I') return RocolaOs.Activo ? RocolaOsInfRestaura(it) : null;
+            if (it != null && (tipo == 'T' || tipo == 'N'))
             {
                 TfMarca m = TfDe(it, true);
                 if (tipo == 'T') m.Tel = true; else m.NoDevuelve = true;
@@ -236,7 +238,7 @@ namespace Rocola
                     .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(n))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(n))).Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(TfTapa(n))).Append('}');
             }
             s.Append(",\"cola\":[");
-            int hay = queue.Count, mostrar = Math.Min(hay, 80);
+            int hay = queue.Count, mostrar = Math.Min(hay, RocolaOsFiestaFilaTotal);
             for (int i = 0; i < mostrar; i++)
             {
                 PlayItem q = queue[i]; if (q == null) continue;
@@ -508,7 +510,7 @@ namespace Rocola
             codigo = 200; mal = null;
             TfResultado res;
             if (!tfRes.TryGetValue(id, out res) || res.Hasta < Environment.TickCount64) { codigo = 404; mal = "Esa búsqueda ya caducó. Busca otra vez."; return null; }
-            if (queue.Count >= TfFilaMax) { codigo = 409; mal = "La fila está llena (" + TfFilaMax + "). Espera a que suene alguna."; return null; }
+            if (TfFilaVa >= TfFilaMax) { codigo = 409; mal = "La fila está llena (" + TfFilaMax + "). Espera a que suene alguna."; return null; }
             if (credits >= int.MaxValue - 4) { codigo = 409; mal = "Hay demasiados créditos en la rocola."; return null; }
             int quedan;
             if (!RocolaOsTelefonoPedir.PasaTope(nombre, out quedan, TfMinutoMax)) { codigo = 429; mal = "Ya pusiste " + TfMinutoMax + " canciones en este minuto. Espera un poco."; return null; }
@@ -599,7 +601,7 @@ namespace Rocola
             codigo = 200; mal = null;
             TfDeshacer d = tfDeshacer;
             if (d == null || Environment.TickCount64 > d.Hasta) { tfDeshacer = null; codigo = 409; mal = "Ya pasó el tiempo para deshacer."; return null; }
-            if (queue.Count >= TfFilaMax + 1) { codigo = 409; mal = "La fila está llena."; return null; }
+            if (queue.Count > RocolaOsFiestaFilaTotal) { codigo = 409; mal = "La fila está llena."; return null; }
             if (d.Indice <= 0 && !RocolaOsTfSueltaRelevo()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
             if (d.Devuelto)
             {

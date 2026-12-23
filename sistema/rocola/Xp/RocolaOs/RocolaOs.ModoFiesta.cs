@@ -180,8 +180,8 @@ namespace Rocola
             r = AddResult.Repeat;
             if (rocolaOsFiestaPoniendo || yaEnColaTel > 0 || it.IsVideo || !RocolaOsFiestaLibreVa) return false;
             // con canciones libres VERDE nunca cobra: con la fila llena solo avisa, haya o no creditos. El tope de 30 es de las libres que
-            // esperan (lo que carga el dueno desde su celular no les quita lugar); la fila entera, hasta 80
-            if (queue.Count >= RocolaOsFiestaFilaDueno || RocolaOsFiestaLibresEsperando() >= RocolaOsTelefonoPedir.FilaMaxima) { rocolaOsFiestaLlena = true; return true; }
+            // esperan (lo que carga el dueno desde su celular no les quita lugar); la fila entera, hasta 80, o 110 con «Repetir la lista» (RocolaOsFiestaRepite)
+            if (queue.Count >= (RocolaOsFiestaRepite ? RocolaOsFiestaFilaTotal : RocolaOsFiestaFilaDueno) || RocolaOsFiestaLibresEsperando() >= RocolaOsTelefonoPedir.FilaMaxima) { rocolaOsFiestaLlena = true; return true; }
             int antes = credits;
             TfDe(it, true).NoDevuelve = true;   // (si falla, se salta o se quita: nada se devuelve)
             rocolaOsFiestaPoniendo = true; credits++;
@@ -195,6 +195,11 @@ namespace Rocola
             else RocolaOs.Apunta(RocolaOsFiestaFuncion, "cancion libre: «" + TfTitulo(it) + "»; creditos " + credits);
             return true;
         }
+        // (la 59) CON «REPETIR LA LISTA» la del dueno nunca se acaba: si la lleno (80), a los invitados les salia «La fila está llena» toda la noche. Las hasta
+        // 30 libres caben ademas de la lista, y no cuentan en el tope de lo que pone el dueno (sigue en 80)
+        private const int RocolaOsFiestaFilaTotal = RocolaOsFiestaFilaDueno + RocolaOsTelefonoPedir.FilaMaxima;
+        private bool RocolaOsFiestaRepite { get { if (!RocolaOsC59.Activa) return false; C59ModosLee(); return c59Repetir == 1; } }
+        private int TfFilaVa { get { return RocolaOsFiestaDueno && RocolaOsFiestaRepite ? queue.Count - RocolaOsFiestaLibresEsperando() : queue.Count; } }
         // las libres de los invitados que esperan: no devuelven, no son de un telefono ni del infinito
         private int RocolaOsFiestaLibresEsperando()
         {

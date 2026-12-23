@@ -10,7 +10,8 @@ namespace Rocola
     public partial class Form1
     {
         // g2164 (Codigo/Form1.Datos.cs, SaveState): el texto del estado, con lo de mas
-        private string RocolaOsC59EstadoEscribe(string texto)
+        private string RocolaOsC59EstadoEscribe(string texto) { return RocolaOsEstadoMarca(C59EstadoEscribe(texto)); }   // (y sus renglones de «entero»: RocolaOs.EstadoVivo.cs)
+        private string C59EstadoEscribe(string texto)
         {
             if (!RocolaOsC59.Activa) return texto;
             try

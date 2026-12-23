@@ -162,7 +162,7 @@ namespace Rocola
             if (C59InfNoVa(p)) return null;
             InfEleccion e = C59InfDe(p.Dato("id"));
             if (e == null) return p.No(404, "Esa ya no está en la lista.");
-            if (queue.Count >= TfFilaMax) return p.No(409, "La fila está llena.");
+            if (TfFilaVa >= TfFilaMax) return p.No(409, "La fila está llena.");
             if (e.Pieza.PorResolver) { RocolaOsInfSiguienteToma(e.Pieza.Clave); return p.No(409, "Esa se está buscando en Spotify: tócala otra vez en un momento."); }
             InfEleccion t = RocolaOsInfTomaLista(e.Pieza.Clave);
             if (t == null) return p.No(404, "Esa ya no está en la lista.");

@@ -11,6 +11,8 @@ NAVIDAD = ['navidad', 'navidena', 'navideno', 'christmas', 'xmas', 'villancico',
     'cold outside', 'oh santa', 'nino del tambor', 'tamborilero', 'adeste fideles', 'santa tell me', 'underneath the tree', 'holly jolly', 'merry little',
     'chestnuts roasting', 'o come all ye faithful', 'hark the herald', 'silver bells', 'wonderful time of the year', 'here comes santa', 'auld lang syne',
     'we three kings', 'god rest ye', 'ding dong merrily', 'here we come a caroling', 'santa bring', 'back door santa', 'ano nuevo vida nueva']
+# de artistas de lo regional que si entran (de antes del 2005), las suyas de ahora que no: (titulo, artista)
+DE_AHORA = {('encerrado', 'el coyote y su banda tierra santa')}
 NAVIDAD_DE = {('snowman', 'sia'), ('happy holiday', 'andy williams'), ('man with the bag', 'kay starr')}
 def navidena(titulo, artista, disco=''):
     if clave(artista) == 'three dog night': disco = ''; titulo = titulo.replace('Joy to the World', '')
@@ -24,7 +26,7 @@ def conocidas(top, nombre, moderno=lambda t: False):
     k = clave(nombre); grupos = {}
     for i, x in enumerate(top):
         t = x['t']; b = base(t)
-        if not b or fuera(t) or navidena(t, nombre, x.get('al', '')) or moderno(t): continue
+        if not b or fuera(t) or navidena(t, nombre, x.get('al', '')) or moderno(t) or (b, k) in DE_AHORA: continue
         d = x.get('dur', 0)
         if d < 90 or d > 480: continue
         g = grupos.setdefault(b, [i, x, 9])

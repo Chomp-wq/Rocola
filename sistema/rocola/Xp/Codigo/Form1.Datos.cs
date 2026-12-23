@@ -1445,14 +1445,14 @@ namespace Rocola
             if (estadoAntes == null)
             {
                 string f = StateFile();
-                string[] L = EstadoSinEscribir() ?? LeeLineasSeguro(f);   // lo encargado que aun no llego al disco, o el archivo
+                string[] L = EstadoSinEscribir() ?? RocolaOsEstadoLee(f);   // lo encargado que aun no llego al disco, o el archivo   // ROCOLA OS g2601: (XP) string[] L = EstadoSinEscribir() ?? LeeLineasSeguro(f);   // lo encargado que aun no llego al disco, o el archivo — (la 59) si el archivo de creditos y fila quedo cortado (sin su renglon final), se lee su .bak; uno de la 58 (sin ese renglon) se lee igual (RocolaOs/RocolaOs.EstadoVivo.cs)
                 if (L != null && L.Length > 0 && L[0] != "ROCOLA-ESTADO v1")
                     try { L = File.Exists(f + ".bak") ? File.ReadAllLines(f + ".bak") : null; } catch { L = null; }   // como RestoreState
                 estadoAntes = (L != null && L.Length > 0 && L[0] == "ROCOLA-ESTADO v1") ? L : new string[0];
                 estadoAntesTs = estadoAntes.Length > 0 ? SavedStateTime(estadoAntes, f) : DateTime.Now;
             }
             if (estadoAntes.Length == 0) return null;
-            if (BusinessDay(DateTime.Now) != BusinessDay(estadoAntesTs) && (DateTime.Now - estadoAntesTs).TotalMinutes > StateRecentMins) return null;
+            estadoAntesTs = RocolaOsEstadoFecha(estadoAntesTs); if (BusinessDay(DateTime.Now) != BusinessDay(estadoAntesTs) && (DateTime.Now - estadoAntesTs).TotalMinutes > StateRecentMins) return null;   // ROCOLA OS g2603: (XP) if (BusinessDay(DateTime.Now) != BusinessDay(estadoAntesTs) && (DateTime.Now - estadoAntesTs).TotalMinutes > StateRecentMins) return null; — (la 59) lo que se guardo sin hora (1970) no es de otro dia: con la hora ya puesta se conserva (RocolaOs/RocolaOs.EstadoVivo.cs)
             return estadoAntes;
         }
 
@@ -1914,7 +1914,7 @@ namespace Rocola
                 // Si el archivo bueno falta o quedo vacio -un corte de luz de los de antes- se lee la copia:
                 // se pierde como mucho lo ultimo que se hizo, no el dinero entero del cliente. Y si hay un guardado
                 // encargado que aun no llego al disco, manda ese: es lo ultimo que paso (ver EscribeEstado).
-                string[] L = EstadoSinEscribir() ?? LeeLineasSeguro(f);
+                string[] L = EstadoSinEscribir() ?? RocolaOsEstadoLee(f);   // ROCOLA OS g2602: (XP) string[] L = EstadoSinEscribir() ?? LeeLineasSeguro(f); — (la 59) lo mismo que g2601, al restaurar (RocolaOs/RocolaOs.EstadoVivo.cs)
                 if (L == null || L.Length < 1) return;
                 if (L[0] != "ROCOLA-ESTADO v1")
                 {
@@ -1924,7 +1924,7 @@ namespace Rocola
                 // El estado solo vale DENTRO del mismo dia del negocio (corte a las 7 AM): lo de anoche, visto ya en
                 // la manana, se descarta (arranque limpio). PERO si se guardo hace poquito (corte breve en plena
                 // sesion, p.ej. un parpadeo de luz justo al dar las 7 mientras te desvelas), se reanuda igual.
-                DateTime saved = SavedStateTime(L, f);
+                DateTime saved = RocolaOsEstadoFecha(SavedStateTime(L, f));   // ROCOLA OS g2604: (XP) DateTime saved = SavedStateTime(L, f); — (la 59) lo mismo que g2603, al restaurar (RocolaOs/RocolaOs.EstadoVivo.cs)
                 if (BusinessDay(DateTime.Now) != BusinessDay(saved) && (DateTime.Now - saved).TotalMinutes > StateRecentMins)
                 { BorraEstado(); return; }
                 // mapas ruta -> cancion/disco para reconstruir los elementos (solo lo que SIGA existiendo)
