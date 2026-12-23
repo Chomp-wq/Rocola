@@ -196,6 +196,11 @@ namespace Rocola
                 Si("carpeta vacia y de solo lectura: como XP (false: a la del programa)", !RocolaOsDatosLlena.Sigue(vacia, soloLeer) && RocolaOsDatosLlena.Motivo == null);
                 Si("carpeta vacia y el disco lleno: se sigue usando", RocolaOsDatosLlena.Sigue(vacia, lleno));
                 RocolaOsDatosLlena.ReiniciaPrueba();
+                // g2541: un apagon que deja el archivo en puros ceros: vale la copia; sin copia, como si no estuviera; uno bueno, tal cual
+                string cer = Path.Combine(con, "ceros.txt"); File.WriteAllBytes(cer, new byte[500]);
+                bool sola = Form1.RocolaOsLeeLineas(cer) == null; File.WriteAllText(cer + ".bak", "billar=1\ntecnica_1=2\n");
+                string[] lc = Form1.RocolaOsLeeLineas(cer); File.WriteAllText(cer, "x=5\n"); string[] lb = Form1.RocolaOsLeeLineas(cer);
+                Si("un archivo en puros ceros cuenta como vacio: se lee su .bak", sola && lc != null && lc.Length == 2 && lc[0] == "billar=1" && lb != null && lb.Length == 1 && lb[0] == "x=5");
                 bool sigue = RocolaOsDatosLlena.Sigue(con, soloLeer);
                 Si("carpeta con datos y cualquier error: se sigue usando y lo dice (" + RocolaOsDatosLlena.Motivo + ")", sigue && RocolaOsDatosLlena.Motivo != null && RocolaOsDatosLlena.Motivo.Contains("NO se cambia a la carpeta del programa"));
                 Si("  y como ahi SI se puede escribir, el telefono no lo pinta en rojo", !RocolaOsDatosLlena.NoPuedeEscribir());

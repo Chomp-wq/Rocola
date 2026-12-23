@@ -25,6 +25,8 @@ namespace Rocola
         // rocola_os.txt con lo de XP: leer (si el bueno falta o quedo vacio, el .bak), escribir seguro (de paso, .bak y cambio de nombre) y
         // encargar el guardado detras (cuenta para WaitDataWrites: el cierre espera)
         internal static string[] RocolaOsLeeLineas(string ruta) { return LeeLineasSeguro(ruta); }
+        // g2541: un apagon puede dejar un archivo con su tamano pero en puros ceros (un solo renglon que empieza en cero): no trae nada, vale su .bak
+        private static bool RocolaOsPurosCeros(string[] l) { return l.Length == 1 && l[0].Length > 0 && l[0][0] == '\0' && l[0].Trim('\0').Length == 0; }
         internal static void RocolaOsEscribeSeguro(string ruta, string texto) { EscribeSeguro(ruta, texto); }
         internal void RocolaOsGuardaDetras(Action trabajo) { GuardaDetras(delegate { try { trabajo(); } catch (Exception ex) { RocolaOs.Falla("guardado", "un guardado en segundo plano de Rocola OS", ex); } }); }   // (la 53, Y1) un guardado que falla se apunta; no tumba la rocola
 

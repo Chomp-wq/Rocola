@@ -776,7 +776,7 @@ contrato)   # el contrato con el importador DE VERDAD (prueba.sh con ROCOLA_XP_R
 		ok "$(cmp -s /rocola/disco/Rocola/Release/rocola_teclas.txt $XPD/rocola_teclas.txt && echo igual)/$(tr -d '\r' < $XPD/rocola_config.txt | tr '\n' '|')" "igual/noche=1|noche_pct=80|dir=/rocola/disco/Rocola/musica|" "los botones tal cual; la configuracion de XP y despues el dir= del lanzador"
 		ok "$(cd /rocola/disco/Rocola/Release && ls -la --full-time . 2>/dev/null | md5sum; cat * | md5sum)" "$antes" "la carpeta de XP no cambio"
 		echo 0 > /tmp/falso.cierra; sleep 5
-		ok "$(n 'ya importado de /rocola/disco/Rocola/Release' /rocola/datos/rocola.txt)/$(n 'traer lo aprendido en XP salio' /rocola/datos/rocola.txt)/$(n arranca)" "1/0/2" "la segunda vez: «ya importado», sale con 0 y se abre"
+		ok "$(n 'ya importado de /rocola/disco/Rocola/Release' /rocola/datos/rocola.txt)/$(n 'traer lo aprendido en XP salio' /rocola/datos/rocola.txt)/$(n arranca)" "0/0/2" "la segunda vez el lanzador ni llama al importador (desde el 30-11-2026: ya esta importado) y se abre"
 		ok "$(tr -d '\r' < $XPD/rocola_config.txt | grep -c '^dir=')" 1 "el dir= no se repite"
 		killall rocola; killall -KILL rocola-xp; sleep 1
 		rm -f /usr/lib/rocola-xp/rocola-xp; mv /usr/lib/rocola-xp/falso/rocola-xp /usr/lib/rocola-xp/rocola-xp

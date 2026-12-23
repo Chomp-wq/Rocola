@@ -829,7 +829,7 @@ namespace Rocola
         // de antes, o un disco con problemas- se lee la copia. Devuelve null si no hay nada que leer.
         private static string[] LeeLineasSeguro(string ruta)
         {
-            try { if (File.Exists(ruta)) { string[] L = File.ReadAllLines(ruta); if (L.Length > 0) return L; } } catch { }
+            try { if (File.Exists(ruta)) { string[] L = File.ReadAllLines(ruta); if (L.Length > 0 && !RocolaOsPurosCeros(L)) return L; } } catch { }   // ROCOLA OS g2541: (XP) try { if (File.Exists(ruta)) { string[] L = File.ReadAllLines(ruta); if (L.Length > 0) return L; } } catch { } — (la 59) un archivo que un apagon dejo en puros ceros cuenta como vacio: se lee su .bak
             try { if (File.Exists(ruta + ".bak")) { string[] L = File.ReadAllLines(ruta + ".bak"); if (L.Length > 0) return L; } } catch { }
             return null;
         }
@@ -1982,7 +1982,7 @@ namespace Rocola
                         else if (RocolaOsTfDaCredito(v[0])) cr++;   // ROCOLA OS g1753: (XP) else cr++; — (la 59, ERRORES-59 punto 25) solo la de un cliente vuelve como credito: la que puso un telefono («T») o la que no devuelve nada («N») no la pago nadie (una de Spotify del telefono ya no vuelve como credito regalado; RocolaOs/RocolaOs.TelefonoPedir.cs)
                         continue;
                     }
-                    if (isNow) playing = RocolaOsTfRestaura(it, v[0]); else q.Add(RocolaOsTfRestaura(it, v[0]));   // ROCOLA OS g1754: (XP) if (isNow) playing = it; else q.Add(it); — (la 59, ERRORES-59 punto 25) la marca del telefono («T») o de no devolver («N») vuelve a su lugar de la fila: si despues se quita o falla, no devuelve un credito que nadie pago (RocolaOs/RocolaOs.TelefonoPedir.cs; devuelve lo mismo que recibe)
+                    it = RocolaOsTfRestaura(it, v[0]); if (isNow) playing = it; else if (it != null) q.Add(it);   // ROCOLA OS g1754: (XP) if (isNow) playing = it; else q.Add(it); — (la 59, ERRORES-59 punto 25) la marca del telefono («T») o de no devolver («N») vuelve a su lugar de la fila: si despues se quita o falla, no devuelve un credito que nadie pago (RocolaOs/RocolaOs.TelefonoPedir.cs; devuelve lo mismo que recibe)
                 }
                 if (faltan.Count > 0)
                 {
