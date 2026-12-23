@@ -327,6 +327,23 @@ noaguanta)   # (la 59) un sistema en prueba cuyo programa no aguanta: S99rocola 
 	enprueba; mv /usr/lib/rocola-xp/rocola-xp /usr/lib/rocola-xp/x; sh /tmp/s99.sh; lanza; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 100
 	ok "$(n 'reboot: -n$')/$(n 'no trae rocola-xp' $OSD/sistema.txt)" "1/1" "no se esperan los 15 minutos"
 	mv /usr/lib/rocola-xp/x /usr/lib/rocola-xp/rocola-xp ;;
+botonprueba)   # (la 59) el boton con un sistema en prueba: un apagado limpio no cuenta como arranque fallido; todo lo demas si
+	OSD=/rocola/disco/rocola-os
+	toca() { ROCOLA_BOTON_ESPERA=${1:-20} ROCOLA_BOTON_FUERZA=0 sh /etc/acpi/PWRF/00000080; }
+	enprueba() { limpia; mkdir -p $OSD /rocola/datos; echo "${1:-2}" > $OSD/probando; }
+	enprueba 2; lanza; sleep 5; toca; ok "$(cat $OSD/probando)/$(n SIGTERM)/$(n 'poweroff: -n$')" "1/1/1" "sana (late desde hace 5 s): 2 pasa a 1, se cierra con SIGTERM y se apaga"
+	enprueba 1; lanza; sleep 5; toca; ok "$(cat $OSD/probando)" 0 "1 pasa a 0"
+	enprueba 0; lanza; sleep 5; toca; ok "$(cat $OSD/probando)" 0 "0 se queda en 0"
+	limpia; mkdir -p $OSD; lanza; sleep 5; toca; ok "$(si -e $OSD/probando)/$(n 'poweroff: -n$')" "no/1" "sin un sistema en prueba no se crea nada, y se apaga"
+	enprueba 2; toca; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "2/1" "la rocola no llego a abrir: cuenta como siempre"
+	enprueba 2; lanza; sleep 1; toca; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "2/1" "recien abierta (menos de 3 latidos): cuenta"
+	enprueba 2; echo "para 3" > /tmp/falso.latido; lanza; sleep 20; toca; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "2/1" "la pantalla congelada (el ultimo latido, de hace mas de 15 s): cuenta"
+	enprueba 2; echo no > /tmp/falso.latido; lanza; sleep 5; toca; ok "$(cat $OSD/probando)" 2 "colgada desde que se abrio: cuenta"
+	enprueba 2; echo sordo > /tmp/falso.term; lanza; sleep 5; toca 2; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "2/1" "no se cerro al pedirselo (se corto): cuenta"
+	enprueba 2; echo "134 0" > /tmp/falso.sale; lanza ROCOLA_ESPERAS="1 1 1 1"; hasta '[ -f /run/rocola-caidas-prueba ]' 40; rm -f /tmp/falso.sale; sleep 7; toca; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "2/1" "se cayo una vez en este encendido aunque ahora este en pie: cuenta"
+	enprueba 2; lanza; : > /run/rocola-disco-revisar; sleep 5; toca; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "2/1" "con el disco «sin revisar» no se escribe en el"
+	enprueba 'x y'; lanza; sleep 5; toca; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "x y/1" "con basura en el archivo no se toca (el initramfs la toma por 0) y se apaga"
+	enprueba 2; lanza; sleep 5; echo "basura" > /run/rocola-latido.b; killall -STOP rocola-xp; printf '%-31s\n' "zz yy" > /run/rocola-latido; killall -CONT rocola-xp; killall -KILL rocola; toca; ok "$(n 'poweroff: -n$')" 1 "un latido con basura: se apaga igual" ;;
 sinbuzon)   # (4-12-2026) el buzon se quito: S99rocola ya no lo arranca y borra UNA vez la llave que alguna rocola tuviera guardada
 	ok "$(si -e /usr/bin/rocola-buzon)" no "rocola-buzon ya no esta en el sistema"
 	ok "$(grep -c 'exec .*rocola-buzon' /etc/init.d/S99rocola)" 0 "S99rocola no tiene ninguna linea que lo ejecute"

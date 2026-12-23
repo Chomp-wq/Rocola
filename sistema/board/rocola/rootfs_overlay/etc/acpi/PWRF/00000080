@@ -22,10 +22,28 @@ RUN=${ROCOLA_RUN:-/run}
 if ! mkdir "$RUN/rocola-boton" 2>/dev/null; then [ -d "$RUN/rocola-boton" ] && exit 0; fi
 # un sync de fondo, esperado como mucho $1 s
 sync_con_tope() { sync & _s=$!; _i=0; while kill -0 $_s 2>/dev/null && [ $_i -lt "$1" ]; do sleep 1; _i=$((_i + 1)); done; }
+# (la 59) UN APAGADO LIMPIO NO ES UN ARRANQUE FALLIDO. Con un sistema recien puesto (\rocola-os\probando) el initramfs cuenta cada arranque y a la
+# tercera sin confirmar vuelve al anterior; tres apagados con el boton antes de los 2 minutos dejaban por malo un sistema sano (y ya no se bajaba solo).
+# Si la rocola estaba SANA al tocar el boton, ese arranque se descuenta (abajo, cuando ya se cerro). Sana quiere decir TODO esto: lleva 3 latidos o mas
+# (su pantalla dio vueltas al menos 10 s), el ultimo es de hace 15 s o menos, no se cayo ni se colgo en este encendido, y al pedirselo se cerro sola.
+# Si falta algo (pantalla congelada, no llego a abrir, se cae), cuenta como siempre: apagar y prender sigue sirviendo para volver al anterior; y
+# desconectarla o dejar el boton apretado no pasa por aqui: tambien cuenta. Esto solo mira /run y /proc (nada que un disco atorado pueda detener), y en
+# un subproceso: si algo falla aqui, el boton apaga igual
+sano=$( [ ! -f "$RUN/rocola-caidas-prueba" ] && [ ! -f "$RUN/rocola-disco-revisar" ] || exit 0
+	read -r p n _ < "$RUN/rocola-latido" || exit 0
+	a=$(date +%s); b=$(date -r "$RUN/rocola-latido" +%s)
+	for x in "$p" "$n" "$a" "$b"; do case "$x" in ''|0|*[!0-9]*) exit 0 ;; esac; done
+	[ -d "/proc/$p" ] && [ "$n" -ge 3 ] && [ $((a - b)) -ge 0 ] && [ $((a - b)) -le 15 ] && echo 1 ) 2>/dev/null
 killall -TERM rocola 2>/dev/null
 killall -TERM rocola-xp 2>/dev/null
 i=0; while pidof rocola-xp >/dev/null && [ $i -lt "$ESPERA" ]; do sleep 1; i=$((i+1)); done
-pidof rocola-xp >/dev/null && killall -KILL rocola-xp 2>/dev/null
+pidof rocola-xp >/dev/null && { sano=; killall -KILL rocola-xp 2>/dev/null; }
+# (la 59) el descuento, en el disco de la musica (el mismo archivo y los mismos bytes que escribe el initramfs): de fondo y esperado como mucho 3 s; el
+# sync es el de abajo. Sin un sistema en prueba no hay archivo y no se escribe nada
+if [ -n "$sano" ]; then
+	( P=${ROCOLA_DISCO:-/rocola/disco}/rocola-os/probando; [ -f "$P" ] && read -r n < "$P" && case "$n" in [1-9]) echo $((n - 1)) > "$P" ;; esac ) 2>/dev/null &
+	_d=$!; i=0; while [ $i -lt 3 ] && kill -0 $_d 2>/dev/null; do sleep 1; i=$((i + 1)); done
+fi
 # (53, K8) rocola-actualiza (y lo que lanza: gunzip/zcat, curl) NO debe seguir escribiendo al NTFS cuando llegue el apagado: TERM, unos segundos y, si
 # siguen, KILL. Cortarla es seguro: deja el arranque como estaba hasta comprobar lo escrito. Despues, el sync.
 killall -TERM rocola-actualiza zcat gunzip curl 2>/dev/null
