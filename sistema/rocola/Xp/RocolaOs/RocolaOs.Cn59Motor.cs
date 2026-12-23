@@ -28,6 +28,7 @@ namespace Rocola
             internal int Modo; internal float Dt;
             internal float Base;   // (uv desde abajo) por debajo van las letras sin vidrio: el cielo se oscurece; -1 nada
             internal float Dia0;   // cuanto es de dia (0 a 1), para el degradado del arranque
+            internal bool EnVivo;  // se viene del estilo anterior con la rocola andando: sin degradado (el anterior se sigue viendo hasta que este lista)
             internal System.Numerics.Vector4 Letreros; internal float LetrerosK;   // la caja de los letreros de la atraccion (0 a 1, y desde arriba) y cuanto se ven
         }
         private struct Nivel { internal int Nw, Nh, Pasos, Luces, Fr, Div; }
@@ -458,7 +459,7 @@ namespace Rocola
             {
                 CompilaUno(3 + NVariantes + 2);   // (el de estirar: con el se ensena el degradado)
                 if (noPuede) return false;
-                arrancado = true; Degradado(d.Dia0);
+                arrancado = true; if (!d.EnVivo) Degradado(d.Dia0);
             }
             RocolaOsCnDatos datos = RocolaOsCnDatos.Listos;
             if (datos == null) { RocolaOsCnDatos.Pide(); if (RocolaOsCnDatos.Fallo) Falla("no abren los datos"); return noPuede ? false : Vieja(d, pinta); }
