@@ -152,6 +152,7 @@ namespace Rocola
                 string[] c = lineas[i].Split('|');
                 Uno u = new Uno();
                 if (c.Length < 5 || c[0].Length == 0 || !Numero(c[1], out u.Partidas) || !Numero(c[2], out u.Dia) || !Numero(c[3], out u.Hoy)) continue;
+                u.Partidas = Math.Min(u.Partidas, 100000);   // (un numero absurdo descompone las cuentas de todos)
                 foreach (string par in c[4].Split(','))
                 {
                     int p = par.IndexOf('.'), e = par.IndexOf('='), n;
@@ -172,6 +173,8 @@ namespace Rocola
     internal sealed class RocolaOsAdivinaTabla
     {
         internal const float Error = 0.12f;   // lo que se equivoca un cliente
+        // en «¿Quien canta?» casi nadie se equivoca (con 12 % salian mujeres entre las 8 de «Un hombre»)
+        internal const float ErrorQuien = 0.03f;
         internal const int ValeLaTabla = 4;   // la tabla cuenta como 4 partidas frente a lo aprendido
 
         internal readonly List<RocolaOsAdivinaArtista> Artistas = new List<RocolaOsAdivinaArtista>();
@@ -288,9 +291,10 @@ namespace Rocola
                 int k = RocolaOsAdivinaQ.Codigos[q].Length, dato = a.Dato[q], total = 0, n;
                 if (u != null) for (int o = 0; o < k; o++) if (u.N.TryGetValue(q * 16 + o, out n)) total += n;
                 int cabe = dato; float suma = 0;
+                float err = q == RocolaOsAdivinaQ.Quien ? ErrorQuien : Error;
                 for (int o = 0; o < k; o++)
                 {
-                    float v = dato == 0 ? 1f / k : (dato & (1 << o)) != 0 ? 1 - Error : Error / (k - 1);
+                    float v = dato == 0 ? 1f / k : (dato & (1 << o)) != 0 ? 1 - err : err / (k - 1);
                     if (total > 0)
                     {
                         u.N.TryGetValue(q * 16 + o, out n);
@@ -456,17 +460,24 @@ namespace Rocola
             ocho = mejores; Estado = RocolaOsAdivinaEstado.Ocho;
         }
 
+        // las 8 mas probables. Quien contradice «hombre», «mujer» o «grupo» solo entra si de los otros no alcanzan
         private int[] Mejores()
         {
             int[] m = new int[Portadas];
-            int n = 0;
-            for (int i = 0; i < p.Length; i++)
+            int quien = respuesta[RocolaOsAdivinaQ.Quien], n = 0;
+            for (int vuelta = 0; vuelta < 2 && n < Portadas; vuelta++)
             {
-                if (p[i] <= 0 || n == Portadas && p[i] <= p[m[n - 1]]) continue;
-                if (n < Portadas) n++;
-                int j = n - 1;
-                while (j > 0 && p[m[j - 1]] < p[i]) { m[j] = m[j - 1]; j--; }
-                m[j] = i;
+                int ya = n;   // (lo de la primera vuelta no se mueve)
+                for (int i = 0; i < p.Length; i++)
+                {
+                    int dato = quien < 0 ? 0 : Tabla.Cabe[RocolaOsAdivinaQ.Quien][i];
+                    if ((dato != 0 && (dato & (1 << quien)) == 0) != (vuelta == 1)) continue;
+                    if (p[i] <= 0 || n == Portadas && p[i] <= p[m[n - 1]]) continue;
+                    if (n < Portadas) n++;
+                    int j = n - 1;
+                    while (j > ya && p[m[j - 1]] < p[i]) { m[j] = m[j - 1]; j--; }
+                    m[j] = i;
+                }
             }
             if (n < Portadas) Array.Resize(ref m, n);
             return m;
@@ -524,7 +535,13 @@ namespace Rocola
                 for (int o = 0; o < k; o++) if ((bits[i] & (1 << o)) != 0) cabe[o] += p[i];
             }
             int n = 0;
-            for (int o = 0; o < k; o++) if (cabe[o] > Cabe) n++; else cabe[o] = 0;
+            // (a un hombre o una mujer no se le ofrecen «Los, La o The» ni «Banda, Grupo o Sonora»)
+            int quien = respuesta[RocolaOsAdivinaQ.Quien];
+            if (q == RocolaOsAdivinaQ.Nombre && (quien == 0 || quien == 1))
+            { cabe[RocolaOsAdivinaQ.Indice(q, "l")] = 0; cabe[RocolaOsAdivinaQ.Indice(q, "b")] = 0; }
+            // (de donde es y que se oye: tambien las poco probables, si caben, para que la verdadera este)
+            double minimo = q == RocolaOsAdivinaQ.Lugar || q == RocolaOsAdivinaQ.Sonido ? 0.005 : Cabe;
+            for (int o = 0; o < k; o++) if (cabe[o] > minimo) n++; else cabe[o] = 0;
             while (n > MasRespuestas)
             {
                 int peor = -1;
@@ -534,6 +551,14 @@ namespace Rocola
             string[] r = new string[n];
             for (int o = 0, j = 0; o < k; o++) if (cabe[o] > 0) r[j++] = RocolaOsAdivinaQ.Codigos[q][o];
             return r;
+        }
+
+        // que parte de los que quedan tiene ese dato en la tabla
+        internal double SeSabe(int q)
+        {
+            double s = 0;
+            for (int i = 0; i < p.Length; i++) if (Tabla.Artistas[i].Dato[q] != 0) s += p[i];
+            return s;
         }
 
         private RocolaOsAdivinaPregunta Elige()
@@ -548,6 +573,8 @@ namespace Rocola
             for (int q = 0; q < RocolaOsAdivinaQ.Cuantas; q++)
             {
                 if (!VieneAlCaso(q)) continue;
+                // (el sombrero la tabla lo sabe de pocos: solo si lo sabe de la mitad de los que quedan)
+                if (q == RocolaOsAdivinaQ.Sombrero && SeSabe(q) < 0.5) continue;
                 double s = Separa(q);
                 if (s <= mas) continue;
                 string[] r = Caben(q);
@@ -572,7 +599,8 @@ namespace Rocola
             // (sin interruptor en Ctrl+F3 todavia: va con la pantalla)
             RocolaOs.Registra(new RocolaOsFuncion { Nombre = Nombre, Que = "«Adivinar quién canta»: la estrella adivina el artista con preguntas de botones (la 59)", DeFabrica = true });
         }
-        internal static bool Encendida { get { return RocolaOs.Activo && RocolaOs.Encendida(Nombre); } }
+        // (su clave se lee cada vez: el interruptor vale al momento)
+        internal static bool Encendida { get { return RocolaOs.Activo && RocolaOs.AjusteSiNo(Nombre); } }
 
         private static RocolaOsAdivinaTabla tabla;
         internal static volatile bool Fallo;   // no se pudo leer la tabla
@@ -599,7 +627,16 @@ namespace Rocola
         internal static RocolaOsAdivinaTabla Carga(string rutaMemoria)
         {
             string[] m = null;
-            try { m = File.Exists(rutaMemoria) ? File.ReadAllLines(rutaMemoria) : null; if ((m == null || m.Length == 0) && File.Exists(rutaMemoria + ".bak")) m = File.ReadAllLines(rutaMemoria + ".bak"); }
+            try
+            {
+                m = File.Exists(rutaMemoria) ? File.ReadAllLines(rutaMemoria) : null;
+                // (si falta o no trae ni un renglon bueno -basura tras un apagon-, el respaldo)
+                if (RocolaOsAdivinaMemoria.Lee(m).Artistas.Count == 0 && File.Exists(rutaMemoria + ".bak"))
+                {
+                    string[] b = File.ReadAllLines(rutaMemoria + ".bak");
+                    if (RocolaOsAdivinaMemoria.Lee(b).Artistas.Count > 0) m = b;
+                }
+            }
             catch (Exception ex) { RocolaOs.Falla(Nombre, "leer " + Archivo, ex); }
             using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(Recurso))
             using (StreamReader r = s == null ? null : new StreamReader(s, Encoding.UTF8))
@@ -621,6 +658,8 @@ namespace Rocola
         {
             esperaClave = ""; esperaRespuestas = p.Respuestas; esperaHasta = ahoraMs + RendidaMs;
         }
+        // ya no se espera nada (se cerro el buscador al que se fue tras rendirse)
+        internal static void Olvida() { esperaRespuestas = null; }
         // se cobro una cancion de este artista. true si se aprendio. Lo llama el hilo de la pantalla.
         internal static bool Puso(RocolaOsAdivinaTabla t, string artista, long ahoraMs, DateTime ahora)
         {
@@ -705,6 +744,9 @@ namespace Rocola
                     }
                     r.Veces[clave] = veces;
                 }
+                // tambien los nombres del catalogo de quien no esta en tu musica: para aprender de lo de Spotify
+                foreach (KeyValuePair<string, string> kv in otros)
+                    if (kv.Value != null && !enTabla.Contains(kv.Key) && !Alias.ContainsKey(kv.Key)) Alias[kv.Key] = kv.Value;
                 return r;
             }
 

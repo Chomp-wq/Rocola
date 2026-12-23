@@ -3,12 +3,13 @@
 # tabla de prueba, con canciones inventadas); las teclas con ROCOLA_PULSA y lo que pasa con ROCOLA_ESTADO_EN («adivina=... sel: preguntas:»).
 #   bash prueba.sh PROGRAMA [escenas...]
 #   DATOS0: una carpeta con musica/ (algun mp3 y cover.jpg) y rocola_teclas.txt; W: la de trabajo; REF: el programa de antes (escena «apagado»);
-#   BASE: segundos que se suman a todos los tiempos (maquina cargada).
-# escenas: completa regresa atras ninguno quieta moneda clasica sinmusica apagado
+#   BASE: segundos que se suman a todos los tiempos (maquina cargada). ESCALA: cuantas veces mas separadas las teclas (maquina muy cargada: las
+#   pantallas se arman en un hilo de nice 19 y lo que se aprieta mientras tanto no cuenta); la escena «quieta» no se estira.
+# escenas: completa regresa atras ninguno quieta moneda memoria clasica sinmusica apagado
 set -u
 G=$(cd "$(dirname "$0")" && pwd); C=$G/../pantalla55/corre.sh
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-completa regresa atras ninguno quieta moneda clasica sinmusica apagado}"
+escenas="${*:-completa regresa atras ninguno quieta moneda memoria clasica sinmusica apagado}"
 export W=${W:-/tmp/adivina-prueba}
 BASE0=${DATOS0:?DATOS0: la carpeta de partida}
 mkdir -p "$W"; export SALIDA=$W/cap SALE=0
@@ -27,9 +28,12 @@ junta() { for f in "$W/$1"-*.txt; do [ -f "$f" ] && { grep -a -v '^ocho=' "$f" |
 # corre NOMBRE PULSA SEGUNDOS "S:ESTADO ..." [CLAVES]
 corre() {
   local n=$1 pulsa seg est="" x
-  pulsa=$(python3 -c 'import sys; b=float(sys.argv[2]); print(",".join("%g:%s"%(float(x.split(":")[0])+b,x.split(":",1)[1]) for x in sys.argv[1].split(",")))' "$2" "${BASE:-0}")
-  seg=$(($3 + ${BASE:-0}))
-  for x in $4; do est="$est,$(awk -v t=${x%%:*} -v b=${BASE:-0} 'BEGIN{print t+b}'):$W/$n-${x#*:}.txt"; rm -f "$W/$n-${x#*:}.txt"; done
+  local e=${ESCALA:-1}; [ "$n" = qui ] && e=1
+  pulsa=$(python3 -c 'import sys; b,e=float(sys.argv[2]),float(sys.argv[3])
+def t(v): v=float(v); return (v if v<=7 else 7+(v-7)*e)+b
+print(",".join("%g:%s"%(t(x.split(":")[0]),x.split(":",1)[1]) for x in sys.argv[1].split(",")))' "$2" "${BASE:-0}" "$e")
+  seg=$(python3 -c "print(int(7+($3-7)*$e)+1+${BASE:-0})")
+  for x in $4; do est="$est,$(awk -v t=${x%%:*} -v b=${BASE:-0} -v e=$e 'BEGIN{print (t<=7?t:7+(t-7)*e)+b}'):$W/$n-${x#*:}.txt"; rm -f "$W/$n-${x#*:}.txt"; done
   bash "$C" "$prog" "$n" 1280x1024 "$pulsa" "" "$seg" "${5:-}" ROCOLA_ESTADO_EN="${est#,}" > /dev/null 2>&1
   junta "$n"
 }
@@ -52,7 +56,7 @@ sonda() {
   echo "   (sonda: $K respuestas hasta las 8 portadas y $N ternas hasta rendirse)"
 }
 mas() { python3 -c "print(round($1 + ${D:-0}, 1))"; }
-D=0; case " $escenas " in *" completa "*|*" ninguno "*) sonda ;; esac
+D=0; case " $escenas " in *" completa "*|*" ninguno "*|*" memoria "*) sonda ;; esac
 for e in $escenas; do
   echo "== $e"
   case "$e" in
@@ -95,6 +99,33 @@ for e in $escenas; do
     si "y la partida sigue igual" es igual "$(adv mon-moneda)/$(de mon-moneda preguntas)" Pregunta/1
     # (saltar sin nada sonando ni en cola BORRA los creditos: lo de siempre, para cerrar el negocio; con la partida igual)
     si "el boton de saltar hace lo de siempre y la partida sigue" es salta "$(adv mon-salta)/$(de mon-salta preguntas)/$(cred mon-salta)" "Pregunta/1/0" ;;
+  memoria)
+    # ida y vuelta un minuto (VERDE en las 8: se abre el disco; ROJO: las 8 otra vez), con las variables de glibc del lanzador: no debe crecer
+    export MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=1048576
+    P="$OCHO"; for i in $(seq 0 13); do P="$P,$(mas $((22 + 5 * i))):13,$(mas $((24 + 5 * i))):27~150"; done
+    : > "$W/mem.rss"
+    ( t0=$(date +%s); while true; do sleep 2
+        for p in $(pgrep -f 'rocola-xp'); do
+          grep -qz "^ROCOLA_DATOS=$W/mem/datos$" /proc/$p/environ 2>/dev/null || continue
+          [ "$(cat /proc/$p/comm)" = timeout ] && continue
+          r=$(awk '/^VmRSS/{print int($2/1024)}' /proc/$p/status 2>/dev/null); [ -n "$r" ] && echo "$(( $(date +%s) - t0 )) $r" >> "$W/mem.rss"
+        done; done ) & muestra=$!
+    corre mem "$P" $(mas 92 | cut -d. -f1) ""
+    kill $muestra 2>/dev/null; wait $muestra 2>/dev/null
+    unset MALLOC_ARENA_MAX MALLOC_MMAP_THRESHOLD_ MALLOC_TRIM_THRESHOLD_
+    v=$(grep -a -c 'adivina. \(era\|pantalla 2\)' "$W/mem/datos/rocola_os_bitacora.txt")
+    si "ida y vuelta: al menos 8 veces las 8 portadas o el disco ($v)" test "$v" -ge 8
+    si "y la memoria no crece" python3 - "$W/mem.rss" $(mas 30 | cut -d. -f1) <<'PY'
+import sys
+m = [tuple(map(int, l.split())) for l in open(sys.argv[1])]
+v = [r for t, r in m if t >= int(sys.argv[2])]
+if len(v) < 12: print("      (pocas medidas: %d)" % len(v)); sys.exit(1)
+k = len(v) // 3
+a, b = sorted(v[:k])[k // 2], sorted(v[-k:])[k // 2]
+print("      (MB al empezar a ir y volver %d, al final %d, maximo %d; %d medidas)" % (a, b, max(v), len(v)))
+sys.exit(0 if b - a < 100 else 1)
+PY
+    ;;
   clasica)
     corre cla "7:67,9:27+40,11:40,11.4:40,11.8:40,12.2:13,15:27~150" 20 "14:q1 18:fin"
     si "con ROJO + ABAJO, la cuarta opcion abre la partida" es q "$(adv cla-q1)" Pregunta

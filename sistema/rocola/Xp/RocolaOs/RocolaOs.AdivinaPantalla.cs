@@ -31,11 +31,15 @@ namespace Rocola
         private bool advSpotify;
         private readonly Stack<int> advSel = new Stack<int>();
         private RocolaOsAdvVista advVista;
-        private SKBitmap advBase;
+        // la de las 8 portadas, ya hecha, mientras se festeja y mientras su disco esta abierto (ROJO la pone tal cual, sin dibujar)
+        private RocolaOsAdvVista advGuardada;
+        private float advCerca;                                        // lo que ensena la barra (no va para atras al contestar)
+        private readonly Stack<float> advCercas = new Stack<float>();
+        private bool advPagado, advPorBuscar;                          // ya se cobro en su disco / se rindio y fue a buscarlo
         // el globo con lo elegido se arma en un hilo de fondo: advPide = lo que marco el cliente, advHecho = el ya armado (de advHechoSel)
         private SKBitmap advHecho;
         private int advPide, advHechoSel;
-        private Album advDisco;                 // el disco abierto desde la partida (ROJO vuelve a las 8)
+        private RocolaOsSpotifyVuelta advVuelta;   // la vuelta del disco abierto desde la partida (otro disco o cerrado = ya no es nuestro)
 
         private static bool advEnMenu, advEnPregunta;   // ¿el menu o la pregunta de ahora ofrecen la partida?
         internal static bool RocolaOsAdvEnMenu { get { return advEnMenu; } }
@@ -80,7 +84,7 @@ namespace Rocola
             RocolaOsAdvSuelta();
             advOn = true; advDelRojo = delRojo; advInicio = asistenteInicioTick; advP = AdvP.Cargando; advTipo = 0;
             asistenteActividadTick = Environment.TickCount;
-            advSel.Clear(); advPartida = null; advDisco = null;
+            advSel.Clear(); advCercas.Clear(); advCerca = 0; advPartida = null; RocolaOsAdvOlvidaDisco(); advPorBuscar = false;
             int gen = ++advGen;
             RocolaOsAdivina.Prepara();
             Stopwatch sw = Stopwatch.StartNew();
@@ -107,7 +111,6 @@ namespace Rocola
                     if (p == null) { RocolaOsAdvAlMenu(); return; }
                     advTabla = t; advCuentas = c; advPartida = p;
                     rocolaOsMrMenu = false;
-                    if (p.Estado == RocolaOsAdivinaEstado.Rendida) RocolaOsAdivina.Rindio(p, Environment.TickCount64);
                     RocolaOsAdvCambia(0);
                 });
             });
@@ -124,15 +127,15 @@ namespace Rocola
             new[] { "¿Vive todavía?", "Sí, vive", "No, ya murió" },
             new[] { "¿Salió en películas o novelas?", "Sí", "No" },
             new[] { "¿Qué se oye más?", "Mariachi", "Acordeón", "Banda con tambora", "Guitarras eléctricas", "Guitarra tranquila", "Piano o violines", "Timbales y percusión", "Teclados y ritmo para bailar" },
-            new[] { "¿Cómo es su nombre?", "Una sola palabra", "Empieza con Los, La o The", "Lleva Banda, Grupo o Sonora", "Dos palabras o más", "Dos palabras o más" },
+            new[] { "¿Te suena cómo es el nombre?", "Una sola palabra", "Empieza con Los, La o The", "Lleva Banda, Grupo o Sonora", "Dos palabras o más", "Dos palabras o más" },
             new[] { "¿Cuántos son?", "Dos", "Tres", "Cuatro", "Cinco o más" },
-            new[] { "¿Quién canta en el grupo?", "Un hombre", "Una mujer", "Los dos" },
+            new[] { "¿Quién canta en el grupo?", "Un hombre", "Una mujer", "Hombre y mujer" },
             new[] { "¿Tiene un familiar famoso que canta?", "Sí", "No" },
             new[] { "¿Usa sombrero?", "Sí", "No" },
             new[] { "¿De qué país es?", "De España", "De Colombia", "De Puerto Rico", "De Argentina", "De otro" },
         };
         // el color de la portada dibujada segun la musica (r n b c k p u)
-        private static readonly Color[] advColores = { Color.FromArgb(122, 31, 26), Color.FromArgb(31, 77, 58), Color.FromArgb(74, 29, 79), Color.FromArgb(194, 73, 29), Color.FromArgb(23, 27, 38), Color.FromArgb(28, 63, 148), Color.FromArgb(29, 16, 54) };
+        private static readonly Color[] advColores = { Color.FromArgb(122, 31, 26), Color.FromArgb(31, 77, 58), Color.FromArgb(74, 29, 79), Color.FromArgb(194, 73, 29), Color.FromArgb(58, 66, 158), Color.FromArgb(28, 63, 148), Color.FromArgb(29, 16, 54) };
 
         private RocolaOsAdvVista RocolaOsAdvArma()
         {
@@ -141,6 +144,11 @@ namespace Rocola
             if (advP == AdvP.Acierto)
             {
                 v.Tipo = RocolaOsAdvVista.Acierto; v.Arriba = "¡Lo encontramos!"; v.Titulo = advTabla.Artistas[advElegido].Nombre;
+                // (su portada, la que ya se vio: una copia, la otra se queda con las 8)
+                RocolaOsAdvVista o = advVista;   // (todavia la de las 8)
+                int[] och = p.Ocho();
+                int k = och == null ? -1 : Array.IndexOf(och, advElegido);
+                if (k >= 0 && o != null && o.Portadas != null && k < o.Portadas.Length && o.Portadas[k] != null) v.Portadas = new[] { Mapas.Copia(o.Portadas[k], new Rectangle(0, 0, o.Portadas[k].Width, o.Portadas[k].Height)) };
                 return v;
             }
             RocolaOsAdivinaPregunta q = p.Pregunta();
@@ -152,7 +160,7 @@ namespace Rocola
                 string[] o = new string[q.Respuestas.Length + 1];
                 for (int i = 0; i < q.Respuestas.Length; i++) o[i] = advTextos[q.Q][1 + RocolaOsAdivinaQ.Indice(q.Q, q.Respuestas[i])];
                 o[o.Length - 1] = "No sé";
-                v.Opciones = o; v.Cerca = (float)p.Cerca;
+                v.Opciones = o; v.Cerca = advCerca = Math.Max(advCercas.Count > 0 ? advCercas.Peek() : 0f, (float)Math.Sqrt(Math.Max(0, p.Cerca)));
                 v.Rojo = p.Preguntas == 0 ? "regresar" : "pregunta anterior";
                 return v;
             }
@@ -185,33 +193,48 @@ namespace Rocola
             if (advP != AdvP.Acierto)
                 advP = advPartida.Estado == RocolaOsAdivinaEstado.Pregunta ? AdvP.Pregunta : advPartida.Estado == RocolaOsAdivinaEstado.Ocho ? AdvP.Ocho : AdvP.Rendida;
             RocolaOsAdvVista v = RocolaOsAdvArma();
+            // al festejar se deja hecha la de las 8 con su marca, por si se vuelve
+            RocolaOsAdvVista ocho = v.Tipo == RocolaOsAdvVista.Acierto && advVista != null && advVista.Tipo == RocolaOsAdvVista.Ocho ? advVista : null;
+            int marcada = advPide;
+            if (ocho != null) { RocolaOsAdvSueltaGuardada(); advGuardada = ocho; }
             int gen = ++advGen;
             advOcupado = true;
+            AnimaAsistente(AsistenteGestoGpu.Senalar);   // (se vio el boton: mientras se arma, la estrella se mueve)
             Size tam = RocolaOsAdvTam(v.Tipo);
-            string[] portadas = null, claves = null;
-            if (v.Tipo == RocolaOsAdvVista.Ocho) { portadas = RocolaOsAdvPortadas(out claves); }
+            string[] portadas = null, claves = null, ids = null;
+            if (v.Tipo == RocolaOsAdvVista.Ocho) portadas = RocolaOsAdvPortadas(out claves, out ids);
             byte[] datos = v.Tipo == RocolaOsAdvVista.Ocho && RocolaOsPgDescarga.Actual != null ? RocolaOsPgDescarga.Actual.Datos : null;
+            string tmp = RocolaOs.Run("adivina-portada-" + gen.ToString(CultureInfo.InvariantCulture) + ".tmp");
             RocolaOs.Hilo("adivina-globo", delegate
             {
-                SKBitmap b = null, hecho = null;
+                SKBitmap hecho = null;
                 Stopwatch sw = Stopwatch.StartNew();
-                try { b = RocolaOsAdvHornea(v, tam.Width, tam.Height); hecho = RocolaOsAdvCompon(v, b, sel); }
+                try
+                {
+                    if (portadas != null) RocolaOsAdvMinis(v, portadas, claves, ids, datos, AdvTapaLado(tam.Width, tam.Height), tmp);
+                    v.Base = RocolaOsAdvHornea(v, tam.Width, tam.Height); hecho = RocolaOsAdvCompon(v, v.Base, sel);
+                    if (ocho != null) lock (ocho) if (!ocho.Soltada) { if (ocho.Listo != null) ocho.Listo.Dispose(); ocho.Listo = RocolaOsAdvCompon(ocho, ocho.Base, marcada); ocho.ListoSel = marcada; }
+                }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsAdivina.Nombre, "dibujar la pantalla", ex); }
                 double ms = sw.Elapsed.TotalMilliseconds;
                 RocolaOs.Encarga("adivina:globo:" + gen.ToString(CultureInfo.InvariantCulture), delegate
                 {
-                    if (gen != advGen || !RocolaOsAdvAbierta || hecho == null) { if (b != null) b.Dispose(); if (hecho != null) hecho.Dispose(); if (gen == advGen && hecho == null) RocolaOsAdvAlMenu(); return; }
-                    RocolaOsAdvPon(v, b, hecho, sel);
+                    if (gen != advGen || !RocolaOsAdvAbierta || hecho == null)
+                    {
+                        v.Suelta(); if (hecho != null) hecho.Dispose();
+                        if (gen == advGen && hecho == null) RocolaOsAdvAlMenu();
+                        return;
+                    }
+                    RocolaOsAdvPon(v, hecho, sel);
                     RocolaOs.Apunta(RocolaOsAdivina.Nombre, "pantalla " + v.Tipo.ToString(CultureInfo.InvariantCulture) + " de " + tam.Width + "x" + tam.Height + " horneada en " + ms.ToString("0.0", CultureInfo.InvariantCulture) + " ms (fondo)");
-                    if (v.Tipo == RocolaOsAdvVista.Ocho) RocolaOsAdvTraePortadas(v, portadas, claves, datos, tam, gen);
                 });
             });
         }
 
-        private void RocolaOsAdvPon(RocolaOsAdvVista v, SKBitmap b, SKBitmap hecho, int sel)
+        private void RocolaOsAdvPon(RocolaOsAdvVista v, SKBitmap hecho, int sel)
         {
-            RocolaOsAdvTira();
-            advBase = b; advVista = v; advOcupado = false; rocolaOsMrMenu = false; advHecho = hecho; advHechoSel = sel;
+            if (advVista != v) RocolaOsAdvTira();
+            advVista = v; advOcupado = false; rocolaOsMrMenu = false; advHecho = hecho; advHechoSel = sel;
             advTipo = v.Tipo == RocolaOsAdvVista.Ocho ? 2 : 1;
             advSeq++;
             int n = v.Tipo == RocolaOsAdvVista.Ocho ? v.Nombres.Length + 1 : Math.Max(1, v.Opciones.Length);
@@ -219,18 +242,45 @@ namespace Rocola
             advListoMs = Environment.TickCount64;
             asistenteActividadTick = Environment.TickCount;
             if (v.Tipo == RocolaOsAdvVista.Acierto) advAbrirMs = advListoMs + AdvAciertoMs;
-            AnimaAsistente(v.Tipo == RocolaOsAdvVista.Acierto ? AsistenteGestoGpu.Credito : v.Tipo == RocolaOsAdvVista.Ocho ? AsistenteGestoGpu.Senalar
-                : v.Tipo == RocolaOsAdvVista.Rendida ? AsistenteGestoGpu.Volver : AsistenteGestoGpu.Explicar);
+            AnimaAsistente(v.Tipo == RocolaOsAdvVista.Acierto ? AsistenteGestoGpu.Credito : v.Tipo == RocolaOsAdvVista.Ocho ? AsistenteGestoGpu.Senalar : AsistenteGestoGpu.Explicar);
         }
 
-        // ---------------- las portadas de verdad: la de un disco tuyo, la del paquete del catalogo o (ya puesta) la dibujada. Sin red.
-        private string[] RocolaOsAdvPortadas(out string[] claves)
+        // las 8 portadas otra vez, ya hechas (al volver del disco o si no habia que abrir): no se dibuja nada en el hilo de la pantalla
+        private void RocolaOsAdvReabre()
+        {
+            RocolaOsAdvVista v = advGuardada;
+            advGuardada = null;
+            if (v == null) return;
+            if (advPartida == null || advPartida.Estado != RocolaOsAdivinaEstado.Ocho || !RocolaOsAdvOfrece()) { v.Suelta(); return; }
+            if (!RocolaOsAdvAbierta) { AbreAsistente(); if (!asistenteVisible) { v.Suelta(); return; } }
+            advOn = true; advInicio = asistenteInicioTick; advP = AdvP.Ocho; advAbrirMs = 0; advGen++;
+            SKBitmap hecho; int sel;
+            lock (v) { hecho = v.Listo; sel = v.ListoSel; v.Listo = null; }
+            if (hecho == null) { sel = 0; hecho = RocolaOsAdvCompon(v, v.Base, 0); }   // (no llego a hacerse: una copia)
+            if (advSel.Count > 0) advSel.Pop();
+            RocolaOsAdvPon(v, hecho, sel);
+            asistentePanelPagina = -1;
+        }
+
+        private void RocolaOsAdvSueltaGuardada()
+        {
+            if (advGuardada != null && advGuardada != advVista) advGuardada.Suelta();
+            advGuardada = null;
+        }
+        private void RocolaOsAdvOlvidaDisco() { advVuelta = null; advPagado = false; RocolaOsAdvSueltaGuardada(); }
+
+        // ¿se ve el disco que abrio la partida?
+        internal bool RocolaOsAdvEnSuDisco
+        { get { return advVuelta != null && ReferenceEquals(rocolaOsSpVueltaDisco, advVuelta) && ReferenceEquals(currentAlbum, rocolaOsSpVueltaAlbum); } }
+
+        // ---------------- las portadas de verdad: la de un disco tuyo, la del paquete del catalogo o la dibujada. Sin red.
+        private string[] RocolaOsAdvPortadas(out string[] claves, out string[] ids)
         {
             int[] ocho = advPartida.Ocho();
-            string[] r = new string[ocho.Length]; claves = new string[ocho.Length];
+            string[] r = new string[ocho.Length]; claves = new string[ocho.Length]; ids = new string[ocho.Length];
             for (int i = 0; i < ocho.Length; i++)
             {
-                claves[i] = advTabla.Artistas[ocho[i]].Clave;
+                claves[i] = advTabla.Artistas[ocho[i]].Clave; ids[i] = advTabla.Artistas[ocho[i]].Id;
                 List<object> l;
                 if (!advFoto.Tuyos.TryGetValue(claves[i], out l)) continue;
                 foreach (Album a in l) if (!string.IsNullOrEmpty(a.CoverPath)) { r[i] = a.CoverPath; break; }
@@ -238,48 +288,43 @@ namespace Rocola
             return r;
         }
 
-        private void RocolaOsAdvTraePortadas(RocolaOsAdvVista v, string[] rutas, string[] claves, byte[] datos, Size tam, int gen)
+        // (en el hilo de fondo) cada portada, chica: del tamano de su casilla. La grande se suelta enseguida (la memoria se iba a 1,5 GB)
+        private static void RocolaOsAdvMinis(RocolaOsAdvVista v, string[] rutas, string[] claves, string[] ids, byte[] datos, int lado, string tmp)
         {
-            string tmp = RocolaOs.Run("adivina-portada.tmp");
-            RocolaOs.Hilo("adivina-portadas", delegate
+            Dictionary<string, string> mb = null;
+            for (int i = 0; i < rutas.Length; i++)
             {
-                int puestas = 0, s = 0; SKBitmap b = null, hecho = null;
-                RocolaOsAdvVista n = new RocolaOsAdvVista { Tipo = v.Tipo, Titulo = v.Titulo, Arriba = v.Arriba, Rojo = v.Rojo, Nombres = v.Nombres, Canciones = v.Canciones, Colores = v.Colores, Portadas = new SKBitmap[v.Nombres.Length] };
+                SKBitmap p = null;
                 try
                 {
-                    Dictionary<string, string> mb = null;
-                    for (int i = 0; i < rutas.Length && gen == Volatile.Read(ref advGen); i++)
+                    if (rutas[i] != null && File.Exists(rutas[i])) p = AdvMini(rutas[i], lado);
+                    if (p == null && datos != null)
                     {
-                        SKBitmap p = null;
-                        if (rutas[i] != null && File.Exists(rutas[i])) p = SKBitmap.Decode(rutas[i]);
-                        if (p == null && datos != null)
-                        {
-                            if (mb == null) mb = RocolaOsAdvMbids(datos, claves);
-                            string m;
-                            if (mb.TryGetValue(claves[i], out m) && RocolaOsPgPaquete.Extrae(m, tmp) > 0) { p = SKBitmap.Decode(tmp); File.Delete(tmp); }
-                        }
-                        if (p == null) continue;
-                        puestas++;
-                        n.Portadas[i] = p;
+                        if (mb == null) mb = RocolaOsAdvMbids(datos, claves, ids);
+                        string m;
+                        if (mb.TryGetValue(claves[i], out m) && RocolaOsPgPaquete.Extrae(m, tmp) > 0) { p = AdvMini(tmp, lado); File.Delete(tmp); }
                     }
-                    if (puestas > 0 && gen == Volatile.Read(ref advGen)) { b = RocolaOsAdvHornea(n, tam.Width, tam.Height); s = Volatile.Read(ref advPide); hecho = RocolaOsAdvCompon(n, b, s); }
                 }
-                catch (Exception ex) { RocolaOs.Falla(RocolaOsAdivina.Nombre, "las portadas", ex); }
-                if (hecho == null) return;
-                RocolaOs.Encarga("adivina:portadas:" + gen.ToString(CultureInfo.InvariantCulture), delegate
-                {
-                    if (gen != advGen || !RocolaOsAdvAbierta || advVista != v) { b.Dispose(); hecho.Dispose(); return; }
-                    RocolaOsAdvTira(); advBase = b; advVista = n; advHecho = hecho; advHechoSel = s;
-                    asistentePanelPagina = -1;   // (se compone otra vez, sin fundido)
-                });
-            });
+                catch (Exception ex) { RocolaOs.Falla(RocolaOsAdivina.Nombre, "una portada", ex); }
+                if (p == null)
+                    using (SKBitmap d = RocolaOsFv2Portadas.Dibuja(v.Nombres[i], "", v.Colores[i])) p = d.Resize(new SKImageInfo(lado, lado), advSuave);
+                v.Portadas[i] = p;
+            }
+        }
+        private static readonly SKSamplingOptions advSuave = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+        private static SKBitmap AdvMini(string ruta, int lado)
+        {
+            using (SKBitmap g = SKBitmap.Decode(ruta))
+                return g == null ? null : g.Resize(new SKImageInfo(lado, lado), advSuave);
         }
 
-        // el disco del catalogo de cada artista que tiene su portada en el paquete (el primero)
-        private static Dictionary<string, string> RocolaOsAdvMbids(byte[] d, string[] claves)
+        // el disco del catalogo de cada artista que tiene su portada en el paquete (el primero): por su id de Spotify o por su nombre
+        private static Dictionary<string, string> RocolaOsAdvMbids(byte[] d, string[] claves, string[] ids)
         {
             Dictionary<string, string> r = new Dictionary<string, string>(StringComparer.Ordinal);
             HashSet<string> quiero = new HashSet<string>(claves, StringComparer.Ordinal);
+            Dictionary<string, string> porId = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 0; i < ids.Length; i++) if (ids[i].Length > 0) porId[ids[i]] = claves[i];
             string actual = null; int[] lim = new int[16];
             for (int pos = 0; pos < d.Length;)
             {
@@ -292,7 +337,10 @@ namespace Rocola
                     {
                         int k = RocolaOsPgCampos(d, pos, f, lim);
                         actual = null;
-                        if (k > 1) { string c = RocolaOsAdivinaFotoMusica.Clave(RocolaOsPgTexto(d, lim, 1, k)); if (quiero.Contains(c) && !r.ContainsKey(c)) actual = c; }
+                        string c = null;
+                        if (k > 4) porId.TryGetValue(RocolaOsPgTexto(d, lim, 4, k).Trim(), out c);
+                        if (c == null && k > 1) { c = RocolaOsAdivinaFotoMusica.Clave(RocolaOsPgTexto(d, lim, 1, k)); if (!quiero.Contains(c)) c = null; }
+                        if (c != null && !r.ContainsKey(c)) actual = c;
                     }
                     else if (d[pos] == (byte)'D' && actual != null)
                     {
@@ -314,15 +362,19 @@ namespace Rocola
         {
             SKBitmap r = advHecho;
             if (r != null && advHechoSel == sel && r.Width == w && r.Height == h) { advHecho = null; return r; }   // (quien lo recibe lo suelta)
-            lock (advBase)
-                if (advBase.Width != w || advBase.Height != h) { SKBitmap b = RocolaOsAdvHornea(advVista, w, h); advBase = b; }   // (cambio la pantalla)
-            return RocolaOsAdvCompon(advVista, advBase, sel);
+            RocolaOsAdvVista v = advVista;
+            lock (v)
+            {
+                if (v.Base == null || v.Base.Width != w || v.Base.Height != h)   // (cambio la pantalla)
+                { if (v.Base != null) v.Base.Dispose(); v.Base = RocolaOsAdvHornea(v, w, h); }
+                return RocolaOsAdvCompon(v, v.Base, sel);
+            }
         }
 
-        // se suelta la base y lo armado (si un hilo la esta copiando, se espera: son milisegundos)
+        // se suelta la pantalla puesta (si un hilo la esta copiando, se espera: son milisegundos); la de las 8 guardada se queda
         private void RocolaOsAdvTira()
         {
-            if (advBase != null) { lock (advBase) advBase.Dispose(); advBase = null; }
+            if (advVista != null && advVista != advGuardada) advVista.Suelta();
             if (advHecho != null) { advHecho.Dispose(); advHecho = null; }
         }
 
@@ -330,16 +382,16 @@ namespace Rocola
         private void RocolaOsAdvMarca(int sel)
         {
             advPide = sel;
-            RocolaOsAdvVista v = advVista; SKBitmap b = advBase; int gen = advGen;
+            RocolaOsAdvVista v = advVista; int gen = advGen;
             RocolaOs.Hilo("adivina-marca", delegate
             {
                 SKBitmap hecho = null;
-                try { lock (b) if (b.Handle != IntPtr.Zero && sel == Volatile.Read(ref advPide)) hecho = RocolaOsAdvCompon(v, b, sel); }
+                try { lock (v) if (!v.Soltada && v.Base != null && sel == Volatile.Read(ref advPide)) hecho = RocolaOsAdvCompon(v, v.Base, sel); }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsAdivina.Nombre, "marcar la opcion", ex); }
                 if (hecho == null) return;
                 RocolaOs.Encarga("adivina:marca:" + gen.ToString(CultureInfo.InvariantCulture) + ":" + sel.ToString(CultureInfo.InvariantCulture), delegate
                 {
-                    if (gen != advGen || advBase != b || sel != advPide || !RocolaOsAdvAbierta) { hecho.Dispose(); return; }
+                    if (gen != advGen || advVista != v || sel != advPide || !RocolaOsAdvAbierta) { hecho.Dispose(); return; }
                     if (advHecho != null) advHecho.Dispose();
                     advHecho = hecho; advHechoSel = sel; asistenteSeleccion = sel; asistentePanelPagina = -1;
                     AnimaAsistente(AsistenteGestoGpu.Senalar);
@@ -357,12 +409,13 @@ namespace Rocola
             if (advOcupado || (ok || rojo) && ahora - advListoMs < AdvRebote) return true;
             if (advP == AdvP.Acierto)
             {
-                if (rojo) { advP = AdvP.Ocho; advAbrirMs = 0; RocolaOsAdvCambia(advSel.Count > 0 ? advSel.Pop() : 0); }
+                if (rojo) RocolaOsAdvReabre();
                 return true;
             }
             if (rojo)
             {
                 if (!advPartida.Atras()) { RocolaOsAdvAlMenu(); return true; }
+                if (advCercas.Count > 0) advCercas.Pop();
                 RocolaOsAdvCambia(advSel.Count > 0 ? advSel.Pop() : 0);
                 return true;
             }
@@ -393,12 +446,14 @@ namespace Rocola
             if (advP == AdvP.Pregunta)
             {
                 RocolaOsAdivinaPregunta q = advPartida.Pregunta();
-                advSel.Push(sel);
+                advSel.Push(sel); advCercas.Push(advCerca);
                 advPartida.Contesta(sel < q.Respuestas.Length ? q.Respuestas[sel] : null);
             }
             else if (advP == AdvP.Ocho)
             {
                 int[] o = advPartida.Ocho();
+                // (Spotify se cayo a media partida y no es de tu musica: se avisa y se queda en las 8)
+                if (sel < o.Length && !RocolaOsAdvHayQueAbrir(advTabla.Artistas[o[sel]])) { RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.AvisoCorto); return; }
                 advSel.Push(sel);
                 if (sel < o.Length)
                 {
@@ -409,21 +464,23 @@ namespace Rocola
                     RocolaOsAdvCambia(0);
                     return;
                 }
+                advCercas.Push(advCerca);
                 advPartida.Ninguno();
             }
             else if (advP == AdvP.Rendida)
             {
                 if (sel == 0)
                 {
+                    // se aprende solo de lo que se ponga desde ESTE buscador
+                    RocolaOsAdivina.Rindio(advPartida, ahora); advPorBuscar = true;
                     CierraAsistente(); asistenteRegresando = false;
                     RocolaOsAdvSuelta();
                     OpenSearch();
                     return;
                 }
                 advPartida = new RocolaOsAdivinaPartida(advTabla, advCuentas, advSpotify, exigeId: true);
-                advSel.Clear();
+                advSel.Clear(); advCercas.Clear(); advCerca = 0;
             }
-            if (advPartida.Estado == RocolaOsAdivinaEstado.Rendida) RocolaOsAdivina.Rindio(advPartida, ahora);
             RocolaOsAdvCambia(0);
         }
 
@@ -441,8 +498,9 @@ namespace Rocola
 
         private void RocolaOsAdvSuelta()
         {
-            advGen++; advOn = false; advOcupado = false; advTipo = 0; advVista = null; advAbrirMs = 0;
+            advGen++; advOn = false; advOcupado = false; advTipo = 0; advAbrirMs = 0;
             RocolaOsAdvTira();
+            advVista = null;
         }
 
         // ================================================================ g2404: cada latido de la ayuda (despues de PasoDespedida)
@@ -454,7 +512,19 @@ namespace Rocola
         }
 
         // cada segundo (RocolaOsUsoLatido): si la ayuda se cerro, se suelta lo de la partida
-        private void RocolaOsAdvLimpia() { if (advOn && !RocolaOsAdvAbierta && !AsistenteVisible) RocolaOsAdvSuelta(); }
+        private void RocolaOsAdvLimpia()
+        {
+            if (advOn && !RocolaOsAdvAbierta && !AsistenteVisible) RocolaOsAdvSuelta();
+            // el disco de la partida ya no esta (se cerro solo o por otro camino): su vuelta y sus portadas se olvidan
+            if (!advOn && (advVuelta != null || advGuardada != null) && !RocolaOsAdvEnSuDisco) RocolaOsAdvOlvidaDisco();
+            if (advPorBuscar && !searchOpen && !RocolaOsEnLoDelBuscador()) { advPorBuscar = false; RocolaOsAdivina.Olvida(); }
+        }
+
+        private bool RocolaOsAdvHayQueAbrir(RocolaOsAdivinaArtista a)
+        {
+            List<object> l;
+            return advFoto.Tuyos.TryGetValue(a.Clave, out l) && l.Count > 0 || a.Id.Length > 0 && RocolaOsDoradoVa && RocolaOsAdvSpotifyListo();
+        }
 
         // ================================================================ el artista elegido: lo que la rocola ya tiene
         private void RocolaOsAdvAbreArtista()
@@ -464,41 +534,39 @@ namespace Rocola
             advFoto.Tuyos.TryGetValue(a.Clave, out discos);
             List<Album> tuyos = discos == null ? null : discos.ConvertAll(x => (Album)x);
             if (!advFoto.Nombres.TryGetValue(a.Clave, out tuyo)) tuyo = a.Nombre;
-            CierraAsistente(); asistenteRegresando = false;
-            RocolaOsAdvSuelta();
             Album al = null;
             if (a.Id.Length > 0 && RocolaOsDoradoVa && RocolaOsAdvSpotifyListo()) al = RocolaOsSpotifyCancionesAlbum(a.Id, tuyo, null);
-            else if (tuyos != null && tuyos.Count == 1) al = tuyos[0];
-            else if (tuyos != null && tuyos.Count > 1) { NavigateToAlbum(tuyos[0]); RocolaOs.Apunta(RocolaOsAdivina.Nombre, "«" + a.Nombre + "»: su pared"); return; }
-            if (al == null) { RocolaOs.Apunta(RocolaOsAdivina.Nombre, "«" + a.Nombre + "»: no hay que abrir"); return; }
+            else if (tuyos != null && tuyos.Count > 0) al = tuyos.Count == 1 ? tuyos[0] : null;
+            if (al == null && (tuyos == null || tuyos.Count < 2))
+            {
+                RocolaOs.Apunta(RocolaOsAdivina.Nombre, "«" + a.Nombre + "»: no hay que abrir");
+                RocolaOsSpotifyCatalogoAviso(RocolaOsSpDisp.AvisoCorto);
+                RocolaOsAdvReabre();
+                return;
+            }
+            CierraAsistente(); asistenteRegresando = false;
+            RocolaOsAdvSuelta();
+            if (al == null) { RocolaOsAdvSueltaGuardada(); NavigateToAlbum(tuyos[0]); RocolaOs.Apunta(RocolaOsAdivina.Nombre, "«" + a.Nombre + "»: su pared"); return; }
             // como un disco abierto desde el buscador: ROJO vuelve a las 8 y a los 30 s sin tocar se cierra todo
             RocolaOsSpotifyVuelta v = new RocolaOsSpotifyVuelta { Escrito = "", Letra = currentLetter, Pagina = page, Elegido = selAlbumIndex };
+            advVuelta = v; advPagado = false;
             NavigateToAlbum(al); EnterAlbum(al);
-            rocolaOsSpVueltaDisco = v; rocolaOsSpVueltaAlbum = al; advDisco = al;
-            RocolaOs.Apunta(RocolaOsAdivina.Nombre, "abierto «" + a.Nombre + "»" + (al == (tuyos != null && tuyos.Count == 1 ? tuyos[0] : null) ? " (tu disco)" : " (Lo mejor de)"));
+            rocolaOsSpVueltaDisco = v; rocolaOsSpVueltaAlbum = al;   // (despues de EnterAlbum: entrar a un disco la borra)
+            RocolaOs.Apunta(RocolaOsAdivina.Nombre, "abierto «" + a.Nombre + "»" + (tuyos != null && tuyos.Count == 1 && al == tuyos[0] ? " (tu disco)" : " (Lo mejor de)"));
         }
 
-        // REGRESAR desde ese disco (RocolaOsSpotifyDiscoRegresa): de vuelta a las 8 portadas. true = lo atendio
+        // REGRESAR desde ese disco (RocolaOsSpotifyDiscoRegresa): de vuelta a las 8 portadas. Si ya se puso una cancion, el cliente ya
+        // acabo: a la pared. true = lo atendio
         private bool RocolaOsAdvRegresaDisco()
         {
-            Album al = advDisco;
-            RocolaOsSpotifyVuelta v = rocolaOsSpVueltaDisco;
-            if (al == null || v == null || !ReferenceEquals(currentAlbum, al) || !ReferenceEquals(rocolaOsSpVueltaAlbum, al)) return false;
-            advDisco = null; rocolaOsSpVueltaDisco = null; rocolaOsSpVueltaAlbum = null;
+            if (!RocolaOsAdvEnSuDisco) return false;
+            RocolaOsSpotifyVuelta v = advVuelta;
+            bool pagado = advPagado;
+            advVuelta = null; advPagado = false; rocolaOsSpVueltaDisco = null; rocolaOsSpVueltaAlbum = null;
             currentLetter = v.Letra; page = v.Pagina; selAlbumIndex = v.Elegido;
             BackToAlbums(); AbortDiscTrans();
             if (!libBuilding) RefreshAlbums();
-            if (advPartida == null || advPartida.Estado != RocolaOsAdivinaEstado.Ocho || !RocolaOsAdvOfrece()) return true;
-            AbreAsistente();
-            if (!asistenteVisible) return true;
-            advOn = true; advInicio = asistenteInicioTick; advP = AdvP.Ocho; advOcupado = false;
-            RocolaOsAdvVista vista = RocolaOsAdvArma();
-            Size tam = RocolaOsAdvTam(vista.Tipo);
-            int marcada = advSel.Count > 0 ? advSel.Pop() : 0;
-            SKBitmap fondo = RocolaOsAdvHornea(vista, tam.Width, tam.Height);   // (una vez al volver del disco)
-            RocolaOsAdvPon(vista, fondo, RocolaOsAdvCompon(vista, fondo, marcada), marcada);
-            string[] claves; string[] rutas = RocolaOsAdvPortadas(out claves);
-            RocolaOsAdvTraePortadas(vista, rutas, claves, RocolaOsPgDescarga.Actual == null ? null : RocolaOsPgDescarga.Actual.Datos, tam, advGen);
+            if (pagado) RocolaOsAdvSueltaGuardada(); else RocolaOsAdvReabre();
             return true;
         }
 
@@ -509,7 +577,10 @@ namespace Rocola
             {
                 if (advTabla == null || rocolaOsFiestaPoniendo || yaEnColaTel > 0 || it == null || it.IsVideo || it.Song == null) return;
                 string artista = it.Song.Artist ?? "", otro;
+                if (advPorBuscar && !searchOpen && !RocolaOsEnLoDelBuscador()) { advPorBuscar = false; RocolaOsAdivina.Olvida(); }
                 if (advFoto != null && advFoto.Alias.TryGetValue(RocolaOsAdivinaFotoMusica.Clave(artista), out otro)) artista = otro;
+                // puesta desde el disco de la partida: es de quien se confirmo, se llame como se llame en la cancion
+                if (RocolaOsAdvEnSuDisco) { advPagado = true; artista = advTabla.Artistas[advElegido].Nombre; }
                 if (RocolaOsAdivina.Puso(advTabla, artista, Environment.TickCount64, DateTime.Now))
                 {
                     RocolaOsAdivina.Guarda(advTabla);

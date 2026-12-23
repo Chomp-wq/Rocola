@@ -19,7 +19,21 @@ namespace Rocola
         internal float Cerca;
         internal string[] Nombres, Canciones;              // las 8 portadas
         internal Color[] Colores;
-        internal SKBitmap[] Portadas;                      // (null en un hueco: la dibujada, se hace al hornear)
+        internal SKBitmap[] Portadas;                      // chicas, del tamano de su casilla (la del acierto, una sola)
+        // ya horneada (Base) y, guardada para volver, con su marca (Listo). Todo es suyo: Suelta() lo libera
+        internal SKBitmap Base, Listo; internal int ListoSel; internal bool Soltada;
+        internal void Suelta()
+        {
+            lock (this)
+            {
+                if (Soltada) return;
+                Soltada = true;
+                if (Base != null) Base.Dispose();
+                if (Listo != null) Listo.Dispose();
+                if (Portadas != null) foreach (SKBitmap p in Portadas) if (p != null) p.Dispose();
+                Base = null; Listo = null; Portadas = null;
+            }
+        }
     }
 
     public partial class Form1
@@ -29,7 +43,8 @@ namespace Rocola
         {
             int margen = Math.Min(20, Math.Max(2, w / 40));
             int reserva = Math.Min(132, Math.Max(48, (int)(h * .11f)));
-            if (tipo == 2) return new Rectangle(margen / 2, margen / 2, Math.Max(1, w - margen), Math.Max(1, h - reserva - margen / 2));
+            // (las 8 a 1024x768: la barra de abajo mide mas que la reserva)
+            if (tipo == 2) return new Rectangle(margen / 2, margen / 2, Math.Max(1, w - margen), Math.Max(1, h - (h <= 800 ? Math.Max(reserva, (int)(h * .135f)) : reserva) - margen / 2));
             int x = (int)(w * .34f), y = Math.Max(8, (int)(h * .07f));
             return new Rectangle(x, y, Math.Max(1, Math.Min(1120, w - x - margen)), Math.Max(1, Math.Min(900, Math.Min((int)(h * .82f), h - y - reserva))));
         }
@@ -95,7 +110,7 @@ namespace Rocola
         {
             AdvCaja(g, r, elegida);
             float bola = r.Height * .52f;
-            AdvTexto(g, texto, r.Height * .48f, tenue && !elegida ? advTenue : advBlanco, new RectangleF(r.Left + 16, r.Top, r.Width - 32 - (elegida ? bola + 10 : 0), r.Height));
+            AdvTexto(g, texto, Math.Min(r.Height * .48f, r.Width * .06f), tenue && !elegida ? advTenue : advBlanco, new RectangleF(r.Left + 16, r.Top, r.Width - 32 - (elegida ? bola + 10 : 0), r.Height));
             if (elegida) AdvBola(g, r.Right - bola - 14, r.Top + r.Height / 2f, bola);
         }
 
@@ -123,7 +138,9 @@ namespace Rocola
         {
             int x = AsistenteGloboMargen(w), ancho = w - x - Math.Max(12, w / 30);
             if (v.Tipo == RocolaOsAdvVista.Rendida) return new Rectangle(x, (int)(h * (.56f + i * .14f)), ancho, (int)(h * .115f));
-            return new Rectangle(x, (int)(h * (.175f + i * .083f)), ancho, (int)(h * .074f));
+            // con pocas opciones se reparten y son mas altas; con 8, como en la maqueta
+            float paso = Math.Min(.105f, .664f / Math.Max(1, v.Opciones.Length));
+            return new Rectangle(x, (int)(h * (.175f + i * paso)), ancho, (int)(h * (paso - .009f)));
         }
 
         // las 8 portadas: dos renglones de cuatro; i = 8 (o el numero de portadas) es «Ninguno de estos»
@@ -135,23 +152,45 @@ namespace Rocola
             return new Rectangle(m + (i % 4) * (cw + hueco), y0 + (i / 4) * (ch + hueco), cw, ch);
         }
 
+        // el lado de la portada en su casilla
+        internal static int AdvTapaLado(int w, int h)
+        {
+            Rectangle r = AdvCartaRect(w, h, 0, 8);
+            float pxN = Math.Max(14, h * .029f), pxC = Math.Max(12, h * .023f);
+            return (int)Math.Max(40, Math.Min(r.Width - 24, r.Height - (pxN * 2.4f + pxC * 1.35f) - 22));
+        }
+
+        // la cancion: en los renglones que deje libres el nombre; si aun no cabe sin quedar ilegible, se corta con puntos suspensivos
+        private static void AdvCancion(SKCanvas g, string t, float px, float x, float y, float ancho, int max)
+        {
+            float chica = Math.Max(11, px * .82f);
+            string[] l = RocolaOsLetraHornea.Parte(t, px, (int)ancho);
+            if (l.Length > max) { px = chica; l = RocolaOsLetraHornea.Parte(t, px, (int)ancho); }
+            int n = Math.Min(max, l.Length);
+            if (l.Length > n) l[n - 1] = l[n - 1].TrimEnd(' ', ',') + "…";
+            for (int i = 0; i < n; i++) AdvTexto(g, l[i], px, advAzul, new RectangleF(x, y + i * px * 1.14f, ancho, px * 1.3f), true);
+        }
+
+        private static void AdvPortada(SKCanvas g, SKBitmap p, Rectangle tapa)
+        {
+            using (SKPaint sp = new SKPaint { IsAntialias = true })
+            using (SKImage img = SKImage.FromBitmap(p))
+                g.DrawImage(img, new SKRect(tapa.Left, tapa.Top, tapa.Right, tapa.Bottom), advSuave, sp);
+        }
+
         private static void AdvCarta(SKCanvas g, RocolaOsAdvVista v, int w, int h, int i, bool elegida)
         {
             Rectangle r = AdvCartaRect(w, h, i, v.Nombres.Length);
             AdvCaja(g, r, elegida);
             float pxN = Math.Max(14, h * .029f), pxC = Math.Max(12, h * .023f);
-            float textos = pxN * 2.4f + pxC * 1.35f;
-            int lado = (int)Math.Max(40, Math.Min(r.Width - 24, r.Height - textos - 22));
+            int lado = AdvTapaLado(w, h);
             Rectangle tapa = new Rectangle(r.Left + (r.Width - lado) / 2, r.Top + 8, lado, lado);
             SKBitmap p = v.Portadas[i];
-            if (p != null)
-                using (SKPaint sp = new SKPaint { IsAntialias = true })
-                using (SKImage img = SKImage.FromBitmap(p))
-                    g.DrawImage(img, new SKRect(tapa.Left, tapa.Top, tapa.Right, tapa.Bottom), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), sp);
+            if (p != null) AdvPortada(g, p, tapa);
             float y = tapa.Bottom + 4;
             int lineas = AdvParrafo(g, v.Nombres[i], pxN, advBlanco, r.Left + 6, y, r.Width - 12, 2, true);
             y += lineas * pxN * 1.18f + 3;
-            if (v.Canciones[i].Length > 0) AdvTexto(g, v.Canciones[i], pxC, advAzul, new RectangleF(r.Left + 6, y, r.Width - 12, pxC * 1.3f), true);
+            if (v.Canciones[i].Length > 0) AdvCancion(g, v.Canciones[i], pxC, r.Left + 6, y, r.Width - 12, lineas > 1 ? 1 : 2);
             if (elegida) AdvBola(g, r.Right - pxN * 1.3f - 8, r.Top + pxN * .95f, pxN * 1.3f);
         }
 
@@ -178,24 +217,26 @@ namespace Rocola
                     // (la ventana de la estrella chica queda a la izquierda del titulo)
                     AdvTexto(g, v.Titulo, h * .052f, advBlanco, new RectangleF(xt, h * .025f, w - xt - 20, h * .065f));
                     AdvTexto(g, v.Arriba, h * .030f, advTenue, new RectangleF(xt, h * .092f, w - xt - 20, h * .045f));
-                    for (int i = 0; i < v.Nombres.Length; i++)
-                    {
-                        if (v.Portadas[i] == null) v.Portadas[i] = RocolaOsFv2Portadas.Dibuja(v.Nombres[i], "", v.Colores[i]);
-                        AdvCarta(g, v, w, h, i, false);
-                    }
+                    for (int i = 0; i < v.Nombres.Length; i++) AdvCarta(g, v, w, h, i, false);
                     AdvNinguno(g, v, w, h, false);
                     AdvPie(g, w, h, "elegir", v.Rojo, true);
                     return bmp;
                 }
                 AdvGlobo(g, w, h, true);
                 int x = AsistenteGloboMargen(w), tw = w - x - Math.Max(12, w / 30);
-                AdvTexto(g, v.Arriba, h * .032f, advAzul, new RectangleF(x, h * .028f, tw, h * .046f));
                 if (v.Tipo == RocolaOsAdvVista.Acierto)
                 {
-                    AdvTexto(g, v.Arriba, h * .045f, advAzul, new RectangleF(x, h * .26f, tw, h * .08f));
-                    AdvParrafo(g, v.Titulo, h * .095f, advBlanco, x, h * .38f, tw, 3, false);
+                    AdvTexto(g, v.Arriba, h * .050f, advAzul, new RectangleF(x, h * .07f, tw, h * .08f));
+                    int n = AdvParrafo(g, v.Titulo, h * .085f, advBlanco, x, h * .17f, tw, 2, false);
+                    if (v.Portadas != null)
+                    {
+                        float yp = h * .19f + n * h * .085f * 1.18f;
+                        int lado = (int)Math.Min(h * .93f - yp, Math.Min(tw, v.Portadas[0].Width * 1.6f));
+                        AdvPortada(g, v.Portadas[0], new Rectangle(x + (tw - lado) / 2, (int)yp, lado, lado));
+                    }
                     return bmp;
                 }
+                AdvTexto(g, v.Arriba, h * .032f, advAzul, new RectangleF(x, h * .028f, tw, h * .046f));
                 AdvTexto(g, v.Titulo, h * (v.Tipo == RocolaOsAdvVista.Rendida ? .08f : .060f), advBlanco, new RectangleF(x, h * .075f, tw, h * .09f));
                 if (v.Tipo == RocolaOsAdvVista.Rendida)
                 {
@@ -218,10 +259,13 @@ namespace Rocola
             return bmp;
         }
 
+        // (SKBitmap.Copy() deja la copia sin soltar hasta que pase la limpieza de .NET: 4 MB por cada cambio de opcion)
+        private static SKBitmap AdvCopia(SKBitmap b) { return Mapas.Copia(b, new Rectangle(0, 0, b.Width, b.Height)); }
+
         // la base mas lo elegido (en el hilo de la pantalla)
         internal static SKBitmap RocolaOsAdvCompon(RocolaOsAdvVista v, SKBitmap baseBmp, int sel)
         {
-            SKBitmap bmp = baseBmp.Copy();
+            SKBitmap bmp = AdvCopia(baseBmp);
             int w = bmp.Width, h = bmp.Height;
             using (SKCanvas g = new SKCanvas(bmp))
             {

@@ -78,8 +78,12 @@ namespace Rocola
         private static bool Cabe(RocolaOsAdivinaPartida a, int q)
         {
             int k = RocolaOsAdivinaQ.Codigos[q].Length, n = 0;
+            // (las mismas reglas que la partida: el sombrero si se sabe de la mitad; a un hombre o mujer, sin «Los» ni «Banda»)
+            if (q == RocolaOsAdivinaQ.Sombrero && a.SeSabe(q) < 0.5) return false;
+            int quien = a.Respuestas[RocolaOsAdivinaQ.Quien];
             for (int o = 0; o < k; o++)
             {
+                if (q == RocolaOsAdivinaQ.Nombre && (quien == 0 || quien == 1) && (RocolaOsAdivinaQ.Codigos[q][o] == "l" || RocolaOsAdivinaQ.Codigos[q][o] == "b")) continue;
                 double s = 0;
                 for (int i = 0; i < a.Tabla.Artistas.Count; i++) if ((a.Tabla.Cabe[q][i] & (1 << o)) != 0) s += a.Probabilidad(i);
                 if (s > RocolaOsAdivinaPartida.Cabe) n++;
@@ -239,6 +243,32 @@ namespace Rocola
             while (c2.Pregunta() != null) c2.Contesta(null);
             Si("«No se» siempre: para en el tope (5) sin repetir preguntas", c2.Preguntas == 5 && c2.Estado == RocolaOsAdivinaEstado.Ocho);
 
+            // ---- quien contradice «hombre» o «mujer» no sale entre las 8 (salvo que no alcancen), y el nombre solo ofrece lo que cabe
+            int fuera = 0, grupos = 0, vistas = 0, nombres = 0;
+            for (int n = 0; n < 60; n++)
+            {
+                RocolaOsAdivinaPartida a = new RocolaOsAdivinaPartida(inv, nada, true);
+                int quien = n % 2;
+                a.Contesta(quien == 0 ? "h" : "m");
+                while (a.Estado != RocolaOsAdivinaEstado.Rendida)
+                {
+                    RocolaOsAdivinaPregunta q = a.Pregunta();
+                    if (q != null)
+                    {
+                        if (q.Q == RocolaOsAdivinaQ.Nombre) { nombres++; if (Array.IndexOf(q.Respuestas, "l") >= 0 || Array.IndexOf(q.Respuestas, "b") >= 0) grupos++; }
+                        a.Contesta(q.Respuestas[r.Next(q.Respuestas.Length)]); continue;
+                    }
+                    foreach (int i in a.Ocho()) { vistas++; int dato = inv.Cabe[0][i]; if (dato != 0 && (dato & (1 << quien)) == 0) fuera++; }
+                    a.Ninguno();
+                }
+            }
+            Si("tras «hombre» o «mujer», entre las 8 solo quien cabe (" + vistas + " tarjetas)", vistas > 500 && fuera == 0);
+            Si("a un hombre o una mujer no se le ofrece «Los…» ni «Banda…» (" + nombres + " veces)", grupos == 0);
+            RocolaOsAdivinaPartida pm = new RocolaOsAdivinaPartida(DeTexto("Ana\t\tm\tr\t1\tmx\t\t\t\t5\nBeto\t\th\tr\t1\tmx\t\t\t\t90\n"), nada, true);
+            pm.Contesta("m");
+            while (pm.Pregunta() != null) pm.Contesta(null);
+            Si("si no alcanzan, se completa con los demas, al final", pm.Ocho() != null && pm.Ocho().Length == 2 && pm.Ocho()[0] == 0);
+
             // ---- «No se» no cambia nada; una respuesta mala resta pero no descarta; el dato vacio reparte parejo
             RocolaOsAdivinaPartida e = new RocolaOsAdivinaPartida(inv, nada, true);
             double[] antes = new double[inv.Artistas.Count];
@@ -251,8 +281,8 @@ namespace Rocola
             RocolaOsAdivinaTabla dos = DeTexto("Si\t\th\tr\t1\tmx\t\t\t\t50\nNo\t\tm\tr\t1\tmx\t\t\t\t50\nVacio\t\t\tr\t1\tmx\t\t\t\t50\nVarias\t\th\trb\t1\tmx\t\t\t\t50\n");
             RocolaOsAdivinaPartida f = new RocolaOsAdivinaPartida(dos, nada, true);
             f.Contesta("h");
-            Si("la mala resta sin descartar", f.Probabilidad(1) > 0 && Math.Abs(f.Probabilidad(1) / f.Probabilidad(0) - 0.06 / 0.88) < 1e-6);
-            Si("el dato vacio reparte parejo (1 de 3)", Math.Abs(f.Probabilidad(2) / f.Probabilidad(0) - (1.0 / 3) / 0.88) < 1e-6);
+            Si("la mala resta sin descartar", f.Probabilidad(1) > 0 && Math.Abs(f.Probabilidad(1) / f.Probabilidad(0) - 0.015 / 0.97) < 1e-6);
+            Si("el dato vacio reparte parejo (1 de 3)", Math.Abs(f.Probabilidad(2) / f.Probabilidad(0) - (1.0 / 3) / 0.97) < 1e-6);
             int m1 = RocolaOsAdivinaQ.Musica;
             Si("con varias letras vale cualquiera de ellas", dos.Vale[m1][3 * 7 + 0] == dos.Vale[m1][0] && dos.Vale[m1][3 * 7 + 2] == dos.Vale[m1][0]);
 
@@ -306,10 +336,25 @@ namespace Rocola
                 && RocolaOsAdivinaMemoria.Lee(new[] { "otra cosa" }).Artistas.Count == 0);
             for (int i = 0; i < 1700; i++) leida.Apunta("artista" + i, resp, hoy);
             Si("tope de artistas y de tamano", leida.Artistas.Count <= RocolaOsAdivinaMemoria.TopeArtistas && leida.Texto().Length <= RocolaOsAdivinaMemoria.TopeLetras);
+            // ---- memoria rota: basura en el archivo -> el respaldo; un numero absurdo no descompone las cuentas
+            string rota0 = Path.Combine(Path.GetTempPath(), "adivina-rota-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + ".txt");
+            File.WriteAllBytes(rota0, new byte[64]);
+            File.WriteAllText(rota0 + ".bak", "adivina=1\njuan gabriel|2|20260101|1|musica.b=2\n");
+            Si("archivo lleno de ceros: se usa el respaldo", RocolaOsAdivina.Carga(rota0).Memoria.De("juan gabriel") != null);
+            File.Delete(rota0); File.Delete(rota0 + ".bak");
+            Si("un numero de partidas absurdo se recorta", RocolaOsAdivinaMemoria.Lee(new[] { "adivina=1", "a|2147483647|1|1|musica.r=1" }).De("a").Partidas == 100000);
+            // ---- el interruptor vale al momento
+            bool antesOn = RocolaOsAdivina.Encendida;
+            RocolaOs.PonAjuste(RocolaOsAdivina.Nombre, "0"); bool apagada = !RocolaOsAdivina.Encendida;
+            RocolaOs.PonAjuste(RocolaOsAdivina.Nombre, "");
+            Si("el interruptor `adivina` vale al momento", antesOn && apagada && RocolaOsAdivina.Encendida);
             // confirmar o rendirse, y despues poner
             ap = DeTexto("Alfa\t\th\tr\t1\tmx\t\t\t\t50\nBeta\t\th\tr\t1\tmx\t\t\t\t50\n");
             RocolaOsAdivinaPartida h = new RocolaOsAdivinaPartida(ap, nada, true);
             h.Contesta("h");
+            RocolaOsAdivina.Confirmo(h, 0, 1000);
+            RocolaOsAdivina.Olvida();
+            Si("olvidado (se cerro el buscador): no se aprende", !RocolaOsAdivina.Puso(ap, "Alfa", 1500, hoy));
             RocolaOsAdivina.Confirmo(h, 0, 1000);
             Si("confirmado: otro artista no ensena nada", !RocolaOsAdivina.Puso(ap, "Beta", 2000, hoy));
             Si("confirmado y puesta una suya: se aprende, una vez", RocolaOsAdivina.Puso(ap, "ALFA", 3000, hoy) && !RocolaOsAdivina.Puso(ap, "Alfa", 4000, hoy) && ap.Memoria.De(ap.Artistas[0].Clave).Partidas == 1);
