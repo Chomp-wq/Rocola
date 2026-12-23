@@ -193,6 +193,8 @@ namespace Rocola
                 if (hilo == null) hilo = RocolaOs.Hilo("dudas59-artista", delegate { Trabaja(avisa); });
             }
         }
+        private const int RespiroMs = 5;
+        private static bool HayPrisa() { lock (cerrojo) return cola.Count > 0; }   // (alguien mira un disco que falta por leer)
         private static void Trabaja(Action avisa)
         {
             bool callado = false;   // hay datos de los leidos al abrir sin avisar: se avisa una vez, al acabarlos
@@ -206,7 +208,11 @@ namespace Rocola
                     d = alAbrir ? despacio.Dequeue() : cola.Dequeue();
                 }
                 string[] etiquetas = new string[d.Value.Length];
-                for (int i = 0; i < etiquetas.Length; i++) etiquetas[i] = lee(d.Value[i]);
+                for (int i = 0; i < etiquetas.Length; i++)
+                {
+                    etiquetas[i] = lee(d.Value[i]);
+                    if (alAbrir && !HayPrisa()) Thread.Sleep(RespiroMs);   // miles de archivos seguidos: de a poquito, que el disco y la memoria son de la musica
+                }
                 string[] sale = Decide(d.Key, etiquetas);
                 bool algo = false;
                 lock (cerrojo) for (int i = 0; i < sale.Length; i++) if (sale[i] != null && d.Value[i] != null) { quien[d.Value[i]] = sale[i]; algo = true; }
@@ -280,10 +286,11 @@ namespace Rocola
         }
 
         // 9: los discos que dicen «Varios» se leen al abrir (una vez por biblioteca), para que las sugerencias y el celular ya lo traigan
-        private int rocolaOsD59bLeidos; private Album rocolaOsD59bLeido1, rocolaOsD59bLeido2;
+        // (a los 20 s de abierta: al prender, el disco y el procesador ya tienen de sobra)
+        private int rocolaOsD59bLeidos, rocolaOsD59bLatidos; private Album rocolaOsD59bLeido1, rocolaOsD59bLeido2;
         internal void RocolaOsD59bPrecarga()
         {
-            if (!RocolaOsD59b.Va) return;
+            if (!RocolaOsD59b.Va || ++rocolaOsD59bLatidos < 20) return;
             int n = albums.Count;
             if (n == 0 || (n == rocolaOsD59bLeidos && ReferenceEquals(albums[0], rocolaOsD59bLeido1) && ReferenceEquals(albums[n - 1], rocolaOsD59bLeido2))) return;
             rocolaOsD59bLeidos = n; rocolaOsD59bLeido1 = albums[0]; rocolaOsD59bLeido2 = albums[n - 1];
