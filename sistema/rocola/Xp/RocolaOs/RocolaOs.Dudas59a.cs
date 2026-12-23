@@ -59,6 +59,16 @@ namespace Rocola
         // ------------------------------------------------------------------ 2. «Te falta un credito»
         private Rocola.Nativo.Letra fDudaTit, fDudaTxt, fDudaPie; private float fDudaK;
         private Rectangle dudaSitio;   // donde va la tarjeta, en pixeles de la ventana
+        private int dudaPantalla = -1;   // en que pantalla salio (-1: aun no se ha mirado)
+
+        // (g2516) la tarjeta se puso en un sitio pensado para esa pantalla: al entrar o salir de un disco o del buscador, se quita
+        private bool RocolaOsDudasOtraPantalla()
+        {
+            if (!invita.Has || !RocolaOsDudas59.Va) return false;
+            int p = (searchOpen ? 2 : 0) | (panelSongs != null && panelSongs.Visible ? 1 : 0);
+            if (dudaPantalla < 0) { dudaPantalla = p; return false; }
+            return p != dudaPantalla;
+        }
 
         // (g2513) la medida de la tarjeta; su sitio se calcula aqui y lo pone g2515
         private Size RocolaOsDudasTam(int libre)
@@ -72,10 +82,11 @@ namespace Rocola
             if (panelSongs != null && panelSongs.Visible && songList != null && !searchOpen)
             {   // dentro del disco: abajo de la portada, hasta donde empieza la lista
                 ancho = panelSongs.Left + songList.Left - 10 - x;
+                piso = BotStripTop(h) - (int)Math.Round(8 * k); y = piso - alto;
                 if (cubeBox != null)
-                {   // la cara de la portada acaba aqui (mide 0,78 de su caja, al centro: FillCubeBoxGeom); la tarjeta empieza debajo
+                {   // la cara de la portada acaba aqui (mide 0,78 de su caja, al centro: FillCubeBoxGeom); la tarjeta empieza debajo, con aire para cuando el cubo se ladea
                     int lado = (int)(Math.Min(cubeBox.Width, cubeBox.Height) * 0.78);
-                    int fin = panelSongs.Top + cubeBox.Top + (cubeBox.Height + lado) / 2 + 6;
+                    int fin = panelSongs.Top + cubeBox.Top + (cubeBox.Height + lado) / 2 + 6 + (int)Math.Round(12 * k);
                     if (fin > y) { y = Math.Min(fin, piso - 150); alto = piso - y; }
                 }
             }
@@ -97,7 +108,7 @@ namespace Rocola
         private void RocolaOsDudasSitio()
         {
             if (!RocolaOsDudas59.Va) return;
-            invita.X = dudaSitio.X; invita.Y = dudaSitio.Y;
+            invita.X = dudaSitio.X; invita.Y = dudaSitio.Y; dudaPantalla = -1;
         }
         // (g2514) la tarjeta: fondo solido, la moneda grande y los tres textos. MonedaR = 0: ya no vuela la monedita
         private void RocolaOsDudasPinta(SKBitmap bmp, string cancion, bool esVideo, int porMoneda, ref PointF ranura, ref float radio)
@@ -123,7 +134,8 @@ namespace Rocola
                 g.Clear(SKColors.Transparent);
                 using (SKPaint p = new SKPaint { IsAntialias = true, Color = new SKColor(44, 33, 8) }) g.DrawRoundRect(1.5f, 1.5f, w - 3, h - 3, 14, 14, p);
                 using (SKPaint p = new SKPaint { IsAntialias = true, Color = new SKColor(222, 178, 70), Style = SKPaintStyle.Stroke, StrokeWidth = 2.5f }) g.DrawRoundRect(1.5f, 1.5f, w - 3, h - 3, 14, 14, p);
-                float lado = Math.Min(116f * kf, w * .24f), cx = 20 * kf + lado / 2, cy = h * .46f;
+                bool angosta = w < 460;   // a 1024x768: la moneda mas chica para que la frase quepa
+                float lado = Math.Min(116f * kf, w * (angosta ? .19f : .24f)), cx = 20 * kf + lado / 2, cy = h * .46f;
                 using (SKPaint p = new SKPaint { IsAntialias = true, Color = new SKColor(233, 184, 70) }) g.DrawCircle(cx, cy, lado * .45f, p);
                 using (SKPaint p = new SKPaint { IsAntialias = true, Color = new SKColor(150, 105, 25), Style = SKPaintStyle.Stroke, StrokeWidth = lado * .03f }) g.DrawCircle(cx, cy, lado * .45f, p);
                 using (SKPaint p = new SKPaint { IsAntialias = true, Color = new SKColor(170, 120, 30), Style = SKPaintStyle.Stroke, StrokeWidth = lado * .025f }) g.DrawCircle(cx, cy, lado * .35f, p);
@@ -131,18 +143,74 @@ namespace Rocola
                 using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(fDudaTit.Familia, lado * .58f, true))
                 using (SKPaint p = new SKPaint { Color = new SKColor(120, 82, 15) })
                     TextoGdiPlus.Escribe(g, "$", f, aj, p, new RectangleF(cx - lado / 2, cy - lado / 2, lado, lado), c, false, false);
-                float x = cx + lado / 2 + 22 * kf, ancho = w - x - 14 * kf;
-                var lineas = new List<string>();
+                float x = cx + lado / 2 + (angosta ? 14 : 22) * kf, ancho = w - x - 14 * kf;
                 string que = string.IsNullOrEmpty(cancion) ? (esVideo ? "tu video" : "tu canción") : "«" + cancion + "»";
-                lineas.AddRange(RocolaOsDosRenglones("Echa una moneda para poner " + que, fDudaTxt, aj, ancho));
                 string pie = "1 moneda = " + porMoneda + (porMoneda == 1 ? " crédito" : " créditos");
                 float rTit = fDudaTit.AltoRenglon, rTxt = fDudaTxt.AltoRenglon, rPie = fDudaPie.AltoRenglon;
-                float bloque = rTit + 8 * kf + rTxt * lineas.Count + 12 * kf + rPie;
-                float y = Math.Max(6f, (h - 14 * kf - bloque) * .5f);
-                RocolaOsD59Escribe(g, aj, "Te falta un crédito", fDudaTit, oro, x, y, ancho); y += rTit + 8 * kf;
-                foreach (string l in lineas) { RocolaOsD59Escribe(g, aj, l, fDudaTxt, Color.White, x, y, ancho); y += rTxt; }
-                RocolaOsD59Escribe(g, aj, pie, fDudaPie, oro, x, y + 12 * kf, ancho);
+                float libre = h - 16 * kf - rTit - 6 * kf - 4 * kf - rPie;   // lo que queda para la frase
+                int caben = Math.Max(2, (int)(libre / rTxt));
+                // la frase seguida (hasta 3 renglones); si no cabe entera, el nombre aparte y, si hace falta, un poco mas chico. Los puntos, solo para los larguisimos
+                List<string> lineas = RocolaOsDudasParte("Echa una moneda para poner " + que, fDudaTxt, aj, ancho);
+                int antes = lineas.Count; float pxNombre = fDudaTxt.Px;
+                if (!RocolaOsDudasCabe(lineas, Math.Min(3, caben), fDudaTxt, aj, ancho))
+                {
+                    lineas = RocolaOsDudasParte("Echa una moneda para poner", fDudaTxt, aj, ancho);
+                    antes = lineas.Count;
+                    int max = Math.Max(1, Math.Min(2, caben - antes));
+                    for (float s = 1f; ; s -= .05f)
+                    {
+                        using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(fDudaTxt.Familia, fDudaTxt.Px * s, true))
+                        {
+                            List<string> n = RocolaOsDudasParte(que, f, aj, ancho);
+                            pxNombre = f.Px;
+                            if (RocolaOsDudasCabe(n, max, f, aj, ancho)) { lineas.AddRange(n); break; }
+                            if (s > .801f) continue;
+                            // larguisimo: la frase seguida, lo que quepa, con puntos y su » de cierre
+                            lineas = RocolaOsDudasCorta("Echa una moneda para poner " + que, Math.Min(3, caben), fDudaTxt, aj, ancho);
+                            antes = lineas.Count; break;
+                        }
+                    }
+                }
+                float bloque = rTit + 6 * kf + rTxt * lineas.Count + 4 * kf + rPie;
+                float y = Math.Max(3f, (h - 12 * kf - bloque) * .5f);
+                RocolaOsD59Escribe(g, aj, "Te falta un crédito", fDudaTit, oro, x, y, ancho); y += rTit + 6 * kf;
+                using (Rocola.Nativo.Letra fNombre = Rocola.Nativo.Letra.EnPixeles(fDudaTxt.Familia, pxNombre, true))
+                    for (int i = 0; i < lineas.Count; i++) { RocolaOsD59Escribe(g, aj, lineas[i], i < antes ? fDudaTxt : fNombre, Color.White, x, y, ancho + 2); y += rTxt; }
+                RocolaOsD59Escribe(g, aj, pie, fDudaPie, oro, x, y + 4 * kf, ancho);
             }
+        }
+        // el texto por palabras en los renglones que pida (una palabra mas ancha que el renglon se queda sola en el suyo)
+        private static List<string> RocolaOsDudasParte(string t, Rocola.Nativo.Letra f, AjusteLetra aj, float ancho)
+        {
+            var r = new List<string>(); string lin = "";
+            foreach (string p in t.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string cand = lin.Length == 0 ? p : lin + " " + p;
+                if (lin.Length > 0 && TextoGdiPlus.Mide(cand, f, aj, SizeF.Empty, null).Width > ancho) { r.Add(lin); lin = p; }
+                else lin = cand;
+            }
+            if (lin.Length > 0) r.Add(lin);
+            return r;
+        }
+        // a lo mas 'max' renglones; en el ultimo, lo que quepa, y «…»»
+        private static List<string> RocolaOsDudasCorta(string t, int max, Rocola.Nativo.Letra f, AjusteLetra aj, float ancho)
+        {
+            List<string> r = RocolaOsDudasParte(t, f, aj, ancho);
+            if (r.Count > max) { r[max - 1] = string.Join(" ", r.GetRange(max - 1, r.Count - max + 1)); r.RemoveRange(max, r.Count - max); }
+            for (int i = 0; i < r.Count; i++)
+            {
+                if (TextoGdiPlus.Mide(r[i], f, aj, SizeF.Empty, null).Width <= ancho) continue;
+                string c = r[i].TrimEnd('»');
+                while (c.Length > 1 && TextoGdiPlus.Mide(c + "…»", f, aj, SizeF.Empty, null).Width > ancho) c = c.Substring(0, c.Length - 1);
+                r[i] = c.TrimEnd() + "…»";
+            }
+            return r;
+        }
+        private static bool RocolaOsDudasCabe(List<string> r, int max, Rocola.Nativo.Letra f, AjusteLetra aj, float ancho)
+        {
+            if (r.Count > max) return false;
+            foreach (string l in r) if (TextoGdiPlus.Mide(l, f, aj, SizeF.Empty, null).Width > ancho) return false;
+            return true;
         }
 
         private partial class SearchOverlay

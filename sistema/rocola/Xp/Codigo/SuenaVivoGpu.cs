@@ -308,7 +308,7 @@ namespace Rocola
                 invitaBmp = Mapas.Nuevo(tam.Width, tam.Height);   // EN LINUX: new Bitmap(w, h, Format32bppPArgb): un SKBitmap premultiplicado y transparente (Nativo/Mapas.cs)
             }
             PointF ranura; float r;
-            PintaInvita(invitaBmp, que, it != null && it.IsVideo, CreditsPerCoin, fInvTit, fInvTxt, fInvPie, out ranura, out r); RocolaOsDudasPinta(invitaBmp, que, it != null && it.IsVideo, CreditsPerCoin, ref ranura, ref r);   // ROCOLA OS g2514: (XP) PintaInvita(invitaBmp, que, it != null && it.IsVideo, CreditsPerCoin, fInvTit, fInvTxt, fInvPie, out ranura, out r); — (la 59, dudas_59) la tarjeta nueva, con «1 moneda = N créditos»
+            PintaInvita(invitaBmp, que, it != null && it.IsVideo, CreditsPerCoin, fInvTit, fInvTxt, fInvPie, out ranura, out r); RocolaOsDudasPinta(invitaBmp, RocolaOsNombreFila(it, que), it != null && it.IsVideo, CreditsPerCoin, ref ranura, ref r);   // ROCOLA OS g2514: (XP) PintaInvita(invitaBmp, que, it != null && it.IsVideo, CreditsPerCoin, fInvTit, fInvTxt, fInvPie, out ranura, out r); — (la 59, dudas_59) la tarjeta nueva, con «1 moneda = N créditos» y el nombre sin su numero de pista
             double ahora = GpuPanel.AhoraMs();
             // Si ya estaba a la vista, no vuelve a entrar: solo se alarga (quien insiste ve que la tarjeta sigue ahi).
             bool yaEstaba = invita.Has && ahora < invita.Hasta - InvitaSaleMs;
@@ -330,7 +330,7 @@ namespace Rocola
         }
         private GpuInvita BuildInvitaState()
         {
-            if (invita.Has && credits > 0) CierraInvita();   // ya hay creditos (una moneda, o los de servicio): se va
+            if (invita.Has && (credits > 0 || RocolaOsDudasOtraPantalla())) CierraInvita();   // ROCOLA OS g2516: (XP) if (invita.Has && credits > 0) CierraInvita(); — (la 59, dudas_59) tambien se va al cambiar de pantalla
             if (invita.Has && GpuPanel.AhoraMs() > invita.Hasta + 40) invita.Has = false;
             return invita;
         }
