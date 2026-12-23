@@ -183,8 +183,8 @@ namespace Rocola
             Si("la lluvia brilla junto a la luna (alfa max " + aMax0.ToString("0.00", ci) + " frente a " + aMax1.ToString("0.00", ci) + " sin la luz)", aMax0 > aMax1 + 0.1f);
             RocolaOsClimaLuces.AA[0] = 0f; RocolaOsClimaLuces.ZonasDe(er);
             int t2 = RocolaOsCieloLluvia.Arma(1024, 524f, 768f, 1f, 0f, 0f, 0f, 1f, 0f, fase0);
-            float aMax2 = 0f; ml = RocolaOsCieloLluvia.Malla; for (int i = 0; i < t2 * 3; i++) if (ml[i].X > 300f && ml[i].X < 900f && ml[i].Y > 150f && ml[i].Y < 440f) aMax2 = Math.Max(aMax2, (ml[i].Color >> 24) / 255f);
-            Si("en la columna de la letra del reposo la lluvia casi no se ve (alfa max " + aMax2.ToString("0.00", ci) + ")", aMax2 < 0.3f);
+            float aMax2 = 0f; ml = RocolaOsCieloLluvia.Malla; for (int i = 0; i < t2 * 3; i++) if (ml[i].X > 300f && ml[i].X < 900f && ml[i].Y > 150f && ml[i].Y < 370f) aMax2 = Math.Max(aMax2, (ml[i].Color >> 24) / 255f);
+            Si("en la columna de la letra del reposo (hasta 369: subió el 28-11-2026) la lluvia casi no se ve (alfa max " + aMax2.ToString("0.00", ci) + ")", aMax2 < 0.3f);
             RocolaOsClimaLuces.Limpia();
             // el viento de las fiestas
             Si("el viento de las fiestas: 1 sin viento, 2,4 con 40 km/h o mas (" + RocolaOsCieloClimaVista.KDeViento(20f).ToString("0.00", ci) + " con 20)", RocolaOsCieloClimaVista.KDeViento(0f) == 1f && Math.Abs(RocolaOsCieloClimaVista.KDeViento(40f) - 2.4f) < 1e-5f && RocolaOsCieloClimaVista.KDeViento(90f) == RocolaOsCieloClimaVista.KDeViento(40f) && Math.Abs(RocolaOsCieloClimaVista.KDeViento(20f) - 1.7f) < 1e-5f);
