@@ -314,12 +314,31 @@ namespace Rocola
         {
             try
             {
-                RocolaOsArmada s = RocolaOsRehazArmada(cadenaSonando, null);
-                RocolaOsArmada p = RocolaOsArmadaDe(cadenaPreparada);
+                RocolaOsArmada s = RocolaOsArmadaDe(cadenaSonando), p = RocolaOsArmadaDe(cadenaPreparada);
+                bool union = s != null && s.Ganancia != null && p != null && p.Ganancia != null && p.Seguida;
+                double salto = union ? Math.Max(0.0, RocolaOsTotalDb(s) - RocolaOsTotalDb(p)) : 0.0;
+                s = RocolaOsRehazArmada(cadenaSonando, null);
                 RocolaOsRehazArmada(cadenaPreparada, p != null && p.Seguida ? s : null);
+                if (union) RocolaOsUnionPareja(s, p, salto);
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "el ecualizador automatico al momento", ex); }
             RocolaOsVivo.Cambio();   // (los tramos del tono parejo y del grave se rehacen solos, con su paso de 0,3 s)
+        }
+        // lo que de verdad suena de esa armada, en dB: su ganancia (con su tope) y sus golpes sueltos
+        private static double RocolaOsTotalDb(RocolaOsArmada a) { return a.Ganancia.EfectivaDb + (RocolaOsGolpes.Puesto && !RocolaOsGolpes.NocheCerca ? a.Ganancia.Golpes.Db : 0.0); }
+        // (la 59) LA UNION DEL DISCO SEGUIDO, SIN MAS SALTO QUE ANTES DE TOCAR EL INTERRUPTOR. La que entra toma las barras de la que suena y con ellas su
+        // techo puede quedar mas abajo: la que suena baja ahora, junto con el cambio de tono (0,3 s), lo que le sobre a ese salto (primero los golpes)
+        private static void RocolaOsUnionPareja(RocolaOsArmada s, RocolaOsArmada p, double salto)
+        {
+            if (s == null || (s.Receta.BarrasAuto != null) == s.Auto0 && s.Noche == s.Noche0) return;   // (como se armo: su volumen de siempre)
+            double sobra = RocolaOsTotalDb(s) - RocolaOsTotalDb(p) - salto;
+            if (!(sobra > 0.05)) return;
+            double golpes = RocolaOsGolpes.Puesto && !RocolaOsGolpes.NocheCerca ? Math.Min(sobra, s.Ganancia.Golpes.Db) : 0.0;
+            RocolaOsReceta r = s.Receta.Clon();
+            r.GananciaDb = s.Ganancia.ArmadaDb - (sobra - golpes); r.GolpesDb = s.Ganancia.Golpes.Db - golpes;
+            s.Ganancia.PonAuto(r.GananciaDb, r.GolpesDb);
+            s.EqDueno.PonAuto(r.BarrasAuto, r.TpAntesEqDb, r.DtpOtrosDb, r.PicosEq, r.PicoRealDb);
+            s.Receta = r;
         }
         // CADA SEGUNDO: la noche que entra o sale de golpe (a mano, al adelantar su hora, al acabar la fiesta) con canciones ya armadas
         private bool rocolaOsNocheVista;
@@ -374,6 +393,12 @@ namespace Rocola
             {   // la que suena y entro en disco seguido: conserva el volumen que heredo (de noche, sin sonar mas fuerte que hoy)
                 g = noche && r.BarrasAuto != null && !double.IsNaN(r.LDb) && !double.IsNaN(r.LHoyDb) ? RocolaOsEqAuto.GananciaNoche(arm.Ganancia0, r.LDb, arm.Ganancia0, r.LHoyDb) : arm.Ganancia0;
                 r.GolpesDb = arm.Golpes0;
+                if (!double.IsNaN(r.TechoDb) && g > r.TechoDb)
+                {   // (la 59) el tope que de todos modos le pondria la pieza del ecualizador: la que entra detras parte de lo que de verdad suena
+                    // (y como al armar una que entra en disco seguido, los golpes sueltos cubren lo que se pueda: el volumen que heredo se conserva)
+                    if (!noche && r.Medida != null && RocolaOsGolpes.Puesto) r.GolpesDb = Math.Min(RocolaOsGolpes.MaxDb, r.GolpesDb + g - r.TechoDb);
+                    g = r.TechoDb;
+                }
             }
             if (entraNoche) g = Math.Min(g, arm.Ganancia.ArmadaDb);   // (al entrar la noche nunca sube)
             r.GananciaDb = g;
