@@ -88,12 +88,15 @@ namespace Rocola
         private static volatile bool parar;
         private static RocolaOsLetra actual;             // la letra de lo que suena (o null)
         private static RocolaOsLetraVerso verso;         // el verso de ahora (o null)
+        private static long buscaDesde;                  // (d60) desde cuando se busca la de lo que suena (0: ya se sabe si hay)
         private static string pidiendo;                  // la ruta que se esta buscando
         private static long peticiones, fallidas, frenoHasta = long.MinValue / 2;
         private static HttpClient http;
 
         internal static RocolaOsLetra Actual { get { return Volatile.Read(ref actual); } }
-        internal static bool Buscando(string ruta) { return Volatile.Read(ref pidiendo) == ruta; }   // (la 59) la letra en el celular: ¿aun se esta buscando?
+        // (d60) ¿aun se busca? (30 s como mucho). Antes bastaba que sonara: el celular decia «Buscando la letra…» toda la cancion si no habia letra
+        internal static bool EnBusca { get { long d = Volatile.Read(ref buscaDesde); return d != 0 && Environment.TickCount64 - d < 30000; } }
+        internal static bool Buscando(string ruta) { return Volatile.Read(ref pidiendo) == ruta && EnBusca; }   // (la 59) la letra en el celular: ¿aun se esta buscando?
         internal static RocolaOsLetraVerso Verso { get { return Volatile.Read(ref verso); } }
         internal static long Peticiones { get { return Interlocked.Read(ref peticiones); } }
         internal static long Fallidas { get { return Interlocked.Read(ref fallidas); } }
@@ -103,16 +106,16 @@ namespace Rocola
         {
             lock (cerrojo)
             {
-                pendiente = p; Volatile.Write(ref pidiendo, p.Ruta); Volatile.Write(ref posAhora, 0);
+                pendiente = p; Volatile.Write(ref pidiendo, p.Ruta); Volatile.Write(ref posAhora, 0); Volatile.Write(ref buscaDesde, Math.Max(1, Environment.TickCount64));
                 RocolaOsLetra l;
-                Volatile.Write(ref actual, cache.TryGetValue(p.Ruta, out l) ? RocolaOsLetraAlinea.EnMemoria(l) : null);   // (la 55: la alineada si ya se tiene; apagado, la misma)
+                Volatile.Write(ref actual, cache.TryGetValue(p.Ruta, out l) ? (p.Sustituida ? l : RocolaOsLetraAlinea.EnMemoria(l)) : null);   // (la 55: la alineada si ya se tiene; apagado, la misma)
                 if (hilo == null) hilo = RocolaOs.Hilo("letra_cielo", Bucle);
             }
             despierta.Set();
         }
         internal static void Quita()
         {
-            lock (cerrojo) { pendiente = null; Volatile.Write(ref pidiendo, null); Volatile.Write(ref actual, null); Volatile.Write(ref verso, null); }
+            lock (cerrojo) { pendiente = null; Volatile.Write(ref buscaDesde, 0); Volatile.Write(ref pidiendo, null); Volatile.Write(ref actual, null); Volatile.Write(ref verso, null); }
             despierta.Set();
         }
         // el verso de la posicion de lo que suena (cada latido)
@@ -144,14 +147,22 @@ namespace Rocola
                 {
                     bool mejorable;
                     RocolaOsLetra l = Busca(p, out mejorable);
-                    RocolaOsLetra puesta = RocolaOsLetraAlinea.AlEmpezar(l, p);   // (la 55: la alineada con la voz si ya se tiene, o se encarga medirla; apagado, la misma)
-                    lock (cerrojo) { if (Volatile.Read(ref pidiendo) == p.Ruta) Volatile.Write(ref actual, puesta); }
+                    Pon(p, l);
                     if (mejorable) PideMejor(p, l);
+                    lock (cerrojo) { if (pendiente == null) Volatile.Write(ref buscaDesde, 0); }   // (d60: ya se sabe; si entre tanto empezo otra, sigue contando la suya)
+                    RocolaOsLetraAlinea.Despierta();
                 }
                 string e = Estado();
                 if (e != escrito) { escrito = e; EscribeEstado(e); }
                 despierta.WaitOne(5000);   // (la 53, Q7: todo lo que cambia el estado llama a despierta.Set(); antes despertaba cada segundo para armarlo y compararlo)
             }
+        }
+        // la letra de lo que suena, a la vista (la 55: la alineada con la voz si ya se tiene, o se encarga medirla; apagado, la misma)
+        private static void Pon(Pedido p, RocolaOsLetra l)
+        {
+            RocolaOsLetra puesta = RocolaOsLetraAlinea.AlEmpezar(l, p);
+            lock (cerrojo) { if (Volatile.Read(ref pidiendo) == p.Ruta) Volatile.Write(ref actual, puesta); }
+            if (!p.Sustituida) RocolaOsLetraAlinea.Repasa(puesta);   // (d60)
         }
         internal static string Estado()
         {
@@ -196,6 +207,7 @@ namespace Rocola
         // (la 59, barrido 2) lo que contesto se queda aqui (solo el de la siguiente) y al sonar se usa en vez de preguntarle a LRCLIB lo mismo otra vez
         private sealed class Adelanto { internal Pedido P; internal RocolaOsLetra L; internal string SinTiempos; internal bool Mejorable; }
         private static Adelanto adelanto;
+        internal static RocolaOsLetra DeMemoria(string ruta) { RocolaOsLetra l; lock (cerrojo) return cache.TryGetValue(ruta, out l) ? l : null; }   // (d60)
         internal static RocolaOsLetra BuscaAdelantada(Pedido p)
         {
             RocolaOsLetra l;
@@ -228,8 +240,7 @@ namespace Rocola
             }
             ARun(m, p.Ruta);
             if (Volatile.Read(ref pidiendo) != p.Ruta || !SePuedeCambiar(Actual, m, Volatile.Read(ref posAhora))) return;
-            RocolaOsLetra puesta = RocolaOsLetraAlinea.AlEmpezar(m, p);
-            lock (cerrojo) { if (Volatile.Read(ref pidiendo) == p.Ruta) Volatile.Write(ref actual, puesta); }
+            Pon(p, m);
         }
         // ¿se puede cambiar la que se ve? si no hay ninguna, si; una sin tiempos, solo al principio; con tiempos, antes del primer verso de las dos (la
         // posicion vista es de hace a lo mas un latido)

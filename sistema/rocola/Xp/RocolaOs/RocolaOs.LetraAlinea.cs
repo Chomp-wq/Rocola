@@ -56,6 +56,9 @@ namespace Rocola
             internal RocolaOsLetra Letra;              // la de lo que suena (null en la siguiente: se pide aqui)
             internal RocolaOsLetraSuena.Pedido Pedido; // (la siguiente: lo que se le pregunta a LRCLIB)
             internal bool Siguiente, Sust;
+            // (d60) la huella de su letra (se saca una vez) y si se dejo a medias para medir lo que suena
+            private ulong huella; private bool conHuella; internal bool Cedido;
+            internal ulong Huella { get { if (!conHuella) { huella = RocolaOsAlineaCalcula.Huella(Letra); conHuella = true; } return huella; } }
         }
         // LO MEDIDO DE UNA CANCION (con una letra: su huella): el renglon de la tabla y, ya armada, la letra alineada de la ultima letra que se uso
         private sealed class Hecha
@@ -137,7 +140,7 @@ namespace Rocola
             string r; bool sust;
             lock (cerrojo) { pedidaIntentada = true; r = pedidaRuta; sust = pedidaSust; }
             rutaAhora = l.Ruta;
-            if (r != l.Ruta) return l;
+            if (r != l.Ruta || sust) return l;   // (d60: una tuya que suena desde Spotify, tampoco la que se alineo con tu MP3: es otra grabacion)
             RocolaOsLetra m = EnMemoria(l);
             if (!ReferenceEquals(m, l)) return m;
             if (enPantalla)
@@ -153,7 +156,8 @@ namespace Rocola
             {
                 Hecha h = Busca(l.Ruta, huella);
                 if (h != null) return h.De(l) ?? l;
-                if (midiendo == l.Ruta) return l;   // (se esta midiendo como la siguiente: al acabar se pone)
+                // (d60) si el hilo ya mide ESTA letra (como la siguiente), el mismo lo ve (Cede) y sigue; si mide otra (la de versos que LRCLIB dio primero, o la de
+                // otra cancion), la deja. Antes se miraba solo la ruta, y la de palabras se quedaba sin alinear la primera vez
                 ahora = new Trabajo { Ruta = l.Ruta, Mp3 = l.Ruta, Letra = l, Sust = sust };
             }
             Arranca();
@@ -167,16 +171,22 @@ namespace Rocola
             if (ruta == rutaSiguiente) return;
             rutaSiguiente = ruta;
             if (p == null || !Va || p.Mp3 == null || RocolaOsCopias.MejorDe(p.Ruta) != null) return;
-            lock (cerrojo)
-            {
-                foreach (Hecha h in hechas) if (h.Ruta == p.Ruta) return;   // (ya medida en la sesion)
-                siguiente = new Trabajo { Ruta = p.Ruta, Mp3 = p.Mp3, Pedido = p, Siguiente = true };
-            }
+            lock (cerrojo) siguiente = new Trabajo { Ruta = p.Ruta, Mp3 = p.Mp3, Pedido = p, Siguiente = true };   // (d60: si ya esta medida lo ve el hilo, con SU letra: puede ser otra que la de antes)
             Arranca();
             despierta.Set();
         }
         // LO QUE SUENA (el latido, al cambiar; null: nada): lo que se mide para otra cancion se deja
         internal static void Suena(string ruta) { rutaAhora = ruta; }
+        // (d60) LetraSuena acabo de buscar la de lo que suena: ya puede ir la siguiente
+        internal static void Despierta() { if (hilo != null) despierta.Set(); }
+        // (d60) RECIEN PUESTA la letra de lo que suena: si el hilo acabo de medirla justo antes de que se pusiera (Publica no la encontro), la alineada ya
+        internal static void Repasa(RocolaOsLetra l)
+        {
+            if (l == null || !l.Sincronizada || l.Original != null || !Va) return;
+            ulong u = RocolaOsAlineaCalcula.Huella(l); Hecha h = null;
+            lock (cerrojo) foreach (Hecha x in hechas) if (x.Ruta == l.Ruta && x.Huella == u) h = x;
+            if (h != null) Publica(l.Ruta, u, h);
+        }
         internal static void Para() { parar = true; despierta.Set(); }
 
         // ¿Se puede alinear? LRCLIB sincronizada, un MP3 tuyo que existe, que no suena desde Spotify ni tiene una copia mejor
@@ -235,21 +245,39 @@ namespace Rocola
         {
             while (!parar)
             {
-                Trabajo t;
+                Trabajo t; bool espera = false;
                 lock (cerrojo)
                 {
-                    t = ahora ?? siguiente;
-                    if (t != null && ReferenceEquals(t, ahora)) ahora = null; else siguiente = null;
+                    t = ahora;
+                    if (t != null) ahora = null;
+                    // (d60) la siguiente, cuando ya se sepa la letra de lo que suena: con dos canciones pedidas casi seguidas se empezaba por ella
+                    else if (siguiente != null && RocolaOsLetraSuena.EnBusca) espera = true;
+                    else { t = siguiente; siguiente = null; }
                 }
-                if (t == null) { despierta.WaitOne(30000); continue; }
+                if (t == null) { despierta.WaitOne(espera ? 1000 : 30000); continue; }
                 if (!Va) continue;
+                t.Cedido = false;
                 try { Hace(t); }
                 catch (Exception ex) { RocolaOs.Falla(Nombre, "alinear " + Path.GetFileName(t.Ruta ?? ""), ex); }
                 finally { midiendo = null; }
+                // (d60) la siguiente que se dejo a medias por lo que suena vuelve a la fila (su letra ya la tiene: no se pide otra vez), si aun es la siguiente
+                if (t.Siguiente && t.Cedido) lock (cerrojo) { if (siguiente == null && t.Ruta == rutaSiguiente) siguiente = t; }
             }
         }
         // ¿sigue haciendo falta? (la que suena o la siguiente; y el interruptor encendido)
-        private static bool Sigue(string ruta) { return !parar && Va && (ruta == rutaAhora || ruta == rutaSiguiente); }
+        private static bool Sigue(Trabajo t) { return !parar && Va && (t.Ruta == rutaAhora || t.Ruta == rutaSiguiente) && !Cede(t); }
+        // (d60) ¿SE DEJA LO QUE SE MIDE? Si llego algo de lo que suena («ahora») y es otra cancion u otra letra. Si es ESTA letra (se media como la siguiente y
+        // ya suena), no: se da por atendido y al acabar se pone
+        private static bool Cede(Trabajo t)
+        {
+            lock (cerrojo)
+            {
+                if (ahora == null) return false;
+                if (ahora.Ruta != t.Ruta || t.Letra == null || ahora.Huella != t.Huella) { t.Cedido = true; return true; }
+                ahora = null;
+                return false;
+            }
+        }
 
         private static void Hace(Trabajo t)
         {
@@ -257,34 +285,37 @@ namespace Rocola
             long t0 = Stopwatch.GetTimestamp();
             if (t.Siguiente)
             {   // la siguiente: su letra (sin guardarla), con la duracion de su MP3 como la abre la cadena
-                lock (cerrojo) { foreach (Hecha x in hechas) if (x.Ruta == t.Ruta) return; }
-                if (!Sigue(t.Ruta)) return;
+                if (!Sigue(t)) return;
                 midiendo = t.Ruta;
-                double dur = Form1.RocolaOsLetraAlineaDuracion(t.Mp3);
-                if (dur <= 0 || !Sigue(t.Ruta)) return;
-                t.Pedido.Duracion = (int)Math.Round(dur);
-                l = RocolaOsLetraSuena.BuscaAdelantada(t.Pedido);
+                if (l == null) l = t.Letra = RocolaOsLetraSuena.DeMemoria(t.Ruta);   // (d60: la que ya se tiene, sin abrir el MP3)
+                if (l == null)
+                {
+                    double dur = Form1.RocolaOsLetraAlineaDuracion(t.Mp3);
+                    if (dur <= 0 || !Sigue(t)) return;
+                    t.Pedido.Duracion = (int)Math.Round(dur);
+                    l = t.Letra = RocolaOsLetraSuena.BuscaAdelantada(t.Pedido);
+                }
                 if (l == null || !Sirve(l, t.Ruta, false)) return;
             }
             else if (!Sirve(l, t.Ruta, t.Sust)) return;
-            ulong huella = RocolaOsAlineaCalcula.Huella(l);
+            ulong huella = t.Huella;
             string clave = ClaveDe(t.Ruta, huella);
             if (clave == null) return;
             Hecha h;
             lock (cerrojo) h = Busca(t.Ruta, huella);
             if (h != null) { Publica(t.Ruta, huella, h); return; }
-            if (!Sigue(t.Ruta)) return;
+            if (!Sigue(t)) return;
             if (DemoraS > 0)
             {   // (pruebas)
                 long fin = Environment.TickCount64 + (long)(DemoraS * 1000);
-                while (Environment.TickCount64 < fin) { if (!Sigue(t.Ruta)) return; Thread.Sleep(100); }
+                while (Environment.TickCount64 < fin) { if (!Sigue(t)) return; Thread.Sleep(100); }
                 t0 = Stopwatch.GetTimestamp();
             }
             midiendo = t.Ruta;
             // MEDIR
             long antesMem = GC.GetAllocatedBytesForCurrentThread();
             double total;
-            RocolaOsVozCurva c = Form1.RocolaOsLetraAlineaMide(t.Mp3, () => Sigue(t.Ruta), out total);
+            RocolaOsVozCurva c = Form1.RocolaOsLetraAlineaMide(t.Mp3, () => Sigue(t), out total);
             if (c == null) return;
             RocolaOsAlineado r;
             try { r = RocolaOsAlineaCalcula.Alinea(c, l, total); }
@@ -310,6 +341,7 @@ namespace Rocola
                 if (actual == null || actual.Original != null || actual.Ruta != ruta) return null;
                 lock (cerrojo)
                 {
+                    if (pedidaRuta == ruta && pedidaSust) return null;   // (d60: suena desde Spotify, no tu MP3)
                     if (!ReferenceEquals(h.Orig, actual) && RocolaOsAlineaCalcula.Huella(actual) != huella) return null;
                     return h.De(actual);
                 }
