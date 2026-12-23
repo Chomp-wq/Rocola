@@ -248,7 +248,7 @@ namespace Rocola
         private void LetraNota(GpuStarfield st, float tx0, float tx1, float cy, float k, float br, float s)
         {
             float an = tx1 - tx0;
-            if (br <= .01f || cy < gTop || cy > gBot) return;
+            if (br <= .01f || cy < gTop || cy > letraBot) return;
             st.GlowBatchBegin(2);
             st.GlowBatchAdd(tx0 + an * k, cy, an * .55f + 30f * s, 48f * s, ((uint)(153f * Math.Min(1f, br)) << 24) | 0x00FFECC8u);
             st.GlowBatchAdd(tx0 + an * .5f, cy, an * .75f, 40f * s, ((uint)(107f * Math.Min(1f, br)) << 24) | 0x00BECDFFu);
@@ -273,7 +273,7 @@ namespace Rocola
         {
             if (n < 2 || mult <= 0.004f) return;
             if (letraBatchN > 0 && letraTexPend != tex) { st.DrawTexturedBatch(letraTexPend, letraBatch, letraBatchN / 3); letraBatchN = 0; }
-            float yaC = Math.Max(ya - up, gTop), ybC = Math.Min(yb - up, gBot);
+            float yaC = Math.Max(ya - up, gTop), ybC = Math.Min(yb - up, letraBot);
             if (ybC <= yaC) return;
             int ny = LetraCortes(yaC, ybC);
             float du = uMax / (anchoMapa * esc), dv = vMax / (altoMapa * esc);
@@ -308,7 +308,7 @@ namespace Rocola
         {
             int ny = 0; letraYs[ny++] = ya;
             for (int q = 1; q <= 4; q++) { float yy = gTop + gFade * q / 4f; if (yy > ya + 0.5f && yy < yb - 0.5f) letraYs[ny++] = yy; }
-            for (int q = 4; q >= 1; q--) { float yy = gBot - gFade * q / 4f; if (yy > letraYs[ny - 1] + 0.5f && yy < yb - 0.5f) letraYs[ny++] = yy; }
+            for (int q = 4; q >= 1; q--) { float yy = letraBot - gFade * q / 4f; if (yy > letraYs[ny - 1] + 0.5f && yy < yb - 0.5f) letraYs[ny++] = yy; }
             letraYs[ny++] = yb;
             return ny;
         }
@@ -335,7 +335,7 @@ namespace Rocola
         {
             float x0 = Math.Max(xa, cx - R), x1 = Math.Min(xb, cx + R), y0 = Math.Max(ya, cy - R), y1 = Math.Min(yb, cy + R);
             if (x1 <= x0 + 0.5f || y1 <= y0 + 0.5f) return;
-            y0 = Math.Max(y0, gTop); y1 = Math.Min(y1, gBot);
+            y0 = Math.Max(y0, gTop); y1 = Math.Min(y1, letraBot);
             if (y1 <= y0 + 0.5f) return;
             // (los puntos de la rejilla: los bordes y donde acaban los desvanecidos de los lados del verso)
             float[] xs = letraVx, ys = letraVy; int nx = 0, ny = 0;
@@ -360,7 +360,7 @@ namespace Rocola
         private uint VeloCol(float x, float y, float alfa, float xa, float xb, float ya, float yb, float fx, float fy)
         {
             float a = alfa * RocolaOsLetraModelo.Suave((x - xa) / fx) * RocolaOsLetraModelo.Suave((xb - x) / fx) * RocolaOsLetraModelo.Suave((y - ya) / fy) * RocolaOsLetraModelo.Suave((yb - y) / fy)
-                * RocolaOsLetraModelo.Mascara(y, gTop, gBot, gFade);
+                * RocolaOsLetraModelo.Mascara(y, gTop, letraBot, gFade);
             return ((uint)Math.Max(0, Math.Min(255, (int)(255f * a + 0.5f))) << 24) | 0xFFFFFFu;
         }
         // EL VELO DE LA ESTRELLA (y el de la luna) detras de un verso: y es su borde de arriba; alto, lo que mide; ancho, lo que mide de ancho el texto (a escala 1); s, la escala; a, su alfa

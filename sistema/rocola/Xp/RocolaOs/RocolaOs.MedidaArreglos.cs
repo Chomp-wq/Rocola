@@ -368,7 +368,7 @@ namespace Rocola
                 l = -18.0 - i.Rg2Db;
                 bool p = !double.IsNaN(i.Rg2Pico);
                 if (p) tp = 20.0 * Math.Log10(i.Rg2Pico) + RocolaOsRg2PicoDb;
-                como = "el ReplayGain del MP3 (" + RocolaOsD1(l) + " LUFS" + (p ? ", su pico " + RocolaOsD1(tp - RocolaOsRg2PicoDb) + " + 1,5 dB" : ", +3 dBTP supuestos") + ")";
+                como = "el ReplayGain del MP3 (" + RocolaOsD1(l) + " LUFS" + (p ? ", su pico " + RocolaOsD1(tp - RocolaOsRg2PicoDb) + (RocolaOsDudas59.Va ? " + 1.5 dB" : " + 1,5 dB") : ", +3 dBTP supuestos") + ")";
                 return true;
             }
             if (lame && !double.IsNaN(i.RadioRgDb))

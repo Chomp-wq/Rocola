@@ -220,7 +220,7 @@ namespace Rocola
                     else lin = cand;
                 }
                 if (lin.Length > 0) r.Add(lin);
-                if (r.Count > 1 && RocolaOsDudas59.Va) Parejo(r, pal, f, ajuste, sf, anchoMax);
+                if (r.Count > 1 && RocolaOsDudas59.Va) { Parejo(r, pal, f, ajuste, sf, anchoMax); Enlaces(r, f, ajuste, sf, anchoMax); }
             }
             if (r.Count == 0) r.Add("");
             return r.ToArray();
@@ -247,6 +247,22 @@ namespace Rocola
                 nuevo[i] = abajo; nuevo[i - 1] = nuevo[i - 1].Substring(0, c);
             }
             r.Clear(); r.AddRange(nuevo);
+        }
+        // (dudas_59) un renglon no acaba en palabrita de enlace (de, la, a, que...): pasa al de abajo si cabe y arriba quedan al menos dos palabras
+        private const string Sueltas = " de la el y a que mi tu su un una en o e con por los las del al me te se lo le sin ni ";
+        private static void Enlaces(List<string> r, Rocola.Nativo.Letra f, AjusteLetra ajuste, FormatoTexto sf, int anchoMax)
+        {
+            for (int i = 0; i + 1 < r.Count; i++)
+                while (true)
+                {
+                    int c = r[i].LastIndexOf(' ');
+                    if (c < 0 || r[i].IndexOf(' ') == c) break;
+                    string p = r[i].Substring(c + 1);
+                    if (Sueltas.IndexOf(" " + p + " ", StringComparison.OrdinalIgnoreCase) < 0) break;
+                    string abajo = p + " " + r[i + 1];
+                    if (TextoGdiPlus.Mide(abajo, f, ajuste, SizeF.Empty, sf).Width > anchoMax) break;
+                    r[i + 1] = abajo; r[i] = r[i].Substring(0, c);
+                }
         }
         private static List<string> Voraz(string[] pal, int ancho, Rocola.Nativo.Letra f, AjusteLetra ajuste, FormatoTexto sf)
         {
@@ -406,7 +422,7 @@ namespace Rocola
         private bool letraVa;                          // lo que decidio Prepara para este cuadro
         private float letraAlfa, letraMov;
         // la geometria de la columna (la pone Prepara en cada cuadro)
-        private float gL, gR, gTop, gBot, gAnc, gPx, gLh, gGap, gFade, gNom, gSt; private int gPad, gAncho;
+        private float gL, gR, gTop, gBot, gAnc, gPx, gLh, gGap, gFade, gNom, gSt, letraBot; private int gPad, gAncho;
         // lo que se dibuja (Prepara lo deja listo para Pinta)
         private readonly int[] letraPzK = new int[LetraMaxPz]; private readonly float[] letraPzY = new float[LetraMaxPz], letraPzS = new float[LetraMaxPz], letraPzA = new float[LetraMaxPz], letraPzB = new float[LetraMaxPz], letraPzP = new float[LetraMaxPz];
         private int letraN;
@@ -485,6 +501,15 @@ namespace Rocola
             if (d <= 0f || !RocolaOsDudas59.Va || letraCurNew < 0 || k < letraCurNew) return d;
             float s = Math.Min(d, 1f);
             return k == letraCurNew ? s : Math.Max(s, d - (LetraPitch(letraCurNew) - gNom) / gNom);
+        }
+        // (dudas_59) hasta donde llega la columna para la pieza k: el verso que sigue no se apaga por abajo aunque tenga dos renglones (la columna se
+        // alarga lo que ocupe); del siguiente en adelante, como antes, y sin saltos entre uno y otro
+        private float LetraPie(int k, float y, float alto, bool sinc)
+        {
+            if (!sinc || !RocolaOsDudas59.Va) return gBot;
+            float pide = Math.Min(y + alto + gFade + gPad, gSt) - gBot;
+            if (pide <= 0f) return gBot;
+            return gBot + pide * RocolaOsLetraModelo.Suave(Math.Max(0f, Math.Min(1f, 2f - LetraVistaD(k, y))));
         }
         private float LetraRel(int k, int c)
         {
@@ -795,6 +820,7 @@ namespace Rocola
             {
                 int k = letraPzK[q]; float y = letraPzY[q], s = letraPzS[q], aTot = letraPzA[q] * letraAlfa;
                 if (aTot <= 0.004f) continue;
+                letraBot = LetraPie(k, y, it.Verso[k] < 0 ? gLh : Math.Max(1, letraRen[k + 1].Length) * gLh, it.Sinc);
                 if (it.Verso[k] < 0)
                 {   // los tres puntos: en el sitio del verso, respirando uno tras otro
                     if (letraPuntoTex == IntPtr.Zero) continue;
@@ -840,7 +866,7 @@ namespace Rocola
         private readonly Tarjeta.Vtx[] letraQuad = new Tarjeta.Vtx[6];
         private float starLx, starLy, starLr, moonLx, moonLy, moonLr;
         // el alfa de la columna en y: el desvanecido de arriba y abajo (4-12-2026: nada mas; ni la estrella ni la luna la atenuan, la letra va delante de todo)
-        private float LetraAlfaEn(float y) { return RocolaOsLetraModelo.Mascara(y, gTop, gBot, gFade); }
+        private float LetraAlfaEn(float y) { return RocolaOsLetraModelo.Mascara(y, gTop, letraBot, gFade); }
         // UNA CAJA con su mapa (blanco): recortada a la columna y partida en tiras (el desvanecido); el alfa de cada esquina sale de LetraAlfaEn. a: el alfa de todo.
         private void LetraCaja(GpuStarfield st, IntPtr tex, float x0, float y0, float x1, float y1, float u1, float v1, float a)
         {

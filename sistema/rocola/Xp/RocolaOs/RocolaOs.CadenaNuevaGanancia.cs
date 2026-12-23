@@ -368,7 +368,7 @@ namespace Rocola
             if (ls.Count >= RocolaOsSpotifyMinimo)
             {
                 l = RocolaOsMediana(ls); tp = RocolaOsMediana(tps) + RocolaOsSpotifyMargenDb;
-                como = "mediana de " + ls.Count + " de Spotify medidas: " + RocolaOsD1(l) + " LUFS, " + RocolaOsD1(tp - RocolaOsSpotifyMargenDb) + " dBTP + 1,5 dB";
+                como = "mediana de " + ls.Count + " de Spotify medidas: " + RocolaOsD1(l) + " LUFS, " + RocolaOsD1(tp - RocolaOsSpotifyMargenDb) + " dBTP + " + (RocolaOsDudas59.Va ? "1.5" : "1,5") + " dB";
                 return;
             }
             if (fija && RocolaOsSpotifySuya(r, out l, out tp, out como)) return;   // (la 59: con menos de las necesarias, la de XP de esa cancion como antes)
