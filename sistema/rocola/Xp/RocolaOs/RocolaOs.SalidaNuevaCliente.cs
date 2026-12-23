@@ -219,11 +219,14 @@ namespace Rocola
         private SalidaNuevaEtapa[] Etapas()
         {
             if (etapas != null || TasaIn == Tasa) return etapas;
+            return etapas = CreaEtapas();
+        }
+        private SalidaNuevaEtapa[] CreaEtapas()
+        {
             int[] pasos = CalculaEtapas(TasaIn, Tasa);
             if (pasos == null) throw new ErrorAlsa(-ErrorAlsa.EINVAL, "salida_nueva: frecuencia " + TasaIn + " no soportada", true);
-            if (pasos.Length == 1) etapas = new SalidaNuevaEtapa[] { new SalidaNuevaEtapa(TasaIn, pasos[0]) };
-            else etapas = new SalidaNuevaEtapa[] { new SalidaNuevaEtapa(TasaIn, pasos[0]), new SalidaNuevaEtapa(pasos[0], pasos[1]) };
-            return etapas;
+            if (pasos.Length == 1) return new SalidaNuevaEtapa[] { new SalidaNuevaEtapa(TasaIn, pasos[0]) };
+            return new SalidaNuevaEtapa[] { new SalidaNuevaEtapa(TasaIn, pasos[0]), new SalidaNuevaEtapa(pasos[0], pasos[1]) };
         }
 
         // ---------- lo que pregunta quien escribe (lo que en XP contestaba la tarjeta) ----------
@@ -258,12 +261,17 @@ namespace Rocola
                 if (++espera > 2000) throw new ErrorAlsa(-ErrorAlsa.EIO, "salida_nueva: la tarjeta dejo de pedir sonido");
                 Thread.Sleep(1);
             }
+            // (la 59) FUERA DEL CERROJO lo que no lo necesita: pasar el bloque a coma flotante (apoyo solo lo usa quien escribe) y hacer la tabla del
+            // convertidor si falta. El hilo de la tarjeta (Toma, en tiempo real) pide este cerrojo en cada periodo: que no espere por eso.
+            if (cerrada) return;
+            if (apoyo.Length < cuadros * 2) apoyo = new float[cuadros * 2];
+            AFlotante(datos, cuadros, apoyo);
+            SalidaNuevaEtapa[] hechas = TasaIn != Tasa && Volatile.Read(ref etapas) == null ? CreaEtapas() : null;
             lock (cerrojo)
             {
                 if (cerrada) return;
-                if (apoyo.Length < cuadros * 2) apoyo = new float[cuadros * 2];
-                AFlotante(datos, cuadros, apoyo);
                 escritos += cuadros; escritosTotal += cuadros;
+                if (etapas == null && hechas != null) etapas = hechas;
                 SalidaNuevaEtapa[] et = Etapas();
                 if (et == null) { Pon(apoyo, cuadros); return; }
                 float[] a = apoyo; int n = cuadros;
@@ -337,6 +345,7 @@ namespace Rocola
         private void AFlotante(byte[] d, int cuadros, float[] o)
         {
             int ch = CanalesIn, bpc = BytesPorCuadroIn;
+            if (tipo == 4 && ch == 2 && bpc == 8 && BitConverter.IsLittleEndian) { Buffer.BlockCopy(d, 0, o, 0, cuadros * 8); return; }   // (lo de siempre: ya viene asi)
             if (ch > 2 && !CanalesAvisados) { CanalesAvisados = true; RocolaOs.Apunta(SalidaNueva.NombreFuncion, Nombre + ": " + ch + " canales: suenan los dos primeros"); }
             for (int c = 0; c < cuadros; c++)
             {
@@ -360,11 +369,9 @@ namespace Rocola
         {
             if (cuadros <= 0) return;
             if (puestos - tomados + cuadros > capacidad) cuadros = (int)(capacidad - (puestos - tomados));   // (no deberia: Libres)
-            for (int c = 0; c < cuadros; c++)
-            {
-                int i = (int)((puestos + c) % capacidad) * 2;
-                anillo[i] = a[c * 2]; anillo[i + 1] = a[c * 2 + 1];
-            }
+            int i = (int)(puestos % capacidad), n1 = Math.Min(cuadros, capacidad - i);   // (hasta el final del anillo, y lo que quede desde el principio)
+            Array.Copy(a, 0, anillo, i * 2, n1 * 2);
+            if (cuadros > n1) Array.Copy(a, n1 * 2, anillo, 0, (cuadros - n1) * 2);
             puestos += cuadros;
         }
 

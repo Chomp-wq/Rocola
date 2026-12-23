@@ -677,6 +677,9 @@ namespace Rocola
                         if (RocolaOsInfLeeEtiqueta(ix, e.Pieza)) { e = null; continue; }
                         if (!e.Pieza.PorResolver || ped.Extra) break;   // (las de atras se buscan cuando les toque)
                         if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza, ped), rocolaOsInfNoEstan, ped)) break;
+                        // (la 59, barrido 2) Spotify contesta pero no la tiene: con la rocola callada (o a la cuarta) ya no se busca mas en este pedido y va la mejor de lo
+                        // que ya se tiene. Antes se gastaban las 8 vueltas buscando (22 s) y salia «no se encontro que poner» con tu musica ahi
+                        if (ix.ConMusica.Count > 0 && (ped.Callada || intento >= 3)) ped.BuscarOk = false;
                         e = null;
                     }
                     // (fiesta-4) la elegida es de Spotify: se guarda con ella la mejor de tu musica

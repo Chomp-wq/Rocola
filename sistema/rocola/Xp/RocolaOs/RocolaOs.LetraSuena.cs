@@ -192,8 +192,10 @@ namespace Rocola
             despierta.Set();
         }
         // (la 55, encargo L) LA LETRA DE LA SIGUIENTE DE LA COLA, para alinearla antes de que suene: de memoria, de /run o de LRCLIB, SIN GUARDARLA (ni en
-        // memoria, ni en /run, ni lo que LRCLIB conteste que no: al sonar se pide como siempre y la que se ve es la de entonces). Solo la sincronizada
-        // de LRCLIB (o null). Desde el hilo «letra_alinea».
+        // memoria, ni en /run, ni lo que LRCLIB conteste que no: eso pasa al sonar). Solo la sincronizada de LRCLIB (o null). Desde el hilo «letra_alinea».
+        // (la 59, barrido 2) lo que contesto se queda aqui (solo el de la siguiente) y al sonar se usa en vez de preguntarle a LRCLIB lo mismo otra vez
+        private sealed class Adelanto { internal Pedido P; internal RocolaOsLetra L; internal string SinTiempos; internal bool Mejorable; }
+        private static Adelanto adelanto;
         internal static RocolaOsLetra BuscaAdelantada(Pedido p)
         {
             RocolaOsLetra l;
@@ -202,7 +204,14 @@ namespace Rocola
             if (l != null) return l;
             string sinTiempos; bool contesto, mejorable;
             l = DeLrclib(p, out sinTiempos, out contesto, out mejorable);
-            return mejorable ? Mejora(p, l) ?? l : l;   // (la 59: la misma que se pondra al sonar)
+            if (mejorable)
+            {
+                RocolaOsLetra m = Mejora(p, l);   // (la 59: la misma que se pondra al sonar)
+                if (m != null) l = m;
+                mejorable = m == null && Environment.TickCount64 < Interlocked.Read(ref frenoHasta);   // (la lista no contesto: se pide al sonar)
+            }
+            if (contesto) lock (cerrojo) adelanto = new Adelanto { P = p, L = l, SinTiempos = sinTiempos, Mejorable = mejorable };
+            return l;
         }
 
         // (la 59, letra_a_tiempo) LA MEJOR: se pide la lista, y la que salga mejor queda para la proxima vez; ahora solo se cambia si aun no empezo a
@@ -331,7 +340,10 @@ namespace Rocola
             {
                 lock (cerrojo) { if (sinLetra.Contains(p.Ruta)) return null; }   // (LRCLIB ya dijo que no en la sesion: nada, sin otra peticion)
                 string sinTiempos; bool contesto;
-                l = DeLrclib(p, out sinTiempos, out contesto, out mejorable);
+                Adelanto a; lock (cerrojo) { a = adelanto; if (a != null && a.P.Ruta == p.Ruta) adelanto = null; }
+                if (a != null && a.P.Ruta == p.Ruta && a.P.Duracion == p.Duracion && a.P.Titulo == p.Titulo && a.P.Artista == p.Artista && a.P.Disco == p.Disco)
+                { l = a.L; sinTiempos = a.SinTiempos; contesto = true; mejorable = a.Mejorable; }
+                else l = DeLrclib(p, out sinTiempos, out contesto, out mejorable);
                 if (l == null && p.Mp3 != null)
                 {
                     string uslt = null;
@@ -395,7 +407,7 @@ namespace Rocola
                         .Append("&artist_name=").Append(Uri.EscapeDataString(ar));
                     string lista = Pide(api, b.ToString(), out cod);
                     if (lista == null) { contesto = cod != 0; return null; }
-                    cuerpo = DeLaLista(lista, p.Duracion);
+                    cuerpo = DeLaLista(lista, p);
                     if (cuerpo != null) break;
                 }
                 if (cuerpo == null) return null;   // (el 404 o 400 de antes ya conto como fallida)
@@ -509,8 +521,11 @@ namespace Rocola
             }
         }
         // DE LO QUE DIO /api/search (una lista): la de la duracion mas cercana (a 3 s o menos si se sabe), mejor si es sincronizada; su JSON o null
-        private static string DeLaLista(string lista, int duracion)
+        // (la 59, barrido 2) y que SEA LA MISMA CANCION: la lista trae las que llevan esas palabras («Amigo» de Roberto Carlos daba «Mi Querido, Mi Viejo, Mi
+        // Amigo», «Te quiero» de Jose Jose daba «Te Quiero, Te Quiero, Te Quiero» de Jose Alfredo) y con la duracion parecida se ensenaba la letra de otra
+        private static string DeLaLista(string lista, Pedido p)
         {
+            int duracion = p.Duracion; string marcas = Marcas(p.Titulo + " | " + p.Disco);
             try
             {
                 using (JsonDocument d = JsonDocument.Parse(lista))
@@ -527,14 +542,43 @@ namespace Rocola
                         double dur = e.TryGetProperty("duration", out v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
                         double dif = duracion > 0 && dur > 0 ? Math.Abs(dur - duracion) : 0;
                         if (duracion > 0 && dur > 0 && dif > 3) continue;
+                        string t = Texto(e, "trackName");
+                        if (!EsLaMisma(p, t, Texto(e, "artistName"))) continue;
                         bool pal = e.TryGetProperty("hasWordSync", out v) && v.ValueKind == JsonValueKind.True;
                         double pts = dif + (sinc ? 0 : 100) - (pal ? 0.25 : 0);   // (4-12-2026: a igual duracion, la que trae el tiempo de cada palabra)
+                        if (Marcas(t + " | " + Texto(e, "albumName")) != marcas) pts += 50;   // (en vivo, acustica, mezcla...: la de la otra grabacion, solo si no hay de la suya)
                         if (pts < puntos) { puntos = pts; mejor = e.GetRawText(); }
                     }
                     return mejor;
                 }
             }
             catch { return null; }
+        }
+
+        private static string Texto(JsonElement e, string campo) { JsonElement v; return e.TryGetProperty(campo, out v) && v.ValueKind == JsonValueKind.String ? v.GetString() : ""; }
+        // ¿es la misma cancion? un artista de los dos lados (pegado: «Los Freddy's» = «Los Freddys») y el titulo igual: tal cual, o sin parentesis, sin la cola
+        // « - ...» y sin articulos ni «y» («Rock & Roll» = «Rock and Roll»). Los titulos de LRCLIB los escribe la gente: mas estricto se perdian letras buenas
+        internal static bool EsLaMisma(Pedido p, string titulo, string artista)
+        {
+            if (!UnoDe(p.Artista, artista) && !UnoDe(artista, p.Artista)) return false;
+            if (RocolaOsCalidad.Normaliza(p.Titulo) == RocolaOsCalidad.Normaliza(titulo)) return true;
+            string a = Nucleo(p.Titulo), b = Nucleo(titulo);
+            return a.Length > 0 && b.Length > 0 && (a == b || a == Nucleo(SinCola(titulo)) || b == Nucleo(SinCola(p.Titulo)));
+        }
+        private static string SinCola(string t) { int g = t.IndexOf(" - ", StringComparison.Ordinal); return g > 0 ? t.Substring(0, g) : t; }
+        private static readonly string[] Sueltas = { "el", "la", "los", "las", "un", "una", "the", "y", "and", "n" };
+        private static string Nucleo(string t)
+        {
+            string s = RocolaOsCalidad.TituloBase(t), r = "";
+            foreach (string w in s.Split(' ')) if (Array.IndexOf(Sueltas, w) < 0) r += w + " ";
+            return r.Length > 0 ? r.TrimEnd() : s;
+        }
+        private static bool UnoDe(string partes, string entero)
+        {
+            string e = RocolaOsCalidad.Normaliza(entero).Replace(" ", "");
+            foreach (string x in RocolaOsCalidad.PartesArtista((partes ?? "").Replace("&", " y ").Replace(",", " y ").Replace(";", " y ").Replace("/", " y ")))
+                if (e.IndexOf(x.Replace(" ", ""), StringComparison.Ordinal) >= 0) return true;
+            return false;
         }
 
         // ---------- leer una letra ----------

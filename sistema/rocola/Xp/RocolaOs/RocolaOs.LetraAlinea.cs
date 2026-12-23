@@ -10,8 +10,8 @@
 //      ella, el desfase global de la letra, el sitio de cada verso y el de cada palabra (RocolaOsAlineaCalcula). SI NO ESTA SEGURA, LA LETRA SE
 //      QUEDA COMO VIENE. Lo que sale (solo numeros) se guarda por cancion (ruta, tamano y fecha del archivo, y la huella de la letra: si LRCLIB
 //      la cambia, se vuelve a medir) en `rocola_letra_alineada.txt` (en los datos; 3 000 renglones como mucho), tambien lo que no fue seguro,
-//      para no medir otra vez. La siguiente de la cola pide su letra a LRCLIB SIN guardarla (al sonar se pide como siempre: la que se ve es
-//      siempre la que se pidio al sonar; si sale la misma, ya esta alineada).
+//      para no medir otra vez. La siguiente de la cola pide su letra a LRCLIB SIN guardarla (la 59, barrido 2: al sonar se usa esa misma contestacion,
+//      una sola vez; sin ella se pide como siempre: si sale la misma, ya esta alineada).
 //   2. EL ADELANTO: cada verso (y su llenado palabra por palabra) se ilumina `letra_adelanto_ms` (150 de fabrica, de 0 a 400; sin mando propio)
 //      antes de su tiempo, como Apple Music, para que el ojo llegue a tiempo (lo aplica el dibujo: RocolaOs.LetraCielo.cs).
 //   NO SE ALINEA: la letra del MP3 o la de LRCLIB sin tiempos (no hay nada que alinear); una de Spotify (su audio no esta antes de sonar y medirlo
