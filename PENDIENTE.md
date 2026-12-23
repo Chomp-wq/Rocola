@@ -265,3 +265,10 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 - Piso: 30 cuadros por segundo en la peor escena; la meta es 60. No se pone a 30 a propósito.
 - Primero se mide todo junto (p50, p95, p99, máximo, por escena) contra la 58; después se buscan mejoras por zonas: dibujo y tarjeta, cielo, memoria, hilos, sonido, disco, celular, sistema.
 - Revisar antes `HISTORIA.md` y lo ya descartado por medida, para no repetir.
+
+## 10. Lo que quedó de la 59 para después de la fiesta (23-12-2026)
+- **Canciones que entran bajitas (`pico_real`, apagado).** Con él encendido, 2 de 124 canciones pasan el techo de -8 dBTP (-7,4 y -7,8), porque «Golpes sueltos» les agrega encima. Arreglo: que los golpes sueltos den menos cuando el pico ya es el medido; repetir la cuenta y mandarle los tres pares al dueño. Solo ayuda a unas pocas (9 de 124 suben más de 1,5 dB).
+- **Ecualizador automático:** al encenderlo con la siguiente ya preparada en un disco seguido, 5 de 145 discos dan un salto de volumen mayor (hasta 5,46 dB; antes 3,47).
+- **Cielo nuevo:** un agujerito azul junto a un punto claro en alguna nube grande; el nublado de día con el grano algo parejo; el sol no ilumina los adornos ni las miniaturas del buscador; el cambio de «Anterior» a «Nuevo» en los ajustes es de golpe.
+- **Esperan respuesta del dueño:** si el cielo clásico de la 58 va como tercer estilo; si se quitan los interruptores de lo que ya aprobó, dejando uno por grupo.
+- **Para después de Navidad:** la letra a tiempo con IA (no lista, y su licencia no está clara) y «Medir mi local».
