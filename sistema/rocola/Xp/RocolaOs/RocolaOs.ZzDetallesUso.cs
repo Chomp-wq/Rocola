@@ -96,6 +96,19 @@ namespace Rocola
                     foreach (string r in RocolaOsDudasCorta(largo, 1, le, Rocola.Nativo.AjusteLetra.DelSistema, w))
                         for (int i = 0; i < r.Length; i++) if (char.IsHighSurrogate(r[i]) && (i + 1 >= r.Length || !char.IsLowSurrogate(r[i + 1]))) roto = true;
                 Si("el aviso de una cancion con doce emojis, recortado a 360 anchos: ninguno partido", !roto);
+                // (el revisor, g2670 a g2672) una sola palabra de emojis que no cabe: «Ahora suena» en dos renglones, la ficha de «En esta rocola» y su cita
+                string solo = "\U0001F600\U0001F601\U0001F602\U0001F603\U0001F604\U0001F605\U0001F606\U0001F607\U0001F608\U0001F609\U0001F60A\U0001F60B"; int partidos = 0, cortados = 0;
+                bool Roto(string r) { for (int i = 0; i < r.Length; i++) { if (char.IsHighSurrogate(r[i])) { if (i + 1 >= r.Length || !char.IsLowSurrogate(r[i + 1])) return true; i++; } else if (char.IsLowSurrogate(r[i])) return true; } return false; }
+                for (int w = 24; w < 260; w++)
+                {
+                    string arriba, abajo; PartirNow(solo, le, w, 24, out arriba, out abajo);
+                    if (arriba.Length > 0 && abajo.Length > 0) cortados++;
+                    if (arriba + abajo != solo || Roto(arriba) || Roto(abajo)) partidos++;
+                    string uno = AcortaPorPalabras(Rocola.Nativo.AjusteLetra.DelSistema, solo, le, w, null), cita = AcortaCita(Rocola.Nativo.AjusteLetra.DelSistema, "Lo mas pedido: \u00ab" + solo + "\u00bb", le, w + 60, null);
+                    if (uno != solo) cortados++;
+                    if (Roto(uno) || Roto(cita)) partidos++;
+                }
+                Si("una sola palabra de doce emojis en 236 anchos («Ahora suena», la ficha y su cita): " + cortados + " cortes y " + partidos + " partidos", cortados > 100 && partidos == 0);
             }
 
             // ---- el renglon «Cargando canciones…»

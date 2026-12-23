@@ -857,7 +857,7 @@ namespace Rocola
             while (t.Length > 1)
             {
                 int corte = t.LastIndexOf(' ', t.Length - 1);
-                t = (corte > 0) ? t.Substring(0, corte) : t.Substring(0, t.Length - 1);
+                t = (corte > 0) ? t.Substring(0, corte) : t.Substring(0, RocolaOsCorte.Sano(t, t.Length - 1));   // ROCOLA OS g2671: (XP) t = (corte > 0) ? t.Substring(0, corte) : t.Substring(0, t.Length - 1); — al recortar no se parte un emoji por la mitad (RocolaOs/RocolaOs.DetallesUso.cs)
                 t = t.TrimEnd(' ', ',', '(', '-', ':', ';', '\u00ab');
                 string prueba = t + "\u2026";
                 if (TextoGdiPlus.Mide(prueba, f, ajuste, SizeF.Empty, sf).Width <= ancho) return prueba;   // EN LINUX: g.MeasureString
@@ -878,7 +878,7 @@ namespace Rocola
             while (cita.Length > 1)
             {
                 int corte = cita.LastIndexOf(' ', cita.Length - 1);
-                cita = (corte > 0) ? cita.Substring(0, corte) : cita.Substring(0, cita.Length - 1);
+                cita = (corte > 0) ? cita.Substring(0, corte) : cita.Substring(0, RocolaOsCorte.Sano(cita, cita.Length - 1));   // ROCOLA OS g2672: (XP) cita = (corte > 0) ? cita.Substring(0, corte) : cita.Substring(0, cita.Length - 1); — al recortar no se parte un emoji por la mitad (RocolaOs/RocolaOs.DetallesUso.cs)
                 cita = cita.TrimEnd(' ', ',', '(', '-', ':', ';');
                 string prueba = antes + cita + "\u2026" + despues;
                 if (TextoGdiPlus.Mide(prueba, f, ajuste, SizeF.Empty, sf).Width <= tope) return prueba;   // EN LINUX: g.MeasureString
