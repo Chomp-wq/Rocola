@@ -166,6 +166,25 @@ namespace Rocola
             Pon(4, 1);
             string sinNada = Vivas();
             r.Restart();
+            // al prender: ningun cuadro lento pegado a otro (aqui, como si todos tardaran), y el degradado a la vista desde el primero
+            {
+                RocolaOsCnMotor.LentoMs = 0; Cuadro(-1);
+                int seguidos = 0, peor = 0, hechos = 0, primera = -1, cielo = -1, tarde = 0; double msPeor = 0; int i = 0;
+                Stopwatch u = new Stopwatch();
+                for (; i < 3000 && hechos < RocolaOsCnMotor.Programas; i++)
+                {
+                    u.Restart(); bool ok = Cuadro(1); GL.Finish(); double ms = u.Elapsed.TotalMilliseconds;
+                    if (ok && primera < 0) primera = i;
+                    if (cielo < 0 && RocolaOsCnMotor.Lista) cielo = i;
+                    if (RocolaOsCnMotor.Compilo) { hechos++; seguidos++; if (cielo >= 0) tarde++; msPeor = Math.Max(msPeor, ms); } else seguidos = 0;
+                    peor = Math.Max(peor, seguidos);
+                }
+                Ve(peor <= 1 && hechos == RocolaOsCnMotor.Programas, "al prender, " + hechos + " programas en " + i + " cuadros (" + tarde + " ya con el cielo puesto), como mucho " + peor + " seguidos (el que mas tardo, " + msPeor.ToString("0") + " ms)");
+                Ve(primera == 0 && cielo > 0, "el degradado se ve desde el primer cuadro y el cielo entra en el " + cielo);
+                RocolaOsCnMotor.LentoMs = 6; Cuadro(-1);
+                Ve(Vivas() == sinNada, "y se suelta todo");
+                r.Restart();
+            }
             for (int nivel = 0; nivel < 3; nivel++)
             {
                 RocolaOsCnMotor.Vistas = 0;
@@ -198,7 +217,7 @@ namespace Rocola
             Ve(otra > 0 && GlMas.GetError() == 0, "soltar todo y rehacer: vuelve a pintar a los " + otra + " cuadros, sin errores");
             // cambiar de nivel: no se deja de ensenar ni un cuadro (nada de ver el cielo de antes en medio) y la memoria vuelve a ser la misma
             Pon(4, 1);
-            for (int i = 0; i < 80; i++) Cuadro(1);
+            for (int i = 0; i < 80 || (i < 3000 && !RocolaOsCnMotor.Completo); i++) Cuadro(1);   // (y con todos los programas ya compilados)
             string en1 = Vivas(); double luz1 = Luz();
             foreach (int nivel in new[] { 2, 0, 1 })
             {
@@ -213,7 +232,7 @@ namespace Rocola
             Ve(Vivas() == en1, "ida y vuelta de nivel: en la tarjeta hay lo mismo (" + en1 + " / " + Vivas() + ")");
             Ve(!Cuadro(-1) && !RocolaOsCnMotor.Tiene && Vivas() == sinNada, "estilo anterior: se suelta todo (" + sinNada + " / " + Vivas() + ")");
             Ve(Hasta(1) > 0, "y vuelve el nuevo");
-            for (int i = 0; i < 80; i++) Cuadro(1);
+            for (int i = 0; i < 80 || (i < 3000 && !RocolaOsCnMotor.Completo); i++) Cuadro(1);   // (y con todos los programas ya compilados)
             Ve(Vivas() == en1, "ida y vuelta de estilo: en la tarjeta hay lo mismo (" + Vivas() + ")");
             // sin memoria por cuadro
             Pon(0, 1);
