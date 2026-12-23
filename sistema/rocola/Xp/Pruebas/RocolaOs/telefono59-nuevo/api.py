@@ -225,6 +225,24 @@ def escena_fila():
     si('llave mala: 401 las primeras y despues 429; ninguna de las %d pasa' % len(cod), cod[0] == 401 and all(v in (401, 429) for v in cod) and not os.path.exists(r.dir + '/apagado.txt'), cod)
     r.cierra()
 
+def escena_poda():
+    print('== poda (lo que abre un telefono no le borra al otro lo que esta viendo)')
+    r = Rocola('poda')
+    if not r.arranca(): return
+    dk = get('api/c59/buscar', q='Cartas', tipo='discos').get('discos', [{}])[0].get('clave', 'x')
+    mia = locales('Sin Portada')[0]['ref']
+    abiertas = 0
+    for _ in range(400):
+        abiertas += len(pide('GET', 'api/c59/disco', k=KE, clave=dk)[1].get('canciones', []))
+        if abiertas > 900: break
+    pon('Tono de Cuarenta'); time.sleep(1)
+    cr0, n0 = creditos(), len(fila())
+    s1, j1 = pide('POST', 'api/pedir/poner', id=mia, tq='toque-0'); s2, j2 = pide('POST', 'api/pedir/poner', id=mia, tq='toque-0')
+    time.sleep(1.2)
+    si('tras %d canciones abiertas por el encargado, la del dueño aun se puede poner: un credito creado y gastado, y el mismo envio no cobra otro' % abiertas,
+       abiertas > 800 and s1 == s2 == 200 and j1.get('id') == j2.get('id') and len(fila()) == n0 + 1 and creditos() == cr0, (abiertas, s1, j1.get('error'), s2, n0, len(fila()), cr0, creditos()))
+    r.cierra()
+
 def lrclib():   # un LRCLIB falso: a todo contesta la misma letra con tiempos (inventada)
     class H(http.server.BaseHTTPRequestHandler):
         def do_GET(h):

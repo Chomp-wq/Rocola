@@ -140,13 +140,31 @@ namespace Rocola
             foreach (KeyValuePair<string, TfResultado> kv in tfRes)
                 if (kv.Value.Hasta < ahora || (kv.Value.Tel == nombre && kv.Value.Vez < vez - 1)) fuera.Add(kv.Key);
             foreach (string k in fuera) tfRes.Remove(k);
-            if (tfRes.Count > TfResTope)
-            {
-                List<KeyValuePair<string, TfResultado>> l = new List<KeyValuePair<string, TfResultado>>(tfRes);
-                l.Sort((a, b) => a.Value.Hasta.CompareTo(b.Value.Hasta));   // (Hasta sigue el orden en que se crearon)
-                for (int i = 0; i < l.Count - TfResDeja; i++) tfRes.Remove(l[i].Key);
-            }
+            if (tfRes.Count > TfResTope) TfPodaViejos(tfRes, TfResDeja, v => v.Hasta, v => v.Tel);
             return vez;
+        }
+
+        // pasado el tope quedan `deja`: se van los mas viejos (Hasta sigue el orden en que se crearon), repartido por telefono: quien tiene menos que
+        // su parte lo conserva todo y los demas se reparten el resto. Asi lo que un telefono llena no le borra al otro lo que tiene en pantalla.
+        private static void TfPodaViejos<T>(Dictionary<string, T> d, int deja, Func<T, long> hasta, Func<T, string> tel)
+        {
+            Dictionary<string, List<KeyValuePair<string, T>>> porTel = new Dictionary<string, List<KeyValuePair<string, T>>>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, T> kv in d)
+            {
+                List<KeyValuePair<string, T>> l; string t = tel(kv.Value) ?? "";
+                if (!porTel.TryGetValue(t, out l)) porTel[t] = l = new List<KeyValuePair<string, T>>();
+                l.Add(kv);
+            }
+            List<List<KeyValuePair<string, T>>> listas = new List<List<KeyValuePair<string, T>>>(porTel.Values);
+            listas.Sort((a, b) => a.Count.CompareTo(b.Count));
+            for (int i = 0; i < listas.Count; i++)
+            {
+                List<KeyValuePair<string, T>> l = listas[i];
+                int queda = Math.Min(l.Count, deja / (listas.Count - i)); deja -= queda;
+                if (queda == l.Count) continue;
+                l.Sort((a, b) => hasta(a.Value).CompareTo(hasta(b.Value)));
+                for (int j = 0; j < l.Count - queda; j++) d.Remove(l[j].Key);
+            }
         }
         private sealed class TfDeshacer { internal PlayItem It; internal int Indice; internal bool Devuelto; internal long Hasta; internal string Titulo = ""; internal InfRechazo Rechazo; }
         private TfDeshacer tfDeshacer;

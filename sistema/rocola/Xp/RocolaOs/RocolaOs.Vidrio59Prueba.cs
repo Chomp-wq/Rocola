@@ -13,7 +13,7 @@ namespace Rocola
 
         private static int buenas, malas;
         private const double CieloDia = 0.85, CieloNoche = 0.55;   // lo mas claro del cielo ya borroso (0 a 1)
-        private static readonly System.Drawing.Color Gris = System.Drawing.Color.FromArgb(207, 220, 245);   // el gris con vidrio (RocolaOsVidrio59.Gris)
+        private static readonly System.Drawing.Color Gris = RocolaOsVidrio59.GrisVidrio;   // el mismo gris del programa
         private static void Ve(bool si, string que) { if (si) buenas++; else malas++; Console.WriteLine((si ? "  bien  " : "  MAL   ") + que); }
 
         internal static int Prueba(string[] a)
@@ -23,12 +23,12 @@ namespace Rocola
             // detras de un panel (medido en capturas: CieloReal de dia y de noche), en medio y arriba (donde pega el brillo).
             double blanco = 1.0;
             foreach (float noche in new[] { 0f, 1f })
-                foreach (double w in new[] { 0.0, (double)RocolaOsVidrio59.BrilloAlfa })
+                foreach (double w in new[] { 0.0, 0.128, (double)RocolaOsVidrio59.BrilloAlfa })   // (0,128: a la altura del primer renglon; 0,16: la orilla, sin texto gris)
                 {
                     double cielo = noche > 0.5f ? CieloNoche : CieloDia, f = RocolaOsVidrio59.Luminancia(cielo, noche, w);
                     double gris = RocolaOsVidrio.Lum(Gris.R / 255.0, Gris.G / 255.0, Gris.B / 255.0);
                     double cb = RocolaOsVidrio.Contraste(blanco, f), cg = RocolaOsVidrio.Contraste(gris, f);
-                    Ve(cb >= 4.5 && (w > 0 || cg >= 4.5), "noche " + noche + " cielo " + cielo + " brillo " + w.ToString("0.00") + ": blanco " + cb.ToString("0.0") + ", gris " + cg.ToString("0.0"));
+                    Ve(cb >= 4.5 && (w > 0.13 || cg >= 4.5), "noche " + noche + " cielo " + cielo + " brillo " + w.ToString("0.00") + ": blanco " + cb.ToString("0.0") + ", gris " + cg.ToString("0.0"));
                 }
             // 2: a 60 cuadros por segundo, cuantas veces se copia el cielo en 10 s
             double ultima = -1e9; int veces = 0, cuadros = 0;

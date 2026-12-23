@@ -167,6 +167,8 @@ namespace Rocola
             RocolaOsReceta r = new RocolaOsReceta { Cadena = 'B', Ruta = ruta, Tasa = s0.WaveFormat.SampleRate, Medida = m };
             r.CanalMudo = m.CanalMudo; r.Invertido = m.Invertido; r.ContinuaL = m.ContinuaL; r.ContinuaR = m.ContinuaR; r.ZumbidoHz = m.ZumbidoHz;
             r.Mp3 = RocolaOsArreglosDe(ruta);
+            r.GraveTercios = m.Tercios;   // (la 59) grave limpio y la tecnica 25, como en la cadena de verdad (y en --escucha-tecnicas-b)
+            RocolaOsEscuchaTonoB(r, ruta);
             // la ganancia como la de la rocola (medida + lo que sube el ecualizador del dueno del billar)
             int[] eq = (int[])eqDuenoBillar.Clone();
             double dl, dtp, ot;
@@ -186,6 +188,8 @@ namespace Rocola
             ISampleProvider b = RocolaOsCadenaB.Arma(r, x);
             x = b ?? r.Anota(new RocolaOsPiezaDePaso(x));
             bool nocheEnB = b != null;
+            if (r.TonoDb != null) x = r.Anota(new RocolaOsTonoParejo(x, TonoParejoGanancias(r.TonoDb, r.Tasa)));
+            { RocolaOsGraveLimpio gr = RocolaOsGraveLimpio.Crea(x, r.GraveTercios); if (gr != null) x = r.Anota(gr); }
             x = r.Anota(new RocolaOsEqDuenoPieza(x, null, true, eq));
             RocolaOsGananciaPieza ga = r.Anota(new RocolaOsGananciaPieza(x, null, g)); ga.ConNoche = true; x = ga;
             bool cuna = nocheEnB && RocolaOsNocheForma.CunaPuesta(r);

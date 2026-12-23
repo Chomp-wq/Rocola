@@ -533,7 +533,7 @@ namespace Rocola
         // (la 59) SI ESTA VEZ NO HUBO METAR (503, sin red), lo observado que aun vale y es del mismo lugar se queda, con el pronostico nuevo
         internal static RocolaOsClima Retiene(RocolaOsClima antes, RocolaOsClima om, double la, double lo, DateTime ahora)
         {
-            if (om == null || antes == null || antes.Forzado || antes.Obs == null || antes.Fuente != "metar" || !RocolaOs.AjusteSiNo(RocolaOsCieloReal.Clave)) return om;
+            if (om == null || antes == null || antes.Forzado || antes.Obs == null || antes.Fuente != "metar" || !RocolaOsCieloReal.Pedida) return om;
             double min = (ahora - antes.Medida).TotalMinutes;
             if (min < -10 || min > RocolaOsMetar.RealMin || !(Math.Abs(antes.La - la) <= 0.05 && Math.Abs(antes.Lo - lo) <= 0.05)) return om;
             return new RocolaOsClima(antes.Tipo, antes.Codigo, antes.Nubes, antes.Lluvia, antes.Viento, antes.Direccion, om.Temperatura, antes.Visibilidad, om.DeDia, antes.Medida, false, "metar", antes.Estacion, antes.Km)
@@ -549,7 +549,7 @@ namespace Rocola
                 + "&current=weather_code,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,temperature_2m,visibility,is_day"
 ;
             // (la 59, clima_real) en la misma peticion: las capas, las rafagas..., y siete horas de 15 en 15 minutos (con la hora y media de atras, para comparar con lo observado)
-            if (RocolaOs.AjusteSiNo(RocolaOsCieloReal.Clave))
+            if (RocolaOsCieloReal.Pedida)
                 url += ",cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_gusts_10m,wind_speed_80m,wind_direction_80m,relative_humidity_2m,cape"
                     + "&minutely_15=weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation,snowfall,visibility,wind_speed_80m,wind_direction_80m"
                     + ",wind_gusts_10m,relative_humidity_2m,cape,wind_speed_10m&forecast_minutely_15=28&past_minutely_15=6&timeformat=unixtime";
