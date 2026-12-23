@@ -677,8 +677,8 @@ namespace Rocola
         {
             string texto = t.Memoria.Texto(), ruta = RocolaOs.Datos(Archivo);
             Form1 r = RocolaOs.LaRocola;
-            if (r != null) r.RocolaOsGuardaDetras(delegate { Form1.RocolaOsEscribeSeguro(ruta, texto); });
-            else try { Form1.RocolaOsEscribeSeguro(ruta, texto); } catch (Exception ex) { RocolaOs.Falla(Nombre, "guardar " + Archivo, ex); }
+            // (cel-7) por RocolaOsEscribeDetras: solo vale el ultimo guardado (dos seguidos podian escribirse al reves y se perdia lo ultimo aprendido)
+            RocolaOsEscribeDetras.Guarda(r != null ? r.RocolaOsGuardaDetras : null, ruta, () => Form1.RocolaOsEscribeSeguro(ruta, texto), ex => RocolaOs.Falla(Nombre, "guardar " + Archivo, ex));
         }
     }
 

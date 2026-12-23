@@ -76,12 +76,35 @@ namespace Rocola
                 RocolaOsDiarioNoche.Guarda(false, cola);
                 espera();
                 Si("si falla, al minuto siguiente se escribe", File.Exists(ruta) && File.ReadAllText(ruta).Contains("N|2026-12-20|4|"));
+
+                // (cel-7) lo aprendido de «¿Quien canta?» y los ajustes de la pantalla: uno viejo que sigue en la cola no pisa al nuevo
+                if (!Form1.CarpetaDatos.StartsWith("/rocola", StringComparison.Ordinal))
+                {
+                    RocolaOs.PantallaPrueba(new RocolaOsAjustesPantalla());
+                    Tarde("lo aprendido (rocola_adivina)", RocolaOs.Datos(RocolaOsAdivina.Archivo), () => RocolaOsAdivina.Guarda(new RocolaOsAdivinaTabla()), cola, espera);
+                    Tarde("los ajustes de la pantalla", RocolaOs.Datos(RocolaOs.ArchivoPantalla), RocolaOs.GuardaPantalla, cola, espera);
+                    RocolaOs.PantallaPrueba(null);
+                }
             }
             catch (Exception ex) { Si("sin excepciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
             finally { RocolaOsEscribeDetras.AntesPrueba = null; RocolaOsDiarioNoche.ReiniciaParaPrueba(null); try { Directory.Delete(dir, true); } catch { } }
             Console.WriteLine("\nresumen: " + bien + " bien y " + mal + " mal");
             return mal == 0 ? 0 : 1;
         }
+        private static void Tarde(string que, string archivo, Action guarda, Action<Action> cola, Action espera)
+        {
+            ManualResetEventSlim suelta = new ManualResetEventSlim(false);
+            Action<Action> lenta = w => cola(() => { suelta.Wait(5000); w(); });   // (la cola de la rocola con un hilo que se atrasa)
+            RocolaOsEscribeDetras.Guarda(lenta, archivo, () => File.WriteAllText(archivo, "VIEJO"), e => { });
+            guarda(); string nuevo = File.Exists(archivo) ? File.ReadAllText(archivo) : "";
+            suelta.Set(); espera();
+            Si(que + ": el guardado viejo que llega tarde no pisa al nuevo", nuevo != "VIEJO" && File.ReadAllText(archivo) == nuevo);
+            try { File.Delete(archivo); } catch { }
+        }
         private static void Envejece() { RocolaOsDiarioNoche.GuardadoEnvejece(60001); }
+    }
+    internal static partial class RocolaOs
+    {
+        internal static void PantallaPrueba(RocolaOsAjustesPantalla a) { pantalla = a; }   // (solo --prueba-escribe-detras)
     }
 }
