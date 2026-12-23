@@ -92,6 +92,9 @@ namespace Rocola
                 byte[] mas = new byte[bien.Length + 1]; bien.CopyTo(mas, 0); dana("un byte de mas", mas);
                 byte[] ceros = (byte[])bien.Clone(); Array.Clear(ceros, bien.Length / 3, 4096); dana("4 KB en ceros", ceros);
                 for (int i = 0; i < 40; i++) { byte[] b = (byte[])bien.Clone(); b[r.Next(b.Length)] ^= (byte)(1 << r.Next(8)); dana("un bit cambiado", b); }
+                byte[] largo = (byte[])bien.Clone(); BitConverter.TryWriteBytes(largo.AsSpan(4 + clave.Length + 8), (1 << 28) - 1); long pedido = GC.GetAllocatedBytesForCurrentThread();
+                dana("un largo enorme", largo); pedido = GC.GetAllocatedBytesForCurrentThread() - pedido;
+                RocolaOsD60Si("indice: con un largo danado (268 millones) no se aparta esa memoria (" + (pedido / 1048576.0).ToString("0.0") + " MB pedidos)", pedido < 16L << 20);
                 RocolaOsD60Si("indice: danado de " + danos + " maneras (vacio, cortado, de mas, en ceros, un bit cambiado en 40 lugares): no se usa ninguna (" + usados + ")", usados == 0);
                 File.WriteAllBytes(ruta, bien); byte[] otraClave = (byte[])clave.Clone(); otraClave[5] ^= 1;
                 RocolaOsD60Si("indice: con otra clave (otra biblioteca, otro programa, otras reglas) no se usa; con la suya, si", RocolaOsBuscador2Musica.Lee(ruta, otraClave, foto.Length) == null && RocolaOsBuscador2Musica.Lee(ruta, clave, foto.Length) != null);

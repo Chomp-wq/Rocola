@@ -1143,7 +1143,12 @@ namespace Rocola
                         return t;
                     }
                 }
-                catch (Exception ex) { error = "sin red al pedir la llave (llego cortada: " + ex.GetType().Name + ")"; return null; }   // (d60: es la red; vale la copia guardada)
+                catch (Exception ex)
+                {   // (d60: es la red; vale la copia guardada, y a la 2.a seguida el freno de «sin red»: si no, cada busqueda pedia otra llave)
+                    Interlocked.Increment(ref fallos);
+                    if (Interlocked.Increment(ref lentosSeguidos) >= 2) MarcaSinRed();
+                    error = "sin red al pedir la llave (llego cortada: " + ex.GetType().Name + ")"; return null;
+                }
             }
         }
 

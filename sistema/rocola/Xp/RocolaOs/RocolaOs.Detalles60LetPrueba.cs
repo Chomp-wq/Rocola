@@ -85,6 +85,15 @@ namespace Rocola
             b = RocolaOsD60Pide(l => RocolaOsSpotifyCatalogoApi.BuscaAparte("cortada una vez", l), out e) as RocolaOsSpotifyCatalogoBusqueda;
             RocolaOsD60Si("api, punto 4: cortada una sola vez y sin copia: se pide otra vez y sale (" + (b != null ? b.Canciones.Count + " canciones" : "nada") + "; " + (s.V1 - v0) + " peticiones)", b != null && b.Canciones.Count == 3);
 
+            // la llave cortada (la de ahora ya no vale: 401, y la nueva llega a medias): sale la copia guardada y no se pide una llave por busqueda
+            for (int i = 0; i < 6; i++) RocolaOsSpotifyMemoria.GuardaBusqueda(RocolaOsSpotifyCatalogoApi.ClaveCache("llave cortada " + i), b);
+            foreach (string f in Directory.GetFiles(cache, "*", SearchOption.AllDirectories)) File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddHours(-RocolaOsSpotifyMemoria.CaducaHoras(RocolaOsSpotifyMemoria.TBusqueda) - 1));
+            s.Modo = "401"; s.LlaveCorta = true; int ll0 = s.Llaves, con = 0;
+            for (int i = 0; i < 6; i++) { b = RocolaOsD60Pide(l => RocolaOsSpotifyCatalogoApi.BuscaAparte("llave cortada " + i, l), out e) as RocolaOsSpotifyCatalogoBusqueda; if (b != null && b.Canciones.Count == 3) con++; }
+            RocolaOsD60Si("api, punto 4: la llave llega cortada, 6 busquedas: " + con + " salen de la copia guardada y se piden " + (s.Llaves - ll0) + " llaves (ultimo error: " + (e ?? "ninguno") + ")", con == 6 && s.Llaves - ll0 <= 2);
+            s.LlaveCorta = false; s.Modo = "bien"; RocolaOsSpotifyCatalogoApi.SinRedPrueba(0);
+            RocolaOsD60Pide(l => RocolaOsSpotifyCatalogoApi.BuscaAparte("para quitar el freno 3", l), out e);
+
             // punto 6: 401 siempre
             s.Modo = "401"; v0 = s.V1; int t0 = s.Llaves;
             for (int i = 0; i < 10; i++) RocolaOsD60Pide(l => RocolaOsSpotifyCatalogoApi.BuscaAparte("cuatrocientos uno " + i, l), out e);
@@ -224,7 +233,7 @@ namespace Rocola
         private sealed class RocolaOsD60Servidor : IDisposable
         {
             private readonly TcpListener oye; private volatile bool fin;
-            internal volatile string Modo = "bien"; internal int Veces = -1, V1, Llaves;
+            internal volatile string Modo = "bien"; internal int Veces = -1, V1, Llaves; internal volatile bool LlaveCorta;
             internal string Url { get; }
             internal RocolaOsD60Servidor()
             {
@@ -237,7 +246,7 @@ namespace Rocola
                 NetworkStream n = c.GetStream(); StringBuilder sb = new StringBuilder(); byte[] b = new byte[8192];
                 while (sb.ToString().IndexOf("\r\n\r\n", StringComparison.Ordinal) < 0) { int k = n.Read(b, 0, b.Length); if (k <= 0) return; sb.Append(Encoding.ASCII.GetString(b, 0, k)); }
                 string ruta = sb.ToString().Split(' ')[1]; int cod = 200; string r = "{}"; int corta = -1;
-                if (ruta.StartsWith("/api/token", StringComparison.Ordinal)) { r = "{\"access_token\":\"T" + Interlocked.Increment(ref Llaves) + "\",\"token_type\":\"Bearer\",\"expires_in\":3600}"; }
+                if (ruta.StartsWith("/api/token", StringComparison.Ordinal)) { r = "{\"access_token\":\"T" + Interlocked.Increment(ref Llaves) + "\",\"token_type\":\"Bearer\",\"expires_in\":3600}"; if (LlaveCorta) r = r.Substring(0, r.Length / 2); }
                 else if (ruta.StartsWith("/v1/", StringComparison.Ordinal))
                 {
                     Interlocked.Increment(ref V1);

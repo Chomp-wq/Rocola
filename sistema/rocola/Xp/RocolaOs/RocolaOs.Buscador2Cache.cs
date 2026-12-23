@@ -110,7 +110,8 @@ namespace Rocola
         private static T[] Lee<T>(BinaryReader r, Stream fs) where T : unmanaged
         {
             int n = r.ReadInt32();
-            if (n < 0 || n > (1 << 28)) throw new InvalidDataException("tamano de arreglo");
+            // (d60: ni mas de lo que mide el archivo: un largo danado no aparta hasta 1 GB antes de darse cuenta)
+            if (n < 0 || n > (1 << 28) || (long)n * System.Runtime.CompilerServices.Unsafe.SizeOf<T>() > fs.Length) throw new InvalidDataException("tamano de arreglo");
             T[] a = new T[n];
             fs.ReadExactly(MemoryMarshal.AsBytes(a.AsSpan()));
             return a;
@@ -131,7 +132,7 @@ namespace Rocola
         private static string[] Cadenas(BinaryReader r, Stream fs, string[] igual)
         {
             int[] largos = Lee<int>(r, fs); long total = r.ReadInt64();
-            if (total < 0 || total > (1L << 30)) throw new InvalidDataException("tamano de cadenas");
+            if (total < 0 || total > (1L << 30) || total > fs.Length) throw new InvalidDataException("tamano de cadenas");
             byte[] blob = new byte[total]; fs.ReadExactly(blob);
             string[] a = new string[largos.Length]; int pos = 0;
             for (int i = 0; i < a.Length; i++)
