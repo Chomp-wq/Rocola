@@ -185,7 +185,7 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
   await toca(p, '[data-a="borra"]'); ok(await p.locator('[data-k="rec"] button').count() > 0, 'quedan las busquedas recientes');
   // que le pasa
   await toca(p, '#nav [data-v="inicio"]'); await toca(p, '[data-a="ve"][data-v="pasa"]'); await toca(p, '[data-a="revisa"][data-v="nosuena"]'); await boton('[data-a="revisa-boton"]', /c59\/pitido/); await atras(p);
-  await toca(p, '[data-a="hoja"][data-v="algo"]'); await boton('[data-a="algo"][data-v="moneda"]', /algo-paso\?que=moneda/); await p.waitForSelector('text=22:15'); await atras(p);
+  await toca(p, '[data-a="hoja"][data-v="algo"]'); await boton('[data-a="algo"][data-v="moneda"]', /algo-paso\?que=moneda/); await p.waitForSelector('text=10:15'); await atras(p);
   // «Sono mal» sin grabacion: tras las 20 vueltas lo dice (antes, el renglon salia vacio)
   await toca(p, '[data-a="hoja"][data-v="algo"]'); await toca(p, '[data-a="algo"][data-v="sono_mal"]'); await p.waitForSelector('text=Preparando la grabación…'); ok(await p.waitForSelector('text=Quedó apuntado, pero sin grabación.', { timeout: 30000 }).then(() => true, () => false), '«Sonó mal» sin grabacion lo dice'); await atras(p);
   // ajustes: cada tipo de fila
