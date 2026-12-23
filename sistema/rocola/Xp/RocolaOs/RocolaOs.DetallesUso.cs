@@ -4,6 +4,7 @@
 //     mantenido (eso ya se decide en el origen: Plataforma/TeclasMotor.cs, y aqui llega siempre). Y como ese freno tambien tapaba el rebote
 //     de un contacto (el mismo boton dos veces en menos de 40 ms, que con el dedo no se puede), eso se sigue tirando, pero con la hora que
 //     el nucleo le puso a cada pulsacion, no con la de cuando se atendio.
+//   - «SPOTIFY NO DISPONIBLE» ENCIMA DE LAS 8 PORTADAS (g2087): el globo grande tapaba el aviso.
 using System;
 using System.Globalization;
 
@@ -22,5 +23,18 @@ namespace Rocola
             flechaDe = kc; flechaUs = us;
             return false;
         }
+    }
+
+    internal sealed partial class GpuPanel
+    {
+        // g2087 (DibujaAsistente, despues del globo): el aviso de arriba a la derecha («Spotify no disponible») se pinta antes que la ayuda, y el globo de las 8
+        // portadas de «No me acuerdo quien canta» lo tapaba entero: el VERDE no hacia nada y no se veia por que. Si el globo lo tapa, se pinta otra vez encima
+        private void RocolaOsAvisoEncima(System.Drawing.Rectangle panel, float alfa)
+        {
+            if (!RocolaOs.Activo || alfa < .5f || !avisoCuadro.Has || avisoCuadro.Bmp == null) return;
+            if (avisoCuadro.X >= panel.Right || avisoCuadro.X + avisoCuadro.Bmp.Width <= panel.Left || avisoCuadro.Y >= panel.Bottom || avisoCuadro.Y + avisoCuadro.Bmp.Height <= panel.Top) return;
+            DibujaAviso();
+        }
+
     }
 }

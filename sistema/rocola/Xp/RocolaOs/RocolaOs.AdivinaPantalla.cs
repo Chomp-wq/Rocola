@@ -253,8 +253,8 @@ namespace Rocola
         {
             RocolaOsAdvVista v = advGuardada;
             advGuardada = null;
-            if (v == null) return;
-            if (advPartida == null || advPartida.Estado != RocolaOsAdivinaEstado.Ocho || !RocolaOsAdvOfrece()) { v.Suelta(); return; }
+            if (v == null) { RocolaOsAdvSinVuelta(); return; }
+            if (advPartida == null || advPartida.Estado != RocolaOsAdivinaEstado.Ocho || !RocolaOsAdvOfrece()) { v.Suelta(); RocolaOsAdvSinVuelta(); return; }
             if (!RocolaOsAdvAbierta) { AbreAsistente(); if (!asistenteVisible) { v.Suelta(); return; } }
             advOn = true; advInicio = asistenteInicioTick; advP = AdvP.Ocho; advAbrirMs = 0; advGen++;
             SKBitmap hecho; int sel;
@@ -263,6 +263,16 @@ namespace Rocola
             if (advSel.Count > 0) advSel.Pop();
             RocolaOsAdvPon(v, hecho, sel);
             asistentePanelPagina = -1;
+        }
+
+        // no hay a que volver (Spotify se cayo y ademas se esta releyendo la musica): el globo del «¡Lo encontramos!» se cierra; antes se quedaba puesto, sin
+        // hacer caso a ningun boton, hasta cerrarse solo a los 45 s
+        private void RocolaOsAdvSinVuelta()
+        {
+            if (!RocolaOsAdvAbierta || advP != AdvP.Acierto) return;
+            RocolaOs.Apunta(RocolaOsAdivina.Nombre, "sin las 8 portadas a que volver: se cierra");
+            CierraAsistente(); asistenteRegresando = false;
+            RocolaOsAdvSuelta();
         }
 
         private void RocolaOsAdvSueltaGuardada()
