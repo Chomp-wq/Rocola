@@ -27,6 +27,7 @@ namespace Rocola
             internal int Modo; internal float Dt;
             internal float Base;   // (uv desde abajo) por debajo van las letras sin vidrio: el cielo se oscurece; -1 nada
             internal float Dia0;   // cuanto es de dia (0 a 1), para el degradado del arranque
+            internal System.Numerics.Vector4 Letreros; internal float LetrerosK;   // la caja de los letreros de la atraccion (0 a 1, y desde arriba) y cuanto se ven
         }
         private struct Nivel { internal int Nw, Nh, Pasos, Luces, Fr, Div; }
         private static readonly Nivel[] Niveles = {
@@ -562,7 +563,7 @@ namespace Rocola
                 GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE);
                 Prog e = progE;
                 GL.UseProgram(e.P); M3(e, "uIn", c.In); Camara(e, c); Corrida(e, c);
-                GL.Uniform1f(e.U("uTop"), modo == 1 ? 1f : 0f); GL.Uniform1f(e.U("uCf"), RocolaOsCnCalma.Fina(c.Calma));
+                GL.Uniform1f(e.U("uTop"), modo == 1 ? 1f : 0f); Letreros(e, d); GL.Uniform1f(e.U("uCf"), RocolaOsCnCalma.Fina(c.Calma));
                 GlMas.Uniform4f(e.U("uS"), (float)(c.T % 4096), c.Estrellas * (1f + .22f * c.Fa[2]), d.W / 1280f, 1f);   // (con luna se siguen viendo)
                 GlMas.Uniform4f(e.U("uAl"), c.LunaXy[0], c.LunaXy[1], c.LunaTapa, d.W / (float)d.H);
                 GL.BindBuffer(GL.ARRAY_BUFFER, vboE);
@@ -573,6 +574,7 @@ namespace Rocola
             }
             GL.Disable(GL.BLEND);
         }
+        private static void Letreros(Prog p, in Dado d) { GlMas.Uniform4f(p.U("uTx"), d.Letreros.X, d.Letreros.Y, d.Letreros.Z, d.Letreros.W); GL.Uniform1f(p.U("uKx"), d.LetrerosK); }
         // las grandes y medianas, encima de las finas (RocolaOs.Cn59Grandes.cs)
         private static void LasGrandes(in Dado d, RocolaOsCnCuadro c)
         {
@@ -580,7 +582,7 @@ namespace Rocola
             Prog g = progGr;
             GL.UseProgram(g.P); M3(g, "uIn", c.In); Camara(g, c); Corrida(g, c);
             GlMas.Uniform4f(g.U("uS"), (float)(c.T % 4096), c.Estrellas, d.W / 1280f, d.Base);
-            GL.Uniform1f(g.U("uTop"), modo == 1 ? 1f : 0f); GL.Uniform1f(g.U("uCf"), c.Calma);
+            GL.Uniform1f(g.U("uTop"), modo == 1 ? 1f : 0f); Letreros(g, d); GL.Uniform1f(g.U("uCf"), c.Calma);
             GlMas.Uniform4f(g.U("uAl"), c.LunaXy[0], c.LunaXy[1], c.LunaTapa, d.W / (float)d.H);
             GlMas.Uniform4f(g.U("uMs"), RocolaOsCnGrandes.Graves, RocolaOsCnGrandes.Agudos, RocolaOsCnGrandes.CorteG, RocolaOsCnGrandes.CorteM);
             V4(g, "uGe", RocolaOsCnGrandes.Genero); V4(g, "uPo", RocolaOsCnGrandes.Portada);

@@ -95,6 +95,14 @@ namespace Rocola
             d.Base = sceneMode >= 1 && sceneMode <= 3 && es.EstadoArriba > h * .5f && es.EstadoArriba < h ? 1f - es.EstadoArriba / h + (sceneMode == 2 ? .045f : 0f) : -1f;
             d.Modo = sceneMode; d.Dt = (float)RocolaOsCielo.Escena.Dt;
             if (f != null && !RocolaOsCnMotor.Cubre) { double al, az; RocolaOsAstro.Sol(f.Utc, f.Lat, f.Lon, out al, out az); d.Dia0 = (float)RocolaOsCnAire.Su(-8, 8, al); }
+            d.LetrerosK = 0f;
+            if (sceneMode == 4)   // la columna de «EN ESTA ROCOLA» (con las mas pedidas en pantalla no)
+            {
+                Form1 fo = RocolaOs.LaRocola;
+                System.Drawing.RectangleF col = Form1.ColumnaEscaparate(w, h);
+                d.Letreros = new System.Numerics.Vector4(col.X / w, col.Y / h, col.Right / w, (col.Bottom + h * .03f) / h);
+                d.LetrerosK = fo == null ? 1f : 1f - Math.Max(0f, Math.Min(1f, fo.RocolaOsAtrLista()));
+            }
             bool ok;
             try { ok = stars.CnPinta(d, cnNivel, RocolaOsCn.Va); }
             catch (Exception ex) { RocolaOs.Falla("cielo nuevo", "pintar", ex); RocolaOsCn.Caido = true; ok = false; }

@@ -133,10 +133,12 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  vec2 ls=(uv-vec2(.64,.57))*vec2(3.3,4.2);c*=1.-max(uAc.r,0.)*.34*exp(-dot(ls,ls)*dot(ls,ls))-max(-uAc.r,0.)*.40*smoothstep(.85,.96,uv.y);c+=(hz(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1.);}
 ";
         }
-        internal static readonly string VsEstrellas = Ini + Prec + Corr + @"in vec4 e;uniform mat3 uIn;uniform vec4 uCam;uniform vec2 uCen;uniform sampler2D uN;uniform vec4 uS,uAl;uniform float uTop;out vec4 co;
+        internal static readonly string VsEstrellas = Ini + Prec + Corr + @"in vec4 e;uniform mat3 uIn;uniform vec4 uCam;uniform vec2 uCen;uniform sampler2D uN;uniform vec4 uS,uAl,uTx;uniform float uTop,uKx;out vec4 co;
 void main(){vec3 v=uIn*vec3(cos(e.y)*cos(e.x),cos(e.y)*sin(e.x),sin(e.y));vec3 c=vec3(v.x,v.y*uCam.w-v.z*uCam.z,v.z*uCam.w+v.y*uCam.z);if(v.y<.01||c.z<.05){gl_Position=vec4(9,9,9,1);gl_PointSize=1.;co=vec4(0);return;}
  vec2 q=c.xy/c.z/uCam.xy+uCen;float m=e.z,br=pow(10.,-.4*(m-4.1)*.60);float h=fract(sin(dot(e.xy,vec2(127.1,311.7)))*43758.5),ti=1.-(.42-.22*v.y)*pow(.5+.5*sin(uS.x*(2.1+5.*h)+h*40.),2.)*step(m,6.4);
  float tr=1.-textureLod(uN,rn(v),0.).a;float d=length((q-uAl.xy)*vec2(uAl.w,1.));br*=ti*tr*uS.y*smoothstep(.0,.30,v.y)*smoothstep(uAl.z*1.0,uAl.z*2.6,d);if(m<4.5)br*=1.-uTop*.96*(1.-smoothstep(.12,.17,1.-q.y));
+ // detras de los letreros de la atraccion (uTx: su caja, y desde arriba)
+ vec2 fu=max(uTx.xy-q,q-uTx.zw);br*=1.-uKx*(m<5.6?.86:.5)*(1.-smoothstep(0.,.04,max(fu.x,fu.y)));
  vec3 k=mix(vec3(.62,.74,1.),vec3(1.,.97,.93),smoothstep(-.2,.55,e.w));k=mix(k,vec3(1.,.74,.48),smoothstep(.6,1.7,e.w));
  k=clamp(mix(vec3(dot(k,vec3(.333))),k,1.35),0.,1.);float h3=fract(h*91.7);br*=mix(1.,.45+1.9*h3*h3*h3,smoothstep(5.2,6.8,m));
  float s=clamp(1.8+2.5*sqrt(br),1.8,21.)*uS.z;gl_PointSize=s;co=vec4(k*min(1.25,.36*br+.95*sqrt(br)),br);
@@ -144,7 +146,7 @@ void main(){vec3 v=uIn*vec3(cos(e.y)*cos(e.x),cos(e.y)*sin(e.x),sin(e.y));vec3 c
 ";
         internal const string FsEstrellas = Ini + "precision mediump float;in vec4 co;uniform float uCf;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;float g=exp(-r*(co.a>1.?9.:3.4))+(co.a>1.1?.16*(exp(-abs(p.x)*4.-abs(p.y)*26.)+exp(-abs(p.y)*4.-abs(p.x)*26.)):0.)*1.6;o=vec4(min(co.bgr*g*(1.-r),vec3(1.))*uCf,0.);}\n";
         // LAS GRANDES (graves) Y LAS MEDIANAS (voz y agudos). uS: tiempo, brillo, escala, renglon de abajo; uMs: graves, agudos, corte de grandes y de medianas
-        internal static readonly string VsGrandes = Ini + Prec + Corr + @"in vec4 e;uniform mat3 uIn;uniform vec4 uCam;uniform vec2 uCen;uniform sampler2D uN;uniform vec4 uS,uAl,uMs,uGe,uPo;uniform float uTop;out vec4 co;out float fo;
+        internal static readonly string VsGrandes = Ini + Prec + Corr + @"in vec4 e;uniform mat3 uIn;uniform vec4 uCam;uniform vec2 uCen;uniform sampler2D uN;uniform vec4 uS,uAl,uMs,uGe,uPo,uTx;uniform float uTop,uKx;out vec4 co;out float fo;
 void main(){co=vec4(0);fo=0.;float m=e.z;float gr=1.-smoothstep(uMs.z-.2,uMs.z+.2,m),me=(1.-smoothstep(uMs.w-.2,uMs.w+.2,m))*(1.-gr);
  vec3 v=uIn*vec3(cos(e.y)*cos(e.x),cos(e.y)*sin(e.x),sin(e.y));vec3 c=vec3(v.x,v.y*uCam.w-v.z*uCam.z,v.z*uCam.w+v.y*uCam.z);
  if(gr+me<.01||(e.x>6.2832&&e.x<=12.566)||v.y<.03||c.z<.05){gl_Position=vec4(9,9,9,1);gl_PointSize=1.;return;}
@@ -152,9 +154,10 @@ void main(){co=vec4(0);fo=0.;float m=e.z;float gr=1.-smoothstep(uMs.z-.2,uMs.z+.
  float tr=1.-textureLod(uN,rn(v),0.).a,d=length((q-uAl.xy)*vec2(uAl.w,1.)),sp=.80+.75*clamp((3.3-m)/4.2,0.,1.),gp=uMs.x*(.6+.4*h2),ch=uMs.y*pow(.5+.5*sin(uS.x*(4.+5.*h)+h*60.),5.);
  float vi=tr*min(1.25,uS.y)*smoothstep(.03,.16,v.y)*smoothstep(uAl.z*1.0,uAl.z*1.9,d)*(.80+.20*sin(uS.x*(.9+1.9*h2)+h*40.));
  float tp=uTop*(1.-smoothstep(.12,.17,1.-q.y));vi*=1.-.9*tp;
+ vec2 fu=max(uTx.xy-q,q-uTx.zw);float le=uKx*(1.-smoothstep(0.,.05,max(fu.x,fu.y)));vi*=1.-.9*le;
  if(uS.w>=0.)vi*=mix(.3,1.,smoothstep(uS.w-.02,uS.w+.035,q.y));
  float ta=1.-.22*smoothstep(2.8,3.3,m)*(1.-min(1.,gp*1.4));
- float s=ju*(gr*(62.+26.*h2)*sp*(1.22+.46*gp)*ta+me*(22.+12.*h2)*(1.+.80*ch))*uS.z;s*=1.-.55*tp;gl_PointSize=min(s,255.);
+ float s=ju*(gr*(62.+26.*h2)*sp*(1.22+.46*gp)*ta+me*(22.+12.*h2)*(1.+.80*ch))*uS.z;s*=(1.-.55*tp)*(1.-.5*le);gl_PointSize=min(s,255.);
  vec3 k=mix(vec3(.62,.74,1.),vec3(1.,.97,.93),smoothstep(-.2,.55,e.w));k=mix(k,vec3(1.,.74,.48),smoothstep(.6,1.7,e.w));
  vec3 kt=mix(k,h2<.5?uGe.rgb:uPo.rgb,uGe.w*step(fract(h2*13.7),.55)*.62);co=vec4(kt*vi*(gr*(.94+.46*gp)+me*(.66+1.0*ch)),1.);fo=gr;
  gl_Position=vec4(q.x*2.-1.,1.-q.y*2.,0,1);}
