@@ -43,5 +43,18 @@ namespace Rocola
         [DllImport(L, EntryPoint = "glGetBooleanv")] internal static extern void GetBooleanv(uint p, byte* v);
         // (la 55, PG: la malla G de la aurora con indices, DispositivoTarjeta.RocolaOsDrawMeshAddIdx) DrawIndexedPrimitiveUP de Direct3D 9: los indices u16
         [DllImport(L, EntryPoint = "glDrawElements")] internal static extern void DrawElements(uint modo, int n, uint tipo, void* indices);
+        // (la 59, el cielo nuevo, RocolaOs.Cn59Motor*.cs) lo de OpenGL ES 3 que usa (Mesa entrega ES 3.x a un contexto ES 2 en el A4)
+        internal const uint TEXTURE_3D = 0x806F, TEXTURE_WRAP_R = 0x8072, R8 = 0x8229, RED = 0x1903, RGBA8 = 0x8058, RGBA16F = 0x881A,
+            UNPACK_ROW_LENGTH = 0x0CF2, STATIC_DRAW = 0x88E4, CONSTANT_ALPHA = 0x8003, ONE_MINUS_CONSTANT_ALPHA = 0x8004,
+            TIME_ELAPSED_EXT = 0x88BF, QUERY_RESULT = 0x8866, QUERY_RESULT_AVAILABLE = 0x8867, GPU_DISJOINT_EXT = 0x8FBB;
+        [DllImport(L, EntryPoint = "glTexImage3D")] internal static extern void TexImage3D(uint d, int nivel, int interno, int w, int h, int p, int borde, uint formato, uint tipo, void* datos);
+        [DllImport(L, EntryPoint = "glUniform3f")] internal static extern void Uniform3f(int l, float a, float b, float c);
+        [DllImport(L, EntryPoint = "glUniform4fv")] internal static extern void Uniform4fv(int l, int n, float* v);
+        [DllImport(L, EntryPoint = "glUniformMatrix3fv")] internal static extern void UniformMatrix3fv(int l, int n, byte trasponer, float* v);
+        [DllImport(L, EntryPoint = "glGenQueries")] internal static extern void GenQueries(int n, uint* q);
+        [DllImport(L, EntryPoint = "glDeleteQueries")] internal static extern void DeleteQueries(int n, uint* q);
+        [DllImport(L, EntryPoint = "glBeginQuery")] internal static extern void BeginQuery(uint destino, uint q);
+        [DllImport(L, EntryPoint = "glEndQuery")] internal static extern void EndQuery(uint destino);
+        [DllImport(L, EntryPoint = "glGetQueryObjectuiv")] internal static extern void GetQueryObjectuiv(uint q, uint p, uint* v);
     }
 }

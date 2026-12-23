@@ -189,6 +189,7 @@ namespace Rocola
             float mA = Math.Max(RocolaOsCieloClimaVista.Luna, noche * 0.7f) * (0.4f + 0.6f * (float)Math.Max(0.0, Math.Min(1.0, f.LunaLuz)));
             Pon(0, cx, cy, r, hayLuna ? mA : 0f, 222f, 228f, 255f);   // (sin luna a la vista, nada brilla hacia un sitio vacio)
             float sx, sy; RocolaOsCieloAstros.Proyecta(RocolaOsCieloAstros.Este(f.SolAlt, f.SolAz), f.SolAlt, e.Ancho, e.Horizonte, out sx, out sy);
+            if (RocolaOsCn.Va) { sx = RocolaOsCn.Cuadro.SolXy[0] * e.Ancho; sy = (1f - RocolaOsCn.Cuadro.SolXy[1]) * e.Alto; }
             float sA = RocolaOsCieloClimaVista.Sol * (1f - RocolaOsCieloAstros.Paso(sy - e.Horizonte, 4.0, 30.0));
             Pon(1, sx, sy, Math.Max(10f, e.Alto * RocolaOsCieloSol.RadioDelAlto), sA, 255f, 236f, 190f);
             float qx, qy, qr;
@@ -432,7 +433,7 @@ namespace Rocola
         // ================================================================ LOS FUEGOS ALUMBRAN LAS NUBES
         private static void FuegosEnLasNubes(GpuPanel p)
         {
-            if (!RocolaOsCieloNubes.Activa || RocolaOsCieloNubes.Visibles <= 0) return;
+            if (RocolaOsCn.Va || !RocolaOsCieloNubes.Activa || RocolaOsCieloNubes.Visibles <= 0) return;   // (la 59: esas nubes ya no estan)
             GpuStarfield st = p.RocolaOsEstrellas; if (st == null) return;
             for (int i = 0; i < RocolaOsClimaLuces.MaxFuegos; i++)
             {

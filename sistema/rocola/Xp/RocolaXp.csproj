@@ -71,6 +71,11 @@
     <EmbeddedResource Include="RocolaOs/Recursos/nube-manto1-b.png" LogicalName="nube-manto1-b.png" />
     <EmbeddedResource Include="RocolaOs/Recursos/nube-manto2-a.png" LogicalName="nube-manto2-a.png" />
     <EmbeddedResource Include="RocolaOs/Recursos/nube-manto2-b.png" LogicalName="nube-manto2-b.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/cielo/forma.webp" LogicalName="cn-forma.webp" />
+    <EmbeddedResource Include="RocolaOs/Recursos/cielo/detalle.png" LogicalName="cn-detalle.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/cielo/mapa.png" LogicalName="cn-mapa.png" />
+    <EmbeddedResource Include="RocolaOs/Recursos/cielo/lactea.webp" LogicalName="cn-lactea.webp" />
+    <EmbeddedResource Include="RocolaOs/Recursos/cielo/estrellas.bin" LogicalName="cn-estrellas.bin" />
     <EmbeddedResource Include="RocolaOs/Recursos/luna-color.jpg" LogicalName="luna-color.jpg" />
     <EmbeddedResource Include="RocolaOs/Recursos/luna-relieve.png" LogicalName="luna-relieve.png" />
     <EmbeddedResource Include="RocolaOs/Recursos/eclipses.tsv" LogicalName="eclipses.tsv" />

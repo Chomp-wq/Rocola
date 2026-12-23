@@ -54,6 +54,7 @@ namespace Rocola
         // (el que pone EstrellasPorEstrella antes de cada cuadro: g126 lo lee al armar las estrellas)
         private sealed class CampoDe : RocolaOsCieloPintor
         {
+            internal override bool DeAntes { get { return true; } }   // (la 59) con el cielo nuevo no va
             internal CampoDe() { Quien = "DN4 (el campo de estrellas)"; Orden = RocolaOsCieloOrden.Estrellas; }
             internal override void Pinta(GpuPanel p, int capa) { }
             internal override void Prepara(GpuPanel p)
@@ -92,7 +93,7 @@ namespace Rocola
     {
         // g300 (UpdateAndDrawShoots, el alfa de cada fugaz): la luz de las fugaces al azar (1 sin ROCOLA_OS)
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private float RocolaOsFugazAzar(uint col) { return RocolaOs.Activo && ReferenceEquals(this, RocolaOsCielo.Principal) ? RocolaOsCielo.FugazAzar(col) : 1f; }
+        private float RocolaOsFugazAzar(uint col) { return RocolaOs.Activo && ReferenceEquals(this, RocolaOsCielo.Principal) ? ((col & RocolaOsCieloEstrellasMarca.Bit) != 0 ? RocolaOsCnLz.Fugaz(RocolaOsCielo.FugazAzar(col)) : 1f) : 1f; }
         // g301 (al sacar una fugaz al azar): su marca (el bit 31 del color, que XP no mira: solo usa los 24 de abajo); 0 sin ROCOLA_OS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private uint RocolaOsMarcaAzar() { return RocolaOs.Activo ? RocolaOsCieloEstrellasMarca.Bit : 0u; }

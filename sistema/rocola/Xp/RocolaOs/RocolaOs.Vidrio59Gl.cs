@@ -66,8 +66,11 @@ namespace Rocola
         private void V59Reflejos(float fx, float fy, int w, int h, RocolaOsVidrio59.Panel[] v, int n)
         {
             float d = RocolaOsVidrio59.Dentro;
-            uint tinte = ((uint)(RocolaOsVidrio59.TinteAlfa * 255f + 0.5f) << 24) | ((uint)(RocolaOsVidrio59.TinteR / d) << 16)
-                | ((uint)(RocolaOsVidrio59.TinteG / d) << 8) | (uint)(RocolaOsVidrio59.TinteB / d);
+            int tr = RocolaOsVidrio59.TinteR, tg = RocolaOsVidrio59.TinteG, tb = RocolaOsVidrio59.TinteB;
+            if (RocolaOsCn.LuzVa)   // (cielo nuevo) el tinte se arrima a la luz de la hora
+            { RocolaOsCnLuz z = RocolaOsCn.Luz; tr += (int)((z.Ar * 110f - tr) * .30f); tg += (int)((z.Ag * 110f - tg) * .30f); tb += (int)((z.Ab * 120f - tb) * .30f); }
+            uint tinte = ((uint)(RocolaOsVidrio59.TinteAlfa * 255f + 0.5f) << 24) | ((uint)(tr / d) << 16)
+                | ((uint)(tg / d) << 8) | (uint)(tb / d);
             V59Plano(0, 0, w, 0, w, h, 0, h, tinte, tinte);
             uint blanco = ((uint)(RocolaOsVidrio59.BrilloAlfa * 255f) << 24) | 0x00FFFFFFu, raya = ((uint)(RocolaOsVidrio59.FranjaAlfa * 255f) << 24) | 0x00FFFFFFu;
             float s = Math.Max(0.8f, fondoAlto / 1024f);
