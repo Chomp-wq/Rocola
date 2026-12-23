@@ -37,6 +37,9 @@ p{margin:8px 0}
 .pil{border-radius:99px;background:var(--t2);padding:0 14px;font-size:14px;font-weight:650;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 span.pil{min-height:32px}
 .luna{width:26px;height:26px;border-radius:50%;box-shadow:inset -7px 3px 0 0 var(--lu);transform:rotate(-18deg);margin-left:4px;flex:none}
+/* (cel-5) con la letra grande del telefono (la pantalla mide menos de 330) la luna no cabe junto a «Inicio» */
+@media (max-width:330px){.luna{display:none}}
+@media (max-width:220px){.cab{flex-wrap:wrap}}
 .po{position:relative;flex:none;display:block;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,#2a2378,#122a66);width:50px;height:50px}
 .po svg{position:absolute;left:25%;top:25%;width:50%;height:50%;color:#8f97d8;stroke-width:1.6}
 .po img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}.po img.ok{opacity:1}
@@ -377,7 +380,7 @@ V.quitado=()=>`<div class="f cab"><h1>Rocola</h1></div><div class="ban mal">${gi
 V.inicio=()=>{
   const c=C(),p=P(),s=suena(),inf=c.inf,infOn=inf?+inf.on:(p&&p.inf&&+p.inf.on),animo=inf?inf.animo:(p&&p.inf?p.inf.animo:0),vol=E.volumen||{pct:0},n=E.noche||{},fi=c.fiesta,q=cola();
   const porque=inf&&inf.porque;
-  let h=`<div class="f cab" data-k="cab"><h1>Inicio</h1><span class="luna"></span><div class="e"></div><span class="pil num">${credito()} ${credito()==1?'crédito':'créditos'}</span><button type="button" class="red" data-a="ve" data-v="pasa" aria-label="¿Qué le pasa?">${ic('ayu')}</button></div>`;
+  let h=`<div class="f cab" data-k="cab"><h1 style="flex:none">Inicio</h1><span class="luna"></span><div class="e"></div><span class="pil num">${credito()} ${credito()==1?'crédito':'créditos'}</span><button type="button" class="red" data-a="ve" data-v="pasa" aria-label="¿Qué le pasa?">${ic('ayu')}</button></div>`;
   h+=ayudaHtml()+avisosHtml()+silencioHtml();
   if(+c.nuevo)h+=`<button type="button" class="ban ojo" data-k="nuevo" data-a="nuevo">${gi('fie','am_')}<b class="e">Lo nuevo de esta versión</b><span class="fl">›</span></button>`;
   if(fi&&+fi.on)h+=`<div class="ban" data-k="fie" style="background:var(--g);color:#fff">${gi('fie')}<span class="e"><b>Modo fiesta${fi.hasta?' · hasta las '+esc(fi.hasta):''}</b></span><button type="button" class="pil" data-a="hoja" data-v="fiesta">Ver</button></div>`;
