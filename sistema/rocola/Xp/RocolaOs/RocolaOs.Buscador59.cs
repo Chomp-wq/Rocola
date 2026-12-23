@@ -39,7 +39,7 @@ namespace Rocola
                 {
                     y = RocolaOsBus59Renglon(g, ajuste, "Sin resultados", a, Color.White, x, y, w) + 12f * s;
                     string q = Query, t = "para «" + q + "»";
-                    while (q.Length > 4 && TextoGdiPlus.Mide(t, b, ajuste, SizeF.Empty, null).Width > w - 24f * s) { q = q.Substring(0, q.Length - 1); t = "para «" + q.TrimEnd() + "…»"; }
+                    while (q.Length > 4 && TextoGdiPlus.Mide(t, b, ajuste, SizeF.Empty, null).Width > w - 24f * s) { q = q.Substring(0, RocolaOsCorte.Sano(q, q.Length - 1)); t = "para «" + q.TrimEnd() + "…»"; }
                     RocolaOsBus59Renglon(g, ajuste, t, b, Color.FromArgb(204, 216, 247), x, y, w);
                 }
                 return true;

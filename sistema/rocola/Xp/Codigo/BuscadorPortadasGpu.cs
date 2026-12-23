@@ -1320,7 +1320,7 @@ namespace Rocola
                     if (Mide(ajuste, t.Substring(0, m).TrimEnd() + "\u2026", f) <= ancho) lo = m; else hi = m - 1;   // EN LINUX: con el modo de letra
                 }
                 if (lo == 0) return (Mide(ajuste, "\u2026", f) <= ancho) ? "\u2026" : "";   // EN LINUX: con el modo de letra
-                return t.Substring(0, lo).TrimEnd() + "\u2026";
+                return t.Substring(0, RocolaOsCorte.Sano(t, lo)).TrimEnd() + "\u2026";   // ROCOLA OS g2628: (XP) return t.Substring(0, lo).TrimEnd() + "\u2026"; — al recortar no se parte un emoji por la mitad (RocolaOs/RocolaOs.DetallesUso.cs)
             }
             // Un renglon con lo tecleado resaltado, si se ve entero; si no, sin resaltar y con puntos suspensivos.
             private void LineaResaltada(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, bool medio, string t, Rocola.Nativo.Letra f, Color c, float x, float cy, float ancho, string qn)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa, y una Letra

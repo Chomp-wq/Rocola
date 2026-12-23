@@ -10,6 +10,7 @@
 //   - EL SOL (O LA LUNA) DETRAS DEL TITULO DE LA FICHA (g2629): al mediodia el sol, amarillo claro, quedaba detras de la primera letra blanca de
 //     «En esta rocola». Solo mientras un astro cae sobre las letras, estas llevan una orilla oscura (las mismas letras en negro, corridas un
 //     poco); con el cielo libre detras no se dibuja nada de mas y todo se ve como siempre.
+//   - UN NOMBRE LARGUISIMO QUE SE RECORTA no parte un emoji ni una letra con su acento suelto por la mitad (g2628 y los demas recortes).
 using System;
 using System.Globalization;
 
@@ -39,6 +40,24 @@ namespace Rocola
                 case "Gótico": return "Gotico";
             }
             return g;
+        }
+    }
+
+    internal static class RocolaOsCorte
+    {
+        // donde cortar «s» para quedarse con «n» letras o menos sin partir un caracter compuesto (un emoji, una bandera, una letra con su acento suelto)
+        internal static int Sano(string s, int n)
+        {
+            if (s == null || n <= 0) return 0;
+            if (n >= s.Length) return s.Length;
+            char a = s[n - 1], b = s[n];
+            if (a < '\u0300' && b < '\u0300') return n;   // (lo normal: letras latinas)
+            for (int i = 0; ;)
+            {
+                int l = Math.Max(1, StringInfo.GetNextTextElementLength(s, i));
+                if (i + l > n) return i;
+                i += l;
+            }
         }
     }
 

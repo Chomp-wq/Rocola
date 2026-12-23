@@ -177,7 +177,7 @@ namespace Rocola
         private static string RocolaOsSpotifyCorta(string s, int max)
         {
             s = (s ?? "").Replace('\r', ' ').Replace('\n', ' ');
-            return s.Length <= max ? s : s.Substring(0, Math.Max(1, max - 1)) + "…";
+            return s.Length <= max ? s : s.Substring(0, RocolaOsCorte.Sano(s, Math.Max(1, max - 1))) + "…";
         }
         // (30-11-2026) SOLO PARA LA PANTALLA: coma decimal («201,0 s», «711,9 MB»); la bitacora y las pruebas siguen con punto
         private static readonly Regex SpotifyPuntoDecimal = new Regex(@"(?<=\d)\.(?=\d)", RegexOptions.CultureInvariant);
