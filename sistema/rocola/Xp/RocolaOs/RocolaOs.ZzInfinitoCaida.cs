@@ -24,7 +24,7 @@ namespace Rocola
         {
             Action<string, object> pon = (k, v) => typeof(Form1).GetField(k, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(f, v);
             pon("rocolaOsInfCerrojo", new object()); pon("rocolaOsInfPensadas", new List<InfEleccion>()); pon("rocolaOsInfVistos", new List<InfVisto>());
-            pon("rocolaOsInfRechazados", new Dictionary<string, long>(StringComparer.Ordinal)); pon("rocolaOsInfNoEstan", new HashSet<string>(StringComparer.Ordinal)); pon("queue", new List<PlayItem>());
+            pon("rocolaOsInfRechazados", new Dictionary<string, long>(StringComparer.Ordinal)); pon("rocolaOsInfNoEstan", new HashSet<string>(StringComparer.Ordinal)); pon("rocolaOsInfTachadas", new HashSet<string>(StringComparer.Ordinal)); pon("queue", new List<PlayItem>());
         }
         internal static int RocolaOsInfCaida(string[] args)
         {

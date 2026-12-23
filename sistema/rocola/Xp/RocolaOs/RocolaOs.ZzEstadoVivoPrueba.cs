@@ -126,7 +126,18 @@ namespace Rocola
                     si("callada y las pensadas viejas" + (pensando ? ", mientras ya pensaba otra" : "") + ": se tiran (" + f.rocolaOsInfPensadas.Count + ") y piensa otra vez, de prisa" + falla,
                         f.rocolaOsInfPensadas.Count == 0 && f.rocolaOsInfPedido != null && f.rocolaOsInfPedido.Callada && f.rocolaOsInfPedido.Vez == f.rocolaOsInfPensadasVez);
                     if (pensando) { f.rocolaOsInfVezPensando = f.rocolaOsInfPensadasVez - 1; si("y lo que se estaba pensando se suelta al momento", f.RocolaOsInfSuelta); f.rocolaOsInfVezPensando++; si("(si el pedido es el mismo, no)", !f.RocolaOsInfSuelta); }
+                    // lo que se solto acaba (pensando = false) y el hilo recoge el pedido nuevo: mientras lo piensa, el latido no debe encargar otro (no sabria lo que
+                    // va a salir de este: la misma cancion o el mismo artista dos veces)
+                    f.rocolaOsInfPensando = false; InfPedido va = f.RocolaOsInfRecoge();
+                    try { f.RocolaOsInfLatido(); } catch { }
+                    si("mientras piensa el pedido nuevo no se encarga otro igual", va != null && f.rocolaOsInfPedido == null);
+                    f.rocolaOsInfPedido = null; f.rocolaOsInfPensando = true; f.RocolaOsInfRecoge();
+                    si("si el pedido se retiro antes de recogerlo, no se queda «pensando» para siempre", !f.rocolaOsInfPensando);
                 }
+                // la de repuesto que el dueno ya quito de la lista
+                Form1 g = una(false); InfEleccion rep = new InfEleccion { Pieza = new InfPieza { Titulo = "R", Artista = "R", Ruta = "/m/r.mp3", ArtKey = "r", TitKey = "r" } };
+                bool antesDe = g.RocolaOsInfYaNo(rep); g.rocolaOsInfTachadas.Add(rep.Pieza.Clave);
+                si("la de repuesto que el dueno quito de la lista ya no entra", !antesDe && g.RocolaOsInfYaNo(rep));
                 RocolaOs.PonAjuste(RocolaOsInfClaveOn, on); RocolaOs.PonAjuste(RocolaOsTelefonoPedir.Clave, f12);
             }
             Console.WriteLine(mal == 0 ? "PRUEBA ESTADO VIVO: TODO BIEN" : "PRUEBA ESTADO VIVO: " + mal + " MAL");

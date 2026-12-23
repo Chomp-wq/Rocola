@@ -211,10 +211,10 @@ namespace Rocola
             lock (rocolaOsInfCerrojo) rocolaOsInfPensadas.RemoveAll(p => p.Pieza.Clave == e.Pieza.Clave);
             return e;
         }
-        // (la 59) una de repuesto se penso hace rato: ya no vale si sono desde entonces (12 h) o si el dueno rechazo a su artista o dijo «Esta no»
+        // (la 59) una de repuesto se penso hace rato: ya no vale si sono desde entonces (12 h) o si el dueno la quito de la lista, rechazo a su artista o dijo «Esta no»
         private bool RocolaOsInfYaNo(InfEleccion e)
         {
-            if (e == null) return true;
+            if (e == null || rocolaOsInfTachadas.Contains(e.Pieza.Clave)) return true;
             foreach (InfNo n in RocolaOsInfNoLista()) if ((n.Clave == e.Pieza.ArtKey || n.Clave == e.Pieza.Clave) && (n.Que != "hoy" || n.Dia == RocolaOsInfHoy)) return true;
             long hasta; if (rocolaOsInfRechazados.TryGetValue(e.Pieza.ArtKey, out hasta) && Environment.TickCount64 < hasta) return true;
             long corte = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - RocolaOsInfHistorialMs;
@@ -662,6 +662,19 @@ namespace Rocola
         private bool RocolaOsInfSuelta { get { InfPedido p = Volatile.Read(ref rocolaOsInfPedido); return p != null && p.Vez != rocolaOsInfVezPensando; } }
         private readonly HashSet<string> rocolaOsInfNoEstan = new HashSet<string>(StringComparer.Ordinal);
         private List<InfArtista> rocolaOsInfPorPedir = new List<InfArtista>();
+        // (la 59) el hilo recoge lo pedido. «Pensando» va con lo que se recoge: al soltar uno para seguir con el nuevo quedaba apagado mientras se pensaba el
+        // nuevo, y el latido encargaba otro igual, que no sabia que iba a salir de este (la misma cancion o el mismo artista dos veces). Y sin nada que recoger
+        // no se queda encendido (un pedido retirado justo antes de recogerlo dejaba al infinito esperando para siempre)
+        private InfPedido RocolaOsInfRecoge()
+        {
+            lock (rocolaOsInfCerrojo)
+            {
+                InfPedido ped = rocolaOsInfPedido; rocolaOsInfPedido = null;
+                if (ped != null) rocolaOsInfVezPensando = ped.Vez;
+                rocolaOsInfPensando = ped != null;
+                return ped;
+            }
+        }
         private void RocolaOsInfTrabaja()
         {
             Random rnd = new Random();
@@ -671,8 +684,7 @@ namespace Rocola
                 rocolaOsInfDespierta.WaitOne(2000);
                 if (rocolaOsInfParar) break;
                 RocolaOsInfRecibe();
-                InfPedido ped;
-                lock (rocolaOsInfCerrojo) { ped = rocolaOsInfPedido; rocolaOsInfPedido = null; if (ped != null) rocolaOsInfVezPensando = ped.Vez; }
+                InfPedido ped = RocolaOsInfRecoge();
                 if (ped == null && !RocolaOsInfEncendido && rocolaOsInfIx != null) { rocolaOsInfIx = null; rocolaOsInfPorPedir = new List<InfArtista>(); }   // (apagado: el indice se suelta; ~7 MB)
                 if (ped == null)
                 {   // sin pedido: con el infinito encendido, se adelanta «lo mejor» de un artista que convendria tener (despacio)
