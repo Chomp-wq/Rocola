@@ -27,9 +27,104 @@ namespace Rocola
             internal static int Corre(string[] a)
             {
                 bien = mal = 0;
-                Adelanto(); Spotify(); Retardo(); RetardoPrimeraVez(); Vivo();
+                if (a.Length > 0) { RocolaOsNocheGraveMedida.Corre(a[0]); return 0; }
+                Adelanto(); Spotify(); Retardo(); RetardoPrimeraVez(); Vivo(); DiscoTono(); NocheSinGrave();
                 Console.WriteLine(mal == 0 ? "TODO BIEN (" + bien + " comprobaciones)" : mal + " MAL de " + (bien + mal));
                 return mal == 0 ? 0 : 1;
+            }
+
+            // (A3) la tecnica 25 en un disco seguido: cada pista con SU tono en la cuenta, asi la ganancia del disco es la misma suene la pista que suene
+            private static void DiscoTono()
+            {
+                string d = Path.Combine(Path.GetTempPath(), "sonido59b-disco-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(d);
+                bool? antes = RocolaOsTecnicas.ForzarTono; RocolaOsTecnicas.ForzarTono = true;
+                try
+                {
+                    float[][] tonos = { new float[] { 8f, 6f, 0f, 0f, 0f, 0f, -2f, -4f }, new float[] { -8f, -6f, 0f, 0f, 0f, 2f, 0f, -2f }, new float[] { 0f, 0f, 0f, 0f, 0f, -6f, -6f, -8f } };
+                    List<Track> pistas = new List<Track>();
+                    for (int i = 0; i < 33; i++)   // (30 para que haya objetivo, mas las 3 del disco)
+                    {
+                        string ruta = Path.Combine(d, "c" + i.ToString(CultureInfo.InvariantCulture) + ".mp3"); File.WriteAllText(ruta, "x" + i);
+                        long largo, creada, escrita; RocolaOsMedidaTabla.Sello(ruta, out largo, out creada, out escrita);
+                        RocolaOsTonoTabla.Guarda(ruta, largo, creada, escrita, i < 3 ? tonos[i] : new float[8]);
+                        if (i >= 3) continue;
+                        float[] t = new float[RocolaOsMedidaNueva.Bandas]; for (int k = 0; k < t.Length; k++) t[k] = -16f;
+                        float[] pk = new float[EcualizadorDueno.Bandas]; for (int k = 0; k < pk.Length; k++) pk[k] = -20f;
+                        RocolaOsMedidaTabla.Pon(new RocolaOsMedidaNueva { Ruta = ruta, Cadena = 'B', HuellaB = RocolaOsBillar2.Huella(), Segundos = 200, Lufs = -14 - i, TpDb = -3, PicoDb = -3.2, Tercios = t, PicosEq = pk });
+                        pistas.Add(new Track { Path = ruta });
+                    }
+                    Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+                    double[] g = new double[3]; float[][] suyos = new float[3][]; bool sale = true, vuelve = true;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        RocolaOsReceta r = new RocolaOsReceta { Cadena = 'B', Tasa = 44100, Medida = RocolaOsMedidaTabla.Busca(pistas[i].Path, 'B') };
+                        f.RocolaOsTonoDePista(r, pistas[i].Path);
+                        float[] td = r.TonoDb, te = r.TonoEnteroDb;
+                        sale &= f.RocolaOsGananciaDisco(r, pistas, pistas[i].Path, false, out g[i]);
+                        vuelve &= ReferenceEquals(r.TonoDb, td) && ReferenceEquals(r.TonoEnteroDb, te);
+                        suyos[i] = td;
+                    }
+                    bool distintos = suyos[0] != null && suyos[1] != null && suyos[2] != null && suyos[0][0] != suyos[1][0] && suyos[1][5] != suyos[2][5];
+                    Si("disco seguido: las tres pistas piden tonos distintos (tecnica 25)", sale && distintos);
+                    Si("la ganancia del disco es la misma suene la que suene (" + N(g[0]) + " / " + N(g[1]) + " / " + N(g[2]) + " dB)", sale && Math.Abs(g[0] - g[1]) < 1e-9 && Math.Abs(g[0] - g[2]) < 1e-9);
+                    Si("la cuenta del disco no le cambia el tono a la que suena", vuelve);
+                }
+                finally { RocolaOsTecnicas.ForzarTono = antes; RocolaOsTonoTabla.Reinicia(); try { Directory.Delete(d, true); } catch { } }
+            }
+
+            // (A4) de noche (y desde 10 minutos antes) la tecnica 25 solo puede BAJAR en 50 y 158 Hz; de dia, el mismo pedido
+            private static void NocheSinGrave()
+            {
+                bool? antes = RocolaOsGrave.ForzarNoche, limpio = RocolaOsGrave.ForzarLimpio;
+                try
+                {
+                    RocolaOsGrave.ForzarLimpio = false;
+                    float[] sube = { 2.5f, 3f, -1f, 0f, 1f, 0f, 0f, 2f }, baja = { -2f, -1f, 1f, 0f, 0f, 0f, 0f, 0f };
+                    RocolaOsGrave.ForzarNoche = false;
+                    Si("de dia: el mismo pedido de la 25", ReferenceEquals(RocolaOsGrave.SinGrave(sube), sube) && ReferenceEquals(RocolaOsGrave.SinGrave(baja), baja));
+                    RocolaOsGrave.ForzarNoche = true;
+                    float[] n = RocolaOsGrave.SinGrave(sube);
+                    bool resto = true; for (int i = 2; i < 8; i++) resto &= n[i] == sube[i];
+                    Si("de noche: 50 y 158 Hz no suben (" + N(n[0]) + " / " + N(n[1]) + "), lo demas igual y el pedido no se toca", n[0] == 0f && n[1] == 0f && resto && sube[0] == 2.5f);
+                    Si("de noche: si solo bajaban, el mismo", ReferenceEquals(RocolaOsGrave.SinGrave(baja), baja));
+                    // la cuenta de la ganancia: con esas bandas en 0 la cancion no queda mas fuerte que como iba
+                    float[] t = new float[RocolaOsMedidaNueva.Bandas]; for (int k = 0; k < t.Length; k++) t[k] = -16f;
+                    int[] eq = { -7, -9, -9, -3, -3, -1, 2, 3, 3, 0 };
+                    RocolaOsReceta hoy = new RocolaOsReceta { Cadena = 'B', Tasa = 44100, TonoDb = sube, TonoEnteroDb = sube };
+                    RocolaOsReceta noche = new RocolaOsReceta { Cadena = 'B', Tasa = 44100, TonoDb = n, TonoEnteroDb = sube };
+                    double dl, dtp, ot, dl2, dtp2; RocolaOsDespuesCon(hoy, eq, t, -3, null, out dl, out dtp, out ot); RocolaOsDespuesCon(noche, eq, t, -3, null, out dl2, out dtp2, out ot);
+                    Si("de noche la ganancia no sube frente a como iba", RocolaOsG(-14 + dl2, -3 + dtp2) <= RocolaOsG(-14 + dl, -3 + dtp) + 1e-9);
+                    // LA GANANCIA: una cancion flaca (la 25 le sube 50 y 158 y le baja lo demas) queda menos sonora sin su subida; de noche la ganancia no lo devuelve
+                    float[] flaca = { 8f, 6f, -8f, -8f, -6f, -6f, -4f, -4f };
+                    foreach (bool conLimpio in new[] { false, true })
+                    {
+                        RocolaOsGrave.ForzarLimpio = conLimpio;
+                        float[] tc = (float[])t.Clone(); if (conLimpio) for (int k = 4; k <= 8; k++) tc[k] = -6f;   // (cargada de grave: el estante se pone)
+                        double[] g = new double[3];   // con la 25 de noche, sin la 25 de noche, con la 25 de dia
+                        for (int i = 0; i < 3; i++)
+                        {
+                            RocolaOsGrave.ForzarNoche = i < 2;
+                            RocolaOsReceta rr = new RocolaOsReceta { Cadena = 'B', Tasa = 44100 };
+                            if (i != 1) { rr.TonoEnteroDb = flaca; rr.TonoDb = RocolaOsGrave.SinGrave(flaca); }
+                            RocolaOsDespuesCon(rr, eq, tc, -20, null, out dl, out dtp, out ot);
+                            g[i] = RocolaOsG(-14 + dl, -20 + dtp);
+                        }
+                        string con = conLimpio ? ", con grave limpio" : "";
+                        Si("de noche la 25 no sube la ganancia sobre no tenerla" + con + " (" + N(g[0]) + " contra " + N(g[1]) + " dB)", g[0] <= g[1] + 1e-9);
+                        if (!conLimpio) Si("de dia la ganancia de la 25 es la de siempre (" + N(g[2]) + " dB, mas que sin ella)", g[2] > g[1] + 0.3);
+                    }
+                }
+                finally { RocolaOsGrave.ForzarNoche = antes; RocolaOsGrave.ForzarLimpio = limpio; }
+                TimeSpan diez = TimeSpan.FromMinutes(10);
+                bool on = nocheOn; int de = nocheDesde, ha = nocheHasta; string min = RocolaOs.Ajuste("noche_desde_min");
+                try
+                {
+                    nocheOn = true; nocheDesde = 23; nocheHasta = 7; RocolaOs.PonAjuste("noche_desde_min", "0"); rocolaOsNocheMin = -1;
+                    DateTime d = new DateTime(2026, 12, 23);
+                    Si("«de noche» empieza 10 minutos antes (22:45 no, 22:55 si, 03:00 si)", !RocolaOsGolpesDeNoche(d.AddHours(22.75), diez) && RocolaOsGolpesDeNoche(d.AddHours(22).AddMinutes(55), diez) && RocolaOsGolpesDeNoche(d.AddHours(3), diez));
+                }
+                finally { nocheOn = on; nocheDesde = de; nocheHasta = ha; RocolaOs.PonAjuste("noche_desde_min", min); rocolaOsNocheMin = -1; }
             }
 
             private static void Adelanto()

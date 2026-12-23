@@ -168,6 +168,7 @@ namespace Rocola
             r.CanalMudo = m.CanalMudo; r.Invertido = m.Invertido; r.ContinuaL = m.ContinuaL; r.ContinuaR = m.ContinuaR; r.ZumbidoHz = m.ZumbidoHz;
             r.Mp3 = RocolaOsArreglosDe(ruta);
             r.GraveTercios = m.Tercios;   // (la 59) grave limpio y la tecnica 25, como en la cadena de verdad (y en --escucha-tecnicas-b)
+            RocolaOsGrave.ForzarNoche = !dia;   // (la 59) la hora la dice la orden, no el reloj de esta maquina (antes del tono y de la ganancia)
             RocolaOsEscuchaTonoB(r, ruta);
             // la ganancia como la de la rocola (medida + lo que sube el ecualizador del dueno del billar)
             int[] eq = (int[])eqDuenoBillar.Clone();
