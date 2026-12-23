@@ -289,11 +289,12 @@ namespace Rocola
             InfVisto v = RocolaOsInfVistoDe(n.Song.Title, n.Song.Artist, n.Song.Path, n.Song.Genre);
             v.DeInf = RocolaOsInfEs(n); v.Manual = !v.DeInf;
             v.Ms = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            bool otraVez = rocolaOsInfVistos.Count > 0 && rocolaOsInfVistos[rocolaOsInfVistos.Count - 1].Llave == v.Llave;   // (al reabrir sigue la misma: ya se conto)
             RocolaOsInfRecuerda(rocolaOsInfVistos, v);
             // las navidenas: una puesta a mano tambien cuenta (la siguiente del infinito espera su turno)
             InfPieza comoPieza = new InfPieza { Titulo = v.Titulo, Disco = n.Song.Album ?? "", GeneroCrudo = v.GeneroCrudo, Genero = string.IsNullOrEmpty(v.GeneroCrudo) ? null : GenreLabel(v.GeneroCrudo) };
             if (RocolaOsInfEsNavidena(comoPieza)) rocolaOsInfDesdeNavidena = 0;
-            else if (v.DeInf && rocolaOsInfDesdeNavidena >= 0) rocolaOsInfDesdeNavidena++;
+            else if (v.DeInf && rocolaOsInfDesdeNavidena >= 0 && !otraVez) rocolaOsInfDesdeNavidena++;
             if (RocolaOsInfEncendido) RocolaOsInfGuardaHistorial();
         }
         // (la 59, bug infinito-6) ¿la del infinito que acabo antes de tiempo NO la salto el dueno? Un fallo no es un «no me gusta»: un archivo que no abre, una de
@@ -374,6 +375,8 @@ namespace Rocola
         {
             StringBuilder sb = new StringBuilder(4096);
             sb.Append("# el infinito: lo que sono en las ultimas 12 h (ms, a mano, del infinito, ruta o uri, titulo, artista, genero)\n");
+            // (la 59) cuantas van desde la ultima navidena: sin esto cada corte de luz empezaba la cuenta otra vez, a media vuelta
+            sb.Append(RocolaOsInfDesdeNavidadTxt).Append(rocolaOsInfDesdeNavidena.ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (InfVisto v in rocolaOsInfVistos)
                 sb.Append(v.Ms.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(v.Manual ? '1' : '0').Append('\t').Append(v.DeInf ? '1' : '0').Append('\t')
                   .Append(Limpio(v.Llave)).Append('\t').Append(Limpio(v.Titulo)).Append('\t').Append(Limpio(v.Artista)).Append('\t').Append(Limpio(v.GeneroCrudo)).Append('\n');
@@ -386,6 +389,7 @@ namespace Rocola
                 finally { Interlocked.Exchange(ref rocolaOsInfGuardando, 0); }
             });
         }
+        private const string RocolaOsInfDesdeNavidadTxt = "#desde_navidena=";
         private static string Limpio(string s) { return (s ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' '); }
         private void RocolaOsInfLeeHistorial()
         {
@@ -394,14 +398,17 @@ namespace Rocola
                 string ruta = RocolaOs.Datos(RocolaOsInfArchivoHistorial);
                 if (!File.Exists(ruta)) return;
                 long corte = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - RocolaOsInfHistorialMs;
+                int desde = -1;
                 foreach (string r in File.ReadAllLines(ruta, Encoding.UTF8))
                 {
+                    if (r.StartsWith(RocolaOsInfDesdeNavidadTxt, StringComparison.Ordinal)) { if (!int.TryParse(r.Substring(RocolaOsInfDesdeNavidadTxt.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out desde)) desde = -1; continue; }
                     if (r.Length == 0 || r[0] == '#') continue;
                     string[] c = r.Split('\t');
                     long ms; if (c.Length < 7 || !long.TryParse(c[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out ms) || ms < corte) continue;
                     InfVisto v = RocolaOsInfVistoDe(c[4], c[5], c[3], c[6]); v.Ms = ms; v.Manual = c[1] == "1"; v.DeInf = c[2] == "1";
                     rocolaOsInfVistos.Add(v);
                 }
+                if (desde >= 0 && rocolaOsInfVistos.Count > 0) rocolaOsInfDesdeNavidena = desde;   // (solo la misma noche; si no, la primera a media vuelta)
                 if (rocolaOsInfVistos.Count > 0) RocolaOs.Apunta(RocolaOsInfFuncion, "lo que sono en las ultimas 12 h: " + rocolaOsInfVistos.Count + " canciones (de " + RocolaOsInfArchivoHistorial + ")");
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsInfFuncion, "leer lo que sono", ex); }
