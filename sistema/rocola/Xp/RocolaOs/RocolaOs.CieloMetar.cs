@@ -48,7 +48,7 @@ namespace Rocola
         internal const double FrescoMin = 90;       // un METAR de mas de 90 min ya no manda (con clima_real=0)
         // (la 59, clima_real) el METAR llega cada hora: pesa entero 70 min y se va apagando hasta los 120 (antes se iba borrando cada hora)
         internal const double EnteroMin = 70, RealMin = 120;
-        internal static double Vigencia { get { return RocolaOs.AjusteSiNo(RocolaOsCieloReal.Clave) ? RealMin : FrescoMin; } }
+        internal static double Vigencia { get { return RocolaOsCieloReal.Pedida ? RealMin : FrescoMin; } }
         // cuanto pesa lo observado (0 a 1) segun su edad en segundos
         internal static float Peso(long edadS) { return Math.Max(0f, Math.Min(1f, (float)((RealMin * 60 - edadS) / ((RealMin - EnteroMin) * 60)))); }
         internal const double CercaKm = 40;         // la estacion tiene que estar a 40 km o menos del bar

@@ -205,6 +205,7 @@ namespace Rocola
         internal const int LadoSol = 128;
         internal const float RadioTextura = 100f / 33f * 1.15f;   // (el disco de la maqueta: 33 px a 1024 de alto, o sea 1,15 veces el de antes)
         private IntPtr tex; private float texU, texV; private int espera;
+        private GpuStarfield de;   // con que campo de estrellas se hizo la imagen (al apagar y encender el dibujo por tarjeta es otro)
         private readonly Tarjeta.Vtx[] cuad = new Tarjeta.Vtx[6];
         internal static SKBitmap HorneaSol()
         {
@@ -228,9 +229,12 @@ namespace Rocola
         internal override void Prepara(GpuPanel p)
         {
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
-            if (f == null || !f.DN2 || !f.SolNuevo || tex != IntPtr.Zero || --espera > 0) return;
+            if (f == null || !f.DN2 || !f.SolNuevo) return;
             GpuStarfield st = p.RocolaOsEstrellas;
             if (st == null) return;
+            if (tex != IntPtr.Zero && !ReferenceEquals(de, st)) tex = IntPtr.Zero;   // (la imagen murio con el de antes)
+            if (tex != IntPtr.Zero || --espera > 0) return;
+            de = st;
             using (SKBitmap b = HorneaSol()) tex = st.CreateOverlay(b, out texU, out texV);
             if (tex == IntPtr.Zero) { espera = 600; RocolaOs.Apunta("cielo", "el sol nuevo: la tarjeta no dio la textura; se vuelve a intentar"); }
         }
@@ -280,7 +284,7 @@ namespace Rocola
             if (f.SolNuevo)
             {
                 // (la 59) UN cuadro con la textura hecha una vez, en lugar de los dos halos y el disco
-                if (tex == IntPtr.Zero) return;
+                if (tex == IntPtr.Zero || !ReferenceEquals(de, st)) return;
                 float blanco = RocolaOsCieloAstros.Paso(sAlt, 2.0, 16.0);
                 uint tinte = Tinte(blanco);
                 float alfa = kDisco * RocolaOsCielo.CuerpoDe(e.Calma) * RocolaOsCielo59.TapaAstro * Math.Max(kHalo, sAlt > -1.0 ? 1f : 0f) * RocolaOsCielo59.FueraDeTexto(x, y, r);

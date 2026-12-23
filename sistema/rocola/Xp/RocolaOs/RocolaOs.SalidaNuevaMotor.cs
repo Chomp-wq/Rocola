@@ -332,6 +332,7 @@ namespace Rocola
             if (adelante > PeriodoAbierto) Thread.Sleep((int)Math.Min(100, adelante * 1000.0 / Tasa));
         }
 
+        private static bool pruebaAntes;   // (la prueba a solas del bloque anterior)
         // LA MEZCLA DE UN PERIODO: las fuentes, el volumen, la proteccion y la cuantizacion (en «bytes»)
         private static void Mezcla(int n, long tarjeta)
         {
@@ -350,6 +351,8 @@ namespace Rocola
                 for (int i = 0; i < fs.Length; i++) fs[i].Toma(mezcla, n, tarjeta, tal);
                 if (tal) { try { ex.Genera(mezcla, n); } catch (Exception e) { RocolaOs.Falla(NombreFuncion, "la prueba de sonido (o el tono de la medida)", e); SueltaPrueba(ex); } }
             }
+            if (tal && !pruebaAntes) RocolaOsRetardoCanal.Vacia();   // (la 59) al empezar una prueba a solas: que el canal retrasado no suelte despues la musica de antes
+            pruebaAntes = tal;
             if (!tal) RocolaOsRetardoCanal.Aplica(mezcla, n);   // (55, TEC) la tecnica 9: un canal retrasado (apagada, no toca nada; la 59: se llama siempre para que al quitarla pase con su cruce)
             // el volumen del dueno (rampa de 10 ms) y la prueba
             float objetivo = mudo ? 0f : (float)Math.Pow(10.0, volumenDb / 20.0);

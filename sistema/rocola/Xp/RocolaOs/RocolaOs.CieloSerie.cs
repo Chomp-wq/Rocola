@@ -247,7 +247,9 @@ namespace Rocola
             RocolaOsCieloMuestra m = deTipo.Copia();
             viento10 = m.Viento;
             if (s == null) return m;
-            int codigo = (int)Si(s.En(t, RocolaOsCieloSerie.Codigo), 0f);
+            float cod = s.En(t, RocolaOsCieloSerie.Codigo), vis = s.En(t, RocolaOsCieloSerie.Vis);
+            bool hayCodigo = !float.IsNaN(cod);   // (sin codigo o sin visibilidad no se toma por «cielo limpio»: valen los del tiempo de ahora)
+            int codigo = hayCodigo ? (int)cod : 0;
             float total = U(Si(s.En(t, RocolaOsCieloSerie.Total), deTipo.Total));
             m.Bajas = U(Si(s.En(t, RocolaOsCieloSerie.Bajas), total * 0.75f));
             m.Medias = U(Si(s.En(t, RocolaOsCieloSerie.Medias), total * 0.4f));
@@ -260,7 +262,9 @@ namespace Rocola
             m.Tormenta = codigo >= 95 ? 1f : 0.45f * U((cape - 600f) / 1400f) * U(mm);   // (con mucha energia en el aire y lluvia: posible)
             m.Desarrollo = U((cape - 300f) / 1700f) * U(m.Bajas * 3f);
             if (codigo >= 95) m.Desarrollo = 1f; else if (codigo >= 80 && codigo <= 82) m.Desarrollo = Math.Max(m.Desarrollo, 0.5f);
-            float bruma = RocolaOsCieloObs.BrumaDeVisibilidad(s.En(t, RocolaOsCieloSerie.Vis));
+            if (!hayCodigo) { m.Tormenta = Math.Max(m.Tormenta, deTipo.Tormenta); m.Desarrollo = Math.Max(m.Desarrollo, deTipo.Desarrollo); }
+            float bruma = RocolaOsCieloObs.BrumaDeVisibilidad(vis);
+            if (float.IsNaN(vis)) bruma = Math.Max(bruma, deTipo.Bruma);
             bruma = Math.Max(bruma, 0.2f * U((Si(s.En(t, RocolaOsCieloSerie.Humedad), 0f) - 85f) / 15f));
             bruma = Math.Max(bruma, 0.12f * U(mm + nieve));
             if (codigo == 45 || codigo == 48) bruma = Math.Max(bruma, 0.6f);

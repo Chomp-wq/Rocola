@@ -230,7 +230,8 @@ namespace Rocola
                 UnicaTarjeta.Nueva("PARA QUIEN NO SABE USARLA", unicaCVerde2, 0,
                     UnicaB.Funcion("Guía en la atracción", "Cada tanto, una animación de 11 pasos: moneda, flechas, verde, cola, buscador y ayuda.", RocolaOsFv3.F6, nuevo: true),
                     UnicaB.Funcion("«¿Necesitas ayuda?»", "La estrella lo pregunta si echan moneda y no eligen. VERDE sí, ROJO no.", RocolaOsFv3.F18, nuevo: true),
-                    UnicaB.Funcion("Teclado fácil en el buscador", "Letras en orden ABC, más grandes, y sugerencias grandes.", RocolaOsFv3.F14, nuevo: true)),
+                    UnicaB.Funcion("Teclado fácil en el buscador", "Letras en orden ABC, más grandes, y sugerencias grandes.", RocolaOsFv3.F14, nuevo: true),
+                    UnicaB.Os("No me acuerdo quién canta", "La estrella adivina el artista con preguntas.", RocolaOsAdivina.Nombre, nuevo: true)),
                 // (la 59) como se usa con los botones (RocolaOs.UsoBotones.cs)
                 UnicaTarjeta.Nueva("LOS BOTONES", unicaCAzul2, 1,
                     // (el dueno, 22-12-2026: «un seleccionador que me permita elegir entre abrir el buscador y asistente con el rojo o la version anterior»)

@@ -16,7 +16,7 @@ namespace Rocola
         private float rocolaOsSenalaX, rocolaOsSenalaY;
 
         // la pagina del globo tiene opciones que se deslizan (la de XP y las de Spotify)
-        private bool RocolaOsAyudaPaginaOpciones() { return asistenteEstado.Visible && !asistenteEstado.Guia && (asistenteEstado.Pagina == 0 || asistenteEstado.Pagina == 40 || asistenteEstado.Pagina == 41); }
+        private bool RocolaOsAyudaPaginaOpciones() { return asistenteEstado.Visible && !asistenteEstado.Guia && (asistenteEstado.Pagina == 0 || asistenteEstado.Pagina == 40 || asistenteEstado.Pagina == 41 || asistenteEstado.Pagina == 42 || asistenteEstado.Pagina == 43); }
 
         // a que senala: en la pregunta, a la opcion elegida (por donde va la luz); en la guia, a lo que hay que usar
         private void RocolaOsAyudaSenala(float cx, float cy, float r, AsistenteExpresionGpu e)

@@ -14,9 +14,19 @@ namespace Rocola
         // Spotify. null = el de XP.
         private SKBitmap RocolaOsAsistenteMenuPinta(int w, int h, int seleccion)
         {
+            if (RocolaOsAdvPintando) return RocolaOsAdvGlobo(w, h, seleccion);   // (la 59) «No me acuerdo quien canta»
             if (rocolaOsMrMenu) return RocolaOsMenuPinta(w, h, seleccion);   // (la 59) el menu del boton rojo
             if (rocolaOsF18) return RocolaOsFv3AyudaPinta(w, h);   // (la 55, FV3, F18) «¿Necesitas ayuda?» con VERDE = si y ROJO = no
-            if (!rocolaOsAsSpotify) return null;
+            bool adv = advEnPregunta && rocolaOsAsMenu == 0;
+            if (!rocolaOsAsSpotify && !adv) return null;
+            if (!rocolaOsAsSpotify)
+                return RocolaOsPintaPregunta(w, h, seleccion, "¡HOLA! TE ACOMPAÑO PASO A PASO", "¿Qué quieres hacer?",
+                    "Elige y yo te voy señalando qué botón tocar. Tú lo haces y la música sigue sonando.",
+                    new[] { "Poner una canción", "Buscar una canción por su nombre", "Aprender a moverme", "No me acuerdo quién canta" }, "salir");
+            if (adv)
+                return RocolaOsPintaPregunta(w, h, seleccion, "¡HOLA! TE ACOMPAÑO PASO A PASO", "¿Qué quieres hacer?",
+                    "Elige y yo te voy señalando qué botón tocar.",
+                    new[] { "Poner una canción", "Buscar una canción por su nombre", "Aprender a moverme", "Canciones de Spotify", "No me acuerdo quién canta" }, "salir");
             if (rocolaOsAsMenu == 0)
                 return RocolaOsPintaPregunta(w, h, seleccion, "¡HOLA! TE ACOMPAÑO PASO A PASO", "¿Qué quieres hacer?",
                     "Elige y yo te voy señalando qué botón tocar. Tú lo haces y la música sigue sonando.",
@@ -52,8 +62,8 @@ namespace Rocola
                 { Pixel.Traza(g, borde, halo, suave, medio, copia); Pixel.Rellena(g, borde, vidrio, suave, medio, copia); Pixel.Traza(g, borde, brillo, suave, medio, copia); }
                 int x = AsistenteGloboMargen(w), tw = Math.Max(1, w - x - Math.Max(12, w / 20));
                 TextoGdiPlus.Escribe(g, arriba, pequeno, ajuste, azul, new RectangleF(x, h * .045f, tw, h * .06f), null, copia, medio);
-                TextoGdiPlus.Escribe(g, pregunta, titulo, ajuste, blanco, new RectangleF(x, h * .12f, tw, h * .17f), null, copia, medio);
-                TextoGdiPlus.Escribe(g, explica, cuerpo, ajuste, tenue, new RectangleF(x, h * .30f, tw, opciones > AsistenteOpciones ? h * .16f : h * .19f), null, copia, medio);
+                TextoGdiPlus.Escribe(g, pregunta, advEnPregunta ? RocolaOsP1024.TituloAyuda(titulo, pregunta, tw) : titulo, ajuste, blanco, new RectangleF(x, h * .12f, tw, h * .17f), null, copia, medio);
+                TextoGdiPlus.Escribe(g, explica, cuerpo, ajuste, tenue, new RectangleF(x, h * .30f, tw, opciones > 4 ? h * .12f : opciones > AsistenteOpciones ? h * .16f : h * .19f), null, copia, medio);
                 formato.Vertical = Alinea.Centro; formato.Banderas = BanderasTexto.SinPartir;
                 Color rojo = Color.FromArgb(228, 72, 72), verdeC = Color.FromArgb(70, 200, 105), apagado = Color.FromArgb(104, 112, 134);
                 Rectangle r0 = AsistenteOpcionRect(w, h, 0);
