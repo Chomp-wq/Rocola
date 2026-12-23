@@ -48,6 +48,7 @@ Este archivo dice SOLO lo que hoy vale: reglas, decisiones del dueño en vigor y
 
 ## 6. Sonido
 - Una sola cadena: la A (normal) y la B (MODO BILLAR: mono, paso alto, curva, bajo virtual), la del bar. Ganancia FIJA por canción: objetivo -18 LUFS, techo -1 dBTP; las que no caben quedan más bajas. NADA mueve el volumen a media canción, salvo las técnicas 1, 4 y 5 (decisión expresa) y las rampas del modo noche.
+- ECUALIZADOR AUTOMÁTICO del modo billar (`eq_auto_billar`; 23-12-2026, tras oír los pares: «El ecualizador me gustó, entrará en la 59»): ENCENDIDO de fábrica, con interruptor. Pone las diez barras una vez por canción, antes de sonar, con lo ya medido, y no las mueve hasta que acaba; las del dueño quedan guardadas y lo que mueva se suma como retoque; sustituye a la técnica 25 y a «Grave limpio» en la B; de noche nunca da más grave que antes. `pico_real` sigue apagado: no lo ha oído.
 - Cambiar la curva o el paso alto de la B cambia su huella y obliga a medir otra vez toda la biblioteca (días): hacerlo solo una vez y juntos. El ecualizador del dueño (10 bandas, dos memorias) no la cambia.
 - La que no está medida se mide rápido al pedirla («Preparando canción…»). Sin medir, la estimación aprende de la biblioteca; Spotify la primera vez usa la mediana de las de Spotify medidas.
 - Sustitución invisible (`calidad_spotify`): un MP3 que suena claramente peor (corte bajo 16 kHz, menos de 128 kbps en CBR o menos de 44,1 kHz) suena desde Spotify sin ningún cambio visible, solo con pareja segura.
