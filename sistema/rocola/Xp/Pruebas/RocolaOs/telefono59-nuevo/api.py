@@ -589,6 +589,18 @@ def escena_spotify():
         def art():
             v.clear(); v.update(get('api/c59/artista', clave=sa[0]['clave'])); return v.get('buscando') == 0
         si('abrir un artista de Spotify', espera(art, 40) and 'mejores' in v and 'discos' in v, v)
+    if sd:   # (cel-3) la rocola se reabre con el disco de Spotify abierto en el celular: se recupera por su id, aunque tampoco quede en su memoria de disco
+        v0 = dict(get('api/c59/disco', clave=sd[0]['clave'])); r.cierra(signal.SIGUSR1)
+        for raiz, _, fs in os.walk(r.d):
+            for f in fs:
+                if sd[0]['clave'][3:] in f: os.remove(os.path.join(raiz, f))
+        if not r.arranca(): return
+        espera(lambda: get('api/estado').get('pedir', {}).get('spotify', {}).get('ok'), 30)
+        si('tras reabrir, el disco de Spotify abierto se recupera por su id (%d canciones)' % len(v0.get('canciones', [])), espera(abre, 40) and [x['titulo'] for x in v['canciones']] == [x['titulo'] for x in v0['canciones']], (sd[0]['clave'], v))
+        if v.get('canciones'):
+            s, p = pide('POST', 'api/pedir/poner', id=v['canciones'][0]['ref'])   # (la ultima del disco es la ultima de la fila: esa no se puede repetir)
+            si('... y una de sus canciones se pone (%s «%s»)' % (s, p.get('error')), s == 200)
+        si('una clave de Spotify que no es un id no vale', pide('GET', 'api/c59/disco', clave='sd.../../x')[0] == 404)
     r.cierra(); ap.kill()
 
 def escena_apagada():

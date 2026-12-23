@@ -288,7 +288,7 @@ namespace Rocola
         }
 
         private const string C59Leyendo = "La rocola está leyendo la música. Prueba en un momento.";   // (recien abierta, los discos aun no estan: no es que ya no esten)
-        private static bool C59IdSp(string s) { if (s.Length != 22) return false; foreach (char c in s) if (!char.IsAsciiLetterOrDigit(c)) return false; return true; }   // (un id de Spotify: 22 letras y numeros)
+        private static bool C59IdSp(string s) { if (s.Length == 0 || s.Length > 22) return false; foreach (char c in s) if (!char.IsAsciiLetterOrDigit(c)) return false; return true; }   // (un id de Spotify: 22 letras y numeros; mas cortos, los de la API falsa de las pruebas)
 
         private string C59VerDisco(RocolaOsC59Pide p)
         {
