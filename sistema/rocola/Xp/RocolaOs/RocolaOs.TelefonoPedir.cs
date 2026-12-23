@@ -236,7 +236,7 @@ namespace Rocola
                     .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(n))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(n))).Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(TfTapa(n))).Append('}');
             }
             s.Append(",\"cola\":[");
-            int hay = queue.Count, mostrar = Math.Min(hay, 80);
+            int hay = queue.Count, mostrar = Math.Min(hay, RocolaOsFiestaFilaTotal);
             for (int i = 0; i < mostrar; i++)
             {
                 PlayItem q = queue[i]; if (q == null) continue;
@@ -508,7 +508,7 @@ namespace Rocola
             codigo = 200; mal = null;
             TfResultado res;
             if (!tfRes.TryGetValue(id, out res) || res.Hasta < Environment.TickCount64) { codigo = 404; mal = "Esa búsqueda ya caducó. Busca otra vez."; return null; }
-            if (queue.Count >= TfFilaMax) { codigo = 409; mal = "La fila está llena (" + TfFilaMax + "). Espera a que suene alguna."; return null; }
+            if (TfFilaVa >= TfFilaMax) { codigo = 409; mal = "La fila está llena (" + TfFilaMax + "). Espera a que suene alguna."; return null; }
             if (credits >= int.MaxValue - 4) { codigo = 409; mal = "Hay demasiados créditos en la rocola."; return null; }
             int quedan;
             if (!RocolaOsTelefonoPedir.PasaTope(nombre, out quedan, TfMinutoMax)) { codigo = 429; mal = "Ya pusiste " + TfMinutoMax + " canciones en este minuto. Espera un poco."; return null; }
@@ -599,7 +599,7 @@ namespace Rocola
             codigo = 200; mal = null;
             TfDeshacer d = tfDeshacer;
             if (d == null || Environment.TickCount64 > d.Hasta) { tfDeshacer = null; codigo = 409; mal = "Ya pasó el tiempo para deshacer."; return null; }
-            if (queue.Count >= TfFilaMax + 1) { codigo = 409; mal = "La fila está llena."; return null; }
+            if (queue.Count > RocolaOsFiestaFilaTotal) { codigo = 409; mal = "La fila está llena."; return null; }
             if (d.Indice <= 0 && !RocolaOsTfSueltaRelevo()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
             if (d.Devuelto)
             {

@@ -74,7 +74,7 @@ namespace Rocola
             C59ModosLee();   // (tras una reapertura la primera foto sale antes del primer latido)
             double resta = C59Resta(), seg = resta;
             b.Append("\"fila\":[");
-            int mostrar = Math.Min(queue.Count, 80), n = 0;   // (80: lo que entra en la fiesta se sigue viendo al acabar)
+            int mostrar = Math.Min(queue.Count, RocolaOsFiestaFilaTotal), n = 0;   // (110: lo que entra en la fiesta, con las de los invitados, se sigue viendo al acabar)
             for (int i = 0; i < mostrar; i++)
             {
                 PlayItem q = queue[i]; if (q == null) continue;
@@ -142,7 +142,7 @@ namespace Rocola
             int entraron = 0; List<long> ids = new List<long>(); PlayItem primera = null; string porque = null;
             foreach (C59Cancion c in d.Canciones)
             {
-                if (queue.Count >= TfFilaMax) { porque = "La fila está llena."; break; }
+                if (TfFilaVa >= TfFilaMax) { porque = "La fila está llena."; break; }
                 if (credits >= int.MaxValue - 4) { porque = "Hay demasiados créditos en la rocola."; break; }
                 PlayItem it; string m;
                 bool ok = c.Spotify != null ? TfPoneSpotify(p.Nombre, c.Spotify, out it, out m) : TfPoneLocal(p.Nombre, c.Pista, d.Album, out it, out m);
@@ -279,7 +279,9 @@ namespace Rocola
             try
             {
                 PlayItem n = nowPlaying;
-                if (!C59DeTelefono(n) || queue.Count > (RocolaOsFiestaVa ? RocolaOsFiestaFilaDueno : RocolaOsTelefonoPedir.FilaMaxima)) return;   // (la 59) el tope de la fila que el dueno pudo cargar (en la fiesta, 80); la primera sale enseguida a sonar
+                if (!C59DeTelefono(n)) return;
+                int delTelefono = 0; foreach (PlayItem q in queue) if (C59DeTelefono(q)) delTelefono++;   // (lo de los clientes y los invitados no cuenta: con la fila llena de ellos, la lista perdia una cancion cada vez)
+                if (delTelefono > (RocolaOsFiestaVa ? RocolaOsFiestaFilaDueno : RocolaOsTelefonoPedir.FilaMaxima)) return;   // (la 59) el tope de la fila que el dueno pudo cargar (en la fiesta, 80); la primera sale enseguida a sonar
                 IAudioSource r = reader; if (r == null) return;
                 double tot = r.TotalTime.TotalSeconds, va = r.CurrentTime.TotalSeconds;
                 if (!(tot > 0) || tot - va > Math.Max(10, tot * 0.1)) return;   // (cortada a medias: no se repite)
