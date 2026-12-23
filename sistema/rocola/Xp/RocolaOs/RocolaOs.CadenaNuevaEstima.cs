@@ -196,7 +196,7 @@ namespace Rocola
                     foreach (RocolaOsMedidaNueva m in tuyas)
                     {
                         if (m.Muda || double.IsInfinity(m.Lufs) || m.Lufs < -70) continue;
-                        RocolaOsAprendida.Par p = new RocolaOsAprendida.Par { L = m.Lufs, Tp = m.TpDb, Lkfs = double.NaN, PicoXp = double.NaN, LRms = double.NaN };
+                        RocolaOsAprendida.Par p = new RocolaOsAprendida.Par { L = m.Lufs, Tp = m.TpCurvaDb, Lkfs = double.NaN, PicoXp = double.NaN, LRms = double.NaN };
                         SonoridadIntegrada s = new SonoridadIntegrada(); bool hay;
                         lock (integCerrojo) hay = integCache != null && integCache.TryGetValue(m.Ruta, out s);
                         if (hay && s.Valida && !s.Muda && !float.IsNaN(s.Lkfs)) { p.Lkfs = s.Lkfs; if (s.ConPicos) p.PicoXp = s.PicoDb; }

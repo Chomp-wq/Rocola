@@ -50,6 +50,18 @@ namespace Rocola
                         "caja de " + s.ToString("0") + " (" + alto + "): cara de frente " + frente.ToString("0") + ", lo mas ancho " + peor.ToString("0"));
                 }
 
+            // lo que suena en grande: el cubo se apoya abajo gire como gire, y en la barra chica no se mueve
+            {
+                bool apoya = true;
+                for (double g = 0; g < 6.4; g += .01)
+                {
+                    float y0 = RocolaOsVivaCu.Pisa(24, 765, 251, 251, g, 1024, 1f), a = 24, b = y0, c = 251, d = 251;
+                    RocolaOsVivaCu.Caja(ref a, ref b, ref c, ref d, g, 1024);
+                    apoya &= Math.Abs(b + d - 1016) < .02f;
+                }
+                Mira(apoya && RocolaOsVivaCu.Pisa(24, 765, 251, 251, .7, 1024, 0f) == 765, "la portada grande de lo que suena llega hasta abajo en todo el giro");
+            }
+
             // el giro: derecho al empezar, un cuarto de vuelta justo al cambiar de disco y sin saltos
             double ciclo = Form1.VitrinaCiclo, quieto = Form1.VitrinaQuieto;
             Mira(Math.Abs(RocolaOsVivaCu.AnguloVitrina(quieto, .28)) < 1e-6, "al empezar el cambio el cubo esta derecho");

@@ -309,7 +309,7 @@ namespace Rocola
             }
             List<string> rutas = new List<string>();
             if (a.Tracks != null) for (int i = 0; i < a.Tracks.Count; i++) rutas.Add(a.Tracks[i].Path);
-            bool pedidas; List<int> top = MasPedidas(rutas, songCounts, out pedidas);
+            IDictionary<string, int> cuentas = RocolaOsDpCuentasFicha(a, rutas); bool pedidas; List<int> top = MasPedidas(rutas, cuentas, out pedidas);   // ROCOLA OS g2380: (XP) bool pedidas; List<int> top = MasPedidas(rutas, songCounts, out pedidas); — (la 59, disco_pedidas) las veces de la ficha y de la lista del disco salen de la misma funcion (RocolaOs/RocolaOs.DiscoPedidas.cs)
             int enCola = 0;
             for (int i = 0; i < queue.Count; i++) if (queue[i] != null && ReferenceEquals(queue[i].Disc, a)) enCola++;
             int can, vid; double seg; CuentaDisco(a, out can, out vid, out seg);
@@ -320,7 +320,7 @@ namespace Rocola
             {
                 Track t = a.Tracks[top[k]];
                 filas[k] = TituloSinPista(t.ToString()); durs[k] = DurText(t.Path);
-                int v = 0; if (t.Path != null) songCounts.TryGetValue(t.Path, out v); veces[k] = v;
+                int v = 0; if (t.Path != null) cuentas.TryGetValue(t.Path, out v); veces[k] = v;   // ROCOLA OS g2381: (XP) int v = 0; if (t.Path != null) songCounts.TryGetValue(t.Path, out v); veces[k] = v; — (la 59, disco_pedidas) las mismas cuentas
             }
             // Arriba el artista y debajo el disco, como en el boceto; si el disco no trae artista, solo su nombre.
             string artista = string.IsNullOrEmpty(a.Artist) ? a.Name : a.Artist;
@@ -414,7 +414,7 @@ namespace Rocola
                     float yk = yf + k * altoF;
                     RectangleF rc = new RectangleF(pad, yk + 3f * u, altoF - 6f * u, altoF - 6f * u);
                     using (SKPaint pc = new SKPaint { Color = Color.FromArgb(200, ColaVerde).Sk(), StrokeWidth = 1.2f }) Pixel.TrazaOvalo(g, rc, pc, suave);   // EN LINUX: Pen(color, 1,2) y g.DrawEllipse (Nativo/Pixel.cs)
-                    br.Color = ColaVerde.Sk(); TextoGdiPlus.Escribe(g, (k + 1).ToString(), fMin, ajuste, br, rc, cen);   // EN LINUX: el color del pincel y g.DrawString
+                    if (!RocolaOsDpFicha(g, k, rc, veces, fam)) { br.Color = ColaVerde.Sk(); TextoGdiPlus.Escribe(g, (k + 1).ToString(), fMin, ajuste, br, rc, cen); }   // ROCOLA OS g2382: (XP) br.Color = ColaVerde.Sk(); TextoGdiPlus.Escribe(g, (k + 1).ToString(), fMin, ajuste, br, rc, cen);   // EN LINUX: el color del pincel y g.DrawString — (la 59, disco_pedidas) las 3 mas pedidas de la ficha, con oro, plata y bronce, como dentro del disco
                     float xt = rc.Right + 9f * u, derecha = w - pad;
                     if (pedidas && veces != null && k < veces.Length && veces[k] > 0)
                     {

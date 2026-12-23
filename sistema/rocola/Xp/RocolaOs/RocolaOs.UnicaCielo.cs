@@ -36,7 +36,7 @@ namespace Rocola
             {
                 Id = "cielo", Nombre = "Cielo", Orden = 50, Color = unicaCAqua,
                 Subtitulo = "El fondo de la rocola: la hora, el clima y las fiestas.",
-                Pestanas = new[] { "Día y noche", "Aurora y nebulosas", "Clima y fiestas", "Colores", "Probar" },
+                Pestanas = new[] { "Día y noche", "Aurora y nebulosas", "Clima y fiestas", "Colores", "Probar", "Estilo" },
                 Hojas = new[] { "bar" },
                 Tarjetas = (f, u, p) => f.UnicaCieloTarjetas(u, p),
                 Hoja = (f, u, n) => n == "bar" ? f.UnicaHojaBar(u) : null,
@@ -51,8 +51,42 @@ namespace Rocola
                 case 1: return UnicaCieloAurora(u);
                 case 2: return UnicaCieloClimaFiestas(u);
                 case 3: return UnicaCieloColores(u);
-                default: return UnicaCieloProbar(u);
+                case 4: return UnicaCieloProbar(u);
+                default: return UnicaCieloVivo(u);
             }
+        }
+
+        // ================================================================== 6. (la 59, «El cielo vivo») EL CIELO CALCULADO EN LA TARJETA
+        private UnicaTarjeta[] UnicaCieloVivo(UnicaCtx u)
+        {
+            Func<string> sinCielo = UnicaB.Idea("cielo", "Cielo vivo");
+            // lo que solo vale para el nuevo: apagado con el anterior. El detalle se puede escoger aunque la medida haya dicho que no.
+            Func<string> anterior = () => RocolaOs.AjusteSiNo(RocolaOsCn.Clave) ? null : "Solo con el estilo «Nuevo».";
+            Func<string> sinDetalle = UnicaB.Primero(sinCielo, anterior, () => UnicaCieloRoto ? "Tu equipo no puede con el nuevo." : null);
+            Func<string> sinNuevo = UnicaB.Primero(sinDetalle, () => UnicaCieloNoPuede ? "Tu equipo no puede con el nuevo." : null);
+            return new[]
+            {
+                UnicaTarjeta.Nueva("EL CIELO DE VERDAD", unicaCAqua, -1,
+                    UnicaFilas.Eleccion("Estilo del cielo", "Nuevo: como de verdad. Anterior: el de antes.", new[] { "Anterior", "Nuevo" },
+                        () => RocolaOs.AjusteSiNo(RocolaOsCn.Clave) ? 1 : 0, UnicaCieloPonEstilo, fabrica: 1, clave: RocolaOsCn.Clave, motivo: sinCielo),
+                    UnicaFilas.ConCondicion(UnicaFilas.Texto(() => "Tu equipo no puede con el nuevo: se ve el anterior.", () => UnicaLuz.Aviso),
+                        () => !(RocolaOs.AjusteSiNo(RocolaOsCn.Clave) && UnicaCieloNoPuede)),
+                    UnicaB.Os("Su luz en los discos y el vidrio", "El sol o la luna alumbran lo demás.", "cielo_nuevo_luz", sinNuevo, nuevo: true),
+                    UnicaB.Os("Estrellas grandes con la música", "De noche crecen y chispean con la canción.", "cielo_nuevo_grandes", sinNuevo, nuevo: true),
+                    UnicaFilas.Eleccion("Detalle", "Auto: la rocola se mide y deja el que no le pese.", new[] { "Auto", "Ligero", "Medio", "Alto" },
+                        () => Math.Max(0, Math.Min(3, RocolaOs.AjusteEntero("cielo_nuevo_nivel"))), k => RocolaOs.PonAjuste("cielo_nuevo_nivel", k.ToString(CultureInfo.InvariantCulture)),
+                        fabrica: 0, clave: "cielo_nuevo_nivel", motivo: sinDetalle)),
+            };
+        }
+
+        // al momento, sin reabrir; volver a escoger «Nuevo» hace que la rocola se mida otra vez
+        private static void UnicaCieloPonEstilo(int k)
+        {
+            UnicaB.Pon(RocolaOsCn.Clave, k == 1);
+            RocolaOsCn.Lee();
+#if ROCOLA_GPU
+            if (k == 1) RocolaOsCnMide.Olvida();
+#endif
         }
 
         // ================================================================== 1. DIA Y NOCHE
@@ -60,12 +94,13 @@ namespace Rocola
         {
             Form1 f = this;
             Func<string> sinCielo = UnicaB.Idea("cielo", "Cielo vivo");
+            Func<string> yaNuevo = () => RocolaOs.AjusteSiNo(RocolaOsCn.Clave) && !UnicaCieloNoPuede ? "Ya viene en el cielo nuevo." : null;
             Func<string> sinLunaReal = UnicaB.Primero(sinCielo, UnicaB.Idea("luna_real", "La luna de verdad"));
             return new[]
             {
                 UnicaTarjeta.Nueva("EL CIELO", unicaCAqua, 0,
                     UnicaB.Funcion("Cielo vivo", "Sigue la hora de afuera: amanecer, día, atardecer y noche.", "cielo"),
-                    UnicaB.Os("El sol cruza el cielo", "Siempre detrás de todo.", "sol", sinCielo),
+                    UnicaB.Os("El sol cruza el cielo", "Siempre detrás de todo.", "sol", UnicaB.Primero(sinCielo, yaNuevo)),
                     // la luna: tres estados que salen de DOS ajustes de hoy (luna_camino de Ctrl+F4 y luna_del_cielo= de Ctrl+F3)
                     UnicaFilas.Eleccion("La luna", "Con su fase de verdad.", new[] { "Su camino", "Su sitio", "Sin luna" },
                         () => !f.lunaDelCielo ? 2 : (RocolaOs.AjusteSiNo("luna_camino") ? 0 : 1),
@@ -74,10 +109,10 @@ namespace Rocola
                     UnicaB.Os("La luna de verdad", "El mapa real de la luna, con su relieve.", "luna_real", sinCielo),
                     UnicaB.Os("Nubes pintadas", "Con la luz del sol o de la luna.", "nubes", sinCielo)),
                 // (la 59) dos interruptores, cada uno con sus dos claves (cielo_colores + astro_luz y sol_nuevo + luna_nueva)
-                UnicaTarjeta.Nueva("CIELO NUEVO", unicaCAqua, 0,
-                    UnicaDos("Colores de cada hora", "Con las nubes y neblina de afuera.", "cielo_colores", "astro_luz", sinCielo),
-                    UnicaDos("Sol y luna nuevos", "Más grande la luna, con su luz.", "sol_nuevo", "luna_nueva", sinCielo),
-                    UnicaB.Os("Nubes con volumen", "Con sombra y luz; el cielo se cierra de verdad.", "nubes_volumen", UnicaB.Primero(sinCielo, UnicaB.Idea("nubes", "Nubes pintadas")), nuevo: true)),
+                UnicaTarjeta.Nueva("COLORES Y ASTROS", unicaCAqua, 0,
+                    UnicaDos("Colores de cada hora", "Con las nubes y neblina de afuera.", "cielo_colores", "astro_luz", UnicaB.Primero(sinCielo, yaNuevo)),
+                    UnicaDos("Sol y luna nuevos", "Más grande la luna, con su luz.", "sol_nuevo", "luna_nueva", UnicaB.Primero(sinCielo, yaNuevo)),
+                    UnicaB.Os("Nubes con volumen", "Con sombra y luz; el cielo se cierra de verdad.", "nubes_volumen", UnicaB.Primero(sinCielo, UnicaB.Primero(yaNuevo, UnicaB.Idea("nubes", "Nubes pintadas"))), nuevo: true)),
                 UnicaTarjeta.Nueva("LUNAS ESPECIALES", unicaCLila2, 1,
                     UnicaB.Os("Lunas especiales", "Luna de sangre y eclipses en sus fechas, superluna y luna dorada.", "lunas_especiales", sinLunaReal, nuevo: true),
                     UnicaFilas.Deslizador("Rojo de la luna de sangre", "Cuánto tiñe de rojo todo lo demás.", 0, 100,
@@ -95,6 +130,15 @@ namespace Rocola
                         UnicaFilas.Boton("Poner coordenadas…", () => f.UnicaBarPidePosicion(u), () => UnicaBarModo() != 2))),
             };
         }
+
+        // la tarjeta no puede o fallo / o ademas la medida dijo que no
+#if ROCOLA_GPU
+        private static bool UnicaCieloRoto { get { return RocolaOsCnMotor.NoPuede || RocolaOsCn.Caido; } }
+        private static bool UnicaCieloNoPuede { get { return RocolaOsCnMide.NoPuedeConElNuevo; } }
+#else
+        private static bool UnicaCieloRoto { get { return true; } }
+        private static bool UnicaCieloNoPuede { get { return true; } }
+#endif
 
         private static UnicaFila UnicaDos(string nombre, string desc, string a, string c, Func<string> motivo)
         {

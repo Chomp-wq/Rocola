@@ -356,14 +356,14 @@ namespace Rocola
                 Rectangle cover = GpuPanel.IdleCoverRect(w, h);
                 // Sin tarjeta bajo el cubo: se ve directamente el fondo del estado.
                 int tx = cover.Right + 20, tw = Math.Max(20, split - tx - 24);
-                TextoGdiPlus.Escribe(g, "A H O R A   S U E N A", small, ajuste, color, new RectangleF(24, 12, split - 40, 26 * scale), line, false, false); RocolaOsCasaMarcaFranja(g, small, ajuste, line, scale);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs)   // ROCOLA OS g833: (XP) TextoGdiPlus.Escribe(g, "A H O R A   S U E N A", small, ajuste, color, new RectangleF(24, 12, split - 40, 26 * scale), line, false, false);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs) — la marquita «Puesta por la casa» junto al rotulo (RocolaOs/RocolaOs.MusicaCasaPantalla.cs)
+                if (!RocolaOsRep59Rotulo(g, ajuste, small, color, cover, w, h)) TextoGdiPlus.Escribe(g, "A H O R A   S U E N A", small, ajuste, color, new RectangleF(24, 12, split - 40, 26 * scale), line, false, false); RocolaOsCasaMarcaFranja(g, small, ajuste, line, scale);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs)   // ROCOLA OS g833: (XP) TextoGdiPlus.Escribe(g, "A H O R A   S U E N A", small, ajuste, color, new RectangleF(24, 12, split - 40, 26 * scale), line, false, false);   // EN LINUX: g.DrawString (Nativo/TextoGdiPlus.cs) — la marquita «Puesta por la casa» junto al rotulo (RocolaOs/RocolaOs.MusicaCasaPantalla.cs)
                 float titleH = Math.Min(90, h * .28f), artistY = 56 + titleH + 6;
                 if (extra == null)
                 {
                     TextoGdiPlus.Escribe(g, title ?? "", big, ajuste, white, new RectangleF(tx, 56, tw, titleH), wrap, false, false);   // EN LINUX: g.DrawString
                     PintaTextoMovil(g, ajuste, false, false, artist ?? "", normal, color, new RectangleF(tx, artistY, tw, Math.Max(22, h - 82 - artistY)), line);   // EN LINUX: con el lienzo y su estado
                 }
-                else PintaTituloGrande(g, suave, ajuste, false, false, extra, title, artist, big, normal, small, white, color, line, tx, tw);   // en una linea   // EN LINUX: PintaTituloGrande (SuenaVivoGpu.cs, ya traducido), directo, con el lienzo y su estado, las mismas Letra y los mismos pinceles (de un color: SolidBrush) y formato
+                else if (!RocolaOsRep59Grande(g, suave, ajuste, extra, title, artist, big, white, color, line, tx, tw, w, h)) PintaTituloGrande(g, suave, ajuste, false, false, extra, title, artist, big, normal, small, white, color, line, tx, tw);   // en una linea   // EN LINUX: PintaTituloGrande (SuenaVivoGpu.cs, ya traducido), directo, con el lienzo y su estado, las mismas Letra y los mismos pinceles (de un color: SolidBrush) y formato   // ROCOLA OS g2360: (XP) else PintaTituloGrande(g, suave, ajuste, false, false, extra, title, artist, big, normal, small, white, color, line, tx, tw); — (la 59, reposo_59) el titulo, el artista y el genero, lo mas grandes que quepan (RocolaOs/RocolaOs.Reposo59Grande.cs)
                 if (badgeKind != 0)
                 {
                     Rectangle badge = GpuPanel.IdleBadgeRect(w, h);

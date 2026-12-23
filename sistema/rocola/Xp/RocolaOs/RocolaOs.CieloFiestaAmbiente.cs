@@ -135,7 +135,7 @@ namespace Rocola
 
         private void Glow(float x, float y, float r, uint rgb, float a) { if (gn < gx.Length && a > 0.01f) { gx[gn] = x; gy[gn] = y; gr[gn] = r; gc[gn] = RocolaOsFiestaMalla.Con(rgb, Math.Min(1f, a)); gn++; } }
         private static uint Pal(uint[] c, int i) { return c[Math.Abs(i) % c.Length] & 0x00FFFFFFu; }
-        private float Mueve { get { return (0.35f + 0.65f * calma) * RocolaOsCieloClimaVista.VientoK; } }   // cuanto se mecen las cosas (la calma las aquieta; el viento del clima las menea mas)
+        private float Mueve { get { return (0.35f + 0.65f * calma) * RocolaOsCieloClimaVista.VientoK * RocolaOsCnLz.Rafaga(tm); } }   // cuanto se mecen las cosas (la calma las aquieta; el viento del clima las menea mas)
 
         // ------------------------------------------------------------------ el papel picado
         // dos guirnaldas que cuelgan en curva (de -10 a la mitad y de la mitad al otro borde, 46 px de caida), con banderines de 44 x 54 px con su calado
@@ -271,8 +271,8 @@ namespace Rocola
                 float y = -marg + u * (H + 2f * marg);
                 float x = ((j + Rnd(id, 3) * 0.9f) / n) * W + (float)Math.Sin(tm * (copos ? 0.45 : 0.7) + id * 2.1) * (copos ? 34f : 20f) * S * Mueve;
                 float al = Al(x, y, 30f * S) * Math.Min(1f, Math.Min(u * 10f, (1f - u) * 10f)); if (al < 0.01f) continue;
-                if (!copos) { m.Copo(x, y, r, 0f, RocolaOsFiestaMalla.Con(0xFFFFFF, 0.85f * al)); continue; }
-                m.Copo(x, y, r, (float)(tm % 65536.0) * 0.35f * (Rnd(id, 5) > 0.5f ? 1 : -1) + id, RocolaOsFiestaMalla.Con(0xEAF4FF, 0.95f * al));
+                if (!copos) { m.Copo(x, y, r, 0f, RocolaOsFiestaMalla.Con(RocolaOsCnLz.Nieve(0xFFFFFF), 0.85f * al)); continue; }
+                m.Copo(x, y, r, (float)(tm % 65536.0) * 0.35f * (Rnd(id, 5) > 0.5f ? 1 : -1) + id, RocolaOsFiestaMalla.Con(RocolaOsCnLz.Nieve(0xEAF4FF), 0.95f * al));
                 Glow(x, y, r * 2.1f, 0xCFE4FFu, 0.22f * al * (0.4f + 0.6f * RocolaOsCielo.NocheCuadro));
             }
         }

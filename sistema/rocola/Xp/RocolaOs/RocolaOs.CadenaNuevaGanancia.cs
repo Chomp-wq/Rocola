@@ -217,7 +217,7 @@ namespace Rocola
                     if (RocolaOsSustituidaNivel.Activa)
                     {
                         // (la 58) llega a una sonoridad casi fija: la mediana de las de Spotify medidas; con el MP3 danado, sin su pico ni sus picos
-                        RocolaOsSustituidaNivel.Supuesta su = RocolaOsSustituidaNivel.FijaActiva ? RocolaOsSustituidaNivel.Supone(RocolaOsSustituidaNivel.NivelDe(r.Cadena), mp3.Lufs, mp3.TpDb) : null;
+                        RocolaOsSustituidaNivel.Supuesta su = RocolaOsSustituidaNivel.FijaActiva ? RocolaOsSustituidaNivel.Supone(RocolaOsSustituidaNivel.NivelDe(r.Cadena), mp3.Lufs, mp3.TpCurvaDb) : null;
                         if (su != null)
                         {
                             float[] pk = su.Danado ? null : mp3.PicosEq;
@@ -330,11 +330,15 @@ namespace Rocola
             bool fija = RocolaOsCadenaNuevaSpotify.PrimeraFija;
             if (!fija && RocolaOsSpotifySuya(r, out l, out tp, out como)) return;   // (28-11-2026: ESA cancion medida por XP, antes que la mediana; RocolaOs.MedidaArreglos.cs)
             List<double> ls = new List<double>(), tps = new List<double>();
+            // (la 59) con la B, primero solo las de la curva de ahora (medidas o puenteadas); con menos de las necesarias, todas como antes
+            List<double> lv = new List<double>(), tv = new List<double>();
             foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.DeSpotify(r.Cadena))
             {
                 if (m.Muda) continue;
-                ls.Add(m.Lufs); tps.Add(m.TpDb);
+                ls.Add(m.Lufs); tps.Add(m.TpCurvaDb);   // (la 59) sin el margen de las puenteadas: aqui abajo se pone el de siempre
+                if (r.Cadena != 'B' || RocolaOsMedidaTabla.HuellaVale(m.HuellaB)) { lv.Add(m.Lufs); tv.Add(m.TpCurvaDb); }
             }
+            if (lv.Count >= RocolaOsSpotifyMinimo) { ls = lv; tps = tv; }
             if (ls.Count >= RocolaOsSpotifyMinimo)
             {
                 l = RocolaOsMediana(ls); tp = RocolaOsMediana(tps) + RocolaOsSpotifyMargenDb;
@@ -364,6 +368,15 @@ namespace Rocola
             return n % 2 == 1 ? s[n / 2] : 0.5 * (s[n / 2 - 1] + s[n / 2]);
         }
 
+        // (la 59, fallas 9) en la cuenta del disco, cada pista con SU tono (tecnica 25): antes iban todas con el de la que suena y la ganancia
+        // del disco cambiaba de una pista a otra. Como al armar (RocolaOs.CadenaNueva.cs)
+        private void RocolaOsTonoDePista(RocolaOsReceta r, string ruta)
+        {
+            if (r.Cadena == 'A') { r.TonoDb = RocolaOsTonoPedidoNuevo(ruta); return; }
+            r.TonoEnteroDb = RocolaOsTonoPedidoNuevo(ruta);
+            r.TonoDb = RocolaOsGrave.SinGrave(r.TonoEnteroDb);
+        }
+
         // EL DISCO: la ganancia unica de la racha (como GananciaDeDisco, con las medidas nuevas)
         private bool RocolaOsGananciaDisco(RocolaOsReceta r, List<Track> pistas, string ruta, bool recopilatorio, out double g)
         {
@@ -376,7 +389,10 @@ namespace Rocola
                 RocolaOsMedidaNueva m = string.Equals(tr.Path, ruta, StringComparison.OrdinalIgnoreCase) ? r.Medida : RocolaOsMedidaTabla.Busca(tr.Path, r.Cadena);
                 if (m == null || m.Alg != RocolaOsMedidaNueva.Algoritmo || m.Muda) continue;
                 double dl, dtp, ot;
+                float[] tono = r.TonoDb, entero = r.TonoEnteroDb;
+                if (RocolaOsTecnicas.TonoNuevo && !string.Equals(tr.Path, ruta, StringComparison.OrdinalIgnoreCase)) RocolaOsTonoDePista(r, tr.Path);
                 RocolaOsDespues(r, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
+                r.TonoDb = tono; r.TonoEnteroDb = entero;
                 if (string.Equals(tr.Path, ruta, StringComparison.OrdinalIgnoreCase)) { r.TpAntesEqDb = m.TpDb; r.PicosEq = m.PicosEq; r.DtpOtrosDb = ot; r.TechoDb = RocolaOsCadenasNuevas.C - (m.TpDb + dtp); }
                 double lp = m.Lufs + dl, w = Math.Max(1.0, m.Segundos);
                 pot += w * Math.Pow(10.0, lp / 10.0); peso += w; medidas++;

@@ -72,10 +72,14 @@ namespace Rocola
             s.Desde = a; s.Hasta = b; s.HuecoDesde = c; s.HuecoHasta = d; s.Dura = e;
             return s.Valido;
         }
+        internal bool Puente;                              // (la 59) la de otra curva corregida a la de ahora: solo en memoria (RocolaOs.Puente59.cs)
+        internal double PuenteSobraDb;                     // (la 59) con Puente: lo que TpDb lleva de margen sobre la correccion de la curva
+        internal object PuenteHecha;                       // (la 59) en una de la tabla: su puente ya hecha (RocolaOsPuente.De); solo en memoria
+        internal double TpCurvaDb { get { return TpDb - PuenteSobraDb; } }   // el pico sin ese margen (para medianas y niveles, que ya ponen el suyo)
         internal bool Rapida;                              // (la 55, MR) una medida rapida al pedir (RocolaOs.MedidaRapida.cs): solo en memoria, nunca va a la tabla
         internal int Tasa;                                 // (28-11-2026, P6) a que tasa se midio (44 100 si se convirtio al entrar); solo en memoria, no va a la tabla
         internal bool Muda { get { return double.IsNegativeInfinity(Lufs) || Lufs < -69.0; } }
-        internal RocolaOsMedidaNueva Copia() { RocolaOsMedidaNueva m = (RocolaOsMedidaNueva)MemberwiseClone(); if (Tercios != null) m.Tercios = (float[])Tercios.Clone(); if (PicosEq != null) m.PicosEq = (float[])PicosEq.Clone(); return m; }   // (P11: el mismo contenido con otro nombre)
+        internal RocolaOsMedidaNueva Copia() { RocolaOsMedidaNueva m = (RocolaOsMedidaNueva)MemberwiseClone(); m.PuenteHecha = null; if (Tercios != null) m.Tercios = (float[])Tercios.Clone(); if (PicosEq != null) m.PicosEq = (float[])PicosEq.Clone(); return m; }   // (P11: el mismo contenido con otro nombre)
 
         internal static string F(double v, string fmt) { return v.ToString(fmt, CultureInfo.InvariantCulture); }
         internal string Resumen()

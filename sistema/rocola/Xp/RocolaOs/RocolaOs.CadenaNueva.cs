@@ -436,7 +436,7 @@ namespace Rocola
             if (x is RocolaOsA441) arm.Fuente += "; a 44,1 kHz desde " + source.WaveFormat.SampleRate + " Hz";
             bool nocheEnB = false;
             // (un MP3 que abrio el lector de XP, a 16 bits y recortado, no se mide en vivo: su pico real saldria corto; lo mide la cola o el repaso)
-            bool medirEnVivo = (r.Medida == null || rapida || RocolaOsMedidaDeNocheSeRehace(r)) && saltadoSeg <= 0 && (flotante || !t.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase));
+            bool medirEnVivo = (r.Medida == null || rapida || RocolaOsMedidaDeNocheSeRehace(r) || (r.Medida.Puente && t.Path.StartsWith("spotify:", StringComparison.Ordinal))) && saltadoSeg <= 0 && (flotante || !t.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase));
             arm.Entrada = r.Anota(new RocolaOsPiezaEntrada(x, this, medirEnVivo)); x = arm.Entrada;
             if (r.ZumbidoHz > 0)
             x = RocolaOsVivoTramo.Envuelve(x, r, "zumbido", RocolaOsVivo.HolguraPieza, () => RocolaOsTecnicas.ZumbidoMas ? "6" : "2", (e, primera) =>   // (la 57) la 23 al momento (RocolaOs.TecnicasVivo.cs)

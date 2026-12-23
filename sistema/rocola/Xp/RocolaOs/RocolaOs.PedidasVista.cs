@@ -241,7 +241,7 @@ namespace Rocola
             // devuelve lo que ocupa (con su hueco) o 0 si no sale: apagada, menos de 3 veces, un video, o si quitaria mas del 40 % del sitio del nombre
             private int RocolaOsSemanaMarca(SKCanvas g, AjusteLetra ajuste, Filtro filtro, bool copia, bool medio, int idx, ref float xMarca, float cy, int hCola, int xNombre)
             {
-                if (semanaMarca == null || fCola == null) return 0;
+                if (semanaMarca == null || fCola == null || dpMedallas > 0) return 0;   // (la 59, disco_pedidas: en el disco como top no salen veces)
                 try
                 {
                     Form1 f = RocolaOs.LaRocola;

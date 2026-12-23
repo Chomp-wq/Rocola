@@ -114,7 +114,7 @@ namespace Rocola
         }
         private static T A<T>(RocolaOsReceta r, T p, bool anota) where T : IRocolaOsPieza { return anota ? r.Anota(p) : p; }
         // (la 57) lo que usan estas tres, para saber si cambio algo mientras suena
-        internal static string Firma() { return Radio.ToString(CultureInfo.InvariantCulture) + (Reactivo ? "r" : "-") + (Volumen ? "v" : "-"); }
+        internal static string Firma() { int g = Radio; return g.ToString(CultureInfo.InvariantCulture) + (Reactivo ? "r" : "-") + (Volumen ? "v" : "-") + (g > 0 ? "@" + RocolaOsCadenasNuevas.C.ToString("0.00", CultureInfo.InvariantCulture) : ""); }   // (la 59, fallas 9: la 1 recorta en el techo; si se baja a media cancion, se rehace)
         // lo que le queda a la cancion hasta 0 dBFS: lo que sobra de su ganancia (el techo C la deja a C dBTP) mas lo que dista C de 0
         internal static double Holgura(RocolaOsReceta r)
         {

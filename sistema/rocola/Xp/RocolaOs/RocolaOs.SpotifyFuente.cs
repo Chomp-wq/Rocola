@@ -82,6 +82,13 @@ namespace Rocola
             private float[] tmp;                // los cuadros del anillo que aun hacen falta (los primeros «tmpN»)
             private int tmpN;
             private double fase;                // la posicion fraccionaria dentro de tmp
+            private RocolaOsHuecoSuave hueco;   // (la 59, fallas 7: RocolaOs.Sonido59b.cs)
+            // (la 59, calidad 6) el convertidor bueno cuando el anillo no viene a la frecuencia declarada: cuantos cuadros entraron y salieron y
+            // los convertidos que aun no se entregaron
+            private SalidaNuevaEtapa conv;
+            private int convDe, fifoN;
+            private long convEntro, convSalio;
+            private float[] fifo = Array.Empty<float>(), convFuera;
             private int contado;                // (1 mientras cuenta en LectoresAbiertos; Interlocked: lo sueltan Acaba y Dispose)
             // (calidad_spotify, la sustitucion invisible: RocolaOs.CalidadFuente.cs) una de tus canciones que suena desde Spotify NO se cobro
             // como de Spotify: si falla, su credito no se devuelve (suena tu MP3 en su lugar). Se pone antes de la primera lectura.
@@ -214,7 +221,7 @@ namespace Rocola
                         a.SaltaA(an);
                         anclaVista = Volatile.Read(ref p.AnclaCorregida); anclaUsada = an;   // (la 59, punto 7: antes de leer la posicion del ancla)
                         inicioCancion = an - (long)Math.Round(Volatile.Read(ref p.AnclaPosMs) / 1000.0 * FrecuenciaAnillo(a));
-                        saltado = true; tmpN = 0; fase = 0;
+                        saltado = true; tmpN = 0; fase = 0; conv = null; fifoN = 0;
                         sonidoAlAnclar = Interlocked.Read(ref cuadrosSonido);
                         letraBase = Volatile.Read(ref p.AnclaPosMs) / 1000.0 - sonidoAlAnclar / (double)hz;
                     }
@@ -288,6 +295,7 @@ namespace Rocola
                     if (Interlocked.Read(ref cuadrosSonido) > 0) Interlocked.Add(ref huecoCuadros, pedidos - n);   // (24-11-2026: un hueco a media cancion, para el diagnostico del «acabo»)
                 }
                 Aplica(d.Slice(0, n * 2));
+                if (Interlocked.Read(ref cuadrosSonido) > 0) hueco.Pasa(d.Slice(0, pedidos * 2), n, hz);
                 Interlocked.Add(ref cuadrosEntregados, pedidos);
                 return pedidos * 2;
             }
@@ -349,14 +357,15 @@ namespace Rocola
             }
             private long firmeDesde = long.MaxValue;   // (5-12-2026) ver RocolaOsSpotifyAnillo.Toma
             private static int FrecuenciaAnillo(RocolaOsSpotifyAnillo a) { int f = a.Frecuencia; return f >= 8000 && f <= 192000 ? f : 44100; }
-            // LO QUE HAY EN EL ANILLO, a la frecuencia que se declaro: igual (lo normal) o convertido con una interpolacion lineal (si el anillo
-            // trae otra que la declarada al abrirse: Soloist abrio su flujo despues, o lo cambio). La conversion guarda entre lecturas los
-            // cuadros que aun hacen falta (tmp/tmpN) y la posicion (fase): la onda sigue sin saltos (revision: antes se perdia un cuadro por
-            // lectura, un chasquido cada 20 a 100 ms en toda la cancion).
+            // LO QUE HAY EN EL ANILLO, a la frecuencia que se declaro: igual (lo normal) o convertido (si el anillo trae otra que la declarada al
+            // abrirse: Soloist abrio su flujo despues, o lo cambio). (La 59, calidad 6) con el sinc de la rocola; la interpolacion lineal de antes
+            // queda solo para una frecuencia que el sinc no admita. La lineal guarda entre lecturas los cuadros que aun hacen falta (tmp/tmpN) y
+            // la posicion (fase): la onda sigue sin saltos (revision: antes se perdia un cuadro por lectura, un chasquido cada 20 a 100 ms).
             private int TomaConvertida(RocolaOsSpotifyAnillo a, Span<float> d, int pedidos, long hasta, bool paraEnVaciado, out long leidoDespues, out bool vaciado)
             {
                 int fa = FrecuenciaAnillo(a);
-                if (fa == hz) { tmpN = 0; fase = 0; return a.Toma(d.Slice(0, pedidos * 2), hasta, paraEnVaciado, out leidoDespues, out vaciado, p, firmeDesde); }
+                if (fa == hz) { tmpN = 0; fase = 0; conv = null; fifoN = 0; return a.Toma(d.Slice(0, pedidos * 2), hasta, paraEnVaciado, out leidoDespues, out vaciado, p, firmeDesde); }
+                if (SalidaNuevaEtapa.SePuede(fa, hz)) return TomaConSinc(a, fa, d, pedidos, hasta, paraEnVaciado, out leidoDespues, out vaciado);
                 double paso = fa / (double)hz;
                 // la salida j esta en x = fase + j*paso y necesita los cuadros floor(x) y floor(x)+1
                 int necesito = (int)Math.Floor(fase + (pedidos - 1) * paso) + 2;
@@ -387,6 +396,39 @@ namespace Rocola
                 if (quita > 0) { Array.Copy(tmp, quita * 2, tmp, 0, (tmpN - quita) * 2); tmpN -= quita; }
                 fase = x - quita;
                 return hechos;
+            }
+            private void NuevoConvertidor(int fa) { conv = new SalidaNuevaEtapa(fa, hz); convDe = fa; fifoN = 0; convEntro = convSalio = 0; }
+            private void Guarda(int cuadros)
+            {
+                if (fifo.Length < (fifoN + cuadros) * 2) Array.Resize(ref fifo, (fifoN + cuadros) * 2 + 1024);
+                if (cuadros > 0) Array.Copy(convFuera, 0, fifo, fifoN * 2, cuadros * 2);
+                fifoN += cuadros; convSalio += cuadros;
+            }
+            // como TomaConvertida, con el convertidor de la salida (empuja: nunca ve el anillo vacio como un final). Lleva dentro media ventana
+            // (unos 2 ms), que sale al llegar al final de la cancion
+            private int TomaConSinc(RocolaOsSpotifyAnillo a, int fa, Span<float> d, int pedidos, long hasta, bool paraEnVaciado, out long leidoDespues, out bool vaciado)
+            {
+                if (conv == null || convDe != fa) NuevoConvertidor(fa);
+                leidoDespues = a.Leido; vaciado = false;
+                if (fifoN < pedidos)
+                {
+                    int mitad = (int)Math.Ceiling(96.0 * Math.Max(1.0, (double)fa / hz));
+                    long quiere = (long)Math.Ceiling((convSalio + pedidos - fifoN) * (double)fa / hz) + mitad + 1 - convEntro;
+                    if (quiere > 0)
+                    {
+                        if (tmp == null || tmp.Length < quiere * 2) tmp = new float[quiere * 2 + 64];
+                        int k = a.Toma(tmp.AsSpan(0, (int)quiere * 2), hasta, paraEnVaciado, out leidoDespues, out vaciado, p, firmeDesde);
+                        if (vaciado && paraEnVaciado) { conv = null; fifoN = 0; return 0; }
+                        if (vaciado) NuevoConvertidor(fa);   // (lo de antes del vaciado no se oye: solo lo nuevo)
+                        if (k > 0) { convEntro += k; Guarda(conv.Empuja(tmp, 0, k, ref convFuera)); }
+                    }
+                    if (fifoN < pedidos && hasta != long.MaxValue && leidoDespues >= hasta) { Guarda(conv.Agota(ref convFuera)); conv = null; }
+                }
+                int n = Math.Min(fifoN, pedidos);
+                fifo.AsSpan(0, n * 2).CopyTo(d);
+                fifoN -= n;
+                if (fifoN > 0) Array.Copy(fifo, n * 2, fifo, 0, fifoN * 2);
+                return n;
             }
             private void Aplica(Span<float> d)
             {
@@ -428,6 +470,7 @@ namespace Rocola
                 Suelta();
                 Volatile.Write(ref p.Fase, RocolaOsSpotifyPeticion.Acabada);
                 Aplica(d.Slice(0, n * 2));
+                hueco.Pasa(d.Slice(0, n * 2), n, hz);   // (lo ultimo de la cancion, si venia de un hueco, tambien sube)
                 Interlocked.Add(ref cuadrosEntregados, n);
                 return n * 2;
             }

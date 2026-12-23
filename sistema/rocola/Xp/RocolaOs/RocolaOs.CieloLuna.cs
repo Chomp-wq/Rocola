@@ -19,6 +19,7 @@ namespace Rocola
 {
     internal sealed partial class RocolaOsCieloLuna : RocolaOsCieloPintor
     {
+        internal override bool DeAntes { get { return true; } }   // (la 59) con el cielo nuevo no va
         internal RocolaOsCieloLuna() { Quien = "DN3 la luna"; Orden = RocolaOsCieloOrden.Luna; }
         private bool toma, esB;
         private double sEste, sAlt, sDia = -1; private bool listo;
@@ -95,6 +96,12 @@ namespace Rocola
         // pasar delante de ella); sin la B (la A, la noche cerrada de XP o sin cielo vivo) el sitio de XP (SitioLuna) y true, como siempre.
         internal static bool LunaDeAhora(RocolaOsCieloEscena e, out float cx, out float cy, out float r)
         {
+            if (RocolaOsCn.Va)   // (la 59) la luna del cielo nuevo, que es la que se ve
+            {
+                RocolaOsCnCuadro q = RocolaOsCn.Cuadro;
+                cx = q.LunaXy[0] * e.Ancho; cy = (1f - q.LunaXy[1]) * e.Alto; r = .052f * Form1.RocolaOsLunaEscala() * e.Alto;
+                return q.Fa[2] > .01f && q.LunaTapa > 0 && q.LunaXy[0] > -5f && cy < e.Horizonte && !RocolaOsCieloAstros.ConPortadas(e);
+            }
             if (!EsB) { Form1.SitioLuna(e.Ancho, e.Alto, out cx, out cy, out r); r = RadioNuevo(r, r); return true; }
             cx = cy = r = 0f;
             RocolaOsCieloLuna l = uno; RocolaOsCieloFoto f = RocolaOsCielo.Foto;
@@ -145,7 +152,7 @@ namespace Rocola
             if (f == null || !f.Cielo || NucleoCaido) return deXp;
             if (!lunaPorFechaLeida) { lunaPorFechaLeida = true; lunaPorFecha = Environment.GetEnvironmentVariable("ROCOLA_CIELO_LUNA") == "1"; }
             if (f.Esp != null && f.Esp.FaseFija) return 0.5;   // (lunas especiales: sangre de «Tus fechas» o forzada: la luna se ve llena)
-            return f.VerComo || lunaPorFecha ? f.LunaFase : deXp;
+            return f.VerComo || lunaPorFecha || RocolaOsCn.Va ? f.LunaFase : deXp;   // (con el cielo nuevo, la misma luna que sus cuentas)
         }
     }
 

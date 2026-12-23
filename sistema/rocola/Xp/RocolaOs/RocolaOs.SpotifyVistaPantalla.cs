@@ -352,6 +352,13 @@ namespace Rocola
                 float x = tx + Math.Min(anchoArt, tw) + 16f;
                 if (extra != null && extra.GeneroCaja.Width > 0f && extra.GeneroCaja.Y < artistY + hArt) x = Math.Max(x, extra.GeneroCaja.Right + 14f);   // (la pastilla al lado)
                 int px = Math.Max(11, (int)(normal.AltoRenglon * 0.72f));
+                RectangleF ca = RocolaOsRep59Gr.ArtistaCaja;   // (la 59) con el texto grande: al lado de la pastilla del genero o del artista, donde haya mas sitio
+                if (extra != null && ca.Height > 0f)
+                {
+                    RectangleF ge = extra.GeneroCaja;
+                    bool abajo = ge.Width > 0f && ge.Y >= ca.Bottom - 2f, alGenero = ge.Width > 0f && (!abajo || ge.Right < ca.Right);
+                    artistY = alGenero ? ge.Y : ca.Y; hArt = alGenero ? ge.Height : ca.Height; x = (alGenero ? ge.Right : ca.Right) + 14f;
+                }
                 RocolaOsCargandoDibuja(g, ajuste, false, false, x, artistY + hArt / 2f, px, tx + tw, Color.FromArgb(206, 220, 246), RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora()), f.RocolaOsCargandoTexto);
             }
             catch { }

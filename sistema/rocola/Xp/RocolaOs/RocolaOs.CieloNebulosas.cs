@@ -439,6 +439,7 @@ namespace Rocola
 
     internal sealed class RocolaOsCieloNebulosas : RocolaOsCieloPintor
     {
+        internal override bool DeAntes { get { return true; } }   // (la 59) con el cielo nuevo no va
         internal RocolaOsCieloNebulosas() { Quien = "NB las nebulosas que siguen la musica"; Orden = RocolaOsCieloOrden.Nucleo + 10; }
 
 #pragma warning disable CA2255

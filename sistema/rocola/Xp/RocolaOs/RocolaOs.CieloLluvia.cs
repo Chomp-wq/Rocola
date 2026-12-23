@@ -25,17 +25,17 @@ namespace Rocola
     internal sealed class RocolaOsCieloLluvia : RocolaOsCieloPintor
     {
         internal RocolaOsCieloLluvia() { Quien = "CL2 la lluvia"; Orden = RocolaOsCieloOrden.Clima; }
-        internal const int Max = 420;
-        private static readonly float[] rx = new float[Max], rp = new float[Max], rl = new float[Max];
-        private static readonly bool[] cerca = new bool[Max];
-        private static readonly int[] prof = new int[Max];                       // la profundidad de un copo: 0 lejos, 1 en medio, 2 cerca
-        private static Tarjeta.Vtx[] buf = new Tarjeta.Vtx[Max * 18 + 12];       // (un copo son 6 triangulos; una raya, 2)
+        internal const int Max = 420, Tope = 1100;   // (Tope: las gotas del cielo nuevo)
+        private static readonly float[] rx = new float[Tope], rp = new float[Tope], rl = new float[Tope];
+        private static readonly bool[] cerca = new bool[Tope];
+        private static readonly int[] prof = new int[Tope];                      // la profundidad de un copo: 0 lejos, 1 en medio, 2 cerca
+        private static Tarjeta.Vtx[] buf = new Tarjeta.Vtx[Max * 18 + 12];   // (tambien caben Tope rayas)       // (un copo son 6 triangulos; una raya, 2)
         private static int nv;
         private static double fase;       // el reloj de las rayas (s), frenado por la calma
         private static double msAntes = -1;
         static RocolaOsCieloLluvia()
         {
-            for (int i = 0; i < Max; i++)
+            for (int i = 0; i < Tope; i++)
             {
                 uint a = (uint)(i + 1) * 2654435761u; a ^= a >> 15; a *= 2246822519u; a ^= a >> 13;
                 uint b = (uint)(i + 7) * 3266489917u; b ^= b >> 16; b *= 668265263u; b ^= b >> 15;
@@ -76,15 +76,19 @@ namespace Rocola
         // la fase y por las luces (RocolaOsClimaLuces: sin ellas, nada brilla de mas ni se atenua).
         // largo, vel, alfa y soplo (la 59, con clima_real): la llovizna mas corta, lenta y tenue que el aguacero; la rafaga inclina mas. Sin ellos, como en la 58.
         internal static int Arma(int ancho, float hz, float alto, float lluvia, float nieva, float dirX, float viento, float calma, float nivel, double dt,
-                                 float largo = 1f, float vel = 1f, float alfa = 1f, float soplo = 0f)
+                                 float largo = 1f, float vel = 1f, float alfa = 1f, float soplo = 0f, bool nueva = false)
         {
             nv = 0;
             fase += dt * (0.55 + 0.45 * calma) * vel;
             bool nieve = nieva > 0.02f;
             int n = Cuantas(nieve ? nieva : lluvia, calma);
             if (n > 1 && RocolaOsLigera53.Si) n = RocolaOsLigera53.Mitad(n);   // (la 53) «Ligera»: la mitad de la lluvia y de la nieve
+            // (la 59) con el cielo nuevo: como en la maqueta, mas gotas, largas, tenues e inclinadas, en tres profundidades
+            bool finas = nueva && !nieve;
+            if (finas) n = Math.Min(Tope, n * 13 / 5);
             if (n <= 0 || hz < 20f) return 0;
             float esc = alto / 768f, incl = Inclina(dirX, viento) + soplo * dirX;
+            if (finas) incl += dirX < 0f ? -0.1f : 0.1f;
             float ka = Math.Min(1f, nieve ? nieva * 1.2f : 1f);
             for (int i = 0; i < n; i++)
             {
@@ -115,7 +119,9 @@ namespace Rocola
                     }
                     continue;
                 }
-                float vyr = (c ? 560f : 300f) * esc, len = (c ? 34f : 15f) * rl[i] * esc;
+                int capa = i % 3;
+                float vyr = (finas ? (capa == 0 ? 640f : capa == 1 ? 500f : 390f) : c ? 560f : 300f) * esc;
+                float len = (finas ? (capa == 0 ? 82f : capa == 1 ? 56f : 36f) : c ? 34f : 15f) * rl[i] * esc;
                 float spanr = hz + len + 8f;                                           // (el recorrido no cambia con el largo: si no, las gotas saltarian)
                 len *= largo;
                 double t = rp[i] + fase * vyr / spanr; t -= Math.Floor(t);
@@ -124,17 +130,17 @@ namespace Rocola
                 x0 -= (float)Math.Floor(x0 / ancho) * ancho;
                 float yt = yh2 - len; if (yt >= hz || yh2 < 0f) continue;
                 float xt = x0 - incl * len;
-                float yc = yh2, xc = x0, ac = (c ? 0.50f : 0.32f) * alfa;
+                float yc = yh2, xc = x0, ac = (finas ? (capa == 0 ? 0.30f : capa == 1 ? 0.23f : 0.18f) : c ? 0.50f : 0.32f) * alfa;
                 if (yc > hz) { float u = (hz - yt) / (yh2 - yt); xc = xt + (x0 - xt) * u; yc = hz; ac *= u; }
                 float dx = xc - xt, dy = yc - yt, ln = (float)Math.Sqrt(dx * dx + dy * dy); if (ln < 0.5f) continue;
                 // el texto atenua la raya; la luz de detras (la luna, la aurora, la estrella, las luces de las fiestas) la hace brillar y la tine de su color
                 float mx = (xt + xc) * 0.5f, my = (yt + yc) * 0.5f, pr2 = RocolaOsClimaLuces.Proteccion(mx, my);
                 float r, g, b; Color(c, nivel, out r, out g, out b);
-                float lr2, lg2, lb2, br2 = RocolaOsClimaLuces.Brillo(xc, yc, out lr2, out lg2, out lb2);
+                float lr2 = 0f, lg2 = 0f, lb2 = 0f, br2 = finas && capa != 0 ? 0f : RocolaOsClimaLuces.Brillo(xc, yc, out lr2, out lg2, out lb2);
                 if (br2 > 0.01f) { float kb = 0.55f * br2; r += (lr2 - r) * kb; g += (lg2 - g) * kb; b += (lb2 - b) * kb; ac = Math.Min(0.92f, ac * (1f + 1.8f * br2 * (1f - pr2))); }
                 ac *= 1f - AtenuaTexto * pr2;
                 if (ac < 0.015f) continue;
-                float w = (c ? 1.7f : 1.1f) * esc * 0.5f, px = -dy / ln * w, py = dx / ln * w;
+                float w = (finas ? (capa == 0 ? 1.5f : capa == 1 ? 1.2f : 1.0f) : c ? 1.7f : 1.1f) * esc * 0.5f, px = -dy / ln * w, py = dx / ln * w;
                 uint cabeza = Rgba(r, g, b, ac), cola = Rgba(r, g, b, 0f);
                 P(xt - px, yt - py, cola); P(xt + px, yt + py, cola); P(xc - px, yc - py, cabeza);
                 P(xt + px, yt + py, cola); P(xc + px, yc + py, cabeza); P(xc - px, yc - py, cabeza);
@@ -166,7 +172,7 @@ namespace Rocola
                 vel = (0.7f + 0.3f * k) * (1f + 0.25f * r);
                 alfa = (0.75f + 0.25f * Math.Min(1f, mm / 4f)) * (1f + 0.8f * RocolaOsCieloClimaVista.Sol);   // de dia las gotas mas claras: si no, casi no se ven
             }
-            int tris = Arma(e.Ancho, e.Horizonte, e.Alto, llueve, nieva, dirX, viento, e.Calma, RocolaOsCieloClimaVista.Sol, e.Dt, largo, vel, alfa, soplo);
+            int tris = Arma(e.Ancho, e.Horizonte, e.Alto, llueve, nieva, dirX, viento, e.Calma, RocolaOsCieloClimaVista.Sol, e.Dt, largo, vel, alfa, soplo, RocolaOsCn.Va);
             if (tris > 0) st.DrawMesh(buf, tris);
         }
         internal static Tarjeta.Vtx[] Malla { get { return buf; } }
@@ -228,6 +234,7 @@ namespace Rocola
         // lo que pasa en un cuadro: (nada a la vista: se reinicia)
         internal static void Pinta(GpuStarfield st, RocolaOsCieloEscena e, RocolaOsCieloFoto f)
         {
+            if (RocolaOsCn.Va) { Lejos = 0f; return; }   // (la 59) el cielo nuevo: el momento lo lleva PasoCn
             Destello = 0f; Lejos = 0f;
             // (la 59) con clima_real, de 0,15 a 0,7 (posible o lejos) solo resplandores en el horizonte; de ahi arriba, en las nubes, y mas seguido cuanto mas fuerte
             float fuerte = f.ClimaReal ? RocolaOsCieloReal.Tormenta : RocolaOsCieloClimaVista.Tormenta;
@@ -258,6 +265,29 @@ namespace Rocola
             int tris = RocolaOsCieloNubes.ArmaLuz(nube, 0xBEBEFA, a0, 0f);
             if (tris > 0) st.DrawMeshAdd(RocolaOsCieloNubes.MallaLuz, tris);
         }
+        // (la 59, cielo nuevo) EL MISMO MOMENTO para la nube, las gotas y los discos: lo que brilla ahora (0 a 1) y donde (x de 0 a 1, y de 0 abajo a 1 arriba).
+        // La forma es la de la maqueta (dos golpes y la cola). Con tormenta lejos, debil; mientras alguien elige no empiezan.
+        private static double cnDesde = -100, cnProximo = -1; private static float cnX = .6f, cnY = .72f;
+        private static double cnUltimo = -1e9;
+        internal static float QuitaCn() { cnProximo = -1; cnDesde = -100; Destello = 0f; return 0f; }
+        internal static float PasoCn(double t, float fuerte, float calma, float alturaHorizonte, out float x, out float y)
+        {
+            x = cnX; y = cnY;
+            if (fuerte < 0.15f) return QuitaCn();
+            if (cnProximo < 0) cnProximo = Math.Max(t + 2.0 + 4.0 * Azar(), cnUltimo + IntervaloMinimo);
+            if (t >= cnProximo && calma >= 0.95f)
+            {
+                cnDesde = t; cnX = .18f + .64f * Azar(); float a = Math.Min(.8f, alturaHorizonte + .12f); cnY = a + (.86f - a) * Azar();
+                cnUltimo = t; cnProximo = t + Intervalo(Azar()) + 20.0 * (1f - fuerte);   // (el tope de siempre: nunca antes de 6 s)
+                Apunta(t);
+                x = cnX; y = cnY;
+            }
+            double u = t - cnDesde;
+            float r = u < 0 || u >= 1.5 ? 0f : u < .07 ? (float)(u / .07) : u < .16 ? (float)(1 - .8 * (u - .07) / .09) : u < .22 ? (float)(.2 + .75 * (u - .16) / .06) : (float)(.95 * Math.Exp(-(u - .22) * 5));
+            r *= (fuerte < 0.7f ? 0.35f : 1f) * calma;
+            Destello = r;
+            return r;
+        }
         internal static float Lejos;        // el resplandor de un relampago lejano (0 a 1): lo pinta la niebla sobre el horizonte
         private static double lejosDesde = -100, lejosProximo = -1;
         private static void DeLejos(double t, float fuerte, float calma)
@@ -278,6 +308,7 @@ namespace Rocola
     // CL4: LA NEBLINA
     internal sealed class RocolaOsCieloNeblina : RocolaOsCieloPintor
     {
+        internal override bool DeAntes { get { return true; } }   // (la 59) con el cielo nuevo no va
         internal RocolaOsCieloNeblina() { Quien = "CL4 la neblina"; Orden = RocolaOsCieloOrden.Clima; }
         internal const int Columnas = 24;
         private static readonly Tarjeta.Vtx[] buf = new Tarjeta.Vtx[Columnas * 12 + 12];

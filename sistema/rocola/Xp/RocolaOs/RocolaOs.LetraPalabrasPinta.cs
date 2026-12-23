@@ -201,7 +201,7 @@ namespace Rocola
                     float by0 = r == 0 ? y0 : y0 + (pad + r * gLh) * s, by1 = r == c.Filas - 1 ? y0 + ln.HA * s : y0 + (pad + (r + 1) * gLh) * s;
                     int j0 = -1, j1 = -1;
                     for (int j = 0; j < c.Pal.Length; j++) if (c.Fila[j] == r) { if (j0 < 0) j0 = j; j1 = j; }
-                    if (j0 < 0) { if (pasada == 0) LetraBanda(st, ln, x0, y0, s, 0f, ln.WA, by0, by1, aTot * RocolaOsLetraPalabras.AlfaSinDecir); continue; }
+                    if (j0 < 0) { if (pasada == 0) LetraBanda(st, ln, x0, y0, s, 0f, ln.WA, by0, by1, aTot * RocolaOsCnLz.SinDecir(RocolaOsLetraPalabras.AlfaSinDecir)); continue; }
                     for (int j = j0; j <= j1; j++)
                     {
                         float tx0 = x0 + (pad + c.X0[j]) * s, tx1 = x0 + (pad + c.X1[j]) * s;
@@ -255,7 +255,7 @@ namespace Rocola
             st.GlowBatchEnd();
         }
         // lo que se ve de la parte de una palabra: 0 sin decir (0,42) a 1 dicha
-        private static float Mezcla(float cobertura) { return RocolaOsLetraPalabras.AlfaSinDecir + (1f - RocolaOsLetraPalabras.AlfaSinDecir) * cobertura; }
+        private static float Mezcla(float cobertura) { float a = RocolaOsCnLz.SinDecir(RocolaOsLetraPalabras.AlfaSinDecir); return a + (1f - a) * cobertura; }
         // cuanto de la palabra esta dicho en x (0 a 1), con el borde suave de 2 h centrado en 'centro' (lo dicho queda a la izquierda)
         private static float Cobertura(float x, float centro, float h) { return Math.Max(0f, Math.Min(1f, (centro + h - x) / (2f * h))); }
         // una banda de un renglon sin palabras (lo que sobra): todo con la alfa de lo no dicho
@@ -390,9 +390,10 @@ namespace Rocola
                     FormatoTexto line = new FormatoTexto(); line.Corte = CorteTexto.PuntosPorLetra; line.Banderas = BanderasTexto.SinPartir;
                     labelW = TextoGdiPlus.Mide("A H O R A   S U E N A", small, AjusteLetra.SuaveAjustada, SizeF.Empty, line).Width;
                 }
+                if (RocolaOsVista59.Reposo) labelW = GpuPanel.IdleCoverRect(Width, idleH).Right + 20 - 24 - 12 * scale;   // (la 59) el letrero grande va encima de la portada: esta fila empieza donde el titulo
                 float x = 24 + labelW + 15 * scale * 0.9f;
                 if (x + textoAncho > split - 16) return;
-                letraRotX = x; letraRotY = 12 + 15 * scale * 0.6f;   // (el centro del renglon del rotulo de XP: su letra mide 15 x escala y arranca en y = 12)
+                letraRotX = x; letraRotY = RocolaOsVista59.Reposo ? RocolaOsRep59.LetreroY(Width, idleH) : 12 + 15 * scale * 0.6f;   // (el centro del renglon del rotulo de XP: su letra mide 15 x escala y arranca en y = 12)
                 letraRotuloCabe = true;
                 // (la sesion al juntar con la musica de la casa, 5-12-2026) con «★ Puesta por la casa» en la misma fila (g833: empieza a 16 x escala del rotulo
                 // de XP y mide su texto + 20 x escala), el rotulo de la letra va detras de ella; si ahi no cabe, no se pinta mientras suene la de la casa

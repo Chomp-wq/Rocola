@@ -80,7 +80,8 @@ namespace Rocola
                     UnicaB.Xp(f, "Barra de letras con lupa", "La letra elegida y sus vecinas se ven más grandes.", () => f.letrasLupa, v => f.letrasLupa = v, true, "letras_lupa")),
                 UnicaTarjeta.Nueva("DENTRO DEL DISCO", unicaCLila2, 1,
                     UnicaB.Xp(f, "Lista grande", "Letra más grande; caben menos canciones.", () => f.listaGrande, v => f.listaGrande = v, true, "lista_grande"),
-                    UnicaB.Xp(f, "Lista transparente", "Deja ver el cielo detrás.", () => f.cancionesTransparentes, v => f.cancionesTransparentes = v, true, "canciones_transparentes")),
+                    UnicaB.Xp(f, "Lista transparente", "Deja ver el cielo detrás.", () => f.cancionesTransparentes, v => f.cancionesTransparentes = v, true, "canciones_transparentes"),
+                    UnicaB.Os("Las más pedidas primero", "Dentro del disco, como un top: oro, plata y bronce.", RocolaOsDp.K, motivo: f.UnicaSinTarjeta, nuevo: true)),
                 // (la 55, encargo FV2; RocolaOs.Fv2.cs) lo que se ve de los discos de la pared: apagados de fabrica hasta que el dueno apruebe las capturas
                 UnicaTarjeta.Nueva("LETRAS Y MARQUITAS", unicaCAmbar, 0,
                     UnicaB.Os("Letras más grandes", "El nombre bajo cada portada, la ficha y el título del disco, más grandes donde cabe.", RocolaOsFv2.Pared, nuevo: true),

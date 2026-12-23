@@ -184,7 +184,7 @@ namespace Rocola
             {
                 // entro la primera de la fila y la de antes se habia acabado (no la saltaron): viaja
                 if (RocolaOsViva.Relevo && np != null && !np.IsVideo && ReferenceEquals(np, rocolaOsVsSigue) && rocolaOsVsQuedaba < 4.5)
-                    RocolaOsVs.RelevoT0 = Environment.TickCount64;
+                { RocolaOsVs.RelevoT0 = Environment.TickCount64; RocolaOsRep59.RelevoN = queue.Count + 1; }
                 rocolaOsVsSonaba = np;
                 if (np == null || np.IsVideo) RocolaOsVs.Empieza(null, null);
                 else RocolaOsVs.Empieza(np.PathKey(), np.Song != null ? np.Song.Path : null);

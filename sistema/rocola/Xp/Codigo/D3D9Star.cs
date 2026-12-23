@@ -659,7 +659,7 @@ namespace Rocola
             // Solo geometria y sombreado: la textura y la opacidad siguen vivas en cada dibujo.
             // Cuatro poses acotadas; ninguna referencia a texturas ni bitmaps en esta cache.
             cubeBatchV = pose.Vertices;
-            if (pose.N > 0) Draw(cubeBatchV, pose.N / 3);
+            if (pose.N > 0) { Draw(RocolaOsCnCubo(cubeBatchV, pose.N, ax, ay, aw, ah, textured, alpha), pose.N / 3); RocolaOsCnCanto(); }   // ROCOLA OS g2345: (XP) if (pose.N > 0) Draw(cubeBatchV, pose.N / 3); — (cielo nuevo) las caras del cubo toman la luz y su canto brilla
         }
         // Construye la cara (2 triangulos) con sus 4 esquinas ROTADAS el bamboleo alrededor de (cx,cy).
         private static void CubeFace(Tarjeta.Vtx[] v, float x0, float y0, float x1, float y1,
@@ -1420,7 +1420,7 @@ namespace Rocola
                         else
                         Form1.TiraFugaz(srnd, w, h, out shoots[i].X, out shoots[i].Y,
                                         out shoots[i].VX, out shoots[i].VY,
-                                        out shoots[i].MaxLife, out shoots[i].Wdt, out shoots[i].Tail, out gorda);
+                                        out shoots[i].MaxLife, out shoots[i].Wdt, out shoots[i].Tail, out gorda); RocolaOsCnFugazInclina(shoots[i].Nace, ref shoots[i].VX, shoots[i].VY);   // ROCOLA OS g2350: (XP) out shoots[i].MaxLife, out shoots[i].Wdt, out shoots[i].Tail, out gorda); — con el cielo nuevo ninguna fugaz cae casi vertical (RocolaOs.Cn59Fugaz.cs); sin ROCOLA_OS o con el estilo anterior, lo de XP
                         shoots[i].Life = shoots[i].MaxLife;
                         // Las gordas salen blancas o doradas: una bola de fuego no es rosa. Las demas, de la
                         // paleta de siempre.
@@ -1459,7 +1459,7 @@ namespace Rocola
                                  || s.Y > h + Form1.FugazBorra || s.Y < -Form1.FugazBorra) s.On = false;
                 shoots[i] = s;
             }
-            if (vi > 0) gpu.DrawShootStreaks(shootV, vi / 3);
+            if (vi > 0) RocolaOsCnFugaz(shootV, vi);   // ROCOLA OS g2351: (XP) if (vi > 0) gpu.DrawShootStreaks(shootV, vi / 3); — con el cielo nuevo la fugaz es un trazo fino con la cabeza suave (RocolaOs.Cn59Fugaz.cs); sin ROCOLA_OS o con el estilo anterior, lo de XP
         }
         private static void VShoot(Tarjeta.Vtx[] v, int o, float x, float y, uint c) { v[o].X = x; v[o].Y = y; v[o].Z = 0f; v[o].Rhw = 1f; v[o].Color = c; v[o].U = 0f; v[o].V = 0f; }
         public void DrawQuad(IntPtr tex, Tarjeta.Vtx[] quad) { if (Ok) gpu.DrawTexQuad(tex, quad); }
@@ -2898,7 +2898,7 @@ namespace Rocola
                     cs.Mini.H += (large.Height - cs.Mini.H) * idleBlend;
                     cs.Mini.Tilt *= 1 - idleBlend;
                 }
-                if (RocolaOsViva.Ritmo || RocolaOsViva.Relevo) RocolaOsVvMini(ref cs.Mini.X, ref cs.Mini.Y, ref cs.Mini.W, ref cs.Mini.H); DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs)   // ROCOLA OS g2057: (XP) DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs) — (la 59, viva_ritmo y viva_relevo) la portada late y viaja desde la fila (RocolaOs.VivaSuPinta.cs)
+                if (RocolaOsViva.Ritmo || RocolaOsViva.Relevo) RocolaOsVvMini(ref cs.Mini.X, ref cs.Mini.Y, ref cs.Mini.W, ref cs.Mini.H); cs.Mini.Y = RocolaOsVvPisa(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, cs.Mini.Angle); DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs)   // ROCOLA OS g2057: (XP) DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs) — (la 59, viva_ritmo y viva_relevo) la portada late y viaja desde la fila (RocolaOs.VivaSuPinta.cs)
                 stars.DrawCube(miniTex, miniU, miniV, cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, cs.Mini.Angle, 1f, cs.Mini.Tilt);
             }
             RocolaOsCapa(RocolaOsCieloCapa.AntesDeLaFicha); DibujaFicha();   // ROCOLA OS g137: (XP) DibujaFicha();   // la ficha rapida del disco: encima de la pared y las barras, debajo del viaje y de los avisos — la capa antes de la ficha rapida del disco: el vidrio de la ficha (VI1); sin ROCOLA_OS no hace nada
@@ -3023,7 +3023,7 @@ namespace Rocola
         private void DrawAtlasCell(IntPtr tex, GpuGridCell c, float u, float v, uint color)
         {
             AtlasCellVertices(c, u, v, color, atlasQuad);
-            stars.DrawTexturedBatch(tex, atlasQuad, c.Layout.Separate ? 14 : 6); // etiquetas/contorno, un envio
+            stars.DrawTexturedBatch(tex, RocolaOsCnCelda(atlasQuad, c, tex), c.Layout.Separate ? 14 : 6); // etiquetas/contorno, un envio   // ROCOLA OS g2342: (XP) stars.DrawTexturedBatch(tex, atlasQuad, c.Layout.Separate ? 14 : 6); // etiquetas/contorno, un envio — (cielo nuevo) la cara de la portada toma la luz
         }
         internal static void AtlasCellVertices(GpuGridCell c, float u, float v, uint color, Tarjeta.Vtx[] result)
         {

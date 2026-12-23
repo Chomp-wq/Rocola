@@ -17,6 +17,7 @@ Este archivo dice SOLO lo que hoy vale: reglas, decisiones del dueño en vigor y
 - Lo que cambia lo que se ve, lo que se oye o cómo se usa: PRIMERO una maqueta, capturas o una prueba de oído, y el dueño decide. Lo que no cambia nada visible ni audible (rendimiento, robustez, errores) es automático, y se DEMUESTRA igual (huellas, capturas, bit a bit).
 - Nada puede bajar los cuadros por segundo: se mide p50, p95, p99 y el máximo. La meta es que el equipo trabaje lo menos posible («menos trabajo, menos ruido eléctrico»).
 - No afirmar que algo funciona en el A4, con Spotify o Soloist de verdad, ni que suena mejor, sin haberlo probado allí. Decir qué pasó y qué no.
+- «Los detalles chicos importan, arregla todo» (23-12-2026): lo «bajo» que encuentre un revisor también se arregla antes de cerrar; si algo no se puede, se le dice.
 - Hablarle en español sencillo, corto y sin tecnicismos. No proponer compras de equipo sin preguntarle antes qué tiene. No volver a proponer lo de la sección 11.
 - Forma de trabajo: la sesión orquesta, revisa y junta; el código lo escriben agentes Sonnet; cada entrega se revisa y se prueba antes de juntarla.
 

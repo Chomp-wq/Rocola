@@ -51,8 +51,14 @@ namespace Rocola
             for (int i = 0; i < 50; i++) RocolaOsVs.Empieza("prueba-" + i, null);
             Ve(RocolaOsVs.Llenas(RocolaOsVs.Viva) == 0 && RocolaOsVs.Entera == null, "cambiar rapido empieza limpio");
             RocolaOsVs.Empieza(null, null);
-            float x, y, lado; RocolaOsRep59.Tarjeta1(1280, 330, out x, out y, out lado);
-            Ve(x > 660 && y == 50 && lado > 40 && lado <= 76, "la portada de la tarjeta 1 (" + x + "," + y + "," + lado + ")");
+            foreach (int[] t in new[] { new[] { 1280, 330 }, new[] { 1024, 246 }, new[] { 1366, 246 }, new[] { 1920, 346 } })
+                for (int n = 1; n <= 12; n++)
+                {
+                    float x, y, lado, ar = RocolaOsRep59.Arriba(t[0], t[1]), ab = RocolaOsRep59.Abajo(t[1]); RocolaOsRep59.Tarjeta1(t[0], t[1], n, out x, out y, out lado);
+                    bool cabe = true;
+                    if (n <= 3) { float y0, alto, hueco; RocolaOsRep59.Fila(t[0], t[1], n, out y0, out alto, out hueco); cabe = y0 >= ar - .5f && y0 + alto * n + hueco * (n - 1) <= ab + 1f; }
+                    Ve(cabe && x > t[0] * .52f && y >= ar - 1f && lado >= 12 && y + lado <= ab + 1f, "la fila de " + n + " cabe entre el letrero y la barra a " + t[0] + " (portada 1: " + x + "," + y + "," + lado + "; de " + ar + " a " + ab + ")");
+                }
             Console.WriteLine("viva-vsu: " + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
         }
