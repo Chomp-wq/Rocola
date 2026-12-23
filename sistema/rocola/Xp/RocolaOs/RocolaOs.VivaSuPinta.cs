@@ -83,6 +83,14 @@ namespace Rocola
             if (ms > 550) stars.DrawGlow(mx + mw * .5f, my + mh * .5f, mw * .95f, ((uint)(150f * (1f - (ms - 550) / 550f)) << 24) | (GeneroArgb & 0xFFFFFFu));
         }
 
+        // (g2057, al final) la portada grande de lo que suena se apoya abajo; mientras viaja desde la fila, poco a poco
+        private float RocolaOsVvPisa(float x, float y, float w, float h, double angulo)
+        {
+            if (idleBlend <= 0.01f) return y;
+            long t0 = RocolaOsVs.RelevoT0, ms = RocolaOsViva.Relevo && t0 != 0 ? Environment.TickCount64 - t0 : 600;
+            return RocolaOsVivaCu.Pisa(x, y, w, h, angulo, Height, SafeMoonLevel(idleBlend) * (ms >= 0 && ms < 600 ? RocolaOsViva.Suave(ms / 600f) : 1f));
+        }
+
         // g2058: la estrella baila con la musica (salta, crece un poco y se inclina; sin cara)
         private void RocolaOsVvBaila(ref float cy, ref float radio, ref float angulo, double seg)
         {

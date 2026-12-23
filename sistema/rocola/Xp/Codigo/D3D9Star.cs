@@ -2898,7 +2898,7 @@ namespace Rocola
                     cs.Mini.H += (large.Height - cs.Mini.H) * idleBlend;
                     cs.Mini.Tilt *= 1 - idleBlend;
                 }
-                if (RocolaOsViva.Ritmo || RocolaOsViva.Relevo) RocolaOsVvMini(ref cs.Mini.X, ref cs.Mini.Y, ref cs.Mini.W, ref cs.Mini.H); DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs)   // ROCOLA OS g2057: (XP) DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs) — (la 59, viva_ritmo y viva_relevo) la portada late y viaja desde la fila (RocolaOs.VivaSuPinta.cs)
+                if (RocolaOsViva.Ritmo || RocolaOsViva.Relevo) RocolaOsVvMini(ref cs.Mini.X, ref cs.Mini.Y, ref cs.Mini.W, ref cs.Mini.H); cs.Mini.Y = RocolaOsVvPisa(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, cs.Mini.Angle); DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs)   // ROCOLA OS g2057: (XP) DibujaHaloGenero(cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, 1f);   // el color del genero detras de la portada (EstiloGpu.cs) — (la 59, viva_ritmo y viva_relevo) la portada late y viaja desde la fila (RocolaOs.VivaSuPinta.cs)
                 stars.DrawCube(miniTex, miniU, miniV, cs.Mini.X, cs.Mini.Y, cs.Mini.W, cs.Mini.H, cs.Mini.Angle, 1f, cs.Mini.Tilt);
             }
             RocolaOsCapa(RocolaOsCieloCapa.AntesDeLaFicha); DibujaFicha();   // ROCOLA OS g137: (XP) DibujaFicha();   // la ficha rapida del disco: encima de la pared y las barras, debajo del viaje y de los avisos — la capa antes de la ficha rapida del disco: el vidrio de la ficha (VI1); sin ROCOLA_OS no hace nada

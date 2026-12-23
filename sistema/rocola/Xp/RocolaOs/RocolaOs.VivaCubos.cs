@@ -62,6 +62,16 @@ namespace Rocola
             x = cx - b * .5f; y = cy - e * .5f; w = b; h = e;
         }
 
+        // LO QUE SUENA, EN GRANDE: el cubo cuadrado se encoge al pasar la esquina, y por el centro quedaba flotando (unos 20 a 35 px sobre la
+        // barra). Se apoya abajo, donde llegaba la portada de siempre, y lo que le falta queda arriba. k: cuanto (0 en la barra chica, 1 en grande).
+        internal static float Pisa(float x, float y, float w, float h, double angulo, int alto, float k)
+        {
+            if (!RocolaOsViva.Cubos || k <= 0f) return y;
+            float a = x, b = y, c = w, d = h;
+            Caja(ref a, ref b, ref c, ref d, angulo, alto);
+            return y + (y + h - (b + d)) * Math.Min(1f, k);
+        }
+
         // El angulo del cubo de la atraccion: se mece como siempre, se endereza antes de cambiar de disco y da un cuarto de vuelta.
         internal static double AnguloVitrina(double fase, double mece)
         {
