@@ -558,8 +558,25 @@ recorta_registro() {
 	rm -f "$REGISTRO.recorte"
 	apunta "rocola.txt recortado: pasaba de $REGISTRO_TOPE bytes y solo se dejo el final"
 }
+# (la 59) LOS DATOS LLENOS: UN SITIO APARTADO PARA LOS CREDITOS. Con /rocola/datos lleno del todo, la rocola sigue tocando pero no puede guardar
+# creditos ni cola, y un corte de luz se llevaba lo puesto desde que se lleno. Cada minuto (la misma vuelta que recorta el registro; un df) se mira
+# cuanto queda DE VERDAD (total menos usado: el 5 % que ext4 aparta para root tambien lo usa la rocola; pero de ahi ext4 guarda para si hasta 16 MB que
+# nadie puede usar: lleno del todo, df todavia dice 16 MB): con menos de 20 MB se borra .reserva (16 MB apartados desde antes, sin escribirlos:
+# fallocate) y la rocola, que lo vuelve a intentar sola, guarda lo pendiente en segundos. Se aparta otra vez cuando hay sitio de sobra (8 veces eso). Solo con los datos montados aparte (nunca en el sistema ni en el disco de la musica).
+RESERVA=${ROCOLA_RESERVA:-/rocola/datos/.reserva}; RESERVA_KB=${ROCOLA_RESERVA_KB:-16384}; RESERVA_MIN_KB=${ROCOLA_RESERVA_MIN_KB:-20480}
+revisa_reserva() {
+	grep -q " ${RESERVA%/*} " /proc/mounts || return 0
+	_rl=$(df -Pk "${RESERVA%/*}" 2>/dev/null | awk 'NR == 2 {print $2 - $3}')
+	case "$_rl" in ''|*[!0-9]*) return 0 ;; esac
+	if [ -f "$RESERVA" ]; then
+		[ "$_rl" -lt "$RESERVA_MIN_KB" ] && rm -f "$RESERVA" && apunta "los datos estan llenos (quedaban $_rl KB): se suelta lo apartado ($((RESERVA_KB / 1024)) MB) para poder guardar creditos y cola"
+	elif [ "$_rl" -gt $((RESERVA_KB * 8)) ]; then
+		fallocate -l $((RESERVA_KB * 1024)) "$RESERVA" 2>/dev/null || rm -f "$RESERVA"
+	fi
+	return 0
+}
 ( vueltas=0; while espera 5; do
-	vueltas=$((vueltas + 1)); [ "$vueltas" -ge "$REGISTRO_CADA" ] && { vueltas=0; recorta_registro; }
+	vueltas=$((vueltas + 1)); [ "$vueltas" -ge "$REGISTRO_CADA" ] && { vueltas=0; recorta_registro; revisa_reserva; }
 	[ -f "$RUN/rocola-reinicia-equipo-ya" ] && [ -n "$(xp_abierta)" ] && cierra_xp   # (2-12-2026: la deja la rocola y ella misma se cierra; si la dejo otro, se cierra aqui; el reinicio lo hace reinicia_equipo_pedido)
   done ) &
 FONDO="$FONDO $!"
