@@ -163,8 +163,9 @@ namespace Rocola
             if (tiempo) lista = RocolaOsInfSinSpotify() ? RocolaOsInfTomaDeLaTuya() : RocolaOsInfTomaLista(null);
             if (lista != null)
             {
+                InfEleccion rep;
                 if (RocolaOsInfPone(lista)) rocolaOsInfRepuesto = lista.Repuesto;
-                else if (lista.Repuesto == null || !RocolaOsInfPone(lista.Repuesto)) { if (lista.Pieza.Ruta != null) rocolaOsInfTachadas.Add(lista.Pieza.Clave); }
+                else if ((rep = RocolaOsInfTomaRepuesto(lista)) == null || !RocolaOsInfPone(rep)) { if (lista.Pieza.Ruta != null) rocolaOsInfTachadas.Add(lista.Pieza.Clave); }
                 return;
             }
             bool sinBuscar;   // (la primera aun no tiene su cancion de Spotify: se busca ya, sin esperar al reintento)
@@ -191,15 +192,33 @@ namespace Rocola
         private InfEleccion RocolaOsInfTomaDeLaTuya()
         {
             InfEleccion e = rocolaOsInfRepuesto; rocolaOsInfRepuesto = null; bool hay;
+            if (RocolaOsInfYaNo(e)) e = null;
             lock (rocolaOsInfCerrojo)
             {
                 for (int i = 0; e == null && i < rocolaOsInfPensadas.Count; i++) if (rocolaOsInfPensadas[i].Pieza.Ruta != null) { e = rocolaOsInfPensadas[i]; rocolaOsInfPensadas.RemoveAt(i); }
-                for (int i = 0; e == null && i < rocolaOsInfPensadas.Count; i++) if (rocolaOsInfPensadas[i].Repuesto != null) { e = rocolaOsInfPensadas[i].Repuesto; rocolaOsInfPensadas.RemoveAt(i); }
+                for (int i = 0; e == null && i < rocolaOsInfPensadas.Count; i++) if (!RocolaOsInfYaNo(rocolaOsInfPensadas[i].Repuesto)) { e = rocolaOsInfPensadas[i].Repuesto; rocolaOsInfPensadas.RemoveAt(i); }
                 if (e != null) for (int i = rocolaOsInfPensadas.Count - 1; i >= 0; i--) if (rocolaOsInfPensadas[i].Pieza.Clave == e.Pieza.Clave) rocolaOsInfPensadas.RemoveAt(i);
                 hay = rocolaOsInfPensadas.Count > 0;
             }
             if (e == null && hay) RocolaOsInfTiraPensadas(false);
             return e;
+        }
+        // (la 59) la de repuesto de una de Spotify que no pudo entrar: null si ya no vale; si entra, deja de estar tambien entre las pensadas
+        private InfEleccion RocolaOsInfTomaRepuesto(InfEleccion de)
+        {
+            InfEleccion e = de.Repuesto; if (RocolaOsInfYaNo(e)) return null;
+            lock (rocolaOsInfCerrojo) rocolaOsInfPensadas.RemoveAll(p => p.Pieza.Clave == e.Pieza.Clave);
+            return e;
+        }
+        // (la 59) una de repuesto se penso hace rato: ya no vale si sono desde entonces (12 h) o si el dueno rechazo a su artista o dijo «Esta no»
+        private bool RocolaOsInfYaNo(InfEleccion e)
+        {
+            if (e == null) return true;
+            foreach (InfNo n in RocolaOsInfNoLista()) if ((n.Clave == e.Pieza.ArtKey || n.Clave == e.Pieza.Clave) && (n.Que != "hoy" || n.Dia == RocolaOsInfHoy)) return true;
+            long hasta; if (rocolaOsInfRechazados.TryGetValue(e.Pieza.ArtKey, out hasta) && Environment.TickCount64 < hasta) return true;
+            long corte = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - RocolaOsInfHistorialMs;
+            foreach (InfVisto v in rocolaOsInfVistos) if (v.Ms >= corte && (v.Clave == e.Pieza.Clave || v.Llave == e.Pieza.Ruta)) return true;
+            return false;
         }
         private void RocolaOsInfTiraPensadas(bool tambienElPedido)
         {
@@ -683,13 +702,7 @@ namespace Rocola
                         e = null;
                     }
                     // (fiesta-4) la elegida es de Spotify: se guarda con ella la mejor de tu musica
-                    if (e != null && e.Pieza != null && e.Pieza.Ruta == null)
-                    {
-                        ped.SpotifyOk = false;
-                        InfEleccion r = RocolaOsInfElige(ix, ped, rnd, rocolaOsInfNoEstan);
-                        ped.SpotifyOk = true;
-                        if (r != null && r.Pieza != null && r.Pieza.Ruta != null) e.Repuesto = r;
-                    }
+                    if (e != null && e.Pieza != null && e.Pieza.Ruta == null) RocolaOsInfPonRepuesto(ix, ped, rnd, e);
                     long ms = Environment.TickCount64 - t0;
                     if (ped.Callada && e != null && e.Pieza != null) RocolaOs.Apunta(RocolaOsInfFuncion, "sin nada sonando: escogida sin medir, en " + ms + " ms");
                     lock (rocolaOsInfCerrojo)
@@ -715,6 +728,16 @@ namespace Rocola
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsInfFuncion, "elegir la siguiente", ex); lock (rocolaOsInfCerrojo) rocolaOsInfPensando = false; }
             }
+        }
+        private void RocolaOsInfPonRepuesto(InfIndice ix, InfPedido ped, Random rnd, InfEleccion e)
+        {
+            lock (rocolaOsInfCerrojo)   // (la 59) la de repuesto de otra pensada no: si se cae Spotify sonaria dos veces seguidas
+                foreach (InfEleccion o in rocolaOsInfPensadas)
+                    if (o.Repuesto != null) foreach (HashSet<string> h in new[] { ped.Recientes, ped.Recientes3, ped.MuyRecientes }) { h.Add(o.Repuesto.Pieza.Clave); h.Add(o.Repuesto.Pieza.Ruta); }
+            ped.SpotifyOk = false;
+            InfEleccion r = RocolaOsInfElige(ix, ped, rnd, rocolaOsInfNoEstan);
+            ped.SpotifyOk = true;
+            if (r != null && r.Pieza != null && r.Pieza.Ruta != null) e.Repuesto = r;
         }
         // (la 59, fiesta-12) CON LA ROCOLA CALLADA no se mide antes de escoger (eran hasta 4 s mas 8 s de silencio): la intensidad sale del artista o del
         // genero, y en el siguiente pedido, ya con musica, se mide como siempre
