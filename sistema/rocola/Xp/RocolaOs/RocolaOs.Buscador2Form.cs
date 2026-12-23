@@ -150,7 +150,8 @@ namespace Rocola
             ix.DeDe = delegate (int i)
             {
                 SearchItem si = foto[i];
-                return si.Kind == 1 && si.AlbumRef != null ? si.AlbumRef.Artist : si.Kind == 2 && si.TrackRef != null ? si.TrackRef.Artist : null;
+                // (la 59) en un disco de varios, quien canta lo que diga su archivo (ya leido al abrir: RocolaOs.Dudas59b.cs), no «Varios»
+                return si.Kind == 1 && si.AlbumRef != null ? si.AlbumRef.Artist : si.Kind == 2 && si.TrackRef != null ? (RocolaOsD59b.Va ? RocolaOsD59b.De(si.TrackRef.Path) : null) ?? si.TrackRef.Artist : null;
             };
             return ix;
         }

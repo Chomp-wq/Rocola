@@ -280,6 +280,12 @@ namespace Rocola
                 Noche(f, false); f.RocolaOsEqAutoLatido();
                 Si("y al salir de golpe vuelven como estaban", Math.Abs(Vol(RocolaOsArmadaDe(a2)) - va) < 1e-6 && Math.Abs(Vol(RocolaOsArmadaDe(b2)) - vb) < 1e-6);
 
+                // SIN EL AUTOMATICO y con la 25: la noche que entra rehace el tramo del tono en la que ya suena
+                RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "0"); RocolaOsTecnicas.ForzarTono = true; f.RocolaOsEqAutoLatido();
+                int ver = RocolaOsVivo.Version; Noche(f, true); RocolaOsNocheAhora = 0.8f; f.RocolaOsEqAutoLatido();
+                Si("sin el automatico, al entrar la noche se rehacen los tramos (la 25 deja de subir grave)", RocolaOsVivo.Version != ver && RocolaOsGrave.DeNoche);
+                Noche(f, false); f.RocolaOsEqAutoLatido(); RocolaOsTecnicas.ForzarTono = null; RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "1");
+
                 // INTERRUPTOR EN DISCO SEGUIDO (la segunda suena, la tercera preparada)
                 CadenaCancion c1 = Arma(f, uno, x), c2 = Detras(f, c1, dos, x), c3 = Detras(f, c2, uno, x);
                 f.cadenaSonando = c2; f.cadenaPreparada = c3;

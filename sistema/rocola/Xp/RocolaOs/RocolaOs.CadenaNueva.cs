@@ -512,7 +512,7 @@ namespace Rocola
             if (r.Cadena == 'B')   // (la 57: al momento, RocolaOs.TecnicasVivo.cs)
             {
                 string rutaTono = sombra ? original.Path : t.Path;
-                x = RocolaOsVivoTramo.Envuelve(x, r, "tono", RocolaOsVivo.HolguraPieza, () => !RocolaOsTecnicas.TonoNuevo || RocolaOsEqAuto.Puesto ? "-" : RocolaOsGrave.Limpio ? "nuevo-g" : "nuevo", (e, primera) =>
+                x = RocolaOsVivoTramo.Envuelve(x, r, "tono", RocolaOsVivo.HolguraPieza, () => !RocolaOsTecnicas.TonoNuevo || RocolaOsEqAuto.Puesto ? "-" : (RocolaOsGrave.Limpio ? "nuevo-g" : "nuevo") + (RocolaOsGrave.DeNoche ? "-noche" : ""), (e, primera) =>
                 {
                     float[] td = primera ? r.TonoDb : RocolaOsTecnicas.TonoNuevo && !RocolaOsEqAuto.Puesto ? RocolaOsGrave.SinGrave(RocolaOsTonoPedidoNuevo(rutaTono)) : null;
                     if (td == null) return e;

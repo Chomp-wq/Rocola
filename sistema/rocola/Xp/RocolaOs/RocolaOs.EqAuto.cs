@@ -322,8 +322,13 @@ namespace Rocola
             RocolaOsVivo.Cambio();   // (los tramos del tono parejo y del grave se rehacen solos, con su paso de 0,3 s)
         }
         // CADA SEGUNDO: la noche que entra o sale de golpe (a mano, al adelantar su hora, al acabar la fiesta) con canciones ya armadas
+        private bool rocolaOsNocheVista;
         internal void RocolaOsEqAutoLatido()
         {
+            // sin el automatico, la 25 quita lo que subia del grave en cuanto es de noche, tambien en la que ya suena
+            bool deNoche = RocolaOsGrave.DeNoche;
+            if (deNoche && !rocolaOsNocheVista && RocolaOsTecnicas.TonoNuevo) RocolaOsVivo.Cambio();
+            rocolaOsNocheVista = deNoche;
             if (!RocolaOsEqAuto.Puesto) return;
             RocolaOsArmada s = RocolaOsArmadaDe(cadenaSonando), p = RocolaOsArmadaDe(cadenaPreparada);
             if (s == null && p == null) return;

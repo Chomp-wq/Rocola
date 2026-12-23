@@ -88,7 +88,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .pto{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--mu)}.pto.l1{background:var(--ve)}.pto.l2{background:var(--am)}.pto.l3{background:var(--ro)}
 .fr{padding:12px 0;border-top:1px solid var(--bd)}.fr:first-child{border-top:0}.fr.g>.f,.fr.g>.opc,.fr.g>.vol{opacity:.5}.mot{color:var(--am);font-size:14px;margin-top:4px}
 .fr.tx{white-space:pre-line;font-size:15px;color:var(--mu)}.fr.tx.lg{font-size:18px;font-weight:700;color:var(--tx)}
-.nv{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:0 8px;background:var(--g);color:#fff;margin-left:6px}
+.nv{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:0 8px;background:var(--g);color:#fff;margin:0 0 3px}/* (sin margen a la izquierda: si baja de renglon queda derecha) */
 .opc{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}.opc button{min-height:44px;min-width:64px;flex:1 1 auto;text-align:center;border-radius:12px;background:var(--t2);color:var(--mu);font-weight:650;font-size:15px;padding:4px 10px;overflow-wrap:anywhere}.opc button.s{background:var(--g);color:#fff}
 img.foto{width:100%;border-radius:14px;margin-top:10px;display:block}
 canvas.qr{display:block;margin:12px auto 6px;background:#fff;border-radius:10px;width:232px;height:232px;image-rendering:pixelated}
@@ -97,11 +97,13 @@ input[type=file]::file-selector-button{min-height:44px;border:0;border-radius:12
 #sin{position:absolute;left:0;right:0;top:0;z-index:20;background:#8a1f2b;color:#fff;font-weight:700;font-size:15px;text-align:center;padding:max(9px,env(safe-area-inset-top)) 14px 9px;display:none}
 .sinred #sin{display:block}.sinred #v{top:42px}
 #mini{position:absolute;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));height:60px;border-radius:17px;background:#262b62;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;align-items:center;gap:8px;padding:0 6px 0 9px;overflow:hidden;z-index:6}
+#mini:not([style*="none"])~#nav::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:12px;background:var(--nav);z-index:-1}/* la rendija bajo la barrita */#mini{z-index:8}
 #mini .av{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0}#mini .ma svg{width:25px;height:25px}#mini .po{width:42px;height:42px}
 #nav{position:absolute;left:0;right:0;bottom:0;padding:5px 0 max(8px,env(safe-area-inset-bottom));background:var(--nav);border-top:1px solid var(--bd);display:grid;grid-template-columns:repeat(4,1fr);z-index:7}#nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:650;color:var(--mu);height:52px;justify-content:center;position:relative;text-align:center}#nav svg{width:25px;height:25px}#nav .s{color:var(--am)}#nav em{position:absolute;top:2px;left:calc(50% + 8px);min-width:20px;height:20px;border-radius:99px;background:var(--li);color:#fff;font:700 13px/20px system-ui,sans-serif;text-align:center;padding:0 5px}
 #av{position:absolute;left:10px;right:10px;bottom:calc(138px + env(safe-area-inset-bottom));z-index:19;background:#f3f4ff;color:#11163a;border-radius:17px;padding:10px 10px 10px 15px;display:none;align-items:center;gap:10px;font-size:15px;box-shadow:0 12px 34px rgba(0,0,0,.5)}#av.s{display:flex;animation:sube .25s ease}#av button{background:var(--g);color:#fff;border-radius:12px;min-height:44px;max-width:45%;padding:2px 13px;font-weight:700;font-size:14px;flex:none;line-height:1.15;text-align:center}
 .hj #av{bottom:auto;top:max(10px,env(safe-area-inset-top))}
 .sinbarra #av{bottom:calc(14px + env(safe-area-inset-bottom))}
+.ini #av{bottom:auto;top:max(10px,env(safe-area-inset-top))}/* en Inicio, arriba: abajo tapaba el volumen y Aleatorio, Repetir e Infinito */
 @keyframes sube{from{transform:translateY(40px);opacity:0}}
 #som{position:absolute;inset:0;background:rgba(2,3,12,.66);z-index:10;display:none}
 #hoja{position:absolute;left:0;right:0;bottom:0;z-index:11;background:#161a3e;border-radius:26px 26px 0 0;padding:10px 18px max(22px,env(safe-area-inset-bottom));display:none;max-height:90%;overflow:auto;overscroll-behavior:contain}
@@ -299,6 +301,7 @@ function pintaYa(){
   tel.classList.toggle('sinbarra',sin);tel.classList.toggle('le',v=='letra');
   cieloPinta(v);
   const tb=TABDE[v]||v;
+  tel.classList.toggle('ini',v=='inicio');
   $('#nav').style.display=sin?'none':'';
   if(!sin){const nc=nCola();pon($('#nav'),[['inicio','casa','Inicio'],['fila','fila','La fila'],['ajustes','aj','Ajustes'],['mas','mas','Más']].map(t=>`<button type="button" data-a="tab" data-v="${t[0]}" class="${tb==t[0]?'s':''}"${tb==t[0]?' aria-current="page"':''}>${ic(t[1])}${t[2]}${t[0]=='fila'&&nc?`<em class="num">${nc}</em>`:''}</button>`).join(''))}
   const s=E&&v!='quitado'&&suena(),mi=!sin&&v!='inicio'&&v!='letra'&&s;
@@ -601,7 +604,7 @@ function filasAj(){
 V.ajustes=()=>`<h1 data-k="h">Ajustes</h1><label class="f" data-k="b" style="gap:10px;min-height:48px;border-radius:15px;background:var(--t2);padding:0 14px">${gi('bus')}<input id="ajq" class="lisa" type="search" value="${esc(D.ajQ||'')}" placeholder="Busca: vecinos, oscuro, lento…" aria-label="Buscar un ajuste" autocomplete="off" style="font-size:16px"></label><div data-k="l">${filasAj()}</div>`;
 function filaAj(t,f,x){
   const id=t+'-'+f,k=x.k,at=`data-t="${t}" data-f="${f}"`,nm=`data-n="${esc(x.n)}"`,dis=x.g?' disabled':'';
-  const nom=`<b>${esc(x.n)}</b>${x.nuevo?'<span class="nv">Nuevo</span>':''}`,desc=(x.d?`<div class="pq">${esc(x.d)}</div>`:'')+(x.a?`<div class="ch">${esc(x.a)}</div>`:'')+(x.av?`<div class="mot">${esc(x.av)}</div>`:'')+(x.g?`<div class="mot">${esc(x.g)}</div>`:'')+(/reabr/i.test(x.av||'')?'<button type="button" class="pil" data-a="ve" data-v="reabrir" style="margin-top:6px">Reabrir ahora</button>':'');
+  const nom=`<b>${esc(x.n)}</b>${x.nuevo?' <span class="nv">Nuevo</span>':''}`,desc=(x.d?`<div class="pq">${esc(x.d)}</div>`:'')+(x.a?`<div class="ch">${esc(x.a)}</div>`:'')+(x.av?`<div class="mot">${esc(x.av)}</div>`:'')+(x.g?`<div class="mot">${esc(x.g)}</div>`:'')+(/reabr/i.test(x.av||'')?'<button type="button" class="pil" data-a="ve" data-v="reabrir" style="margin-top:6px">Reabrir ahora</button>':'');
   if(k=='i')return `<div class="fr${x.g?' g':''}" data-k="${id}"><div class="f" style="gap:12px"><div class="e sube_">${nom}${desc}</div>${sw(x.v,'aj-int',x.n,at+' '+nm+dis)}</div></div>`;
   if(k=='d'){D.tx=D.tx||{};D.tx[id]=x;const pct=x.max>x.min?(x.v-x.min)*100/(x.max-x.min):0;
     return `<div class="fr${x.g?' g':''}" data-k="${id}"><div class="f" style="gap:10px"><span class="e sube_">${nom}</span><b class="num">${esc(x.tv)}</b></div><div class="vol" style="margin-top:9px"><button type="button" data-a="aj-paso" data-v="-1" ${at} aria-label="Menos: ${esc(x.n)}"${dis}>−</button><div class="bar"${x.g?'':' data-bar="aj"'} ${at} role="slider" aria-label="${esc(x.n)}" aria-valuemin="${x.min}" aria-valuemax="${x.max}" aria-valuenow="${x.v}"><i style="width:${pct}%"></i></div><button type="button" data-a="aj-paso" data-v="1" ${at} aria-label="Más: ${esc(x.n)}"${dis}>+</button></div>${x.fab!=null?`<div class="ch">De fábrica: ${esc(x.fab)}</div>`:''}${desc}</div>`}

@@ -127,7 +127,7 @@ namespace Rocola
         // (quitarlo devolvia grave a canciones que el estante no toca). Con «grave limpio» y de noche (desde 10 minutos antes, por los vecinos: la 25 va
         // despues del corte de noche y lo subia hasta 3 dB en las canciones flacas). De dia sin grave limpio, el mismo de siempre.
         internal static bool? ForzarNoche;   // (las pruebas y las herramientas de escucha)
-        internal static bool DeNoche { get { return ForzarNoche ?? (Form1.RocolaOsGolpesDeNoche(DateTime.Now, TimeSpan.FromMinutes(10)) || Form1.RocolaOsNocheAhora < 0.999f); } }
+        internal static bool DeNoche { get { return ForzarNoche ?? Form1.RocolaOsEqAutoDeNoche(); } }
         internal static float[] SinGrave(float[] pedido)
         {
             if (pedido == null || pedido.Length < 2) return pedido;
