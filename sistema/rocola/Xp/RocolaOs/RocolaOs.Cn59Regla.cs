@@ -50,11 +50,11 @@ namespace Rocola
         }
         // lo que hay que esperar para volver a probar el de arriba (un reloj que salto para atras no lo deja esperando para siempre)
         internal long Espera(long entre) { return entre << Math.Min(VecesTope, Math.Max(0, Veces)); }
-        // ¿ya toca probar el de arriba en esta pantalla? (solo la que manda: la del nivel mas bajo)
+        // ¿ya toca probar el de arriba en esta pantalla? (solo la que manda: la del nivel mas bajo; con un tropiezo a medias, no)
         internal bool PuedeSubir(int s, long ahora, long entre)
         {
             int n = Nivel();
-            return n >= 0 && n < 2 && Medido[s] == n && (ahora < Desde || ahora - Desde >= Espera(entre));
+            return n >= 0 && n < 2 && Malas == 0 && Medido[s] == n && (ahora < Desde || ahora - Desde >= Espera(entre));
         }
         // tras probar el de arriba: sube si cabe; si no, se queda y la que viene tarda el doble
         internal void Subida(int s, float peor, long ahora)
@@ -68,12 +68,13 @@ namespace Rocola
         {
             int n = Nivel();
             if (n < 0) return;
+            if (n == 0) Malas = 0;   // (en el ligero no se cuentan: que no quede una colgada si llego aqui por la medida de la otra pantalla)
             if (n > 0)
             {
                 if (peor <= Baja60)
                 {
                     Malas = 0;
-                    if (Veces > 0 && ahora - Desde >= 3 * Espera(entre)) { Veces = 0; Desde = ahora; }   // (lleva mucho rato bien: se olvida)
+                    if (n == 2 && Veces > 0 && ahora - Desde >= 3 * Espera(entre)) { Veces = 0; Desde = ahora; }   // (lleva mucho rato bien en el alto: se olvida)
                     return;
                 }
                 if (++Malas < MalasParaBajar && peor <= Tope30) return;
@@ -90,13 +91,15 @@ namespace Rocola
             Olvida();
             string[] p = (texto ?? "").Split(' ');
             if (p.Length < 8 || p[0] != "v2" || p[1] != pantalla) return;
+            bool otra = false;
             for (int s = 0; s < 2; s++)
             {
                 if (int.TryParse(p[2 + s], out int m) && ((m >= -1 && m <= 2) || m == SinMedir)) Medido[s] = m;
                 int.TryParse(p[4 + 2 * s], out Fallos[s]); long.TryParse(p[5 + 2 * s], out Cuando[s]);
                 // «el anterior» de otro dia: se vuelve a mirar (si vuelve a fallar una vez, se queda)
-                if (Medido[s] == Anterior && ahora - Cuando[s] >= OtroDia) { Medido[s] = SinMedir; Fallos[s] = 1; }
+                if (Medido[s] == Anterior && ahora - Cuando[s] >= OtroDia) { Medido[s] = SinMedir; Fallos[s] = 1; otra = true; }
             }
+            if (otra) for (int s = 0; s < 2; s++) if (Medido[s] > 0) Medido[s] = SinMedir;   // (desde el ligero: no con el medio o el alto que cupo en la otra pantalla)
             if (p.Length >= 10) { int.TryParse(p[8], out Veces); long.TryParse(p[9], out Desde); Veces = Math.Max(0, Math.Min(VecesTope, Veces)); }
         }
         internal string Texto(string pantalla)

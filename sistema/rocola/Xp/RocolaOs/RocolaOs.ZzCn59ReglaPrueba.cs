@@ -55,6 +55,7 @@ namespace Rocola
             o.Lee(t, "1280x1024", 2400 + 3600); Ve(o.Nivel() == -1, "el mismo dia, el anterior se queda");
             o.Lee(t, "1280x1024", 2400 + 20 * 3600); Ve(o.Nivel() == 0 && o.PuedeMedir(0, 2400 + 20 * 3600, 1200), "otro dia se vuelve a mirar, desde el ligero");
             Mide(o, 0, 40, 50, 70, 2400 + 20 * 3600); Ve(o.Nivel() == -1, "y si vuelve a fallar una vez, se queda el anterior");
+            o.Lee("v2 1280x1024 -1 2 2 1000 0 0 0 1000", "1280x1024", 1000 + 20 * 3600); Ve(o.Nivel() == 0 && o.PuedeMedir(0, 1000 + 20 * 3600, 1200) && o.PuedeMedir(1, 1000 + 20 * 3600, 1200), "otro dia, con el alto en una sola pantalla: tambien desde el ligero");
             o.Lee(t, "1024x768"); Ve(o.Nivel() == 0, "en otra pantalla se mide de nuevo");
             o.Lee("v1 1280x1024 -1 -1 0 0.002", "1280x1024"); Ve(o.Nivel() == 0, "lo medido con la regla de antes no vale");
             o.Lee("v2 1280x1024 2 1 0 0 0 0", "1280x1024"); Ve(o.Nivel() == 1 && o.Veces == 0, "lo guardado sin la espera (hasta el 23-12) tambien vale");
@@ -80,6 +81,9 @@ namespace Rocola
             Ve(o.Texto("1280x1024") == t && o.Espera(1200) == 9600 && o.Desde == 10000, "la espera se guarda: " + t);
             Ve(r.PuedeSubir(0, 50, 1200), "un reloj que salto para atras no lo deja esperando para siempre");
             r.Subida(0, 13, 20000); r.Subida(1, 13, 20000); r.Guardia(13, 20000 + 3 * 9600, 1200); Ve(r.Veces == 0, "un buen rato bien y se olvida la espera larga");
+            o.Lee("v2 1280x1024 1 1 0 0 0 0 5 1000", "1280x1024", 1000); long dias = 1000 + 3 * 86400; o.Guardia(10, dias, 1200); Ve(o.Veces == 5 && o.PuedeSubir(0, dias, 1200), "en el medio, tras dias cerrado, el alto se prueba una vez y no seis");
+            o.Guardia(20, dias, 1200); Ve(!o.PuedeSubir(0, dias, 1200), "con un tropiezo a medias no se prueba el de arriba");
+            o.Lee("v2 1280x1024 2 9 0 0 0 0 0 1000", "1280x1024", 1000); o.Guardia(20, 2000, 1200); Mide(o, 1, 20, 25, 30, 2100); o.Guardia(20, 2700, 1200); Ve(o.Nivel() == 0 && o.Malas == 0 && o.PuedeSubir(1, 2100 + 1200, 1200), "un tropiezo contado antes de quedar en el ligero no se queda colgado");
         }
 
         // UNA NOCHE DE FIESTA (8 horas, de 20 en 20 segundos): la guardia cada 10 minutos (cada 2 tras una mala), la pared o el reposo quietos a ratos.
