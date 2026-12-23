@@ -146,6 +146,7 @@ namespace Rocola
             if (senala) { hx = rocolaOsSenalaX; hy = rocolaOsSenalaY; codoY = .10f + .30f * hy; codoX = (Math.Abs(hx) * .62f + .1f) * lado; }
             sx = cx + r * .46f * lado; sy = cy + r * .03f;
             mx = cx + r * hx; my = cy + r * hy;
+            float orilla = r / 132f * (senala ? 56f : 38f); if (mx < orilla) mx = orilla;   // (a 1024x768 el guante no se sale de la pantalla)
             float ex = cx + r * codoX, ey = cy + r * codoY;
             qx = 2 * ex - (sx + mx) / 2; qy = 2 * ey - (sy + my) / 2;
         }
@@ -160,7 +161,8 @@ namespace Rocola
             for (int lado = -1; lado <= 1; lado += 2)
             {
                 float px = lado < 0 ? e.PieIzqX : e.PieDerX, py = lado < 0 ? e.PieIzqY : e.PieDerY;
-                float hx = cx + r * .38f * lado, hy = cy + r * .51f, fx = cx + r * px, fy = cy + r * py;
+                float hx = cx + r * .26f * lado, hy = cy + r * .40f, fx = cx + r * px, fy = cy + r * py;
+                // (la cadera, bien metida en el cuerpo: al mecerse, la punta de la pierna no queda suelta)
                 float kx = cx + r * .43f * lado, ky = cy + r * 1.02f;
                 RocolaOsTubo(v, ref n, hx, hy, 2 * kx - (hx + fx) / 2, 2 * ky - (hy + fy) / 2, fx, fy, 0f, 1f, u, alfa);
                 RocolaOsZapato(v, ref n, fx, fy, u, alfa, lado);
