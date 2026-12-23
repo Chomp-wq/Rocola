@@ -224,6 +224,7 @@ async function manda(ruta,q,ya,callado){
   if(!r){if(!fuera)avisa(SINRESP);$('#tel').classList.add('sinred');lee();return null}
   if(callado&&r.st==callado){lee();return{_mal:r.st}}
   if(r.st!=200||r.j.error){avisa(esc(r.j.error||'No se pudo.'));lee();return null}
+  if(/^api\/dueno\/(?!listo|revisar)/.test(ruta))D.relee=true;   /* (cel-6) al salir de la seccion, la biblioteca se vuelve a leer */
   if(!vuelo)estado(r.j);return r.j}
 async function trae(ruta,q){
   const r=await pide(ruta,'GET',q);
@@ -278,6 +279,7 @@ function alEntrar(){
   if(hojaAct())return;
   const n=nodoVista(),v=n.v,x=n.x;
   if(v!='ajustes'&&v!='sec'&&v!='papelera'&&D.ajAbierto){D.ajAbierto=false;pide('api/ajustes/cierra','POST')}
+  if(v!='revisar'&&v!='escondidas'&&D.relee){D.relee=false;pide('api/dueno/listo','POST')}   /* (cel-6) ya acabo de juntar, borrar o esconder */
   const c=CARGA[v];if(c)c(x)}
 
 /* ---------------------------------------------------------------- pintar solo lo que cambia */

@@ -1,6 +1,6 @@
 // ROCOLA OS (la 55, encargo del dueno: X8, X9 y X10 en el TELEFONO). Las ordenes api/dueno/... y lo que la pagina del telefono pone para ellas.
 //   La semana (X8, clave telefono_semana)        GET api/dueno/semana
-//   Revisar la biblioteca (X9, revisa_biblioteca) GET api/dueno/revision;  POST api/dueno/revisar, juntar?k=&n=, separar?k=, distintos?k=, borrar?r=, deshacer?t=, devolver-papelera?p=
+//   Revisar la biblioteca (X9, revisa_biblioteca) GET api/dueno/revision;  POST api/dueno/revisar, listo, juntar?k=&n=, separar?k=, distintos?k=, borrar?r=, deshacer?t=, devolver-papelera?p=
 //   Cosas escondidas (X10, esconder)             GET api/dueno/escondidas, api/dueno/buscar?q=;  POST api/dueno/esconder?id=&disco=, devolver?t=&r=
 // Todo corre en el hilo de la pantalla (RocolaOsTelefonoMando.Ejecuta -> RocolaOs.Encarga), como lo de Ctrl+F3, y la bitacora apunta el NOMBRE del telefono.
 // Solo el telefono del DUENO: uno de encargado (RocolaOsDueno.EsEncargado, que pone la rama de los encargados) recibe 403.
@@ -41,6 +41,10 @@ namespace Rocola
                     if (RocolaOsRevisa.Corriendo) return TfRespuesta("\"resultado\":{\"ok\":true,\"ya\":true}");
                     RocolaOsRevisaPide();
                     RocolaOs.Apunta(RocolaOsDueno.Bitacora, "el telefono «" + nombre + "» pidio revisar la biblioteca ahora");
+                    return TfRespuesta("\"resultado\":{\"ok\":true}");
+                case "listo":   // (cel-6) salio de «Revisar la música» o de «Escondidas»: la biblioteca se vuelve a leer ya, sin esperar los 15 s
+                    if (!RocolaOsDueno.RevisaTel && !RocolaOsDueno.EsconderTel) break;
+                    RocolaOsDuenoReleeYa();
                     return TfRespuesta("\"resultado\":{\"ok\":true}");
                 case "juntar":
                 case "separar":

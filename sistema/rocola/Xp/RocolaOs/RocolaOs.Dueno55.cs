@@ -156,7 +156,7 @@ namespace Rocola
 
     public partial class Form1
     {
-        private bool duenoReleer; private string duenoReleerPorque;
+        private bool duenoReleer; private string duenoReleerPorque; private long duenoReleerDesde; private int duenoReleerCambios;
         private long duenoLatidoN;
 
         internal void RocolaOsDuenoArranca()
@@ -188,15 +188,22 @@ namespace Rocola
             if (clave == RocolaOsDueno.KRevisa || clave == RocolaOsDueno.KEsconder) { RocolaOsAliasEsconder.Recarga(); RocolaOsDuenoRelee("cambio «" + clave + "»"); }
         }
 
-        // VOLVER A LEER LA BIBLIOTECA (lo de F5) cuando la rocola este libre: alias, escondidas, papelera
-        internal void RocolaOsDuenoRelee(string porque) { duenoReleer = true; duenoReleerPorque = porque; }
+        // VOLVER A LEER LA BIBLIOTECA (lo de F5) cuando la rocola este libre: alias, escondidas, papelera.
+        // (cel-6, 23-12-2026) UNA SOLA VEZ, 15 s despues del ultimo cambio (o al salir de la seccion en el celular: RocolaOsDuenoReleeYa): antes, juntar
+        // diez artistas seguidos la leia entera hasta diez veces. No se pierde: queda pedida hasta que se lee, un cambio que llega mientras se lee pide
+        // otra, y si la rocola se cierra antes, al abrir se lee la biblioteca con los cambios ya guardados.
+        internal const int DuenoReleeMs = 15000;
+        internal void RocolaOsDuenoRelee(string porque) { duenoReleer = true; duenoReleerPorque = porque; duenoReleerDesde = Environment.TickCount64 + DuenoReleeMs; duenoReleerCambios++; }
+        internal void RocolaOsDuenoReleeYa() { if (duenoReleer) duenoReleerDesde = Environment.TickCount64; }
         private void RocolaOsDuenoReleeSiLibre()
         {
+            if (Environment.TickCount64 < duenoReleerDesde) return;
             if (IsDisposed || Disposing || startupClosing || ajustesAbiertos) return;
             if (startupReadPending || libBuilding || (scanner != null && scanner.IsBusy)) return;
             if (!RocolaOsLibre()) return;
             duenoReleer = false;
-            RocolaOs.Apunta(RocolaOsDueno.Bitacora, "se vuelve a leer la biblioteca (" + duenoReleerPorque + ")");
+            RocolaOs.Apunta(RocolaOsDueno.Bitacora, "se vuelve a leer la biblioteca (" + duenoReleerPorque + (duenoReleerCambios > 1 ? "; " + duenoReleerCambios + " cambios, una sola vez" : "") + ")");
+            duenoReleerCambios = 0;
             LoadMusicFolder();
         }
     }
