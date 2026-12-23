@@ -46,7 +46,7 @@ namespace Rocola
         // leen del objeto vivo al dibujar; moverlo no requiere rehacer la lista GPU.
         internal long Version { get { return Items.Version; } }
         private int used, pixels;
-        internal void Begin() { used = 0; pixels = 0; }
+        internal void Begin() { used = 0; pixels = 0; } internal int Usadas { get { return used; } }   // ROCOLA OS g2588: (XP) internal void Begin() { used = 0; pixels = 0; } — cuantas cintas lleva esta horneada (RocolaOs/RocolaOs.ListaUnaVez.cs)
         internal void End()
         {
             while (Items.Count > used) { int i = Items.Count - 1; Items[i].Dispose(); Items.RemoveAt(i); }

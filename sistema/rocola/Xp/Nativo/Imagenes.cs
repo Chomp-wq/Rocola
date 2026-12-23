@@ -6,6 +6,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using SkiaSharp;
 
@@ -172,9 +173,31 @@ namespace Rocola.Nativo
         private static bool Entero(float v) { return Math.Abs(v - Math.Round(v)) < 1e-4; }
         private static Vector128<byte> Clave128(int r, int g, int b)
         { return Vector128.Create(0xFF000000u | ((uint)Math.Clamp(r, 0, 255) << 16) | ((uint)Math.Clamp(g, 0, 255) << 8) | (uint)Math.Clamp(b, 0, 255)).AsByte(); }
+        // (rendimiento, 23-12-2026) LA COPIA CON LA CLAVE usa siempre la misma memoria (una por hilo; crece si hace falta y hasta 8 MB): la pagina del disco
+        // pedia y devolvia 3,3 MB al sistema en cada horneada. Se pinta entera cada vez (Clear y Src) y se suelta antes de volver de Pinta.
+        internal static bool ClaveReusa = true;   // (false: solo la prueba --prueba-clave-reusa)
+        private sealed class MemoriaClave { internal IntPtr P; internal long N; ~MemoriaClave() { if (P != IntPtr.Zero) Marshal.FreeHGlobal(P); } }
+        [ThreadStatic] private static MemoriaClave memoriaClave;
+        private static SKBitmap MapaClave(SKImageInfo info)
+        {
+            long pide = info.BytesSize64;
+            if (ClaveReusa && pide > 0 && pide <= 8L << 20)
+            {
+                MemoriaClave m = memoriaClave ?? (memoriaClave = new MemoriaClave());
+                if (m.N < pide)
+                {
+                    if (m.P != IntPtr.Zero) { Marshal.FreeHGlobal(m.P); m.P = IntPtr.Zero; m.N = 0; }
+                    m.P = Marshal.AllocHGlobal((IntPtr)pide); m.N = pide;
+                }
+                SKBitmap t = new SKBitmap();
+                if (t.InstallPixels(info, m.P, info.RowBytes)) return t;
+                t.Dispose();
+            }
+            return new SKBitmap(info);
+        }
         private static unsafe SKBitmap ConClave(SKBitmap b, SKRectI o, Color bajo, Color alto)
         {
-            SKBitmap t = new SKBitmap(new SKImageInfo(o.Width, o.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+            SKBitmap t = MapaClave(new SKImageInfo(o.Width, o.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
             using (SKCanvas c = new SKCanvas(t)) { c.Clear(SKColors.Transparent); using (SKPaint p = new SKPaint { BlendMode = SKBlendMode.Src }) c.DrawBitmap(b, o, new SKRect(0, 0, o.Width, o.Height), p); }
             byte* px = (byte*)t.GetPixels(); int paso = t.RowBytes;
             // (rendimiento, 23-12-2026) de cuatro en cuatro los puntos con alfa 0 o 255 (casi toda la lista del disco): la misma cuenta de abajo sin

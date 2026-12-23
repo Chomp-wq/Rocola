@@ -65,7 +65,7 @@ namespace Rocola
         // si las trae) y la duracion. Lee como mucho la etiqueta y 64 KB de audio. Nunca lanza.
         internal static RocolaOsCalidadMp3 LeeMp3(string ruta)
         {
-            RocolaOsCalidadMp3 r = new RocolaOsCalidadMp3();
+            RocolaOsCalidadMp3 r = new RocolaOsCalidadMp3(); byte[] a = null;   // (rendimiento, 23-12-2026) los 64 KB de audio, prestados
             try
             {
                 if (ruta == null || !ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) return r;
@@ -105,7 +105,7 @@ namespace Rocola
                     // «convierte») no se busca su cuadro: en sus bytes saldria un sincronismo falso con Hz y kbps al azar (EsMp3 queda en false:
                     // para A, solo el corte medido)
                     if (NoEsMp3.OtroFormato(ruta) != null) return r;
-                    fs.Position = audio; byte[] a = new byte[65536]; int n = Lee(fs, a, a.Length);
+                    fs.Position = audio; a = System.Buffers.ArrayPool<byte>.Shared.Rent(65536); int n = Lee(fs, a, 65536); Array.Clear(a, n, a.Length - n);
                     for (int i = 0; i + 4 <= n; i++)
                     {
                         if (a[i] != 0xFF || (a[i + 1] & 0xE0) != 0xE0) continue;
@@ -141,6 +141,7 @@ namespace Rocola
                 }
             }
             catch { }
+            finally { if (a != null) System.Buffers.ArrayPool<byte>.Shared.Return(a); }
             return r;
         }
         private static int Lee(Stream s, byte[] b, int n) { int h = 0, k; while (h < n && (k = s.Read(b, h, n - h)) > 0) h += k; return h; }

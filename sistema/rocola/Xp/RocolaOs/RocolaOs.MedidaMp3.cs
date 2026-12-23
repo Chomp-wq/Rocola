@@ -760,7 +760,11 @@ namespace Rocola
             long fin = r.FinAudio;
             int lee = (int)Math.Min(65536, fin - r.Audio);
             if (lee < 64) return false;
-            byte[] b = new byte[lee];
+            byte[] b = System.Buffers.ArrayPool<byte>.Shared.Rent(lee);   // (rendimiento, 23-12-2026) prestado, como id3: tres de 64 KB nuevos por cancion hacian una limpieza de memoria cada pocas canciones
+            try { return EstaCortada(fs, r, c0, b, lee, fin); } finally { System.Buffers.ArrayPool<byte>.Shared.Return(b); }
+        }
+        private static bool EstaCortada(FileStream fs, RocolaOsInfoMp3 r, RocolaOsCuadroMp3 c0, byte[] b, int lee, long fin)
+        {
             long desde = fin - lee;
             if (Lee(fs, desde, b, 0, lee) != lee) return false;
             int i = 0; RocolaOsCuadroMp3 c, c2;
@@ -790,16 +794,20 @@ namespace Rocola
             long desde = r.Audio + ((r.Xing || r.Vbri) ? r.Primero.Largo : 0), hasta = r.FinAudio;
             if (hasta - desde < 4096) return null;
             ulong h = 0x9E3779B97F4A7C15UL ^ (ulong)(hasta - desde);
-            byte[] b = new byte[65536];
-            fs.Position = desde;
-            long falta = hasta - desde;
-            while (falta > 0)
+            byte[] b = System.Buffers.ArrayPool<byte>.Shared.Rent(65536);
+            try
             {
-                int k = 0, quiere = (int)Math.Min(b.Length, falta);
-                while (k < quiere) { int q = fs.Read(b, k, quiere - k); if (q <= 0) return null; k += q; }
-                h = Mezcla(h, b, k);
-                falta -= k;
+                fs.Position = desde;
+                long falta = hasta - desde;
+                while (falta > 0)
+                {
+                    int k = 0, quiere = (int)Math.Min(65536, falta);   // (de 64 KB justos: Mezcla cuenta los bytes sueltos del final de cada trozo)
+                    while (k < quiere) { int q = fs.Read(b, k, quiere - k); if (q <= 0) return null; k += q; }
+                    h = Mezcla(h, b, k);
+                    falta -= k;
+                }
             }
+            finally { System.Buffers.ArrayPool<byte>.Shared.Return(b); }
             h ^= h >> 33; h *= 0xFF51AFD7ED558CCDUL; h ^= h >> 33;
             return h.ToString("x16", CultureInfo.InvariantCulture);
         }

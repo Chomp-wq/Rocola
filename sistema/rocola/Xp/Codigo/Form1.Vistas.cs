@@ -2103,7 +2103,7 @@ namespace Rocola
                 for (int row = 0; row < rpp; row++)
                 {
                     int idx = arranque + row;
-                    if (idx >= n) break;
+                    if (idx >= n || (row > 0 && rocolaOsSoloFila)) break;   // ROCOLA OS g2587: (XP) if (idx >= n) break; — para la fila elegida suelta, solo su renglon (RocolaOs/RocolaOs.ListaUnaVez.cs)
                     Rectangle r = new Rectangle(0, row * RowH, w, RowH);
                     RocolaOsDpTinte(g, idx, r); if (idx == Sel)   // ROCOLA OS g2383: (XP) if (idx == Sel) — (la 59, disco_pedidas) el tinte del metal en los renglones con medalla
                     {

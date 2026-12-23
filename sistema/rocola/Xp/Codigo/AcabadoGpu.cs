@@ -129,7 +129,7 @@ namespace Rocola
                 {
                     if (!selected)
                     {
-                        Sel = -1; hornoSig = long.MinValue;
+                        Sel = -1; hornoSig = long.MinValue; if (RocolaOsListaPagina(result, w, h)) return result;   // ROCOLA OS g2585: (XP) Sel = -1; hornoSig = long.MinValue; — la pagina se pinta una vez si ningun titulo se desliza (RocolaOs/RocolaOs.ListaUnaVez.cs)
                         using (new CapturaCintas(null)) AseguraHorneada(w, h);
                         using (SKCanvas output = new SKCanvas(result))   // EN LINUX: Graphics.FromImage(result): un lienzo nuevo (estado de fabrica: Bilinear, sin medio pixel ni copia)
                         {
@@ -151,7 +151,7 @@ namespace Rocola
                     {
                         // La fila elegida se pinta sola, como si fuera la primera: se le dice donde esta de verdad, para
                         // que quede dentro de las esquinas del cristal (DentroDelCristal).
-                        gpuFilaY = (saved - PageStart) * RowH;
+                        gpuFilaY = (saved - PageStart) * RowH; if (RocolaOsListaFila(raw, g, output, ref suaveFila, saved, w, h)) return result;   // ROCOLA OS g2586: (XP) gpuFilaY = (saved - PageStart) * RowH; — solo el renglon elegido, no los de abajo (RocolaOs/RocolaOs.ListaUnaVez.cs)
                         // La instantanea anterior conserva el titulo completo estatico.
                         using (new CapturaCintas(null))
                         {

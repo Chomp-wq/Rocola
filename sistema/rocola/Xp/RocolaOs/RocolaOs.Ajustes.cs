@@ -310,7 +310,19 @@ namespace Rocola
                     Apunta("andamio", "escritura " + n.ToString(CultureInfo.InvariantCulture) + " de " + ArchivoAjustes);
                 }
             }
-            catch (Exception ex) { Falla("andamio", "guardar " + ArchivoAjustes, ex); }
+            catch (Exception ex) { Falla("andamio", "guardar " + ArchivoAjustes, ex); Reintenta(); }
+        }
+        // (la 59) NO SE PUDO GUARDAR (el disco lleno, sobre todo): lo cambiado vale en memoria pero se perdia al reabrir si nadie volvia a tocar un ajuste
+        // (la hora de fin de la fiesta, el infinito, el volumen). Se vuelve a intentar cada 10 s, y como queda pendiente el cierre en orden tambien lo intenta.
+        private const int ReintentoGuardadoMs = 10000;
+        private static void Reintenta()
+        {
+            lock (cerrojoEspera)
+            {
+                if (primerCambioMs == 0) primerCambioMs = Environment.TickCount64;
+                if (relojGuardado == null) relojGuardado = new Timer(VenceElReloj, null, ReintentoGuardadoMs, Timeout.Infinite);
+                else relojGuardado.Change(ReintentoGuardadoMs, Timeout.Infinite);
+            }
         }
 
         // (30-11-2026, revision) EL GESTOR DE ARCHIVOS (Ctrl+F3 -> Archivos) toco rocola_os.txt o rocola_pantalla.txt (guardar, copiar de una USB,
