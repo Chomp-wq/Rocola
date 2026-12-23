@@ -52,21 +52,33 @@ void main(){vec3 v=mira(uv);if(v.y<.004){o=vec4(0);return;}
             return Ini + Prec + (noche ? "#define NOCHE\n" : "") + (sol ? "#define SOL\n" : "") + (agua ? "#define AGUA\n" : "") + Comun + @"
 uniform sampler2D uA,uB,uC,uE,uN,uGr,uM,uVL;uniform vec3 uSol,uLun,uTS,uTL,uCS,uCL,uAz,uAh,uAc;uniform vec4 uEx,uW,uRa;uniform mat3 uEq;uniform vec4 uMu[3];uniform vec4 uNa,uNb;uniform vec2 uAs,uAl,uVi,uCm;uniform vec4 uFa;uniform float uT,uHo,uAsp;uniform vec4 uCq;
 vec3 tm(vec3 x){x*=uEx.x;x=x*(2.51*x+.03)/(x*(2.43*x+.59)+.14);x=clamp(x,0.,1.);x=pow(x,vec3(1./2.2));float g=dot(x,vec3(.3,.55,.15));return clamp(mix(vec3(g),x,1.16),0.,1.);}
-vec3 bov(sampler2D a,sampler2D b,vec3 v,vec3 s){float c=dot(normalize(v.xz+1e-5),normalize(s.xz+1e-5));vec2 q=vec2(acos(clamp(c,-1.,1.))/3.14159,sqrt(asin(clamp(v.y,0.,1.))/1.5708));q=(q*35.+.5)/36.;return texture(a,q).rgb+texture(b,q).rgb*hg(dot(v,s),.78)*.0796;}
+vec3 bov(sampler2D a,sampler2D b,vec3 v,vec3 s,float mi){float c=dot(normalize(v.xz+1e-5),normalize(s.xz+1e-5));vec2 q=vec2(acos(clamp(c,-1.,1.))/3.14159,sqrt(asin(clamp(v.y,0.,1.))/1.5708));q=(q*35.+.5)/36.;return texture(a,q).rgb+texture(b,q).rgb*hg(dot(v,s),.78)*.0796*mi;}
 void main(){vec2 U=uv;float ag=uHo-uv.y;
 #ifdef AGUA
  if(ag>0.){float on=texture(uM,vec2(uv.x*1.7+uT*.004,.7/(ag+.05)*.16+uT*.018)).b+texture(uM,vec2(uv.x*.8-uT*.006,1.4/(ag+.05)*.16-uT*.022)).b-1.;U=vec2(uv.x+on*ag*.34,uHo+ag*(1.05+on*.5)+.004);}
 #endif
  vec3 v=mira(U);float su=v.y,el=max(v.y,0.);v.y=max(v.y,.0005);v=normalize(v);vec2 a1=vec2(uAsp,1.);
- vec3 L=bov(uA,uB,v,uSol);
+ float alto=smoothstep(.22,.48,uSol.y)*(1.-uW.w),dsol=length((U-uAs)*a1);
+ vec3 L=bov(uA,uB,v,uSol,1.-.62*alto*exp(-dsol*dsol*5.));
 #ifdef NOCHE
- if(uEx.z>0.)L+=bov(uC,uE,v,uLun)*uEx.z;
+ if(uEx.z>0.)L+=bov(uC,uE,v,uLun,1.)*uEx.z;
 #endif
- float gr=texture(uGr,U).r;vec2 pn=.6/vec2(textureSize(uN,0)),un=rn(v);vec4 n=.25*(texture(uN,un+pn*vec2(.9,.4))+texture(uN,un+pn*vec2(-.4,.9))+texture(uN,un+pn*vec2(-.9,-.4))+texture(uN,un+pn*vec2(.4,-.9)));n.rgb/=max(n.a,.004);n.rgb*=n.rgb;n.r*=6.;
- float cx=0.,sd=0.,ds=length((U-uAs)*a1);
+ float gr=texture(uGr,U).r;vec2 pn=.6/vec2(textureSize(uN,0)),un=rn(v);
+ // LAS NUBES CON CUERPO (C1, C2, C3): el ruido del mapa, pegado al plano de las nubes (se mueve con ellas), deshace la orilla y les da relieve. De cerca (arriba) mas
+ vec2 pc=v.xz*.55/(v.y+.55)+uVi*.17,ce=smoothstep(vec2(.03,.10),vec2(.30,.55),vec2(v.y)),ha=normalize((uSol.y>-.06?uSol:uLun).xz+1e-4);
+ vec3 g1=texture(uM,pc*2.2).rgb,g2=texture(uM,pc.yx*6.+.37).rgb;float bu=g1.r-texture(uM,pc*2.2+ha*.03).r;
+ vec2 de=(vec2(g1.r,g2.b)-.5)*(.007+.018*ce.y)+(vec2(g2.r,g1.b)-.5)*(.006+.012*ce.y);un+=de*ce.x;
+ vec4 n=.5*(texture(uN,un+pn*vec2(.7,.5))+texture(uN,un-pn*vec2(.7,.5)));
+ // la cara al sol (o a la luna): donde hacia alla hay menos nube, le pega la luz; donde hay mas, sombra
+ vec2 al=(uSol.y>-.06?uAs:uAl)-U;float lado=n.a-texture(uN,un+normalize(al+1e-4)*(.010+.018*ce.y)).a;
+ n.rgb/=max(n.a,.004);n.rgb*=n.rgb;n.r*=6.;
+ float grano=g1.r*.30+g2.b*.40+g2.r*.30-.45,nk=smoothstep(.35,.9,uEx.y)*(1.-uW.w);
+ // nublado: sin parches blancos sueltos (la luz directa apretada); de noche con pocas nubes, sin anillos (la luz pareja, sin cerco claro)
+ n.r=mix(n.r,.10+.55*n.r/(1.+2.*n.r),uW.w);n.r=mix(n.r,.16,nk*.75);n.g=mix(n.g,.62,nk*.55);
+ float cx=0.,sd=0.,es=0.,ds=length((U-uAs)*a1);
 #ifdef SOL
  float hal=exp(-ds*ds*150.)*.55+exp(-ds*8.)*.22+.008/(ds*ds*60.+.05);vec3 so=uTS*hal*mix(.25,1.4,gr*gr);
- L+=so*.10*step(-.2,uAs.y)*uCq.x;
+ L+=so*.10*step(-.2,uAs.y)*uCq.x*(1.-.6*alto);
  float dc=9./(v.y+.055);vec2 ci=v.xz*dc;vec4 mc=texture(uM,(ci+uVi*.6)/62.),md=texture(uM,(ci.yx+uVi*.4)/23.);cx=clamp(mc.g*1.5*(.55+.9*md.b)-(1.-uW.x)*.55,0.,1.)*smoothstep(.02,.16,v.y);
  float cs=dot(v,uSol),fc=mix(hg(cs,.6),1.,.55);vec3 Lc=uCS*fc*.30+uAz*.75+uCL*mix(hg(dot(v,uLun),.6),1.,.5)*.25;L=mix(L,Lc,cx*.72);
 #endif
@@ -84,19 +96,28 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  if(uFa.z>0.){vec2 w=(U-uAl)*a1/.052;float r=length(w);float hl=(exp(-r*r*.10)*.34+exp(-r*.55)*.26)*mix(1.,.34,nf);c=1.-(1.-c)*(1.-uTL*hl*uCq.x*uFa.z*(1.-.6*uW.w)*mix(.5,1.,gr));}
 #endif
 #ifdef SOL
- float dd=ds/.031;sd=smoothstep(1.10,.78,dd)*step(-.1,uSol.y+.12)*smoothstep(-.02,.0,su)*(1.-cx*.5)*(1.-uW.w);vec3 cd=pow(max(uTS,0.)/max(.001,max(uTS.r,max(uTS.g,uTS.b))),vec3(.55));c=1.-(1.-c)*(1.-min(vec3(1.),cd*1.25)*(smoothstep(1.10,.78,dd)*uCq.y+.55*exp(-dd*dd*.55)*uCq.x)*step(-.1,uSol.y+.12)*smoothstep(-.02,.0,su)*(1.-cx*.5)*(1.-uW.w));
+ float dd=ds/.031;sd=smoothstep(1.10,.78,dd)*step(-.1,uSol.y+.12)*smoothstep(-.02,.0,su)*(1.-cx*.5)*(1.-uW.w);vec3 cd=pow(max(uTS,0.)/max(.001,max(uTS.r,max(uTS.g,uTS.b))),vec3(.55));cd=mix(cd,vec3(1.,.96,.80),alto);es=alto*smoothstep(-.02,.0,su)*(1.-cx*.6)*uCq.x;c=1.-(1.-c)*(1.-vec3(1.,.76,.38)*(exp(-ds*ds*140.)*.48+exp(-ds*ds*30.)*.16)*es);c=1.-(1.-c)*(1.-min(vec3(1.),cd*1.25)*(smoothstep(1.10,.78,dd)*uCq.y+.55*exp(-dd*dd*.55)*uCq.x)*step(-.1,uSol.y+.12)*smoothstep(-.02,.0,su)*(1.-cx*.5)*(1.-uW.w));
 #endif
  float dn=1.6/(v.y+.03),ai=1.-exp(-dn*.017*(1.+uW.z*.6));vec3 mu=vec3(0);for(int i=0;i<3;i++){float k=(U.x-uMu[i].w)*3.2;mu+=uMu[i].rgb*exp(-k*k);}
  vec3 Ln=(uCS+uCL)*n.r*.62*(1.-.10*uCq.w)+uAz*n.g*1.02+uAh*n.b*(.07+.30*pow(.5+.5*dot(normalize(v.xz+1e-5),normalize(uSol.xz+1e-5)),3.))*(.5+texture(uM,v.xz/(v.y+.06)*.11).b);vec3 cn=tm(Ln);cn=1.-(1.-cn)*(1.-(na*1.25+vec3(.03,.035,.05))*nf*(.55+.45*n.g));cn+=mu*(n.b*.55+n.g*.10)*uRa.x*smoothstep(.55,.0,v.y)*mix(1.,.62,nf);
  cn*=mix(1.,.45+1.25*n.g*n.g,nf*uW.w);cn+=vec3(.035,.05,.095)*nf*uW.w*smoothstep(.15,.85,n.b);
- cn=mix(cn,aire,clamp(ai,0.,.92));float na2=clamp(n.a*1.04,0.,1.);
+ // el relieve: grano por dentro, luz de un lado y sombra del otro
+ cn*=1.+grano*(.30+.14*uW.w)*(.4+.6*ce.y)+(clamp(lado,-.45,.35)*(.40-.18*uW.w)+bu*(.55-.3*uW.w)*(.3+.7*ce.y))*(1.-.6*nk);
+ if(nk>0.)cn+=uTL*max(lado,0.)*.10*nk*uCq.x;
+ cn=mix(cn,aire,clamp(ai,0.,.92));
+ // la orilla se deshace con el ruido (el centro, lleno, se queda entero); de noche, pocas y delgadas
+ float na2=clamp(n.a*1.04,0.,1.);na2=clamp(na2+grano*2.2*na2*(1.-na2)*ce.x,0.,1.);
+ na2*=mix(1.,.80*smoothstep(.28,.62,g1.b+.25*n.a)*smoothstep(.0,.16,v.y),nk);
 #ifdef NOCHE
  // cerca de la luna: con pocas nubes se vuelven claras y delgadas; con nublado queda su resplandor detras
- if(uCm.x>0.){float dl=length((U-uAl)*a1)/uCm.x,cer=(1.-smoothstep(1.1,2.3,dl))*(1.-uCm.y)*nf;cn+=vec3(.17,.20,.29)*cer*uCq.x;na2*=1.-.55*cer;cn+=uTL*exp(-dl*dl*.16)*.30*uCm.y*nf*uCq.x;}
+ if(uCm.x>0.){float dl=length((U-uAl)*a1)/uCm.x,cer=(1.-smoothstep(1.1,2.3,dl))*(1.-uCm.y)*nf;cn+=vec3(.17,.20,.29)*cer*uCq.x;na2*=1.-.55*cer;cn+=uTL*exp(-dl*dl*.16)*.30*uCm.y*nf*uCq.x;na2=mix(na2,max(na2,.93),uCm.y*nf*exp(-dl*dl*.07));}
 #endif
  c=c*(1.-na2)+cn*na2;sd*=1.-na2;
 #ifdef SOL
  c=1.-(1.-c)*(1.-tm(uTS*(exp(-ds*7.)*.07+exp(-ds*ds*260.)*.22)*mix(.2,1.,gr)*(1.-.8*uW.w))*step(-.1,uSol.y+.10)*.55*uCq.x);
+ c=mix(c,min(vec3(1.),c*vec3(1.13,1.0,.76)),exp(-ds*ds*30.)*es*(1.-.8*na2));
+ // nublado: del sol solo queda un resplandor suave detras del manto
+ c=1.-(1.-c)*(1.-vec3(.92,.89,.80)*(exp(-ds*ds*16.)*.20+exp(-ds*ds*90.)*.12)*uW.w*smoothstep(.02,.22,uSol.y)*(.7+.6*(1.-n.b))*uCq.x);
 #endif
  float co=uAc.g*smoothstep(.34,.0,v.y)*(.55+.45*texture(uM,vec2(U.x*.9+uT*.004,U.x*.15+U.y*.06)).b);vec3 gn=mix(tm(uAh*1.1),na,nf*.8);c=mix(c,gn*.82,co*.7);
  float nb=uW.y*exp(-v.y*mix(9.,1.5,uW.y))*(.72+.5*texture(uM,vec2(U.x*.55+uT*.006,U.y*.7-uT*.002)).b);c=mix(c,mix(gn*1.06,vec3(.62,.66,.72)*(1.-nf*.78)*uAc.b,.45),clamp(nb,0.,.93));
@@ -144,6 +165,6 @@ void main(){co=vec4(0);fo=0.;float m=e.z;float gr=1.-smoothstep(uMs.z-.2,uMs.z+.
         // el relampago, sobre lo ya pintado (suma): alumbra la nube por dentro
         internal const string FsRayo = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uN;uniform vec4 uR;\nvoid main(){vec4 n=texture(uN,uv);float g=n.g/max(n.a,.004);g*=g;vec2 d=(uv-uR.yz)*vec2(uR.w,1.);float ra=exp(-dot(d,d)*9.)*(.25+1.1*g)+.10;vec3 c=vec3(.66,.74,1.)*ra*uR.x*n.a+vec3(.30,.36,.62)*uR.x*.16;o=vec4(c.bgr,0.);}\n";
         // la luna: la textura que ya hornea el programa (fase, relieve, lunas especiales); de dia se suma, de noche casi tapa; la nube la tapa
-        internal const string FsLuna = Ini + Prec + Comun + "uniform sampler2D uLT,uN;uniform vec4 uL,uK;uniform vec3 uTint;uniform vec2 uCm;\nvoid main(){vec2 w=(uv-uL.xy)*vec2(uL.w,1.)/uL.z;float r=length(w);if(r>1.02)discard;vec4 x=texture(uLT,vec2(w.x*.5+.5,.5-w.y*.5)*uK.zw);vec3 col=x.bgr*uTint*1.06;col=min(col,vec3(.72)+(col-.72)*.45);float n=clamp(texture(uN,rn(mira(uv))).a*1.04,0.,1.)*(1.-uCm.y);col=col*(1.-n*vec3(.30,.26,.16))+vec3(.30,.34,.44)*n*(1.-n)*1.2;float cov=x.a*smoothstep(1.02,.975,r)*uK.x*(1.-.22*n)*(1.-uCm.y);o=vec4((col*cov).bgr,cov*mix(.20,.96,uK.y));}\n";
+        internal const string FsLuna = Ini + Prec + Comun + "uniform sampler2D uLT,uN;uniform vec4 uL,uK;uniform vec3 uTint;uniform vec2 uCm;\nvoid main(){vec2 w=(uv-uL.xy)*vec2(uL.w,1.)/uL.z;float r=length(w);if(r>1.02)discard;vec4 x=texture(uLT,vec2(w.x*.5+.5,.5-w.y*.5)*uK.zw);vec3 col=x.bgr*uTint*1.06;col=min(col,vec3(.72)+(col-.72)*.45);float n=clamp(texture(uN,rn(mira(uv))).a*1.04,0.,1.)*(1.-uCm.y);col=col*(1.-n*vec3(.30,.26,.16))+vec3(.30,.34,.44)*n*(1.-n)*.45;float cov=x.a*smoothstep(1.02,.975,r)*uK.x*(1.-.22*n)*(1.-uCm.y);o=vec4((col*cov).bgr,cov*mix(.20,.96,uK.y));}\n";
     }
 }
