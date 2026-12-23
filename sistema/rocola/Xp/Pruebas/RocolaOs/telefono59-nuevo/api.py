@@ -488,7 +488,10 @@ def escena_lenta():
 
 def escena_abierto():
     print('== abierto (un disco abierto en el celular mientras la lista de atras sigue buscando; y tras reabrir)')
-    r = Rocola('abierto')
+    r = Rocola('abierto'); g = os.path.join(r.d, 'musica', 'Varios - Carpetona'); os.makedirs(g)
+    una = os.path.join(r.dir, 'sin-ficha.mp3')   # (sin etiquetas: cada una se llama como su archivo)
+    subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(r.d, 'musica', 'Tonos Largos - Para Medir', '01 Tono de Cuarenta Segundos.mp3'), '-c', 'copy', '-map_metadata', '-1', '-id3v2_version', '0', una], check=True)
+    for i in range(900): os.link(una, os.path.join(g, '%03d Suelta numero %03d.mp3' % (i + 1, i + 1)))
     if not r.arranca(): return
     si('la biblioteca esta', espera(lambda: locales('Amanecer Contigo'), 40))
     pon('Tono de Cuarenta'); time.sleep(1)
@@ -497,8 +500,15 @@ def escena_abierto():
     for q in ('Amanecer', 'Ruido', 'Luna', 'Amanecer', 'Ruido', 'Luna', 'Amanecer', 'Ruido'): get('api/c59/buscar', q=q, tipo='musica')
     n = len(fila()); s, j = pide('POST', 'api/pedir/poner', id=ca[0]['ref'])
     si('tras 8 busquedas mas de ese telefono, una cancion del disco abierto se pone (%s «%s»)' % (s, j.get('error')), s == 200 and len(fila()) == n + 1, (s, j.get('error')))
+    # (revision) una carpeta suelta de 900 canciones: la primera y la ultima valen (antes, al pasar de 800, la lista se quitaba a si misma las primeras)
+    gr = get('api/c59/buscar', q='Carpetona', tipo='discos').get('discos', []); gc = get('api/c59/disco', clave=gr[0]['clave']).get('canciones', []) if gr else []
+    n = len(fila()); s, j = pide('POST', 'api/pedir/poner', id=gc[0]['ref']) if gc else (0, {}); s2, j2 = pide('POST', 'api/pedir/poner', id=gc[-1]['ref']) if gc else (0, {})
+    si('un disco de %d canciones: la primera y la ultima se ponen (%s «%s» y %s)' % (len(gc), s, j.get('error'), s2), len(gc) == 900 and s == 200 and s2 == 200 and len(fila()) == n + 2, (s, s2, j2.get('error')))
     r.cierra(signal.SIGUSR1)
     if not r.arranca(): return
+    s, j = pide('GET', 'api/c59/disco', clave=cl); leyendo = s == 404 and 'leyendo' in (j.get('error') or '')
+    print('      (recien reabierta, el disco contesta %s «%s»)' % (s, j.get('error')))
+    si('recien reabierta no dice que el disco ya no esta', s == 200 or leyendo, (s, j.get('error')))
     espera(lambda: locales('Amanecer Contigo'), 40)
     s, j = pide('POST', 'api/pedir/poner', id=ca[-1]['ref']); nu = get('api/c59/disco', clave=cl).get('canciones', [])
     s2, j2 = pide('POST', 'api/pedir/poner', id=nu[-1]['ref']) if nu else (0, {})

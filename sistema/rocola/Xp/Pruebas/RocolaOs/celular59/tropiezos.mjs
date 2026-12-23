@@ -76,6 +76,11 @@ for (const [nombre, otra, quiero, ped, marca] of [['se vuelve a pedir solo y la 
   const cad = (await p.evaluate(() => window.__av)).some(x => /caduc/.test(x)), marcas = await p.locator('#v .ma.ok').count();
   ok(quiero.test(t) && !cad && ids.join() == ped && marcas == marca, `la rocola olvido el disco abierto: ${nombre} (${ids.join()}; ${marcas} palomitas; ${cad ? 'dijo' : 'no dijo'} «caducó»): ${t.slice(0, 70)}`);
   await p.context().close(); }
+{ const p = await pagina(); let olvido = false;   // (revision) recien reabierta, la rocola aun lee la musica: no es que la cancion ya no este
+  await p.route('**/api/c59/disco*', r => r.fulfill(olvido ? no(404, 'La rocola está leyendo la música. Prueba en un momento.') : { json: pistas('v') }));
+  await p.route('**/api/pedir/poner*', r => { olvido = true; return r.fulfill(no(404, 'Esa búsqueda ya caducó. Busca otra vez.')); });
+  await abreDisco(p); await toca(p, '#v [data-a="poner"][data-ref="v2"]'); const t = await hasta(p, /leyendo|ya no está/, 5);
+  ok(/leyendo la música/.test(t) && await p.locator('#v .ma.ok').count() == 0, 'el disco abierto y la rocola recien reabierta: ' + t.slice(0, 70)); await p.context().close(); }
 { const p = await pagina(); await p.route('**/api/pedir/poner*', r => r.fulfill(no(404, 'Esa búsqueda ya caducó. Busca otra vez.')));
   await toca(p, '#v [data-a="poner-ir"]'); await p.fill('#q', 'algo'); await p.waitForSelector('#v [data-a="poner"]'); await toca(p, '#v [data-a="poner"]'); const t = await hasta(p, /caducó/, 4);
   ok(/Esa búsqueda ya caducó/.test(t), 'en la busqueda, lo de siempre: ' + t.slice(0, 60)); await p.context().close(); }

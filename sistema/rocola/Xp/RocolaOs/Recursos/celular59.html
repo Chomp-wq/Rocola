@@ -229,7 +229,7 @@ async function manda(ruta,q,ya,callado){
 async function trae(ruta,q){
   const r=await pide(ruta,'GET',q);
   if(!r)return null;
-  if(r.st!=200||r.j.error){if(r.st!=404)avisa(esc(r.j.error||'No se pudo.'));return{_mal:r.st}}
+  if(r.st!=200||r.j.error){if(r.st!=404)avisa(esc(r.j.error||'No se pudo.'));return{_mal:r.st,_e:r.j.error}}
   return r.j}
 function quitado(){
   if(fuera)return;fuera=true;pila=[{v:'quitado'}];dep=0;avisaNo();pintaYa()}
@@ -535,7 +535,7 @@ async function otraRef(v,clave,ref,x){
   for(let i=0;i<8;i++){
     const j=await trae('api/c59/'+v,{clave:clave});
     if(!j){avisa(SINRESP);return null}
-    if(j._mal&&j._mal!=404)return null;   /* (trae ya lo dijo) */
+    if(j._mal){if(j._mal==404)avisa(esc(j._e||'Ese disco ya no está.'));return null}   /* (los demas ya los dijo trae; recien reabierta: «está leyendo la música») */
     const nu=lis(j),h=[nu[an.findIndex(y=>y.ref==ref)]].concat(nu).find(y=>igual(y,x));
     if(h){an.forEach((y,k)=>{if(S.puestas[y.ref]&&igual(nu[k],y))S.puestas[nu[k].ref]=1});if(aqui()){j._c=clave;D[v]=j}return h.ref}
     if(!+j.buscando||!aqui())break;

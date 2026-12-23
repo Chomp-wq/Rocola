@@ -110,7 +110,6 @@ namespace Rocola
         private const long C59VezQueda = long.MaxValue;
         private void C59PonCancion(StringBuilder s, C59Cancion c, string tel, bool queda = false)
         {
-            if (tfRes.Count > TfResTope * 2) TfPodaViejos(tfRes, TfResDeja, v => v.Hasta, v => v.Tel);   // (nunca vaciar: lo del otro telefono sigue)
             long vez; tfVueltas.TryGetValue(tel, out vez);
             string id = C59Ref(tel, c.Spotify != null ? c.Spotify.Uri : c.Pista.Path); long hasta = Environment.TickCount64 + C59RefDuraMs;
             TfResultado ya; if (queda || (tfRes.TryGetValue(id, out ya) && ya.Vez == C59VezQueda)) vez = C59VezQueda;
@@ -133,6 +132,8 @@ namespace Rocola
         }
         private void C59PonCanciones(StringBuilder s, IList<C59Cancion> l, string tel, bool queda = false)
         {
+            // (nunca vaciar: lo del otro telefono sigue. Antes de empezar y contando las que vienen: a media lista, un disco de mas de 800 se quitaba a si mismo las primeras)
+            if (tfRes.Count + l.Count > TfResTope * 2) TfPodaViejos(tfRes, TfResDeja, v => v.Hasta, v => v.Tel);
             s.Append('[');
             for (int i = 0; i < l.Count; i++) { if (i > 0) s.Append(','); C59PonCancion(s, l[i], tel, queda); }
             s.Append(']');
@@ -244,7 +245,7 @@ namespace Rocola
         // ---------------------------------------------------------------- un disco (lo usan «disco» y «pon-disco»)
         private bool C59DiscoDe(string clave, out C59Disco d, out string mal)
         {
-            d = null; mal = "Ese disco ya no está. Busca otra vez.";
+            d = null; mal = libBuilding ? C59Leyendo : "Ese disco ya no está. Busca otra vez.";
             if (string.IsNullOrEmpty(clave)) return false;
             if (clave.StartsWith("sd.", StringComparison.Ordinal))
             {
@@ -286,6 +287,7 @@ namespace Rocola
             return false;
         }
 
+        private const string C59Leyendo = "La rocola está leyendo la música. Prueba en un momento.";   // (recien abierta, los discos aun no estan: no es que ya no esten)
         private static bool C59IdSp(string s) { if (s.Length != 22) return false; foreach (char c in s) if (!char.IsAsciiLetterOrDigit(c)) return false; return true; }   // (un id de Spotify: 22 letras y numeros)
 
         private string C59VerDisco(RocolaOsC59Pide p)
@@ -325,7 +327,7 @@ namespace Rocola
             else
             {
                 C59Art a = C59Artistas().Find(x => C59ClaveArtista(x.Norm) == clave);
-                if (a == null) return p.No(404, "Ese artista ya no está. Busca otra vez.");
+                if (a == null) return p.No(404, libBuilding ? C59Leyendo : "Ese artista ya no está. Busca otra vez.");
                 nombre = a.Nombre;
                 List<List<Track>> pistas = new List<List<Track>>();
                 foreach (Album d in a.Discos) { List<Track> l = C59Pistas(d); pistas.Add(l); if (l.Count == 0) continue; if (nd++ > 0) discos.Append(','); C59PonDiscoLocal(discos, d, l); }

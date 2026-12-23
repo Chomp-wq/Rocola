@@ -37,7 +37,11 @@ namespace Rocola
         internal static string Una(string quien, string ruta, string tq, long ahora, Hace hace, out int codigo, out string mal, out Action despues, bool sabe = false)
         {
             despues = null;
-            if (string.IsNullOrEmpty(tq) || tq.Length > 40) return hace(null, out codigo, out mal, out despues);
+            if (string.IsNullOrEmpty(tq) || tq.Length > 40)
+            {
+                if (sabe) { codigo = 409; mal = NoSeSabe; return null; }   // (tambien si acaban de apagar celular_nuevo: preguntar nunca hace nada)
+                return hace(null, out codigo, out mal, out despues);
+            }
             string k = Huella(quien + "|" + ruta + "|" + tq);
             RocolaOsC59Toque e;
             lock (hechas)
@@ -76,7 +80,7 @@ namespace Rocola
         // en el hilo de la pantalla, justo antes de hacerla
         internal static void Empezo(RocolaOsC59Toque e)
         {
-            lock (hechas) { if (e.Empezo) return; e.Empezo = true; Apunta('E', e); }
+            lock (hechas) { if (e.Empezo || e.Listo) return; e.Empezo = true; Apunta('E', e); }   // (Listo: la repetida que se junto cuando la primera ya acababa; una «E» despues de su «H» diria que quedo a medias)
         }
         // en el hilo de la pantalla, al acabarla (haya o no quien espere la respuesta)
         internal static void Acabo(RocolaOsC59Toque e, int codigo, string mal, string cuerpo)

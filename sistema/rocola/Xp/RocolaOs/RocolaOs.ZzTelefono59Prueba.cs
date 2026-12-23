@@ -152,11 +152,14 @@ namespace Rocola
             List<string> deA = busca("Dueno", 1);
             C59Cancion cs1 = new C59Cancion { Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:abc", Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" } };
             System.Text.StringBuilder abre = new System.Text.StringBuilder();
-            for (int i = 0; i < 1200; i++) { cs1.Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:abc" + i, Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" }; f.C59PonCancion(abre, cs1, "Encargado"); }
-            string misma = abre.ToString(); abre.Clear(); f.C59PonCancion(abre, cs1, "Encargado");
+            for (int i = 0; i < 1200; i++) { cs1.Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:abc" + i, Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" }; f.C59PonCanciones(abre, new[] { cs1 }, "Encargado"); }
+            string misma = abre.ToString(); abre.Clear(); f.C59PonCanciones(abre, new[] { cs1 }, "Encargado");
             si("celular59: la misma cancion, preguntada otra vez, lleva la misma ref", misma.EndsWith(abre.ToString(), StringComparison.Ordinal));
             { TfResultado ult = null; foreach (TfResultado v in f.tfRes.Values) if (ult == null || v.Hasta > ult.Hasta) ult = v; si("celular59: la ref de una lista abierta vale toda la noche (antes 10 minutos), y la de otro telefono es otra", ult.Hasta - Environment.TickCount64 > 11L * 3600000 && C59Ref("Dueno", "x") != C59Ref("Encargado", "x") && C59Ref("Dueno", "x") == C59Ref("Dueno", "x")); }
             si("telefono-2: 1 200 canciones abiertas por el otro telefono (antes, al pasar de 800 se vaciaba todo): la del dueno sigue (" + f.tfRes.Count + " en total)", f.tfRes.ContainsKey(deA[0]) && f.tfRes.Count <= TfResTope * 2 + 1 && f.tfRes.Count >= TfResDeja);
+            List<C59Cancion> muchas = new List<C59Cancion>(); for (int i = 0; i < 900; i++) muchas.Add(new C59Cancion { Spotify = new RocolaOsSpotifyPista { Uri = "spotify:track:gr" + i, Titulo = "Prueba", Artista = "Prueba", Disco = "Prueba" } });
+            f.C59PonCanciones(abre, muchas, "Encargado", true); int valen = 0; foreach (C59Cancion x in muchas) if (f.tfRes.ContainsKey(C59Ref("Encargado", x.Spotify.Uri))) valen++;
+            si("un disco de 900 canciones: valen las 900 (" + valen + "; antes se quitaba a si mismo las primeras) y la del dueno sigue", valen == 900 && f.tfRes.ContainsKey(deA[0]));
             typeof(Form1).GetField("duenoHallados", Priv).SetValue(f, new Dictionary<string, DuenoHallado>(StringComparer.Ordinal));
             f.duenoHallados["a"] = new DuenoHallado { Dato = "a", Hasta = ms + 600000, Tel = "Dueno" };
             for (int i = 0; i < 500; i++) f.duenoHallados["b" + i] = new DuenoHallado { Dato = i, Hasta = Environment.TickCount64 + 600000 + i, Tel = "Segundo" };

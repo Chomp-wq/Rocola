@@ -124,9 +124,9 @@ namespace Rocola
             StringBuilder sb = new StringBuilder();
             foreach (string u in spDatosOrden) sb.Append(spDatos[u]).Append('\n');
             string texto = sb.ToString(), f = SpDatosArchivo();
-            ThreadPool.QueueUserWorkItem(x => { lock (spDatosCandado) { try { File.WriteAllText(f + ".nuevo", texto); File.Move(f + ".nuevo", f, true); } catch { } } });
+            // (cel-7) por RocolaOsEscribeDetras: con el cerrojo solo, dos de Spotify seguidas podian escribirse al reves y al reabrir la ultima ya no estaba en la fila
+            RocolaOsEscribeDetras.Guarda(w => ThreadPool.QueueUserWorkItem(x => w()), f, () => { File.WriteAllText(f + ".nuevo", texto); File.Move(f + ".nuevo", f, true); }, ex => { });
         }
-        private static readonly object spDatosCandado = new object();
         // g2183 (RestoreState): la de Spotify que estaba en la fila se vuelve a armar; null = no es de Spotify o no se sabe de ella (lo de antes)
         private PlayItem RocolaOsSpRestaura(string uri, bool video)
         {

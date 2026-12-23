@@ -319,17 +319,29 @@ namespace Rocola
         //   - la que ya empezo se espera hasta 10 s (la pagina espera 12) y, si no ha acabado, se contesta Sigue («ya lo esta haciendo») y al acabar deja
         //     su resultado en sus toques (RocolaOsC59Toque): la pagina pregunta por el mismo toque y recibe lo que de verdad paso;
         //   - la misma orden, del mismo telefono y con los mismos datos, que llega mientras la primera lleva mas de 1,5 s sin acabar es la persona que
-        //     repite: no se pone otra vez en la cola, recibe el resultado de la primera. (Antes de 1,5 s la pagina ya no manda dos iguales.)
+        //     repite: no se pone otra vez en la cola, recibe el resultado de la primera. (Antes de 1,5 s la pagina ya no manda dos iguales.) Las que ponen,
+        //     saltan o mueven (DeUnaVez), siempre; las demas (volumen, mudo, un ajuste), solo si ese telefono no mando otra despues: con «50, 60, 50» la
+        //     ultima se juntaba con la primera y la rocola se quedaba en 60.
         internal const int Sigue = 202, EsperaMs = 4000, EsperaTodoMs = 10000, MismaMs = 1500;
         internal const string NoSeHizo = "La rocola está ocupada y no lo hizo. Prueba otra vez.", YaVa = "La rocola va lenta, pero ya lo está haciendo. Espera un momento antes de repetir.";
         private sealed class Corrida
         {
-            internal string Clave; internal long Desde; internal int Estado, Esperan;   // Estado: 0 en la cola, 1 la pantalla ya la tomo, 2 anulada, 3 acabo
+            internal string Clave; internal long Desde; internal bool HuboOtra; internal int Estado, Esperan;   // HuboOtra: ese telefono mando otra orden despues. Estado: 0 en la cola, 1 la pantalla ya la tomo, 2 anulada, 3 acabo
             internal readonly ManualResetEventSlim Ev = new ManualResetEventSlim(false);   // (sin Dispose: si se acaba la espera, el hilo de la pantalla aun lo toca)
             internal string R, M = "La rocola no contesta."; internal int Cod = 503; internal Action D;
             internal readonly List<RocolaOsC59Toque> Toques = new List<RocolaOsC59Toque>();
         }
         private static readonly Dictionary<string, Corrida> corridas = new Dictionary<string, Corrida>(StringComparer.Ordinal);   // las que no han acabado
+        private static bool DeUnaVez(string clave)   // (las que la pagina manda con numero de toque: conTq de celular59.html)
+        {
+            string[] p = clave.Split('\n'); string o = p.Length > 1 ? p[1] : "";
+            switch (o)
+            {
+                case "api/pedir/poner": case "api/pedir/saltar": case "api/pedir/regresar": case "api/pedir/mover": case "api/pedir/quitar": case "api/pedir/deshacer":
+                case "api/c59/pon-disco": case "api/c59/siguiente": case "api/c59/quita-varias": return true;
+            }
+            return false;
+        }
         private static string ClaveDe(string nombre, string orden, Dictionary<string, string> q)
         {
             List<string> l = new List<string>();
@@ -365,7 +377,7 @@ namespace Rocola
                 lock (corridas)
                     if (corridas.TryGetValue(clave, out c))
                     {
-                        if (t0 - c.Desde < MismaMs) c = null;
+                        if (t0 - c.Desde < MismaMs || (c.HuboOtra && !DeUnaVez(clave))) c = null;
                         else { c.Esperan++; if (toque != null) c.Toques.Add(toque); empezada = c.Estado == 1; }
                     }
             if (c != null) { if (empezada && toque != null) toque.Empieza(); }
@@ -374,7 +386,13 @@ namespace Rocola
                 if (orden && !pasa()) { codigo = 429; mal = "Demasiado rápido. Espera un momento."; return null; }
                 Corrida n = c = new Corrida { Clave = clave, Desde = t0, Esperan = 1 };
                 if (toque != null) c.Toques.Add(toque);
-                if (orden) lock (corridas) corridas[clave] = c;   // (dos iguales antes de 1,5 s: vale la ultima; cada una acaba por su cuenta)
+                if (orden)
+                    lock (corridas)
+                    {
+                        string tel = clave.Substring(0, clave.IndexOf('\n') + 1);
+                        foreach (Corrida x in corridas.Values) if (x.Clave != clave && x.Clave.StartsWith(tel, StringComparison.Ordinal)) x.HuboOtra = true;
+                        corridas[clave] = c;
+                    }   // (dos iguales antes de 1,5 s: vale la ultima; cada una acaba por su cuenta)
                 bool puesto = encarga(delegate
                 {
                     RocolaOsC59Toque[] ts;
