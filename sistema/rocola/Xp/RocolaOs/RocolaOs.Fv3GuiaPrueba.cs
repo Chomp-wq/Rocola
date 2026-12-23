@@ -62,7 +62,7 @@ namespace Rocola
                 foreach (string d in r.NoDebe) if (txt.IndexOf(d, StringComparison.Ordinal) >= 0) { ninguna = false; sobra += " «" + d + "»"; }
                 foreach (string d in Prohibidas) if (txt.IndexOf(d, StringComparison.Ordinal) >= 0) { ninguna = false; sobra += " «" + d + "»"; }
                 Si(ninguna, "paso " + (p + 1) + ": el texto no dice nada que no haga el boton" + (sobra.Length > 0 ? " (dice" + sobra + ")" : ""));
-                int palabras = txt.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
+                int palabras = txt.Split(new[] { ' ', '\u00a0' }, StringSplitOptions.RemoveEmptyEntries).Length;
                 double esperado = Math.Min(7.0, Math.Max(4.5, palabras / 2.0 + 1.5)) * 1000.0;
                 Si(Math.Abs(RocolaOsGuia.Dur[p] - esperado) < 1 && RocolaOsGuia.Dur[p] >= 4500 && RocolaOsGuia.Dur[p] <= 7000, "paso " + (p + 1) + ": " + palabras + " palabras, " + (RocolaOsGuia.Dur[p] / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s (de 4,5 a 7 s para leerlo despacio)");
             }
@@ -74,9 +74,9 @@ namespace Rocola
             foreach (int c in new[] { 1, 4 })
             {
                 string t1 = RocolaOsGuia.Titulos[0] + " " + RocolaOsGuia.Texto1(c);
-                bool dice = c == 1 ? RocolaOsGuia.Texto1(c).Contains("un crédito") && !RocolaOsGuia.Texto1(c).Contains("1 ") : RocolaOsGuia.Texto1(c).Contains(c + " créditos") && RocolaOsGuia.Texto1(c).Contains(c + " canciones");
-                int pal = t1.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
-                Si(dice && pal == (RocolaOsGuia.Titulos[0] + " " + RocolaOsGuia.Explica[0]).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length, c + " credito(s) por moneda: el paso 1 dice «" + RocolaOsGuia.Texto1(c) + "» (mismas palabras: mismo tiempo)");
+                bool dice = c == 1 ? RocolaOsGuia.Texto1(c).Contains("un crédito") && !RocolaOsGuia.Texto1(c).Contains("1 ") : RocolaOsGuia.Texto1(c).Contains(c + " créditos") && RocolaOsGuia.Texto1(c).Replace('\u00a0', ' ').Contains(c + " canciones");
+                int pal = t1.Split(new[] { ' ', '\u00a0' }, StringSplitOptions.RemoveEmptyEntries).Length;
+                Si(dice && pal == (RocolaOsGuia.Titulos[0] + " " + RocolaOsGuia.Explica[0]).Split(new[] { ' ', '\u00a0' }, StringSplitOptions.RemoveEmptyEntries).Length, c + " credito(s) por moneda: el paso 1 dice «" + RocolaOsGuia.Texto1(c) + "» (mismas palabras: mismo tiempo)");
                 RocolaOsGuia.Creditos = c;
                 SKBitmap[] bc = RocolaOsGuia.Hornea(1f, Rocola.Nativo.Letras.Resuelve("Trebuchet MS"));
                 SKBitmap[] b1 = null;

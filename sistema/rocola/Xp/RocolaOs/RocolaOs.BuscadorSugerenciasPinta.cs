@@ -100,7 +100,9 @@ namespace Rocola
             private Rectangle SugRect(int i)
             {
                 RepartoBusca r = rep; float k = SugK(r); Rectangle pn = SugPanel(r, k);
-                return new Rectangle(pn.X, pn.Y + (int)Math.Round((22 + 4 + 44 * i) * k), pn.Width, (int)Math.Round(40 * k));
+                // (la 59) el paso se redondea UNA vez: entre renglones siempre el mismo hueco
+                int paso = (int)(44 * k);
+                return new Rectangle(pn.X, pn.Y + (int)Math.Round(26 * k) + paso * i, pn.Width, paso - (int)Math.Round(4 * k));
             }
             // lo que senala la estrella al decir «Escribe el nombre» (g696): el teclado y, si esta, el panel de abajo
             internal Rectangle RocolaOsSugZona(Rectangle teclado)
@@ -201,7 +203,7 @@ namespace Rocola
                 Rocola.Nativo.Letra[] viejas = { sgCab, sgTxt, sgDe, sgCorr, sgCorrS, sgVacio };
                 for (int i = 0; i < viejas.Length; i++) if (viejas[i] != null) viejas[i].Dispose();
                 sgCab = Letra(11f * k, 8f, true, false); sgTxt = Letra(15.5f * k, 10f, true, false); sgDe = Letra(11.5f * k, 8f, true, false);
-                sgCorr = Letra(12f * k, 9f, true, false); sgCorrS = Letra(11f * k, 8f, false, false); sgVacio = Letra(12.5f * k, 9f, true, false);
+                sgCorr = Letra(12f * k, 9f, true, false); sgCorrS = Letra(11f * k, 8f, false, false); sgVacio = Letra(15.5f * k, 11f, true, false);
                 sgK = k;
             }
             internal void RocolaOsSugDibuja(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, RepartoBusca r)
@@ -228,7 +230,7 @@ namespace Rocola
                 {
                     pincelS.Color = Color.FromArgb(127, 141, 189).Sk();
                     string t = CartasTotales() > 0 ? "Ya está escrito completo." : "Nada parecido. Prueba con menos letras.";
-                    Renglon(g, ajuste, copia, medio, t, sgVacio, Color.FromArgb(127, 141, 189), pn.X, pn.Y + (22f + 10f + 8f) * k, pn.Width);
+                    Renglon(g, ajuste, copia, medio, t, sgVacio, Color.FromArgb(204, 216, 247), pn.X, pn.Y + (22f + 10f + 8f) * k, pn.Width);
                     RocolaOsSugerencias.MideDibujo(t0);
                     return;
                 }
@@ -357,7 +359,7 @@ namespace Rocola
                 Form1 f = RocolaOs.LaRocola;
                 if (q.Length == 0 || q != m.Para || f == null || !f.RocolaOsBuscador2Mando) return;
                 float x = r.Resultados.X, ancho = r.Resultados.Width;
-                float cy = r.Atajos.Bottom + 4f + 10f * k;
+                float cy = r.Resultados.Y - Px(16, r.S);   // (la 59) al centro de la banda entre el borde del panel y las tarjetas
                 string pre = "Resultados de ", suf = "  (escribiste «" + m.Escribiste + "»)";
                 string nom = "«" + m.Nombre + "»";
                 float wp = Mide(ajuste, pre, sgCorr), ws = Mide(ajuste, suf, sgCorrS);

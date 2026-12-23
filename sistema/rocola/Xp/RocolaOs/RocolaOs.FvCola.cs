@@ -332,9 +332,11 @@ namespace Rocola
             // (VIS2, 15-12-2026: «cuida los espacios, nada debe estar muy junto») la tarjeta de la fila sube hasta 14 px sobre la de «A CONTINUACION» (sin pisar la pared: se queda a 2 px de
             // la rejilla) para darle aire a las tres; tapa la de XP por completo
             int sube = Math.Max(0, Math.Min(14, box.Y - (albumView != null ? albumView.Bounds.Bottom : box.Y - 14) - 2));
-            box = new Rectangle(box.X, box.Y - sube, box.Width, box.Height + sube);
-            const int padV = 7, entre = 3;
+            // (la 59) centrada en la franja: ~5 px arriba y abajo (antes pegada a la raya de arriba y con 10 libres abajo)
+            box = new Rectangle(box.X, box.Y - sube + Math.Min(5, sube), box.Width, box.Height + sube);
             int filas = Math.Min(3, queue.Count);
+            // con tres, menos aire entre renglones para que el nombre se lea
+            int padV = filas == 3 ? 4 : 7, entre = filas == 3 ? 1 : 3;
             int rh = (box.Height - 2 * padV) / Math.Max(1, filas);
             while (filas > 0 && rh < 19) { filas--; if (filas > 0) rh = (box.Height - 2 * padV) / filas; }
             if (filas == 0) { t.Has = false; return; }
@@ -364,7 +366,7 @@ namespace Rocola
                     using (SKPaint fondo = new SKPaint { Color = Color.FromArgb(255, 11, 19, 38).Sk() }) Pixel.Rellena(g, p, fondo, true);
                     using (SKPaint borde = new SKPaint { Color = Color.FromArgb(150, 110, 160, 230).Sk(), StrokeWidth = 1f }) Pixel.Traza(g, p, borde, true);
                 }
-                float pxT = Math.Max(10f, Math.Min(16f, rh * .6f)), pxM = Math.Max(9f, Math.Min(13f, rh * .5f));
+                float pxT = Math.Max(10f, Math.Min(16f, rh * (filas == 3 ? .68f : .6f))), pxM = Math.Max(9f, Math.Min(13f, rh * (filas == 3 ? .56f : .5f)));
                 using (Rocola.Nativo.Letra fT = Rocola.Nativo.Letra.EnPixeles(Letras.SinRemates, pxT, true))
                 using (Rocola.Nativo.Letra fM = Rocola.Nativo.Letra.EnPixeles(Letras.SinRemates, pxM, true))
                 using (SKPaint blanco = new SKPaint { Color = Color.FromArgb(240, 245, 255).Sk() })

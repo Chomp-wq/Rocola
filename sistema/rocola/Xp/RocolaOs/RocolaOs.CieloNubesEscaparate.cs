@@ -211,6 +211,7 @@ namespace Rocola
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             if (f == null || alfa <= 0.004f || tex == IntPtr.Zero) return;
             float a = p.RocolaOsEscaparateAlfa(true);
+            if (RocolaOsFv3.Guia.Has) a *= 1f - RocolaOsFv3.Guia.Env;   // (la 59) con «¿Como se usa?» encima, la pastilla se quita
             if (a <= 0.004f) return;
             GpuStarfield st = p.RocolaOsEstrellas; if (st == null || !ReferenceEquals(st, de)) return;
             RocolaOsCieloEscena e = RocolaOsCielo.Escena;
