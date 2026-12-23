@@ -104,7 +104,8 @@ if [[ " $escenas " == *" mp3 "* ]]; then
   for s in 44 56 68; do
     gr=$(analiza grupos "$CAPTURAS/mp3-$s.png"); nb=$(analiza blanco "$CAPTURAS/mp3-$s.png")
     # (los versos que quedan enteros dentro del cuerpo de la columna: sin el desvanecido de arriba y de abajo)
-    lums=$(echo "$gr" | awk -v t=$((gT + 30)) -v b=$((gB - 20)) '$1 >= t && $2 <= b && $3 >= 800 { print $6 }' | sort -n)
+    # (la 59) y los grupos muy grandes, de dos renglones o mas: la luna o un destello del cielo que pasa entre dos versos los junta en uno solo
+    lums=$(echo "$gr" | awk -v t=$((gT + 30)) -v b=$((gB - 20)) '($1 >= t && $2 <= b && $3 >= 800) || $3 >= 15000 { print $6 }' | sort -n)
     n=$(echo "$lums" | grep -c .); mn=$(echo "$lums" | head -1); mx=$(echo "$lums" | tail -1)
     echo "   S=$s: $n grupos en el cuerpo (luminancia $mn a $mx); blanco opaco $nb"
     si "mp3 ($s s): se ve la letra, todos los versos igual de visibles, ni opacos ni translucidos (luminancia $mn a $mx, sin verso resaltado ni blanco opaco: $nb) y alineados a la izquierda" bash -c "[ $n -ge 1 ] && [ $nb -lt 400 ] && awk 'BEGIN { exit !($mn > 0.5 && $mx < 0.92) }' && echo '$gr' | awk -v l=$gL 'BEGIN { m = 9999 } \$3 >= 800 { if (\$4 < m) m = \$4 } END { exit !(m - l >= -16) }'"

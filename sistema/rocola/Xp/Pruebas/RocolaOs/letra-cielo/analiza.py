@@ -150,7 +150,20 @@ def bajo(p):
     a = carga(p); g = geo()
     y0, y1 = int(g["B"]) + 4, int(g["B"]) + 22
     x0, x1 = int(g["L"]), int(g["R"]) - 160   # (el «Letra: LRCLIB» va a la derecha, abajo)
-    print(int(claro(a)[y0:y1, x0:x1].sum()))
+    m = claro(a)[:, x0:x1]; filas = m.sum(axis=1)
+    # (la 59, dudas_59) el verso que sigue ya no se apaga: si cruza el borde de la columna pero sale ENTERO (el alto de un renglon o de dos, con aire
+    # limpio arriba y abajo) no cuenta; cortado, o pegado a otra cosa, si
+    i = y0
+    while i < y1:
+        if filas[i] <= 4: i += 1; continue
+        a0 = i
+        while filas[a0 - 1:a0].sum() > 4: a0 -= 1
+        b0 = i
+        while filas[b0 + 1] > 4: b0 += 1
+        alto = b0 - a0 + 1; lh = g["lh"]
+        if 0.45 * lh <= alto <= 1.9 * lh and (filas[a0 - 6:a0] <= 4).all() and (filas[b0 + 1:b0 + 13] <= 4).all(): m[a0:b0 + 1] = False
+        i = b0 + 1
+    print(int(m[y0:y1].sum()))
 
 def centro(p):
     a = carga(p); x0, x1, y0, y1 = caja(a)
