@@ -45,8 +45,20 @@ namespace Rocola
 
         // g70-g75: CUANTAS OPCIONES tiene la pregunta. De XP, AsistenteOpciones (3); con Spotify, 4 en la primera y 3 en la de Spotify.
         // (la 55, FV3, F18) con «¿Necesitas ayuda?» la pregunta lleva una sola opcion (VERDE = si; ROJO = no): las flechas no mueven nada
-        internal static int RocolaOsAsistenteOpciones { get { return rocolaOsF18 ? 1 : RocolaOsMenuRojoAbierto ? 3 : RocolaOsAsistenteCuatro ? 4 : AsistenteOpciones; } }
-        internal static bool RocolaOsAsistenteCuatro { get { return !rocolaOsF18 && ((rocolaOsAsSpotify && rocolaOsAsMenu == 0) || rocolaOsMrMenu); } }   // (la 59) con el menu del rojo, tambien sus medidas
+        // (la 59) con «No me acuerdo quien canta» el menu y la pregunta llevan una mas; dentro de la partida, las suyas (RocolaOs.AdivinaPantalla.cs)
+        internal static int RocolaOsAsistenteOpciones
+        {
+            get
+            {
+                if (rocolaOsF18) return 1;
+                Form1 f = RocolaOs.LaRocola;
+                if (f != null && f.RocolaOsAdvPintando) return Math.Max(1, f.advVista.Opciones.Length);
+                if (RocolaOsMenuRojoAbierto) return advEnMenu ? 4 : 3;
+                bool spotify = rocolaOsAsSpotify && rocolaOsAsMenu == 0;
+                return (spotify ? 4 : AsistenteOpciones) + (advEnPregunta && rocolaOsAsMenu == 0 ? 1 : 0);
+            }
+        }
+        internal static bool RocolaOsAsistenteCuatro { get { return !rocolaOsF18 && ((rocolaOsAsSpotify && rocolaOsAsMenu == 0) || rocolaOsMrMenu || (advEnPregunta && rocolaOsAsMenu == 0)); } }   // (la 59) con el menu del rojo, tambien sus medidas
 
         // g76: DONDE VA CADA OPCION con cuatro: las mismas medidas de XP (el mismo margen, el mismo ancho) un poco mas juntas, para que la
         // cuarta quepa encima de la leyenda de abajo (XP: desde el 50 % del alto, cada 13,5 %, de 11,5 % de alto; aqui desde el 47 %, cada
@@ -54,6 +66,8 @@ namespace Rocola
         internal static Rectangle RocolaOsAsistenteOpcion4(int x, int derecha, int w, int h, int i)
         {
             if (rocolaOsMrMenu) return RocolaOsMenuOpcion(x, derecha, w, h, i);
+            if (advEnPregunta && rocolaOsAsSpotify)   // cinco (con Spotify y «No me acuerdo quien canta»): un poco mas juntas
+                return new Rectangle(x, (int)(h * (.425f + i * .100f)), Math.Max(1, w - x - derecha), Math.Max(22, (int)(h * .090f)));
             return new Rectangle(x, (int)(h * (.47f + i * .112f)), Math.Max(1, w - x - derecha), Math.Max(22, (int)(h * .10f)));
         }
 
@@ -80,9 +94,12 @@ namespace Rocola
                 rocolaOsAsSpotify = RocolaOsAsistenteHaySpotify();
                 rocolaOsAsMenu = 0;
                 if (rocolaOsAsSpotify && !antes) RocolaOs.Apunta("asistente", "la ayuda con lo de Spotify (cuatro opciones)");
+                advEnPregunta = !rocolaOsMrMenu && !rocolaOsF18 && RocolaOsAdvOfrece();
             }
-            if (rocolaOsMrMenu) return 61;   // (la 59) el menu del boton rojo
+            if (RocolaOsAdvPintando) return 100 + advSeq;   // (la 59) la partida de «No me acuerdo quien canta»
+            if (rocolaOsMrMenu) return advEnMenu ? 62 : 61;   // (la 59) el menu del boton rojo
             if (rocolaOsF18) return 60;   // (la 55, FV3, F18) la pregunta «¿Necesitas ayuda?»: otra pagina del globo
+            if (advEnPregunta && rocolaOsAsMenu == 0) return rocolaOsAsSpotify ? 42 : 43;
             if (!rocolaOsAsSpotify) return 0;
             return 40 + rocolaOsAsMenu;
         }
@@ -93,6 +110,7 @@ namespace Rocola
         {
             if (RocolaOsFv3AyudaSi()) return true;   // (la 55, FV3, F18) VERDE en «¿Necesitas ayuda?»: SI, el buscador y la estrella juntos
             if (rocolaOsMrMenu) { RocolaOsMenuElige(asistenteSeleccion); return true; }   // (la 59) el menu del boton rojo
+            if (advEnPregunta && rocolaOsAsMenu == 0 && asistenteSeleccion == RocolaOsAsistenteOpciones - 1) { RocolaOsAdvEmpieza(false); return true; }
             if (RocolaOsUso.Detalles && asistenteSeleccion == 1 && !(rocolaOsAsSpotify && rocolaOsAsMenu == 1))
             {   // (la 59) «Buscar una canción por su nombre» abre el buscador de una vez y la estrella sigue desde escribir
                 if (!searchOpen) OpenSearch();

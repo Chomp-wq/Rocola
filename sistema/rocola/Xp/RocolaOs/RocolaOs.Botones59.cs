@@ -25,7 +25,9 @@ namespace Rocola
             private static float RocolaOsB59Tam(int alto, bool enDisco) { return enDisco ? Math.Max(17f, Math.Min(24f, alto * .36f)) : Math.Max(15f, Math.Min(20f, alto * .29f)); }
             private static string[] RocolaOsB59Textos(bool enDisco)
             {
-                return enDisco ? new[] { "Mover", "Poner esta canción", "Regresar a los discos" }
+                // (el disco abierto desde «No me acuerdo quien canta»: ROJO no lleva a los discos)
+                Form1 f = RocolaOs.LaRocola;
+                return enDisco ? new[] { "Mover", "Poner esta canción", f != null && f.RocolaOsAdvEnSuDisco ? "Regresar" : "Regresar a los discos" }
                     : new[] { "Mover", "Abrir", RocolaOs.AjusteSiNo("menu_rojo") ? "Menú" : "Volver" };
             }
             private static float RocolaOsB59Icono(int alto, bool enDisco) { return Math.Min(enDisco ? 32f : 27f, alto - 10); }
