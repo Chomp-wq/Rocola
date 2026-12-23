@@ -143,6 +143,7 @@ namespace Rocola
                 RocolaOs.Falla(RocolaOsBuscador2.Funcion, "guardar el indice de tu musica (se arma en cada arranque)", ex);
                 return false;
             }
+            finally { RocolaOsBuscador2Cache.Sincroniza(); }   // (el NTFS no se queda marcado)
         }
 
         // un paso intermedio que va sumando lo que pasa por el

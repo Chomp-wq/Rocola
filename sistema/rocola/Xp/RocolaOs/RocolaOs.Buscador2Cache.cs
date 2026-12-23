@@ -20,6 +20,10 @@ namespace Rocola
         private const uint Marca = 0x31434452u;   // «RDC1»
         private const uint Fin = 0xB2CAFE01u;
         internal static long UltimoGuardarMs, UltimoBytes;   // (pruebas y bitacora)
+        // (d60) la carpeta del catalogo esta en el NTFS de la musica: ntfs3 lo marca «sucio» al crear, agrandar, renombrar o borrar, y no lo limpia hasta un sync (el
+        // del archivo no basta). Sin esto, un apagon de esa noche dejaba el disco «sin revisar»
+        [DllImport("libc", EntryPoint = "sync")] private static extern void SyncLibc();
+        internal static void Sincroniza() { try { SyncLibc(); } catch { } }
 
         // la firma de las reglas de texto: lo que dan Normaliza, Suena, Ingles y Mascara con unas frases fijas
         internal static ulong Firma()
@@ -68,6 +72,7 @@ namespace Rocola
                 try { File.Delete(tmp); } catch { }
                 RocolaOs.Falla(RocolaOsBuscador2.Funcion, "guardar el diccionario del catalogo (se arma en cada arranque)", ex);
             }
+            finally { Sincroniza(); }
         }
 
         // ---------------------------------------------------- leer ----------------------------------------------------
