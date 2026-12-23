@@ -205,7 +205,13 @@ namespace Rocola
             return Math.Abs(s) >= UmbralSaltoSegundos ? s : 0;
         }
         private static long vistoTick = -1; private static DateTime vistoUtc;
-        // desde el latido de 1 s: si el reloj de la pared salto, avisa a la rocola (una vez por salto)
+        // (la 59) la hora con la que empezo el programa: si la de internet llega mientras se leen las tablas, el salto tambien se ve
+#pragma warning disable CA2255
+        [System.Runtime.CompilerServices.ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void Empieza() { vistoTick = Environment.TickCount64; vistoUtc = DateTime.UtcNow; }
+        // desde el latido de 1 s y, antes de mirar si es otro dia, en cada vuelta de la pantalla (g2605): si el reloj de la pared salto, avisa a la rocola
+        // (una vez por salto). Con la rocola callada, el cambio de dia de XP corria antes que el latido y se llevaba los creditos
         internal static void Mira(Form1 r)
         {
             long t = Environment.TickCount64; DateTime u = DateTime.UtcNow;

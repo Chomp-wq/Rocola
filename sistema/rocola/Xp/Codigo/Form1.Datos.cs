@@ -1452,7 +1452,7 @@ namespace Rocola
                 estadoAntesTs = estadoAntes.Length > 0 ? SavedStateTime(estadoAntes, f) : DateTime.Now;
             }
             if (estadoAntes.Length == 0) return null;
-            if (BusinessDay(DateTime.Now) != BusinessDay(estadoAntesTs) && (DateTime.Now - estadoAntesTs).TotalMinutes > StateRecentMins) return null;
+            estadoAntesTs = RocolaOsEstadoFecha(estadoAntesTs); if (BusinessDay(DateTime.Now) != BusinessDay(estadoAntesTs) && (DateTime.Now - estadoAntesTs).TotalMinutes > StateRecentMins) return null;   // ROCOLA OS g2603: (XP) if (BusinessDay(DateTime.Now) != BusinessDay(estadoAntesTs) && (DateTime.Now - estadoAntesTs).TotalMinutes > StateRecentMins) return null; — (la 59) lo que se guardo sin hora (1970) no es de otro dia: con la hora ya puesta se conserva (RocolaOs/RocolaOs.EstadoVivo.cs)
             return estadoAntes;
         }
 
@@ -1924,7 +1924,7 @@ namespace Rocola
                 // El estado solo vale DENTRO del mismo dia del negocio (corte a las 7 AM): lo de anoche, visto ya en
                 // la manana, se descarta (arranque limpio). PERO si se guardo hace poquito (corte breve en plena
                 // sesion, p.ej. un parpadeo de luz justo al dar las 7 mientras te desvelas), se reanuda igual.
-                DateTime saved = SavedStateTime(L, f);
+                DateTime saved = RocolaOsEstadoFecha(SavedStateTime(L, f));   // ROCOLA OS g2604: (XP) DateTime saved = SavedStateTime(L, f); — (la 59) lo mismo que g2603, al restaurar (RocolaOs/RocolaOs.EstadoVivo.cs)
                 if (BusinessDay(DateTime.Now) != BusinessDay(saved) && (DateTime.Now - saved).TotalMinutes > StateRecentMins)
                 { BorraEstado(); return; }
                 // mapas ruta -> cancion/disco para reconstruir los elementos (solo lo que SIGA existiendo)

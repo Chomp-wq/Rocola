@@ -2356,7 +2356,7 @@ namespace Rocola
                 albumView.BakeAheadGpu();
 #endif
             PrecalientaUnPoco();   // y las pantallas que al encender no se ven, horneadas antes de que hagan falta
-            CheckBusinessDayReset();   // al cruzar las 7 AM: reinicia el estado (nada de anoche cruza el corte del dia)
+            if (RocolaOs.Activo) RocolaOsHora.Mira(this); CheckBusinessDayReset();   // al cruzar las 7 AM: reinicia el estado (nada de anoche cruza el corte del dia)   // ROCOLA OS g2605: (XP) CheckBusinessDayReset();   // al cruzar las 7 AM: reinicia el estado (nada de anoche cruza el corte del dia) — (la 59) cuando llega la hora de internet (de 1970 a hoy) se mira antes de decidir si es otro dia: si no, con la rocola callada ponia los creditos en 0 (RocolaOs/RocolaOs.Hora.cs)
             AvanzaModoNoche();         // y de 11 de la noche a 7 de la manana, el volumen al nochePct % (bajando poco a poco, sin escalon)
 
             // BEAT: toma el RMS cuyo momento de OIRSE ya llego (medido ~0.85s antes, al llenar el colchon) y
