@@ -3,7 +3,8 @@
 //   c) todo junto (FC) a la mitad de la pantalla en 4 franjas, con los numeros congelados al empezar la vuelta: al acabar hay imagen nueva y la
 //      pantalla mezcla la de antes y la nueva segun lo que va (un dibujo opaco, con los huecos de las portadas); d) la luna a resolucion entera,
 //   e) las estrellas como puntos y f) el relampago al momento. La cuesta de cada cuadro es siempre la misma.
-// Los programas se compilan y las texturas se suben de uno en uno, sin atorar; mientras tanto sigue el cielo de antes. Si la tarjeta no puede
+// Los programas se compilan y las texturas se suben de uno en uno, sin atorar; mientras tanto (al prender) se ve un degradado del color de la hora
+// que se funde en el cielo nuevo, nunca el de antes (primero solo lo que ese cuadro necesita; los demas programas, ya con el cielo puesto). Si la tarjeta no puede
 // (menos de OpenGL ES 3.0, no compila, no hay memoria), el cielo nuevo no va en toda la sesion y queda el de antes. El estado de OpenGL lo deja
 // como estaba quien lo llama (RocolaOs.Cn59MotorPanel.cs).
 #if ROCOLA_GPU
@@ -25,6 +26,7 @@ namespace Rocola
             internal uint LunaTex; internal float LunaU, LunaV, LunaEscala, Oro;
             internal int Modo; internal float Dt;
             internal float Base;   // (uv desde abajo) por debajo van las letras sin vidrio: el cielo se oscurece; -1 nada
+            internal float Dia0;   // cuanto es de dia (0 a 1), para el degradado del arranque
         }
         private struct Nivel { internal int Nw, Nh, Pasos, Luces, Fr, Div; }
         private static readonly Nivel[] Niveles = {
@@ -56,6 +58,7 @@ namespace Rocola
         private static int modo;                       // la escena de ahora y cuanto es de dia (la sombra detras de las letras sin vidrio)
         private static float dia;
         private static uint texVieja;                  // lo que se veia: se queda en la pantalla mientras se rehacen las imagenes (cambio de nivel)
+        private static bool arrancado;                 // ya se puso el degradado del arranque
         private static float mezcla;                   // de la vieja a la nueva (0 a 1)
         // EL HORIZONTE CON QUE SE PINTO cada imagen: si la escena cambio (pared, reposo), se ensenan corridas al de ahora (sin sol doble ni raya)
         private static readonly float[] horC = new float[3];
@@ -96,7 +99,7 @@ namespace Rocola
         }
         internal static void Suelta()
         {
-            SueltaImagenes(); Borra(ref texVieja);
+            SueltaImagenes(); Borra(ref texVieja); arrancado = false;
             for (int i = 0; i < 3; i++) if (progN[i] != null) { GlMas.DeleteProgram(progN[i].P); progN[i] = null; }
             for (int i = 0; i < NVariantes; i++) if (progC[i] != null) { GlMas.DeleteProgram(progC[i].P); progC[i] = null; }
             foreach (Prog p in new[] { progG, progE, progEstira, progRayo, progLuna, progGr }) if (p != null) GlMas.DeleteProgram(p.P);
@@ -143,9 +146,25 @@ namespace Rocola
             for (int i = 0; i < nom.Length; i++) { int l = GL.GetUniformLocation(p, nom[i]); if (l >= 0) GL.Uniform1i(l, uni[i]); }
             return r;
         }
-        private static void CompilaUno()
+        // el programa i, ya compilado?
+        private static bool Hay(int i)
         {
-            int i = compilados;
+            if (i < 3) return progN[i] != null;
+            if (i < 3 + NVariantes) return progC[i - 3] != null;
+            switch (i - 3 - NVariantes) { case 0: return progG != null; case 1: return progE != null; case 2: return progEstira != null; case 3: return progRayo != null; case 5: return progGr != null; default: return progLuna != null; }
+        }
+        // el que hace falta para ensenar el cielo (-1: ya estan); luego los demas
+        private static int Urgente(int nivel, int v)
+        {
+            if (!Hay(nivel)) return nivel;
+            if (v >= 0 && !Hay(3 + v)) return 3 + v;
+            for (int k = 3 + NVariantes; k < Programas; k++) if (!Hay(k)) return k;
+            return -1;
+        }
+        private static int Falta() { for (int k = 0; k < Programas; k++) if (!Hay(k)) return k; return -1; }
+        private static void CompilaUno(int i)
+        {
+            if (Hay(i)) return;
             Prog p;
             if (i < 3) p = progN[i] = Enlaza("nubes " + i, RocolaOsCnGlsl.VsImagen, RocolaOsCnGlsl.Fn(Niveles[i].Pasos, Niveles[i].Luces));
             else if (i < 3 + NVariantes) { int v = i - 3; p = progC[v] = Enlaza("cielo " + v, RocolaOsCnGlsl.VsImagen, RocolaOsCnGlsl.Fc((v & 1) != 0, (v & 2) != 0, (v & 4) != 0)); }
@@ -349,7 +368,7 @@ namespace Rocola
             Copia(c.Az, f.Az); Copia(c.Ah, f.Ah); Copia(c.Ex, f.Ex); Copia(c.W, f.W); Copia(c.Vi, f.Vi); Copia(c.Eq, f.Eq); Copia(c.SolXy, f.SolXy);
             Copia(c.LunaXy, f.LunaXy); Copia(c.Fa, f.Fa); Copia(c.Musica, f.Musica); Copia(c.GasA, f.GasA); Copia(c.GasB, f.GasB);
             f.Fase = c.Fase; f.RayoX = c.RayoX; f.RayoY = c.RayoY; f.Lluvia = c.Lluvia; f.Blanco = c.Blanco; f.Ritmo = c.Ritmo; f.T = c.T; f.Horizonte = c.Horizonte; f.LunaTapa = c.LunaTapa; Copia(c.Nube, f.Nube); f.Calma = c.Calma;
-            variante = (f.Ex[1] > .002f || f.Fa[2] > .002f ? 1 : 0) | (f.W[3] < .97f ? 2 : 0) | (f.Fa[1] > 0 && f.Horizonte > .002f ? 4 : 0);
+            variante = Variante(f.Ex[1], f.Fa[2], f.W[3], f.Fa[1], f.Horizonte);
             GL.ActiveTexture(GL.TEXTURE0 + 10);
             for (int i = 0; i < 4; i++)
                 if (texB[i] == 0 || verB[i] != c.BovedaVer[i])
@@ -360,11 +379,14 @@ namespace Rocola
                         verB[i] = c.BovedaVer[i];
                     }
         }
+        private static int Variante(float noche, float luna, float tapado, float agua, float hor) { return (noche > .002f || luna > .002f ? 1 : 0) | (tapado < .97f ? 2 : 0) | (agua > 0 && hor > .002f ? 4 : 0); }
         private static void Copia(float[] de, float[] a) { Array.Copy(de, a, de.Length); }
         private static void Todo(int franja)   // (una de las `partes` franjas del cielo entero)
         {
             RocolaOsCnCuadro c = foto;
+            CompilaUno(3 + variante);
             Prog p = progC[variante];
+            if (p == null) return;
             for (int i = 0; i < 4; i++) Ata(i, GL.TEXTURE_2D, texB[i]);
             GL.BindFramebuffer(GL.FRAMEBUFFER, fboC[iSig]); GL.Viewport(0, 0, cw, ch);
             GL.UseProgram(p.P);
@@ -399,16 +421,24 @@ namespace Rocola
                 int i = v.IndexOf("ES ", StringComparison.Ordinal);
                 if (i < 0 || v.Length < i + 4 || v[i + 3] < '3') { Falla("OpenGL «" + v + "», hace falta ES 3.0"); return false; }
             }
+            if (!arrancado)
+            {
+                CompilaUno(3 + NVariantes + 2);   // (el de estirar: con el se ensena el degradado)
+                if (noPuede) return false;
+                arrancado = true; Degradado(d.Dia0);
+            }
             RocolaOsCnDatos datos = RocolaOsCnDatos.Listos;
-            if (datos == null) { RocolaOsCnDatos.Pide(); if (RocolaOsCnDatos.Fallo) Falla("no abren los datos"); return false; }
-            // (mientras falte algo, un paso por cuadro y sigue el cielo de antes)
-            if (compilados < Programas) { CompilaUno(); return false; }
-            if (subidos < 5) { SubeUno(datos); return false; }
+            if (datos == null) { RocolaOsCnDatos.Pide(); if (RocolaOsCnDatos.Fallo) Falla("no abren los datos"); return noPuede ? false : Vieja(d, pinta); }
+            // (mientras falte algo, un paso por cuadro; solo lo que hace falta)
             RocolaOsCnCuadro c = RocolaOsCn.Cuadro;
-            if (!c.Listo) return false;
+            int v0 = c.Listo ? Variante(c.Ex[1], c.Fa[2], c.W[3], c.Fa[1], c.Horizonte) : -1;
+            int falta1 = Urgente(quiere, v0);
+            if (falta1 >= 0) { CompilaUno(falta1); return noPuede ? false : Vieja(d, pinta); }
+            if (subidos < 5) { SubeUno(datos); return noPuede ? false : Vieja(d, pinta); }
+            if (!c.Listo) return Vieja(d, pinta);
             if (nivelHecho != quiere || anchoHecho != d.W || altoHecho != d.H)
             {
-                if (anchoHecho != d.W || altoHecho != d.H) { SueltaImagenes(); Borra(ref texVieja); }
+                if (anchoHecho > 0 && (anchoHecho != d.W || altoHecho != d.H)) { SueltaImagenes(); Borra(ref texVieja); }
                 if (!ImagenesDe(quiere, d.W, d.H, datos) || texVieja == 0) return false;
             }
             modo = d.Modo; dia = RocolaOsCn.Luz.Hay ? RocolaOsCn.Luz.Dia : 0f;
@@ -448,14 +478,37 @@ namespace Rocola
                 int libre = 3 - iCur - iSig;
                 iPrev = iCur; iCur = iSig; iSig = libre; paso = 0; Vueltas++;
             }
+            // (ya con el cielo puesto, los programas que faltan, uno por cuadro)
+            if (compilados < Programas && prisa <= 0) { int f = Falta(); if (f >= 0) { CompilaUno(f); GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); } }
             if (!pinta) return false;
             if (texVieja != 0 && (mezcla += d.Dt / .8f) < 1f) Pantalla(d, texVieja, texC[a], mezcla, horVieja, horC[a]);
             else { Borra(ref texVieja); Pantalla(d, texC[de], texC[a], k, horC[de], horC[a]); }
             return true;
         }
+        // AL PRENDER: un degradado del color de la hora (se ve mientras compila y sube) que luego se funde en el cielo
+        private static void Degradado(float dia)
+        {
+            const int n = 32;
+            byte* p = stackalloc byte[n * 4];
+            for (int i = 0; i < n; i++)
+            {
+                float k = i / (n - 1f);   // 0 abajo, 1 arriba
+                for (int q = 0; q < 3; q++)
+                {
+                    float noche = q == 0 ? 36 + (8 - 36) * k : q == 1 ? 52 + (14 - 52) * k : 96 + (40 - 96) * k;
+                    float hoy = q == 0 ? 150 + (60 - 150) * k : q == 1 ? 178 + (96 - 178) * k : 212 + (156 - 212) * k;
+                    p[i * 4 + q] = (byte)(noche + (hoy - noche) * dia);
+                }
+                p[i * 4 + 3] = 255;
+            }
+            GL.ActiveTexture(GL.TEXTURE0 + 10);
+            texVieja = Textura2D(1, n, (int)GL.RGBA, GL.RGBA, GL.UNSIGNED_BYTE, p, GL.CLAMP_TO_EDGE, GL.CLAMP_TO_EDGE, false);
+            horVieja = RocolaOsCn.Cuadro.Horizonte; mezcla = 0;
+        }
         private static bool Vieja(in Dado d, bool pinta)
         {
             if (texVieja == 0 || !pinta) return false;
+            GL.EnableVertexAttribArray(0); GL.Disable(GL.BLEND); GL.Disable(GL.SCISSOR_TEST);
             Pantalla(d, texVieja, texVieja, 1f, horVieja, horVieja);
             return true;
         }
@@ -477,7 +530,7 @@ namespace Rocola
             }
             float* q = stackalloc float[12];
             // f) el relampago, sin esperar la vuelta (de arriba al horizonte)
-            if (c.Rayo > .004f)
+            if (c.Rayo > .004f && progRayo != null)
             {
                 Cuadrito(q, -.5f, -.5f, d.W - .5f, d.H * (1f - c.Horizonte));
                 GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE);
@@ -486,7 +539,7 @@ namespace Rocola
                 GL.VertexAttribPointer(0, 2, GL.FLOAT, 0, 8, (IntPtr)q); GL.DrawArrays(GL.TRIANGLES, 0, 6);
             }
             // d) la luna, a resolucion entera
-            if (c.Fa[2] > .01f && d.LunaTex != 0 && c.LunaTapa > 0)
+            if (c.Fa[2] > .01f && d.LunaTex != 0 && c.LunaTapa > 0 && progLuna != null)
             {
                 float r = .052f * d.LunaEscala, cx = c.LunaXy[0] * d.W, cy = (1 - c.LunaXy[1]) * d.H, rp = r * d.H * 1.04f;
                 if (cx > -rp && cx < d.W + rp && cy > -rp && cy < d.H + rp)
@@ -504,7 +557,7 @@ namespace Rocola
                 }
             }
             // e) las estrellas, una por una
-            if (c.Estrellas > .003f)
+            if (c.Estrellas > .003f && progE != null && vboE != 0)
             {
                 GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE);
                 Prog e = progE;
@@ -516,7 +569,7 @@ namespace Rocola
                 GL.VertexAttribPointer(0, 4, GL.FLOAT, 0, 16, IntPtr.Zero);
                 GL.DrawArrays(GlMas.POINTS, 0, nEstrellas);
                 GL.BindBuffer(GL.ARRAY_BUFFER, 0);
-                if (RocolaOsCnGrandes.Encendido) LasGrandes(d, c);
+                if (RocolaOsCnGrandes.Encendido && progGr != null) LasGrandes(d, c);
             }
             GL.Disable(GL.BLEND);
         }

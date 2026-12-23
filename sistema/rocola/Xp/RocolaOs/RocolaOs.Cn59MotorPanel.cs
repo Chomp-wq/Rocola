@@ -59,7 +59,7 @@ namespace Rocola
                 try { RocolaOsCn.Calcula(this, RocolaOsCielo.Escena); }
                 catch (Exception ex) { cnQuiere = false; RocolaOs.Falla("cielo nuevo", "sus cuentas", ex); RocolaOsCn.Caido = true; }
             }
-            RocolaOsCn.Va = cnQuiere && cnNivel >= 0 && RocolaOsCnMotor.Cubre;
+            RocolaOsCn.Va = cnQuiere && cnNivel >= 0 && !RocolaOsCnMotor.NoPuede;
         }
 
         // g2310 (al empezar CieloMedioBase): true si el cielo ya quedo pintado
@@ -94,6 +94,7 @@ namespace Rocola
             // (pared, buscador y disco; en el buscador empieza mas arriba, por el renglon de ayuda)
             d.Base = sceneMode >= 1 && sceneMode <= 3 && es.EstadoArriba > h * .5f && es.EstadoArriba < h ? 1f - es.EstadoArriba / h + (sceneMode == 2 ? .045f : 0f) : -1f;
             d.Modo = sceneMode; d.Dt = (float)RocolaOsCielo.Escena.Dt;
+            if (f != null && !RocolaOsCnMotor.Cubre) { double al, az; RocolaOsAstro.Sol(f.Utc, f.Lat, f.Lon, out al, out az); d.Dia0 = (float)RocolaOsCnAire.Su(-8, 8, al); }
             bool ok;
             try { ok = stars.CnPinta(d, cnNivel, RocolaOsCn.Va); }
             catch (Exception ex) { RocolaOs.Falla("cielo nuevo", "pintar", ex); RocolaOsCn.Caido = true; ok = false; }
