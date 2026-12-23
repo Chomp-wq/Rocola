@@ -253,7 +253,7 @@ namespace Rocola
             if (m != "0" && m != "1" && m != "2") return p.No(400, "Falta qué repetir.");
             int quiere = m[0] - '0';
             if (quiere == 2 && C59HayPagada()) return p.No(409, "Hay canciones pagadas en la fila: van primero.");
-            c59Repetir = quiere; C59ModosGuarda();
+            c59Repetir = quiere; C59ModosGuarda(); SaveState();   // (va tambien con la fila: un corte de luz no apaga «Repetir la lista» ni la revive ya apagada)
             if (quiere == 2 && C59Repite()) RocolaOsTfSueltaRelevo();
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + p.Nombre + "»: repetir " + (quiere == 0 ? "apagado" : quiere == 1 ? "la lista" : "la que suena"));
             return "\"ok\":1," + RocolaOsTelefonoCuerpo();

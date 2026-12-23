@@ -1,6 +1,8 @@
 // (la 59, celular nuevo) AL REABRIRSE se conserva QUIEN PUSO cada cancion del celular y EL ORDEN DE ANTES del aleatorio. Van en
 // rocola_estado.txt como renglones de mas al final, que un programa de antes se salta: «quien=N|nombre» y «orden=N|K», con N el numero
 // (desde 0) del renglon sonando=/cola= al que se refieren. Con celular_nuevo=0 no se escribe nada (el archivo es el de siempre).
+// (23-12-2026) y «repetir=1»: «Repetir la lista» solo vivia en /run; tras un corte de luz la fila volvia entera (hasta 110 en la fiesta) sin repetir, con el
+// tope otra vez en 80: a los invitados les salia «La fila está llena» un buen rato y la lista se iba gastando.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -35,6 +37,8 @@ namespace Rocola
                     int k = c59Orden != null ? c59Orden.IndexOf(ahora[i]) : -1;
                     if (k >= 0) b.Append("orden=").Append(primero + i).Append('|').Append(k).Append("\r\n");
                 }
+                C59ModosLee();
+                if (c59Repetir == 1 || (antes != null && Array.IndexOf(antes, "repetir=1") >= 0 && !System.IO.File.Exists(C59ModosArchivo))) b.Append("repetir=1\r\n");
                 return b.ToString();
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar quien puso cada una", ex); return texto; }
@@ -46,6 +50,7 @@ namespace Rocola
             if (!RocolaOsC59.Activa) return;
             try
             {
+                bool sinModos = !System.IO.File.Exists(C59ModosArchivo);   // (antes de lo del aleatorio, que ya lo escribe; si esta, manda: es de esta misma noche sin corte)
                 List<PlayItem> libres = new List<PlayItem>(cola);
                 Dictionary<int, PlayItem> de = new Dictionary<int, PlayItem>();
                 int n = 0;
@@ -83,6 +88,11 @@ namespace Rocola
                     // tras un apagon /run viene vacio: hay orden guardado porque el aleatorio estaba encendido; sin esto no habria como regresarlo
                     C59ModosLee();
                     if (c59Aleatorio == 0) { c59Aleatorio = 1; C59ModosGuarda(); }
+                }
+                if (sinModos && Array.IndexOf(lineas, "repetir=1") >= 0 && (C59DeTelefono(sonando) || cola.Exists(C59DeTelefono)))
+                {
+                    C59ModosLee();
+                    if (c59Repetir == 0) { c59Repetir = 1; C59ModosGuarda(); RocolaOs.Apunta(RocolaOsTelefono.Nombre, "tras un corte de luz sigue «Repetir la lista»"); }
                 }
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "devolver quien puso cada una", ex); }

@@ -143,8 +143,34 @@ def escena_repite():
     A.si('al acabar 3 mas cada una vuelve al final: %d de la lista y %d libres, igual que antes' % (n, libres), r.bitacora().count('repetir: «') >= b0 + 3 and abs(por('celular') - n) <= 1 and por('nada') == libres, (n, por('celular'), libres, por('nada'), r.bitacora().count('repetir: «') - b0))
     r.cierra()
 
+def escena_repitecorte():
+    print('== repitecorte (se va la luz con «Repetir la lista» encendido y mas de 80 en la fila)')
+    r = A.Rocola('repitecorte', ajustes='telefono_pedir=1\r\nfiesta_hasta=%s\r\nfiesta_libre=1\r\nfiesta_inf=0\r\n' % hasta_hoy()); m = musica(r)
+    pon(r, texto(3, ['sonando=T|' + m[0]] + ['cola=T|' + m[1 + i % (len(m) - 1)] for i in range(70)] + ['cola=N|' + m[1 + i % (len(m) - 1)] for i in range(20)]))
+    def sinluz():
+        corta(r)
+        for x in glob.glob(r.run + '/*') + glob.glob(r.run + '/.*'):
+            if os.path.isfile(x): os.remove(x)   # (/run es memoria: tras un corte viene vacio)
+    rep = lambda: A.c59().get('repetir')
+    if not r.arranca(): return
+    A.si('90 en la fila y sin repetir', A.espera(lambda: suena() and total() >= 88, 40) and rep() == 0, (rep(), total()))
+    s, j = A.pide('POST', 'api/c59/repetir', modo='1'); time.sleep(2)
+    A.si('se enciende desde el celular y queda guardado con la fila', s == 200 and dato(r, 'repetir') == '1' and lee(r).rstrip().endswith('fin=1'), (s, dato(r, 'repetir')))
+    n = total(); sinluz()
+    if not r.arranca(): return
+    A.si('tras el corte: 3 creditos, la fila entera y «Repetir la lista» sigue', A.espera(lambda: suena() and total() >= n - 1 and rep() == 1, 40) and A.creditos() == 3, (A.creditos(), total(), n, rep()))
+    A.si('y la bitacora lo dice', 'sigue «Repetir la lista»' in r.bitacora())
+    s, j = A.pide('POST', 'api/c59/repetir', modo='0'); time.sleep(2); sinluz()
+    if not r.arranca(): return
+    A.si('apagado y otro corte: no se enciende solo', A.espera(lambda: suena() and total() >= n - 2, 40) and rep() == 0 and dato(r, 'repetir') is None, (rep(), dato(r, 'repetir'), total()))
+    # encendido, y la rocola solo se reabre (con /run): manda lo de /run
+    A.pide('POST', 'api/c59/repetir', modo='1'); time.sleep(2); corta(r); open(os.path.join(r.run, 'rocola-c59-modos'), 'w').write('0 0\n')
+    if not r.arranca(): return
+    A.si('reabierta sin corte: manda lo de /run', A.espera(lambda: suena() and total() >= n - 3, 40) and rep() == 0, (rep(), total()))
+    r.cierra()
+
 if __name__ == '__main__':
-    for e in ESC.split() or ['cortado', 'hora', 'segura', 'lugar', 'repite']:
+    for e in ESC.split() or ['cortado', 'hora', 'segura', 'lugar', 'repite', 'repitecorte']:
         try: globals()['escena_' + e]()
         except Exception as ex:
             import traceback; traceback.print_exc(); A.si('la escena %s termina' % e, False, ex)
