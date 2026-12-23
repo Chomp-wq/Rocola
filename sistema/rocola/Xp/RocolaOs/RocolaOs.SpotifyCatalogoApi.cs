@@ -848,6 +848,7 @@ namespace Rocola
         {
             error = null;
             if (SinRedBloquea()) { error = ErrorSinRedEspera; return null; }   // (A3: al instante, sin tocar la red)
+            bool llaveNueva = false;   // (d60)
             for (int intento = 0; intento < 2; intento++)
             {
                 if (Frena) { error = "Spotify frena"; return null; }
@@ -902,7 +903,7 @@ namespace Rocola
                         return null;
                     }
                     if (cod == 429) { Frenada(r); error = "Spotify frena"; return null; }
-                    if (cod == 401 && intento == 0) { OlvidaLlave(deUsuario); continue; }
+                    if (cod == 401 && intento == 0) { OlvidaLlave(deUsuario); llaveNueva = true; continue; }
                     bool seguido5xx = false;
                     if (cod >= 500) seguido5xx = Interlocked.Increment(ref cincoSeguidos) >= 2;
                     if (cod >= 500 && intento == 0 && reintenta && !seguido5xx) { Thread.Sleep(1000); continue; }
@@ -911,6 +912,11 @@ namespace Rocola
                     error = "la API contesto " + cod.ToString(CultureInfo.InvariantCulture);
                     ApuntaCallado(error + " (" + RutaSinConsulta(ruta) + ")");
                     if (seguido5xx) MarcaSinRed("falla", "Spotify contesta " + cod.ToString(CultureInfo.InvariantCulture) + " seguido: no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");
+                    // (d60) 401 TAMBIEN CON UNA LLAVE RECIEN DADA: cada peticion gastaba 2 a la API y otra llave, sin fin. Con la llave de la app, el mismo freno del 403 (una
+                    // prueba por plazo); con la de la cuenta, como la que el servidor de llaves rechaza: 10 min sin pedirla
+                    else if (cod == 401 && !llaveNueva) OlvidaLlave(deUsuario);   // (el segundo intento era por otra cosa: la proxima vez, con otra llave)
+                    else if (cod == 401 && !deUsuario) MarcaSinRed("falla", "Spotify contesta 401 tambien con una llave recien dada: no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");
+                    else if (cod == 401) { llaveCuenta = null; rechazadaCuentaMs = Environment.TickCount64; rechazadaCuenta = c; }
                     else if (cod == 403 && !deUsuario && EsDeLoPublico(ruta)) MarcaSinRed("falla", "Spotify contesta 403 a lo publico (la app sin permiso): no se le pregunta nada y se vuelve a probar con espera creciente (15 s a 5 min)");
                     return null;
                 }
