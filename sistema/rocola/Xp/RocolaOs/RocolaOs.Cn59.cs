@@ -86,8 +86,10 @@ namespace Rocola
                 Latido = f => Lee(),
             });
         }
+        internal static bool Leido;
         internal static void Lee()
         {
+            Leido = RocolaOs.Activo;
             Encendido = RocolaOs.Activo && RocolaOs.AjusteSiNo(Clave); LuzEncendida = RocolaOs.AjusteSiNo(ClaveLuz); NivelPedido = RocolaOs.AjusteEntero(ClaveNivel);
             RocolaOsCnGrandes.Encendido = RocolaOs.AjusteSiNo(RocolaOsCnGrandes.Clave);
         }

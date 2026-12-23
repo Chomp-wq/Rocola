@@ -57,7 +57,7 @@ namespace Rocola
         private static bool Cuadro(int nivel) { bool ok = RocolaOsCnMotor.Cuadro(dado, nivel, true); return ok; }
         private static int Hasta(int nivel)
         {
-            for (int i = 1; i <= 400; i++) { if (Cuadro(nivel)) return i; if (RocolaOsCnMotor.NoPuede) break; }
+            for (int i = 1; i <= 400; i++) { if (Cuadro(nivel) && RocolaOsCnMotor.Lista && RocolaOsCnMotor.NivelHecho == nivel) return i; if (RocolaOsCnMotor.NoPuede) break; }
             return -1;
         }
         private static double Luz()

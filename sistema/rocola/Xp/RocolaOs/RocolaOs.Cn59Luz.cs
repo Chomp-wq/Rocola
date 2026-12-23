@@ -96,7 +96,7 @@ namespace Rocola
         internal static float SinDecir(float base_) { return Va ? Math.Min(1f, base_ + .20f * Lim(RocolaOsCn.Luz.Dia)) : base_; }
         internal static float Verso(float a) { return Va && a < .99f ? Math.Min(1f, a * (1f + .35f * Lim(RocolaOsCn.Luz.Dia))) : a; }
         // LAS FUGACES de XP: solo de noche despejada
-        internal static float Fugaz(float deXp) { return !Va ? deXp : RocolaOsCn.Luz.Noche > .9f && RocolaOsCn.Luz.Tapado <= .4f ? deXp : 0f; }
+        internal static float Fugaz(float deXp) { return !RocolaOsCn.Va || !RocolaOsCn.Luz.Hay ? deXp : RocolaOsCn.Luz.Noche > .9f && RocolaOsCn.Luz.Tapado <= .4f ? deXp : 0f; }
     }
 
     // ======================================================================== LOS GANCHOS (lo que las lineas de Codigo/ llaman)

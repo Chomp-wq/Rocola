@@ -28,8 +28,8 @@ namespace Rocola
                 RocolaOsCn.Va = caso != 0; RocolaOsCn.LuzEncendida = caso != 1;
                 RocolaOsCn.Luz = new RocolaOsCnLuz { Hay = caso != 2, X = .3f, Y = .2f, R = 1f, G = .5f, B = .2f, K = 1f, Dia = 1f, Viento = 3f, Rayo = 1f, Tapado = 1f };
                 Mira(!RocolaOsCnLz.Va && RocolaOsCnLz.Nieve(0xEAF4FF) == 0xEAF4FFu && RocolaOsCnLz.Rafaga(12.3) == 1f && RocolaOsCnLz.SinDecir(.42f) == .42f
-                    && RocolaOsCnLz.Verso(.38f) == .38f && RocolaOsCnLz.Fugaz(.7f) == .7f,
-                    "apagado (" + (caso == 0 ? "sin cielo nuevo" : caso == 1 ? "cielo_nuevo_luz=0" : "Hay=false") + "): nieve, viento, letra y fugaces iguales");
+                    && RocolaOsCnLz.Verso(.38f) == .38f && RocolaOsCnLz.Fugaz(.7f) == (caso == 1 ? 0f : .7f),   // (solo la luz apagada: el cielo nuevo va, y con nublado cerrado no hay fugaces)
+                    "apagado (" + (caso == 0 ? "sin cielo nuevo" : caso == 1 ? "cielo_nuevo_luz=0" : "Hay=false") + "): nieve, viento y letra iguales; las fugaces, segun el cielo");
             }
             RocolaOsCn.Va = true; RocolaOsCn.LuzEncendida = true;
             // atardecer: astro naranja a la derecha, sombra azul
