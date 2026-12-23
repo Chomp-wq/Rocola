@@ -115,7 +115,7 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  c=c*(1.-na2)+cn*na2;sd*=1.-na2;
 #ifdef SOL
  c=1.-(1.-c)*(1.-tm(uTS*(exp(-ds*7.)*.07+exp(-ds*ds*260.)*.22)*mix(.2,1.,gr)*(1.-.8*uW.w))*step(-.1,uSol.y+.10)*.55*uCq.x);
- c=mix(c,min(vec3(1.),c*vec3(1.13,1.0,.76)),exp(-ds*ds*30.)*es*(1.-.8*na2)*smoothstep(1.,2.2,ds/.031));
+ c=mix(c,min(vec3(1.),c*vec3(1.16,1.04,.80)),exp(-ds*ds*30.)*es*(1.-.8*na2)*(1.-.6*smoothstep(1.2,.8,ds/.031)));
  // nublado: del sol solo queda un resplandor suave detras del manto
  c=1.-(1.-c)*(1.-vec3(.92,.89,.80)*(exp(-ds*ds*16.)*.20+exp(-ds*ds*90.)*.12)*uW.w*smoothstep(.02,.22,uSol.y)*(.7+.6*(1.-n.b))*uCq.x);
 #endif
