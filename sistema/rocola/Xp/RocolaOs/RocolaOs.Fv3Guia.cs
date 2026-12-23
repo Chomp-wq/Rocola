@@ -28,6 +28,7 @@ namespace Rocola
 {
     internal sealed class RocolaOsGuiaTarjeta
     {
+        internal float Env;   // lo que se ve el panel en este cuadro (la pastilla del clima se quita con el)
         internal volatile bool Has;
         internal long FalloHasta;                 // (el horneo fallo: no se reintenta antes de esta hora, Environment.TickCount64)
         internal SKBitmap[] Bmp; internal int Ver; internal float S; internal int W, H;
@@ -80,7 +81,7 @@ namespace Rocola
             double t = 0;
             for (int i = 0; i < Pasos; i++)
             {
-                int palabras = (Titulos[i] + " " + Explica[i]).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
+                int palabras = (Titulos[i] + " " + Explica[i]).Split(new[] { ' ', '\u00a0' }, StringSplitOptions.RemoveEmptyEntries).Length;
                 double d = Math.Min(7.0, Math.Max(4.5, palabras / 2.0 + 1.5)) * 1000.0;
                 Dur[i] = d; Ini[i] = t; t += d;
             }
@@ -96,8 +97,8 @@ namespace Rocola
         };
         internal static readonly string[] Explica =
         {
-            "Cada moneda es un crédito: una canción.",   // (con 1 crédito por moneda; con N, Texto1(N))
-            "Aquí están todos los discos, por letra.",
+            "Cada moneda es un crédito: una\u00a0canción.",   // (con 1 crédito por moneda; con N, Texto1(N))
+            "Aquí están todos los discos, por\u00a0letra.",
             "Van de disco en disco, en la misma página.",
             "Arriba: página siguiente. Abajo: la página anterior.",
             "Rojo redondo apretado y una flecha amarilla.",
@@ -124,7 +125,7 @@ namespace Rocola
         internal static string Explicacion(int paso) { return ExplicaDe(paso); }
         // cuantos creditos da cada moneda (Form1.CreditsPerCoin: hoy 4): lo que dice el paso 1 y el numero que sube en su animacion. Se pone antes de hornear
         internal static volatile int Creditos = 1;
-        internal static string Texto1(int n) { return n <= 1 ? "Cada moneda es un crédito: una canción." : "Cada moneda da " + n + " créditos: " + n + " canciones."; }
+        internal static string Texto1(int n) { return n <= 1 ? "Cada moneda es un crédito: una\u00a0canción." : "Cada moneda da " + n + " créditos: " + n + "\u00a0canciones."; }
         internal static readonly double[] Dur = new double[Pasos], Ini = new double[Pasos + 1];
         internal static readonly double TotalMs;
         // donde empieza el paso en que va el reloj u
@@ -1047,6 +1048,7 @@ namespace Rocola
             if (t.Salida >= 0 && env <= 0f) { t.Has = false; t.Fin = ahora; return; }
             env = env * env * (3f - 2f * env);
             env *= (1f - cub);
+            t.Env = env;
             int n = RocolaOsGuia.Arma(Math.Min(u, RocolaOsGuia.TotalMs - 1), env, fv3Items);
             float s = t.S;
             for (int k = 0; k < n; k++)

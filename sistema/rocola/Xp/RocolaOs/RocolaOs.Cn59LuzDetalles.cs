@@ -92,6 +92,14 @@ namespace Rocola
             cnPz[cnPzN++] = p;
             CnReflejo(p);
         }
+        // (la 59) dentro de las esquinas redondas: si no, asomaba la esquina cuadrada de la luz
+        private static void CnDentro(in CnPieza p, ref float x, ref float y)
+        {
+            if (p.R < 4f) return;
+            float ex = RocolaOsCnLz.Lim(x, p.X + p.R, p.X + p.W - p.R), ey = RocolaOsCnLz.Lim(y, p.Y + p.R, p.Y + p.H - p.R);
+            float d = (float)Math.Sqrt((x - ex) * (x - ex) + (y - ey) * (y - ey)), tope = p.R - 2f;
+            if (d > tope) { x = ex + (x - ex) * tope / d; y = ey + (y - ey) * tope / d; }
+        }
         // una mancha de luz del color del astro, en el borde del panel que mira a el (se apaga hacia afuera)
         private void CnReflejo(in CnPieza p)
         {
@@ -100,17 +108,13 @@ namespace Rocola
             float px = RocolaOsCnLz.Lim(z.X * Width, p.X, p.X + p.W), py = RocolaOsCnLz.Lim(z.Y * Height, p.Y, p.Y + p.H);
             float R = RocolaOsCnLz.Lim(p.W * .5f, 90f, 180f), Ry = Math.Min(R, Math.Max(40f, p.H * .9f));
             uint c0 = RocolaOsCnLz.Argb(.30f * z.K * p.Al, z.R, z.G, z.B), c1 = c0 & 0x00FFFFFFu;
+            CnDentro(p, ref px, ref py);
             float ax = 0f, ay = 0f;
             for (int i = 0; i <= 16; i++)
             {
                 double a = i * Math.PI / 8;
                 float bx = RocolaOsCnLz.Lim(px + R * (float)Math.Cos(a), p.X + 2, p.X + p.W - 2), by = RocolaOsCnLz.Lim(py + Ry * (float)Math.Sin(a), p.Y + 2, p.Y + p.H - 2);
-                if (p.R >= 4f)   // (la 59) dentro de las esquinas redondas: si no, asomaba la esquina cuadrada de la luz
-                {
-                    float ex = RocolaOsCnLz.Lim(bx, p.X + p.R, p.X + p.W - p.R), ey = RocolaOsCnLz.Lim(by, p.Y + p.R, p.Y + p.H - p.R);
-                    float d = (float)Math.Sqrt((bx - ex) * (bx - ex) + (by - ey) * (by - ey)), tope = p.R - 2f;
-                    if (d > tope) { bx = ex + (bx - ex) * tope / d; by = ey + (by - ey) * tope / d; }
-                }
+                CnDentro(p, ref bx, ref by);
                 if (i > 0) CnTri(px, py, c0, ax, ay, c1, bx, by, c1);
                 ax = bx; ay = by;
             }

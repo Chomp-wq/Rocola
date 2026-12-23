@@ -85,7 +85,12 @@ namespace Rocola
                 {
                     float x = p.X + p.W * (i == 0 ? 0.12f : 0.33f), a = p.W * (i == 0 ? 0.17f : 0.05f);
                     float der = Math.Min(p.X + p.W, x + l * 0.5f + a), izq = Math.Min(der, x + l * 0.5f);
-                    V59Plano(izq * fx, y0, der * fx, y0, (x + a) * fx, abajo, x * fx, abajo, raya, 0x00FFFFFFu);
+                    // los dos cantos inclinados, desvanecidos un pixel y pico de la imagen chica (al estirarla salian en escalones)
+                    const float f = 1.3f;
+                    float ai = izq * fx, ad = der * fx, bd = (x + a) * fx, bi = x * fx;
+                    V59Franja(ai - f, y0, ai + f, y0, bi + f, abajo, bi - f, abajo, 0x00FFFFFFu, raya, 0x00FFFFFFu, 0x00FFFFFFu);
+                    V59Franja(ai + f, y0, ad - f, y0, bd - f, abajo, bi + f, abajo, raya, raya, 0x00FFFFFFu, 0x00FFFFFFu);
+                    V59Franja(ad - f, y0, ad + f, y0, bd + f, abajo, bd - f, abajo, raya, 0x00FFFFFFu, 0x00FFFFFFu, 0x00FFFFFFu);
                 }
             }
         }
@@ -94,6 +99,14 @@ namespace Rocola
             Tarjeta.Vtx[] q = v59R;
             RocolaOsPonV(ref q[0], ax, ay, 0, 0, arriba); RocolaOsPonV(ref q[1], bx, by, 0, 0, arriba); RocolaOsPonV(ref q[2], cx, cy, 0, 0, abajo);
             RocolaOsPonV(ref q[3], ax, ay, 0, 0, arriba); RocolaOsPonV(ref q[4], cx, cy, 0, 0, abajo); RocolaOsPonV(ref q[5], dx, dy, 0, 0, abajo);
+            Tex(IntPtr.Zero); TssDiffuse(); Blend(3); Draw(q, 2);
+        }
+
+        private void V59Franja(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy, uint ca, uint cb, uint cc, uint cd)
+        {
+            Tarjeta.Vtx[] q = v59R;
+            RocolaOsPonV(ref q[0], ax, ay, 0, 0, ca); RocolaOsPonV(ref q[1], bx, by, 0, 0, cb); RocolaOsPonV(ref q[2], cx, cy, 0, 0, cc);
+            RocolaOsPonV(ref q[3], ax, ay, 0, 0, ca); RocolaOsPonV(ref q[4], cx, cy, 0, 0, cc); RocolaOsPonV(ref q[5], dx, dy, 0, 0, cd);
             Tex(IntPtr.Zero); TssDiffuse(); Blend(3); Draw(q, 2);
         }
 

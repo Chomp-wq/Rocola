@@ -58,7 +58,7 @@ namespace Rocola
             bool quiere = RocolaOsParedSinCasillas();
             if (quiere == rocolaOsParedSinCasillasPuesto) return;
             rocolaOsParedSinCasillasPuesto = quiere;
-            LayoutControls(); Invalidate();
+            LayoutControls(); Invalidate(); if (helpBar != null) helpBar.Invalidate();
         }
 
         // g240: en una pared del buscador, en la franja de la barra, el letrero (y la barra no se dibuja: true)

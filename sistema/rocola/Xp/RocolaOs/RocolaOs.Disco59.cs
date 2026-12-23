@@ -118,7 +118,7 @@ namespace Rocola
             private Rocola.Nativo.Letra RocolaOsD59Letra(AjusteLetra ajuste, string texto, int ancho)
             {
                 if (!RocolaOsVista59.Disco || RocolaOsD59Cabe(ajuste, texto, Font, ancho)) return Font;
-                for (int pc = 92; pc >= 74; pc -= 6)
+                for (int pc = 92; pc >= 72; pc -= 4)
                 {
                     Rocola.Nativo.Letra l = RocolaOsD59A(pc);
                     if (RocolaOsD59Cabe(ajuste, texto, l, ancho)) return l;

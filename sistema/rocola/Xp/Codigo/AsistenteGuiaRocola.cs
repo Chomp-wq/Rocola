@@ -168,7 +168,7 @@ namespace Rocola
                 case PasoEscribe: return ZonaBuscadorGuia(1);
                 case PasoResultado: return ZonaBuscadorGuia(2);
                 case PasoCierraBuscador: return ZonaBuscadorGuia(0);
-                case PasoVolver: return CancionElegidaRect();
+                case PasoVolver: return RocolaOsVolverRect();   // ROCOLA OS g2482: (XP) case PasoVolver: return CancionElegidaRect(); — (la 59) «Vuelve a los discos» senala «Regresar a los discos» (RocolaOs/RocolaOs.Detalles59.cs)
             }
             return RectangleF.Empty;
         }
@@ -176,7 +176,7 @@ namespace Rocola
         private RectangleF DiscoElegidoRect()
         {
             if (albumView == null || !albumView.Visible) return RectangleF.Empty;
-            Rectangle r = albumView.ContourScreenRect();
+            Rectangle r = albumView.RocolaOsContornoConNombre();   // ROCOLA OS g2483: (XP) Rectangle r = albumView.ContourScreenRect(); — (la 59) el marco abraza tambien el nombre
             if (r.Width <= 0) return RectangleF.Empty;
             r.Offset(albumView.Left, albumView.Top);
             return r;
@@ -271,7 +271,7 @@ namespace Rocola
             using (Rocola.Nativo.Letra fArriba = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), Math.Max(9, Math.Min(18, h * .085f)), true))   // EN LINUX: new Font("Trebuchet MS", px, Bold, Pixel): la familia como la resuelve GDI+, en pixeles y en negrita (Nativo/Letras.cs)
             using (Rocola.Nativo.Letra fTitulo = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), Math.Max(13, Math.Min(34, h * .155f)), true))   // EN LINUX: new Font("Trebuchet MS", px, Bold, Pixel)
             using (Rocola.Nativo.Letra fTexto = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), Math.Max(10, Math.Min(20, h * .088f))))   // EN LINUX: new Font("Trebuchet MS", px, Regular, Pixel)
-            using (Rocola.Nativo.Letra fPie = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), Math.Max(8, Math.Min(14, h * .065f)), true))   // EN LINUX: new Font("Trebuchet MS", px, Bold, Pixel)
+            using (Rocola.Nativo.Letra fPie = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), Math.Max(8, Math.Min(RocolaOs.Activo ? 18 : 14, h * (RocolaOs.Activo ? .082f : .065f))), true))   // EN LINUX: new Font("Trebuchet MS", px, Bold, Pixel)   // ROCOLA OS g2484: (XP) using (Rocola.Nativo.Letra fPie = Rocola.Nativo.Letra.EnPixeles(Letras.Resuelve("Trebuchet MS"), Math.Max(8, Math.Min(14, h * .065f)), true))   // EN LINUX: new Font("Trebuchet MS", px, Bold, Pixel) — (la 59) el pie de la guia se lee
             using (SKPaint blanco = new SKPaint { Color = Color.FromArgb(246, 248, 255).Sk() })   // EN LINUX: SolidBrush: el pincel de un color en un SKPaint
             using (SKPaint tenue = new SKPaint { Color = Color.FromArgb(198, 214, 238).Sk() })   // EN LINUX: SolidBrush
             using (SKPaint oro = new SKPaint { Color = Color.FromArgb(255, 214, 102).Sk() })   // EN LINUX: SolidBrush
