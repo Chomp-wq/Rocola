@@ -255,6 +255,7 @@ namespace Rocola
 
     internal sealed partial class GpuPanel
     {
+        private RocolaOsLunaEsp lunaEspPedida; private bool lunaNuevaPedida;   // con que se pidio (la foto del cielo la cambia otro hilo: entre preguntar y llevarsela podria ser ya otra)
         private bool lunaRealHorneada, lunaNuevaHorneada; private int lunaRealLlave;   // la textura de la luna que hay se horneo con la luna de verdad (y con esta sombra: 0 ninguna)
         private static RocolaOsLunaEsp RocolaOsEspAhora() { RocolaOsCieloFoto f = RocolaOsCielo.Foto; return f != null ? f.Esp : null; }
         // g652 (EnsureLunaCielo): ¿la clave luna_real cambio, o la sombra de un eclipse se movio, desde que se horneo la textura que hay? (entonces se vuelve a hornear). false sin ROCOLA_OS.
@@ -269,14 +270,14 @@ namespace Rocola
         }
         // g2630 (EnsureLunaCielo): ¿todavia se esta horneando? (se queda la que haya). Con la de XP, nunca: se hornea ahi mismo, como siempre
         private bool RocolaOsLunaEspera(int lado, double fase)
-        { return RocolaOsCieloLunaReal.Usa && !RocolaOsLunaFondo.Lista(lado, fase, RocolaOsCieloLunaReal.Nueva, RocolaOsEspAhora()); }
+        { lunaEspPedida = RocolaOsEspAhora(); lunaNuevaPedida = RocolaOsCieloLunaReal.Nueva; return RocolaOsCieloLunaReal.Usa && !RocolaOsLunaFondo.Lista(lado, fase, lunaNuevaPedida, lunaEspPedida); }
         // g653 (EnsureLunaCielo): el horno de la luna: la de verdad con la clave luna_real y el cielo vivo; si no (o si faltan los mapas), Form1.HorneaLuna, como siempre.
         private SKBitmap RocolaOsHornoLuna(int lado, double fase)
         {
-            RocolaOsLunaEsp e = RocolaOsEspAhora();
-            bool usa = RocolaOsCieloLunaReal.Usa, real; SKBitmap b = usa ? RocolaOsLunaFondo.Toma(lado, fase, RocolaOsCieloLunaReal.Nueva, e) : null;
+            RocolaOsLunaEsp e = lunaEspPedida;
+            bool usa = RocolaOsCieloLunaReal.Usa, real; SKBitmap b = usa ? RocolaOsLunaFondo.Toma(lado, fase, lunaNuevaPedida, e) : null;
             if (b != null) real = true; else b = RocolaOsCieloLunaReal.Horno(false, lado, fase, e, out real);
-            lunaRealHorneada = real || usa; lunaNuevaHorneada = RocolaOsCieloLunaReal.Nueva; lunaRealLlave = real && e != null ? e.Llave : 0;
+            lunaRealHorneada = real || usa; lunaNuevaHorneada = lunaNuevaPedida; lunaRealLlave = real && e != null ? e.Llave : 0;
             return b;
         }
     }
