@@ -819,7 +819,17 @@ namespace Rocola
             foreach (InfPieza p in porTitulo.Values) l.Add(p);
             // los mejores primero: sus mas conocidas, los exitos (salen en varios discos) y lo mas sonado (asi se toman las primeras 8)
             l.Sort((x, y) => RocolaOsInfLocalOrden(y).CompareTo(RocolaOsInfLocalOrden(x)));
+            // (solo se usan las primeras 8 -RocolaOsInfPorArtista- y, de las demas, las navidenas de la lista: el resto no se guarda. Con 118 mil canciones y una
+            // noche larga eran hasta ~118 mil piezas de 224 bytes vivas)
+            if (l.Count > RocolaOsInfPorArtista)
+            {
+                int queda = RocolaOsInfPorArtista;
+                for (int i = queda; i < l.Count; i++) if (RocolaOsInfNavidenasTit.Contains(l[i].TitKey)) l[queda++] = l[i];
+                l.RemoveRange(queda, l.Count - queda); l.TrimExcess();
+            }
         }
+        private static readonly HashSet<string> RocolaOsInfNavidenasTit = RocolaOsInfTitulosNavidenos();
+        private static HashSet<string> RocolaOsInfTitulosNavidenos() { HashSet<string> h = new HashSet<string>(StringComparer.Ordinal); for (int i = 0; i < RocolaOsInfNavidenasSi.GetLength(0); i++) h.Add(RocolaOsInfTitKey(RocolaOsInfNavidenasSi[i, 0])); return h; }
         private sealed class InfCopia { internal Track T; internal Album D; internal int Peso, Veces; internal bool Hit; }
         private const int RocolaOsInfSoloAcompa = 1000;   // (instrumental o karaoke: el peso desde el que no se pone)
         private static int RocolaOsInfPesoMarcas(string texto)
