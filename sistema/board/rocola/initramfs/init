@@ -283,7 +283,8 @@ if [ -n "$NTFSCK" ] && [ -z "$FORZADO" ]; then
 	apunta "el disco de la musica $NTFSCK_POR y se reviso sin Windows XP: $NTFSCK; $NTFSCK_Q"
 	sed 's/^/    /' /ntfsck.txt >> "/disco$OS/sistema.txt"; sync
 fi
-pon_arranque() { printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$1" "$2" > "/disco$OS/arranque.cfg.nuevo" && mv -f "/disco$OS/arranque.cfg.nuevo" "/disco$OS/arranque.cfg"; }
+# (la 59: con sync antes del cambio de nombre, para que un apagon no deje el nombre nuevo sin su contenido)
+pon_arranque() { printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$1" "$2" > "/disco$OS/arranque.cfg.nuevo" && sync && mv -f "/disco$OS/arranque.cfg.nuevo" "/disco$OS/arranque.cfg"; }
 
 if grep -q rocola.anterior /proc/cmdline; then
 	# Elegida a mano en el menu: esta queda como la de siempre; la otra (la nueva) no se vuelve a bajar.

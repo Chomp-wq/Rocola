@@ -330,7 +330,7 @@ grub-install --target=i386-pc --directory="$GD" --boot-directory="$D/boot" --mod
 	--no-floppy "/dev/$DISCO" >>$LOG 2>&1 || falla "No pude poner el arranque (GRUB)."
 # la copia que arranca: la recien puesta (la otra, si la habia, queda como la anterior)
 anterior=a; [ "$otra" = a ] && anterior=b
-printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$otra" "$anterior" > "$D/arranque.cfg.nuevo" && mv -f "$D/arranque.cfg.nuevo" "$D/arranque.cfg"
+printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$otra" "$anterior" > "$D/arranque.cfg.nuevo" && sync && mv -f "$D/arranque.cfg.nuevo" "$D/arranque.cfg"
 rm -f "$D/probando"
 apunta "$(date '+%H:%M')  instalado en la copia $otra"
 printf '%s  instalado el sistema %s en la copia %s (rocola-instalar)\n' "$(date '+%Y-%m-%d %H:%M')" "$(cat "$D/$otra/version")" "$otra" >> "$D/sistema.txt"
