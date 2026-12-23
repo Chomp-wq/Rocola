@@ -265,25 +265,16 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 - Piso: 30 cuadros por segundo en la peor escena; la meta es 60. No se pone a 30 a propósito.
 - Primero se mide todo junto (p50, p95, p99, máximo, por escena) contra la 58; después se buscan mejoras por zonas: dibujo y tarjeta, cielo, memoria, hilos, sonido, disco, celular, sistema.
 - Revisar antes `HISTORIA.md` y lo ya descartado por medida, para no repetir.
-- **De los dos barridos del 23-12-2026, para la 60 (comprobado por un revisor; el cielo sin sol de noche, el halo invisible, la lista pintada dos veces, los mapas de 3 MB y el candado del sonido YA quedaron en la 59):**
-  - Tarjeta de video: la copia final de pantalla entera (solo estudio, después de leer la medida real del bar). El detalle del cielo, si baja una vez, no vuelve a subir solo.
-  - Pantalla: la limpieza de memoria espera a los hilos de fondo con nice 19 (comparar una noche con 10); la luna se vuelve a dibujar en el hilo de la pantalla.
-  - Memoria: las limpiezas completas son bloqueantes en las dos versiones (91 a 347 ms) y no se sabe por qué: apuntar en la bitácora la carga de memoria y el límite (hay un parche de dos renglones hecho y no puesto). Con el infinito encendido son 21 a 26 por hora; sin él, 9.
-  - Guardar armado el índice del buscador (R20); reloj de alta resolución en el núcleo (R19, pide una compilación completa).
-  - Infinito: el repuesto de una canción que falla puede repetir otra reciente (no se vio en 922 canciones simuladas; hay parche con su prueba, es el más largo y toca el infinito). Año para los 14 regionales de la tabla que siguen sin él: sin año no entran.
-  - Celular: una orden que tarda más de 7 s contesta «no contesta» aunque sí se haga; «Lo mejor de ARTISTA» puede decir «No hay canciones» si Spotify falla en ese momento.
-  - Letra: la de palabras de LRCLIB queda sin alinear la primera vez.
-  - Fiesta con canciones libres: si el dueño llena la fila (80) y enciende «Repetir la lista», la fila nunca baja y a los invitados les dice «La fila está llena»; aunque cupieran, sonarían horas después: decidir dónde entran.
-  - Flechas: el freno de 40 ms de XP (`Form1.cs`, `MsEntreFlechas`) mira cuándo se atiende la tecla, no cuándo se apretó; si la pantalla se atrasa, dos pulsaciones distintas quedan pegadas y se pierde una. Frenar solo las repeticiones. (Sospecha por lectura; se vio una vez en siete corridas con la máquina cargada.)
-  - Guardados «detrás» sin número de versión: dos seguidos pueden escribirse al revés.
-  - Uso: con el infinito encendido, el aviso dice «lugar 2» cuando va siguiente; los géneros salen sin acento; el renglón «Cargando canciones…» de un disco de Spotify se queda pegado aunque el texto ya cambió; `sugerencias.sh` busca un azul viejo; `--prueba-cn-motor CARPETA` no guarda las imágenes.
-- **Ideas que decide el dueño:** «Los Bukis» también por la B; un botón «Ya vamos a cerrar»; dedicatorias desde el celular; la lista de «Lo que buscaron y no hubo»; sugerir «No me acuerdo quién canta» cuando el buscador no encuentra nada; juntar artistas desde el celular con una sola relectura (saldrían unos 15 segundos después).
+- **De los dos barridos del 23-12-2026** (los demás detalles se resolvieron ese mismo día: HISTORIA (13e)) quedan solo los que piden el equipo del bar o una compilación completa:
+  - Limpieza de memoria: por qué las completas paran todo (91 a 347 ms) y si conviene nice 10 en vez de 19 en los hilos de fondo. Leer en la bitácora del bar «memoria del equipo ocupada X de Y MB» y comparar una noche con `nice_fondo=10`, mirando los cuadros.
+  - Tarjeta de video: la copia final de pantalla entera, después de leer la medida real del bar.
+  - Núcleo: `CONFIG_HIGH_RES_TIMERS`, `NO_HZ_IDLE` y `PRINTK_TIME` faltan de verdad; piden una compilación completa. En esa misma, el freno de guiones mal escritos de `rapida.sh`.
+- **Ideas que decide el dueño:** «Los Bukis» también por la B; un botón «Ya vamos a cerrar»; dedicatorias desde el celular; la lista de «Lo que buscaron y no hubo»; sugerir «No me acuerdo quién canta» cuando el buscador no encuentra nada.
 
 ## 10. Lo que quedó de la 59 para después de la fiesta (23-12-2026)
-- **Canciones que entran bajitas (`pico_real`, apagado).** Con él encendido, 2 de 124 canciones pasan el techo de -8 dBTP (-7,4 y -7,8), porque «Golpes sueltos» les agrega encima. Arreglo: que los golpes sueltos den menos cuando el pico ya es el medido; repetir la cuenta y mandarle los tres pares al dueño. Solo ayuda a unas pocas (9 de 124 suben más de 1,5 dB).
-- **Ecualizador automático:** al encenderlo con la siguiente ya preparada en un disco seguido, 5 de 145 discos dan un salto de volumen mayor (hasta 5,46 dB; antes 3,47).
-- **Cielo nuevo:** un agujerito azul junto a un punto claro en alguna nube grande; el nublado de día con el grano algo parejo; el sol no ilumina los adornos ni las miniaturas del buscador; el cambio de «Anterior» a «Nuevo» en los ajustes es de golpe.
-- **Datos (fallas viejas, también de la 58, raras):** con el reloj en 1970 al prender, créditos y fila quedan con fecha de 1970 y un segundo corte de luz los borra: volver a guardar el estado cuando la hora dé un salto grande; `rocola_estado.txt` cortado a la mitad no usa su `.bak` (falta un renglón final de «completo»); si la 59 abre sin Rocola OS (arranque seguro), las canciones del celular y las gratis pierden su marca y pasarían por pagadas.
-- **Vuelta sola a la versión anterior:** si el programa no aguanta 120 s, cada intento espera 15 minutos antes de reiniciar (S99rocola) y la vuelta puede tardar unos 30; apagando y prendiendo, regresa al tercer encendido.
+- **Canciones que entran bajitas (`pico_real`, apagado):** ya no pasa el techo con «Golpes sueltos». Falta mandarle los tres pares al dueño para que decida. Solo ayuda a unas pocas (9 de 124 suben más de 1,5 dB).
+- **Cielo nuevo:** una manchita gris azulada de unos 6 puntos en alguna nube grande de día (tres arreglos probados, los tres se veían peor).
+- **Raros, sin arreglo hoy:** apagar o reiniciar DESDE EL CELULAR en los primeros 2 minutos de un sistema recién instalado cuenta como arranque fallido (a la tercera vuelve al anterior); con los datos llenos se puede perder lo puesto en el último minuto antes de que se suelte lo apartado.
+- **Mirar en el bar:** las líneas [cielo] «medida» y «la guardia» de la bitácora; las flechas con la placa de botones; recuperar por su id un disco de Spotify abierto en el celular después de reabrir la rocola.
 - **Esperan respuesta del dueño:** si el cielo clásico de la 58 va como tercer estilo; si se quitan los interruptores de lo que ya aprobó, dejando uno por grupo.
 - **Para después de Navidad:** la letra a tiempo con IA (no lista, y su licencia no está clara) y «Medir mi local».
