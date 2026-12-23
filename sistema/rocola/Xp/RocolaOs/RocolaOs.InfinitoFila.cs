@@ -437,6 +437,14 @@ namespace Rocola
             if (cambio) { RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente(); UpdateNowPlayingUI(); }
         }
 
+        // g2600 (AddItem, antes de contar el lugar): lo puesto a mano va antes que lo del infinito que ya esperaba (en los ultimos 25 s). El latido lo sacaba
+        // un segundo despues y el aviso ya habia dicho «lugar 2». La que ya entro a su relevo se queda, y entonces si cuenta
+        private void RocolaOsInfCede(PlayItem it)
+        {
+            if (!RocolaOs.Activo || queue.Count < 2 || RocolaOsInfEs(it) || RocolaOsSpEsperaBloqueada(it)) return;
+            for (int i = 0; i < queue.Count; i++) if (RocolaOsInfEs(queue[i])) { RocolaOsInfQuitaDeLaFila(true, "lo puesto a mano va antes"); return; }
+        }
+
         // ================================================================== pedir al cerebro (con la foto de lo que suena)
         private void RocolaOsInfPide(string firma)
         {

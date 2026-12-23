@@ -366,7 +366,7 @@ namespace Rocola
             if (RocolaOsYaEnColaFrena(it)) return AddResult.Repeat; queue.Add(it); RefrescaCola(); PrecalientaSiguiente();   // ROCOLA OS g1631: (XP) queue.Add(it); RefrescaCola(); PrecalientaSiguiente(); — (la 55, F32) con ya_en_cola, una que ya espera en la cola (no la ultima) no entra ni se cobra y el que llamo pone «Esa ya está en la cola» (RocolaOs/RocolaOs.YaEnCola.cs); VERDE otra vez en 3 s la deja entrar; apagada, false
             // EL TURNO SE APUNTA AQUI Y NO EN EL AVISO, a proposito: aqui la cola esta como quedo justo
             // al meterla, y unas lineas mas abajo PlayNext puede sacar la primera y correrlo todo.
-            turnoPuesto = queue.Count;
+            RocolaOsInfCede(it); turnoPuesto = queue.Count;   // ROCOLA OS g2600: (XP) turnoPuesto = queue.Count; — (la 59) lo del infinito que espera sale antes de contar el lugar: el aviso decia «lugar 2» de una que va siguiente (RocolaOs/RocolaOs.InfinitoFila.cs)
             double[] antes = new double[queue.Count - 1];
             for (int i = 0; i < queue.Count - 1; i++) antes[i] = SegundosQueSuenan(queue[i].PathKey());   // sin los silencios que se saltan
             turnoSegs = EsperaSegundos(antes, RestanDeLaQueSuena());
