@@ -63,7 +63,7 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  if(uEx.z>0.)L+=bov(uC,uE,v,uLun)*uEx.z;
 #endif
  float gr=texture(uGr,U).r;vec2 pn=.6/vec2(textureSize(uN,0)),un=rn(v);vec4 n=.25*(texture(uN,un+pn*vec2(.9,.4))+texture(uN,un+pn*vec2(-.4,.9))+texture(uN,un+pn*vec2(-.9,-.4))+texture(uN,un+pn*vec2(.4,-.9)));n.rgb/=max(n.a,.004);n.rgb*=n.rgb;n.r*=6.;
- float cx=0.,ds=length((U-uAs)*a1);
+ float cx=0.,sd=0.,ds=length((U-uAs)*a1);
 #ifdef SOL
  float hal=exp(-ds*ds*150.)*.55+exp(-ds*8.)*.22+.008/(ds*ds*60.+.05);vec3 so=uTS*hal*mix(.25,1.4,gr*gr);
  L+=so*.10*step(-.2,uAs.y)*uCq.x;
@@ -84,17 +84,17 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  if(uFa.z>0.){vec2 w=(U-uAl)*a1/.052;float r=length(w);float hl=(exp(-r*r*.10)*.34+exp(-r*.55)*.26)*mix(1.,.34,nf);c=1.-(1.-c)*(1.-uTL*hl*uCq.x*uFa.z*(1.-.6*uW.w)*mix(.5,1.,gr));}
 #endif
 #ifdef SOL
- float dd=ds/.031;vec3 cd=pow(max(uTS,0.)/max(.001,max(uTS.r,max(uTS.g,uTS.b))),vec3(.55));c=1.-(1.-c)*(1.-min(vec3(1.),cd*1.25)*(smoothstep(1.10,.78,dd)*uCq.y+.55*exp(-dd*dd*.55)*uCq.x)*step(-.1,uSol.y+.12)*smoothstep(-.02,.0,su)*(1.-cx*.5)*(1.-uW.w));
+ float dd=ds/.031;sd=smoothstep(1.10,.78,dd)*step(-.1,uSol.y+.12)*smoothstep(-.02,.0,su)*(1.-cx*.5)*(1.-uW.w);vec3 cd=pow(max(uTS,0.)/max(.001,max(uTS.r,max(uTS.g,uTS.b))),vec3(.55));c=1.-(1.-c)*(1.-min(vec3(1.),cd*1.25)*(smoothstep(1.10,.78,dd)*uCq.y+.55*exp(-dd*dd*.55)*uCq.x)*step(-.1,uSol.y+.12)*smoothstep(-.02,.0,su)*(1.-cx*.5)*(1.-uW.w));
 #endif
  float dn=1.6/(v.y+.03),ai=1.-exp(-dn*.017*(1.+uW.z*.6));vec3 mu=vec3(0);for(int i=0;i<3;i++){float k=(U.x-uMu[i].w)*3.2;mu+=uMu[i].rgb*exp(-k*k);}
- vec3 Ln=(uCS+uCL)*n.r*.62*(1.-.45*uCq.w)+uAz*n.g*1.02+uAh*n.b*(.07+.30*pow(.5+.5*dot(normalize(v.xz+1e-5),normalize(uSol.xz+1e-5)),3.))*(.5+texture(uM,v.xz/(v.y+.06)*.11).b);vec3 cn=tm(Ln);cn=1.-(1.-cn)*(1.-(na*1.25+vec3(.03,.035,.05))*nf*(.55+.45*n.g));cn+=mu*(n.b*.55+n.g*.10)*uRa.x*smoothstep(.55,.0,v.y)*mix(1.,.62,nf);
+ vec3 Ln=(uCS+uCL)*n.r*.62*(1.-.10*uCq.w)+uAz*n.g*1.02+uAh*n.b*(.07+.30*pow(.5+.5*dot(normalize(v.xz+1e-5),normalize(uSol.xz+1e-5)),3.))*(.5+texture(uM,v.xz/(v.y+.06)*.11).b);vec3 cn=tm(Ln);cn=1.-(1.-cn)*(1.-(na*1.25+vec3(.03,.035,.05))*nf*(.55+.45*n.g));cn+=mu*(n.b*.55+n.g*.10)*uRa.x*smoothstep(.55,.0,v.y)*mix(1.,.62,nf);
  cn*=mix(1.,.45+1.25*n.g*n.g,nf*uW.w);cn+=vec3(.035,.05,.095)*nf*uW.w*smoothstep(.15,.85,n.b);
  cn=mix(cn,aire,clamp(ai,0.,.92));float na2=clamp(n.a*1.04,0.,1.);
 #ifdef NOCHE
  // cerca de la luna: con pocas nubes se vuelven claras y delgadas; con nublado queda su resplandor detras
  if(uCm.x>0.){float dl=length((U-uAl)*a1)/uCm.x,cer=(1.-smoothstep(1.1,2.3,dl))*(1.-uCm.y)*nf;cn+=vec3(.17,.20,.29)*cer*uCq.x;na2*=1.-.55*cer;cn+=uTL*exp(-dl*dl*.16)*.30*uCm.y*nf*uCq.x;}
 #endif
- cn*=1.-.16*uCq.w*(1.-nf);c=c*(1.-na2)+cn*na2;
+ c=c*(1.-na2)+cn*na2;sd*=1.-na2;
 #ifdef SOL
  c=1.-(1.-c)*(1.-tm(uTS*(exp(-ds*7.)*.07+exp(-ds*ds*260.)*.22)*mix(.2,1.,gr)*(1.-.8*uW.w))*step(-.1,uSol.y+.10)*.55*uCq.x);
 #endif
@@ -106,8 +106,8 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  // de noche, azul hondo y con contraste: lo gris de la luna y la bruma no debe tapar las estrellas; los colores de la cancion se respetan
  float gris=1.-smoothstep(.06,.24,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c=mix(c,c*vec3(.56,.68,.98),nf*gris*(1.-.6*uW.w)*.85);c=mix(c,c*c*(3.-2.*c),nf*.30*(1.-uW.w));
  c*=1.-uEx.w*mix(.55,1.,smoothstep(.1,.9,uv.y));
- // de dia, mientras alguien elige, todo el fondo un poco mas tenue
- c*=1.-.20*uCq.w*(1.-nf);
+ // de dia, mientras alguien elige, todo el fondo mas tenue (nubes igual que el cielo); el disco del sol baja menos: ya lo baja su cuerpo
+ c*=1.-.25*uCq.w*(1.-nf)*(1.-.6*sd);
  // una sombra suave de dia detras de las letras sin vidrio: la ficha de la atraccion (uAc.r > 0) o el renglon de arriba de la pared (uAc.r < 0)
  vec2 ls=(uv-vec2(.64,.57))*vec2(3.3,4.2);c*=1.-max(uAc.r,0.)*.34*exp(-dot(ls,ls)*dot(ls,ls))-max(-uAc.r,0.)*.40*smoothstep(.85,.96,uv.y);c+=(hz(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1.);}
 ";
