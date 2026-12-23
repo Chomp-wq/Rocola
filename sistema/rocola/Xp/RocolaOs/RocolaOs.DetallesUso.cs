@@ -4,12 +4,41 @@
 //     mantenido (eso ya se decide en el origen: Plataforma/TeclasMotor.cs, y aqui llega siempre). Y como ese freno tambien tapaba el rebote
 //     de un contacto (el mismo boton dos veces en menos de 40 ms, que con el dedo no se puede), eso se sigue tirando, pero con la hora que
 //     el nucleo le puso a cada pulsacion, no con la de cuando se atendio.
+//   - LOS GENEROS CON SU ACENTO (g2621 a g2627). Por dentro siguen siendo «Electronica», «Clasica» y «Gotico» (los usan los colores, lo mas
+//     pedido y el infinito); el acento se pone al darselos a lo que los escribe.
 //   - «SPOTIFY NO DISPONIBLE» ENCIMA DE LAS 8 PORTADAS (g2087): el globo grande tapaba el aviso.
 using System;
 using System.Globalization;
 
 namespace Rocola
 {
+    internal static class RocolaOsGenero
+    {
+        // como se escribe
+        internal static string Visto(string g)
+        {
+            if (!RocolaOs.Activo) return g;
+            switch (g)
+            {
+                case "Electronica": return "Electrónica";
+                case "Clasica": return "Clásica";
+                case "Gotico": return "Gótico";
+            }
+            return g;
+        }
+        // el nombre de dentro (el de los colores)
+        internal static string Interno(string g)
+        {
+            switch (g)
+            {
+                case "Electrónica": return "Electronica";
+                case "Clásica": return "Clasica";
+                case "Gótico": return "Gotico";
+            }
+            return g;
+        }
+    }
+
     public partial class Form1
     {
         private Tecla flechaDe; private long flechaUs;   // la ultima pulsacion de flecha: cual y la hora que le puso el nucleo

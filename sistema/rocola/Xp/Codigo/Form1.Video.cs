@@ -623,7 +623,7 @@ namespace Rocola
         private void ActualizaGenero()
         {
             if (pastGenero == null) return;
-            string et = (nowPlaying != null && !nowPlaying.IsVideo) ? GeneroDeCancion(nowPlaying.Song, nowPlaying.Disc) : "";
+            string et = (nowPlaying != null && !nowPlaying.IsVideo) ? RocolaOsGenero.Visto(GeneroDeCancion(nowPlaying.Song, nowPlaying.Disc)) : "";   // ROCOLA OS g2623: (XP) string et = (nowPlaying != null && !nowPlaying.IsVideo) ? GeneroDeCancion(nowPlaying.Song, nowPlaying.Disc) : ""; — el genero se escribe con su acento (el nombre de dentro no cambia) (RocolaOs/RocolaOs.DetallesUso.cs)
             if (et == pastGenero.Texto) return;
             pastGenero.Texto = et;
             pastGenero.Tinte = (et.Length > 0) ? ColorDeEtiqueta(et) : DefaultAccent;

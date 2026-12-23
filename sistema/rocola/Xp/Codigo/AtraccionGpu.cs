@@ -403,7 +403,7 @@ namespace Rocola
                     if (c > mejor) { mejor = c; g = e; }
                 }
             }
-            if (g.Length > 0 && g != "Otros") { d.Genero = g; d.GeneroColor = ColorDeEtiqueta(g); }
+            if (g.Length > 0 && g != "Otros") { d.Genero = RocolaOsGenero.Visto(g); d.GeneroColor = ColorDeEtiqueta(g); }   // ROCOLA OS g2624: (XP) if (g.Length > 0 && g != "Otros") { d.Genero = g; d.GeneroColor = ColorDeEtiqueta(g); } — el genero se escribe con su acento (el nombre de dentro no cambia) (RocolaOs/RocolaOs.DetallesUso.cs)
             return d;
         }
 

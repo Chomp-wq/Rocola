@@ -285,7 +285,7 @@ namespace Rocola
             if (!C59DiscoDe(p.Dato("clave"), out d, out mal)) return p.No(404, mal);
             double seg = 0; foreach (C59Cancion c in d.Canciones) seg += c.Spotify != null ? c.Spotify.DuracionMs / 1000.0 : SegundosDe(c.Pista.Path);
             StringBuilder s = new StringBuilder(4096);
-            s.Append("\"disco\":").Append(C59Q(d.Nombre)).Append(",\"artista\":").Append(C59Q(d.Artista)).Append(",\"anio\":").Append(d.Anio).Append(",\"genero\":").Append(C59Q(d.Genero))
+            s.Append("\"disco\":").Append(C59Q(d.Nombre)).Append(",\"artista\":").Append(C59Q(d.Artista)).Append(",\"anio\":").Append(d.Anio).Append(",\"genero\":").Append(C59Q(RocolaOsGenero.Visto(d.Genero)))
                 .Append(",\"seg\":").Append((int)Math.Round(seg)).Append(",\"tapa\":").Append(RocolaOsTelefonoServidor.Q(d.Tapa)).Append(",\"spotify\":").Append(d.Spotify ? 1 : 0)
                 .Append(",\"buscando\":").Append(d.Buscando ? 1 : 0).Append(",\"canciones\":");
             C59PonCanciones(s, d.Canciones, p.Nombre ?? "");

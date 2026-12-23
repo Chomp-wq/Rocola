@@ -325,7 +325,7 @@ namespace Rocola
             // Arriba el artista y debajo el disco, como en el boceto; si el disco no trae artista, solo su nombre.
             string artista = string.IsNullOrEmpty(a.Artist) ? a.Name : a.Artist;
             string disco = string.IsNullOrEmpty(a.Artist) ? "" : a.Name;
-            PintaFicha(fichaBmp, tapa, artista, disco, RocolaOsD59bResumen(a, TextoFoco(can, vid, seg)), EtiquetaDisco(a), ColorDisco(a), enCola,   // ROCOLA OS g2526: (XP) PintaFicha(fichaBmp, tapa, artista, disco, TextoFoco(can, vid, seg), EtiquetaDisco(a), ColorDisco(a), enCola, — (la 59, dudas_59) el año del letrerito pasa a la ficha
+            PintaFicha(fichaBmp, tapa, artista, disco, RocolaOsD59bResumen(a, TextoFoco(can, vid, seg)), RocolaOsGenero.Visto(EtiquetaDisco(a)), ColorDisco(a), enCola,   // ROCOLA OS g2526: (XP) PintaFicha(fichaBmp, tapa, artista, disco, TextoFoco(can, vid, seg), EtiquetaDisco(a), ColorDisco(a), enCola, — (la 59, dudas_59) el año del letrerito pasa a la ficha
                        pedidas, filas, durs, veces, can, FamiliaUi());   // EN LINUX: FamiliaUi() (Form1.Ajustes.cs) da ya el nombre de la familia de la interfaz, lo que pide la Letra
             fichaVer++;
         }

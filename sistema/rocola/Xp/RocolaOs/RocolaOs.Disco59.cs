@@ -289,7 +289,7 @@ namespace Rocola
             foreach (Track t in a.Tracks)
             {
                 string gen = GeneroDeCancion(t, a);
-                if (!string.IsNullOrEmpty(gen) && gen != "Otros") { l.Add(gen); break; }
+                if (!string.IsNullOrEmpty(gen) && gen != "Otros") { l.Add(RocolaOsGenero.Visto(gen)); break; }
             }
             return string.Join(" · ", l);
         }

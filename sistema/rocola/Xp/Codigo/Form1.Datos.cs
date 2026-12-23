@@ -2299,7 +2299,7 @@ namespace Rocola
                 int take = (lst.Count < TopMax) ? lst.Count : TopMax;
                 Album d = new Album();
                 d.IsTop = true; d.Letter = TopMark; d.Folder = "::TOP::" + gl;
-                d.Artist = "TOP 100"; d.Name = gl;             // AlbumLabel -> "TOP 100 - Rock"
+                d.Artist = "TOP 100"; d.Name = RocolaOsGenero.Visto(gl);   // ROCOLA OS g2627: (XP) d.Artist = "TOP 100"; d.Name = gl; — el genero se escribe con su acento (el nombre de dentro no cambia) (RocolaOs/RocolaOs.DetallesUso.cs)
                 d.Tracks = new List<Track>();
                 d.TrackCovers = new List<string>();
                 d.TrackInfo = new List<string>();

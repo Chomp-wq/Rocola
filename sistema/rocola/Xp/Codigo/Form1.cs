@@ -1176,7 +1176,7 @@ namespace Rocola
                 Album org = currentAlbum;
                 if (currentAlbum != null && currentAlbum.IsTop && currentAlbum.TrackAlbums != null && i < currentAlbum.TrackAlbums.Count)
                     org = currentAlbum.TrackAlbums[i];
-                return GeneroDeCancion(songItems[i] as Track, org);
+                return RocolaOsGenero.Visto(GeneroDeCancion(songItems[i] as Track, org));   // ROCOLA OS g2621: (XP) return GeneroDeCancion(songItems[i] as Track, org); — el genero se escribe con su acento (el nombre de dentro no cambia) (RocolaOs/RocolaOs.DetallesUso.cs)
             };
             songList.GetCount = delegate { return songItems.Count; };
             songList.GetText = delegate (int i)
@@ -1259,7 +1259,7 @@ namespace Rocola
             {
                 // La misma respuesta que dentro del disco: si es una cancion se le pregunta por ella; si es un
                 // disco o un artista, por el disco. Antes el buscador y el interior podian decir cosas distintas.
-                return (it != null) ? GeneroDeCancion(it.TrackRef, it.AlbumRef) : "";
+                return (it != null) ? RocolaOsGenero.Visto(GeneroDeCancion(it.TrackRef, it.AlbumRef)) : "";   // ROCOLA OS g2622: (XP) return (it != null) ? GeneroDeCancion(it.TrackRef, it.AlbumRef) : ""; — el genero se escribe con su acento (el nombre de dentro no cambia) (RocolaOs/RocolaOs.DetallesUso.cs)
             };
             // QUE CANCION YA ESTA PEDIDA Y CUAL SUENA. Se contesta con las MISMAS tablas que la lista de
             // dentro del disco (colaPos y sonandoKey), no con una copia: asi las dos pantallas no se pueden

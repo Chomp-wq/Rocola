@@ -1107,7 +1107,7 @@ namespace Rocola
         // dos generos MAS en la tabla.
         private static Color ColorDeEtiqueta(string etiqueta)
         {
-            switch (etiqueta)
+            switch (RocolaOsGenero.Interno(etiqueta))   // ROCOLA OS g2626: (XP) switch (etiqueta) — las pastillas ya traen el genero con su acento: su color se busca con el nombre de dentro (RocolaOs/RocolaOs.DetallesUso.cs)
             {
                 case "Karaoke": return Color.FromArgb(70, 150, 245); // azul de escenario
                 case "Navidad": return Color.FromArgb(125, 200, 70); // verde pino claro
