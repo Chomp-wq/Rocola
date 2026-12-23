@@ -17,6 +17,7 @@ namespace Rocola
         private static readonly string[][] Enteros =
         {
             new[] { "Inserta una moneda", "Echa una moneda" },
+            new[] { "Espera un momento y vuelve a intentarlo", "Espera un momento" },   // (23-12-2026) entero no cabia en el aviso: «Espera un momento y vuelve a inten…»
             new[] { "Esa cancion ya va seguida", "Esa canción ya va seguida" },
             new[] { "Reanudando la musica", "Reanudando la música" },
             new[] { "Creditos borrados", "Créditos borrados" },
