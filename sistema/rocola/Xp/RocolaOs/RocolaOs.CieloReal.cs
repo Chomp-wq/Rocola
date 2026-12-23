@@ -119,6 +119,8 @@ namespace Rocola
     internal static class RocolaOsCieloReal
     {
         internal const string Clave = "clima_real";
+        // con el estilo «Nuevo» (que pinta con estos datos) valen siempre: apagarla en «Anterior» no le quita nada al nuevo
+        internal static bool Pedida { get { return RocolaOs.AjusteSiNo(Clave) || RocolaOs.AjusteSiNo(RocolaOsCn.Clave); } }
         internal static float Bajas, Medias, Altas, Total, Espesor, Desarrollo, LluviaMm, NieveMm, Tormenta, Bruma, Viento, Rafaga, Direccion = 270f;
         internal static bool Listo;
         private static float H(float v, float o, float k) { return v + (o - v) * k; }
