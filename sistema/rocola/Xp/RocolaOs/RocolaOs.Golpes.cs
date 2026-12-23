@@ -1,8 +1,8 @@
 // ROCOLA OS (la 59): «GOLPES SUELTOS» (clave golpes_sueltos, ENCENDIDA de fabrica: el dueno la oyo antes y despues y la eligio, 22-12-2026; solo la cadena B, el modo billar).
 // La ganancia de una cancion es min(T - L, C - TP): un golpe muy alto la deja entera mas baja. Encendida, se le devuelve lo que le falta para llegar a su
 // nivel, hasta MaxDb (RocolaOsReceta.GolpesDb, fijo toda la cancion), y el recorte suave de la tecnica 1 (RocolaOsRadio.Recorta) redondea los picos aqui, al
-// final de la pieza de la ganancia. Las muestras quedan en C - SepararDb (1,5 dB: su propio margen) o menos; lo que sale ENTRE muestras sube algo mas, y con
-// musica de verdad no paso del techo, pero con golpes a contratiempo fabricados si puede: no se promete «nunca». La que cabia y la que aun no esta medida no
+// final de la pieza de la ganancia. Las muestras quedan en C - SepararDb (1,5 dB: su propio margen) o menos; lo que sale ENTRE muestras sube algo mas, y si
+// pasara del techo lo baja la pieza de detras (RocolaOs.GolpesTecho.cs): tampoco entre muestras se rebasa. La que cabia y la que aun no esta medida no
 // pasan por aqui. DE NOCHE no actua (vecinos): la que empieza de noche, o 10 minutos antes, va como siempre; a la que ya sonaba se le quita poco a poco en el
 // minuto ANTES de que empiece la noche (y en «Probar la noche», al momento; al quitar la prueba vuelve). Al encender o apagar, una rampa de 0,3 s. En el
 // disco continuo la que entra sigue desde el nivel de la anterior. No toca la medida ni la huella; apagada, bit a bit como antes.
@@ -72,6 +72,8 @@ namespace Rocola
         // lo que suena AHORA (1 = nada), y en dB (para la hoja de salud, vivo.txt y el disco continuo)
         internal float Suena { get { float a = actual; return float.IsNaN(a) ? 1f : a; } }
         internal double SuenaDb { get { return Suena == 1f ? 0.0 : 20.0 * Math.Log10(Suena); } }
+        // ¿hay algo que redondear, ahora o mas adelante? (el techo entre muestras: RocolaOs.GolpesTecho.cs)
+        internal bool Va { get { return Db > 0.0 || Suena != 1f; } }
         // una vez por lectura, ANTES de leer. false: nada que hacer (el camino de siempre)
         internal bool Prepara(int tasa)
         {

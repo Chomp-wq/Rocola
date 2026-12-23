@@ -541,6 +541,7 @@ namespace Rocola
             arm.Ganancia.Golpes.Db = r.GolpesDb;   // (la 59) «golpes sueltos»
             arm.Ganancia.GolpesArmaDb = r.GolpesDb;
             if (salud != null) salud.Golpes = arm.Ganancia.Golpes;
+            if (r.Cadena == 'B') x = new RocolaOsGolpesTecho(x, arm.Ganancia.Golpes);   // (la 59) el techo tampoco se rebasa entre muestras (con los golpes sueltos o la tecnica 1)
             // a1: si el dueno mueve el EQ mientras suena, la pieza del EQ vuelve a estimar el pico con lo de esta cancion y topa la ganancia
             {
                 RocolaOsEqDuenoPieza e = arm.EqDueno;

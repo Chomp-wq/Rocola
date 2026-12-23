@@ -77,7 +77,7 @@ namespace Rocola
                     {
                         int major = h[3], flags = h[5];
                         int tam = Sync(h, 6);
-                        audio = 10 + tam + ((flags & 0x10) != 0 ? 10 : 0);
+                        audio = RocolaOsId3Largo.Inicio(fs, 10, 10 + tam + ((flags & 0x10) != 0 ? 10 : 0));
                         if ((major == 3 || major == 4) && (flags & 0x80) == 0 && tam > 0 && tam < 64 * 1024 * 1024)
                         {
                             long fin = 10 + tam; byte[] fh = new byte[10];

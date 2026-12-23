@@ -66,13 +66,16 @@ namespace Rocola
                 RocolaOsGananciaPieza p = new RocolaOsGananciaPieza(new Fuente(src), null, g);
                 p.Golpes.Db = db; return p;
             }
-            private static float[] Lee(RocolaOsGananciaPieza p, int muestras, Action<int> antes = null)
+            private static float[] Lee(ISampleProvider p, int muestras, Action<int> antes = null, int bloque = 4096)
             {
                 float[] o = new float[muestras]; int n = 0;
-                while (n < muestras) { antes?.Invoke(n); int k = p.Read(o, n, Math.Min(4096, muestras - n)); if (k <= 0) break; n += k; }
+                while (n < muestras) { antes?.Invoke(n); int k = p.Read(o.AsSpan(n, Math.Min(bloque, muestras - n))); if (k <= 0) break; n += k; }
                 if (n < muestras) Array.Resize(ref o, n);
                 return o;
             }
+            // con la pieza del techo entre muestras detras, como en la cadena
+            private static RocolaOsGolpesTecho Techo(float[] src, double g, double db) { RocolaOsGananciaPieza p = Pieza(src, g, db); return new RocolaOsGolpesTecho(p, p.Golpes); }
+            private static bool Iguales(float[] a, float[] b) { return System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan()).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(b.AsSpan())); }
             private static double PicoMuestra(float[] a) { double m = 0; foreach (float v in a) m = Math.Max(m, Math.Abs(v)); return Db(m); }
             // el pico entre muestras (8 veces mas fino, sinc con ventana) del canal izquierdo
             private static double PicoVerdadero(float[] a)
@@ -148,11 +151,55 @@ namespace Rocola
                     Console.WriteLine("      (dato) golpes a contratiempo fabricados: entre muestras " + N(PicoVerdadero(ctc) - C) + " dB sobre el techo (hoy, sin esto: " + N(PicoVerdadero(Lee(Pieza(ct, g, 0.0), ct.Length)) - C) + "); las muestras " + N(PicoMuestra(ctc) - C));
                     Si("esos tambien quedan en el techo menos 1,5 en las muestras", PicoMuestra(ctc) <= C - RocolaOsGolpes.SepararDb + 0.001);
 
+                    // ---- entre muestras tampoco se rebasa (RocolaOs.GolpesTecho.cs), y lo que ya cumple sale igual
+                    float[] ctt = Lee(Techo(ct, g, 4.0), ct.Length);
+                    Si("los golpes a contratiempo, entre muestras, ya no pasan del techo (" + N(PicoVerdadero(ctt) - C) + " dB; sin la pieza del techo +" + N(PicoVerdadero(ctc) - C) + ")", ctt.Length == ct.Length && PicoVerdadero(ctt) <= C);
+                    Si("la que ya cumplia sale identica, muestra a muestra, y con el mismo largo", Iguales(con, Lee(Techo(mus, g, 4.0), mus.Length)));
+                    bool trozos = true; foreach (int bl in new[] { 2, 34, 882, 9000 }) trozos &= Iguales(ctt, Lee(Techo(ct, g, 4.0), ct.Length, null, bl));
+                    Si("da lo mismo con lecturas de 1, 17, 441 y 4500 cuadros", trozos);
+                    {
+                        uint s = 99; double peor = -99, peorSin = -99; float largos = 0;
+                        for (int v = 0; v < 12; v++)
+                        {   // golpes al azar: alternados, pegados, con agudos y a distinta distancia; estereo distinto en los impares
+                            float[] x = new float[2 * Sr]; int hueco = 40 + 97 * v;
+                            for (int i = 0; i < Sr; i++) for (int c = 0; c < 2; c++)
+                            { s ^= s << 13; s ^= s >> 17; s ^= s << 5; double r = (s >> 8) / 8388608.0 - 1.0; if (v % 2 == 1 || c == 0) x[2 * i + c] = (float)(Lin(C - g) * (i % hueco < 3 + v ? Math.Sign(r) * (0.7 + 0.3 * Math.Abs(r)) : 0.1 * r)); else x[2 * i + 1] = x[2 * i]; }
+                            float[] y = Lee(Techo(x, g, 4.0), x.Length); largos += y.Length - x.Length;
+                            float[] der = new float[y.Length]; for (int i = 0; i < y.Length; i += 2) der[i] = y[i + 1];
+                            peor = Math.Max(peor, Math.Max(PicoVerdadero(y), PicoVerdadero(der)) - C); peorSin = Math.Max(peorSin, PicoVerdadero(Lee(Pieza(x, g, 4.0), x.Length)) - C);
+                        }
+                        Si("doce senales de golpes al azar: lo peor, " + N(peor) + " dB del techo (sin la pieza +" + N(peorSin) + "), sin perder ni una muestra", peor <= 0.0 && peorSin > 0.5 && largos == 0);
+                    }
+                    {
+                        // agudos de mas de 14,7 kHz: el pico cae entre dos muestras flojas (y estereo con las dos vecinas iguales)
+                        float[] x = new float[Sr], z = new float[Sr]; uint s = 7;
+                        for (int i = 0; i < Sr / 2; i++)
+                        {
+                            x[2 * i] = x[2 * i + 1] = (float)(Lin(C - g) * Math.Clamp(1.6 * Math.Sin(2 * Math.PI * 20000.0 / Sr * i * (1 + 0.00001 * i)), -1, 1));
+                            for (int c = 0; c < 2; c++) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; z[2 * i + c] = (float)(Lin(C - g) * ((s >> 16 & 1) != 0 ? 1 : -1)); }
+                        }
+                        double[] p = new double[4]; int k = 0;
+                        foreach (float[] y in new[] { x, z })
+                        {
+                            float[] o = Lee(Techo(y, g, 4.0), y.Length), der = new float[o.Length]; for (int i = 0; i < o.Length; i += 2) der[i] = o[i + 1];
+                            p[k++] = PicoVerdadero(Lee(Pieza(y, g, 4.0), y.Length)) - C; p[k++] = Math.Max(PicoVerdadero(o), PicoVerdadero(der)) - C;
+                        }
+                        Si("agudos de 20 kHz recortados: " + N(p[1]) + " dB del techo (sin la pieza +" + N(p[0]) + "); estereo al azar: " + N(p[3]) + " (sin ella +" + N(p[2]) + ")", p[0] > 0.5 && p[1] <= 0.0 && p[2] > 0.5 && p[3] <= 0.0);
+                    }
+                    {
+                        RocolaOsGolpesTecho q = Techo(ct, g, 4.0); float[] b = new float[882]; q.Read(b, 0, b.Length); q.Read(b, 0, b.Length);
+                        long m0 = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 80; i++) q.Read(b, 0, b.Length);
+                        m0 = GC.GetAllocatedBytesForCurrentThread() - m0; Si("sin memoria nueva por bloque (" + m0 + " bytes en 80; " + q.Bajadas + " golpes bajados)", m0 == 0 && q.Bajadas > 0);
+                        float[] musL = Musica(20.0, Lin(C - g)); System.Diagnostics.Stopwatch w = System.Diagnostics.Stopwatch.StartNew(); Lee(Pieza(musL, g, 4.0), musL.Length); double sinT = w.Elapsed.TotalMilliseconds; w.Restart(); Lee(Techo(musL, g, 4.0), musL.Length);
+                        Console.WriteLine("      (dato) lo que cuesta la pieza del techo en 20 s de musica: " + N(w.Elapsed.TotalMilliseconds - sinT) + " ms (" + N((w.Elapsed.TotalMilliseconds - sinT) / 200.0) + " % de un nucleo de aqui)");
+                    }
+
                     // ---- apagado: bit a bit como sin el
                     Cambio(false);
                     float[] ap = Lee(Pieza(mus, g, 4.0), mus.Length);
                     bool igual = ap.Length == sin.Length; for (int i = 0; igual && i < ap.Length; i++) igual = BitConverter.SingleToInt32Bits(ap[i]) == BitConverter.SingleToInt32Bits(sin[i]);
                     Si("apagado es identico, muestra a muestra", igual);
+                    Si("y con la pieza del techo tambien", Iguales(sin, Lee(Techo(mus, g, 4.0), mus.Length)) && Iguales(Lee(Pieza(ct, g, 0.0), ct.Length), Lee(Techo(ct, g, 0.0), ct.Length)));
 
                     // ---- el interruptor con la cancion sonando
                     float[] pl = Plano(6.0);

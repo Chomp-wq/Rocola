@@ -58,12 +58,13 @@ namespace Rocola
                     if (a.Length == 1 && a[0] == "sumapar") return RocolaOsPruebaRendNuevo.SumaPar();   // (30-11-2026, rendimiento)
                     if (a.Length == 1 && a[0] == "fft") return RocolaOsPruebaRendNuevo.Fft();
                     if (a.Length >= 2 && a[0] == "otrafrecuencia") { string[] w = new string[a.Length - 1]; Array.Copy(a, 1, w, 0, w.Length); return RocolaOsMp3Prueba59.OtraFrecuencia(w); }   // (la 59, punto 5: RocolaOs.ZzMp3Prueba59.cs)
+                    if (a.Length >= 2 && a[0] == "id3largo") return RocolaOsMp3Prueba59.Id3Largo(a[1..]);   // (la 59: RocolaOs.Id3Largo.cs)
                     if (a.Length >= 2 && a[0] == "salto") { string[] w = new string[a.Length - 1]; Array.Copy(a, 1, w, 0, w.Length); return RocolaOsMp3Prueba59.Salto(w); }   // (la 59, punto 21)
                     if (a.Length == 1 && a[0] == "pedidas") return RocolaOsSonidoPrueba59.Pedidas();   // (la 59, sonido-1: RocolaOs.ZzSonidoPrueba59.cs)
                     if (a.Length == 1 && a[0] == "vivotono") return RocolaOsSonidoPrueba59.VivoTono();   // (la 59, sonido-3)
                 }
                 catch (Exception ex) { Console.WriteLine("ERROR " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); return 1; }
-                Console.Error.WriteLine("uso: rocola-xp --prueba-cadena-nueva decodifica MP3... | sinhuecos WAV MP3... | mide ARCHIVO... | medidor | ganancia ARCHIVO... | constante | disco MP3 MP3 WAV | arreglos DIR | costo MP3 | otrafrecuencia MP3... | salto MP3... | pedidas | vivotono");
+                Console.Error.WriteLine("uso: rocola-xp --prueba-cadena-nueva decodifica MP3... | sinhuecos WAV MP3... | mide ARCHIVO... | medidor | ganancia ARCHIVO... | constante | disco MP3 MP3 WAV | arreglos DIR | costo MP3 | otrafrecuencia MP3... | id3largo MP3... | salto MP3... | pedidas | vivotono");
                 return 2;
             }
 

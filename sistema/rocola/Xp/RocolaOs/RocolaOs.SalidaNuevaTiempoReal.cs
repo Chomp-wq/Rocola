@@ -198,7 +198,7 @@ namespace Rocola
                 if (d0 <= 0) return "";
                 GCKind k = d2 > 0 ? GCKind.FullBlocking : GCKind.Ephemeral;
                 GCMemoryInfo gi = GC.GetGCMemoryInfo(k);
-                if (gi.Index == 0 && d2 > 0) gi = GC.GetGCMemoryInfo(GCKind.Background);
+                if (d2 > 0) { GCMemoryInfo fo = GC.GetGCMemoryInfo(GCKind.Background); if (fo.Index > gi.Index) gi = fo; }   // (la 59) la mas nueva de las dos: antes, con UNA bloqueante en la sesion (las hay al arrancar), se echaba la culpa siempre a esa vieja aunque la del hueco fuera de fondo
                 System.Text.StringBuilder sb = new System.Text.StringBuilder(160);
                 sb.Append("; limpiezas en ese hueco: ").Append(d0 - d1).Append(" de generacion 0, ").Append(d1 - d2).Append(" de 1 y ").Append(d2).Append(" de 2");
                 if (gi.Index > 0)
@@ -207,6 +207,10 @@ namespace Rocola
                     sb.Append("; la ultima de esa clase (n. ").Append(gi.Index).Append("): generacion ").Append(gi.Generation).Append(gi.Compacted ? ", compacto" : ", sin compactar")
                       .Append(gi.Concurrent ? ", de fondo" : ", bloqueante").Append(", pauso ").Append(pm.ToString("0", CultureInfo.InvariantCulture)).Append(" ms, sobrevivio ")
                       .Append((gi.PromotedBytes >> 20).ToString(CultureInfo.InvariantCulture)).Append(" MB de un monton de ").Append((gi.HeapSizeBytes >> 20).ToString(CultureInfo.InvariantCulture)).Append(" MB");
+                    // (la 59, el porque de una bloqueante: .NET deja de limpiar de fondo cuando la memoria del equipo pasa de «alta») lo que habia ocupado al empezar esa limpieza y desde cuanto es alta
+                    if (gi.TotalAvailableMemoryBytes > 0)
+                        sb.Append("; memoria del equipo ocupada ").Append((gi.MemoryLoadBytes >> 20).ToString(CultureInfo.InvariantCulture)).Append(" de ").Append((gi.TotalAvailableMemoryBytes >> 20).ToString(CultureInfo.InvariantCulture))
+                          .Append(" MB (es alta desde ").Append((gi.HighMemoryLoadThresholdBytes >> 20).ToString(CultureInfo.InvariantCulture)).Append(" MB)");
                 }
                 return sb.ToString();
             }

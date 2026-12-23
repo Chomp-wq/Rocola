@@ -33,6 +33,7 @@ namespace Rocola
                 {
                     DeFabrica();
                     Reglas();
+                    MonoVaYViene();
                     Hoja();
                     SonoMal();
                     Vivo();
@@ -52,6 +53,38 @@ namespace Rocola
                 return new RocolaOsMedidaNueva { Ruta = ruta, Cadena = 'B', HuellaB = huella, Segundos = 200, Lufs = -18, TpDb = -6, PicoDb = -6.2, Tercios = t, PicosEq = pk };
             }
 
+            // LA TECNICA 3 encendida y apagada: la medida de antes vuelve a valer sin medir otra vez, tambien despues de cerrar y abrir
+            private static void MonoVaYViene()
+            {
+                string d = RocolaOs.Datos("mono.wav"); File.WriteAllBytes(d, new byte[77]);
+                Func<bool, double, RocolaOsMedidaNueva> mide = (mono, lufs) =>
+                {
+                    RocolaOsTecnicas.ForzarMono = mono; System.Threading.Thread.Sleep(1100);   // (la huella de ahora se guarda un segundo)
+                    RocolaOsMedidaNueva m = Inventada(d, RocolaOsCadenaB.HuellaAhora); m.Lufs = lufs; m.Alg = RocolaOsMedidaNueva.Algoritmo;
+                    RocolaOsMedidaTabla.Sello(d, out m.Largo, out m.Creada, out m.Escrita); return m;
+                };
+                Func<bool, RocolaOsMedidaNueva> vale = mono => { RocolaOsTecnicas.ForzarMono = mono; System.Threading.Thread.Sleep(1100); return RocolaOsMedidaTabla.Cruda(d, 'B') is RocolaOsMedidaNueva c && ReferenceEquals(c, RocolaOsMedidaTabla.Valida(d, 'B')) ? c : null; };
+                RocolaOsMedidaTabla.Pon(mide(false, -18.0));
+                Si("tecnica 3 recien encendida: esa cancion falta por medir", vale(true) == null);
+                RocolaOsMedidaTabla.Pon(mide(true, -15.2));
+                Si("medida con la tecnica 3: la suya", vale(true) is RocolaOsMedidaNueva a && a.Lufs == -15.2);
+                RocolaOsMedidaNueva b = vale(false);
+                Si("al apagarla vale otra vez la de antes, al momento (" + (b == null ? "sin medida: iria con la estimacion, mas baja" : N(b.Lufs) + " LUFS") + ")", b != null && b.Lufs == -18.0);
+                RocolaOsMedidaTabla.Pon(mide(false, -18.1));
+                Si("y si se vuelve a medir, cada una con lo suyo", vale(false) is RocolaOsMedidaNueva e && e.Lufs == -18.1 && vale(true) is RocolaOsMedidaNueva g && g.Lufs == -15.2);
+                var t = new System.Collections.Concurrent.ConcurrentDictionary<RocolaOsClaveMedida, RocolaOsMedidaNueva>(RocolaOsClaveMedidaIgual.Una);
+                int li, nu; long de; bool en, bk; RocolaOsMedidaTabla.CargaTabla(RocolaOsMedidaTabla.Ruta, null, t, null, out li, out de, out nu, out en, out bk);
+                RocolaOsMedidaNueva l; t.TryGetValue(new RocolaOsClaveMedida(d, 'B'), out l);
+                Si("al leer la tabla otra vez vienen las dos", l != null && l.Lufs == -18.1 && l.Otra != null && l.Otra.Lufs == -15.2 && l.Otra.Otra == null);
+                string ra = RocolaOs.Datos("mono.rap"), mo; long by; var or = new List<RocolaOsClaveMedida>(); t.Clear();
+                RocolaOsMedidaTabla.CargaTabla(RocolaOsMedidaTabla.Ruta, null, t, or, out li, out de, out nu, out en, out bk);
+                bool esc = RocolaOsMedidaTabla.EscribeRapida(ra, RocolaOsMedidaTabla.Ruta, new FileInfo(RocolaOsMedidaTabla.Ruta).Length, t, or, li, null, out by, out mo);
+                t.Clear(); or.Clear(); RocolaOsMedidaTabla.CargaTabla(RocolaOsMedidaTabla.Ruta, ra, t, or, out li, out de, out nu, out en, out bk); t.TryGetValue(new RocolaOsClaveMedida(d, 'B'), out l);
+                Si("y de la copia rapida tambien (" + (esc ? "leida hasta " + de : "no se escribio: " + mo) + ")", esc && de > 0 && nu == 0 && t.Count == or.Count && l != null && l.Lufs == -18.1 && l.Otra != null && l.Otra.Lufs == -15.2);
+                File.Delete(ra); File.WriteAllBytes(d, new byte[78]);
+                Si("si cambia el archivo no vale ninguna", vale(false) == null && vale(true) == null);
+                RocolaOsTecnicas.ForzarMono = null; File.Delete(d); System.Threading.Thread.Sleep(1100);
+            }
             private static void Reglas()
             {
                 string h0 = RocolaOsBillar2.Huella();

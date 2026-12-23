@@ -7,6 +7,7 @@
 #   bash prueba.sh PROGRAMA [partes...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
 #   partes (de fabrica todas):
+#     id3largo        un MP3 cuya etiqueta ID3 dice medir mas que el archivo abre, da las mismas muestras y se mide igual, y pedida en la rocola suena entera y se cobra una vez (RocolaOs.Id3Largo.cs)
 #     otrafrecuencia  (punto 5, cuentas) un MP3 con un cuadro de 32 kHz a la mitad se abre reconstruido, da las muestras del original, se mide igual
 #     salto           (punto 21, cuentas) despues de un salto sigue justo donde va de corrido, tambien con una cabecera «Info» o «VBRI» del mismo
 #                     modo de canales que la musica (MP3 mono, estereo sin «joint», MPEG-2 y VBRI)
@@ -23,7 +24,7 @@
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SX="$G/../spotify-xp"; CN="$G/../cadena-nueva"
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-otrafrecuencia salto frecuencia unafalla tresfallas apagon}"
+partes="${*:-otrafrecuencia id3largo salto frecuencia unafalla tresfallas apagon}"
 W=${W:-/tmp/rocola-mp3-59}
 DATOS0=${DATOS0:-/tmp/rocola-infinito/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -56,6 +57,10 @@ export ROCOLA_PANTALLA=fuera:64x64
 if [[ " $partes " == *" otrafrecuencia "* ]]; then
   sec "otrafrecuencia (punto 5: cuentas)"
   d=$W/d-of; mkdir -p "$d"; ROCOLA_OS=1 ROCOLA_DATOS=$d ROCOLA_RUN=$d/run cn otrafrecuencia "$M/conjunto.mp3" "$M/estereo.mp3" > "$W/otrafrecuencia.txt"; cuenta "$W/otrafrecuencia.txt"
+fi
+if [[ " $partes " == *" id3largo "* ]]; then
+  sec "id3largo (la etiqueta ID3 dice medir mas que el archivo: cuentas)"
+  d=$W/d-id; mkdir -p "$d"; ROCOLA_OS=1 ROCOLA_DATOS=$d ROCOLA_RUN=$d/run cn id3largo "$M/conjunto.mp3" "$M/mono.mp3" "$M/mpeg2.mp3" > "$W/id3largo.txt"; cuenta "$W/id3largo.txt"
 fi
 if [[ " $partes " == *" salto "* ]]; then
   sec "salto (punto 21: cuentas)"
@@ -133,6 +138,27 @@ if [[ " $partes " == *" frecuencia "* ]]; then
   si "frecuencia: las dos veces se cobro (${c1:-?}; ${c2:-?}): no quedo danada" bash -c "[ -n '$c1' ] && [ -n '$c2' ] && [ \$(echo '$c1' | awk '{print \$1-\$2}') = 1 ] && [ \$(echo '$c2' | awk '{print \$1-\$2}') = 1 ]"
   si "frecuencia: se midio (rocola_medida_nueva.txt la tiene)" bash -c "grep -q '05 mezcla.mp3' '$d/rocola_medida_nueva.txt'"
   si "frecuencia: nada en rocola_incompatibles.txt" bash -c "[ ! -s '$d/rocola_incompatibles.txt' ]"
+fi
+
+if [[ " $partes " == *" id3largo "* ]]; then
+  sec "id3largo (la cancion con la etiqueta mal medida, pedida dos veces en la rocola)"
+  tono "06 etiqueta larga" 880 12
+  python3 - "$M/06 etiqueta larga.mp3" <<'EOP' || exit 1
+import sys
+d = bytearray(open(sys.argv[1], 'rb').read()); n = len(d) + 1000000
+assert d[:3] == b'ID3'
+d[6:10] = bytes([n >> 21 & 127, n >> 14 & 127, n >> 7 & 127, n & 127])
+open(sys.argv[1], 'wb').write(d)
+EOP
+  d=$(datos id3largo "06 etiqueta larga" "04 buena")
+  abre id3largo "$d" "7:67" "10:pon 06 etiqueta larga.mp3;14:mira;28:pon 06 etiqueta larga.mp3;30:mira" 45 term $LISTA
+  o="$W/id3largo"; f="$o/frec.txt"
+  sed 's/^/   /' "$o/log.txt"
+  si "id3largo: sale con 0" test "$(cat $o/salio)" = 0
+  si "id3largo: suena entera las dos veces (880 Hz: $(oye "$f" 880) s de 24)" entre "$(oye "$f" 880)" 22.5 24.6
+  c1=$(cobro id3largo "06 etiqueta larga.mp3" 1); c2=$(cobro id3largo "06 etiqueta larga.mp3" 2)
+  si "id3largo: las dos veces se cobro un credito (${c1:-?}; ${c2:-?}): ni devuelto ni danada" bash -c "[ -n '$c1' ] && [ -n '$c2' ] && [ \$(echo '$c1' | awk '{print \$1-\$2}') = 1 ] && [ \$(echo '$c2' | awk '{print \$1-\$2}') = 1 ] && [ \$(echo '$c1' | awk '{print \$2}') = \$(echo '$c2' | awk '{print \$1}') ]"
+  si "id3largo: se midio y no esta en rocola_incompatibles.txt" bash -c "grep -q '06 etiqueta larga.mp3' '$d/rocola_medida_nueva.txt' && [ ! -s '$d/rocola_incompatibles.txt' ]"
 fi
 
 if [[ " $partes " == *" unafalla "* ]]; then

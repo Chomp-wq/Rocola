@@ -208,6 +208,7 @@ namespace Rocola
                 byte[] cab = new byte[10];
                 if (fs.Read(cab, 0, 10) == 10 && cab[0] == 'I' && cab[1] == 'D' && cab[2] == '3')
                     inicio = 10 + ((cab[6] & 0x7F) << 21 | (cab[7] & 0x7F) << 14 | (cab[8] & 0x7F) << 7 | (cab[9] & 0x7F)) + ((cab[5] & 0x10) != 0 ? 10 : 0);
+                inicio = RocolaOsId3Largo.Inicio(fs, 10, inicio);
                 long audio = largo - inicio;
                 if (audio <= 0) return m;
                 // (30-11-2026, rendimiento) un solo arreglo por hilo, reusado (antes uno de hasta 1,15 MB por MP3, al monton de objetos grandes)

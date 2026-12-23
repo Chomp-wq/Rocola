@@ -235,7 +235,7 @@ namespace Rocola
                     if (LeeTodo(fs, h, 10) == 10 && h[0] == 'I' && h[1] == 'D' && h[2] == '3')
                     {
                         tam = (h[6] & 0x7F) << 21 | (h[7] & 0x7F) << 14 | (h[8] & 0x7F) << 7 | (h[9] & 0x7F);
-                        ini = 10 + tam + ((h[5] & 0x10) != 0 ? 10 : 0);
+                        ini = RocolaOsId3Largo.Inicio(fs, 10, 10 + tam + ((h[5] & 0x10) != 0 ? 10 : 0));
                     }
                     if (ini >= fs.Length) return false;
                     fs.Position = ini;
