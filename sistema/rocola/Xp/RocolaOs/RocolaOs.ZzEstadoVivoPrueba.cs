@@ -91,15 +91,17 @@ namespace Rocola
             // ---------- el infinito: cada cuantas toca una navidena, tras un corte de luz
             {
                 string h = RocolaOs.Datos(RocolaOsInfArchivoHistorial); byte[] habia = File.Exists(h) ? File.ReadAllBytes(h) : null;
-                Func<Form1> una = delegate { Form1 x = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1)); pon(x, "rocolaOsInfVistos", new List<InfVisto>()); pon(x, "rocolaOsInfDesdeNavidena", -1); return x; };
+                Func<Form1> una = delegate { Form1 x = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1)); pon(x, "rocolaOsInfVistos", new List<InfVisto>()); pon(x, "rocolaOsInfDesdeNavidena", -1); pon(x, "dataWritesLock", new object()); pon(x, "dataWritesIdle", new ManualResetEvent(true)); return x; };
+                // (se guarda en otro hilo: se espera a que lo nuevo este en el archivo)
+                Action<string> llego = delegate (string t) { for (int i = 0; i < 150; i++) { try { if (File.Exists(h) && File.ReadAllText(h).Contains(t)) return; } catch { } Thread.Sleep(20); } };
                 Form1 a = una(), b = una();
                 InfVisto v = RocolaOsInfVistoDe("Una", "Alguien", "/m/una.mp3", ""); v.Ms = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); v.DeInf = true; a.rocolaOsInfVistos.Add(v);
                 a.rocolaOsInfDesdeNavidena = 8; a.RocolaOsInfGuardaHistorial();
-                for (int i = 0; i < 100 && Volatile.Read(ref a.rocolaOsInfGuardando) != 0; i++) Thread.Sleep(20);
+                llego("#desde_navidena=8\n");
                 b.RocolaOsInfLeeHistorial();
                 si("tras un corte de luz van 8 desde la ultima navidena (" + b.rocolaOsInfDesdeNavidena + ") y el historial se lee igual (" + b.rocolaOsInfVistos.Count + ")", b.rocolaOsInfDesdeNavidena == 8 && b.rocolaOsInfVistos.Count == 1);
                 v.Ms -= 13L * 3600000; a.RocolaOsInfGuardaHistorial();
-                for (int i = 0; i < 100 && Volatile.Read(ref a.rocolaOsInfGuardando) != 0; i++) Thread.Sleep(20);
+                llego("\n" + v.Ms.ToString() + "\t");
                 Form1 c = una(); c.RocolaOsInfLeeHistorial();
                 si("de otra noche: empieza a media vuelta, como siempre (" + c.rocolaOsInfDesdeNavidena + ")", c.rocolaOsInfDesdeNavidena == -1);
                 try { if (habia == null) File.Delete(h); else File.WriteAllBytes(h, habia); File.Delete(h + ".bak"); } catch { }
