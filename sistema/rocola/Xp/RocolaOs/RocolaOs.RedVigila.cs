@@ -1,7 +1,7 @@
 // EL VIGIA DE INTERNET (spotify-3). La luz de la ventana (RocolaOs.Red.cs) solo trabaja con los ajustes abiertos; sin esto, un internet caido a media fiesta se
 // sabia a golpes: la que suena esperaba hasta 30 s callada, la siguiente 15 s y otra mas, se cobraba y se devolvia y se pedian reinicios de Soloist que no sirven.
 // Aqui: un hilo de baja prioridad que DUERME y solo despierta con una sospecha (una de Spotify no empezo, Soloist cargando o sin sesion mas de 3 s, la API sin
-// contestar). Primero mira el enlace (solo /sys y /proc); con enlace, la misma conexion de prueba de Red.cs. SIN INTERNET = sin enlace, o 2 pruebas fallidas
+// contestar). Primero mira el enlace (solo /sys y /proc); con enlace, la misma conexion de prueba de Red.cs y (d60) que el DNS conteste. SIN INTERNET = sin enlace, o 2 pruebas fallidas
 // seguidas Y ningun sonido nuevo de Spotify en el anillo en 3 s. Se quita al instante con cualquier respuesta buena de la API o sonido nuevo; mientras dura,
 // se prueba cada 5 s el primer minuto y luego cada 20 s. No gasta ni una peticion de Spotify.
 // Lo que cambia mientras dura: Spotify dice su aviso de siempre (PuedePedir: no se cobra; tus sustituidas y el infinito siguen con tus MP3) y no se piden
@@ -118,7 +118,7 @@ namespace Rocola
                             if (Sonido() != s0 || Volatile.Read(ref bienes) != b || mia != Volatile.Read(ref generacion)) continue;
                         }
                         if (!Va) continue;
-                        Cae(enlace ?? "2 conexiones de prueba fallidas y ningun sonido nuevo");
+                        Cae(enlace ?? (RocolaOsRed.SinNombres ? "la red llega pero el DNS no contesta (2 pruebas) y ningun sonido nuevo" : "2 conexiones de prueba fallidas y ningun sonido nuevo"));
                         visto = Sonido(); desde = Environment.TickCount64; proxima = desde + CortoMs;
                         continue;
                     }

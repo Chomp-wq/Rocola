@@ -20,6 +20,10 @@ namespace Rocola
         private const uint Marca = 0x31434452u;   // «RDC1»
         private const uint Fin = 0xB2CAFE01u;
         internal static long UltimoGuardarMs, UltimoBytes;   // (pruebas y bitacora)
+        // (d60) la carpeta del catalogo esta en el NTFS de la musica: ntfs3 lo marca «sucio» al crear, agrandar, renombrar o borrar, y no lo limpia hasta un sync (el
+        // del archivo no basta). Sin esto, un apagon de esa noche dejaba el disco «sin revisar»
+        [DllImport("libc", EntryPoint = "sync")] private static extern void SyncLibc();
+        internal static void Sincroniza() { try { SyncLibc(); } catch { } }
 
         // la firma de las reglas de texto: lo que dan Normaliza, Suena, Ingles y Mascara con unas frases fijas
         internal static ulong Firma()
@@ -68,6 +72,7 @@ namespace Rocola
                 try { File.Delete(tmp); } catch { }
                 RocolaOs.Falla(RocolaOsBuscador2.Funcion, "guardar el diccionario del catalogo (se arma en cada arranque)", ex);
             }
+            finally { Sincroniza(); }
         }
 
         // ---------------------------------------------------- leer ----------------------------------------------------
@@ -110,7 +115,8 @@ namespace Rocola
         private static T[] Lee<T>(BinaryReader r, Stream fs) where T : unmanaged
         {
             int n = r.ReadInt32();
-            if (n < 0 || n > (1 << 28)) throw new InvalidDataException("tamano de arreglo");
+            // (d60: ni mas de lo que mide el archivo: un largo danado no aparta hasta 1 GB antes de darse cuenta)
+            if (n < 0 || n > (1 << 28) || (long)n * System.Runtime.CompilerServices.Unsafe.SizeOf<T>() > fs.Length) throw new InvalidDataException("tamano de arreglo");
             T[] a = new T[n];
             fs.ReadExactly(MemoryMarshal.AsBytes(a.AsSpan()));
             return a;
@@ -131,7 +137,7 @@ namespace Rocola
         private static string[] Cadenas(BinaryReader r, Stream fs, string[] igual)
         {
             int[] largos = Lee<int>(r, fs); long total = r.ReadInt64();
-            if (total < 0 || total > (1L << 30)) throw new InvalidDataException("tamano de cadenas");
+            if (total < 0 || total > (1L << 30) || total > fs.Length) throw new InvalidDataException("tamano de cadenas");
             byte[] blob = new byte[total]; fs.ReadExactly(blob);
             string[] a = new string[largos.Length]; int pos = 0;
             for (int i = 0; i < a.Length; i++)
@@ -147,17 +153,18 @@ namespace Rocola
 
         internal void Escribe(BinaryWriter w, Stream fs)
         {
-            lock (Cerrojo)
-            {
-                w.Write(N); w.Write(NPal);
-                Arr(w, fs, Tipo); Arr(w, fs, Fama); Arr(w, fs, Tuyo); Arr(w, fs, Off); Arr(w, fs, Cnt); Arr(w, fs, Pal); Arr(w, fs, Dueno);
-                Cadenas(w, fs, Txt, null); Cadenas(w, fs, Son, Txt); Cadenas(w, fs, Ing, null);
-                Arr(w, fs, MTxt); Arr(w, fs, MSon);
-                Arr(w, fs, ordTxt); Arr(w, fs, ordSon); Arr(w, fs, ordIng);
-                Arr(w, fs, porLargoIni); Arr(w, fs, porLargo); Arr(w, fs, porLargoSonIni); Arr(w, fs, porLargoSon);
-                Arr(w, fs, postIni); Arr(w, fs, post); Arr(w, fs, pegIt);
-                Arr(w, fs, OrigIni); Arr(w, fs, OrigLargo);
-            }
+            lock (Cerrojo) EscribeSin(w, fs, Fama, OrigIni, OrigLargo);
+        }
+        private void EscribeSin(BinaryWriter w, Stream fs, float[] fama, int[] origIni, int[] origLargo)
+        {
+            w.Write(N); w.Write(NPal);
+            Arr(w, fs, Tipo); Arr(w, fs, fama); Arr(w, fs, Tuyo); Arr(w, fs, Off); Arr(w, fs, Cnt); Arr(w, fs, Pal); Arr(w, fs, Dueno);
+            Cadenas(w, fs, Txt, null); Cadenas(w, fs, Son, Txt); Cadenas(w, fs, Ing, null);
+            Arr(w, fs, MTxt); Arr(w, fs, MSon);
+            Arr(w, fs, ordTxt); Arr(w, fs, ordSon); Arr(w, fs, ordIng);
+            Arr(w, fs, porLargoIni); Arr(w, fs, porLargo); Arr(w, fs, porLargoSonIni); Arr(w, fs, porLargoSon);
+            Arr(w, fs, postIni); Arr(w, fs, post); Arr(w, fs, pegIt);
+            Arr(w, fs, origIni); Arr(w, fs, origLargo);
         }
 
         internal static B2Indice Lee(BinaryReader r, Stream fs)

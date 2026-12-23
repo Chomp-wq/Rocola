@@ -52,7 +52,7 @@ export ROCOLA_VENTANA_UNICA=1   # (sobra desde que Ctrl+F3 abre siempre la venta
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd)
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido cortas spbreve sincanciones doradotarde doradosinbusca doradomemoria doradono doradofiltro doradodiscos doradocinco}"
+escenas="${*:-apagado cero busca mezcla disco artista fallos cuenta sinsesion suena llavemala reabre sinred pared canciones todos unida atajos pared429 mantenido tiempo hojea atajos503 sinllave ayuda miente portadas inactivo cargando siempre colgada recorte sinanidar dorado sindorado sinmejores repetidas ediciones teclea memoria hoja espera espera1080 viejo artistaspot sugsinred unidades lenta tardia tardia2 tardia3 fallos2 prohibido llaverechazada discolargo portadacalla paredrapida explicitas explicitasdisco explicitasdorado explicitaspide semanasp spcaido spdorado spcargando spcargandorapido cortas spbreve sincanciones doradotarde doradosinbusca doradomemoria doradono doradofiltro doradodiscos doradored doradocinco}"
 API=${API:-/root/rocola-trabajo/fase11/catalogo/api-falsa}
 W=${W:-/root/rocola-trabajo/fase11/catalogo/prueba}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
@@ -1124,6 +1124,19 @@ PY
     p1=$(pedido $o 1)
     si "doradodiscos: PONER pidio la 1.a, suya (Himno Firme 1: can96811)" test "$p1" = "$(printf 'pedida\tspotify:track:can96811')"
     si "doradodiscos: ni el secreto ni las llaves en los datos ni en /run" sinsecretos "$d" "$o/run" ;;
+  doradored)
+    # (d60, punto 5 de let) «Sendero» otra vez, pero sus discos llegan CORTADOS (200 con el JSON a medias, corta.py) hasta el s 26: la ficha dice «Spotify no disponible
+    # ahora» (s 24) y nunca «No hay canciones de este artista»; se regresa al buscador y, con la red bien (s 46, ya sin el freno de 15 s), se vuelve a su pared y se entra: las 10. Con el programa de antes: se
+    # daba por acabado y ya no salia ninguna en toda la sesion
+    apifalsa $e; control sendero; d=$(datos $e encendido); touch "$W/$e/corta"; python3 "$G/corta.py" $((P + 20)) $P '^/v1/albums/dis968' "$W/$e/corta" > "$W/$e/corta.txt" 2>&1 & CORTA=$!
+    ( sleep 26; rm -f "$W/$e/corta" ) &
+    abre $e "$d" "$BASE,$(escribe 10.5 sendero),$(derechas 15 14),18:37,19:13,30:27,46:13,50:13" 60 ROCOLA_OS=1 ROCOLA_SPOTIFY_API="http://127.0.0.1:$((P + 20))/v1" ROCOLA_CAPTURA="$(cap 24 dorado-red-cortada),$(cap 56 dorado-red-vuelve)"
+    espera $e; kill $CORTA 2>/dev/null; o="$W/$e"; b="$d/rocola_os_bitacora.txt"
+    grep -E 'Lo mejor de Sendero|spotify_ficha' "$b" | sed 's/^.*  //' | sed 's/^/   /' | head -12; sed 's/^/   /' "$o/corta.txt" | head -6
+    si "doradored: sale con 0" test "$(cat $o/salio)" = 0
+    si "doradored: algun disco suyo llego cortado" grep -q CORTADA "$o/corta.txt"
+    si "doradored: la ficha y el renglon nunca dicen «No hay canciones»" bash -c "! grep -q 'No hay canciones de este artista\|Sin canciones en Spotify' '$b'"
+    si "doradored: con la red bien, al volver a entrar se completa desde sus discos: 10 canciones" bash -c "grep -q 'Lo mejor de Sendero»: 10 canciones.*de sus discos +10' '$b'" ;;
   doradocinco)
     # (la 59, ERRORES-59 punto 6; el bar desde el 17-12-2026: las 11 busquedas por artista dijeron «[Total 5, Crudos 5, fin: total]»). «Lluvia Breve» (solo en Spotify,
     # /control/lluvia): su busqueda da 5 con «total» 5 y su disco «Lluvia y Mas» tiene 8. El dorado prueba UNA vez la pagina desde la 5.a (la sonda: llega vacia, el 5 era

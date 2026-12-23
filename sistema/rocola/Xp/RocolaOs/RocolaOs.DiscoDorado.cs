@@ -164,6 +164,7 @@ namespace Rocola
             internal string FinBusqueda;
             internal bool Sonda, DeCinco, SinMasDiscos;
             internal int TuyasN, DiscoSig, DiscosPedidos, DiscosAbiertos, DeDiscos, DiscosTotal;
+            internal int DiscosFallos, DiscosSinLlegar; internal long DiscosFalloMs;   // (d60) las veces seguidas que uno de sus discos no llego por la red (y cuando), y los que no se pudieron ver
             internal List<string> DiscosPorAbrir;
             internal readonly HashSet<string> Vistas = new HashSet<string>(StringComparer.Ordinal);   // las canciones ya puestas (por titulo base y marcas de version)
             internal Dictionary<string, List<KeyValuePair<Track, Album>>> Tuyas;                      // tus canciones de ese artista, por esa clave (se arma al llegar la primera pagina)
@@ -405,6 +406,7 @@ namespace Rocola
         // memoria de siempre (los discos, 30 dias). Con Spotify frenando o sin red se deja para cuando alguien vuelva a entrar. Con alguien dentro (lo llaman
         // la entrada al disco y lo que llega estando dentro) o, si la busqueda no dejo NINGUNA, con el cursor quieto en su casilla (la ficha de la pared)
         internal const int RocolaOsDoradoExtra = 2;
+        private const int RocolaOsDoradoFallos = 3; private const long RocolaOsDoradoFalloEsperaMs = 600000;   // (d60) un disco que no llego por la red 3 veces seguidas descansa 10 min
         private static int rocolaOsDoradoCinco;   // (la sonda, en la sesion) 0 no se sabe; 1 el «total» 5 dice la verdad; -1 no (hay mas: de 5 en 5)
         private static readonly string[] RocolaOsDoradoRecopilaciones = { "greatest hits", "grandes exitos", "best of", "the best", "lo mejor", "exitos", "hits", "essential",
             "essentials", "collection", "coleccion", "antologia", "anthology", "definitive", "gold", "lo esencial", "mis mejores", "sus mejores", "le meilleur", "the very best" };
@@ -451,19 +453,39 @@ namespace Rocola
                 RocolaOsSpotifyCatalogoDisco ya = RocolaOsSpotifyCatalogoApi.DiscoYa(id);
                 if (ya != null && !ya.Incompleto) { c.DiscoSig++; RocolaOsDoradoLlegoDisco(a, c, ya, id, null); continue; }   // (de la memoria de la sesion: no gasta)
                 if (RocolaOsDoradoExtrasUsadas(c) >= RocolaOsDoradoExtra) break;
-                c.DiscoSig++; c.DiscosPedidos++; c.Pidiendo = true;
+                if (c.DiscosFallos >= RocolaOsDoradoFallos)
+                {
+                    if (Environment.TickCount64 - c.DiscosFalloMs < RocolaOsDoradoFalloEsperaMs) { if (a.Tracks.Count == 0 && rocolaOsSpFichaFallo.Add(a)) RocolaOsFichaFilaRefresca(a); return; }
+                    c.DiscosFallos = 0;
+                }
+                c.DiscoSig++; c.DiscosPedidos++; c.Pidiendo = true; rocolaOsSpFichaFallo.Remove(a);
                 RocolaOsSpotifyCatalogoApi.AbreDisco(id, delegate (object r, string error)
                 {
                     RocolaOs.Encarga("spotify_catalogo:dorado", delegate
                     {
-                        c.Pidiendo = false;
-                        RocolaOsDoradoLlegoDisco(a, c, r as RocolaOsSpotifyCatalogoDisco, id, error);
-                        if (RocolaOsDoradoSigueCompletando(a, c)) RocolaOsDoradoDeSusDiscos(a, c);
+                        RocolaOsDoradoDiscoContesto(a, c, id, r as RocolaOsSpotifyCatalogoDisco, error);
                     });
                 });
                 return;
             }
             RocolaOsDoradoAcaba(a, c);
+        }
+        // contesto uno de sus discos (x = null: no llego, y por que)
+        private void RocolaOsDoradoDiscoContesto(Album a, RocolaOsSpotifyCancionesDe c, string id, RocolaOsSpotifyCatalogoDisco x, string error)
+        {
+            c.Pidiendo = false;
+            // (d60) no llego por la red (o Spotify caido o frenando): NO cuenta como mirado ni como pedido. Se deja (la ficha dice «no disponible ahora») y se pide
+            // otra vez cuando alguien vuelva, como la pagina de sus discos. Antes, si sus discos fallaban y la busqueda no traia ninguna suya, decia «No hay canciones
+            // de este artista» toda la sesion
+            if (x == null && RocolaOsSpotifyCatalogoApi.Pasajero(error))
+            {
+                c.DiscosFallos++; c.DiscosFalloMs = Environment.TickCount64; c.DiscoSig--; c.DiscosPedidos--;
+                RocolaOsSpotifyCatalogoApi.ApuntaCallado("un disco para completar «Lo mejor de " + c.Nombre + "» no llego (" + error + "): se pide otra vez al volver");
+                if (a.Tracks.Count == 0) { rocolaOsSpFichaFallo.Add(a); RocolaOsFichaFilaRefresca(a); }
+                return;
+            }
+            RocolaOsDoradoLlegoDisco(a, c, x, id, error);
+            if (RocolaOsDoradoSigueCompletando(a, c)) RocolaOsDoradoDeSusDiscos(a, c);
         }
         // sus discos en el orden en que se abren: recopilaciones, los de 6 canciones o mas, lo que no dice cuantas, los sencillos
         private static List<string> RocolaOsDoradoEligeDiscos(RocolaOsSpotifyCatalogoPagina p0, RocolaOsSpotifyCatalogoPagina p1)
@@ -492,6 +514,7 @@ namespace Rocola
             string quien = "«" + (RocolaOsDoradoEs(a) ? "Lo mejor de " + c.Nombre : a.Artist) + "»";
             if (x == null || x.Canciones == null)
             {
+                if (error == null || !error.EndsWith(" 404", StringComparison.Ordinal)) c.DiscosSinLlegar++;   // (d60: no se sabe que traia; un 404 es que ya no esta)
                 RocolaOs.Apunta("spotify_catalogo", quien + ": su disco " + id + " no llego para completar (" + (error ?? "sin respuesta") + ")");
                 return;
             }
@@ -499,7 +522,7 @@ namespace Rocola
             int antes = a.Tracks.Count, filtradas, repetidas, tuyas, ocultas;
             RocolaOsDoradoAnade(a, c, x.Canciones, out filtradas, out repetidas, out tuyas, out ocultas);
             int nuevas = a.Tracks.Count - antes;
-            c.DeDiscos += nuevas; c.TuyasN += tuyas; c.DiscosAbiertos++;
+            c.DiscosFallos = 0; c.DeDiscos += nuevas; c.TuyasN += tuyas; c.DiscosAbiertos++;
             RocolaOs.Apunta("spotify_catalogo", quien + ": de su disco «" + (x.Nombre ?? id) + "» entran " + nuevas.ToString(CultureInfo.InvariantCulture) + " (se quitan " + filtradas.ToString(CultureInfo.InvariantCulture)
                 + " que no son de " + c.Nombre + " y " + repetidas.ToString(CultureInfo.InvariantCulture) + " repetidas" + (ocultas > 0 ? "; " + ocultas.ToString(CultureInfo.InvariantCulture) + " explicitas" : "") + ")");
             if (nuevas > 0) RocolaOsDoradoRefresca(a);
@@ -512,7 +535,7 @@ namespace Rocola
             // («No hay canciones de este artista» solo si de verdad se miraron TODOS sus discos -los de su pared, sin pasar del tope- y en ninguno estaba: con
             // discos sin mirar -se acabaron las 2 peticiones de mas-, la ficha dice «Spotify no disponible ahora». El veredicto no se guarda: vive en la sesion)
             c.SinMasDiscos = a.Tracks.Count >= RocolaOsDoradoCanciones || c.DiscosPorAbrir == null
-                || (c.DiscoSig >= c.DiscosPorAbrir.Count && c.DiscosPorAbrir.Count >= c.DiscosTotal);
+                || (c.DiscoSig >= c.DiscosPorAbrir.Count && c.DiscosPorAbrir.Count >= c.DiscosTotal && c.DiscosSinLlegar == 0);
             RocolaOs.Apunta("spotify_catalogo", "«" + (RocolaOsDoradoEs(a) ? "Lo mejor de " + c.Nombre : a.Artist) + "»: " + a.Tracks.Count.ToString(CultureInfo.InvariantCulture) + " canciones (" + c.TuyasN.ToString(CultureInfo.InvariantCulture) + " tuyas, en " +
                 c.Pedidas.ToString(CultureInfo.InvariantCulture) + " paginas) [Total " + c.Total.ToString(CultureInfo.InvariantCulture) + ", Crudos " + (c.Crudas ?? "-") + ", fin: " + (c.FinBusqueda ?? "?") + "]"
                 + (c.DiscosAbiertos > 0 || c.DiscosPedidos > 0 ? "; de sus discos +" + c.DeDiscos.ToString(CultureInfo.InvariantCulture) + " (" + c.DiscosAbiertos.ToString(CultureInfo.InvariantCulture) + " discos, " + c.DiscosPedidos.ToString(CultureInfo.InvariantCulture) + " pedidos)" : ""));
