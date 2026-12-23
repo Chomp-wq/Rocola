@@ -96,18 +96,20 @@ namespace Rocola
         private static char RocolaOsTfTipo(PlayItem it)
         {
             if (it == null || it.IsVideo) return 'V';
-            if (RocolaOs.Activo && RocolaOsInfEs(it)) return 'I';   // (fiesta-9: la del infinito que suena)
+            // (la 59) sin mirar si Rocola OS esta encendido: si abrio sin el (arranque seguro), la marca que venia guardada sigue y se vuelve a guardar; si no,
+            // lo del celular y lo gratis pasaba por pagado y devolvia creditos. En la de XP nada lleva marca: siempre «S»
+            if (RocolaOsInfEs(it)) return 'I';   // (fiesta-9: la del infinito que suena)
             TfMarca m;
-            if (!RocolaOs.Activo || !tfMarcas.TryGetValue(it, out m)) return 'S';
+            if (!tfMarcas.TryGetValue(it, out m)) return 'S';
             return m.Tel ? 'T' : m.NoDevuelve ? 'N' : 'S';
         }
         // (RestoreState) la que ya no esta: solo la de un cliente vuelve como credito (lo del telefono y lo que no devuelve no lo pago nadie)
-        private static bool RocolaOsTfDaCredito(char tipo) { return !RocolaOs.Activo || (tipo != 'T' && tipo != 'N' && tipo != 'I'); }
+        private static bool RocolaOsTfDaCredito(char tipo) { return tipo != 'T' && tipo != 'N' && tipo != 'I'; }
         // (RestoreState) la marca vuelve a su lugar de la fila; devuelve lo mismo que recibe
         private PlayItem RocolaOsTfRestaura(PlayItem it, char tipo)
         {
-            if (RocolaOs.Activo && tipo == 'I') return RocolaOsInfRestaura(it);
-            if (it != null && RocolaOs.Activo && (tipo == 'T' || tipo == 'N'))
+            if (tipo == 'I') return RocolaOs.Activo ? RocolaOsInfRestaura(it) : null;
+            if (it != null && (tipo == 'T' || tipo == 'N'))
             {
                 TfMarca m = TfDe(it, true);
                 if (tipo == 'T') m.Tel = true; else m.NoDevuelve = true;
