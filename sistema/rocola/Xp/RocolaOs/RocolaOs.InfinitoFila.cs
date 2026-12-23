@@ -158,7 +158,8 @@ namespace Rocola
                 viejas = hay && rocolaOsInfPensadasFirma != firma;
             }
             // (ya no va con lo que se puso: se piensan otra vez, si queda tiempo)
-            if (viejas && n != null && (resta < 0 || resta > 12) && !pensando) { RocolaOsInfTiraPensadas(false); RocolaOsInfPide(firma); return; }
+            // (la 59) sin nada sonando tambien, aunque ya este pensando otra (esa ya no sirve y la suelta): antes tomaba la primera de la lista vieja
+            if (viejas && (n == null || (resta < 0 || resta > 12) && !pensando)) { RocolaOsInfTiraPensadas(false); RocolaOsInfPide(firma); return; }
             // (fiesta-4) si la suya de Spotify no sono, o ya no hay red: de tu musica
             if (tiempo) lista = RocolaOsInfSinSpotify() ? RocolaOsInfTomaDeLaTuya() : RocolaOsInfTomaLista(null);
             if (lista != null)
@@ -648,6 +649,9 @@ namespace Rocola
         private readonly ConcurrentQueue<KeyValuePair<InfArtista, object>> rocolaOsInfLlegadas = new ConcurrentQueue<KeyValuePair<InfArtista, object>>();
         private readonly Queue<long> rocolaOsInfPeticiones = new Queue<long>();
         private long rocolaOsInfUltimaPeticionMs;
+        private int rocolaOsInfVezPensando;
+        // (la 59) hay otro pedido esperando y lo que se piensa ya no vale (cambio lo puesto): se suelta, para no hacer esperar a la rocola callada
+        private bool RocolaOsInfSuelta { get { InfPedido p = Volatile.Read(ref rocolaOsInfPedido); return p != null && p.Vez != rocolaOsInfVezPensando; } }
         private readonly HashSet<string> rocolaOsInfNoEstan = new HashSet<string>(StringComparer.Ordinal);
         private List<InfArtista> rocolaOsInfPorPedir = new List<InfArtista>();
         private void RocolaOsInfTrabaja()
@@ -660,7 +664,7 @@ namespace Rocola
                 if (rocolaOsInfParar) break;
                 RocolaOsInfRecibe();
                 InfPedido ped;
-                lock (rocolaOsInfCerrojo) { ped = rocolaOsInfPedido; rocolaOsInfPedido = null; }
+                lock (rocolaOsInfCerrojo) { ped = rocolaOsInfPedido; rocolaOsInfPedido = null; if (ped != null) rocolaOsInfVezPensando = ped.Vez; }
                 if (ped == null && !RocolaOsInfEncendido && rocolaOsInfIx != null) { rocolaOsInfIx = null; rocolaOsInfPorPedir = new List<InfArtista>(); }   // (apagado: el indice se suelta; ~7 MB)
                 if (ped == null)
                 {   // sin pedido: con el infinito encendido, se adelanta «lo mejor» de un artista que convendria tener (despacio)
@@ -682,7 +686,7 @@ namespace Rocola
                     // la intensidad de lo que va sonando (las de tu musica que aun no se midieron: las 4 mas recientes)
                     { List<InfPieza> sm = new List<InfPieza>(); foreach (InfSemilla s in ped.Semillas) if (s.P.Ruta != null && sm.Count < 4) sm.Add(s.P); RocolaOsInfMideDelPedido(ped, ix, sm, 4, 4000); }
                     bool medidas = ped.Prisa;
-                    for (int intento = 0; intento < 8 && !rocolaOsInfParar; intento++)
+                    for (int intento = 0; intento < 8 && !rocolaOsInfParar && !RocolaOsInfSuelta; intento++)
                     {
                         RocolaOsInfRecibe();
                         e = RocolaOsInfElige(ix, ped, rnd, rocolaOsInfNoEstan);
@@ -767,7 +771,7 @@ namespace Rocola
             int n = 0; long hasta = Environment.TickCount64 + ms;
             foreach (InfPieza p in l)
             {
-                if (n >= tope || Environment.TickCount64 > hasta || rocolaOsInfParar) break;
+                if (n >= tope || Environment.TickCount64 > hasta || rocolaOsInfParar || RocolaOsInfSuelta) break;
                 RocolaOsInfSonido s;
                 if (p.Ruta == null) continue;
                 if (ix != null) RocolaOsInfLeeEtiqueta(ix, p);
@@ -796,7 +800,7 @@ namespace Rocola
         private void RocolaOsInfEspera()
         {
             long hasta = Environment.TickCount64 + RocolaOsInfEsperaMs;
-            while (!rocolaOsInfParar && Environment.TickCount64 < hasta && rocolaOsInfLlegadas.IsEmpty) Thread.Sleep(200);
+            while (!rocolaOsInfParar && !RocolaOsInfSuelta && Environment.TickCount64 < hasta && rocolaOsInfLlegadas.IsEmpty) Thread.Sleep(200);
         }
         // ¿se puede preguntar a Spotify? (reserva: cuantas dejar libres en la hora para elegir)
         private bool RocolaOsInfPuedePedir(int reserva)
@@ -877,7 +881,7 @@ namespace Rocola
                 ManualResetEventSlim listo = new ManualResetEventSlim(false);
                 object res = null;
                 RocolaOsSpotifyCatalogoApi.BuscaAparte(q, delegate (object r, string error) { res = r; listo.Set(); });
-                if (!listo.Wait(RocolaOsInfEsperaMs)) return -1;
+                for (long hasta = Environment.TickCount64 + RocolaOsInfEsperaMs; !listo.Wait(200); ) if (rocolaOsInfParar || RocolaOsInfSuelta || Environment.TickCount64 >= hasta) return -1;
                 b = res as RocolaOsSpotifyCatalogoBusqueda;
             }
             if (b == null) return -1;
