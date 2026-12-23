@@ -265,6 +265,14 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 - Piso: 30 cuadros por segundo en la peor escena; la meta es 60. No se pone a 30 a propósito.
 - Primero se mide todo junto (p50, p95, p99, máximo, por escena) contra la 58; después se buscan mejoras por zonas: dibujo y tarjeta, cielo, memoria, hilos, sonido, disco, celular, sistema.
 - Revisar antes `HISTORIA.md` y lo ya descartado por medida, para no repetir.
+- **Del barrido del 23-12-2026, para la 60 (comprobado por un revisor):**
+  - Tarjeta de video: de noche cerrada el cielo calcula en cada punto un sol que está en cero (una variante sin sol); en el reposo se dibujan el halo y el contorno del disco elegido, invisibles; la copia final de pantalla entera (solo estudio, después de leer la medida real del bar).
+  - Pantalla: la página del disco se pinta dos veces; la limpieza de memoria espera a los hilos de fondo con nice 19 (comparar una noche con 10); tres mapas de 3 MB nuevos cada vez que se rehace la lista; la luna se vuelve a dibujar en el hilo de la pantalla.
+  - Memoria: las limpiezas completas son bloqueantes en las dos versiones (91 a 347 ms) y no se sabe por qué: apuntar en la bitácora la carga de memoria y el límite.
+  - Guardar armado el índice del buscador (R20); reloj de alta resolución en el núcleo (R19, pide una compilación completa).
+  - Letra: la de palabras de LRCLIB queda sin alinear la primera vez. Sonido: `Escribe` copia con el candado que usa el hilo de la tarjeta.
+  - Uso: con el infinito encendido, el aviso dice «lugar 2» cuando va siguiente; los géneros salen sin acento; `sugerencias.sh` busca un azul viejo; `--prueba-cn-motor CARPETA` no guarda las imágenes.
+- **Ideas que decide el dueño:** «Los Bukis» también por la B; un botón «Ya vamos a cerrar»; dedicatorias desde el celular; la lista de «Lo que buscaron y no hubo»; sugerir «No me acuerdo quién canta» cuando el buscador no encuentra nada; juntar artistas desde el celular con una sola relectura (saldrían unos 15 segundos después).
 
 ## 10. Lo que quedó de la 59 para después de la fiesta (23-12-2026)
 - **Canciones que entran bajitas (`pico_real`, apagado).** Con él encendido, 2 de 124 canciones pasan el techo de -8 dBTP (-7,4 y -7,8), porque «Golpes sueltos» les agrega encima. Arreglo: que los golpes sueltos den menos cuando el pico ya es el medido; repetir la cuenta y mandarle los tres pares al dueño. Solo ayuda a unas pocas (9 de 124 suben más de 1,5 dB).
