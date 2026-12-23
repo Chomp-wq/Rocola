@@ -1,0 +1,6 @@
+DE DONDE SALEN LOS DATOS DEL CIELO NUEVO (la 59; los lee RocolaOs.Cn59Datos.cs, van dentro del programa con nombre cn-*)
+- estrellas.bin: posicion, brillo y color de las estrellas a simple vista, del Yale Bright Star Catalogue, 5a edicion revisada (BSC5: Hoffleit y Warren, 1991; datos publicos).
+  Cuatro numeros de 16 bits por estrella: ascension recta, declinacion, magnitud y B-V. El polvo de estrellas tenues no viene aqui: lo reparte el programa siguiendo la Via Lactea.
+- lactea.webp: la Via Lactea, achicada de «Deep Star Maps 2020» (NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC), https://svs.gsfc.nasa.gov/4851
+- forma.webp y detalle.png: ruido en tres dimensiones hecho por nosotros para la forma y el detalle de las nubes. mapa.png: ruido hecho por nosotros (cuanta nube, hebras de los cirros y grano).
+La luna (../luna-color.jpg, ../luna-relieve.png): CGI Moon Kit, NASA's Scientific Visualization Studio, https://svs.gsfc.nasa.gov/4720. Los eclipses (../eclipses.tsv): tabla de eclipses de la NASA.
