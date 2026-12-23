@@ -28,7 +28,8 @@ namespace Rocola
                 Nombre = F,
                 Que = "las nueve dudas de diseno aprobadas (la 59): el disco, los avisos, la letra, el buscador y la fila",
                 DeFabrica = true,
-                Claves = new[] { RocolaOsClave.SiNo(K, true, true, "los arreglos de diseno aprobados de la 59 (en 0, como antes)") },
+                // (su clave, dudas_59, la declara Registra sola con el nombre de la funcion)
+                Latido = f => f.RocolaOsD59bPrecarga(),
             });
         }
 
@@ -165,6 +166,15 @@ namespace Rocola
                             pxNombre = f.Px;
                             if (RocolaOsDudasCabe(n, max, f, aj, ancho)) { lineas.AddRange(n); break; }
                             if (s > .801f) continue;
+                            // antes de cortar (a 1024x768): la frase seguida, toda un poco mas chica
+                            bool entera = false;
+                            for (float m = .95f; m > .79f && !entera; m -= .05f)
+                                using (Rocola.Nativo.Letra fm = Rocola.Nativo.Letra.EnPixeles(fDudaTxt.Familia, fDudaTxt.Px * m, true))
+                                {
+                                    List<string> t = RocolaOsDudasParte("Echa una moneda para poner " + que, fm, aj, ancho);
+                                    if (RocolaOsDudasCabe(t, Math.Min(3, caben), fm, aj, ancho)) { lineas = t; antes = 0; pxNombre = fm.Px; entera = true; }
+                                }
+                            if (entera) break;
                             // larguisimo: la frase seguida, lo que quepa, con puntos y su » de cierre
                             lineas = RocolaOsDudasCorta("Echa una moneda para poner " + que, Math.Min(3, caben), fDudaTxt, aj, ancho);
                             antes = lineas.Count; break;

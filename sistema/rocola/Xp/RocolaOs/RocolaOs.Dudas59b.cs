@@ -29,7 +29,7 @@ namespace Rocola
             RocolaOsOrdenes.Si("--prueba-dudas-artista", Prueba);
         }
 
-        internal static bool Va { get { return RocolaOs.Activo && RocolaOs.Encendida(F); } }
+        internal static bool Va { get { return RocolaOsDudas59.Va; } }   // (la misma para las dos mitades)
 
         private static int Prueba(string[] args)
         {
@@ -49,6 +49,8 @@ namespace Rocola
             si("el titulo «19 Perfidia» en su lugar", limpios != null && limpios.ContainsKey("19 Perfidia") && limpios["19 Perfidia"] == "Perfidia");
             Limpia(new List<string[]> { new[] { "99 Problemas", "1979" } }, () => { });
             si("«99 Problemas» y «1979» se quedan", limpios.Count == 0);
+            si("en el TOP: lo leido, si no el del disco, si no el suyo", EnTop("Selena", "Varios", "x") == "Selena" && EnTop(null, "Los Bukis", "BUKIS LOS") == "Los Bukis"
+                && EnTop(null, "Varios", "Maná") == "Maná" && EnTop(null, "Varios", "") == null);
             Console.WriteLine(mal == 0 ? "TODO BIEN" : mal + " MAL");
             return mal == 0 ? 0 : 1;
         }
@@ -136,6 +138,14 @@ namespace Rocola
             return RocolaOsD59.Pista(s, out desde, out signo, out cifras) >= 0 ? s.Substring(desde) : s;
         }
 
+        // en el «TOP 100»: lo que dice su archivo (disco de varios), si no el artista de su disco, si no el de la cancion
+        internal static string EnTop(string leido, string delDisco, string suyo)
+        {
+            if (leido != null) return leido;
+            if (!Generico(delDisco)) return SinPista(delDisco);
+            return Generico(suyo) ? null : SinPista(suyo);
+        }
+
         // Que se ensena de cada cancion de un disco, con las etiquetas ya leidas: null = como hoy.
         internal static string[] Decide(string artistaDisco, IList<string> crudas)
         {
@@ -162,6 +172,7 @@ namespace Rocola
         private static readonly object cerrojo = new object();
         private static readonly Dictionary<string, string> quien = new Dictionary<string, string>(StringComparer.Ordinal);   // ruta -> quien canta (solo varios)
         private static readonly Queue<KeyValuePair<string, string[]>> cola = new Queue<KeyValuePair<string, string[]>>();
+        private static readonly Queue<KeyValuePair<string, string[]>> despacio = new Queue<KeyValuePair<string, string[]>>();   // los leidos al abrir
         private static Thread hilo;
         private static Func<string, string> lee;
 
@@ -172,32 +183,37 @@ namespace Rocola
         }
 
         // encarga un disco: se leen sus etiquetas en el hilo de fondo y, si algo cambia, 'avisa' (en ese hilo)
-        internal static void Encarga(string artistaDisco, string[] rutas, Func<string, string> leeEtiqueta, Action avisa)
+        internal static void Encarga(string artistaDisco, string[] rutas, Func<string, string> leeEtiqueta, Action avisa, bool alAbrir = false)
         {
             lock (cerrojo)
             {
                 lee = leeEtiqueta;
-                cola.Enqueue(new KeyValuePair<string, string[]>(artistaDisco, rutas));
+                (alAbrir ? despacio : cola).Enqueue(new KeyValuePair<string, string[]>(artistaDisco, rutas));
                 Monitor.Pulse(cerrojo);
                 if (hilo == null) hilo = RocolaOs.Hilo("dudas59-artista", delegate { Trabaja(avisa); });
             }
         }
         private static void Trabaja(Action avisa)
         {
+            bool callado = false;   // hay datos de los leidos al abrir sin avisar: se avisa una vez, al acabarlos
             for (;;)
             {
-                KeyValuePair<string, string[]> d;
+                KeyValuePair<string, string[]> d; bool alAbrir;
                 lock (cerrojo)
                 {
-                    while (cola.Count == 0) Monitor.Wait(cerrojo);
-                    d = cola.Dequeue();
+                    while (cola.Count == 0 && despacio.Count == 0) Monitor.Wait(cerrojo);
+                    alAbrir = cola.Count == 0;   // lo que alguien esta mirando va primero
+                    d = alAbrir ? despacio.Dequeue() : cola.Dequeue();
                 }
                 string[] etiquetas = new string[d.Value.Length];
                 for (int i = 0; i < etiquetas.Length; i++) etiquetas[i] = lee(d.Value[i]);
                 string[] sale = Decide(d.Key, etiquetas);
                 bool algo = false;
                 lock (cerrojo) for (int i = 0; i < sale.Length; i++) if (sale[i] != null && d.Value[i] != null) { quien[d.Value[i]] = sale[i]; algo = true; }
-                if (algo) avisa();
+                bool acabo;
+                lock (cerrojo) acabo = despacio.Count == 0;
+                callado |= algo;
+                if (callado && (!alAbrir ? algo : acabo)) { if (alAbrir || acabo) callado = false; avisa(); }
             }
         }
     }
@@ -206,12 +222,13 @@ namespace Rocola
     {
         private readonly HashSet<Album> rocolaOsD59bPedidos = new HashSet<Album>();   // solo el hilo de la pantalla
 
-        private void RocolaOsD59bPide(Album a)
+        private void RocolaOsD59bPide(Album a, bool alAbrir = false)
         {
-            if (a == null || a.Tracks == null || !rocolaOsD59bPedidos.Add(a)) return;
+            // (un «TOP» no es un disco: sus canciones son de otros discos y lo leido ahi ensuciaria el de cada una)
+            if (a == null || a.IsTop || a.Tracks == null || !rocolaOsD59bPedidos.Add(a)) return;
             string[] rutas = new string[a.Tracks.Count];
             for (int i = 0; i < rutas.Length; i++) rutas[i] = a.Tracks[i] != null ? a.Tracks[i].Path : null;
-            RocolaOsD59b.Encarga(a.Artist, rutas, RocolaOsD59bEtiqueta, () => RocolaOs.Encarga("dudas59-artista", RocolaOsD59bLlegaron));
+            RocolaOsD59b.Encarga(a.Artist, rutas, RocolaOsD59bEtiqueta, () => RocolaOs.Encarga("dudas59-artista", RocolaOsD59bLlegaron), alAbrir);
         }
         // en el hilo de fondo: el artista que dice el archivo ("" si no dice); no toca ninguna cancion de la biblioteca
         private static string RocolaOsD59bEtiqueta(string ruta)
@@ -232,26 +249,45 @@ namespace Rocola
         }
 
         private int rocolaOsD59bCuantos; private Album rocolaOsD59bPrimero, rocolaOsD59bUltimo;
-        // si la biblioteca es otra, se apuntan los nombres de cada disco y se limpian en un hilo de fondo
+        // si la biblioteca es otra, se copia la LISTA de discos; los nombres se sacan y se limpian en un hilo de fondo
         internal void RocolaOsD59bTitulos()
         {
             int n = albums.Count;
             if (n == 0 || (n == rocolaOsD59bCuantos && ReferenceEquals(albums[0], rocolaOsD59bPrimero) && ReferenceEquals(albums[n - 1], rocolaOsD59bUltimo))) return;
             rocolaOsD59bCuantos = n; rocolaOsD59bPrimero = albums[0]; rocolaOsD59bUltimo = albums[n - 1];
-            var discos = new List<string[]>(n * 2);
-            foreach (Album a in albums)
+            Album[] copia = albums.ToArray();
+            RocolaOs.Hilo("dudas59-titulos", delegate
             {
-                if (a == null || a.IsTop || a.Tracks == null || a.TrackInfo != null) continue;
-                string[] archivos = new string[a.Tracks.Count], titulos = new string[a.Tracks.Count];
-                for (int i = 0; i < archivos.Length; i++)
+                var discos = new List<string[]>(copia.Length * 2);
+                foreach (Album a in copia)
                 {
-                    Track t = a.Tracks[i];
-                    archivos[i] = t != null && t.Path != null ? System.IO.Path.GetFileNameWithoutExtension(t.Path) : "";
-                    titulos[i] = t != null ? t.Title ?? "" : "";
+                    if (a == null || a.IsTop || a.Tracks == null || a.TrackInfo != null) continue;
+                    try
+                    {
+                        Track[] ts = a.Tracks.ToArray();
+                        string[] archivos = new string[ts.Length], titulos = new string[ts.Length];
+                        for (int i = 0; i < ts.Length; i++)
+                        {
+                            archivos[i] = ts[i] != null && ts[i].Path != null ? System.IO.Path.GetFileNameWithoutExtension(ts[i].Path) : "";
+                            titulos[i] = ts[i] != null ? ts[i].Title ?? "" : "";
+                        }
+                        discos.Add(archivos); discos.Add(titulos);
+                    }
+                    catch (Exception) { }   // (ese disco cambio mientras se copiaba: se queda como esta)
                 }
-                discos.Add(archivos); discos.Add(titulos);
-            }
-            RocolaOs.Hilo("dudas59-titulos", delegate { RocolaOsD59b.Limpia(discos, () => RocolaOs.Encarga("dudas59-artista", RocolaOsD59bLlegaron)); });
+                RocolaOsD59b.Limpia(discos, () => RocolaOs.Encarga("dudas59-artista", RocolaOsD59bLlegaron));
+            });
+        }
+
+        // 9: los discos que dicen «Varios» se leen al abrir (una vez por biblioteca), para que las sugerencias y el celular ya lo traigan
+        private int rocolaOsD59bLeidos; private Album rocolaOsD59bLeido1, rocolaOsD59bLeido2;
+        internal void RocolaOsD59bPrecarga()
+        {
+            if (!RocolaOsD59b.Va) return;
+            int n = albums.Count;
+            if (n == 0 || (n == rocolaOsD59bLeidos && ReferenceEquals(albums[0], rocolaOsD59bLeido1) && ReferenceEquals(albums[n - 1], rocolaOsD59bLeido2))) return;
+            rocolaOsD59bLeidos = n; rocolaOsD59bLeido1 = albums[0]; rocolaOsD59bLeido2 = albums[n - 1];
+            foreach (Album a in albums) if (a != null && !a.IsTop && RocolaOsD59b.Generico(a.Artist)) RocolaOsD59bPide(a, true);
         }
 
         // quien canta una cancion de la biblioteca (buscador y celular); solo en el hilo de la pantalla
@@ -259,7 +295,7 @@ namespace Rocola
         {
             Form1 f = RocolaOs.LaRocola;
             if (f == null || t == null || t.Path == null || !RocolaOsD59b.Va) return hoy;
-            if (a != null && !a.IsTop) f.RocolaOsD59bPide(a);
+            f.RocolaOsD59bPide(a);
             return RocolaOsD59b.De(t.Path) ?? hoy;
         }
 
@@ -287,8 +323,16 @@ namespace Rocola
             if (!RocolaOsD59b.Va || currentAlbum == null || idx < 0 || idx >= songItems.Count) return null;
             Track t = songItems[idx] as Track;
             if (t == null) return null;
-            RocolaOsD59bPide(currentAlbum);
-            return RocolaOsD59b.De(t.Path);
+            if (!currentAlbum.IsTop)
+            {
+                RocolaOsD59bPide(currentAlbum);
+                return RocolaOsD59b.De(t.Path);
+            }
+            // en el «TOP #n» de un artista el nombre ya esta arriba; en el «TOP 100» cada renglon dice quien canta
+            if (currentAlbum.Folder != null && currentAlbum.Folder.StartsWith("::TOPART::", StringComparison.Ordinal) && !RocolaOsD59b.Generico(currentAlbum.Name)) return null;
+            Album origen = currentAlbum.TrackAlbums != null && idx < currentAlbum.TrackAlbums.Count ? currentAlbum.TrackAlbums[idx] : null;
+            RocolaOsD59bPide(origen);
+            return RocolaOsD59b.EnTop(RocolaOsD59b.De(t.Path), origen != null ? origen.Artist : null, t.Artist);
         }
 
         // 4: con la ficha a la vista, el letrerito de la portada se desvanece; en la ficha, el año que aquel llevaba
