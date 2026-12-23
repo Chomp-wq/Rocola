@@ -34,8 +34,9 @@ claro() { python3 -W ignore -c "import sys;from PIL import Image;a=Image.open(sy
 blanco() { python3 -W ignore -c "import sys;from PIL import Image;a=Image.open(sys.argv[1]).convert('RGB');x,y,w,h=map(int,sys.argv[2:6]);c=a.crop((x,y,x+w,y+h));print(sum(1 for p in c.getdata() if min(p)>215))" "$@"; }
 # ambar A X Y W H: cuantos puntos de la zona son ambar (rojo y verde altos, azul bajo)
 ambar() { python3 -W ignore -c "import sys;from PIL import Image;a=Image.open(sys.argv[1]).convert('RGB');x,y,w,h=map(int,sys.argv[2:6]);c=a.crop((x,y,x+w,y+h));print(sum(1 for r,g,b in c.getdata() if r>200 and g>150 and b<150 and r-b>90))" "$@"; }
-# azul A X Y W H: cuantos puntos de la zona son del azul de una tecla elegida
-azul() { python3 -W ignore -c "import sys;from PIL import Image;a=Image.open(sys.argv[1]).convert('RGB');x,y,w,h=map(int,sys.argv[2:6]);c=a.crop((x,y,x+w,y+h));print(sum(1 for r,g,b in c.getdata() if b>200 and r<110 and 80<g<150))" "$@"; }
+# el renglon elegido (el vidrio de la 59, 22-12-2026) es BLANCO con las letras oscuras: el panel pasa de unos 2 300 puntos blancos (sus letras) a mas de 15 000 (antes era del azul
+# de una tecla elegida, y esta prueba lo seguia buscando: daba un MAL falso). Se cuentan con «blanco»
+ELEGIDO=12000; SIN_ELEGIR=5000
 cap() { [ -n "$CAPTURAS" ] && echo "$1:$CAPTURAS/$2.png" || echo "$1:$W/$2.png"; }
 pic() { [ -n "$CAPTURAS" ] && echo "$CAPTURAS/$1.png" || echo "$W/$1.png"; }
 # teclas: letras (ASCII - 32), cifras y espacio como son, una cada 0,25 s desde el segundo S
@@ -92,8 +93,8 @@ for e in $escenas; do
     si "semana: otro ABAJO pasa al segundo renglon ($(distintos "$(pic S-semana-1)" "$(pic S-semana-2)" $PX $PY $PW $PH 24) puntos distintos)" bash -c "[ $(distintos "$(pic S-semana-1)" "$(pic S-semana-2)" $PX $PY $PW $PH 24) -gt 300 ]"
     si "semana: PONER pide la cancion (rocola_noche.txt cuenta «1» de Amor Eterno, que antes no estaba)" bash -c "grep -q '^1|.*Amor Eterno' '$d/rocola_noche.txt'"
     si "semana: tras PONER el panel sigue (PONER no cierra nada: $(blanco "$(pic S-semana-3)" $PX $PY $PW $PH) puntos blancos)" bash -c "[ $(blanco "$(pic S-semana-3)" $PX $PY $PW $PH) -gt 1500 ]"
-    az2=$(azul "$(pic S-semana-2)" $PX $PY $PW $PH); az4=$(azul "$(pic S-semana-4)" $PX $PY $PW $PH)
-    si "semana: con un renglon elegido el panel tiene su azul de tecla elegida ($az2 puntos) y tras ARRIBA y ARRIBA (de vuelta en las teclas) ya no ($az4)" bash -c "[ $az2 -gt 3000 ] && [ $az4 -lt 300 ]" ;;
+    az2=$(blanco "$(pic S-semana-2)" $PX $PY $PW $PH); az4=$(blanco "$(pic S-semana-4)" $PX $PY $PW $PH)
+    si "semana: con un renglon elegido el panel tiene su franja blanca ($az2 puntos blancos) y tras ARRIBA y ARRIBA (de vuelta en las teclas) ya no ($az4)" bash -c "[ $az2 -gt $ELEGIDO ] && [ $az4 -lt $SIN_ELEGIR ]" ;;
   raton)
     # CON EL RATON: un clic en un renglon de lo mas pedido de la semana es PONER (lo pide y el renglon queda elegido)
     d=$(datos raton) || exit 1; semana "$d"
@@ -101,7 +102,7 @@ for e in $escenas; do
     abre raton "$d" "$P" 18 ROCOLA_OS=1 ROCOLA_CAPTURA="$(cap 10 S-raton-0),$(cap 14 S-raton-1)"; espera raton; o="$W/raton"
     si "raton: sale con 0" test "$(cat $o/salio)" = 0
     si "raton: un clic en el segundo renglon pide la cancion (rocola_noche.txt cuenta «1» de Amor Eterno)" bash -c "grep -q '^1|.*Amor Eterno' '$d/rocola_noche.txt'"
-    si "raton: el renglon del clic queda elegido (su azul: $(azul "$(pic S-raton-1)" $PX $PY $PW $PH) puntos; antes del clic $(azul "$(pic S-raton-0)" $PX $PY $PW $PH))" bash -c "[ $(azul "$(pic S-raton-1)" $PX $PY $PW $PH) -gt 3000 ] && [ $(azul "$(pic S-raton-0)" $PX $PY $PW $PH) -lt 300 ]" ;;
+    si "raton: el renglon del clic queda elegido (su franja blanca: $(blanco "$(pic S-raton-1)" $PX $PY $PW $PH) puntos; antes del clic $(blanco "$(pic S-raton-0)" $PX $PY $PW $PH))" bash -c "[ $(blanco "$(pic S-raton-1)" $PX $PY $PW $PH) -gt $ELEGIDO ] && [ $(blanco "$(pic S-raton-0)" $PX $PY $PW $PH) -lt $SIN_ELEGIR ]" ;;
   completa)
     # MEDIO NOMBRE: «tigres» -> «Los Tigres del Norte» arriba; ABAJO (3 hasta ESPACIO, 1 mas entra) y PONER escribe el nombre; la eleccion pasa a la primera tarjeta; el subrayado
     d=$(datos completa) || exit 1
