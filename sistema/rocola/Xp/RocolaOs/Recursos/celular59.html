@@ -133,6 +133,7 @@ const mmss=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%
 const lee_=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},pon_=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const NOLLEGO='No llegó a la rocola. Revisa el WiFi.';
 const SINRESP='La rocola no contestó. Revisa el WiFi y mira si ya quedó antes de repetir.';
+const NOSE='La rocola sigue ocupada. Mira si ya quedó antes de repetir.';
 
 /* ---------------------------------------------------------------- el estado */
 let E=null,EAt=0,seq=0,vuelo=0,leyendo=false,caidos=0,fuera=false,D={},cancionAnt='';
@@ -200,12 +201,22 @@ async function lee(){
 /* una orden: se pinta ya lo tocado y la rocola corrige */
 /* poner, saltar, mover, quitar y el disco llevan el numero del toque: si la respuesta se pierde se manda otra vez con el MISMO y la rocola no lo repite */
 let nTq=0;const conTq=/^api\/(pedir\/(poner|saltar|regresar|mover|quitar|deshacer)|c59\/(pon-disco|siguiente|quita-varias))$/;
-async function manda(ruta,q,ya){
+/* (cel-1) «sigue»: la rocola ya empezo esa orden y va lenta. No se manda otra vez: se le pregunta por ese mismo toque (sabe=1: solo contesta) hasta saber como acabo */
+async function comoAcabo(ruta,q,r){
+  avisa(esc(r.j.error),'',null,65000);
+  for(const hasta=Date.now()+60000;Date.now()<hasta&&!fuera;){
+    await new Promise(f=>setTimeout(f,1000));
+    const s=await pide(ruta,'POST',Object.assign({},q,{sabe:1}));
+    if(s&&!s.j.sigue){avisaNo();return s}}
+  return{st:503,j:{error:NOSE}}}
+/* callado: el codigo de error que atiende quien la mando (regresa {_mal}) */
+async function manda(ruta,q,ya,callado){
   if(ya&&E){ya();pinta()}
   seq++;vuelo++;
   const unaVez=conTq.test(ruta);if(unaVez)q=Object.assign({},q,{tq:Date.now().toString(36)+'-'+(++nTq)});
   let r=await pide(ruta,'POST',q);
   if(!r&&unaVez&&!fuera){await new Promise(f=>setTimeout(f,1500));r=await pide(ruta,'POST',q)}
+  if(r&&r.j.sigue&&unaVez)r=await comoAcabo(ruta,q,r);
   vuelo--;seq++;
   if(!r){if(!fuera)avisa(SINRESP);$('#tel').classList.add('sinred');lee();return null}
   if(r.st!=200||r.j.error){avisa(esc(r.j.error||'No se pudo.'));lee();return null}
@@ -971,6 +982,7 @@ const A={
   disco:el=>ve('disco',{clave:el.dataset.c}),
   artista:el=>ve('artista',{clave:el.dataset.c}),
   'pon-disco':async el=>{const c=nodoVista().x.clave;vibra();const j=await manda('api/c59/pon-disco',{clave:c,revuelto:el.dataset.v});if(!j)return;
+    if(j.entraron==null){avisa('<b>El disco ya quedó en la fila</b>');return}   /* (cel-2) quedo justo antes de reabrirse la rocola */
     const ids=j.ids||[];avisa(`<b>Entraron ${j.entraron}</b>${j.fuera?' ('+j.fuera+' ya no cupieron)':''}${j.min?'<br>Empieza en unos '+j.min+' min':''}`,ids.length?'Deshacer':'',()=>manda('api/c59/quita-varias',{ids:ids.join(',')}))},
   revisa:el=>{const n={nosuena:'No suena',spotify:'Spotify no sirve',semal:'Se ve mal',lenta:'Va lenta'}[el.dataset.v];D.rv=null;hoja('revisa',{n:n});trae('api/c59/revisa',{que:el.dataset.v}).then(j=>{if(j&&!j._mal){D.rv=j;pinta()}else if(hojaAct()=='revisa')cierraHoja()})},
   'revisa-boton':()=>{const r=D.rv;if(/pitido/.test(r.ruta))manda(r.ruta).then(j=>{if(j)avisa('Sonó el pitido')});else trasHoja(()=>rutaBoton(r.ruta))},

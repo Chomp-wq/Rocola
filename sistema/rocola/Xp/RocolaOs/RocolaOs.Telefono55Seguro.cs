@@ -329,7 +329,7 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
             if (RocolaOsTelSeguro.Encendida && !seguroVia) { Envia(ns, 409, J, Bytes("{\"error\":\"Primero vuelve a enlazar este teléfono (Ctrl+F3 → Teléfono): así el QR del encargado no viaja por el WiFi.\"}")); return; }
             int cod; string mal; Action nada;
             string c = RocolaOsTelefonoMando.Ejecuta(tel.Nombre, "api/t55/encargado", p.Q, out cod, out mal, out nada);
-            if (c == null) { Envia(ns, cod, J, Bytes("{\"error\":" + Q(mal ?? "") + "}")); return; }
+            if (c == null) { Envia(ns, cod == RocolaOsTelefonoMando.Sigue ? 503 : cod, J, Bytes("{\"error\":" + Q(mal ?? "") + "}")); return; }
             string prov = RocolaOsTelefono.ProvisionalDe(tel.Nombre), url = prov == null ? null : RocolaOsTelefono.UrlDeEnlace(prov);
             if (url == null) { Envia(ns, 409, J, Bytes("{\"error\":\"La rocola no tiene red: sin ella no se puede enlazar un teléfono.\"}")); return; }
             bool[,] m = RocolaOsQr.Codifica(url, RocolaOsQr.M);
