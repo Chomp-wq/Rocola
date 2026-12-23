@@ -106,18 +106,15 @@ namespace Rocola
             s.Append("{\"corriendo\":").Append(RocolaOsRevisa.Corriendo ? "true" : "false");
             s.Append(",\"aviso\":").Append(DQ(RocolaOsDuenoAviso));
             // borrar: en gris con el motivo si el disco quedo «sin revisar» (cada archivo dice luego si su disco es de solo lectura)
-            string general = null;
-            try { if (File.Exists(RocolaOs.Run("rocola-disco-revisar"))) general = RocolaOsMusicaUsb.MotivoSinRevisar; } catch { }
+            RocolaOsPapeleraMusica.FotoDisco disco = RocolaOsPapeleraMusica.Foto ?? RocolaOsPapeleraMusica.TomaFoto(AllMusicRoots().ToArray());   // (cel-4) ya leida por el hilo del telefono
+            string general = disco.General;
             s.Append(",\"noBorra\":").Append(DQ(general));
-            List<string> raices = AllMusicRoots();
-            Dictionary<string, string> porRaiz = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             Func<string, string> motivo = delegate (string ruta)
             {
                 if (general != null) return general;
-                string raiz = RocolaOsPapeleraMusica.RaizDe(ruta, raices);
+                string raiz = RocolaOsPapeleraMusica.RaizDe(ruta, disco.Raices);
                 if (raiz == null) return "Ese archivo ya no está en la música de la rocola.";
-                string m; if (!porRaiz.TryGetValue(raiz, out m)) { m = RocolaOsPapeleraMusica.NoSePuede(ruta); porRaiz[raiz] = m; }
-                return m;
+                string m; disco.No.TryGetValue(raiz, out m); return m;
             };
             if (r == null) s.Append(",\"hay\":false");
             else
@@ -171,7 +168,7 @@ namespace Rocola
                 s.Append("]}");
             }
             s.Append("],\"pap\":[");
-            List<RocolaOsPiezaMusica> pap = RocolaOsPapeleraMusica.Lista(raices);
+            List<RocolaOsPiezaMusica> pap = disco.Piezas;
             duenoPapelera = pap;
             for (int i = 0; i < pap.Count && i < 200; i++)
             {

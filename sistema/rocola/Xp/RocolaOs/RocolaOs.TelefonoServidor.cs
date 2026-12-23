@@ -440,6 +440,7 @@ namespace Rocola
                     {
                         // (la 55) leer los ajustes no cuenta para el tope de ordenes (como leer el estado), pero tambien pasa por el hilo de la pantalla
                         int cod; string mal2; Action nada;
+                        if (resto == "api/dueno/revision" && RocolaOsDueno.RevisaTel) RocolaOsPapeleraMusica.TomaFoto();   // (cel-4) lo del disco, en este hilo y no en el de la pantalla
                         string c2 = RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out cod, out mal2, out nada, false);
                         if (c2 == null) { Envia(ns, cod, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(mal2 ?? "") + "}")); return; }
                         Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, c2)); return;
