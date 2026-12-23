@@ -34,7 +34,8 @@ namespace Rocola
             borde = borrar ? Color.FromArgb(150, 255, 170, 185) : Color.FromArgb(105, 235, 242, 255);
         }
         // las otras piezas que van sobre el vidrio: tarjetas, sugerencias, la caja de escribir y la fila elegida
-        internal static Color Carta(Color antes, bool elegida) { return !Va ? antes : elegida ? Color.FromArgb(78, 190, 214, 255) : Color.FromArgb(104, 12, 18, 46); }
+        internal static Color Carta(Color antes, bool elegida) { return !Va ? antes : elegida ? Color.FromArgb(150, 112, 137, 187) : Color.FromArgb(104, 12, 18, 46); }
+        // (la elegida ya trae sumado el color de la de abajo, que con ella encima no se pinta, y el resplandor azul que ahora tapa mas: g880, RocolaOsTapaCarta)
         internal static Color Orilla(Color antes) { return Va ? Color.FromArgb(92, 235, 242, 255) : antes; }
         internal static Color Fila(Color antes) { return Va ? Color.FromArgb(70, 205, 222, 255) : antes; }
         internal static Color FilaOrilla(Color antes) { return Va ? Color.FromArgb(180, 240, 246, 255) : antes; }

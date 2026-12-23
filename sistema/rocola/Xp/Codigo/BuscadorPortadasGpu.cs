@@ -1170,7 +1170,7 @@ namespace Rocola
                     buf[m].X0 = rr.Left; buf[m].Y0 = rr.Top; buf[m].X1 = rr.Right; buf[m].Y1 = rr.Bottom;
                     buf[m].Alfa = e * RocolaOsCartaAlfa(hornoItem[j], this); buf[m].Dy = (1f - e) * sube;   // ROCOLA OS g852: (XP) buf[m].Alfa = e; buf[m].Dy = (1f - e) * sube; — las tarjetas de Spotify se ven tenues, en su sitio, con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, por 1
                     RocolaOsBusFila(ref buf[m], j, ahora); m++;   // ROCOLA OS g2081: (XP) m++; — (la 59, viva_filas) al cambiar de fila las tarjetas se deslizan (RocolaOs/RocolaOs.VivaBuscador59.cs); apagado, nada
-                    if (FocusResults && hornoIndice0 + j == SelResult) elegida = e * RocolaOsCartaAlfa(hornoItem[j], this);   // ROCOLA OS g880: (XP) if (FocusResults && hornoIndice0 + j == SelResult) elegida = e; — la tarjeta elegida de Spotify tambien se ve tenue con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, por 1
+                    if (FocusResults && hornoIndice0 + j == SelResult) { elegida = e * RocolaOsCartaAlfa(hornoItem[j], this); RocolaOsTapaCarta(ref buf[m - 1].Alfa, ahora); }   // ROCOLA OS g880: (XP) if (FocusResults && hornoIndice0 + j == SelResult) elegida = e; — la tarjeta elegida de Spotify tambien se ve tenue con Spotify no disponible (RocolaOs/RocolaOs.SpotifyVistaPantalla.cs); con Spotify bien, por 1; (la 59, vidrio_nuevo) la de abajo no se pinta cuando la elegida ya se ve entera
                 }
                 if (!hornoBarra.IsEmpty && m < buf.Length)
                 {

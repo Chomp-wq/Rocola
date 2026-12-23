@@ -110,7 +110,6 @@ namespace Rocola
                     if (gen != advGen || !RocolaOsAdvAbierta) return;
                     if (p == null) { RocolaOsAdvAlMenu(); return; }
                     advTabla = t; advCuentas = c; advPartida = p;
-                    rocolaOsMrMenu = false;
                     RocolaOsAdvCambia(0);
                 });
                 // de una vez, mientras contesta: las portadas del catalogo (para que las 8 no tarden)

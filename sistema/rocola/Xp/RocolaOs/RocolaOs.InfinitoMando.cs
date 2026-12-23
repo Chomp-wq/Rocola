@@ -53,8 +53,10 @@ namespace Rocola
         {
             StringBuilder sb = new StringBuilder("# el infinito: lo que no quiere el dueno (cancion, hoy o nunca; clave, nombre, dia)\n");
             foreach (InfNo n in RocolaOsInfNoLista()) sb.Append(n.Que).Append('\t').Append(Limpio(n.Clave.Replace('\n', '|'))).Append('\t').Append(Limpio(n.Texto)).Append('\t').Append(n.Dia).Append('\n');
-            try { RocolaOsEscribeSeguro(RocolaOs.Datos(RocolaOsInfArchivoNo), sb.ToString()); }
-            catch (Exception ex) { RocolaOs.Falla(RocolaOsInfFuncion, "guardar lo que no quiere", ex); }
+            string texto = sb.ToString();
+            // (R3: el disco, en otro hilo; por RocolaOsEscribeDetras solo vale la ultima version: dos «Esta no» seguidos no dejan la lista vieja)
+            string ruta = RocolaOs.Datos(RocolaOsInfArchivoNo);
+            RocolaOsEscribeDetras.Guarda(RocolaOsGuardaDetras, ruta, () => RocolaOsEscribeSeguro(ruta, texto), ex => RocolaOs.Falla(RocolaOsInfFuncion, "guardar lo que no quiere", ex));
         }
         private static string RocolaOsInfHoy { get { return BusinessDay(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); } }
         // (RocolaOsInfPide) lo que nunca entra (no se perdona en ninguna vuelta)

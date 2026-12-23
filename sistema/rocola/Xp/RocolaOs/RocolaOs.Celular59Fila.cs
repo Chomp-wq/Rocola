@@ -64,8 +64,8 @@ namespace Rocola
             if ((m != null && m.NoDevuelve) || RocolaOsCasaReg.Es(it) || RocolaOsInfEs(it)) return "nada";
             return "moneda";
         }
-        // una que alguien pago: ni de un telefono, ni de la casa, del infinito o sin devolucion
-        private bool C59Pagada(PlayItem it) { return it != null && C59Por(it) == "moneda"; }
+        // la de un cliente (manda sobre «repetir la que suena»): la pagada, la LIBRE de un invitado en la fiesta y la pagada que volvio con «regresar»
+        private bool C59Pagada(PlayItem it) { return it != null && !C59DeTelefono(it) && !RocolaOsInfEs(it) && !RocolaOsCasaReg.Es(it); }
         private bool C59DeTelefono(PlayItem it) { TfMarca m = TfDe(it, false); return it != null && !it.IsVideo && it.Song != null && m != null && m.Tel; }
         private bool C59HayPagada() { foreach (PlayItem q in queue) if (C59Pagada(q)) return true; return false; }
 
@@ -267,7 +267,7 @@ namespace Rocola
         {
             if (!RocolaOsC59.Activa || c59Repetir == 0) return false;
             if (C59DeTelefono(nowPlaying)) return true;
-            foreach (PlayItem q in queue) if (C59DeTelefono(q)) return true;
+            foreach (PlayItem q in queue) if (C59DeTelefono(q) && !RocolaOsSpEsperaBloqueada(q)) return true;   // (D1: las de Spotify que esperan no detienen al infinito)
             return false;
         }
 

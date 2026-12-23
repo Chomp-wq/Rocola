@@ -57,7 +57,20 @@ namespace Rocola
             if (so != null && so.RocolaOsDispVer != v) { so.RocolaOsDispVer = v; so.DatosVer++; }
             return RocolaOsEsSpotifyItem(it) ? a : 1f;
         }
-        private partial class SearchOverlay { internal int RocolaOsDispVer; }
+        private partial class SearchOverlay
+        {
+            internal int RocolaOsDispVer;
+            // (la 59, vidrio_nuevo; g880, LlenaCartas) la tarjeta elegida es de vidrio: la de abajo se veia a traves y con un nombre largo salian los
+            // dos letreros encimados (el quieto y el que se desliza). La de abajo se va en 120 ms, lo mismo que tarda en entrar la elegida (FocusAlpha).
+            private int rocolaOsTapaDe = -1; private object rocolaOsTapaLista; private double rocolaOsTapaDesde;
+            private void RocolaOsTapaCarta(ref float alfa, double ahora)
+            {
+                if (!RocolaOsVidrio59.Va) return;
+                if (rocolaOsTapaDe != SelResult || !ReferenceEquals(rocolaOsTapaLista, Results)) { rocolaOsTapaDe = SelResult; rocolaOsTapaLista = Results; rocolaOsTapaDesde = ahora; }
+                double q = 1.0 - Math.Min(1.0, (ahora - rocolaOsTapaDesde) / 120.0);
+                alfa *= (float)(q * q * q);
+            }
+        }
 
         // g853 (BuscadorPortadasGpu.cs, MoveSelNuevo): las flechas saltan las tarjetas de Spotify que estan tenues (no se pueden pedir)
         private static int RocolaOsSaltaCartas(List<SearchItem> res, int sel, int antes, int dx, int dy, int n)

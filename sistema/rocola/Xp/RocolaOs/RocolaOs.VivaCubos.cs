@@ -223,7 +223,7 @@ namespace Rocola
             bool relevo = cs.Relay.Has && relTex != IntPtr.Zero && Math.Abs(cs.Relay.X + cs.Relay.W * .5f - c.X - c.W * .5f) < c.W * .25f
                 && Math.Abs(cs.Relay.Y + cs.Relay.H * .5f - c.Y - c.H * .5f) < c.H * .25f;
             if (!RocolaOsViva.Cubos || !(relevo || (c.Sel && cs.Sel.Has && selTexA != IntPtr.Zero))) return false;
-            c.Layout.TopAt = c.Layout.BottomAt = c.Layout.LeftAt = c.Layout.RightAt = Rectangle.Empty;
+            c.Layout.TopAt = c.Layout.BottomAt = c.Layout.LeftAt = c.Layout.RightAt = c.Layout.FaceAt = Rectangle.Empty;   // (23-12-2026) FaceAt: la pastilla del genero y el NUEVO van debajo del cubo y asomaban cortados al girar
             return true;
         }
 

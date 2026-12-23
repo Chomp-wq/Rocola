@@ -2530,7 +2530,7 @@ namespace Rocola
         private void SkipSong()
         {
             if (nowPlaying != null || queue.Count > 0) { PlayNext(); return; }   // salta (o reanuda la cola si quedo detenida); PlayNext guarda el estado
-            if (credits > 0)
+            if (credits > 0 && !RocolaOsInfEncendido)   // ROCOLA OS g2545: (XP) if (credits > 0) — (la 59) con el ∞ encendido la rocola nunca esta «vacia»: entre una y otra pasa hasta un segundo sin nada sonando, y un segundo SALTAR (o un rebote del boton) borraba los creditos de los clientes (RocolaOs/RocolaOs.InfinitoFila.cs; apagado, lo de XP)
             {
                 credits = 0; UpdateCredits(); SaveState();
                 ShowToast("Creditos borrados", Color.FromArgb(200, 130, 35));

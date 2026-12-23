@@ -94,7 +94,7 @@ namespace Rocola
         {
             RocolaOsDpOrdena(a);   // (la 59, disco_pedidas) la lista recien llena, como un top (RocolaOs.DiscoPedidas.cs)
             if (songItems.Count > 0 || a == null) return;
-            int total, e = RocolaOsFichaEstadoDe(a, out total);
+            int total, e = RocolaOsPgEsDelCatalogo(a) ? (rocolaOsPgAbriendo.Contains(a) ? 1 : 2) : RocolaOsFichaEstadoDe(a, out total);   // (23-12-2026) los de la pared con el catalogo tambien: su lista viene en camino o no llego
             if (e == 0) return;
             PonTextoFila(e);
             songItems.Add(rocolaOsFichaFila);
@@ -105,6 +105,7 @@ namespace Rocola
             lock (RocolaOsSpotifyCatalogoNombres.PorRuta) RocolaOsSpotifyCatalogoNombres.PorRuta[RocolaOsFichaFilaRuta] = RocolaOsFichaFilaTexto(e);
         }
         private static string RocolaOsFichaFilaTexto(int e) { return e == 2 ? RocolaOsSpDisp.Aviso : e == 3 ? "Sin canciones en Spotify" : "Cargando canciones…"; }   // (el renglon de dentro va en letra de fila: el texto largo de la ficha no cabria)
+        private void RocolaOsFichaFilaRepinta() { songList.EsperaVer++; songList.Datos++; songList.OlvidaPagina(); songList.Invalidate(); }   // el texto del renglon cambio: entra en las firmas de lo horneado
         // cambio el estado (fallo, freno): el renglon de la lista abierta lo dice
         private void RocolaOsFichaFilaRefresca(Album a)
         {
@@ -113,7 +114,7 @@ namespace Rocola
             if (e == 0) return;
             PonTextoFila(e);
             RocolaOs.Apunta("spotify_ficha", "«" + a.Name + "»: abierto, el renglon dice " + RocolaOsFichaFilaTexto(e));
-            songList.OlvidaPagina(); songList.Invalidate();
+            RocolaOsFichaFilaRepinta();
         }
     }
 }

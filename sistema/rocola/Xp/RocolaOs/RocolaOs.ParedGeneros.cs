@@ -1173,6 +1173,7 @@ namespace Rocola
                 // (2-12-2026) el aviso dice lo que paso: si Spotify ya contesto que no lo tiene, no «espera y vuelve a intentarlo» (la casilla se va)
                 if (dentro) RocolaOsSpotifyCatalogoAviso(noEsta ? "Ese disco no está en Spotify" : RocolaOsSpDisp.Aviso);   // (el aviso de XP)
                 if (noEsta) { RocolaOsPgEsconde(a, d); if (dentro) BackToAlbums(); }
+                else if (dentro && songItems.Count == 1 && RocolaOsFichaEsFila(songItems[0] as Track)) { PonTextoFila(2); RocolaOsFichaFilaRepinta(); }   // (23-12-2026) el renglon deja el «Cargando canciones…»
                 return;
             }
             rocolaOsSpDeDisco[a] = x;

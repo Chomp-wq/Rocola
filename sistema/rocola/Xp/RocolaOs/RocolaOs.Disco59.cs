@@ -80,6 +80,7 @@ namespace Rocola
         private string RocolaOsD59Nombre(int i, string deXp)
         {
             if (!RocolaOsVista59.Disco || currentAlbum == null || currentAlbum.TrackInfo != null || currentAlbum.IsTop || i < 0 || i >= songItems.Count) return deXp;
+            if (RocolaOsFichaEsFila(songItems[i] as Track)) return deXp;   // (23-12-2026) «Cargando canciones…» no se guarda: ese texto cambia, y con una sola cancion (la misma cuenta) se quedaba puesto en su lugar
             if (!ReferenceEquals(rocolaOsD59De, currentAlbum) || rocolaOsD59Cuantas != songItems.Count)
             {
                 var n = new string[songItems.Count];

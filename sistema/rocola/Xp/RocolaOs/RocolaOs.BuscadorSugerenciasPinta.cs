@@ -121,7 +121,14 @@ namespace Rocola
                 if (!RocolaOsSugerencias.Activa) return false;
                 SugModelo m = sugM;
                 sugIrAResultados = false;
-                if (m == null || m.Oculto || m.Filas.Length == 0) { if (EnSug) { SaleDeSug(); Invalidate(); } return false; }
+                if (m == null || m.Oculto || m.Filas.Length == 0)
+                {
+                    if (EnSug) { SaleDeSug(); Invalidate(); return false; }
+                    // (23-12-2026) «Ya está escrito completo.»: no hay renglones a donde bajar; ABAJO desde ESPACIO o BORRAR va a la primera tarjeta
+                    if (m == null || m.Oculto || dy <= 0 || EnChips || FocusResults || rows.Count == 0 || SelRow != rows.Count - 1 || CartasTotales() == 0) return false;
+                    FocusResults = true; SelResult = 0; AjustaScroll(); Invalidate();
+                    return true;
+                }
                 int n = m.Filas.Length;
                 if (EnSug)
                 {
