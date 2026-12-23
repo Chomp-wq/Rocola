@@ -95,6 +95,25 @@ namespace Rocola
                     RocolaOsReceta noche = new RocolaOsReceta { Cadena = 'B', Tasa = 44100, TonoDb = n, TonoEnteroDb = sube };
                     double dl, dtp, ot, dl2, dtp2; RocolaOsDespuesCon(hoy, eq, t, -3, null, out dl, out dtp, out ot); RocolaOsDespuesCon(noche, eq, t, -3, null, out dl2, out dtp2, out ot);
                     Si("de noche la ganancia no sube frente a como iba", RocolaOsG(-14 + dl2, -3 + dtp2) <= RocolaOsG(-14 + dl, -3 + dtp) + 1e-9);
+                    // LA GANANCIA: una cancion flaca (la 25 le sube 50 y 158 y le baja lo demas) queda menos sonora sin su subida; de noche la ganancia no lo devuelve
+                    float[] flaca = { 8f, 6f, -8f, -8f, -6f, -6f, -4f, -4f };
+                    foreach (bool conLimpio in new[] { false, true })
+                    {
+                        RocolaOsGrave.ForzarLimpio = conLimpio;
+                        float[] tc = (float[])t.Clone(); if (conLimpio) for (int k = 4; k <= 8; k++) tc[k] = -6f;   // (cargada de grave: el estante se pone)
+                        double[] g = new double[3];   // con la 25 de noche, sin la 25 de noche, con la 25 de dia
+                        for (int i = 0; i < 3; i++)
+                        {
+                            RocolaOsGrave.ForzarNoche = i < 2;
+                            RocolaOsReceta rr = new RocolaOsReceta { Cadena = 'B', Tasa = 44100 };
+                            if (i != 1) { rr.TonoEnteroDb = flaca; rr.TonoDb = RocolaOsGrave.SinGrave(flaca); }
+                            RocolaOsDespuesCon(rr, eq, tc, -20, null, out dl, out dtp, out ot);
+                            g[i] = RocolaOsG(-14 + dl, -20 + dtp);
+                        }
+                        string con = conLimpio ? ", con grave limpio" : "";
+                        Si("de noche la 25 no sube la ganancia sobre no tenerla" + con + " (" + N(g[0]) + " contra " + N(g[1]) + " dB)", g[0] <= g[1] + 1e-9);
+                        if (!conLimpio) Si("de dia la ganancia de la 25 es la de siempre (" + N(g[2]) + " dB, mas que sin ella)", g[2] > g[1] + 0.3);
+                    }
                 }
                 finally { RocolaOsGrave.ForzarNoche = antes; RocolaOsGrave.ForzarLimpio = limpio; }
                 TimeSpan diez = TimeSpan.FromMinutes(10);
