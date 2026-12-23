@@ -29,6 +29,8 @@ namespace Rocola
         }
         // EL NIVEL PARA UN TECHO
         internal static int Propone(double c, double plr95) { return (int)Math.Max(TMin, Math.Min(TFabrica, Math.Floor(c - plr95 + 1e-6))); }
+        // EL NIVEL QUE SE PROPONE PARA ESA CUENTA (la usan todos): contando lo que «Golpes sueltos» deja pasar (k.GolpesDb); con lo tipico, como siempre
+        internal static int Propone(Cuenta k) { return Propone(k.C, k.Plr95 - (k.Tipico ? 0.0 : k.GolpesDb)); }
         // LA CUENTA (pura): de cada cancion L' y TP' (lo medido mas lo que le hace lo que va despues)
         // 'golpes': lo que «Golpes sueltos» deja pasar del techo (RocolaOsGolpes.MaxDb): cambia cuantas caben y el nivel que se propone; el PLR, no
         internal static Cuenta Calcula(List<double[]> lp, double t, double c, char cadena, double golpes = 0.0)
@@ -77,7 +79,7 @@ namespace Rocola
         {
             nivel = (int)tAhora;
             if (k == null || k.Tipico || k.N < MinimoMedidas) return false;
-            int p = Propone(k.C, k.Plr95 - k.GolpesDb);
+            int p = Propone(k);
             if (p >= tAhora) return false;
             nivel = p; return true;
         }
@@ -97,9 +99,9 @@ namespace Rocola
                 if (k.NoCaben > 0) s += "; las demás quedan hasta " + SalidaNuevaMide.D1(k.HastaDb) + " dB más bajas (la mitad de ellas, menos de " + SalidaNuevaMide.D1(k.MedianaDb) + ")";
                 s += ".";
             }
-            int p = Propone(k.C, k.Plr95);
+            int p = Propone(k);
             s += " Para este techo, el nivel " + p.ToString(CultureInfo.InvariantCulture) + " LUFS ("
-                + (k.Tipico ? "con lo típico: 17 dB entre el pico y la sonoridad; hay " + k.N + " medidas de " + MinimoMedidas : "el 95 % de tus canciones tiene " + SalidaNuevaMide.D1(k.Plr95) + " dB o menos entre su pico real y su sonoridad") + ").";
+                + (k.Tipico ? "con lo típico: 17 dB entre el pico y la sonoridad; hay " + k.N + " medidas de " + MinimoMedidas : "el 95 % de tus canciones tiene " + SalidaNuevaMide.D1(k.Plr95) + " dB o menos entre su pico real y su sonoridad" + (k.GolpesDb > 0 ? ", y «Golpes sueltos» cubre " + SalidaNuevaMide.D1(k.GolpesDb) + " de día" : "")) + ").";
             return s;
         }
     }
@@ -124,7 +126,7 @@ namespace Rocola
                 if (m.Muda) continue;
                 double dl, dtp, ot;
                 RocolaOsDespuesCon(r, eq, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
-                lp.Add(new double[] { m.Lufs + dl, m.TpDb + dtp });
+                lp.Add(new double[] { m.Lufs + dl, m.TpCurvaDb + dtp });   // (la 59: sin el margen de las puenteadas, que bajaria el nivel de todo)
             }
             return lp;
         }
@@ -174,8 +176,8 @@ namespace Rocola
         {
             char cadena = localAuto ? 'B' : 'A';
             List<double[]> lp = RocolaOsTechoLp(cadena);
-            RocolaOsTechoNivel.Cuenta k = RocolaOsTechoNivel.Calcula(lp, RocolaOsCadenasNuevas.T, c, cadena);
-            int t = RocolaOsTechoNivel.Propone(c, k.Plr95);
+            RocolaOsTechoNivel.Cuenta k = RocolaOsTechoNivel.Calcula(lp, RocolaOsCadenasNuevas.T, c, cadena, RocolaOsGolpesCuenta(cadena));
+            int t = RocolaOsTechoNivel.Propone(k);
             string cs = c.ToString(CultureInfo.InvariantCulture), ts = t.ToString(CultureInfo.InvariantCulture);
             bool bien = RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveTecho, cs) && RocolaOs.PonAjuste(RocolaOsCadenasNuevas.ClaveNivel, ts);
             string dice = bien ? "Techo " + cs + " dBTP y con él el nivel " + ts + " LUFS (desde la siguiente canción)" : "No se pudo guardar el techo y el nivel";

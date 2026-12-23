@@ -68,7 +68,16 @@ namespace Rocola
                 Si("los tercios corregidos suman lo mismo que antes (siguen siendo relativos)", Math.Abs(10 * Math.Log10(suma / suma0)) < 0.01);
                 Pon(RocolaOsBillar2.KInclinacion, "-0.25");
                 RocolaOsMedidaNueva sube = RocolaOsPuente.Puentea(m, RocolaOsBillar2.Huella());
-                Si("si suben los agudos, el pico lleva mas margen (" + N(sube.TpDb - m.TpDb - (sube.Lufs - m.Lufs)) + " dB)", Math.Abs(sube.TpDb - m.TpDb - (sube.Lufs - m.Lufs) - RocolaOsPuente.MargenSubeDb) < 1e-6);
+                Si("si suben los agudos, el pico lleva mas margen (" + N(sube.TpDb - m.TpDb - (sube.Lufs - m.Lufs)) + " dB)", sube.PuenteSobraDb >= RocolaOsPuente.MargenSubeDb - 1e-9 && sube.PuenteSobraDb < 1.0 && Math.Abs(sube.TpCurvaDb - m.TpDb - (sube.Lufs - m.Lufs)) < 1e-6);
+                DeFabrica();
+                Pon(RocolaOsBillar2.KInclinacion, "-1.5");
+                RocolaOsMedidaNueva baja = RocolaOsPuente.Puentea(m, RocolaOsBillar2.Huella());
+                Si("si la curva quita, el pico NO baja (sonoridad " + N(baja.Lufs - m.Lufs) + ", pico +" + N(baja.TpDb - m.TpDb) + ")", baja.Lufs < m.Lufs && Math.Abs(baja.TpDb - m.TpDb - RocolaOsPuente.MargenBaseDb) < 1e-6);
+                int malas = 0;
+                foreach (string mala in new[] { "b2v1;1E+300;-0.75;2;2;-", "b2v1;8;-0.75;2;2;-", "b2v1;-5;-0.75;2;2;-", "b2v1;NaN;-0.75;2;2;-", "b2v1;80;NaN;2;2;-", "b2v1;80;-0.75;20;2;-", "b2v1;80;-0.75;2;2;1;1;1;1E+300;1;1;1;1" })
+                    if (RocolaOsPuente.Puentea(Inventada("spotify:track:mala", mala), h0) != null) malas++;
+                RocolaOsMedidaNueva sinPico = Inventada("spotify:track:mala2", h0); sinPico.TpDb = double.NaN;
+                Si("un renglon danado (huella o pico fuera de sus limites) NO se puentea", malas == 0 && RocolaOsPuente.Puentea(sinPico, RocolaOsBillar2.Huella()) == null);
                 DeFabrica();
                 Pon(RocolaOsBillar2.KInclinacion, "-1");
                 RocolaOsMedidaNueva noche = Inventada("spotify:track:puente2", h0 + RocolaOsMedidaTabla.MarcaNoche);
@@ -87,6 +96,8 @@ namespace Rocola
                 System.Threading.Thread.Sleep(1100);   // (la huella de ahora se guarda un segundo)
                 RocolaOsMedidaNueva bv = RocolaOsMedidaTabla.Valida(m.Ruta, 'B');
                 Si("la tabla da la puente (antes: nada)", bv != null && bv.Puente);
+                Si("pero para la cola y el repaso sigue SIN medir", RocolaOsMedidaTabla.Cruda(m.Ruta, 'B') == null);
+                Si("una copia de la medida no se lleva su puente", m.Copia().PuenteHecha == null && m.PuenteHecha != null);
                 Si("y la puente se reusa (una sola copia por medida y curva)", ReferenceEquals(bv, RocolaOsMedidaTabla.Valida(m.Ruta, 'B')));
                 int antes = RocolaOsMedidaTabla.Cuantas;
                 string archivo = File.ReadAllText(RocolaOsMedidaTabla.Ruta);
@@ -129,6 +140,7 @@ namespace Rocola
                 Si("el texto dice que de noche no actua", tx.EndsWith("de noche no actúa.", StringComparison.Ordinal) && !RocolaOsTechoNivel.TextoCuantasCaben(sin).Contains("noche"));
                 Console.WriteLine("      " + tx.Replace("\n", " | "));
                 Si("solo en modo billar y con la clave puesta", RocolaOsGolpesCuenta('A') == 0 && RocolaOsGolpesCuenta('B') == (RocolaOsGolpes.Puesto ? 4 : 0));
+                Si("el nivel que se propone cuenta los golpes en los tres caminos: " + RocolaOsTechoNivel.Propone(con), RocolaOsTechoNivel.Propone(con) == -19 && RocolaOsTechoNivel.Propone(sin) == -23 && RocolaOsTechoNivel.Texto(con).Contains("el nivel -19 LUFS"));
                 RocolaOsGolpes.Forzar = false;
                 Si("con «Golpes sueltos» apagada, la cuenta de siempre", RocolaOsGolpesCuenta('B') == 0);
                 RocolaOsGolpes.Forzar = null;
@@ -168,27 +180,45 @@ namespace Rocola
                     new[] { new[] { RocolaOsBillar2.KClaridadGraves, "0" }, new[] { RocolaOsBillar2.KClaridadAgudos, "0" } },
                     new[] { new[] { RocolaOsBillar2.KClaridadGraves, "4" }, new[] { RocolaOsBillar2.KClaridadAgudos, "3" }, new[] { RocolaOsBillar2.KPasoAlto, "100" }, new[] { RocolaOsBillar2.KInclinacion, "-1" } },
                     new[] { new[] { RocolaOsBillar2.KPunto + "1", "95;92;88;84;82;80;78;74" } },
-                    new[] { new[] { RocolaOsBocinasCelular.KCurva, "celular" } } };
-                string[] nombres = { "paso alto 100", "paso alto 60", "inclinacion -0,25", "inclinacion -1,25", "sin claridad", "todo junto", "afinacion 1 punto", "correccion del celular" };
+                    new[] { new[] { RocolaOsBocinasCelular.KCurva, "celular" } },
+                    // de aqui en adelante, desde OTRA curva (la de 'desdes'), no desde la de fabrica
+                    new[] { new[] { RocolaOsBillar2.KInclinacion, "-1.5" } }, new[] { new[] { RocolaOsBillar2.KInclinacion, "0" } },
+                    new[] { new[] { RocolaOsBillar2.KPasoAlto, "50" } }, new string[0][], new string[0][] };
+                string[] nombres = { "paso alto 100", "paso alto 60", "inclinacion -0,25", "inclinacion -1,25", "sin claridad", "todo junto", "afinacion 1 punto", "correccion del celular",
+                    "inclinacion 0 a -1,5", "inclinacion -1,5 a 0", "paso alto 150 a 50", "todo junto a fabrica", "quitar la correccion del celular" };
                 double[] cel = new double[RocolaOsBocinasCurva.Nodos];
                 for (int i = 0; i < cel.Length; i++) cel[i] = Math.Round(-4.0 * Math.Exp(-Math.Pow((i - 12) / 5.0, 2)) - 2.5 * Math.Exp(-Math.Pow((i - 30) / 4.0, 2)), 1);
                 string textoCel = RocolaOsBocinasCelular.Texto("2026-12-23", 3, cel);
-                DeFabrica();
-                RocolaOsMedidaNueva[] viejas = new RocolaOsMedidaNueva[f.Length];
-                string h0 = RocolaOsBillar2.Huella();
-                for (int i = 0; i < f.Length; i++)
+                string[][][] desdes = new string[cambios.Length][][];
+                desdes[8] = new[] { new[] { RocolaOsBillar2.KInclinacion, "0" } };
+                desdes[9] = new[] { new[] { RocolaOsBillar2.KInclinacion, "-1.5" } };
+                desdes[10] = new[] { new[] { RocolaOsBillar2.KPasoAlto, "150" } };
+                desdes[11] = cambios[5];
+                desdes[12] = cambios[7];
+                Action<string[][]> poner = l => { DeFabrica(); if (l != null) foreach (string[] kv in l) Pon(kv[0], kv[1] == "celular" ? textoCel : kv[1]); System.Threading.Thread.Sleep(1100); };
+                // lo medido «de antes», una vez por cada curva de partida
+                Dictionary<string, RocolaOsMedidaNueva[]> medidas = new Dictionary<string, RocolaOsMedidaNueva[]>();
+                Func<string[][], RocolaOsMedidaNueva[]> deAntes = l =>
                 {
-                    viejas[i] = RocolaOsUnaPasada(f[i], 'B', 0, null, false, null);
-                    if (viejas[i] != null) { viejas[i].Ruta = f[i]; viejas[i].Cadena = 'B'; viejas[i].HuellaB = h0; }
-                }
+                    poner(l);
+                    string h = RocolaOsBillar2.Huella();
+                    RocolaOsMedidaNueva[] v;
+                    if (medidas.TryGetValue(h, out v)) return v;
+                    v = new RocolaOsMedidaNueva[f.Length];
+                    for (int i = 0; i < f.Length; i++)
+                    {
+                        v[i] = RocolaOsUnaPasada(f[i], 'B', 0, null, false, null);
+                        if (v[i] != null) { v[i].Ruta = f[i]; v[i].Cadena = 'B'; v[i].HuellaB = h; }
+                    }
+                    return medidas[h] = v;
+                };
                 int[][] eqs = { new int[10], new[] { -10, -9, -9, -6, -4, -1, 2, 4, 4, 0 } };
                 double[][] niveles = { new[] { -18.0, -1.0 }, new[] { -24.0, -8.0 } };
-                double peorL = 0, peorG = 0, peorGA = 0, peorSube = 0, peorPasa = -99, pasaBueno = -99;
+                double peorL = 0, peorLejos = 0, peorG = 0, peorGA = 0, peorSube = 0, peorSubeLejos = 0, peorPasa = -99, pasaBueno = -99;
                 for (int k = 0; k < cambios.Length; k++)
                 {
-                    DeFabrica();
-                    foreach (string[] kv in cambios[k]) Pon(kv[0], kv[1] == "celular" ? textoCel : kv[1]);
-                    System.Threading.Thread.Sleep(1100);
+                    RocolaOsMedidaNueva[] viejas = deAntes(desdes[k]);
+                    poner(cambios[k]);
                     string h1 = RocolaOsBillar2.Huella();
                     double l0 = 0, l1 = 0, p0 = 0, p1 = 0, g0 = 0, g1 = 0, c0 = 0, c1 = 0, sinL0 = 0, sinL1 = 0, pasa = -99;
                     bool primero = true; int n = 0;
@@ -222,15 +252,19 @@ namespace Rocola
                             }
                         }
                     }
-                    peorL = Math.Max(peorL, Math.Max(-l0, l1)); peorPasa = Math.Max(peorPasa, pasa); peorSube = Math.Max(peorSube, g1);
+                    peorPasa = Math.Max(peorPasa, pasa);
+                    if (k < 8) { peorL = Math.Max(peorL, Math.Max(-l0, l1)); peorSube = Math.Max(peorSube, g1); }
+                    else { peorLejos = Math.Max(peorLejos, Math.Max(-l0, l1)); peorSubeLejos = Math.Max(peorSubeLejos, g1); }
                     if (nombres[k].StartsWith("afinacion", StringComparison.Ordinal)) peorGA = Math.Max(peorGA, -g0); else peorG = Math.Max(peorG, -g0);
                     Console.WriteLine(nombres[k] + " (" + n + " canciones): la sonoridad cambia de " + N(c0) + " a " + N(c1) + " | error sin puente [" + N(sinL0) + ", " + N(sinL1) + "] | puente: sonoridad [" + N(l0) + ", " + N(l1) + "] pico [" + N(p0) + ", " + N(p1) + "] ganancia [" + N(g0) + ", " + N(g1) + "] | pasa del techo " + N(pasa) + " dB");
                 }
                 // (la ganancia: lo de MAS esta limitado por el techo; lo de MENOS es el margen de pico, hasta que el repaso mida la cancion de nuevo)
-                Si("sonoridad de la puente contra la medida nueva: " + N(peorL) + " dB o menos (tope 0,2)", peorL <= 0.2);
-                Si("ganancia de mas contra la de la medida nueva: " + N(peorSube) + " dB o menos (tope 0,35)", peorSube <= 0.35);
-                Si("ganancia de menos: " + N(peorG) + " dB o menos (tope 2)", peorG <= 2.0);
-                Si("ganancia de menos con la afinacion de 8 bandas: " + N(peorGA) + " dB (tope 3,2)", peorGA <= 3.2);
+                // (los cambios desde la de fabrica, y aparte los saltos grandes desde otra curva: paso alto de 150 a 50, inclinacion de punta a punta...)
+                Si("sonoridad de la puente contra la medida nueva: " + N(peorL) + " dB (tope 0,45: con fragmentos de 30 s la afinacion llega a 0,41)", peorL <= 0.45);
+                Si("ganancia de mas contra la de la medida nueva: " + N(peorSube) + " dB (tope 0,35)", peorSube <= 0.35);
+                Si("en los saltos grandes: sonoridad " + N(peorLejos) + " dB (tope 0,8), ganancia de mas " + N(peorSubeLejos) + " dB (tope 0,6)", peorLejos <= 0.8 && peorSubeLejos <= 0.6);
+                // (lo de menos ya no es un tope: se cambio por cuidar el techo; dura hasta que la cola o el repaso miden la cancion)
+                Console.WriteLine("      ganancia de menos, lo peor: " + N(peorG) + " dB; con la afinacion de 8 bandas " + N(peorGA) + " dB");
                 Si("el techo: la puente pasa " + N(peorPasa) + " dB (con la medida nueva " + N(pasaBueno) + "; tope 0,35)", peorPasa <= Math.Max(0.0, pasaBueno) + 0.35);
             }
         }

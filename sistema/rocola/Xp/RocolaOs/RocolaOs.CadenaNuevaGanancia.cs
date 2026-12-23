@@ -217,7 +217,7 @@ namespace Rocola
                     if (RocolaOsSustituidaNivel.Activa)
                     {
                         // (la 58) llega a una sonoridad casi fija: la mediana de las de Spotify medidas; con el MP3 danado, sin su pico ni sus picos
-                        RocolaOsSustituidaNivel.Supuesta su = RocolaOsSustituidaNivel.FijaActiva ? RocolaOsSustituidaNivel.Supone(RocolaOsSustituidaNivel.NivelDe(r.Cadena), mp3.Lufs, mp3.TpDb) : null;
+                        RocolaOsSustituidaNivel.Supuesta su = RocolaOsSustituidaNivel.FijaActiva ? RocolaOsSustituidaNivel.Supone(RocolaOsSustituidaNivel.NivelDe(r.Cadena), mp3.Lufs, mp3.TpCurvaDb) : null;
                         if (su != null)
                         {
                             float[] pk = su.Danado ? null : mp3.PicosEq;
@@ -335,8 +335,8 @@ namespace Rocola
             foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.DeSpotify(r.Cadena))
             {
                 if (m.Muda) continue;
-                ls.Add(m.Lufs); tps.Add(m.TpDb);
-                if (r.Cadena != 'B' || RocolaOsMedidaTabla.HuellaVale(m.HuellaB)) { lv.Add(m.Lufs); tv.Add(m.TpDb); }
+                ls.Add(m.Lufs); tps.Add(m.TpCurvaDb);   // (la 59) sin el margen de las puenteadas: aqui abajo se pone el de siempre
+                if (r.Cadena != 'B' || RocolaOsMedidaTabla.HuellaVale(m.HuellaB)) { lv.Add(m.Lufs); tv.Add(m.TpCurvaDb); }
             }
             if (lv.Count >= RocolaOsSpotifyMinimo) { ls = lv; tps = tv; }
             if (ls.Count >= RocolaOsSpotifyMinimo)

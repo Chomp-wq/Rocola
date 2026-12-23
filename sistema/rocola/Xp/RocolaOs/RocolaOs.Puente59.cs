@@ -7,13 +7,12 @@
 // Con la curva de la medida igual a la de ahora, nada de esto corre: todo como antes, bit a bit.
 //
 // LA MEDIDA PUENTE es una copia solo en memoria (Puente = true, HuellaB = la de ahora + «~puente»): nunca se escribe en la tabla, el repaso de fondo la
-// sigue contando como pendiente y no hace esperar («Preparando cancion…») a nadie. La curva del celular no va en la huella (solo su resumen): se guarda
+// sigue contando como pendiente (la cola tambien la vuelve a medir) y no hace esperar («Preparando cancion…») a nadie. La curva del celular no va en la huella (solo su resumen): se guarda
 // aparte en rocola_curvas_celular.txt (resumen TAB 41 decimas de dB) la primera vez que se usa.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Rocola
@@ -22,14 +21,19 @@ namespace Rocola
     {
         internal const string Marca = "~puente";
         internal const string ArchivoCurvas = "rocola_curvas_celular.txt";
-        // EL MARGEN DE PICO de una medida puente (dB). El pico no se puede calcular de los tercios: se le suma lo que cambia la sonoridad (si sube) y este
-        // margen. Numeros ajustados con 20 canciones enteras y 8 cambios de curva (--prueba-sonido59a CARPETA), para pasar del techo
-        // 0,35 dB como mucho; a cambio, hasta la nueva medida, alguna cancion que no cabe suena mas baja (hasta 2 dB; con la afinacion, hasta 3).
+        // EL MARGEN DE PICO de una medida puente (dB). El pico no se puede calcular de los tercios: se le suma lo que sube la sonoridad (si baja, NADA se
+        // resta: si el pico es del grave y la curva quita agudos, el pico no baja) y este margen. Ajustado con 60 fragmentos de musica real y 24 cambios
+        // de curva; lo que se suma de mas dura hasta que la cola o el repaso miden la cancion de nuevo. No es una garantia: en combinaciones raras
+        // (quitar la afinacion de 8 bandas) alguna cancion pasa del techo hasta 2 dB.
         internal const double MargenBaseDb = 0.3;        // siempre
-        internal const double MargenSubeDb = 0.5;        // si la curva sube mas de SubeDb en algun tercio de 200 Hz para arriba
+        internal const double MargenSubeDb = 0.5;        // si la curva sube mas de SubeDb en algun tercio de 200 Hz para arriba...
+        internal const double MargenPorDbSube = 0.3;     // ...y mas cuanto mas sube
+        internal const double MargenCelularDb = 1.7;     // si cambio la correccion del celular (se puso, se quito o es otra)
         internal const double MargenAfinaDb = 2.9;       // si cambio la afinacion de 8 bandas (formas libres) y sube algo: el pico se corrio hasta 2,1 dB
-        internal const double MargenPasoDb = 0.6;         // ademas, si sube el paso alto (mueve la fase y con ella los picos: se corrio hasta 1,1 dB)
+        internal const double MargenPasoDb = 0.6;        // ademas, si sube el paso alto (mueve la fase y con ella los picos: se corrio hasta 1,1 dB)
+        internal const double MargenBajaPasoDb = 1.0;    // ademas, por cada octava que BAJA el paso alto (entra grave que la sonoridad casi no cuenta)
         private const double SubeDesdeHz = 200.0, SubeDb = 1.0, SubeAlgoDb = 0.2;
+        private const double CambioMaxDb = 10.0;         // una correccion mayor que esta no se cree (renglon danado)
         // EL BAJO VIRTUAL sale de lo que el paso alto quita: al subirlo suena un poco mas de lo que dice la curva (dB por octava de paso alto, medido)
         internal const double BajoPorOctavaDb = 0.4;
 
@@ -77,6 +81,7 @@ namespace Rocola
 
         // ---------- la huella de la B, de vuelta a sus parametros ----------
         internal sealed class Huella { internal RocolaOsBillar2Params P; internal string Fijo; internal string Cel; }
+        private static bool Entre(double v, double a, double b) { return v >= a && v <= b; }   // (NaN: no)
         private static double D(string s) { return double.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture); }
         internal static Huella Lee(string h)
         {
@@ -89,12 +94,15 @@ namespace Rocola
                 RocolaOsBillar2Params p = new RocolaOsBillar2Params();
                 int i = 1;
                 double paso = D(t[i++]);
+                if (paso != 0 && !Entre(paso, RocolaOsBillar2Curva.PasoAltoMin, RocolaOsBillar2Curva.PasoAltoMax)) return null;   // (un renglon danado no se usa)
                 p.ConPasoAlto = paso > 0; if (paso > 0) p.PasoAltoHz = paso;
                 if (t[i].Length > 1 && t[i][0] == 'o') p.Orden = int.Parse(t[i++].Substring(1), CultureInfo.InvariantCulture);
                 if (t[i] == "plana") return null;
                 p.Inclinacion = D(t[i++]); p.ClaridadMenos = D(t[i++]); p.ClaridadMas = D(t[i++]);
+                if (!Entre(p.Inclinacion, RocolaOsBillar2Curva.InclinacionMin, RocolaOsBillar2Curva.InclinacionMax) || !Entre(p.ClaridadMenos, 0, RocolaOsBillar2Curva.ClaridadMenosMax)
+                    || !Entre(p.ClaridadMas, 0, RocolaOsBillar2Curva.ClaridadMasMax) || p.Orden < 1 || p.Orden > 8) return null;
                 if (t[i] == "-") i++;
-                else { p.Afinacion = new double[8]; for (int b = 0; b < 8; b++) p.Afinacion[b] = D(t[i++]); }
+                else { p.Afinacion = new double[8]; for (int b = 0; b < 8; b++) if (!Entre(p.Afinacion[b] = D(t[i++]), -24, 24)) return null; }
                 StringBuilder fijo = new StringBuilder("o").Append(p.Orden);   // lo que NO se puede puentear: tiene que ser igual
                 for (; i < t.Length; i++)
                 {
@@ -144,8 +152,11 @@ namespace Rocola
                         if (f >= SubeDesdeHz && f < 18000) sube = Math.Max(sube, c.Db[i]);
                     }
                     for (int i = 0; i < c.Eq.Length; i++) c.Eq[i] = Diferencia(EcualizadorDueno.Hz[i], a.P, b.P);
-                    c.Margen = sube > SubeAlgoDb && !MismaAfinacion(a.P.Afinacion, b.P.Afinacion) ? MargenAfinaDb : sube > SubeDb ? MargenSubeDb : MargenBaseDb;
+                    c.Margen = sube > SubeDb ? Math.Max(MargenSubeDb, MargenPorDbSube * sube) : MargenBaseDb;
+                    if (a.Cel != b.Cel) c.Margen = Math.Max(c.Margen, MargenCelularDb);
+                    if (sube > SubeAlgoDb && !MismaAfinacion(a.P.Afinacion, b.P.Afinacion)) c.Margen = Math.Max(c.Margen, MargenAfinaDb);
                     if (b.P.ConPasoAlto && (!a.P.ConPasoAlto || b.P.PasoAltoHz > a.P.PasoAltoHz)) c.Margen += MargenPasoDb;
+                    else if (a.P.ConPasoAlto && b.P.ConPasoAlto) c.Margen += MargenBajaPasoDb * Math.Log2(a.P.PasoAltoHz / b.P.PasoAltoHz);
                     if (a.Fijo.Contains(";bv2") && a.P.ConPasoAlto && b.P.ConPasoAlto) c.BajoDb = BajoPorOctavaDb * Math.Log2(b.P.PasoAltoHz / a.P.PasoAltoHz);
                 }
                 if (hechas.Count >= 32) hechas.Clear();
@@ -158,6 +169,7 @@ namespace Rocola
         internal static RocolaOsMedidaNueva Puentea(RocolaOsMedidaNueva m, string nueva)
         {
             if (m == null || m.Cadena != 'B' || m.Alg != RocolaOsMedidaNueva.Algoritmo || m.Muda || m.Tercios == null || m.HuellaB == null) return null;
+            if (!double.IsFinite(m.Lufs) || !double.IsFinite(m.TpDb)) return null;
             string vieja = m.HuellaB;
             bool noche = vieja.EndsWith(RocolaOsMedidaTabla.MarcaNoche, StringComparison.Ordinal);
             if (noche) vieja = vieja.Substring(0, vieja.Length - RocolaOsMedidaTabla.MarcaNoche.Length);
@@ -165,7 +177,8 @@ namespace Rocola
             if (c == null) return null;
             double dl = Form1.RocolaOsDeltaL(m.Tercios, c.Db, 44100, 'B');
             dl += c.BajoDb;
-            double pico = dl + c.Margen;
+            if (!(Math.Abs(dl) <= CambioMaxDb)) return null;
+            double pico = Math.Max(0.0, dl) + c.Margen;
             RocolaOsMedidaNueva r = m.Copia();
             r.Lufs = m.Lufs + dl; r.TpDb = m.TpDb + pico; r.PicoDb = m.PicoDb + pico;
             double total = 0;
@@ -177,20 +190,21 @@ namespace Rocola
             if (r.PicosEq != null) for (int i = 0; i < r.PicosEq.Length; i++) r.PicosEq[i] = (float)(m.PicosEq[i] + Math.Max(0.0, c.Eq[i]) + c.Margen);
             r.HuellaB = nueva + Marca + (noche ? RocolaOsMedidaTabla.MarcaNoche : "");
             r.Puente = true;
+            r.PuenteSobraDb = pico - dl;   // lo que el pico lleva de mas sobre la pura correccion de la curva
             return r;
         }
 
-        // la puente de esa medida para la curva de AHORA, hecha una sola vez por medida y curva
+        // la puente de esa medida para la curva de AHORA, hecha una sola vez por medida y curva. Se guarda en la propia medida (antes en una
+        // ConditionalWeakTable: con miles, cada limpieza de memoria de .NET tardaba unas 20 veces mas)
         private sealed class Hecha { internal string Huella; internal RocolaOsMedidaNueva M; }
-        private static readonly ConditionalWeakTable<RocolaOsMedidaNueva, Hecha> puenteadas = new ConditionalWeakTable<RocolaOsMedidaNueva, Hecha>();
         internal static RocolaOsMedidaNueva De(RocolaOsMedidaNueva m)
         {
             if (m == null) return null;
             string ya = RocolaOsCadenaB.HuellaAhora;
-            Hecha h;
-            if (puenteadas.TryGetValue(m, out h) && h.Huella == ya) return h.M;
+            Hecha h = m.PuenteHecha as Hecha;
+            if (h != null && h.Huella == ya) return h.M;
             h = new Hecha { Huella = ya, M = Puentea(m, ya) };
-            puenteadas.AddOrUpdate(m, h);
+            m.PuenteHecha = h;   // (una sola referencia: si dos hilos la hacen a la vez, queda una de las dos, iguales)
             return h.M;
         }
     }
