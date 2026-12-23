@@ -37,7 +37,7 @@ namespace Rocola
 
     internal sealed partial class GpuPanel
     {
-        private struct CnPieza { internal float X, Y, W, H, R, Al; internal bool Pastilla; }
+        private struct CnPieza { internal float X, Y, W, H, R, Al; internal bool Raya; }
         private readonly CnPieza[] cnPz = new CnPieza[16];
         private int cnPzN;
         private readonly Tarjeta.Vtx[] cnM = new Tarjeta.Vtx[9000];
@@ -85,10 +85,10 @@ namespace Rocola
         }
 
         // ---------------------------------------------------------------- las piezas de vidrio: se anotan y se les pone el reflejo del astro
-        private void CnAnota(float x, float y, float w, float h, float r, float al, bool pastilla = false)
+        private void CnAnota(float x, float y, float w, float h, float r, float al, bool raya = false)
         {
             if (cnPzN >= cnPz.Length || al <= .02f || w < 90f || h < 24f) return;
-            CnPieza p; p.X = x; p.Y = y; p.W = w; p.H = h; p.R = r; p.Al = al > 1f ? 1f : al; p.Pastilla = pastilla;
+            CnPieza p; p.X = x; p.Y = y; p.W = w; p.H = h; p.R = r; p.Al = al > 1f ? 1f : al; p.Raya = raya;
             cnPz[cnPzN++] = p;
             CnReflejo(p);
         }
@@ -129,7 +129,7 @@ namespace Rocola
                 if (fichaCuadro.Has && fichaCuadro.Bmp != null)
                 {
                     float w = fichaCuadro.Bmp.Width, h = fichaCuadro.Bmp.Height, u = h / 230f;
-                    CnAnota(fichaCuadro.X + 1f, fichaCuadro.Y + 1f, w - 3f, h - 3f, 16f * u, fichaCuadro.Alpha * WallOpacity);
+                    CnAnota(fichaCuadro.X + 1f, fichaCuadro.Y + 1f, w - 3f, h - 3f, 16f * u, fichaCuadro.Alpha * WallOpacity, true);
                 }
                 CnManda(false);
                 return;
@@ -152,11 +152,12 @@ namespace Rocola
                 return;
             }
             float al = ControlsOpacity * SceneAlpha();
-            if (v59N > 0) for (int i = 0; i < v59N; i++) CnAnota(v59[i].X, v59[i].Y, v59[i].W, v59[i].H, v59[i].R, v59[i].Alfa);
+            float a = .9f * Math.Max(.8f, Height / 1024f);   // (el centro de la raya horneada de los paneles)
+            if (v59N > 0) for (int i = 0; i < v59N; i++) CnAnota(v59[i].X + a, v59[i].Y + a, v59[i].W - 2f * a, v59[i].H - 2f * a, v59[i].R - a, v59[i].Alfa, true);
             else if (GlassPieces && GetPiezaRect != null && PiezasN > 0)
             {
                 Rectangle r = GetPiezaRect(0);
-                if (r.Width >= 90 && r.Height >= 40) CnAnota(r.X + 1f, r.Y + 1f, r.Width - 3f, r.Height - 3f, Math.Min(28f, Math.Min(r.Width, r.Height) / 4f), al);
+                if (r.Width >= 90 && r.Height >= 40) CnAnota(r.X + 1f, r.Y + 1f, r.Width - 3f, r.Height - 3f, Math.Min(28f, Math.Min(r.Width, r.Height) / 4f), al, true);
             }
             // las pastillas (las anoto el vidrio de antes) y la franja de abajo (no en el buscador: sus dos paneles ya gastan lo suyo)
             for (int i = 0; i < RocolaOsVidrio.Cuantas; i++)
@@ -188,7 +189,7 @@ namespace Rocola
         private void CnCanto(in CnPieza p)
         {
             int n, m;
-            if (p.Pastilla)   // (la 59) la pastilla: el canto sobre su raya, suave a los dos lados (una sola raya)
+            if (p.Raya)   // (la 59) pastillas, ficha y lista: el canto sobre su raya, suave a los dos lados (una sola raya)
             {
                 n = m = RocolaOsVidrio.AnilloPastilla(p.X, p.Y, p.W, p.H, p.R, 0f);   // (CnV ya resta el medio punto)
                 Array.Copy(RocolaOsVidrio.Mx, cnX, n); Array.Copy(RocolaOsVidrio.My, cnY, n);
@@ -214,11 +215,11 @@ namespace Rocola
                     float t0 = q / (float)partes, t1 = (q + 1) / (float)partes;
                     float ax = cnX[i] + (cnX[j] - cnX[i]) * t0, ay = cnY[i] + (cnY[j] - cnY[i]) * t0, bx = cnX[i] + (cnX[j] - cnX[i]) * t1, by = cnY[i] + (cnY[j] - cnY[i]) * t1;
                     uint ca = RocolaOsCnLz.Canto(((ax - x0) * dx + (ay - y0) * dy) / l2, p.Al), cb = RocolaOsCnLz.Canto(((bx - x0) * dx + (by - y0) * dy) / l2, p.Al);
-                    for (int lado = 0; lado < (p.Pastilla ? 2 : 1); lado++)
+                    for (int lado = 0; lado < (p.Raya ? 2 : 1); lado++)
                     {
-                        float[] qx = !p.Pastilla ? cnQx : lado == 0 ? RocolaOsVidrio.Fx : RocolaOsVidrio.Dx, qy = !p.Pastilla ? cnQy : lado == 0 ? RocolaOsVidrio.Fy : RocolaOsVidrio.Dy;
+                        float[] qx = !p.Raya ? cnQx : lado == 0 ? RocolaOsVidrio.Fx : RocolaOsVidrio.Dx, qy = !p.Raya ? cnQy : lado == 0 ? RocolaOsVidrio.Fy : RocolaOsVidrio.Dy;
                         float mx = qx[i] + (qx[j] - qx[i]) * t0, my = qy[i] + (qy[j] - qy[i]) * t0, nx = qx[i] + (qx[j] - qx[i]) * t1, ny = qy[i] + (qy[j] - qy[i]) * t1;
-                        uint fa = p.Pastilla ? ca & 0x00FFFFFFu : ca, fb = p.Pastilla ? cb & 0x00FFFFFFu : cb;
+                        uint fa = p.Raya ? ca & 0x00FFFFFFu : ca, fb = p.Raya ? cb & 0x00FFFFFFu : cb;
                         CnTri(ax, ay, ca, bx, by, cb, nx, ny, fb); CnTri(ax, ay, ca, nx, ny, fb, mx, my, fa);
                     }
                 }

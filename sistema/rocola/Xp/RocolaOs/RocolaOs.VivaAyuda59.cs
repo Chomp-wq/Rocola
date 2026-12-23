@@ -16,7 +16,7 @@ namespace Rocola
         private float rocolaOsSenalaX, rocolaOsSenalaY;
 
         // la pagina del globo tiene opciones que se deslizan (la de XP y las de Spotify)
-        private bool RocolaOsAyudaPaginaOpciones() { return asistenteEstado.Visible && !asistenteEstado.Guia && (asistenteEstado.Pagina == 0 || asistenteEstado.Pagina == 40 || asistenteEstado.Pagina == 41); }
+        private bool RocolaOsAyudaPaginaOpciones() { return asistenteEstado.Visible && !asistenteEstado.Guia && (asistenteEstado.Pagina == 0 || asistenteEstado.Pagina == 40 || asistenteEstado.Pagina == 41 || asistenteEstado.Pagina == 42 || asistenteEstado.Pagina == 43); }
 
         // a que senala: en la pregunta, a la opcion elegida (por donde va la luz); en la guia, a lo que hay que usar
         private void RocolaOsAyudaSenala(float cx, float cy, float r, AsistenteExpresionGpu e)
@@ -25,8 +25,10 @@ namespace Rocola
             if (r < 4f) return;
             if (GuiaSenala)
             {
-                float dx = asistenteEstado.Objetivo.X + asistenteEstado.Objetivo.Width * .5f - cx;
-                rocolaOsSenala = dx >= 0 ? 1 : -1;
+                // la misma cuenta que ExpresionGuia (la que levanta la mano): si no, el dedo sale en la otra
+                RectangleF o = asistenteEstado.Objetivo;
+                float dx = o.X + o.Width * .5f - cx, dy = o.Y + o.Height * .5f - cy, l = (float)Math.Sqrt(dx * dx + dy * dy);
+                rocolaOsSenala = l <= 1f || dx / l >= -.25f ? 1 : -1;
                 rocolaOsSenalaX = rocolaOsSenala > 0 ? e.ManoDerX : e.ManoIzqX;
                 rocolaOsSenalaY = rocolaOsSenala > 0 ? e.ManoDerY : e.ManoIzqY;
             }

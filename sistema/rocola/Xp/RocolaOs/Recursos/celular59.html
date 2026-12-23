@@ -497,7 +497,7 @@ async function busca(intento,desde){
   /* Spotify contesta despues: se le vuelve a preguntar a la rocola un par de veces */
   const falta=(+j.buscando&&i<8)||(!desde&&(S.tipo=='todo'||S.tipo=='spotify')&&!(j.spotify||[]).length&&!+j.frenado&&sp&&sp.ok&&i<2);
   S.buscando=!!falta;
-  if(falta)S.t=setTimeout(()=>{if(turno==S.turno&&vista()=='buscar')busca(i+1)},[700,1500][i]||2000);
+  if(falta)S.t=setTimeout(()=>{if(turno==S.turno)busca(i+1)},[700,1500][i]||2000);
   pinta()}
 function escrito(v){
   S.q=v;S.turno++;S.ambos=false;S.puestas={};S.r=null;clearTimeout(S.t);
@@ -559,6 +559,8 @@ V.cambios=()=>{
 /* una sola manera de decir las horas: con AM y PM */
 const hh12=(h,m)=>((h+11)%12+1)+(m?':'+m:'')+'\u00a0'+(h%24<12?'AM':'PM');
 const picoHoras=p=>String(p==null?'':p).replace(/(\d{1,2}):(\d\d)/g,(x,h,m)=>hh12(+h,m=='00'?'':m));
+// en un texto de la rocola, solo lo que va tras «hoy», «ayer», «a las», una fecha o «·» es hora del dia (una duracion «3:45» no se toca)
+const horas12=t=>String(t==null?'':t).replace(/(hoy|ayer|las|ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|\d\d[\/-]\d\d|·)([ \u00a0])(\d{1,2}):(\d\d)(?!:?\d)/g,(x,a,e,h,m)=>a+e+hh12(+h,m));
 function barras(h){
   const mx=Math.max(1,...h.map(x=>x[1]));let pico=0;h.forEach((x,i)=>{if(x[1]>h[pico][1])pico=i});
   const paso=Math.max(1,Math.ceil(h.length/4));
@@ -605,8 +607,8 @@ function filaAj(t,f,x){
     return `<div class="fr${x.g?' g':''}" data-k="${id}"><div class="f" style="gap:10px"><span class="e sube_">${nom}</span><b class="num">${esc(x.tv)}</b></div><div class="vol" style="margin-top:9px"><button type="button" data-a="aj-paso" data-v="-1" ${at} aria-label="Menos: ${esc(x.n)}"${dis}>−</button><div class="bar"${x.g?'':' data-bar="aj"'} ${at} role="slider" aria-label="${esc(x.n)}" aria-valuemin="${x.min}" aria-valuemax="${x.max}" aria-valuenow="${x.v}"><i style="width:${pct}%"></i></div><button type="button" data-a="aj-paso" data-v="1" ${at} aria-label="Más: ${esc(x.n)}"${dis}>+</button></div>${x.fab!=null?`<div class="ch">De fábrica: ${esc(x.fab)}</div>`:''}${desc}</div>`}
   if(k=='e')return `<div class="fr${x.g?' g':''}" data-k="${id}"><div class="sube_">${nom}</div>${x.d?`<div class="pq">${esc(x.d)}</div>`:''}<div class="opc">${x.o.map((o,i)=>`<button type="button" class="${i==x.v?'s':''}" data-a="aj-opc" ${at} ${nm} data-v="${i}" aria-pressed="${i==x.v}"${dis}>${esc(o)}</button>`).join('')}</div>${x.g?`<div class="mot">${esc(x.g)}</div>`:''}</div>`;
   if(k=='b'){const fuera_=x.b.some(b=>b.fuera);return `<div class="fr" data-k="${id}">${x.b.map((b,i)=>`<button type="button" class="bt s" data-a="aj-bot" ${at} data-b="${i}" data-l="${esc(b.t)}"${b.g?' disabled':''}>${esc(b.t)}</button>`).join('')}${fuera_?'<p class="ch">Esto solo se hace en la rocola.</p>':''}</div>`}
-  if(k=='t')return x.t?`<div class="fr tx${x.grande?' lg':''}" data-k="${id}">${x.luz?`<span class="pto l${x.luz}"></span>`:''}${esc(x.t)}</div>`:'';
-  if(k=='l')return `<div class="fr" data-k="${id}">${x.i.map((r,i)=>{const et=x.el?'button':'div';return `<${et} class="r"${x.el?` type="button" data-a="aj-lis" ${at} data-i="${i}"`:''} style="min-height:48px"><span class="e sube_">${i==x.sel?'<b class="am_">'+esc(r[0])+'</b>':esc(r[0])}</span><span class="pq">${esc(r[1])}</span></${et}>`}).join('')}${x.i.length?'':'<p class="pq">Nada por ahora.</p>'}</div>`;
+  if(k=='t')return x.t?`<div class="fr tx${x.grande?' lg':''}" data-k="${id}">${x.luz?`<span class="pto l${x.luz}"></span>`:''}${esc(horas12(x.t))}</div>`:'';
+  if(k=='l')return `<div class="fr" data-k="${id}">${x.i.map((r,i)=>{const et=x.el?'button':'div';return `<${et} class="r"${x.el?` type="button" data-a="aj-lis" ${at} data-i="${i}"`:''} style="min-height:48px"><span class="e sube_">${i==x.sel?'<b class="am_">'+esc(r[0])+'</b>':esc(r[0])}</span><span class="pq">${esc(horas12(r[1]))}</span></${et}>`}).join('')}${x.i.length?'':'<p class="pq">Nada por ahora.</p>'}</div>`;
   if(k=='barra')return x.f<0?'':`<div class="fr" data-k="${id}"><div class="barrita"><i style="width:${Math.round(x.f*100)}%"></i></div></div>`;
   if(k=='curva')return `<div class="fr" data-k="${id}">${curva(x)}</div>`;
   return''}
@@ -775,7 +777,7 @@ V.recorrido=()=>{const R=E.ideas&&E.ideas.recorrido;if(!R)return cab('Recorrido 
   h+=`<div class="f" data-k="r" style="gap:6px"><button type="button" class="mo" data-a="rec-suena" data-v="izq"${R.puede?'':' disabled'}>Izquierda</button><button type="button" class="mo" data-a="rec-suena" data-v="der"${R.puede?'':' disabled'}>Derecha</button><button type="button" class="mo" data-a="rec-para">Parar</button></div><p class="pq" data-k="e" role="status">${esc(R.suena?'Suena el ruido por la '+(R.lado=='der'?'derecha':'izquierda')+' ('+R.restan+' s).':R.puede?'':R.motivo)}</p>`;
   h+=zonas().map((z,i)=>`<div data-k="z${i}" style="margin-top:10px"><b class="sube_">${esc(z)}</b><div class="seg">${NOTAS.map(n=>`<button type="button" data-a="nota" data-i="${i}" data-v="${n[0]}" class="${no[z]==n[0]?'s':''}" aria-pressed="${no[z]==n[0]}">${n[1]}</button>`).join('')}</div></div>`).join('');
   h+=`<div class="f" data-k="ag" style="gap:8px;margin-top:12px"><input type="text" id="idZn" class="cam e" data-fijo="zn" maxlength="30" placeholder="Otro lugar" aria-label="Otro lugar" style="margin:0"><button type="button" class="pil" data-a="zona-agrega">Agregar</button></div><button type="button" class="bt" data-k="g" data-a="rec-guarda">Guardar el recorrido</button>`;
-  if((R.ultimos||[]).length)h+=`<h3 data-k="hu">Últimos recorridos</h3><div data-k="u">${R.ultimos.map(u=>`<p class="pq sube_"><b>${esc(u.cuando)}</b>: ${u.zonas.map(z=>esc(z.z)+' → '+esc((NOTAS.find(n=>n[0]==z.n)||[0,z.n])[1])).join(' · ')}</p>`).join('')}</div>`;
+  if((R.ultimos||[]).length)h+=`<h3 data-k="hu">Últimos recorridos</h3><div data-k="u">${R.ultimos.map(u=>`<p class="pq sube_"><b>${esc(horas12(u.cuando))}</b>: ${u.zonas.map(z=>esc(z.z)+' → '+esc((NOTAS.find(n=>n[0]==z.n)||[0,z.n])[1])).join(' · ')}</p>`).join('')}</div>`;
   return h};
 /* encargados (con su QR) */
 V.encargados=()=>{const t=E.t55tel||{},no=t.agregaSeguro===false,q=D.qr;
@@ -796,7 +798,7 @@ const fil=(t,sub,btn)=>`<div class="r"><span class="e sube_"><b>${t}</b>${sub?`<
 const bp=(a,txt,mas,off)=>`<button type="button" class="pil" data-a="${a}" ${mas||''}${off?' disabled':''}>${txt}</button>`;
 V.revisar=()=>{const r=D.rev;let h=cab('Revisar la música');
   if(!r)return h+cargando;if(r._mal)return h+vacio('No está en esta rocola.');
-  h+=`<p data-k="t">${r.hay?'Revisada '+esc(r.cuando)+': '+r.discos+' discos y '+r.canciones+' canciones. Solo mira y avisa: <b>nada se borra de verdad</b>.':'Aún no se ha revisado: se revisa sola una vez al día con la rocola libre.'}${r.corriendo?' Revisando ahora…':''}</p>${r.aviso?`<p class="mot" data-k="av">Lo último no salió: ${esc(r.aviso)}</p>`:''}<button type="button" class="bt" data-k="ya" data-a="rev-ya"${r.corriendo?' disabled':''}>Revisar ahora</button><p class="pq" data-k="est">${esc(D.revTx||'')}</p>`;
+  h+=`<p data-k="t">${r.hay?'Revisada '+esc(horas12(r.cuando))+': '+r.discos+' discos y '+r.canciones+' canciones. Solo mira y avisa: <b>nada se borra de verdad</b>.':'Aún no se ha revisado: se revisa sola una vez al día con la rocola libre.'}${r.corriendo?' Revisando ahora…':''}</p>${r.aviso?`<p class="mot" data-k="av">Lo último no salió: ${esc(r.aviso)}</p>`:''}<button type="button" class="bt" data-k="ya" data-a="rev-ya"${r.corriendo?' disabled':''}>Revisar ahora</button><p class="pq" data-k="est">${esc(D.revTx||'')}</p>`;
   const sec=(k,t,n,cuerpo,vac)=>`<div data-k="${k}"><h2>${t} <span class="pq num">${n}</span></h2>${cuerpo?`<div class="t">${cuerpo}</div>`:vacio(vac)}</div>`;
   h+=sec('par','Artistas que se parecen',r.nPar||0,(r.par||[]).map(p=>`<div class="fr">${p.n.map((n,k)=>`<div class="f"><b class="e sube_">${esc(n)}</b><span class="pq">${dn(p.d[k])}</span></div>`).join('')}<div class="dos"><button type="button" class="bt" data-a="rev-art" data-v="juntar" data-id="${esc(p.k)}">Juntar</button><button type="button" class="bt s" data-a="rev-art" data-v="distintos" data-id="${esc(p.k)}">Son distintos</button></div></div>`).join(''),'No hay artistas que se parezcan.');
   h+=sec('rep','Canciones repetidas',r.nRep||0,(r.rep||[]).map(q=>`<div class="fr"><b class="sube_">${esc(q.t)}</b> <span class="pq">· ${esc(q.a)}</span>${q.c.map(x=>fil('en «'+esc(x.d)+'»',mmss(x.s)+(x.e?' · a la papelera en un momento':'')+(x.no?' · '+esc(x.no):''),bp('rev-borra','Borrar',`data-r="${esc(x.r)}" data-q="${esc('«'+q.t+'» en «'+x.d+'»')}"`,x.no||x.e))).join('')}</div>`).join(''),'No hay canciones repetidas.');
@@ -865,18 +867,20 @@ H['opc-fila']=x=>{const q=cola()[x.i];if(!q||q.k!=x.k)return titH('Esa canción 
   return `<div class="f" style="gap:12px;margin-bottom:8px">${poS(q,58)}<div class="e"><b class="n2" style="font-size:18px">${esc(q.t)}</b><span class="pq">${esc(q.a)}</span></div></div><div class="t" style="margin:0">${q.i>0?`<button type="button" class="r" data-a="f-sig">${gi('arr','am_')}<b class="e">Que sea la siguiente</b></button><button type="button" class="r" data-a="f-mueve" data-v="-1">${gi('arr','am_')}<b class="e">Subir un lugar</b></button>`:''}${q.i<n-1?`<button type="button" class="r" data-a="f-mueve" data-v="1">${gi('aba','am_')}<b class="e">Bajar un lugar</b></button>`:''}${!esEnc()?`<button type="button" class="r" data-a="f-quita">${gi('bas','ro_')}<b class="e">Quitar de la fila</b></button>`:''}</div>`+cancela};
 H.pt=x=>`<div class="f" style="gap:12px;margin-bottom:8px">${po(url(x.pv,'',0,x.tapa),58)}<div class="e"><b class="n2" style="font-size:18px">${esc(x.titulo)}</b><span class="pq">${esc(x.artista)}</span></div></div><div class="t" style="margin:0"><button type="button" class="r" data-a="pt-sig">${gi('arr','am_')}<b class="e">Que sea la siguiente</b></button><button type="button" class="r" data-a="pt-fin">${gi('aba','am_')}<b class="e">Al final de la fila</b></button>${x.disco&&E.c59?`<button type="button" class="r" data-a="pt-disco">${gi('bil','am_')}<b class="e">Ver el disco</b></button>`:''}${BAN.esc&&!esEnc()?`<button type="button" class="r" data-a="pt-esconde">${gi('ojo')}<b class="e">Esconder de la rocola</b></button>`:''}</div>`+cancela;
 H.esconde=x=>titH('¿Esconder «'+esc(x.titulo)+'»?','Ya no sale en la pared ni en el buscador. El archivo no se toca. La devuelves cuando quieras en «Escondidas».')+`<button type="button" class="bt" data-a="esc-si">${x.esDisco?'Esconder el disco':'Esconder'}</button>${!x.esDisco&&x.disco?`<button type="button" class="bt s" data-a="esc-disco">Esconder todo el disco «${esc(x.disco)}»</button>`:''}`+cancela;
-H.algo=()=>D.algo?titH('Apuntado','Guardado a las '+esc(D.algo)+' con lo que pasó en esos minutos.')+(D.algoQue=='sono_mal'&&!esEnc()?sonoMalHtml():'')+`<button type="button" class="bt" data-a="cierra">Listo</button>`:titH('¿Qué pasó?','Elige una; queda apuntado con la hora.')+[['moneda','Se tragó una moneda'],['trabo','Se trabó'],['sono_mal','Sonó mal'],['otra','Otra cosa']].map(x=>`<button type="button" class="bt s" data-a="algo" data-v="${x[0]}" style="min-height:58px">${x[1]}</button>`).join('')+(D.smTodas&&D.smTodas.length&&!esEnc()?`<button type="button" class="bt s" data-a="sm-ver">Oír lo apuntado como «Sonó mal»</button>`:'')+cancela;
+H.algo=()=>D.algo?titH('Apuntado','Guardado a las '+esc(picoHoras(D.algo))+' con lo que pasó en esos minutos.')+(D.algoQue=='sono_mal'&&!esEnc()?sonoMalHtml():'')+`<button type="button" class="bt" data-a="cierra">Listo</button>`:titH('¿Qué pasó?','Elige una; queda apuntado con la hora.')+[['moneda','Se tragó una moneda'],['trabo','Se trabó'],['sono_mal','Sonó mal'],['otra','Otra cosa']].map(x=>`<button type="button" class="bt s" data-a="algo" data-v="${x[0]}" style="min-height:58px">${x[1]}</button>`).join('')+(D.smTodas&&D.smTodas.length&&!esEnc()?`<button type="button" class="bt s" data-a="sm-ver">Oír lo apuntado como «Sonó mal»</button>`:'')+cancela;
 /* con sono_mal_lista=1: las ultimas 5, las haya apuntado quien sea */
-H.sonomal=()=>titH('Sonó mal','Las últimas veces que se apuntó.')+(D.smTodas||[]).map((x,i)=>`<div class="t" data-k="sml${i}" style="margin-bottom:12px"><b>${esc(x.cuando)}</b><p style="white-space:pre-line;text-align:left;font-size:17px;line-height:1.35">${esc(x.texto)}</p>${smOir(x)}</div>`).join('')+`<button type="button" class="bt s" data-a="cierra">Cerrar</button>`;
+H.sonomal=()=>titH('Sonó mal','Las últimas veces que se apuntó.')+(D.smTodas||[]).map((x,i)=>`<div class="t" data-k="sml${i}" style="margin-bottom:12px"><b>${esc(horas12(x.cuando))}</b><p style="white-space:pre-line;text-align:left;font-size:17px;line-height:1.35">${esc(x.texto)}</p>${smOir(x)}</div>`).join('')+`<button type="button" class="bt s" data-a="cierra">Cerrar</button>`;
 const smOir=x=>D.smUrl&&D.smF==x.f?`<audio controls data-k="sma" data-fijo="${esc(x.f)}" src="${esc(D.smUrl)}" style="width:100%;min-height:48px"></audio>`:`<button type="button" class="bt s" data-k="smb" data-a="sm-oir" data-v="${esc(x.f)}">Oír la grabación (20 segundos)</button>`;
 /* «Sonó mal»: lo apuntado y la grabación de esos 20 segundos (solo el teléfono del dueño) */
-function sonoMalHtml(){const l=D.sm;if(!l||!l.length)return `<p class="ch" data-k="sm0">${l?'':'Preparando la grabación…'}</p>`;const x=l[0];
+function sonoMalHtml(){const l=D.sm;if(!l||!l.length)return `<p class="ch" data-k="sm0">${l?(D.smNoSe?'Quedó apuntado. No se pudo leer la grabación.':'Quedó apuntado, pero sin grabación.'):'Preparando la grabación…'}</p>`;const x=l[0];
   return `<div class="t" data-k="sm"><p style="white-space:pre-line;text-align:left;font-size:17px;line-height:1.35">${esc(x.texto)}</p>${smOir(x)}</div>`}
 async function sonoMalLee(vez){
+  let bien=false;   /* una lectura fallida no dice nada: se sigue preguntando, y «sin grabación» solo si la última contestó */
   for(let i=0;i<20;i++){const j=await trae('api/sonomal');if(D.smVez!=vez)return;
-    if(!j||j._mal){D.sm=[];break}
-    if(j.lista&&j.lista.length&&j.lista[0].f!=D.smAntes){D.sm=j.lista;break}
+    bien=!!j&&!j._mal;
+    if(bien&&j.lista&&j.lista.length&&j.lista[0].f!=D.smAntes){D.sm=j.lista;break}
     await new Promise(r=>setTimeout(r,700))}
+  D.smNoSe=!bien;
   if(!D.sm)D.sm=[];
   pinta()}
 H.revisa=x=>{const r=D.rv;if(!r)return titH('Revisando «'+esc(x.n)+'»','La rocola está revisando…')+cancela;
@@ -964,7 +968,7 @@ const A={
     const ids=j.ids||[];avisa(`<b>Entraron ${j.entraron}</b>${j.fuera?' ('+j.fuera+' ya no cupieron)':''}${j.min?'<br>Empieza en unos '+j.min+' min':''}`,ids.length?'Deshacer':'',()=>manda('api/c59/quita-varias',{ids:ids.join(',')}))},
   revisa:el=>{const n={nosuena:'No suena',spotify:'Spotify no sirve',semal:'Se ve mal',lenta:'Va lenta'}[el.dataset.v];D.rv=null;hoja('revisa',{n:n});trae('api/c59/revisa',{que:el.dataset.v}).then(j=>{if(j&&!j._mal){D.rv=j;pinta()}else if(hojaAct()=='revisa')cierraHoja()})},
   'revisa-boton':()=>{const r=D.rv;if(/pitido/.test(r.ruta))manda(r.ruta).then(j=>{if(j)avisa('Sonó el pitido')});else trasHoja(()=>rutaBoton(r.ruta))},
-  algo:async el=>{const que=el.dataset.v;D.sm=null;D.smUrl=null;D.smAntes='';if(que=='sono_mal'&&!esEnc()){const a=await trae('api/sonomal');D.smAntes=a&&a.lista&&a.lista[0]?a.lista[0].f:''}
+  algo:async el=>{const que=el.dataset.v;D.sm=null;D.smNoSe=false;D.smUrl=null;D.smAntes='';if(que=='sono_mal'&&!esEnc()){const a=await trae('api/sonomal');D.smAntes=a&&a.lista&&a.lista[0]?a.lista[0].f:''}
     const j=await manda('api/t55/algo-paso',{que:que});if(j&&j.apuntado){D.algo=j.apuntado;D.algoQue=que;pinta();if(que=='sono_mal'&&!esEnc())sonoMalLee(D.smVez=(D.smVez||0)+1)}},
   'sm-ver':()=>hoja('sonomal'),
   'sm-oir':async el=>{const f=el.dataset.v;try{const r=await fetch(B+'descarga/sonomal.wav?f='+enc(f),{cache:'no-store'});if(!r.ok)throw 0;D.smUrl=URL.createObjectURL(await r.blob());D.smF=f;pinta();const a=$('audio');if(a)a.play().catch(()=>{})}catch(e){avisa('No se pudo bajar la grabación')}},

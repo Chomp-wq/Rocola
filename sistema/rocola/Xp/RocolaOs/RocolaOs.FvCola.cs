@@ -332,8 +332,8 @@ namespace Rocola
             // (VIS2, 15-12-2026: «cuida los espacios, nada debe estar muy junto») la tarjeta de la fila sube hasta 14 px sobre la de «A CONTINUACION» (sin pisar la pared: se queda a 2 px de
             // la rejilla) para darle aire a las tres; tapa la de XP por completo
             int sube = Math.Max(0, Math.Min(14, box.Y - (albumView != null ? albumView.Bounds.Bottom : box.Y - 14) - 2));
-            // (la 59) centrada en la franja: ~5 px arriba y abajo (antes pegada a la raya de arriba y con 10 libres abajo)
-            box = new Rectangle(box.X, box.Y - sube + Math.Min(5, sube), box.Width, box.Height + sube);
+            // (la 59) un pelo mas abajo para no pegarse a la raya de arriba, y acaba antes de las barras de avance (no las tapa)
+            box = new Rectangle(box.X, box.Y - sube + Math.Min(2, sube), box.Width, box.Height + sube - Math.Min(2, sube) - 1);
             int filas = Math.Min(3, queue.Count);
             // con tres, menos aire entre renglones para que el nombre se lea
             int padV = filas == 3 ? 4 : 7, entre = filas == 3 ? 1 : 3;

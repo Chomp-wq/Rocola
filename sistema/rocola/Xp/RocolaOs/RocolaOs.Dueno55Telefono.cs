@@ -17,7 +17,7 @@ namespace Rocola
     public partial class Form1
     {
         // lo que el buscador propio de «Cosas escondidas» encontro (token -> Track o Album), 10 minutos
-        private sealed class DuenoHallado { internal object Dato; internal long Hasta; }
+        private sealed class DuenoHallado { internal object Dato; internal long Hasta; internal string Tel; }
         private readonly Dictionary<string, DuenoHallado> duenoHallados = new Dictionary<string, DuenoHallado>(StringComparer.Ordinal);
 
         private static string DQ(string s) { return RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(s ?? "")); }
@@ -75,7 +75,7 @@ namespace Rocola
                 case "buscar":
                     if (!RocolaOsDueno.EsconderTel) break;
                     q.TryGetValue("q", out v);
-                    return TfRespuesta("\"halla\":" + RocolaOsDuenoBusca(v));
+                    return TfRespuesta("\"halla\":" + RocolaOsDuenoBusca(nombre, v));
                 case "esconder":
                 {
                     if (!RocolaOsDueno.EsconderTel) break;
@@ -294,12 +294,12 @@ namespace Rocola
         }
 
         // el buscador propio (canciones y discos de la musica de la rocola), por si «Pedir musica» esta apagado o para esconder un disco entero
-        private string RocolaOsDuenoBusca(string texto)
+        private string RocolaOsDuenoBusca(string nombre, string texto)
         {
             texto = (texto ?? "").Trim(); if (texto.Length > 80) texto = texto.Substring(0, 80);
             long ahora = Environment.TickCount64;
             foreach (string k in new List<string>(duenoHallados.Keys)) if (duenoHallados[k].Hasta < ahora) duenoHallados.Remove(k);
-            if (duenoHallados.Count > 400) duenoHallados.Clear();
+            if (duenoHallados.Count > 400) TfPodaViejos(duenoHallados, 300, v => v.Hasta, v => v.Tel);
             string norm = MotorBusqueda.Normaliza(texto);
             StringBuilder s = new StringBuilder(2048);
             s.Append("{\"q\":").Append(RocolaOsTelefonoServidor.Q(texto)).Append(",\"lista\":[");
@@ -316,7 +316,7 @@ namespace Rocola
                     bool todas = true;
                     foreach (string t in toks) if (t.Length > 0 && key.IndexOf(t, StringComparison.Ordinal) < 0) { todas = false; break; }
                     if (!todas) continue;
-                    string id = TfToken(); duenoHallados[id] = new DuenoHallado { Dato = a, Hasta = ahora + 600000 };
+                    string id = TfToken(); duenoHallados[id] = new DuenoHallado { Dato = a, Hasta = ahora + 600000, Tel = nombre };
                     s.Append(n++ > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"disco\":true,\"t\":").Append(DQ(a.Name)).Append(",\"a\":").Append(DQ(a.Artist)).Append(",\"c\":").Append(a.Tracks.Count).Append('}');
                     nd++;
                 }
@@ -327,7 +327,7 @@ namespace Rocola
                     if (nc >= 12) break;
                     if (si.Kind != 2 || si.TrackRef == null || string.IsNullOrEmpty(si.TrackRef.Path) || !vistas.Add(si.TrackRef.Path)) continue;
                     if (RocolaOsAliasEsconder.Cancion(si.TrackRef.Path) || (si.AlbumRef != null && RocolaOsAliasEsconder.Disco(si.AlbumRef.Folder))) continue;
-                    string id = TfToken(); duenoHallados[id] = new DuenoHallado { Dato = si, Hasta = ahora + 600000 };
+                    string id = TfToken(); duenoHallados[id] = new DuenoHallado { Dato = si, Hasta = ahora + 600000, Tel = nombre };
                     s.Append(n++ > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"disco\":false,\"t\":").Append(DQ(TelTitulo(si.TrackRef.Title, si.TrackRef.Path))).Append(",\"a\":").Append(DQ(RocolaOsD59bQuien(si.AlbumRef, si.TrackRef, si.TrackRef.Artist)))
                      .Append(",\"d\":").Append(DQ(si.TrackRef.Album)).Append('}');
                     nc++;

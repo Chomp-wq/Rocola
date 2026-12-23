@@ -649,6 +649,7 @@ namespace Rocola
         // desde el buscador que no estaba en la letra ♫ vuelve al buscador. true = ya lo atendio; si no (y sin el modo), BackToAlbums de XP.
         private bool RocolaOsSpotifyDiscoRegresa()
         {
+            if (RocolaOsAdvRegresaDisco()) return true;   // (la 59) el disco abierto desde «No me acuerdo quien canta»: a las 8 portadas
             RocolaOsSpotifyVuelta v = rocolaOsSpVueltaDisco;
             if (v == null || !ReferenceEquals(currentAlbum, rocolaOsSpVueltaAlbum)) return false;
             rocolaOsSpVueltaDisco = null; rocolaOsSpVueltaAlbum = null;

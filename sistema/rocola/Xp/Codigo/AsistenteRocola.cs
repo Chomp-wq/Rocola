@@ -207,7 +207,7 @@ namespace Rocola
             if (!AsistenteCapturaEntrada) return false;   // guiando: el boton hace lo suyo de siempre
             if (!asistenteVisible) return true;           // regreso animado: no activar nada debajo
             if (unchecked(Environment.TickCount - asistenteInicioTick) < 450) return true;
-            if (repeticion) return true;                  // mantener un boton no recorre varias opciones
+            if (repeticion) return true; if (RocolaOsAdvTecla(kc)) return true;   // mantener un boton no recorre varias opciones   // ROCOLA OS g2403: (XP) if (repeticion) return true;                  // mantener un boton no recorre varias opciones — (la 59) «No me acuerdo quién canta» (RocolaOs/RocolaOs.AdivinaPantalla.cs); sin partida abierta, igual
             if (IsBack(kc)) { if (!RocolaOsAsistenteAtras()) CierraAsistente(); }   // ROCOLA OS g78: (XP) if (IsBack(kc)) CierraAsistente(); — ROJO en la pregunta de Spotify vuelve a la de XP (RocolaOs/RocolaOs.Asistente.cs; en la de XP y sin Spotify, false: se cierra, como XP)
             else if (IsLeft(kc) || IsUp(kc)) SeleccionaAsistente(asistenteSeleccion - 1);
             else if (IsRight(kc) || IsDown(kc)) SeleccionaAsistente(asistenteSeleccion + 1);
@@ -232,7 +232,7 @@ namespace Rocola
             if (!asistenteVisible) return;
             if (!AsistentePermitido()) { CierraAsistente(); return; }
             int ahora = Environment.TickCount;
-            switch (PasoDespedida(ahora, asistenteActividadTick, asistenteAdiosTick))
+            switch (RocolaOsAdvPaso(PasoDespedida(ahora, asistenteActividadTick, asistenteAdiosTick)))   // ROCOLA OS g2404: (XP) switch (PasoDespedida(ahora, asistenteActividadTick, asistenteAdiosTick)) — (la 59) «No me acuerdo quién canta» (RocolaOs/RocolaOs.AdivinaPantalla.cs); sin partida abierta, igual
             {
                 case 1: asistenteAdiosTick = ahora == 0 ? 1 : ahora; AnimaAsistente(AsistenteGestoGpu.Despedir); break;   // 45 s quieta: se despide
                 case 2: CierraAsistente(); return;                                                                      // y se va

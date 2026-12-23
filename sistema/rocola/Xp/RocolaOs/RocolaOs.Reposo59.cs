@@ -241,11 +241,11 @@ namespace Rocola
             using (SKPaint azul = new SKPaint { Color = new SKColor(155, 208, 255) })
             {
                 FormatoTexto centro = new FormatoTexto(); centro.Horizontal = Alinea.Centro; centro.Vertical = Alinea.Centro; centro.Banderas = BanderasTexto.SinPartir;
-                float pxUno = pxN;   // un solo tamano para todas las casillas, hasta un 74 %
+                float pxUno = pxN;   // un solo tamano para todas las casillas, hasta un 74 % (si alguna ni asi cabe, todas al 74 % y esa desliza)
                 using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(familia, pxN, true))
                 {
                     float twN = cw - (5 + (alto - 10f) + bola * .38f + 2f * s) - 5f;
-                    for (int i = 0; i < qt.Length; i++) { float m = TextoGdiPlus.Mide(RocolaOsRep59SinCero(qt[i] ?? ""), f, ajuste, SizeF.Empty, null).Width; float c = m > twN - 3f ? (float)Math.Floor(pxN * (twN - 4f) / m) : pxN; if (c >= pxN * .74f) pxUno = Math.Min(pxUno, c); }
+                    for (int i = 0; i < qt.Length; i++) { float m = TextoGdiPlus.Mide(RocolaOsRep59SinCero(qt[i] ?? ""), f, ajuste, SizeF.Empty, null).Width; float c = m > twN - 3f ? (float)Math.Floor(pxN * (twN - 4f) / m) : pxN; pxUno = Math.Min(pxUno, Math.Max(c, (float)Math.Floor(pxN * .74f))); }
                 }
                 for (int i = 0; i < qt.Length; i++)
                 {

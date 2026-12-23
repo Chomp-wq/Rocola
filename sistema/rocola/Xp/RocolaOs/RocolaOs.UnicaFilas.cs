@@ -129,7 +129,7 @@ namespace Rocola
         internal sealed class UnicaFilaDeslizador : UnicaMando
         {
             public string Desc; public Func<string> Motivo; public Func<int, string> Texto;
-            public int Min, Max, Paso = 1; public bool Compacto; public Func<int> MinFn, MaxFn;
+            public int Min, Max, Paso = 1; public bool Compacto; public int ValorAncho = AnchoValor; public Func<int> MinFn, MaxFn;   // (ValorAncho: un valor con palabras largas pide mas sitio)
             private Deslizador sl; private Rotulo nm, vl, ds; private UnicaEtiqueta tag;
             private bool poniendo; private int ancho, altoNm, altoDs, curMin, curMax; private string motivoVisto;
             private const int AnchoValor = 88, AnchoValorCompacto = 74, AnchoNombreCompacto = 68;
@@ -203,16 +203,16 @@ namespace Rocola
                     ds.SetBounds(x, y + 22, w, 0);
                     return;
                 }
-                int nmAncho = w - AnchoValor;
+                int nmAncho = w - ValorAncho;
                 if (tag != null) nmAncho = Math.Min(nmAncho, TextoGdi.Mide(Nombre, U.FNom).Width + 6);
                 nm.SetBounds(x, y, nmAncho, 20);
-                vl.SetBounds(x + w - AnchoValor, y, AnchoValor, 20);
+                vl.SetBounds(x + w - ValorAncho, y, ValorAncho, 20);
                 sl.SetBounds(x, y + 20, w, 22);
                 ds.SetBounds(x, y + 44, w, Math.Max(0, altoDs));
                 if (tag != null)
                 {
                     int tw = tag.AnchoNecesario, nw = TextoGdi.Mide(Nombre, U.FNom).Width;
-                    tag.SetBounds(x + Math.Min(nw + 8, w - AnchoValor - tw - 6), y + 2, tw, 15);
+                    tag.SetBounds(x + Math.Min(nw + 8, w - ValorAncho - tw - 6), y + 2, tw, 15);
                 }
             }
             internal override bool Refresca()
@@ -233,14 +233,14 @@ namespace Rocola
             {
                 List<string> p = new List<string>();
                 if (OcultaVista) return p;
-                PalabrasAnchas(p, "«" + Nombre + "» (nombre)", Nombre, U.FNom, Compacto ? AnchoNombreCompacto : ancho - AnchoValor);
-                int cajaNombre = (Compacto ? AnchoNombreCompacto : ancho - AnchoValor) - (Nuevo && !Compacto ? 0 : 0);
+                PalabrasAnchas(p, "«" + Nombre + "» (nombre)", Nombre, U.FNom, Compacto ? AnchoNombreCompacto : ancho - ValorAncho);
+                int cajaNombre = (Compacto ? AnchoNombreCompacto : ancho - ValorAncho) - (Nuevo && !Compacto ? 0 : 0);
                 if (TextoGdi.Mide(Nombre, U.FNom).Width + 6 > cajaNombre) p.Add("«" + Nombre + "»: el nombre no cabe en UN renglon (" + TextoGdi.Mide(Nombre, U.FNom).Width + " px de " + cajaNombre + ")");
-                if (Nuevo && !Compacto && TextoGdi.Mide(Nombre, U.FNom).Width + 6 + 8 + TextoGdi.Mide("NUEVO", U.FDes).Width > ancho - AnchoValor) p.Add("«" + Nombre + "»: no cabe con la etiqueta NUEVO");
+                if (Nuevo && !Compacto && TextoGdi.Mide(Nombre, U.FNom).Width + 6 + 8 + TextoGdi.Mide("NUEVO", U.FDes).Width > ancho - ValorAncho) p.Add("«" + Nombre + "»: no cabe con la etiqueta NUEVO");
                 PalabrasAnchas(p, "«" + Nombre + "» (descripcion)", Desc, U.FDes, ancho);
                 if (Texto != null)
                 {
-                    int cab = Compacto ? AnchoValorCompacto : AnchoValor, mn = MinAhora(), mx = MaxAhora();
+                    int cab = Compacto ? AnchoValorCompacto : ValorAncho, mn = MinAhora(), mx = MaxAhora();
                     foreach (int v in new[] { mn, mx })
                         if (TextoGdi.Mide(Texto(v), U.FVal).Width + 4 > cab) p.Add("«" + Nombre + "»: el valor «" + Texto(v) + "» no cabe en " + cab + " px");
                 }
@@ -510,12 +510,12 @@ namespace Rocola
             }
             public static UnicaFila Deslizador(string nombre, string descripcion, int min, int max, Func<int> lee, Action<int> pon, Func<int, string> texto, int? fabrica = null,
                 string clave = null, string claveConfig = null, Func<string> motivo = null, bool nuevo = false, bool noDeFabrica = false, int paso = 1, bool compacto = false,
-                Func<int> minFn = null, Func<int> maxFn = null, int separacion = 11)
+                Func<int> minFn = null, Func<int> maxFn = null, int separacion = 11, int anchoValor = 88)
             {
                 return new UnicaFilaDeslizador
                 {
                     Nombre = nombre, Desc = descripcion, Min = min, Max = max, Paso = paso, Texto = texto, Clave = clave, ClaveConfig = claveConfig, Motivo = motivo, Nuevo = nuevo,
-                    NoDeFabrica = noDeFabrica, Compacto = compacto, MinFn = minFn, MaxFn = maxFn, Separacion = separacion, Fabrica = fabrica, LeeFn = lee, PonFn = pon,
+                    NoDeFabrica = noDeFabrica, Compacto = compacto, MinFn = minFn, MaxFn = maxFn, Separacion = separacion, ValorAncho = anchoValor, Fabrica = fabrica, LeeFn = lee, PonFn = pon,
                 };
             }
             public static UnicaFila Eleccion(string nombre, string descripcion, string[] opciones, Func<int> lee, Action<int> pon, int? fabrica = null, string clave = null,
