@@ -195,7 +195,8 @@ créditos y la cola (antes igual).
 
 - **Solo, si el sistema nuevo no sirve**: un sistema nuevo cuyo `rocola-xp` no aguanta 2 minutos seguidos no se confirma; a los
   15 minutos `S99rocola` reinicia (cerrando la rocola con SIGUSR1) y a la tercera vez el initramfs vuelve al sistema anterior y aparta
-  el nuevo como malo (no se vuelve a bajar). Unos 30 minutos.
+  el nuevo como malo (no se vuelve a bajar). Unos 30 minutos; (la 59) si se cae 4 veces o se cuelga 2 antes de confirmarse, reinicia ya: unos
+  minutos. Un apagado con el botón con la rocola sana no cuenta como arranque fallido.
 - **A mano, en la rocola**: ESC al prender -> «Rocola OS - la versión anterior del sistema»: queda como el de siempre y el nuevo como
   malo. El sistema anterior (sistema-36 o el que fuera) abre `rocola-consola` como antes, con sus datos de `/rocola/datos`, que
   `rocola-xp` no toca (los suyos van en `/rocola/datos/xp`).

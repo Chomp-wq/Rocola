@@ -295,6 +295,38 @@ s99)   # S99rocola, un sistema nuevo en prueba (con 2 vueltas de 1 s en lugar de
 		else ok "$(cat /tmp/lanzo)/$(si -f /run/rocola-sin-aprendido)" "rocola-prueba/no" "sin la marca y sin prueba_hecha: la primera vez, como siempre"; fi
 	done
 	rm -f /dev/rocola-sin-aprendido /tmp/lanzo ;;
+noaguanta)   # (la 59) un sistema en prueba cuyo programa no aguanta: S99rocola reinicia a la 4a caida, sin esperar los 15 minutos
+	OSD=/rocola/disco/rocola-os
+	# el trozo de S99rocola con sus 90 vueltas, de 1 s (en la rocola, de 10)
+	sed -n '/^\t\tif \[ -f \/rocola\/disco\/rocola-os\/probando \]; then$/,/^\t\tfi$/p' /etc/init.d/S99rocola | sed 's/do sleep 10;/do sleep 1;/' > /tmp/s99.sh
+	enprueba() { limpia; mkdir -p $OSD /rocola/datos; echo "${1:-1}" > $OSD/probando; echo 9 > /etc/rocola-sistema-version; }
+	enprueba; echo "134 1" > /tmp/falso.sale; t0=$(ahora_ms); sh /tmp/s99.sh; lanza ROCOLA_ESPERAS="1 1 1 9"; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 250; t1=$(ahora_ms); log; bit
+	d=$(( (t1 - t0 + 500) / 1000 )); ok "$(n arranca)/$(n 'reboot: -n$')/$(( d < 25 ))" "4/1/1" "se cae siempre: a la 4a se reinicia (a los $d s; antes, a las 90 vueltas)"
+	ok "$(n 'no llego a confirmarse (el programa no aguanta: se cayo con el codigo 134' $OSD/sistema.txt)/$(cat $OSD/probando)" "1/1" "sistema.txt dice por que, y la cuenta del initramfs no se toca"
+	ok "$(sort -u /tmp/falso.os | tr '\n' '|')/$(si -f /run/rocola-confirmado)" "1|/no" "no llego a abrirse sin Rocola OS (el arranque seguro) ni a darse por bueno asi"
+	enprueba; echo "134 1" > /tmp/falso.sale; lanza ROCOLA_ESPERAS="1 1 1 1"; hasta '[ "$(n "sale con 134")" -ge 3 ]' 100; rm -f /tmp/falso.sale; sleep 4
+	ok "$(cat /run/rocola-caidas-prueba)/$(si -e /run/rocola-no-aguanta)/$(pidof rocola-xp | wc -w)" "3/no/1" "tres caidas y a la cuarta aguanta: sigue en pie, sin reiniciar (se confirmara a los 2 minutos)"
+	echo "  -- SIN un sistema en prueba: las mismas caidas no dejan ninguna marca, y lo de siempre (el arranque seguro a la 4a)"
+	limpia; mkdir -p $OSD /rocola/datos; echo "134 0" > /tmp/falso.sale; lanza ROCOLA_ESPERAS="1 1 1 1"; hasta '[ "$(n arranca)" -ge 5 ]' 100
+	ok "$(si -e /run/rocola-no-aguanta)/$(si -e /run/rocola-caidas-prueba)/$(si -f /run/rocola-modo-seguro)" "no/no/si" "nada nuevo fuera de la prueba"
+	echo "  -- ya confirmado: tampoco"
+	enprueba; : > /run/rocola-confirmado; echo "134 0" > /tmp/falso.sale; lanza ROCOLA_ESPERAS="1 1 1 1"; hasta '[ "$(n arranca)" -ge 4 ]' 100
+	ok "$(si -e /run/rocola-no-aguanta)/$(si -e /run/rocola-caidas-prueba)" "no/no" "con el sistema ya dado por bueno no se cuenta"
+	echo "  -- reabrirla (la nota rocola-xp-reinicio: Ctrl+F3 o la memoria) no es una caida"
+	enprueba; lanza ROCOLA_ESPERAS="1 1 1 1"
+	for i in 1 2 3 4; do hasta "[ \"\$(n arranca)\" -ge $i ] && pidof rocola-xp >/dev/null" 50; sleep 1; echo "memoria" > /run/rocola-xp-reinicio; killall -USR1 rocola-xp; done
+	hasta '[ "$(n arranca)" -ge 5 ]' 50; ok "$(n arranca)/$(si -e /run/rocola-no-aguanta)/$(si -e /run/rocola-caidas-prueba)" "5/no/no" "cuatro reaperturas y ninguna cuenta"
+	echo "  -- colgada desde que se abre (nunca late): no se da por buena, y al 2o corte se reinicia"
+	enprueba; echo no > /tmp/falso.latido; sh /tmp/s99.sh; lanza ROCOLA_CONFIRMA=4 ROCOLA_VIGILA_CADA=1 ROCOLA_CUELGUE_ARRANQUE=9 ROCOLA_ESPERAS="1 1 1 1"; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 300; bit
+	ok "$(si -f /run/rocola-confirmado)/$(n 'reboot: -n$')/$(n 'el programa no aguanta: se colgo' $OSD/sistema.txt)" "no/1/1" "antes se daba por buena a los 120 s aunque su pantalla nunca hubiera dado una vuelta"
+	echo "  -- las de un programa bajado no son del sistema (ese tiene su propia vuelta atras)"
+	enprueba; P=/rocola/datos/programa-xp/actual; mkdir -p $P; cp /usr/lib/rocola-xp/rocola-xp $P/; : > $P/libSkiaSharp.so; echo "rocola-xp programa 12 (local) compilado 1800000000" > $P/version; echo "sistema_minimo=1" > $P/requiere.txt
+	echo "134 0" > /tmp/falso.sale; lanza ROCOLA_ESPERAS="1 1 1 1"; hasta '[ "$(n "se cayo con el codigo" /rocola/datos/rocola_actualizaciones.txt)" -ge 1 ] || [ "$(n arranca)" -ge 4 ]' 60
+	ok "$(cat /run/rocola-caidas-prueba 2>/dev/null || echo 0)" 0 "las caidas del bajado: el sistema sigue en 0"
+	echo "  -- un sistema sin rocola-xp: se reinicia ya"
+	enprueba; mv /usr/lib/rocola-xp/rocola-xp /usr/lib/rocola-xp/x; sh /tmp/s99.sh; lanza; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 100
+	ok "$(n 'reboot: -n$')/$(n 'no trae rocola-xp' $OSD/sistema.txt)" "1/1" "no se esperan los 15 minutos"
+	mv /usr/lib/rocola-xp/x /usr/lib/rocola-xp/rocola-xp ;;
 sinbuzon)   # (4-12-2026) el buzon se quito: S99rocola ya no lo arranca y borra UNA vez la llave que alguna rocola tuviera guardada
 	ok "$(si -e /usr/bin/rocola-buzon)" no "rocola-buzon ya no esta en el sistema"
 	ok "$(grep -c 'exec .*rocola-buzon' /etc/init.d/S99rocola)" 0 "S99rocola no tiene ninguna linea que lo ejecute"

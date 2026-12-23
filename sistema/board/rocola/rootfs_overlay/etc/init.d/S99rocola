@@ -73,6 +73,8 @@ case "$1" in
 		# UN SISTEMA NUEVO EN PRUEBA (rocola-actualiza): si a los 15 minutos de prender rocola-xp no ha estado 2 minutos seguidos en pie sin
 		# caerse (/run/rocola-confirmado: lo pone /usr/bin/rocola), se reinicia; el initramfs cuenta los arranques y a la tercera vuelve al
 		# sistema anterior. Si llega, se da por bueno.
+		# (la 59) si el programa se cae 4 veces antes de confirmarse (/run/rocola-no-aguanta, del lanzador: solo lo deja con un sistema en prueba),
+		# no se esperan los 15 minutos: se reinicia ya. La vuelta al anterior pasa de una media hora a unos minutos.
 		if [ -f /rocola/disco/rocola-os/probando ]; then
 			# (la 59, sistema-bug-3) un renglon para sistema.txt: con el disco de la musica «sin revisar» no se agranda nada en el: va a la
 			# bitacora de lo aprendido (borrar «probando» si se hace siempre: sin eso un sistema bueno volveria al anterior)
@@ -81,12 +83,13 @@ case "$1" in
 				printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$1" >> "$_f" 2>/dev/null
 			}
 			( i=0
-			  while [ $i -lt 90 ] && [ ! -f /run/rocola-confirmado ]; do sleep 10; i=$((i + 1)); done
+			  while [ $i -lt 90 ] && [ ! -f /run/rocola-confirmado ] && [ ! -f /run/rocola-no-aguanta ]; do sleep 10; i=$((i + 1)); done
 			  if [ -f /run/rocola-confirmado ]; then
 				rm -f /rocola/disco/rocola-os/probando
 				apunta_sis "el sistema $(cat /etc/rocola-sistema-version 2>/dev/null) quedo bien"
 			  else
-				apunta_sis "el sistema $(cat /etc/rocola-sistema-version 2>/dev/null) no llego a confirmarse: reinicio" &   # (de fondo: un disco que no contesta no detiene el reinicio)
+				m=; [ -f /run/rocola-no-aguanta ] && m=" (el programa no aguanta: $(cat /run/rocola-no-aguanta 2>/dev/null))"
+				apunta_sis "el sistema $(cat /etc/rocola-sistema-version 2>/dev/null) no llego a confirmarse$m: reinicio" &   # (de fondo: un disco que no contesta no detiene el reinicio)
 				# un reinicio propio de Rocola OS: si rocola-xp esta abierta se cierra conservando los creditos y la cola (SIGUSR1; el reboot
 				# le mandaria SIGTERM, que es el apagado y los borra: regla del 8-11-2026). Primero el lanzador, para que no la vuelva a abrir;
 				# si en 20 s no se cerro, se corta (como un apagon).

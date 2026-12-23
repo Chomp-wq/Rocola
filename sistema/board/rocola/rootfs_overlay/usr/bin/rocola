@@ -283,7 +283,8 @@ sin_programa() {
 	echo "ROCOLA OS: este sistema no trae el programa de la rocola ($XPBIN)."
 	echo "La musica y lo aprendido estan bien: lo que falla es la imagen del sistema."
 	if [ -f "$DISCO/rocola-os/probando" ]; then
-		echo "Es un sistema recien actualizado: no se da por bueno, y en unos 30 minutos (dos reinicios) vuelve solo al anterior."
+		echo "Es un sistema recien actualizado: no se da por bueno, y en unos minutos (dos reinicios) vuelve solo al anterior."
+		{ echo "no trae rocola-xp" > "$RUN/rocola-no-aguanta"; } 2>/dev/null   # (la 59) S99rocola reinicia ya: esperar no lo arregla
 	else
 		echo "Para volver al sistema de antes: ESC al prender y «Rocola OS - la version anterior del sistema»."
 		echo "Si no esta en el menu, vuelve a instalar Rocola OS con la memoria USB."
@@ -489,14 +490,19 @@ volumen() {
 # llega a abrir la rocola sin pasar por el (sin_programa sale del lanzador)
 # UN SISTEMA NUEVO SE DA POR BUENO (una actualizacion del sistema en prueba: S99rocola y el initramfs) cuando rocola-xp lleva en pie, sin
 # caerse, al menos 2 minutos SEGUIDOS: el mismo proceso abierto todo ese tiempo (el importador no cuenta). Uno cuyo rocola-xp se cae en
-# bucle no se confirma: S99rocola reinicia a los 15 minutos y a la tercera el initramfs vuelve solo al sistema anterior. (Antes bastaba
+# bucle no se confirma: S99rocola reinicia a la 4a caida (la 59: prueba_cayo) o a los 15 minutos, y a la tercera el initramfs vuelve solo al sistema anterior. (Antes bastaba
 # con ver la rocola abierta en un instante a los 3 minutos; con rocola-xp sin respaldo, eso podia dar por bueno un sistema roto.)
 CONFIRMA=${ROCOLA_CONFIRMA:-120}
 ( while espera 5; do
 	ahora=$(segundos)
 	for p in $(xp_abierta); do
 		desde=$(awk '{print int($22 / 100)}' "/proc/$p/stat" 2>/dev/null)   # (cuando arranco, en s desde que prendio: el campo 22 va en centesimas)
-		[ -n "$desde" ] && [ $((ahora - desde)) -ge "$CONFIRMA" ] && { touch "$RUN/rocola-confirmado"; exit 0; }
+		[ -n "$desde" ] && [ $((ahora - desde)) -ge "$CONFIRMA" ] || continue
+		# (la 59) colgada desde que se abrio (el latido sigue en el «0» que dejo este lanzador: su pantalla nunca dio una vuelta) no es «en pie»: se
+		# espera a que lata (el vigilante la corta a los 240 s). Sin el archivo, o con cualquier otra cosa en el, vale como siempre
+		_cl=; { read -r _cl _ < "$RUN/rocola-latido"; } 2>/dev/null
+		[ "$_cl" = 0 ] && continue
+		touch "$RUN/rocola-confirmado"; exit 0
 	done
   done ) &
 FONDO=$!
@@ -914,6 +920,18 @@ seguidas=0
 # Rocola OS, el modo seguro tampoco la arregla: sigue con las esperas de siempre (2 min).
 SEGURO_CAIDAS=${ROCOLA_SEGURO_CAIDAS:-4}; SEGURO_MIN=${ROCOLA_SEGURO_MIN:-600}; SEGURO=
 cuel_n=0; cuel_t0=-100000   # (los cortes por cuelgue del vigilante en los ultimos 30 minutos: abajo)
+# (la 59) UN SISTEMA EN PRUEBA QUE NO AGUANTA VUELVE PRONTO AL ANTERIOR. S99rocola esperaba siempre 15 minutos antes de reiniciar, y con dos
+# arranques malos la vuelta tardaba media hora; ademas, a la 4a caida seguida se abria SIN Rocola OS (el arranque seguro) y, si asi aguantaba 2
+# minutos, el sistema malo quedaba por bueno. Ahora, SOLO con \rocola-os\probando y sin confirmar, cada caida del programa que trae el sistema
+# cuenta 1 y cada corte por cuelgue 2 (los de la memoria al borde no cuentan; ni reabrir, ni la consola, ni un programa bajado: ese tiene su propia
+# vuelta atras), en rocola-caidas-prueba; con PRUEBA_CAIDAS (4: con las esperas de abajo, un minuto de intentos) se deja rocola-no-aguanta y S99rocola reinicia ya. La cuenta de arranques sigue en el
+# initramfs: dos arranques asi y al tercero vuelve. Fuera de la prueba no se escribe nada.
+PRUEBA_CAIDAS=${ROCOLA_PRUEBA_CAIDAS:-4}; prueba_n=0
+prueba_cayo() {   # $1 cuanto cuenta, $2 el motivo
+	[ "$PROG_DE" = sistema ] && [ -f "$DISCO/rocola-os/probando" ] && [ ! -f "$RUN/rocola-confirmado" ] || return 0
+	prueba_n=$((prueba_n + $1)); { echo "$prueba_n" > "$RUN/rocola-caidas-prueba"; } 2>/dev/null
+	[ "$prueba_n" -lt "$PRUEBA_CAIDAS" ] || { echo "$2" > "$RUN/rocola-no-aguanta"; } 2>/dev/null
+}
 sale_del_seguro() {   # (una rocola que aguanto SEGURO_MIN s y se cerro sin caerse: lo normal otra vez)
 	[ -n "$SEGURO" ] && [ "$duro" -ge "$SEGURO_MIN" ] || return 0
 	SEGURO=; rm -f "$RUN/rocola-modo-seguro"
@@ -1014,7 +1032,7 @@ while :; do
 		cuel_mem=; { while read -r _cl; do [ "$_cl" = memoria ] && cuel_mem=1; done < "$VG_CORTE"; } 2>/dev/null
 		rm -f "$VG_CORTE"
 		if [ -n "$cuel_mem" ]; then apunta "cuelgue con la memoria al borde: se vuelve a abrir, pero no cuenta para el arranque seguro (quitar Rocola OS no arreglaria la falta de memoria)"
-		else prog_cayo "se colgo"; ahora_c=$(segundos); [ $((ahora_c - cuel_t0)) -ge 1800 ] && { cuel_t0=$ahora_c; cuel_n=0; }; cuel_n=$((cuel_n + 1)); fi
+		else prueba_cayo 2 "se colgo"; prog_cayo "se colgo"; ahora_c=$(segundos); [ $((ahora_c - cuel_t0)) -ge 1800 ] && { cuel_t0=$ahora_c; cuel_n=0; }; cuel_n=$((cuel_n + 1)); fi
 		if [ "$cuel_n" -ge 3 ] && [ -z "$SEGURO" ]; then
 			SEGURO=1; echo "$(date '+%Y-%m-%d %H:%M') $cuel_n cuelgues en 30 minutos" > "$RUN/rocola-modo-seguro"
 			apunta "arranque seguro: $cuel_n cuelgues en 30 minutos; la siguiente apertura va sin Rocola OS (lo normal vuelve en el siguiente encendido, o si aguanta $SEGURO_MIN s y se cierra por otra causa)"
@@ -1028,6 +1046,7 @@ while :; do
 	fi
 	# SE CERRO O SE CAYO SOLA: se vuelve a abrir, cada vez mas despacio si se cae seguido (arriba). Queda en la bitacora.
 	if [ "$r" != 0 ] || [ "$duro" -lt "$SOLA" ]; then
+		prueba_cayo 1 "se cayo con el codigo $r a los $duro s"   # (antes que prog_cayo: ese puede cambiar PROG_DE)
 		prog_cayo "se cayo con el codigo $r a los $duro s"
 		if [ "$duro" -lt "$SEGUIDA" ]; then seguidas=$((seguidas + 1)); else seguidas=1; fi
 		case $seguidas in 1) espera=$E1 ;; 2) espera=$E2 ;; 3) espera=$E3 ;; *) espera=$E4 ;; esac
