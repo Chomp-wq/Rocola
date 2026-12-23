@@ -17,6 +17,8 @@ namespace Rocola
         {
             internal static int HashCadena(string[] a)
             {
+                // (la 59) la curva cambia a media cancion y su rampa ya no es la de antes (0,05 s): con ROCOLA_PRUEBA_RAMPA_EQ=50 sale la huella de antes
+                if (Environment.GetEnvironmentVariable("ROCOLA_PRUEBA_RAMPA_EQ") == "50") RocolaOsEqDuenoPieza.RampaSeg = EcualizadorDueno.RampaSeg;
                 for (int i = 1; i < a.Length; i++)
                 {
                     foreach (int trozo in new[] { 8192, 3001 })

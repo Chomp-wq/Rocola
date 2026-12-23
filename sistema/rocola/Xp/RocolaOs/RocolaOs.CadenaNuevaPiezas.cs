@@ -438,6 +438,7 @@ namespace Rocola
         private sealed class RocolaOsEqDuenoPieza : IRocolaOsPieza
         {
             internal const int Bloque = 32;
+            internal static double RampaSeg = 0.2;   // (la 59) 12 dB en 0,2 s (antes en 0,05): al mover seis barras 4 dB de golpe se oia un transitorio flojito. (Solo las pruebas la cambian.)
             private readonly ISampleProvider src;
             private readonly Form1 owner;
             private readonly bool billar;
@@ -453,7 +454,7 @@ namespace Rocola
             private volatile RocolaOsEqDuenoPieza anterior;
             // EL TOPE DE LA GANANCIA si el dueno mueve el EQ mientras suena (a1 del 28-11-2026): lo de la cancion con lo que se decidio su ganancia
             // (RocolaOsReceta: el pico real antes del EQ, los picos de sus sondas o los tipicos, lo del tono y los agudos, el techo). Cuando lo
-            // pedido cambia se vuelve a estimar con lo mas de lo que va y lo pedido (la rampa del EQ es de 50 ms; el tope, de 20) y otra vez al
+            // pedido cambia se vuelve a estimar con lo mas de lo que va y lo pedido (la rampa del EQ es de 200 ms; el tope, de 20) y otra vez al
             // asentarse; si pasaria el techo, la ganancia baja (Tope.TopeLin). Solo aritmetica, solo al cambiar.
             internal RocolaOsGananciaPieza Tope;
             internal double TpAntesDb = double.NaN, OtrosDb, CDb = -1.0;   // (CDb: el techo C de la cadena, dBTP)
@@ -479,7 +480,7 @@ namespace Rocola
             internal RocolaOsEqDuenoPieza(ISampleProvider s, Form1 o, bool memoriaBillar, int[] inicial)
             {
                 src = s; owner = o; billar = memoriaBillar; tasa = s.WaveFormat.SampleRate;
-                paso1 = EcualizadorDueno.RampaDb / (EcualizadorDueno.RampaSeg * Math.Max(1, tasa));
+                paso1 = EcualizadorDueno.RampaDb / (RampaSeg * Math.Max(1, tasa));
                 for (int b = 0; b < EcualizadorDueno.Bandas; b++)
                 {
                     valida[b] = EcualizadorDueno.Vale(b, tasa); coPara[b] = double.NaN;
