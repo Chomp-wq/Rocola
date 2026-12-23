@@ -254,7 +254,7 @@ namespace Rocola
                 }
 
                 int cy = h / 2, d = Sim(h);
-                float x = 11;
+                float x = 11 + RocolaOsRojoSolo.Centra(w, (int)(d * 1.15f) + 8 + TextoGdiPlus.Mide("BUSCAR", fTxt, ajuste, new SizeF(0, 0), null).Width + 12 + RocolaOsRojoSolo.Corre(d) + d);   // ROCOLA OS g2475: (XP) float x = 11; — (la 59) la casilla BUSCAR centrada sin la flecha
                 Color tinta = Color.FromArgb((int)(170 + 85 * lat), 235, 245, 255);
                 x = Lupa(g, suave, copia, medio, x, cy, (int)(d * 1.15f), tinta);   // EN LINUX: el lienzo y su estado
                 x = CtrlTxt(g, suave, ajuste, copia, medio, fTxt, "BUSCAR", x + 8, cy, tinta) + 12;   // EN LINUX: CtrlTxt (Form1.Pared.cs): la traducida, directo, con el lienzo y el estado del que llama (suavizado, modo de letra, copia y medio pixel) y la Letra (la misma); no le cambia nada al estado, como en XP

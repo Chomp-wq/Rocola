@@ -59,7 +59,7 @@ namespace Rocola
             for (int i = 0; i < total; i++)
             {
                 bool quita = num[i] >= 0 && (signo[i] || cifras[i] >= 2)
-                    && (todas || (num[i] == i + 1 && (signo[i] || enSuLugar >= 2)));
+                    && (todas || (num[i] == i + 1 && (signo[i] || enSuLugar >= 2 || total == 1)));   // (un disco de una cancion: su «01»)
                 sale[i] = quita ? nombres[i].Substring(desde[i]) : nombres[i];
             }
             return sale;
@@ -117,14 +117,17 @@ namespace Rocola
             // g1931: la letra del nombre: la de siempre; si no cabe, hasta un 74 %; si ni asi, la de siempre (y se desliza)
             private Rocola.Nativo.Letra RocolaOsD59Letra(AjusteLetra ajuste, string texto, int ancho)
             {
-                if (!RocolaOsVista59.Disco || AnchoTexto(ajuste, texto, Font) <= ancho) return Font;
+                if (!RocolaOsVista59.Disco || RocolaOsD59Cabe(ajuste, texto, Font, ancho)) return Font;
                 for (int pc = 92; pc >= 74; pc -= 6)
                 {
                     Rocola.Nativo.Letra l = RocolaOsD59A(pc);
-                    if (AnchoTexto(ajuste, texto, l) <= ancho) return l;
+                    if (RocolaOsD59Cabe(ajuste, texto, l, ancho)) return l;
                 }
                 return Font;
             }
+            // se mide como lo mide lo que desliza (TextoConCinta: con el aire de GDI+): con la otra medida una letra «cabia» y aun asi deslizaba
+            private static bool RocolaOsD59Cabe(AjusteLetra ajuste, string texto, Rocola.Nativo.Letra f, int ancho)
+            { return AnchoTexto(ajuste, texto, f) <= ancho && TextoGdiPlus.Mide(texto ?? "", f, ajuste, SizeF.Empty, null).Width <= ancho - 1; }
             // g1932 y g1933: la duracion, mas chica
             private Rocola.Nativo.Letra RocolaOsD59LetraDur() { return RocolaOsVista59.Disco ? RocolaOsD59A(72) : Font; }
 

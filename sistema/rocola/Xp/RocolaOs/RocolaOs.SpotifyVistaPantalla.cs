@@ -306,9 +306,14 @@ namespace Rocola
         {
             int baja = LetraLejosActiva() ? BajaArtistaLejos() : 0;
             x = FinRenglonArtista() + 16f;
-            px = Math.Max(11, Math.Min(22, (int)(lblNow.Height * 0.62f)));
+            px = Math.Max(11, Math.Min(24, (int)Math.Round(lblNow.Font.Px)));   // (la 59) la letra del renglon del artista
             cy = lblNow.Top + baja + lblNow.Height / 2f;
             limite = lblNowTop != null ? lblNowTop.Left + lblNowTop.Width : lblNow.Right + 300f;
+            Rectangle fila = CajaSiguienteCompacto();
+            if (!fila.IsEmpty && fila.Bottom > cy - px && fila.Top < cy + px) limite = Math.Min(limite, fila.Left - 8f);
+            // y mas chica solo si no cabe antes de la tarjeta de la fila (se mide con la letra del artista, sin armar otra)
+            float pide = px * 1.4f + TextoGdiPlus.Mide(RocolaOsCargandoTexto, lblNow.Font, AjusteLetra.SuaveAjustada, SizeF.Empty, null).Width * px / lblNow.Font.Px;
+            if (x + pide > limite) px = Math.Max(11, (int)(px * (limite - x) / pide));
         }
         // (la 53, B17) EL RECUADRO DEL ANILLO (lo unico que cambia mientras «Cargando de Spotify…» sigue saliendo: su giro), con margen para el borde suavizado
         internal static Rectangle RocolaOsCargandoAnillo(float x, float cy, int px)

@@ -132,7 +132,7 @@ namespace Rocola
             idlePanelDatosDe = idlePanelDatos;
             Color acento = estadoColorDirecto ? bgAccentTarget : bgAccent;
             string title, artist; nowPlaying.TituloArtista(out title, out artist);
-            title = TituloSinPista(title);
+            title = RocolaOsNombreFila(nowPlaying, TituloSinPista(title));   // ROCOLA OS g2479: (XP) title = TituloSinPista(title); — (la 59) tambien «10 Titulo» si es su lugar en el disco
             string[] qt = new string[Math.Min(colaDoce ? 12 : 3, queue.Count)], qa = new string[qt.Length];
             SKBitmap[] covers = new SKBitmap[qt.Length];   // EN LINUX: las portadas, SKBitmap
             StringBuilder sig = new StringBuilder();
@@ -143,7 +143,7 @@ namespace Rocola
             for (int i = 0; i < qt.Length; i++)
             {
                 queue[i].TituloArtista(out qt[i], out qa[i]);
-                qt[i] = TituloSinPista(qt[i]);
+                qt[i] = RocolaOsNombreFila(queue[i], TituloSinPista(qt[i]));   // ROCOLA OS g2480: (XP) qt[i] = TituloSinPista(qt[i]); — (la 59) tambien en la fila
                 covers[i] = queue[i].Disc != null ? LoadCoverAsync(queue[i].Disc) : null;
                 sig.Append('|').Append(queue[i].PathKey()).Append('|').Append(qt[i]).Append('|').Append(qa[i])
                     .Append('|').Append(covers[i] != null ? covers[i].GetHashCode() : 0);

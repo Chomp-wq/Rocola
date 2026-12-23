@@ -15,6 +15,8 @@ namespace Rocola
 
         // las casillas de arriba: el ROJO solo, centrado donde iban «rojo + flecha» (la casilla no cambia de tamano)
         internal static int Corre(int d) { return Va ? (int)(d * 0.9f) / 2 + 8 : 0; }
+        // lo que se corre todo para que icono, palabra y boton rojo queden centrados (sin la flecha quedaban cargados a la izquierda)
+        internal static int Centra(int ancho, float contenido) { return Va ? System.Math.Max(0, (int)((ancho - contenido) / 2f) - 11) : 0; }
 
         // lo que dice la estrella al terminar, al irse y al pie de la guia. «en los discos»: es donde el ROJO abre el menu
         internal const string TituloCola = "¡Canción en la cola!";   // «¡Tu canción está en la cola!» salia cortado en el globo

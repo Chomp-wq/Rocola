@@ -193,7 +193,7 @@ namespace Rocola
             rocolaOsFvFestejo = null;
             try
             {
-                string tit, art; it.TituloArtista(out tit, out art); tit = TituloSinPista(tit);
+                string tit, art; it.TituloArtista(out tit, out art); tit = RocolaOsNombreFila(it, TituloSinPista(tit));
                 const string titulo = "¡Tu canción ya suena!";
                 PreparaAvisoPropio(TipoAviso.Novedad, titulo, string.IsNullOrEmpty(tit) ? (art ?? "") : ("«" + tit + "»" + (string.IsNullOrEmpty(art) ? "" : " · " + art)));
                 rocolaOsFvPortada = it.Disc != null ? LoadCoverAsync(it.Disc) : null; rocolaOsFvPortadaTit = titulo;
@@ -393,7 +393,7 @@ namespace Rocola
                             }
                         }
                         else Pixel.Rellena(g, new RectangleF(rc.Left, rc.Top, rc.Width, rc.Height), cartulina, true);
-                        string tit, art; q.TituloArtista(out tit, out art); tit = TituloSinPista(tit);
+                        string tit, art; q.TituloArtista(out tit, out art); tit = RocolaOsNombreFila(q, TituloSinPista(tit));
                         int mn = EsperaDePuesto(i + 1);
                         string tiempo = mn < 0 ? "" : (mn == 0 ? "ya casi" : ("en ~" + mn + " min"));
                         if (box.Width < 300) tiempo = "";   // (en una franja estrecha, el titulo primero)

@@ -31,7 +31,7 @@ namespace Rocola
 {
     internal static class RocolaOsVidrio
     {
-        internal const int Ficha = 1, Franja = 2, Pastillas = 3, Lista = 4, Luz = 5, Buscador = 6;
+        internal const int Ficha = 1, Franja = 2, Pastillas = 3, Lista = 4, Luz = 5, Buscador = 6, Aviso = 7;   // (Aviso: con brillo y sin filo, que ya tiene su borde)
         internal const float FactorAlfa = 0.82f;        // el relleno de XP de las piezas que desenfocan, por esto
         internal const float BrilloFondo = 0.78f;       // lo de detras desenfocado, por esto (oscuro: se lee)
         internal const double CadaMs = 66.0;            // un desenfoque nuevo cada 66 ms como mucho (15 por segundo)
@@ -86,6 +86,16 @@ namespace Rocola
             return n;
         }
         internal const int MaxPuntos = 4 * (SegEsquina + 1);
+        // el anillo suave de una pastilla: el centro (M) cae sobre la raya de XP (medio: lo que hay que restar para los vertices de D3D9), F por fuera y D por dentro
+        internal static readonly float[] Mx = new float[MaxPuntos], My = new float[MaxPuntos], Fx = new float[MaxPuntos], Fy = new float[MaxPuntos], Dx = new float[MaxPuntos], Dy = new float[MaxPuntos];
+        internal static int AnilloPastilla(float x, float y, float w, float h, float r, float medio)
+        {
+            x -= medio; y -= medio;
+            int n = Contorno(x, y, w, h, r, Mx, My);
+            Contorno(x - 1f, y - 1f, w + 2f, h + 2f, r + 1f, Fx, Fy);
+            Contorno(x + 1f, y + 1f, w - 2f, h - 2f, Math.Max(1.25f, r - 1f), Dx, Dy);
+            return n;
+        }
 
         // ---- el color del filo de luz: el de la raya del horizonte de la hora (DN1) mezclado con el plateado de XP por lo cerrada que esta la noche
         internal static uint ColorFilo()
@@ -306,7 +316,8 @@ namespace Rocola
                     st.DrawMesh(v, t / 3);
                 }
                 // el filo de luz (VI5): un anillo de 1,2 px por dentro del contorno, mas claro arriba
-                if (f.VI5) VidrioFilo(st, pz, filo, k);
+                if (f.VI5 && pz.Tipo == RocolaOsVidrio.Pastillas) VidrioFiloPastilla(st, pz, filo);
+                else if (f.VI5 && pz.Tipo != RocolaOsVidrio.Aviso) VidrioFilo(st, pz, filo, k);
             }
             VidrioFiloVacia(st);
         }
@@ -321,7 +332,7 @@ namespace Rocola
             Rectangle c = vidrioToastCaja; if (c.Width < 16) return;
             float x = tt.X + c.X + 1f, y = tt.Y + c.Y + 1f, w = c.Width - 2f, h = c.Height - 2f, al = tt.Alpha;
             RocolaOsVidrioFondo(3, x, y, w, h, 16f, al, 0f, 0u);
-            RocolaOsVidrio.Anota(RocolaOsVidrio.Buscador, x, y, w, h, 16f, al);
+            RocolaOsVidrio.Anota(RocolaOsVidrio.Aviso, x, y, w, h, 16f, al);
         }
         // el rectangulo de lo que esta pintado de verdad (alfa alto) en un mapa de bits: la pastilla de un aviso, sin su margen transparente
         private static Rectangle VidrioCajaOpaca(SKBitmap bmp)
@@ -349,7 +360,7 @@ namespace Rocola
             float bw = avisoCuadro.Bmp.Width, bh = avisoCuadro.Bmp.Height, aire = Form1.AvisoAire;
             float x = avisoCuadro.X + dx + aire + 1f, y = avisoCuadro.Y + aire + 1f, w = bw - 2f * aire - 2.5f, h = bh - 2f * aire - 2.5f, r = Form1.RadioAviso((int)bh);
             RocolaOsVidrioFondo(4, x, y, w, h, r, alfa, 0f, 0u);
-            RocolaOsVidrio.Anota(RocolaOsVidrio.Buscador, x, y, w, h, r, alfa);
+            RocolaOsVidrio.Anota(RocolaOsVidrio.Aviso, x, y, w, h, r, alfa);
         }
         internal void RocolaOsVidrioFiloAviso() { if (RocolaOs.Activo) RocolaOsVidrioEncimaDesde(); }
         private static void VidrioMalla(ref Tarjeta.Vtx v, float x, float y, RocolaOsVidrio.Pieza pz, float alto, float a0)
@@ -378,6 +389,28 @@ namespace Rocola
             }
             vidrioFiloN = t;
         }
+        // (la 59) la pastilla ya trae su raya (la de XP, suave): el filo va ENCIMA de ella (mismo rectangulo y radio, medio punto incluido) y se deshace a
+        // los dos lados. Antes era un anillo por dentro, sin suavizar: se veia doble y con dientes.
+        private void VidrioFiloPastilla(GpuStarfield st, RocolaOsVidrio.Pieza pz, uint rgb)
+        {
+            int n = RocolaOsVidrio.AnilloPastilla(pz.X, pz.Y, pz.W, pz.H, pz.R, .5f);
+            if (vidrioFiloBuf == null) vidrioFiloBuf = new Tarjeta.Vtx[RocolaOsVidrio.MaxPuntos * 6 * 8];
+            if (vidrioFiloN + n * 12 > vidrioFiloBuf.Length) VidrioFiloVacia(st);
+            Tarjeta.Vtx[] v = vidrioFiloBuf; int t = vidrioFiloN;
+            float[] mx = RocolaOsVidrio.Mx, my = RocolaOsVidrio.My;
+            for (int lado = 0; lado < 2; lado++)
+            {
+                float[] ex = lado == 0 ? RocolaOsVidrio.Fx : RocolaOsVidrio.Dx, ey = lado == 0 ? RocolaOsVidrio.Fy : RocolaOsVidrio.Dy;
+                for (int i = 0; i < n; i++)
+                {
+                    int j = (i + 1) % n;
+                    uint ci = FiloColor(rgb, pz, my[i], 0.50f, 0.28f), cj = FiloColor(rgb, pz, my[j], 0.50f, 0.28f), cero = rgb & 0x00FFFFFFu;
+                    FiloV(ref v[t++], mx[i], my[i], ci); FiloV(ref v[t++], mx[j], my[j], cj); FiloV(ref v[t++], ex[j], ey[j], cero);
+                    FiloV(ref v[t++], mx[i], my[i], ci); FiloV(ref v[t++], ex[j], ey[j], cero); FiloV(ref v[t++], ex[i], ey[i], cero);
+                }
+            }
+            vidrioFiloN = t;
+        }
         private static uint FiloColor(uint rgb, RocolaOsVidrio.Pieza pz, float y, float arriba, float abajo)
         {
             float q = (y - pz.Y) / Math.Max(1f, pz.H); q = q < 0f ? 0f : (q > 1f ? 1f : q);
@@ -399,20 +432,20 @@ namespace Rocola
             bool navega = !searchOpen && !(panelSongs != null && panelSongs.Visible) && !attractOn && !videoFull && !configMode;
             if (navega && alfaArriba > 0.01f)
             {
-                RocolaOsVidrioPast(buscaView != null && buscaView.Visible ? buscaView.Bounds : Rectangle.Empty, alfaArriba, 0f);
-                RocolaOsVidrioPast(ayudaView != null && ayudaView.Visible ? ayudaView.Bounds : Rectangle.Empty, alfaArriba, 0f);
-                RocolaOsVidrioPast(letterBar != null && letterBar.Visible && !RocolaOsParedSinCasillas() ? letterBar.Bounds : Rectangle.Empty, alfaArriba, 0f);
+                RocolaOsVidrioPast(buscaView != null && buscaView.Visible ? buscaView.Bounds : Rectangle.Empty, alfaArriba, 14f);
+                RocolaOsVidrioPast(ayudaView != null && ayudaView.Visible ? ayudaView.Bounds : Rectangle.Empty, alfaArriba, 14f);
+                RocolaOsVidrioPast(letterBar != null && letterBar.Visible && !RocolaOsParedSinCasillas() ? letterBar.Bounds : Rectangle.Empty, alfaArriba, 12f);
             }
             if (!attractOn && alfaFranja > 0.01f)
             {
-                RocolaOsVidrioPast(pastCola != null && pastCola.Visible ? pastCola.Bounds : Rectangle.Empty, alfaFranja, 1f);
-                RocolaOsVidrioPast(pastCred != null && pastCred.Visible ? pastCred.Bounds : Rectangle.Empty, alfaFranja, 1f);
+                RocolaOsVidrioPast(pastCola != null && pastCola.Visible ? pastCola.Bounds : Rectangle.Empty, alfaFranja, 0f);
+                RocolaOsVidrioPast(pastCred != null && pastCred.Visible ? pastCred.Bounds : Rectangle.Empty, alfaFranja, 0f);
             }
         }
-        private static void RocolaOsVidrioPast(Rectangle r, float alfa, float redonda)
+        private static void RocolaOsVidrioPast(Rectangle r, float alfa, float radio)   // radio 0: redonda entera
         {
             if (r.Width < 20 || r.Height < 10) return;
-            RocolaOsVidrio.Anota(RocolaOsVidrio.Pastillas, r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f, redonda > 0.5f ? (r.Height - 1f) / 2f : 12f, alfa);
+            RocolaOsVidrio.Anota(RocolaOsVidrio.Pastillas, r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f, radio > 0f ? Math.Min(radio, r.Height / 2f) : (r.Height - 1f) / 2f, alfa);
         }
     }
 }
