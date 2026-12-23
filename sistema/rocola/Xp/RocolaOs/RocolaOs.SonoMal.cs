@@ -46,20 +46,20 @@ namespace Rocola
 
         // una marca por segundo: 21 bastan para «los ultimos 20 s»
         private const int Marcas = 21;
-        private static readonly long[] mProt = new long[Marcas], mRec = new long[Marcas];
+        private static readonly long[] mProt = new long[Marcas], mRec = new long[Marcas], mGol = new long[Marcas];
         private static readonly string[] mCancion = new string[Marcas];
         private static int cuantas;
         internal static void Marca(string cancion)
         {
             int i = cuantas % Marcas;
-            mProt[i] = SalidaNueva.ProteccionMuestras; mRec[i] = System.Threading.Interlocked.Read(ref RocolaOsRadio.RecortadasDeTodas); mCancion[i] = cancion;
+            mProt[i] = SalidaNueva.ProteccionMuestras; mRec[i] = System.Threading.Interlocked.Read(ref RocolaOsRadio.RecortadasDeTodas); mGol[i] = System.Threading.Interlocked.Read(ref RocolaOsGolpes.RedondeadasDeTodas); mCancion[i] = cancion;
             cuantas++;
         }
         internal static void Borra() { cuantas = 0; Array.Clear(mCancion, 0, Marcas); }
 
         internal struct Ultimos
         {
-            internal long Protegidas, Redondeadas;     // muestras en los ultimos 20 s
+            internal long Protegidas, Redondeadas, Golpes;     // muestras en los ultimos 20 s (Redondeadas: la tecnica 1; Golpes: «Golpes sueltos»)
             internal List<string> Canciones;           // de la mas vieja a la de ahora, sin repetir seguidas
         }
         // (hilo de la pantalla, al tocar «Sono mal»)
@@ -71,6 +71,7 @@ namespace Rocola
             {
                 u.Protegidas = Math.Max(0, SalidaNueva.ProteccionMuestras - mProt[desde % Marcas]);
                 u.Redondeadas = Math.Max(0, System.Threading.Interlocked.Read(ref RocolaOsRadio.RecortadasDeTodas) - mRec[desde % Marcas]);
+                u.Golpes = Math.Max(0, System.Threading.Interlocked.Read(ref RocolaOsGolpes.RedondeadasDeTodas) - mGol[desde % Marcas]);
             }
             for (int k = desde; k < cuantas; k++) Suma(u.Canciones, mCancion[k % Marcas]);
             Suma(u.Canciones, deAhora);
@@ -95,8 +96,9 @@ namespace Rocola
             else if (pico == 0) b.Append("Lo más fuerte que salió: silencio.\n");
             else b.Append("Lo más fuerte que salió: ").Append((20.0 * Math.Log10(Math.Min(1.0, pico / 32767.0))).ToString("0.0", ci))
                   .Append(" dB (0 es el tope), con el volumen de la rocola en ").Append(volumenDb.ToString(ci)).Append(" dB.\n");
-            if (u.Redondeadas == 0) b.Append("La rocola no recortó picos.\n");
-            else b.Append("La rocola redondeó picos (el recorte suave de «Procesamiento tipo radio»): ").Append(Cuanto(u.Redondeadas, 1)).Append('\n');
+            if (u.Redondeadas == 0 && u.Golpes == 0) b.Append("La rocola no recortó picos.\n");
+            if (u.Golpes != 0) b.Append("La rocola redondeó picos («Golpes sueltos»): ").Append(Cuanto(u.Golpes, 1)).Append('\n');
+            if (u.Redondeadas != 0) b.Append("La rocola redondeó picos (el recorte suave de «Procesamiento tipo radio»): ").Append(Cuanto(u.Redondeadas, 1)).Append('\n');
             if (u.Protegidas == 0) b.Append("La protección del tope no actuó.\n");
             else b.Append("La protección del tope SÍ actuó: ").Append(Cuanto(u.Protegidas, 2)).Append('\n');
             b.Append(Consejo).Append('\n');

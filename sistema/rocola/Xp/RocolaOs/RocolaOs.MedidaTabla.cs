@@ -57,14 +57,18 @@ namespace Rocola
 
         // (la 59) la medida de Spotify hecha con la noche quitando grave lleva esta marca tras la huella: vale como las demas, y se rehace de dia
         internal const string MarcaNoche = "~noche";
-        internal static bool HuellaVale(string h) { string ya = RocolaOsCadenaB.HuellaAhora; return h == ya || h == ya + MarcaNoche; }
+        internal static bool HuellaVale(string h)
+        {
+            string ya = RocolaOsCadenaB.HuellaAhora;
+            return h == ya || h == ya + MarcaNoche || h == ya + RocolaOsPuente.Marca || h == ya + RocolaOsPuente.Marca + MarcaNoche;
+        }
         // LO MEDIDO de esa cancion con esa cadena, sin mirar el archivo (el disco: las demas pistas)
         internal static RocolaOsMedidaNueva Busca(string ruta, char cadena)
         {
             if (ruta == null) return null;
             RocolaOsMedidaNueva m;
             if (!tabla.TryGetValue(Clave(ruta, cadena), out m)) return null;
-            if (cadena == 'B' && !HuellaVale(m.HuellaB)) return null;
+            if (cadena == 'B' && !HuellaVale(m.HuellaB)) return RocolaOsPuente.De(m);   // (la 59) con otra curva: corregida, si se puede (RocolaOs.Puente59.cs)
             return m;
         }
         // LO MEDIDO QUE VALE: el mismo archivo (su sello) y, con la B, sus mismas piezas
@@ -90,7 +94,7 @@ namespace Rocola
             {
                 RocolaOsMedidaNueva m = kv.Value;
                 if (m.Cadena != cadena || m.Alg != RocolaOsMedidaNueva.Algoritmo || m.Ruta == null || m.Ruta.StartsWith("spotify:", StringComparison.Ordinal)) continue;
-                if (cadena == 'B' && m.HuellaB != RocolaOsCadenaB.HuellaAhora) continue;
+                if (cadena == 'B' && m.HuellaB != RocolaOsCadenaB.HuellaAhora && (m = RocolaOsPuente.De(m)) == null) continue;   // (la 59: tambien las puenteadas)
                 l.Add(m);
             }
         }
@@ -98,14 +102,16 @@ namespace Rocola
         internal static IEnumerable<RocolaOsMedidaNueva> Todas(char cadena)
         {
             foreach (KeyValuePair<RocolaOsClaveMedida, RocolaOsMedidaNueva> kv in tabla)
-                if (kv.Value.Cadena == cadena && kv.Value.Alg == RocolaOsMedidaNueva.Algoritmo && !kv.Value.Muda) yield return kv.Value;
+                if (kv.Value.Cadena == cadena && kv.Value.Alg == RocolaOsMedidaNueva.Algoritmo && !kv.Value.Muda) yield return DeAhora(kv.Value);
         }
         internal static IEnumerable<RocolaOsMedidaNueva> DeSpotify(char cadena)
         {
             foreach (KeyValuePair<RocolaOsClaveMedida, RocolaOsMedidaNueva> kv in tabla)
                 if (kv.Value.Cadena == cadena && kv.Value.Alg == RocolaOsMedidaNueva.Algoritmo && kv.Value.Ruta != null && kv.Value.Ruta.StartsWith("spotify:", StringComparison.Ordinal))
-                    yield return kv.Value;
+                    yield return DeAhora(kv.Value);
         }
+        // (la 59) la de la B con otra curva, corregida si se puede; si no, tal cual (como antes)
+        private static RocolaOsMedidaNueva DeAhora(RocolaOsMedidaNueva m) { return m.Cadena == 'B' && !HuellaVale(m.HuellaB) ? RocolaOsPuente.De(m) ?? m : m; }
 
         // ---------- leer y escribir ----------
         private static readonly object cerrojoCarga = new object(), cerrojoEscribe = new object();
@@ -153,7 +159,7 @@ namespace Rocola
         }
         internal static void Pon(RocolaOsMedidaNueva m)
         {
-            if (m == null || m.Ruta == null) return;
+            if (m == null || m.Ruta == null || m.Puente) return;   // (la 59: una puente es solo de memoria)
             Interlocked.Increment(ref cambiosFuera);   // (la 55, B28) antes de tocar la tabla: si se estaba leyendo, la copia rapida no se escribe
             tabla[Clave(m.Ruta, m.Cadena)] = m;
             Interlocked.Increment(ref Version);
@@ -343,7 +349,7 @@ namespace Rocola
             foreach (Pedido q in todas)
             {
                 if (parar || ((++k & 63) == 0 && Volatile.Read(ref generacion) != gen)) return;
-                if (RocolaOsMedidaTabla.Valida(q.Ruta, q.Cadena) is RocolaOsMedidaNueva v && v.Alg == RocolaOsMedidaNueva.Algoritmo && RocolaOsFichas.Valida(q.Ruta) != null) continue;
+                if (RocolaOsMedidaTabla.Valida(q.Ruta, q.Cadena) is RocolaOsMedidaNueva v && v.Alg == RocolaOsMedidaNueva.Algoritmo && !v.Puente && RocolaOsFichas.Valida(q.Ruta) != null) continue;
                 // (2-12-2026, F3) la lista de la ultima hora se reusa: con la B, los arreglos de la medida de la A que ya haya (antes la hora rehacia el pedido)
                 if (q.Cadena == 'B' && q.Arreglos == null) q.Arreglos = RocolaOsMedidaTabla.Busca(q.Ruta, 'A');
                 faltan.Add(q);
@@ -376,7 +382,7 @@ namespace Rocola
         private static bool VivaVale(RocolaOsMedidaNueva v)
         {
             if (v == null || v.Ruta == null || v.Ruta.StartsWith("spotify:", StringComparison.Ordinal)) return true;
-            if (!(RocolaOsMedidaTabla.Valida(v.Ruta, v.Cadena) is RocolaOsMedidaNueva ya) || ya.Alg != RocolaOsMedidaNueva.Algoritmo || RocolaOsFichas.Valida(v.Ruta) == null) return true;
+            if (!(RocolaOsMedidaTabla.Valida(v.Ruta, v.Cadena) is RocolaOsMedidaNueva ya) || ya.Alg != RocolaOsMedidaNueva.Algoritmo || ya.Puente || RocolaOsFichas.Valida(v.Ruta) == null) return true;
             Interlocked.Increment(ref VivasDejadas);
             RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "medida en vivo de " + Path.GetFileName(v.Ruta) + " (" + v.Cadena + ", sono entera): se queda la entera de la cola, hecha con su ficha (" + ya.Resumen() + ")");
             return false;
@@ -446,7 +452,7 @@ namespace Rocola
         private static bool Uno(Pedido p, bool deLaCola)
         {
             bool spotify = p.Ruta.StartsWith("spotify:", StringComparison.Ordinal);
-            if (RocolaOsMedidaTabla.Valida(p.Ruta, p.Cadena) is RocolaOsMedidaNueva ya && ya.Alg == RocolaOsMedidaNueva.Algoritmo && (spotify || RocolaOsFichas.Valida(p.Ruta) != null)) return false;
+            if (RocolaOsMedidaTabla.Valida(p.Ruta, p.Cadena) is RocolaOsMedidaNueva ya && ya.Alg == RocolaOsMedidaNueva.Algoritmo && !ya.Puente && (spotify || RocolaOsFichas.Valida(p.Ruta) != null)) return false;
             string k = p.Cadena + "|" + p.Ruta;
             lock (enCurso) { if (!enCurso.Add(k)) return false; }
             try
@@ -486,7 +492,7 @@ namespace Rocola
                             long nr = Interlocked.Increment(ref reubicadasDichas);
                             if (nr <= FichasSueltas) RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, Path.GetFileName(p.Ruta) + ": " + porQue);
                             else if ((nr - FichasSueltas) % 500 == 0) RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "otras 500 con el mismo contenido que una ya medida (la ficha y las medidas de la otra, sin medir); " + nr + " en la sesion");
-                            if (RocolaOsMedidaTabla.Valida(p.Ruta, p.Cadena) is RocolaOsMedidaNueva ya2 && ya2.Alg == RocolaOsMedidaNueva.Algoritmo) return true;
+                            if (RocolaOsMedidaTabla.Valida(p.Ruta, p.Cadena) is RocolaOsMedidaNueva ya2 && ya2.Alg == RocolaOsMedidaNueva.Algoritmo && !ya2.Puente) return true;
                         }
                     }
                     RocolaOsFicha ficha;
@@ -713,6 +719,10 @@ namespace Rocola
             int zumb = r.ZumbidoHz;
             string huella0 = cadena == 'B' ? RocolaOsCadenaB.HuellaAhora : "-";   // (30-11-2026, revision) la de AL EMPEZAR, con la que se armo la B
             bool noche0 = cadena == 'B' && RocolaOsNocheQuitaGrave();   // (la 59)
+            // (la 59, fallas 6) EL MEDIDOR OYE DETRAS DE LA CURVA: si a media cancion se comparo (con o sin la correccion del celular) o se movio un mando
+            // del billar (aunque se regresara), lo oido no es de una sola curva
+            int ajustes0 = RocolaOsVivo.Version, pedidas0 = Volatile.Read(ref RocolaOsBocinasEscucha.Pedidas);
+            bool comparando0 = RocolaOsBocinasEscucha.Objetivo != null || RocolaOsBocinasEscucha.Activa;
             RocolaOsPiezaEntrada ent = arm.Entrada;
             if (ent != null && ent.Crudo == null) ent.Crudo = new RocolaOsCrudo(r.Tasa);
             // (la 59, sonido-3) en la A el DSEE de los agudos y el tono parejo van ANTES de este medidor: su medida ya los traeria dentro y la ganancia
@@ -735,6 +745,7 @@ namespace Rocola
                 bool deNoche = cadena == 'B' && (noche0 || RocolaOsNocheQuitaGrave());
                 if (deNoche && !spotify) return;
                 if (cadena == 'B' && RocolaOsCadenaB.HuellaAhora != huella0) return;   // cambio un ajuste del billar mientras sonaba: no se guarda
+                if (cadena == 'B' && RocolaOsMedidaVivoMovida(ajustes0, pedidas0, comparando0)) return;
                 RocolaOsMedidaNueva m = new RocolaOsMedidaNueva();
                 v.Medidor.Cierra(m);
                 RocolaOsMedidaNueva crudo = new RocolaOsMedidaNueva();
@@ -757,6 +768,11 @@ namespace Rocola
                 RocolaOsMedidaTrabajo.Vivas.Enqueue(m);
                 RocolaOsMedidaTrabajo.Despierta();
             };
+        }
+
+        internal static bool RocolaOsMedidaVivoMovida(int ajustes0, int pedidas0, bool comparando0)
+        {
+            return comparando0 || RocolaOsBocinasEscucha.Objetivo != null || RocolaOsBocinasEscucha.Activa || pedidas0 != Volatile.Read(ref RocolaOsBocinasEscucha.Pedidas) || ajustes0 != RocolaOsVivo.Version;
         }
 
         // (la 59) la que se armo con una medida de noche y ahora es de dia: se vuelve a medir mientras suena

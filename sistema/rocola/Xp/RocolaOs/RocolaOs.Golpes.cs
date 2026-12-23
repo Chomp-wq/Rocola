@@ -25,6 +25,7 @@ namespace Rocola
             return new[] { RocolaOsClave.SiNo(Clave, true, true, "billar, golpes sueltos: un golpe fuerte ya no deja floja la cancion entera, se redondea solo ese golpe; de noche no actua; al momento") };
         }
         internal static bool? Forzar;                                    // (las pruebas)
+        internal static long RedondeadasDeTodas;                         // («Sono mal») las muestras que redondeo en cualquier cancion
         internal static bool Puesto { get { return Forzar ?? RocolaOs.AjusteSiNo(Clave); } }
 
         // LA NOCHE ESTA AL LLEGAR (o ya llego): lo publica el reloj de la pantalla una vez por segundo (RocolaOsPublicaNoche); el hilo del sonido solo lo lee
@@ -106,7 +107,7 @@ namespace Rocola
                     b[k] = (float)x;
                 }
             }
-            if (rec != 0) Interlocked.Add(ref RocolaOsRadio.RecortadasDeTodas, rec);   // («Sono mal»)
+            if (rec != 0) Interlocked.Add(ref RedondeadasDeTodas, rec);   // («Sono mal», aparte de las de la tecnica 1)
         }
         // EL DISCO CONTINUO: la que entra arranca con lo que hace que el total siga donde iba la anterior (lo pone la pieza de la ganancia)
         internal void Arranca(float desde) { actual = desde; }

@@ -14,7 +14,7 @@
 //       (4 s) mas un margen (por grado), con una razon (por grado) y una bajada maxima: un bombo solo baja los graves (los medios y los agudos ni se enteran: ese es el sentido de las bandas), y
 //       un tono parejo no se toca (esta en su promedio). Sin ganancia de compensacion: el control del nivel ya cuida el nivel medio.
 //   (c) EL RECORTE SUAVE AL FINAL: pasado un codo (por grado, de 1,5 a 4 dB bajo el techo) los picos se redondean con una curva tangente hiperbolica que tiende a C - 0,3 dBTP sin pasarlo (el 0,3 es
-//       lo que se separa para los picos entre muestras): lo que el compresor lento deja pasar nunca rebasa el techo, ni aun con la subida de las intros. Una cancion normal no llega al codo.
+//       lo que se separa para los picos entre muestras): las MUESTRAS quedan bajo el techo, tambien con la subida de las intros. Entre muestras no se promete «nunca»: medido, el pico real puede pasar hasta 1,2 dB. Una cancion normal no llega al codo.
 // LOS GRADOS (tecnica_radio_grado): 1 suave (rho 0,30, sube hasta 3 dB y baja hasta 2, razon 1,4:1, codo a 1,5 dB), 2 media (0,45; 6 y 3; 1,8:1; codo a 3 dB), 3 radio (0,70; 10 y 4; 2,6:1; codo a 4 dB).
 // DONDE VA y POR QUE ALLI: al final de la cadena B, despues del ecualizador del dueno, de la 4 y de la 5 y antes de la ganancia de la cancion (RocolaOs.TecnicasB.cs): ve el tono final y deja que la
 // ganancia, el tope y la noche (rampa de una hora, DESPUES) sigan mandando el volumen de la sala. Lo que sale lo mide la salud de la salida (la sonoridad de salida de cada cancion)

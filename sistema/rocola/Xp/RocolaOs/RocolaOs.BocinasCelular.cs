@@ -324,6 +324,7 @@ namespace Rocola
         internal static bool Sin;                                      // lo que se oye: sin la correccion
         private static long desde;
         private static int version;
+        internal static int Pedidas;                                   // (la 59) las veces que se pidio comparar: la medida en vivo lo mira
         private static volatile bool activa;
         internal static bool Activa
         {
@@ -336,7 +337,7 @@ namespace Rocola
         internal static void Pide(bool sin)
         {
             if (!RocolaOs.Activo || Candidata == null) return;
-            Sin = sin; desde = Stopwatch.GetTimestamp(); activa = true;
+            Sin = sin; desde = Stopwatch.GetTimestamp(); activa = true; Interlocked.Increment(ref Pedidas);
             int v = Interlocked.Increment(ref version);
             RocolaOs.Hilo("bocinas-escucha", delegate
             {

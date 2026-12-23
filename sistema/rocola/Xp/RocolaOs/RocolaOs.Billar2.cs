@@ -121,7 +121,7 @@ namespace Rocola
             return p;
         }
         // LA HUELLA DE AHORA (la de la medida: si cambia, la medida de la salida de una cancion ya no vale)
-        internal static string Huella() { return ParamsDeAjustes(1).Huella(); }   // (D) la de la medida: solo con la correccion GUARDADA
+        internal static string Huella() { RocolaOsBillar2Params p = ParamsDeAjustes(1); RocolaOsPuente.Recuerda(p.Celular); return p.Huella(); }   // (D) la de la medida: solo con la correccion GUARDADA
 
         // EL DISENO DE FONDO (al arrancar y al cambiar un ajuste): asi quien arma la cadena casi siempre lo encuentra hecho
         private static int precalentando;

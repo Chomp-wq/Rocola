@@ -330,11 +330,15 @@ namespace Rocola
             bool fija = RocolaOsCadenaNuevaSpotify.PrimeraFija;
             if (!fija && RocolaOsSpotifySuya(r, out l, out tp, out como)) return;   // (28-11-2026: ESA cancion medida por XP, antes que la mediana; RocolaOs.MedidaArreglos.cs)
             List<double> ls = new List<double>(), tps = new List<double>();
+            // (la 59) con la B, primero solo las de la curva de ahora (medidas o puenteadas); con menos de las necesarias, todas como antes
+            List<double> lv = new List<double>(), tv = new List<double>();
             foreach (RocolaOsMedidaNueva m in RocolaOsMedidaTabla.DeSpotify(r.Cadena))
             {
                 if (m.Muda) continue;
                 ls.Add(m.Lufs); tps.Add(m.TpDb);
+                if (r.Cadena != 'B' || RocolaOsMedidaTabla.HuellaVale(m.HuellaB)) { lv.Add(m.Lufs); tv.Add(m.TpDb); }
             }
+            if (lv.Count >= RocolaOsSpotifyMinimo) { ls = lv; tps = tv; }
             if (ls.Count >= RocolaOsSpotifyMinimo)
             {
                 l = RocolaOsMediana(ls); tp = RocolaOsMediana(tps) + RocolaOsSpotifyMargenDb;

@@ -72,6 +72,7 @@ namespace Rocola
             s.Desde = a; s.Hasta = b; s.HuecoDesde = c; s.HuecoHasta = d; s.Dura = e;
             return s.Valido;
         }
+        internal bool Puente;                              // (la 59) la de otra curva corregida a la de ahora: solo en memoria (RocolaOs.Puente59.cs)
         internal bool Rapida;                              // (la 55, MR) una medida rapida al pedir (RocolaOs.MedidaRapida.cs): solo en memoria, nunca va a la tabla
         internal int Tasa;                                 // (28-11-2026, P6) a que tasa se midio (44 100 si se convirtio al entrar); solo en memoria, no va a la tabla
         internal bool Muda { get { return double.IsNegativeInfinity(Lufs) || Lufs < -69.0; } }
