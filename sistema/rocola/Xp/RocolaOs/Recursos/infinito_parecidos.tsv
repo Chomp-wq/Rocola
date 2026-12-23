@@ -1650,7 +1650,7 @@ C	Rue Vieille Du Temple	231	0.55	4
 C	Birdie	197	0.45	5
 C	Zombies	227	0.63	6
 C	Amantes	232	0.35	7
-A	Bobby Pulido	R		es	Regional
+A	Bobby Pulido	R	1990	es	Regional
 P	Los Tigres del Norte	100
 P	Los Ángeles Azules	87
 P	Intocable	76
@@ -12333,7 +12333,7 @@ C	Cielo Azul, Cielo Nublado	137	0.63	4
 C	Asesino A Sueldo	183	0.45	5
 C	El Mujeriego	157	0.25	6
 C	Eso Y Más	145	0.64	7
-A	Pedro Fernández	R		es
+A	Pedro Fernández	R	1990	es
 P	Vicente Fernández	100
 P	Mariachi Vargas de Tecalitlán	68
 P	Luis Miguel	58
@@ -19421,7 +19421,7 @@ C	Domino (1999 Remaster)	189	0.34	4
 C	Wild Night	214	0.66	5
 C	And It Stoned Me (2013 Remaster)	272	0.34	6
 C	Tupelo Honey	416	0.23	7
-A	El Poder del Norte	R		es
+A	El Poder del Norte	R	1990	es
 P	Lila Downs	100
 P	Elliot Goldenthal	86
 P	Chavela Vargas	78
@@ -20692,7 +20692,7 @@ C	Hay cosas inolvidables	172	0.45	4
 C	Mi amor es para ti	173	0.35	5
 C	Mira lo que son las cosas	167	0.21	6
 C	Lo que te queda	145	0.33	7
-A	El Coyote y su Banda Tierra Santa	R		es
+A	El Coyote y su Banda Tierra Santa	R	1990	es
 P	Los Tucanes de Tijuana	100
 P	Banda el Recodo de Don Cruz Lizárraga	79
 P	Valentín Elizalde	68
@@ -20702,7 +20702,6 @@ P	Chalino Sánchez	52
 P	Antonio Aguilar	50
 P	Banda Machos	43
 P	Banda Los Recoditos	39
-C	Encerrado	208	0.54	0
 C	Arboles De La Barranca	179	0.62	1
 C	Suspiros	176	0.61	2
 C	Te Soñé	223	0.58	3
