@@ -132,7 +132,7 @@ namespace Rocola
             idlePanelDatosDe = idlePanelDatos;
             Color acento = estadoColorDirecto ? bgAccentTarget : bgAccent;
             string title, artist; nowPlaying.TituloArtista(out title, out artist);
-            title = TituloSinPista(title);
+            title = RocolaOsNombreFila(nowPlaying, TituloSinPista(title));   // ROCOLA OS g2479: (XP) title = TituloSinPista(title); — (la 59) tambien «10 Titulo» si es su lugar en el disco
             string[] qt = new string[Math.Min(colaDoce ? 12 : 3, queue.Count)], qa = new string[qt.Length];
             SKBitmap[] covers = new SKBitmap[qt.Length];   // EN LINUX: las portadas, SKBitmap
             StringBuilder sig = new StringBuilder();
@@ -143,7 +143,7 @@ namespace Rocola
             for (int i = 0; i < qt.Length; i++)
             {
                 queue[i].TituloArtista(out qt[i], out qa[i]);
-                qt[i] = TituloSinPista(qt[i]);
+                qt[i] = RocolaOsNombreFila(queue[i], TituloSinPista(qt[i]));   // ROCOLA OS g2480: (XP) qt[i] = TituloSinPista(qt[i]); — (la 59) tambien en la fila
                 covers[i] = queue[i].Disc != null ? LoadCoverAsync(queue[i].Disc) : null;
                 sig.Append('|').Append(queue[i].PathKey()).Append('|').Append(qt[i]).Append('|').Append(qa[i])
                     .Append('|').Append(covers[i] != null ? covers[i].GetHashCode() : 0);
@@ -344,7 +344,7 @@ namespace Rocola
             // EN LINUX: using (StringFormat line = new StringFormat()): un FormatoTexto, que no se suelta (va dentro)
             // EN LINUX: using (StringFormat wrap = new StringFormat()): igual
             // EN LINUX: using (StringFormat numberFormat = StringFormat.GenericTypographic): el tipografico COMPARTIDO (no se suelta: tampoco en GDI+)
-            {   FormatoTexto line = new FormatoTexto(), wrap = new FormatoTexto(), numberFormat = FormatoTexto.TipograficoCompartido;   // EN LINUX: los tres formatos; numberFormat es el MISMO objeto que StringFormat.GenericTypographic del codigo sin traducir (Nativo/TextoGdiPlus.cs)
+            {   FormatoTexto line = new FormatoTexto(), wrap = new FormatoTexto(), numberFormat = RocolaOs.Activo ? new FormatoTexto(FormatoTexto.TipograficoCompartido) : FormatoTexto.TipograficoCompartido;   // EN LINUX: los tres formatos; numberFormat es el MISMO objeto que StringFormat.GenericTypographic del codigo sin traducir (Nativo/TextoGdiPlus.cs)   // ROCOLA OS g2488: (XP) {   FormatoTexto line = new FormatoTexto(), wrap = new FormatoTexto(), numberFormat = FormatoTexto.TipograficoCompartido;   // EN LINUX: los tres formatos; numberFormat es el MISMO objeto que StringFormat.GenericTypographic del codigo sin traducir (Nativo/TextoGdiPlus.cs) — (la 59) el reposo centra los numeros en una copia: antes dejaba centrado lo que escribe el buscador
                 g.Clear(Color.Transparent.Sk()); // el mapa se reutiliza: no acumular texto/alfa de la cancion anterior   // EN LINUX: Graphics.Clear
                 bool suave = true;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable (la copia y el medio pixel son los de fabrica: abajo van como false)
                 AjusteLetra ajuste = AjusteLetra.SuaveAjustada;   // EN LINUX: g.TextRenderingHint = AntiAliasGridFit, en una variable

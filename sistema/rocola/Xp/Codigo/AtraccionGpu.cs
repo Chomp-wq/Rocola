@@ -489,7 +489,7 @@ namespace Rocola
                 int sa = SlotDeFicha(idx), sb = (vitrina.Count > 1) ? SlotDeFicha((idx + 1) % vitrina.Count) : -1;
                 float va, vdy, na, ndy; FundeFichas((sb >= 0) ? f : 0f, out va, out vdy, out na, out ndy); RocolaOsVivaFichaF((sb >= 0) ? f : 0f, ref na, ref ndy);   // ROCOLA OS g2023: (XP) float va, vdy, na, ndy; FundeFichas((sb >= 0) ? f : 0f, out va, out vdy, out na, out ndy); — (la 59, viva_ficha) la ficha nueva entra por partes
                 a.FichaX = col.X;
-                if (sa >= 0) { a.Ficha = vitBmp[sa]; a.FichaVer = vitVer[sa]; a.FichaAlfa = va; a.FichaY = col.Y + (col.Height - mh - vitBmp[sa].Height) * .5f + vdy; }
+                RocolaOsRotuloY = -1f; if (sa >= 0) { RocolaOsRotuloX = col.X; RocolaOsRotuloW = col.Width; RocolaOsRotuloH = vitBmp[sa].Height; RocolaOsRotuloY = col.Y + (col.Height - mh - vitBmp[sa].Height) * .5f + vdy; a.Ficha = vitBmp[sa]; a.FichaVer = vitVer[sa]; a.FichaAlfa = va; a.FichaY = col.Y + (col.Height - mh - vitBmp[sa].Height) * .5f + vdy; }   // ROCOLA OS g2481: (XP) if (sa >= 0) { a.Ficha = vitBmp[sa]; a.FichaVer = vitVer[sa]; a.FichaAlfa = va; a.FichaY = col.Y + (col.Height - mh - vitBmp[sa].Height) * .5f + vdy; } — (la 59) donde quedo el rotulo del escaparate, para que la estrella se apague encima
                 if (sb >= 0 && na > 0f) { a.FichaB = vitBmp[sb]; a.FichaBVer = vitVer[sb]; a.FichaBAlfa = na; a.FichaBY = col.Y + (col.Height - mh - vitBmp[sb].Height) * .5f + ndy; }
                 if (msgsBmp != null && mensajes.Count > 0 && msgsAncho != null && msgsAncho.Length == mensajes.Count)
                 {
@@ -694,11 +694,11 @@ namespace Rocola
                     float y = 0f;
                     using (SKPaint b = new SKPaint { Color = AtrEtiqueta.Sk() }) EspaciadoEntero(g, ajuste, "EN ESTA ROCOLA", fEt, b, ancho, etH, fEt.Tamano * .22f);   // EN LINUX: SolidBrush: un SKPaint de ese color; el lienzo y su modo de letra; Size es Tamano
                     y += etH + gapEt;
-                    using (SKPaint b = new SKPaint { Color = AtrTitulo.Sk() }) TextoGdiPlus.Escribe(g, nombre, fNom, ajuste, b, new RectangleF(0, y, ancho, titH + titL * .25f), dos);   // EN LINUX: SolidBrush y g.DrawString (Nativo/TextoGdiPlus.cs)
+                    using (SKPaint b = new SKPaint { Color = AtrTitulo.Sk() }) TextoGdiPlus.Escribe(g, nombre, fNom, ajuste, b, new RectangleF(RocolaOs.Activo ? -fNom.Px / 6f : 0f, y, ancho, titH + titL * .25f), dos);   // EN LINUX: SolidBrush y g.DrawString (Nativo/TextoGdiPlus.cs)   // ROCOLA OS g2486: (XP) using (SKPaint b = new SKPaint { Color = AtrTitulo.Sk() }) TextoGdiPlus.Escribe(g, nombre, fNom, ajuste, b, new RectangleF(0, y, ancho, titH + titL * .25f), dos);   // EN LINUX: SolidBrush y g.DrawString (Nativo/TextoGdiPlus.cs) — (la 59) el titulo empieza en la misma linea que el rotulo y las pastillas
                     y += titH + gapTit;
                     if (d.Artista.Length > 0)
                     {
-                        using (SKPaint b = new SKPaint { Color = AtrArtista.Sk() }) Renglon(g, ajuste, d.Artista, fArt, b, new RectangleF(0, y, ancho, artH + 2f), una);   // EN LINUX: SolidBrush; el lienzo y su modo de letra
+                        using (SKPaint b = new SKPaint { Color = AtrArtista.Sk() }) Renglon(g, ajuste, d.Artista, fArt, b, new RectangleF(RocolaOs.Activo ? -fArt.Px / 6f : 0f, y, ancho, artH + 2f), una);   // EN LINUX: SolidBrush; el lienzo y su modo de letra   // ROCOLA OS g2487: (XP) using (SKPaint b = new SKPaint { Color = AtrArtista.Sk() }) Renglon(g, ajuste, d.Artista, fArt, b, new RectangleF(0, y, ancho, artH + 2f), una);   // EN LINUX: SolidBrush; el lienzo y su modo de letra — (la 59) el artista, igual
                         y += artH + gapArt;
                     }
                     else y += gapArt * .5f;

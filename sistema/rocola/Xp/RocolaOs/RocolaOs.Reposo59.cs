@@ -194,6 +194,11 @@ namespace Rocola
             using (SKPaint azul = new SKPaint { Color = new SKColor(155, 208, 255) })
             {
                 FormatoTexto centro = new FormatoTexto(); centro.Horizontal = Alinea.Centro; centro.Vertical = Alinea.Centro; centro.Banderas = BanderasTexto.SinPartir;
+                float pxUno = pxN;   // un solo tamano para todas: lo justo para la mas larga que aun cabe encogiendo (hasta un 70 %); las que ni asi, se deslizan
+                {
+                    float twN = split + ancho - (split + 14 + circulo + 14 + (alto - 12) + 14) - 14;
+                    for (int i = 0; i < qt.Length; i++) { float m = TextoGdiPlus.Mide(RocolaOsRep59SinCero(qt[i] ?? ""), nombre, ajuste, SizeF.Empty, null).Width; float c = m > twN - 4f ? (float)Math.Floor(pxN * (twN - 6f) / m) : pxN; if (c >= pxN * .7f) pxUno = Math.Min(pxUno, c); }
+                }
                 for (int i = 0; i < qt.Length; i++)
                 {
                     float y = arriba + i * (alto + hueco);
@@ -208,13 +213,13 @@ namespace Rocola
                     float tx = mx + lado + 14, tw = r.Right - tx - 14;
                     float a1 = nombre.AltoRenglon + 1f, a2 = artista.AltoRenglon + 2f, ty = r.Top + (alto - a1 - a2) / 2f;
                     string como = RocolaOsRep59SinCero(qt[i] ?? "");
-                    float mide = TextoGdiPlus.Mide(como, nombre, ajuste, SizeF.Empty, null).Width;   // antes de deslizarse, mas chica: lo justo, hasta un 70 %
-                    using (Rocola.Nativo.Letra justa = Rocola.Nativo.Letra.EnPixeles(familia, mide > tw ? (float)Math.Floor(Math.Max(pxN * .7f, pxN * (tw - 2f) / mide)) : pxN, true))
+                    using (Rocola.Nativo.Letra justa = Rocola.Nativo.Letra.EnPixeles(familia, pxUno, true))
                         PintaTextoMovil(g, ajuste, false, false, como, justa, blanco, new RectangleF(tx, ty, tw, a1), line);
                     string min = extra != null ? TextoMinutosCola(extra, i) : "";
                     if (i == 0 && RocolaOsViva.Relevo && RocolaOsVs.YaCasi) min = "¡ya casi!";
                     float wm = min.Length > 0 ? TextoGdiPlus.Mide(min, artista, ajuste, SizeF.Empty, null).Width + 4f : 0f;
-                    PintaTextoMovil(g, ajuste, false, false, qa != null && i < qa.Length ? qa[i] ?? "" : "", artista, tenue, new RectangleF(tx, ty + a1, Math.Max(10f, tw - wm - (wm > 0 ? 8f : 0f)), a2), line);
+                    if (wm == 0f || tw - wm - 8f >= 90f)
+                        PintaTextoMovil(g, ajuste, false, false, qa != null && i < qa.Length ? qa[i] ?? "" : "", artista, tenue, new RectangleF(tx, ty + a1, tw - wm - (wm > 0 ? 8f : 0f), a2), line);
                     if (wm > 0) TextoGdiPlus.Escribe(g, min, artista, ajuste, azul, new RectangleF(r.Right - 14 - wm, ty + a1, wm + 2, a2), line, false, false);
                 }
             }
@@ -236,6 +241,12 @@ namespace Rocola
             using (SKPaint azul = new SKPaint { Color = new SKColor(155, 208, 255) })
             {
                 FormatoTexto centro = new FormatoTexto(); centro.Horizontal = Alinea.Centro; centro.Vertical = Alinea.Centro; centro.Banderas = BanderasTexto.SinPartir;
+                float pxUno = pxN;   // un solo tamano para todas las casillas, hasta un 74 % (si alguna ni asi cabe, todas al 74 % y esa desliza)
+                using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(familia, pxN, true))
+                {
+                    float twN = cw - (5 + (alto - 10f) + bola * .38f + 2f * s) - 5f;
+                    for (int i = 0; i < qt.Length; i++) { float m = TextoGdiPlus.Mide(RocolaOsRep59SinCero(qt[i] ?? ""), f, ajuste, SizeF.Empty, null).Width; float c = m > twN - 3f ? (float)Math.Floor(pxN * (twN - 4f) / m) : pxN; pxUno = Math.Min(pxUno, Math.Max(c, (float)Math.Floor(pxN * .74f))); }
+                }
                 for (int i = 0; i < qt.Length; i++)
                 {
                     RocolaOsRep59.Celda(w, h, qt.Length, i, out x, out y, out cw, out alto);
@@ -246,17 +257,16 @@ namespace Rocola
                     float bx = x + 5 + lado - bola * .62f, by = y + 5 + lado - bola * .62f;
                     g.DrawCircle(bx + bola * .5f, by + bola * .5f, bola * .5f, fondo);
                     TextoGdiPlus.Escribe(g, (i + 1).ToString(), numero, ajuste, limon, new RectangleF(bx - 4, by - 4, bola + 8, bola + 8), centro, false, false);
-                    float tx = bx + bola + 5f * s, tw = x + cw - tx - 8f;
+                    float tx = bx + bola + 2f * s, tw = x + cw - tx - 5f;
                     string como = RocolaOsRep59SinCero(qt[i] ?? "");
-                    float px = pxN, a2 = artista.AltoRenglon + 2f;
-                    using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(familia, pxN, true)) { float mide = TextoGdiPlus.Mide(como, f, ajuste, SizeF.Empty, null).Width; if (mide > tw) px = (float)Math.Floor(Math.Max(pxN * .74f, pxN * (tw - 2f) / mide)); }
-                    using (Rocola.Nativo.Letra nombre = Rocola.Nativo.Letra.EnPixeles(familia, px, true))
+                    float a2 = artista.AltoRenglon + 2f;
+                    using (Rocola.Nativo.Letra nombre = Rocola.Nativo.Letra.EnPixeles(familia, pxUno, true))
                     {
                         float a1 = nombre.AltoRenglon + 1f, ty = y + (alto - a1 - a2) * .5f;
                         PintaTextoMovil(g, ajuste, false, false, como, nombre, blanco, new RectangleF(tx, ty, tw, a1), line);
                         string min = extra != null ? TextoMinutosCola(extra, i) : "", quien = qa != null && i < qa.Length ? qa[i] ?? "" : "";
                         float wm = min.Length > 0 ? TextoGdiPlus.Mide(min, artista, ajuste, SizeF.Empty, null).Width + 2f : 0f;
-                        bool ambos = wm > 0f && tw - wm >= 78f * s;   // angosta: solo los minutos
+                        bool ambos = wm > 0f && tw - wm - 6f >= 90f;   // angosta: solo los minutos (una ventanita de artista no se lee)
                         if (wm > 0f) TextoGdiPlus.Escribe(g, min, artista, ajuste, azul, new RectangleF(ambos ? tx + tw - wm : tx, ty + a1, wm + 4f, a2), line, false, false);
                         if (ambos || wm == 0f) PintaTextoMovil(g, ajuste, false, false, quien, artista, tenue, new RectangleF(tx, ty + a1, ambos ? tw - wm - 6f : tw, a2), line);
                     }

@@ -315,7 +315,7 @@ namespace Rocola
             int can, vid; double seg; CuentaDisco(a, out can, out vid, out seg);
             // La portadita, SOLO si ya esta en memoria: la ficha no encarga nada al disco.
             SKBitmap tapa = (albumView.PeekCoverGpu != null) ? albumView.PeekCoverGpu(a) : null;   // EN LINUX: PeekCoverGpu (Form1.Pared.cs) da la portada de la cache, el SKBitmap mismo
-            string[] filas = new string[top.Count], durs = new string[top.Count]; int[] veces = new int[top.Count];
+            top = RocolaOsFichaCompleta(top, rutas.Count, ref pedidas); string[] filas = new string[top.Count], durs = new string[top.Count]; int[] veces = new int[top.Count];   // ROCOLA OS g2470: (XP) string[] filas = new string[top.Count], durs = new string[top.Count]; int[] veces = new int[top.Count]; — (la 59) la ficha completa sus tres filas con otras del disco (RocolaOs/RocolaOs.Detalles59.cs)
             for (int k = 0; k < top.Count; k++)
             {
                 Track t = a.Tracks[top[k]];
@@ -368,7 +368,7 @@ namespace Rocola
                     int st = g.Save();   // EN LINUX: GraphicsState st = g.Save(): la cuenta del lienzo (el estado del dibujo va en variables y aqui dentro no cambia)
                     try
                     {
-                        using (SKPath pt = RutaRedonda(rT, 7f * u)) g.ClipPath(pt, SKClipOperation.Intersect, false);   // EN LINUX: g.SetClip(pt): no habia otro recorte (reemplazarlo es recortar); de pixeles enteros, sin suavizar, como GDI+
+                        using (SKPath pt = RutaRedonda(rT, 7f * u)) g.ClipPath(pt, SKClipOperation.Intersect, RocolaOs.Activo);   // EN LINUX: g.SetClip(pt): no habia otro recorte (reemplazarlo es recortar); de pixeles enteros, sin suavizar, como GDI+   // ROCOLA OS g2474: (XP) using (SKPath pt = RutaRedonda(rT, 7f * u)) g.ClipPath(pt, SKClipOperation.Intersect, false);   // EN LINUX: g.SetClip(pt): no habia otro recorte (reemplazarlo es recortar); de pixeles enteros, sin suavizar, como GDI+ — (la 59) las esquinas de la portadita de la ficha, suavizadas
                         // Coordenadas de origen en pixeles: no depender del DPI del archivo en GDI+ de XP.
                         Imagenes.Pinta(g, tapa, new SKRect(0, 0, tapa.Width, tapa.Height), new SKRect(rT.Left, rT.Top, rT.Right, rT.Bottom), filtro);   // EN LINUX: g.DrawImage(tapa, rT, origen, Pixel) (Nativo/Imagenes.cs), con el filtro del lienzo
                         portadaPintada = true;
@@ -416,7 +416,7 @@ namespace Rocola
                     using (SKPaint pc = new SKPaint { Color = Color.FromArgb(200, ColaVerde).Sk(), StrokeWidth = 1.2f }) Pixel.TrazaOvalo(g, rc, pc, suave);   // EN LINUX: Pen(color, 1,2) y g.DrawEllipse (Nativo/Pixel.cs)
                     if (!RocolaOsDpFicha(g, k, rc, veces, fam)) { br.Color = ColaVerde.Sk(); TextoGdiPlus.Escribe(g, (k + 1).ToString(), fMin, ajuste, br, rc, cen); }   // ROCOLA OS g2382: (XP) br.Color = ColaVerde.Sk(); TextoGdiPlus.Escribe(g, (k + 1).ToString(), fMin, ajuste, br, rc, cen);   // EN LINUX: el color del pincel y g.DrawString — (la 59, disco_pedidas) las 3 mas pedidas de la ficha, con oro, plata y bronce, como dentro del disco
                     float xt = rc.Right + 9f * u, derecha = w - pad;
-                    if (pedidas && veces != null && k < veces.Length && veces[k] > 0)
+                    if (!RocolaOs.Activo && pedidas && veces != null && k < veces.Length && veces[k] > 0)   // ROCOLA OS g2471: (XP) if (pedidas && veces != null && k < veces.Length && veces[k] > 0) — (la 59) sin «N veces» en la ficha: el cliente no lo entiende y le quitaba sitio al nombre
                     {
                         string vt = veces[k] == 1 ? "1 vez" : (veces[k] + " veces");
                         float vw = TextoGdiPlus.Mide(vt, fMin, ajuste, SizeF.Empty, null).Width;   // EN LINUX: g.MeasureString(vt, fMin), con el modo de letra del lienzo
@@ -428,7 +428,7 @@ namespace Rocola
                     if (!string.IsNullOrEmpty(dur))
                     {
                         float dw = TextoGdiPlus.Mide(dur, fMin, ajuste, SizeF.Empty, null).Width;   // EN LINUX: g.MeasureString(dur, fMin), con el modo de letra del lienzo
-                        if (derecha - dw - 8f * u - xt >= (w - 2 * pad) * .5f)
+                        if (RocolaOsFichaCabe(filas[k], fFila, ajuste, derecha - dw - 8f * u - xt, (w - 2 * pad) * .5f))   // ROCOLA OS g2472: (XP) if (derecha - dw - 8f * u - xt >= (w - 2 * pad) * .5f) — (la 59) la duracion solo si el nombre cabe entero
                         {
                             br.Color = Color.FromArgb(200, 160, 176, 218).Sk();   // EN LINUX: el color del pincel
                             TextoGdiPlus.Escribe(g, dur, fMin, ajuste, br, new RectangleF(derecha - dw, yk, dw + 2, altoF), izq);   // EN LINUX: g.DrawString
@@ -436,7 +436,7 @@ namespace Rocola
                         }
                     }
                     br.Color = Color.White.Sk();   // EN LINUX: el color del pincel
-                    TextoGdiPlus.Escribe(g, filas[k] ?? "", fFila, ajuste, br, new RectangleF(xt, yk, Math.Max(10f, derecha - xt), altoF), izq);   // EN LINUX: g.DrawString
+                    RocolaOsFichaFila(g, filas[k] ?? "", fFila, fam, ajuste, br, new RectangleF(xt, yk, Math.Max(10f, derecha - xt), altoF), izq);   // EN LINUX: g.DrawString   // ROCOLA OS g2473: (XP) TextoGdiPlus.Escribe(g, filas[k] ?? "", fFila, ajuste, br, new RectangleF(xt, yk, Math.Max(10f, derecha - xt), altoF), izq);   // EN LINUX: g.DrawString — (la 59) el nombre que no cabe baja hasta el 80 % antes de los puntos
                 }
                 // El pie: el boton verde y lo que hace.
                 using (SKPaint verde = new SKPaint { Color = Color.FromArgb(72, 212, 112).Sk() }) Pixel.RellenaOvalo(g, new RectangleF(pad, yb + 1f * u, rb * 2, rb * 2), verde, suave);   // EN LINUX: SolidBrush y g.FillEllipse(x, y, w, h) (Nativo/Pixel.cs)

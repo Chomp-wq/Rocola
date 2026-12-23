@@ -37,7 +37,7 @@ namespace Rocola
 
     internal sealed partial class GpuPanel
     {
-        private struct CnPieza { internal float X, Y, W, H, R, Al; }
+        private struct CnPieza { internal float X, Y, W, H, R, Al; internal bool Raya; }
         private readonly CnPieza[] cnPz = new CnPieza[16];
         private int cnPzN;
         private readonly Tarjeta.Vtx[] cnM = new Tarjeta.Vtx[9000];
@@ -85,12 +85,20 @@ namespace Rocola
         }
 
         // ---------------------------------------------------------------- las piezas de vidrio: se anotan y se les pone el reflejo del astro
-        private void CnAnota(float x, float y, float w, float h, float r, float al)
+        private void CnAnota(float x, float y, float w, float h, float r, float al, bool raya = false)
         {
             if (cnPzN >= cnPz.Length || al <= .02f || w < 90f || h < 24f) return;
-            CnPieza p; p.X = x; p.Y = y; p.W = w; p.H = h; p.R = r; p.Al = al > 1f ? 1f : al;
+            CnPieza p; p.X = x; p.Y = y; p.W = w; p.H = h; p.R = r; p.Al = al > 1f ? 1f : al; p.Raya = raya;
             cnPz[cnPzN++] = p;
             CnReflejo(p);
+        }
+        // (la 59) dentro de las esquinas redondas: si no, asomaba la esquina cuadrada de la luz
+        private static void CnDentro(in CnPieza p, ref float x, ref float y)
+        {
+            if (p.R < 4f) return;
+            float ex = RocolaOsCnLz.Lim(x, p.X + p.R, p.X + p.W - p.R), ey = RocolaOsCnLz.Lim(y, p.Y + p.R, p.Y + p.H - p.R);
+            float d = (float)Math.Sqrt((x - ex) * (x - ex) + (y - ey) * (y - ey)), tope = p.R - 2f;
+            if (d > tope) { x = ex + (x - ex) * tope / d; y = ey + (y - ey) * tope / d; }
         }
         // una mancha de luz del color del astro, en el borde del panel que mira a el (se apaga hacia afuera)
         private void CnReflejo(in CnPieza p)
@@ -100,11 +108,13 @@ namespace Rocola
             float px = RocolaOsCnLz.Lim(z.X * Width, p.X, p.X + p.W), py = RocolaOsCnLz.Lim(z.Y * Height, p.Y, p.Y + p.H);
             float R = RocolaOsCnLz.Lim(p.W * .5f, 90f, 180f), Ry = Math.Min(R, Math.Max(40f, p.H * .9f));
             uint c0 = RocolaOsCnLz.Argb(.30f * z.K * p.Al, z.R, z.G, z.B), c1 = c0 & 0x00FFFFFFu;
+            CnDentro(p, ref px, ref py);
             float ax = 0f, ay = 0f;
             for (int i = 0; i <= 16; i++)
             {
                 double a = i * Math.PI / 8;
                 float bx = RocolaOsCnLz.Lim(px + R * (float)Math.Cos(a), p.X + 2, p.X + p.W - 2), by = RocolaOsCnLz.Lim(py + Ry * (float)Math.Sin(a), p.Y + 2, p.Y + p.H - 2);
+                CnDentro(p, ref bx, ref by);
                 if (i > 0) CnTri(px, py, c0, ax, ay, c1, bx, by, c1);
                 ax = bx; ay = by;
             }
@@ -119,7 +129,7 @@ namespace Rocola
                 if (fichaCuadro.Has && fichaCuadro.Bmp != null)
                 {
                     float w = fichaCuadro.Bmp.Width, h = fichaCuadro.Bmp.Height, u = h / 230f;
-                    CnAnota(fichaCuadro.X + 1f, fichaCuadro.Y + 1f, w - 3f, h - 3f, 16f * u, fichaCuadro.Alpha * WallOpacity);
+                    CnAnota(fichaCuadro.X + 1f, fichaCuadro.Y + 1f, w - 3f, h - 3f, 16f * u, fichaCuadro.Alpha * WallOpacity, true);
                 }
                 CnManda(false);
                 return;
@@ -142,17 +152,18 @@ namespace Rocola
                 return;
             }
             float al = ControlsOpacity * SceneAlpha();
-            if (v59N > 0) for (int i = 0; i < v59N; i++) CnAnota(v59[i].X, v59[i].Y, v59[i].W, v59[i].H, v59[i].R, v59[i].Alfa);
+            float a = .9f * Math.Max(.8f, Height / 1024f);   // (el centro de la raya horneada de los paneles)
+            if (v59N > 0) for (int i = 0; i < v59N; i++) CnAnota(v59[i].X + a, v59[i].Y + a, v59[i].W - 2f * a, v59[i].H - 2f * a, v59[i].R - a, v59[i].Alfa, true);
             else if (GlassPieces && GetPiezaRect != null && PiezasN > 0)
             {
                 Rectangle r = GetPiezaRect(0);
-                if (r.Width >= 90 && r.Height >= 40) CnAnota(r.X + 1f, r.Y + 1f, r.Width - 3f, r.Height - 3f, Math.Min(28f, Math.Min(r.Width, r.Height) / 4f), al);
+                if (r.Width >= 90 && r.Height >= 40) CnAnota(r.X + 1f, r.Y + 1f, r.Width - 3f, r.Height - 3f, Math.Min(28f, Math.Min(r.Width, r.Height) / 4f), al, true);
             }
             // las pastillas (las anoto el vidrio de antes) y la franja de abajo (no en el buscador: sus dos paneles ya gastan lo suyo)
             for (int i = 0; i < RocolaOsVidrio.Cuantas; i++)
             {
                 RocolaOsVidrio.Pieza q = RocolaOsVidrio.Dame(i);
-                if (q.Tipo == RocolaOsVidrio.Pastillas) CnAnota(q.X, q.Y, q.W, q.H, q.R, q.Alfa);
+                if (q.Tipo == RocolaOsVidrio.Pastillas) CnAnota(q.X, q.Y, q.W, q.H, q.R, q.Alfa, true);
             }
             if (v59N < 2 && uiBotTex != IntPtr.Zero && uiBotH > 0 && idleBlend < .99f) CnAnota(-20f, Height - uiBotH, Width + 40f, uiBotH + 20f, 0f, 1f - idleBlend);
             CnManda(false);
@@ -177,8 +188,17 @@ namespace Rocola
         }
         private void CnCanto(in CnPieza p)
         {
-            int n = RocolaOsVidrio.Contorno(p.X + 1f, p.Y + 1f, p.W - 2f, p.H - 2f, Math.Max(0f, p.R - 1f), cnX, cnY);
-            int m = RocolaOsVidrio.Contorno(p.X + 3f, p.Y + 3f, p.W - 6f, p.H - 6f, Math.Max(0f, p.R - 3f), cnQx, cnQy);
+            int n, m;
+            if (p.Raya)   // (la 59) pastillas, ficha y lista: el canto sobre su raya, suave a los dos lados (una sola raya)
+            {
+                n = m = RocolaOsVidrio.AnilloPastilla(p.X, p.Y, p.W, p.H, p.R, 0f);   // (CnV ya resta el medio punto)
+                Array.Copy(RocolaOsVidrio.Mx, cnX, n); Array.Copy(RocolaOsVidrio.My, cnY, n);
+            }
+            else
+            {
+                n = RocolaOsVidrio.Contorno(p.X + 1f, p.Y + 1f, p.W - 2f, p.H - 2f, Math.Max(0f, p.R - 1f), cnX, cnY);
+                m = RocolaOsVidrio.Contorno(p.X + 3f, p.Y + 3f, p.W - 6f, p.H - 6f, Math.Max(0f, p.R - 3f), cnQx, cnQy);
+            }
             if (n != m || n < 4) return;
             float cx = p.X + p.W * .5f, cy = p.Y + p.H * .5f, ux, uy;
             RocolaOsCnLz.Hacia(cx, cy, out ux, out uy);
@@ -194,9 +214,14 @@ namespace Rocola
                 {
                     float t0 = q / (float)partes, t1 = (q + 1) / (float)partes;
                     float ax = cnX[i] + (cnX[j] - cnX[i]) * t0, ay = cnY[i] + (cnY[j] - cnY[i]) * t0, bx = cnX[i] + (cnX[j] - cnX[i]) * t1, by = cnY[i] + (cnY[j] - cnY[i]) * t1;
-                    float mx = cnQx[i] + (cnQx[j] - cnQx[i]) * t0, my = cnQy[i] + (cnQy[j] - cnQy[i]) * t0, nx = cnQx[i] + (cnQx[j] - cnQx[i]) * t1, ny = cnQy[i] + (cnQy[j] - cnQy[i]) * t1;
                     uint ca = RocolaOsCnLz.Canto(((ax - x0) * dx + (ay - y0) * dy) / l2, p.Al), cb = RocolaOsCnLz.Canto(((bx - x0) * dx + (by - y0) * dy) / l2, p.Al);
-                    CnTri(ax, ay, ca, bx, by, cb, nx, ny, cb); CnTri(ax, ay, ca, nx, ny, cb, mx, my, ca);
+                    for (int lado = 0; lado < (p.Raya ? 2 : 1); lado++)
+                    {
+                        float[] qx = !p.Raya ? cnQx : lado == 0 ? RocolaOsVidrio.Fx : RocolaOsVidrio.Dx, qy = !p.Raya ? cnQy : lado == 0 ? RocolaOsVidrio.Fy : RocolaOsVidrio.Dy;
+                        float mx = qx[i] + (qx[j] - qx[i]) * t0, my = qy[i] + (qy[j] - qy[i]) * t0, nx = qx[i] + (qx[j] - qx[i]) * t1, ny = qy[i] + (qy[j] - qy[i]) * t1;
+                        uint fa = p.Raya ? ca & 0x00FFFFFFu : ca, fb = p.Raya ? cb & 0x00FFFFFFu : cb;
+                        CnTri(ax, ay, ca, bx, by, cb, nx, ny, fb); CnTri(ax, ay, ca, nx, ny, fb, mx, my, fa);
+                    }
                 }
             }
         }

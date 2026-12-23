@@ -14,12 +14,20 @@ namespace Rocola
         {
             internal Func<bool> EnDisco;   // lo pone el latido
             private Rocola.Nativo.Letra rocolaOsB59Letra; private float rocolaOsB59Px;
+            internal RectangleF RocolaOsVolver;   // donde quedo «● Regresar a los discos» (coordenadas de la barra): lo senala la guia
 
             // (la pared angosta dibuja los de XP: con los botones nuevos dicen lo mismo que la ancha, que es mas corto)
             private static string RocolaOsB59Corto(string xp)
             {
                 if (!RocolaOsVista59.Disco) return xp;
-                return xp != "Volver" ? "Abrir" : RocolaOs.AjusteSiNo("menu_rojo") ? "Menú" : xp;
+                return xp != "Volver" ? "Abrir" : RocolaOsB59Rojo(xp);
+            }
+            // en una pared del buscador el ROJO regresa (lo dice tambien su letrero): no «Menú»
+            private static string RocolaOsB59Rojo(string xp)
+            {
+                Form1 f = RocolaOs.LaRocola;
+                if (f != null && RocolaOsParedSinLetras(f.currentLetter)) return "Regresar";
+                return RocolaOs.AjusteSiNo("menu_rojo") ? "Menú" : xp;
             }
             private static bool RocolaOsB59Grande(int alto, bool enDisco, bool justa) { return RocolaOsVista59.Disco && alto >= 44 && (enDisco || !justa); }
             private static float RocolaOsB59Tam(int alto, bool enDisco) { return enDisco ? Math.Max(17f, Math.Min(24f, alto * .36f)) : Math.Max(15f, Math.Min(20f, alto * .29f)); }
@@ -28,7 +36,7 @@ namespace Rocola
                 // (el disco abierto desde «No me acuerdo quien canta»: ROJO no lleva a los discos)
                 Form1 f = RocolaOs.LaRocola;
                 return enDisco ? new[] { "Mover", "Poner esta canción", f != null && f.RocolaOsAdvEnSuDisco ? "Regresar" : "Regresar a los discos" }
-                    : new[] { "Mover", "Abrir", RocolaOs.AjusteSiNo("menu_rojo") ? "Menú" : "Volver" };
+                    : new[] { "Mover", "Abrir", RocolaOsB59Rojo("Volver") };
             }
             private static float RocolaOsB59Icono(int alto, bool enDisco) { return Math.Min(enDisco ? 32f : 27f, alto - 10); }
 
@@ -67,8 +75,10 @@ namespace Rocola
                 x = CtrlTxt(g, suave, ajuste, copia, medio, rocolaOsB59Letra, t[1], x + 8, cy, txt) + grp;
                 StoreGlow(FVolver, x, cy, d);
                 if (!forGpu) GlowAround(g, suave, ajuste, copia, medio, x, cy, d, flash.Level(FVolver), flash.Col(FVolver));
+                float xr = x;
                 x = CtrlDot(g, suave, ajuste, copia, medio, x, cy, (int)d, RedC);
-                CtrlTxt(g, suave, ajuste, copia, medio, rocolaOsB59Letra, t[2], x + 8, cy, txt);
+                x = CtrlTxt(g, suave, ajuste, copia, medio, rocolaOsB59Letra, t[2], x + 8, cy, txt);
+                RocolaOsVolver = enDisco ? new RectangleF(xr - 6f, cy - d / 2f - 6f, x - xr + 12f, d + 12f) : RectangleF.Empty;
                 return true;
             }
         }

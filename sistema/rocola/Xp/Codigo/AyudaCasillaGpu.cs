@@ -59,7 +59,7 @@ namespace Rocola
             public RectangleF Icono()
             {
                 int d = Sim(Height); float lado = d * 1.15f;
-                return new RectangleF(11, (Height - lado) / 2f, lado, lado);
+                return new RectangleF(11 + RocolaOsRojoSolo.Centra(Width, (int)lado + (Compacta ? 6 : 8 + medidoPalabra + 12) + RocolaOsRojoSolo.Corre(d) + d), (Height - lado) / 2f, lado, lado);   // ROCOLA OS g2476: (XP) return new RectangleF(11, (Height - lado) / 2f, lado, lado); — (la 59) la casilla AYUDA centrada sin la flecha
             }
 
             public void Pinta(SKCanvas g) { RenderContent(g, false, false, false); }   // EN LINUX: protected override void OnPaint(PaintEventArgs e) { RenderContent(e.Graphics, false); }: la pinta la pantalla (IVista.Pinta) en su lienzo, con el estado de fabrica del Graphics de un WM_PAINT (sin copia ni medio pixel); el suavizado y el modo de letra que la firma de XP le dejaba al Graphics se iban con el
