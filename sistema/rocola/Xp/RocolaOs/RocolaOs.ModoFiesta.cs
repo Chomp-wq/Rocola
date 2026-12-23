@@ -112,11 +112,12 @@ namespace Rocola
         }
 
         // ---------------------------------------------------------------- cada segundo
-        private bool rocolaOsFiestaMirada, rocolaOsFiestaPintada, rocolaOsFiestaPintadaLibre;
+        private bool rocolaOsFiestaSinHora, rocolaOsFiestaMirada, rocolaOsFiestaPintada, rocolaOsFiestaPintadaLibre;
         internal void RocolaOsFiestaLatido()
         {
             // (la 59) con el reloj sin hora (la placa sin pila tras un corte de luz) no se decide nada: al llegar la hora de internet la fiesta sigue
             bool reloj = RocolaOsRelojCreible(DateTime.Now);
+            if (!reloj && !rocolaOsFiestaSinHora) { rocolaOsFiestaSinHora = true; RocolaOsFiestaAlPrenderSinHora(DateTime.Now); }
             if (reloj && !rocolaOsFiestaMirada) { rocolaOsFiestaMirada = true; RocolaOsFiestaAlPrender(DateTime.Now); }
             if (reloj && (RocolaOs.Ajuste(RocolaOsFiestaClaveHasta) ?? "").Length > 0 && !RocolaOsFiestaVa) RocolaOsFiestaTermina("ya son las " + DateTime.Now.ToString("H:mm", CultureInfo.InvariantCulture));
             bool va = RocolaOsFiestaVa, libre = RocolaOsFiestaLibreVa;
@@ -129,6 +130,22 @@ namespace Rocola
         {
             try { RocolaOsEscribeSeguro(RocolaOs.Datos(RocolaOsFiestaArchivoApagada), BusinessDay(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "\n"); }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsFiestaFuncion, "apuntar que se apago con el boton", ex); }
+        }
+        // sin hora no se sabe si es otro dia: el infinito que quedo encendido no empieza a sonar solo (el dueno lo prende otra vez), y la marca se
+        // borra para no apagarselo despues, cuando llegue la hora. La fiesta no se toca: espera la hora (RocolaOsFiestaAlPrender)
+        internal static void RocolaOsFiestaAlPrenderSinHora(DateTime ahora)
+        {
+            try
+            {
+                string ruta = RocolaOs.Datos(RocolaOsFiestaArchivoApagada);
+                if (!File.Exists(ruta)) return;
+                string dia = File.ReadAllText(ruta).Trim();
+                if (dia.Length == 0 || dia == BusinessDay(ahora).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) return;
+                File.Delete(ruta);
+                if (RocolaOs.AjusteSiNo(RocolaOsInfClaveOn)) { RocolaOs.PonAjuste(RocolaOsInfClaveOn, "0"); RocolaOs.Apunta(RocolaOsFiestaFuncion, "se apago con el boton el " + dia + " y la rocola prendio sin hora: el infinito empieza apagado"); }
+                RocolaOs.PonAjuste(RocolaOsInfClaveRumbo, "");
+            }
+            catch (Exception ex) { RocolaOs.Falla(RocolaOsFiestaFuncion, "revisar al prender sin hora", ex); }
         }
         // una vez al prender (la marca solo esta si se apago con el boton o desde el celular; se borra)
         internal void RocolaOsFiestaAlPrender(DateTime ahora)

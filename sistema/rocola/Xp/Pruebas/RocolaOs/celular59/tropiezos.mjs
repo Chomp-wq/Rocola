@@ -35,5 +35,15 @@ await sonoMal('ninguna lectura contesta', (r, k) => k > 2 ? r.abort() : lista(r,
   await toca(p, '#nav [data-v="inicio"]'); await espera(4500); await toca(p, '#v [data-a="poner-ir"]');
   ok(await p.locator('[data-k="bus"]').count() == 0, '«Buscando en Spotify…» no se queda al volver (' + n + ' preguntas)');
   await p.context().close(); }
+for (const [cual, dato, quiero] of [['buscando y luego 404', k => k < 3 ? { status: 200, json: { disco: 'Uno', artista: 'Otro', canciones: [], buscando: 1 } } : { status: 404, json: { mal: 'Spotify no disponible' } }, /No encontré ese disco/],
+  ['completo, abierto otra vez y luego 404', k => k < 2 ? { status: 200, json: { disco: 'Uno', artista: 'Otro', canciones: [{ ref: 't0', titulo: 'La primera', artista: 'Otro', seg: 200 }] } } : { status: 404, json: { mal: 'no' } }, /La primera/]]) {
+  const p = await pagina(); let n = 0;
+  await p.route('**/api/c59/disco*', r => r.fulfill(dato(++n)));
+  await toca(p, '#v [data-a="poner-ir"]'); await p.fill('#q', 'lenta'); await p.waitForSelector('[data-a="tipo"][data-v="discos"]'); await toca(p, '[data-a="tipo"][data-v="discos"]');
+  await p.waitForSelector('[data-a="disco"]'); await toca(p, '[data-a="disco"]'); await espera(5500);
+  if (/completo/.test(cual)) { await p.goBack(); await espera(500); await toca(p, '[data-a="disco"]'); await espera(1500); }
+  const t = (await p.locator('#v').textContent()).replace(/\s+/g, ' ');
+  ok(quiero.test(t) && !/Cargando/.test(t), 'un disco ' + cual + ' (' + n + ' preguntas): ' + t.slice(0, 90));
+  await p.context().close(); }
 console.log(`${bien} bien, ${mal} mal`);
 await nav.close(); srv.close(); process.exit(mal ? 1 : 0);

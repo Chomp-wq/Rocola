@@ -837,7 +837,7 @@ async function cargaDe(cual,clave,i){
   const j=await trae('api/c59/'+cual,{clave:clave});if(!j)return;
   const aqui=()=>vista()==cual&&nodoVista().x.clave===clave;
   if(i&&!aqui())return;
-  if(j._mal&&D[cual]&&D[cual]._c===clave)return;   /* (el mismo, abierto otra vez: se ve lo de antes y se vuelve a pedir, para que la rocola aun conozca sus canciones al tocarlas) */
+  if(j._mal&&D[cual]&&D[cual]._c===clave&&!+D[cual].buscando)return;   /* (el mismo, abierto otra vez y ya completo: se ve lo de antes y se vuelve a pedir, para que la rocola aun conozca sus canciones al tocarlas) */
   j._c=clave;D[cual]=j;pinta();
   if(+j.buscando&&i<8)setTimeout(()=>{if(aqui())cargaDe(cual,clave,i+1)},1500)}
 const CARGA={

@@ -35,6 +35,15 @@ namespace Rocola
             si("con la hora pasada ya no hay fiesta", !RocolaOsFiestaVa && RocolaOsNocheEnRango(d(21, 23, 45), 22, 7) == true);
             RocolaOs.PonAjuste(RocolaOsFiestaClaveHasta, antes);
 
+            // prender sin hora con el infinito encendido y apagada con el boton otro dia: empieza apagado y la marca se borra; la fiesta no se toca
+            string infAntes = RocolaOs.Ajuste(RocolaOsInfClaveOn) ?? "", marca = RocolaOs.Datos(RocolaOsFiestaArchivoApagada);
+            RocolaOs.PonAjuste(RocolaOsInfClaveOn, "1"); RocolaOs.PonAjuste(RocolaOsFiestaClaveHasta, "2026-12-25 08:00");
+            System.IO.File.WriteAllText(marca, "2026-12-24\n"); RocolaOsFiestaAlPrenderSinHora(new DateTime(2000, 1, 1, 0, 1, 0));
+            si("sin hora y apagada con el boton: el infinito empieza apagado, la marca se borra y la fiesta sigue pendiente", !RocolaOs.AjusteSiNo(RocolaOsInfClaveOn) && !System.IO.File.Exists(marca) && RocolaOs.Ajuste(RocolaOsFiestaClaveHasta) == "2026-12-25 08:00");
+            RocolaOs.PonAjuste(RocolaOsInfClaveOn, "1"); RocolaOsFiestaAlPrenderSinHora(new DateTime(2000, 1, 1, 0, 1, 0));
+            si("sin hora y sin marca (un corte de luz): el infinito sigue", RocolaOs.AjusteSiNo(RocolaOsInfClaveOn));
+            RocolaOs.PonAjuste(RocolaOsInfClaveOn, infAntes); RocolaOs.PonAjuste(RocolaOsFiestaClaveHasta, antes);
+
             // el animo Fiesta: sube dos horas y despues va por olas, sin salirse
             double[] sube = new double[5]; for (int i = 0; i < 5; i++) sube[i] = RocolaOsInfObjetivoFiesta(0.5, i * 0.5, 0, 0);
             si("animo Fiesta: sube en las primeras 2 horas (" + string.Join(" ", Array.ConvertAll(sube, x => x.ToString("0.00"))) + ")", sube[4] > sube[2] && sube[2] > sube[0] && sube[4] - sube[0] > 0.1);
