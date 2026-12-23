@@ -91,7 +91,7 @@ namespace Rocola
         // ---------------------------------------------------------------- una cancion en la respuesta (su «ref» vale para api/pedir/poner)
         private void C59PonCancion(StringBuilder s, C59Cancion c, string tel)
         {
-            if (tfRes.Count > TfResTope * 2) tfRes.Clear();
+            if (tfRes.Count > TfResTope * 2) TfPodaViejos(tfRes, TfResDeja, v => v.Hasta, v => v.Tel);   // (nunca vaciar: lo del otro telefono sigue)
             long vez; tfVueltas.TryGetValue(tel, out vez);
             string id = TfToken(); long hasta = Environment.TickCount64 + 600000;
             string titulo, artista, disco, tapa; int seg; bool sp = c.Spotify != null;
