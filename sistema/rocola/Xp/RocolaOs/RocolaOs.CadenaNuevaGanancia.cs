@@ -364,6 +364,15 @@ namespace Rocola
             return n % 2 == 1 ? s[n / 2] : 0.5 * (s[n / 2 - 1] + s[n / 2]);
         }
 
+        // (la 59, fallas 9) en la cuenta del disco, cada pista con SU tono (tecnica 25): antes iban todas con el de la que suena y la ganancia
+        // del disco cambiaba de una pista a otra. Como al armar (RocolaOs.CadenaNueva.cs)
+        private void RocolaOsTonoDePista(RocolaOsReceta r, string ruta)
+        {
+            if (r.Cadena == 'A') { r.TonoDb = RocolaOsTonoPedidoNuevo(ruta); return; }
+            r.TonoEnteroDb = RocolaOsTonoPedidoNuevo(ruta);
+            r.TonoDb = RocolaOsGrave.SinGrave(r.TonoEnteroDb);
+        }
+
         // EL DISCO: la ganancia unica de la racha (como GananciaDeDisco, con las medidas nuevas)
         private bool RocolaOsGananciaDisco(RocolaOsReceta r, List<Track> pistas, string ruta, bool recopilatorio, out double g)
         {
@@ -376,7 +385,10 @@ namespace Rocola
                 RocolaOsMedidaNueva m = string.Equals(tr.Path, ruta, StringComparison.OrdinalIgnoreCase) ? r.Medida : RocolaOsMedidaTabla.Busca(tr.Path, r.Cadena);
                 if (m == null || m.Alg != RocolaOsMedidaNueva.Algoritmo || m.Muda) continue;
                 double dl, dtp, ot;
+                float[] tono = r.TonoDb, entero = r.TonoEnteroDb;
+                if (RocolaOsTecnicas.TonoNuevo && !string.Equals(tr.Path, ruta, StringComparison.OrdinalIgnoreCase)) RocolaOsTonoDePista(r, tr.Path);
                 RocolaOsDespues(r, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
+                r.TonoDb = tono; r.TonoEnteroDb = entero;
                 if (string.Equals(tr.Path, ruta, StringComparison.OrdinalIgnoreCase)) { r.TpAntesEqDb = m.TpDb; r.PicosEq = m.PicosEq; r.DtpOtrosDb = ot; r.TechoDb = RocolaOsCadenasNuevas.C - (m.TpDb + dtp); }
                 double lp = m.Lufs + dl, w = Math.Max(1.0, m.Segundos);
                 pot += w * Math.Pow(10.0, lp / 10.0); peso += w; medidas++;

@@ -57,7 +57,8 @@ namespace Rocola
         private ISampleProvider actual, vieja;
         private Lector lecAct, lecVieja;
         private long salidos, fadeHecho, fadeLargo;
-        private int visto, pidiendo;
+        private int visto, pidiendo, sinMargen;
+        internal bool PruebaSinMargen;                                   // (--prueba-sonido59b)
         private string firmaPedida;
         private sealed class Lista { internal Lector L; internal ISampleProvider P; internal string Firma; }
         private volatile Lista lista;
@@ -213,7 +214,13 @@ namespace Rocola
             long w = (long)Math.Ceiling(RocolaOsVivo.CalientaSeg * tasa) * ch;
             long desde = Math.Max(0, Math.Max(salidos - w, fin - histLen));
             desde -= desde % ch;
-            if (desde > salidos) { Interlocked.Increment(ref RocolaOsVivo.Fallos); return; }   // (el anillo ya no tiene lo que suena: sigue la de antes)
+            if (desde > salidos || PruebaSinMargen)
+            {   // (el anillo ya no tiene lo que suena: sigue la de antes; la 59, fallas 9: antes no se volvia a intentar en esa cancion; hasta 3 veces)
+                PruebaSinMargen = false;
+                Interlocked.Increment(ref RocolaOsVivo.Fallos);
+                if (sinMargen++ < 3) { firmaPedida = null; visto = Volatile.Read(ref RocolaOsVivo.Version) - 1; }
+                return;
+            }
             li.L.Pos = desde;
             // (la 59) comparar sin que se mueva el volumen: la tecnica 1 nueva sigue con lo que ya sabia la que suena (antes empezaba de cero al
             // tocar otra de su tramo, y el nivel brincaba 1 dB o mas en 1 de cada 3 toques)
@@ -227,7 +234,7 @@ namespace Rocola
                 if (got <= 0) return;   // (se acaba la cancion: la siguiente ya sale con lo nuevo)
                 falta -= got;
             }
-            vieja = actual; lecVieja = lecAct;
+            vieja = actual; lecVieja = lecAct; sinMargen = 0;
             actual = li.P; lecAct = li.L;
             fadeHecho = 0; fadeLargo = Math.Max(ch, (long)Math.Round(RocolaOsVivo.PasoSeg * tasa) * ch);
             RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "al momento: «" + nombre + "» pasa a lo nuevo (" + li.Firma + ") en " + RocolaOsVivo.PasoSeg.ToString("0.0", CultureInfo.InvariantCulture) + " s");

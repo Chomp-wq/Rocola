@@ -211,6 +211,15 @@ namespace Rocola
         internal static string UltimoError = "";
         internal static string Ws0 = "";               // (pruebas) el ws.addr:ws.port con que se conecto
 
+        // (la 59, calidad 6) con que tasa llega Spotify, a la bitacora: la primera vez de la sesion y cada vez que cambie
+        private static int tasaApuntada;
+        internal static bool NotaTasa(int hz)
+        {
+            if (hz == tasaApuntada) return false;
+            Apunta("Spotify llega a " + hz.ToString(CultureInfo.InvariantCulture) + " Hz" + (tasaApuntada != 0 ? " (antes " + tasaApuntada.ToString(CultureInfo.InvariantCulture) + ")" : "") + (hz != SalidaNueva.Tasa ? ": la rocola lo convierte" : ""));
+            tasaApuntada = hz;
+            return true;
+        }
         // LA PIDE UNA FUENTE (hilo del sonido): solo marca y (rapido-spotify) despierta al hilo de Spotify, que la atiende al momento en vez de
         // en su siguiente vuelta (despierta cada 50 ms: de media 25 ms mas para el «play»). Set no espera a nadie (un aviso al nucleo).
         internal static void Pide(RocolaOsSpotifyPeticion p) { nuevas.Enqueue(p); Volatile.Write(ref actual, p); despierta.Set(); }
@@ -463,7 +472,7 @@ namespace Rocola
                         ultimoAnilloMs = ahora;
                         if (a.Abierto) a.Mira(); else a.Abre();
                         int fr = a.Frecuencia;
-                        if (fr >= 8000 && fr <= 192000) Volatile.Write(ref UltimaFrecuencia, fr);
+                        if (fr >= 8000 && fr <= 192000) { Volatile.Write(ref UltimaFrecuencia, fr); NotaTasa(fr); }
                     }
                     bool presente = Volatile.Read(ref LectoresAbiertos) > 0;
                     if (presente && ahora - ultimoLatidoMs >= 250) { ultimoLatidoMs = ahora; a.Late(true, LatenciaUs); }

@@ -126,47 +126,80 @@ namespace Rocola
     // EL RETRASO DE UN CANAL (tecnica 9), al final del motor: una linea de retardo por canal. Con el retraso en 0 el motor ni la llama.
     internal static class RocolaOsRetardoCanal
     {
-        // (REV55) el estado va en UN objeto que se cambia de una sola vez: el motor toma la referencia al principio del bloque y usa solo ese
-        // (antes leia el anillo, su tamano y la posicion por separado y un cambio en vivo podia darle un anillo de otro tamano: IndexOutOfRange)
-        private sealed class Estado { internal readonly float[] Anillo; internal readonly int Canal; internal int Pos; internal Estado(int cuadros, int canal) { Anillo = new float[cuadros]; Canal = canal; } }
+        // (REV55) lo pedido va en UN objeto que se cambia de una sola vez: el motor toma la referencia al principio del bloque y usa solo ese
+        // (la 59, fallas 8) antes entraba un anillo vacio: al moverlo a media cancion el canal se callaba lo que durara el retraso y brincaba. Ahora
+        // lo que ya sono se guarda y se pasa del retraso viejo al nuevo con un cruce de 20 ms (al encenderlo, cuando ya hay lo que hace falta).
+        private sealed class Estado { internal readonly int Cuadros, Canal; internal readonly bool Suave; internal Estado(int cuadros, int canal, bool suave) { Cuadros = cuadros; Canal = canal; Suave = suave; } }
         private static volatile Estado estado;
-        internal static int Cuadros { get { Estado e = estado; return e == null ? 0 : e.Anillo.Length; } }
+        internal static int Cuadros { get { Estado e = estado; return e == null ? 0 : e.Cuadros; } }
         internal static int Canal { get { Estado e = estado; return e == null ? 0 : e.Canal; } }
         // lo llama el latido (y la clave al cambiar): el retraso que vale ahora
         internal static void Actualiza()
         {
             int c = 0, k = 0;
             if (RocolaOsTecnicasC.Retardo && Form1.localAuto) { c = RocolaOsTecnicasC.RetardoCuadros(RocolaOsTecnicasC.RetardoMedios); k = RocolaOsTecnicasC.RetardoCanal; }
-            Pon(c, k);
+            Cambia(c, k);
         }
-        internal static void Pon(int cuadros, int canal)
+        // en vivo: con cruce
+        internal static void Cambia(int cuadros, int canal) { Pide(cuadros, canal, true); }
+        // de cero (las pruebas y las huellas): como recien abierta la rocola
+        internal static void Pon(int cuadros, int canal) { Pide(cuadros, canal, false); }
+        private static void Pide(int cuadros, int canal, bool suave)
         {
-            if (cuadros == Cuadros && (cuadros <= 0 || canal == Canal)) return;
-            estado = cuadros > 0 ? new Estado(cuadros, canal) : null;
+            cuadros = Math.Max(0, Math.Min(Tam - 1, cuadros));
+            Estado e = estado;
+            if (suave && cuadros == Cuadros && (cuadros <= 0 || canal == Canal)) return;
+            if (!suave && cuadros == 0 && e == null) return;
+            estado = new Estado(cuadros, canal, suave);
         }
-        // (el hilo del motor) retrasa el canal elegido de n cuadros intercalados (L, R, L, R...)
+
+        // lo del hilo del motor
+        private const int Tam = 4096, Cruce = SalidaNueva.Tasa / 50;   // (potencia de 2, de sobra para 40 ms; 20 ms)
+        private static readonly float[][] hist = { new float[Tam], new float[Tam] };
+        private static readonly int[] va = new int[2], viene = new int[2];
+        private static Estado visto;
+        private static int pos, guardados, cruzado = -1;
+
+        // (el hilo del motor) retrasa el canal pedido de n cuadros intercalados (L, R, L, R...)
         internal static void Aplica(float[] mezcla, int n)
         {
             Estado e = estado;
             if (e == null) return;
-            float[] a = e.Anillo; int d = a.Length, k = e.Canal, p = e.Pos;
+            if (!ReferenceEquals(e, visto))
+            {
+                visto = e;
+                if (!e.Suave) { Ceros(); va[0] = va[1] = 0; if (e.Cuadros > 0) va[e.Canal] = e.Cuadros; }
+            }
+            int l = e.Cuadros > 0 && e.Canal == 0 ? e.Cuadros : 0, r = e.Cuadros > 0 && e.Canal == 1 ? e.Cuadros : 0;
+            if (cruzado < 0 && l == 0 && r == 0 && va[0] == 0 && va[1] == 0) { guardados = 0; return; }   // (apagada: no toca nada)
+            float[] a = hist[0], b = hist[1];
+            int p = pos;
             for (int c = 0; c < n; c++)
             {
-                int i = c * 2 + k;
-                float x = mezcla[i];
-                mezcla[i] = a[p]; a[p] = x;
-                if (++p == d) p = 0;
+                a[p] = mezcla[c * 2]; b[p] = mezcla[c * 2 + 1];
+                if (cruzado < 0 && (l != va[0] || r != va[1]) && guardados >= Math.Max(l, r)) { viene[0] = l; viene[1] = r; cruzado = 0; }
+                for (int k = 0; k < 2; k++)
+                {
+                    float[] h = k == 0 ? a : b;
+                    float x = h[(p - va[k]) & (Tam - 1)];
+                    if (cruzado >= 0 && viene[k] != va[k]) x += (h[(p - viene[k]) & (Tam - 1)] - x) * ((cruzado + 1) / (float)Cruce);
+                    mezcla[c * 2 + k] = x;
+                }
+                if (cruzado >= 0 && ++cruzado >= Cruce) { va[0] = viene[0]; va[1] = viene[1]; cruzado = -1; }
+                p = (p + 1) & (Tam - 1);
+                if (guardados < Tam) guardados++;
             }
-            e.Pos = p;
+            pos = p;
         }
-        // (la 59, sonido-2; el hilo del motor, al abrir la tarjeta) el anillo en ceros: lo que quedo de antes de cerrarla salia de golpe por ese canal
-        // durante el segundo de ceros (un chasquido o un pedacito de cancion en una sola zona)
-        internal static void Vacia()
+        private static void Ceros()
         {
-            Estado e = estado;
-            if (e == null) return;
-            Array.Clear(e.Anillo, 0, e.Anillo.Length); e.Pos = 0;
+            Array.Clear(hist[0], 0, Tam); Array.Clear(hist[1], 0, Tam);
+            if (cruzado >= 0) { va[0] = viene[0]; va[1] = viene[1]; cruzado = -1; }
+            guardados = Tam;   // (lo guardado son ceros de verdad: se puede pasar a otro retraso sin esperar)
         }
+        // (la 59, sonido-2; el hilo del motor, al abrir la tarjeta) lo guardado en ceros: lo que quedo de antes de cerrarla salia de golpe por ese
+        // canal durante el segundo de ceros (un chasquido o un pedacito de cancion en una sola zona)
+        internal static void Vacia() { Ceros(); }
     }
 
     public partial class Form1

@@ -494,7 +494,7 @@ namespace Rocola
             reintentos++;
             if (reintentoSalida == null) { reintentoSalida = new Reloj(); reintentoSalida.Tick += ReintentoSalida_Tick; }   // EN LINUX: Reloj de la pantalla nativa (WM_TIMER)
             reintentoSalida.Interval = espera;
-            reintentoSalida.Start();
+            reintentoSalida.Start(); RocolaOsSalidaEsperaTarjeta();   // ROCOLA OS g2420: (XP) reintentoSalida.Start(); — si la tarjeta esta cerrada, al volver se reintenta ya (RocolaOs/RocolaOs.Sonido59b.cs)
             // Mientras se reintenta sigue puesto (cada reintento lo renueva); cuando el aparato vuelve, se va solo.
             EstadoPasajero("Sin salida de sonido: la musica sigue en cuanto vuelva el aparato", espera + EstadoPasajeroMs);
             if (reintentos == 3) ShowToast("Sin salida de sonido: la cola se conserva", System.Drawing.Color.FromArgb(200, 130, 35));
