@@ -375,7 +375,7 @@ namespace Rocola
                 Pon(true, 1, false, 0, 0);
                 string a = UnicaGraveTexto(null), b = UnicaGraveTexto(new RocolaOsReceta { Cadena = 'B', Tasa = 44100 }), c = UnicaGraveTexto(new RocolaOsReceta { Cadena = 'B', Tasa = 44100, GraveTercios = Casos[0] }),
                     d = UnicaGraveTexto(new RocolaOsReceta { Cadena = 'B', Tasa = 44100, GraveTercios = Casos[3] });
-                Si("el renglon de la hoja: nada sin cancion; sin medir; no trae de mas; cuanto baja (" + d + ")", a == "" && b.Contains("sin medir") && c.Contains("no trae") && d.EndsWith("baja el grave 2,6 dB.", StringComparison.Ordinal));
+                Si("el renglon de la hoja: nada sin cancion; sin medir; no trae de mas; cuanto baja (" + d + ")", a == "" && b.Contains("sin medir") && c.Contains("no trae") && d.EndsWith(RocolaOsDudas59.Va ? "baja el grave 2.6 dB." : "baja el grave 2,6 dB.", StringComparison.Ordinal));
             }
 
             // CON LA TECNICA 25: la curva entera (ecualizador + tono + grave + ganancia) de 40 a 180 Hz nunca queda mas alta que apagado, y de noche la ganancia no sube

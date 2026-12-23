@@ -132,7 +132,8 @@ namespace Rocola
             public int Min, Max, Paso = 1; public bool Compacto; public Func<int> MinFn, MaxFn;
             private Deslizador sl; private Rotulo nm, vl, ds; private UnicaEtiqueta tag;
             private bool poniendo; private int ancho, altoNm, altoDs, curMin, curMax; private string motivoVisto;
-            private const int AnchoValor = 88, AnchoValorCompacto = 74, AnchoNombreCompacto = 68;
+            private const int AnchoValor = 88, AnchoNombreCompacto = 68;
+            private static int AnchoValorCompacto { get { return RocolaOsDudas59.Va ? 78 : 74; } }   // (dudas_59) «−12.0 dB» con punto es un poco mas ancho que con coma
             private int MinAhora() { try { return MinFn != null ? MinFn() : Min; } catch { return Min; } }
             private int MaxAhora() { try { return MaxFn != null ? MaxFn() : Max; } catch { return Max; } }
             internal override void Crea(UnicaCtx u, Grupo padre, Color ac)

@@ -134,7 +134,7 @@ namespace Rocola
         {
             float a = Math.Abs(d);
             if (d > 0f && d <= 1f && RocolaOsDudas59.Va) return 0f;   // (dudas_59) el que sigue, sin desenfocar
-            if (d > 1f && d < 2f && RocolaOsDudas59.Va) return 0.62f * Suave(d - 1f);
+            if (d > 1f && d < 2f && RocolaOsDudas59.Va) return (0.45f + 0.55f / 1.6f) * Suave(d - 1f);   // (hasta lo que ya tenia a distancia 2: sin salto)
             if (a <= 1f) return 0.45f * Suave(a);
             return 0.45f + 0.55f * Math.Min(1f, (a - 1f) / 1.6f);
         }

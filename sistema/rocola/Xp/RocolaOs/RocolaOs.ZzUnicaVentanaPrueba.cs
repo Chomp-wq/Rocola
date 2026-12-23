@@ -198,7 +198,7 @@ namespace Rocola
             Pagina(v, "Sonido > [bib] con la cuenta mala (otro nivel emparejaria)", arbol, cfg, antes, todos);
             string tx = TextosDeLaPagina(v);
             Form1.UnicaFilaBotones bt = BuscaBoton(v, "Poner el nivel en");
-            Si("La biblioteca: dice «El 92 % suena a su volumen» y las otras 1 578 hasta 12,3 dB mas bajas", tx.Contains("El 92 % suena a su volumen.") && tx.Contains("Las otras 1 578 quedan hasta 12,3 dB más bajas (la mitad, menos de 3,1)."));
+            Si("La biblioteca: dice «El 92 % suena a su volumen» y las otras 1 578 hasta 12.3 dB mas bajas", tx.Contains("El 92 % suena a su volumen.") && tx.Contains(RocolaOsDudas59.Va ? "Las otras 1 578 quedan hasta 12.3 dB más bajas (la mitad, menos de 3.1)." : "Las otras 1 578 quedan hasta 12,3 dB más bajas (la mitad, menos de 3,1)."));
             Si("La biblioteca: sale el renglon del nivel de −21 (ahora " + RocolaOsTechoNivel.Menos((int)t0) + ") y el aviso de la perilla", tx.Contains("el nivel tendría que ser −21 (ahora " + RocolaOsTechoNivel.Menos((int)t0) + ")") && tx.Contains("sube la perilla del amplificador"));
             Si("La biblioteca: sale el boton «Poner el nivel en −21» a la vista", bt != null && !bt.OcultaVista && bt.Botones[0].Ahora == "Poner el nivel en −21");
             if (bt != null)
