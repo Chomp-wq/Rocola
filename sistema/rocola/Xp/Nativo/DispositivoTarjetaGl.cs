@@ -80,7 +80,7 @@ namespace Rocola
         private void SueltaFondo()
         {
             TexturasGl.AlBorrar -= OlvidaTextura;
-            PantallaTarjeta.Olvida(ventana);
+            CnSueltaFoto(); PantallaTarjeta.Olvida(ventana);
             if (ReferenceEquals(RocolaOsCnMotor.Dueno, this)) RocolaOsCnMotor.Suelta();   // (la 59) las texturas y programas del cielo nuevo, con el dispositivo
             RocolaOsVidrioSuelta(); if (sombreadores != null) { sombreadores.Suelta(); sombreadores = null; }   // ROCOLA OS g369: (XP) if (sombreadores != null) { sombreadores.Suelta(); sombreadores = null; } — VI1-VI6: las texturas de lo de detras desenfocado se sueltan con el dispositivo (RocolaOs/RocolaOs.CieloVidrioGl.cs); sin vidrio no hay ninguna que soltar
             if (fondoFbo != 0) TexturasGl.BorraFramebuffer(fondoFbo);

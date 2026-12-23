@@ -1,10 +1,12 @@
 // LA ROCOLA SE MIDE SOLA para escoger el DETALLE del cielo nuevo (la regla: RocolaOs.Cn59Regla.cs). La primera vez que la pared se ve quieta (y el
 // reposo con musica) prueba el ligero y, mientras quepa en 60, el de arriba: unos segundos cada uno, solo con el cielo nuevo (nada de alternar con el
 // de antes) y contando solo cuadros asentados. De cada cuadro ENTERO se miran aparte la tarjeta (GL_EXT_disjoint_timer_query; sin el, glFinish) y
-// el procesador del hilo de la pantalla: esperar al monitor no cuenta. La guardia vuelve a mirar unos segundos cada 10 minutos y solo baja.
+// el procesador del hilo de la pantalla: esperar al monitor no cuenta. La guardia vuelve a mirar unos segundos cada 10 minutos (cada 2 si algo salio
+// mal) y baja el detalle si el tropiezo se repite; lo que bajo se vuelve a probar solo, con calma, y sube si cabe. En la fiesta tambien se mide.
 // La bitacora dice el estilo, el nivel, los ms y los cuadros por segundo de cada pantalla: una vez por noche y al cambiar.
 // Pruebas: ROCOLA_CN_MIDE=nunca|ya (fuera de pantalla: nunca, y nivel el pedido o alto); ROCOLA_CN_MIDE_SEG (lo que dura cada muestra),
-// ROCOLA_CN_MIDE_CADA (segundos entre guardias y entre los dos fallos), ROCOLA_CN_INVENTA=«ligero,medio,alto» (ms de tarjeta inventados).
+// ROCOLA_CN_MIDE_CADA (segundos entre guardias y entre los dos fallos), ROCOLA_CN_INVENTA=«ligero,medio,alto» (ms de tarjeta inventados) o @ARCHIVO con
+// esos tres numeros, que se vuelve a leer en cada muestra (para fingir un tropiezo).
 #if ROCOLA_GPU
 using System;
 using System.Globalization;
@@ -41,12 +43,15 @@ namespace Rocola
         private static string modo;                               // «nunca», «ya» o «» (normal)
         private static double segundos = 5, cada = 600;
         private static float[] inventa;
+        private static string inventaDe;
 
         // la muestra en marcha: 0 ninguna, 1 la medida (un nivel de prueba), 2 la guardia (lo que se ve)
         private static int muestra, escena = -1, sit = -1, prueba, serie;
+        private static bool subiendo;                             // la medida en marcha es la de «¿ya cabe el de arriba?»
         private static double desde, quietoDesde = -1, arranco = -1, ultimaGuardia = -1;
         private static readonly float[] gpu = new float[Muestras], cpu = new float[Muestras];
         private static int nG, nC;
+        private static int lentosG, lentosC;   // los cuadros de la muestra bajo 30 por segundo
         private static readonly float[][] peor = { new float[3], new float[3] };
         private static readonly int[] sigue = new int[2];         // por que nivel va una medida que se corto
         // la bitacora
@@ -62,7 +67,12 @@ namespace Rocola
             if (modo.Length == 0 && (Environment.GetEnvironmentVariable("ROCOLA_PANTALLA") ?? "").StartsWith("fuera", StringComparison.Ordinal)) modo = "nunca";
             if (Numero("ROCOLA_CN_MIDE_SEG") > 0) segundos = Numero("ROCOLA_CN_MIDE_SEG");
             if (Numero("ROCOLA_CN_MIDE_CADA") > 0) cada = Numero("ROCOLA_CN_MIDE_CADA");
-            string[] p = (Environment.GetEnvironmentVariable("ROCOLA_CN_INVENTA") ?? "").Split(',');
+            string inv = Environment.GetEnvironmentVariable("ROCOLA_CN_INVENTA") ?? "";
+            if (inv.StartsWith('@')) inventaDe = inv.Substring(1); else Inventa(inv);
+        }
+        private static void Inventa(string de)
+        {
+            string[] p = de.Split(',');
             if (p.Length == 3) { inventa = new float[3]; for (int i = 0; i < 3; i++) float.TryParse(p[i], NumberStyles.Float, CultureInfo.InvariantCulture, out inventa[i]); }
         }
         private static double Numero(string n) { double.TryParse(Environment.GetEnvironmentVariable(n), NumberStyles.Float, CultureInfo.InvariantCulture, out double v); return v; }
@@ -71,7 +81,7 @@ namespace Rocola
         {
             if (w == medidaW && h == medidaH) return;   // (sin memoria por cuadro)
             medidaW = w; medidaH = h; medida = w + "x" + h; muestra = 0;
-            Regla.Lee(RocolaOs.Ajuste(Clave), medida);
+            Regla.Lee(RocolaOs.Ajuste(Clave), medida, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         }
         private static void Guarda() { RocolaOs.PonAjuste(Clave, Regla.Texto(medida)); }
         // volver a escoger «Nuevo» en el selector: se mide otra vez
@@ -144,10 +154,11 @@ namespace Rocola
             cuadroAbierto = false;
             float inv = inventa != null && RocolaOsCn.Va ? inventa[Math.Max(0, Math.Min(2, RocolaOsCnMotor.NivelHecho))] : -1f;
             if (tipo == 1) { if (abierta >= 0) { GlMas.EndQuery(GlMas.TIME_ELAPSED_EXT); if (inv >= 0) deQue[abierta] = 0; abierta = -1; } }
-            else { GL.Finish(); if (inv < 0 && nG < Muestras) gpu[nG++] = (float)(AhoraMs() - pared0); }
-            if (inv >= 0 && nG < Muestras) gpu[nG++] = inv;
-            if (nC < Muestras) cpu[nC++] = inv >= 0 ? 1f : (float)(CpuMs() - cpu0);
+            else { GL.Finish(); if (inv < 0) MeteG((float)(AhoraMs() - pared0)); }
+            if (inv >= 0) MeteG(inv);
+            if (nC < Muestras) { float c = inv >= 0 ? 1f : (float)(CpuMs() - cpu0); cpu[nC++] = c; if (c > RocolaOsCnRegla.Tope30) lentosC++; }
         }
+        private static void MeteG(float v) { if (nG < Muestras) { gpu[nG++] = v; if (v > RocolaOsCnRegla.Tope30) lentosG++; } }
 
         private static void LeeConsultas()
         {
@@ -158,13 +169,17 @@ namespace Rocola
                 uint listo = 0; GlMas.GetQueryObjectuiv(consultas[i], GlMas.QUERY_RESULT_AVAILABLE, &listo);
                 if (listo == 0) continue;
                 uint ns = 0; GlMas.GetQueryObjectuiv(consultas[i], GlMas.QUERY_RESULT, &ns);
-                if (roto == 0 && deQue[i] == serie && nG < Muestras) gpu[nG++] = ns / 1e6f;
+                if (roto == 0 && deQue[i] == serie) MeteG(ns / 1e6f);
                 deQue[i] = -1;
             }
         }
 
         // ------------------------------------------------------------ la marcha
-        private static void Comienza(int cual, double t) { muestra = cual; desde = t; nG = nC = 0; serie++; asentado = false; }
+        private static void Comienza(int cual, double t)
+        {
+            muestra = cual; desde = t; nG = nC = lentosG = lentosC = 0; serie++; asentado = false;
+            if (inventaDe != null) try { Inventa(System.IO.File.ReadAllText(inventaDe)); } catch { }   // (solo en las pruebas)
+        }
 
         private static void Marcha(in RocolaOsCieloEscena e)
         {
@@ -176,22 +191,24 @@ namespace Rocola
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             bool nuevo = RocolaOsCn.Encendido && !RocolaOsCn.Caido && !RocolaOsCnMotor.NoPuede && f != null && f.Cielo;
             bool mide = nuevo && RocolaOsCn.NivelPedido == 0;
-            int s = e.Eligiendo || Form1.RocolaOsFiestaVa ? -1 : e.Reposo > .99f ? 1 : (e.Pared && e.Reposo < .01f && e.Modo == 1) ? 0 : -1;
+            // (en la fiesta tambien: si no, una rocola que nunca se midio se quedaba en el ligero toda la noche. El cambio de detalle va con fundido)
+            int s = e.Eligiendo ? -1 : e.Reposo > .99f ? 1 : (e.Pared && e.Reposo < .01f && e.Modo == 1) ? 0 : -1;
             if (muestra == 1)
             {
-                if (!mide || s != sit) { sigue[sit] = prueba; muestra = 0; quietoDesde = -1; return; }   // (alguien toco o cambio la escena: otro rato)
+                if (!mide || s != sit) { if (!subiendo) sigue[sit] = prueba; muestra = 0; quietoDesde = -1; return; }   // (alguien toco o cambio la escena: otro rato)
             }
             else
             {
-                if (s < 0 || !mide || !Regla.PuedeMedir(s, seg, (long)cada * 2)) quietoDesde = -1;
+                bool nueva = s >= 0 && mide && Regla.PuedeMedir(s, seg, (long)cada * 2);
+                if (!nueva && (s < 0 || !mide || !Regla.PuedeSubir(s, seg, (long)cada * 2))) quietoDesde = -1;
                 else
                 {
                     if (quietoDesde < 0) quietoDesde = t;
-                    if (modo == "ya" || (t - quietoDesde >= 15000 && t - arranco >= 90000)) { sit = s; prueba = sigue[s]; Comienza(1, t); return; }
+                    if (modo == "ya" || (t - quietoDesde >= 15000 && t - arranco >= 90000)) { sit = s; subiendo = !nueva; prueba = nueva ? sigue[s] : Regla.Nivel() + 1; Comienza(1, t); return; }
                 }
                 if (muestra == 0)
                 {
-                    if (t - ultimaGuardia < cada * 1000 || e.Modo == 0) return;
+                    if (t - ultimaGuardia < cada * (Regla.Malas > 0 ? 200 : 1000) || e.Modo == 0) return;   // (tras una mala se vuelve a mirar antes)
                     sit = escena; Comienza(2, t); return;
                 }
                 if (escena != sit) { muestra = 0; return; }   // (cambio la pantalla: otro rato)
@@ -201,7 +218,9 @@ namespace Rocola
             asentado = !nuevo || nivel < 0 || (RocolaOsCnMotor.Asentado && RocolaOsCnMotor.NivelHecho == nivel);
             if (!asentado) { desde = t; return; }
             double dura = segundos * 1000 * (muestra == 2 ? 4 : 1);
-            if (t - desde < 1000 + dura || nG < 30 || nC < 30) return;
+            // (al probar uno de mas detalle, en cuanto se ve que no llega ni a 30 se deja: un segundo, no la muestra entera)
+            bool corta = muestra == 1 && prueba > 0 && Math.Max(lentosG, lentosC) >= 30;
+            if ((t - desde < 1000 + dura && !corta) || nG < 30 || nC < 30) return;
             float g50 = Percentil(gpu, nG, .5), g95 = Percentil(gpu, nG, .95), c50 = Percentil(cpu, nC, .5), c95 = Percentil(cpu, nC, .95);
             float malo = Math.Max(g95, c95);
             int antes = Regla.Nivel();
@@ -212,6 +231,15 @@ namespace Rocola
                 peor[sit][prueba] = malo;
                 RocolaOs.Apunta("cielo", "medida (" + (sit == 0 ? "pared" : "reposo") + "), " + RocolaOsCnRegla.Nombre(prueba) + ": tarjeta " + F(g50) + " / " + F(g95)
                     + " ms, procesador " + F(c50) + " / " + F(c95) + " ms (mitad / p95), " + nC + " cuadros");
+                if (subiendo)   // (lo que la guardia bajo, o no cupo entonces: ¿ya cabe?)
+                {
+                    muestra = 0; quietoDesde = -1; ultimaGuardia = t;
+                    Regla.Subida(sit, malo, seg);
+                    RocolaOs.Apunta("cielo", malo > RocolaOsCnRegla.Tope60 ? "todavia no cabe " + RocolaOsCnRegla.Nombre(prueba) + ": se vuelve a probar en " + Regla.Espera((long)cada * 2) / 60 + " minutos"
+                        : Regla.Nivel() > antes ? "ya cabe otra vez: sube a " + RocolaOsCnRegla.Nombre(Regla.Nivel()) : "cabe " + RocolaOsCnRegla.Nombre(prueba) + " en esta pantalla; falta probarlo en la otra");
+                    Guarda();
+                    return;
+                }
                 if (RocolaOsCnRegla.Sube(prueba, malo)) { prueba++; Comienza(1, t); return; }
                 int elegido = RocolaOsCnRegla.Elige(peor[sit], prueba + 1);
                 muestra = 0; sigue[sit] = 0; quietoDesde = -1; ultimaGuardia = t;
@@ -228,6 +256,7 @@ namespace Rocola
                 if (!mide) return;
                 int fallos = Regla.Fallos[0];
                 Regla.Guardia(malo, seg, (long)cada * 2);
+                if (Regla.Malas > 0) RocolaOs.Apunta("cielo", "la guardia: " + F(malo) + " ms: un tropiezo (" + Regla.Malas + " de " + RocolaOsCnRegla.MalasParaBajar + "), se vuelve a mirar en un rato");
                 if (Regla.Fallos[0] == 1 && fallos == 0) RocolaOs.Apunta("cielo", "la guardia: " + F(malo) + " ms: ni el ligero llego a 30, se volvera a mirar en otro rato");
                 if (Regla.Nivel() != antes)
                     RocolaOs.Apunta("cielo", "la guardia: " + F(malo) + " ms: " + (Regla.Nivel() < 0 ? "ni el ligero sostiene 30, se ve el anterior" : "baja a " + RocolaOsCnRegla.Nombre(Regla.Nivel())));

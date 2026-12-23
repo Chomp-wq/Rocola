@@ -347,6 +347,9 @@ namespace Rocola
             if (!RocolaOs.Activo) return false;
             if (!RocolaOsCn.Va && !RocolaOsCielo.TomaLaLuna(this)) DibujaLunaCielo();
             RocolaOsCielo.PintaCapa(this, RocolaOsCieloCapa.ConLaLuna);
+#if ROCOLA_GPU
+            RocolaOsCnFunde();   // (la 59) el cambio de estilo del cielo: la foto del que se va
+#endif
             return true;
         }
         // g320 (DibujaNieblas): con el cielo vivo y nebulosas=0 (de fabrica) las nebulosas de XP no se dibujan (la via lactea, las estrellas, la aurora y lo demas

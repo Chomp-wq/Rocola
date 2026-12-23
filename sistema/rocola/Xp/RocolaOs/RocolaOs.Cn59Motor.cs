@@ -4,7 +4,8 @@
 //      pantalla mezcla la de antes y la nueva segun lo que va (un dibujo opaco, con los huecos de las portadas); d) la luna a resolucion entera,
 //   e) las estrellas como puntos y f) el relampago al momento. La cuesta de cada cuadro es siempre la misma.
 // Los programas se compilan y las texturas se suben de uno en uno, sin atorar; mientras tanto (al prender) se ve un degradado del color de la hora
-// que se funde en el cielo nuevo, nunca el de antes (primero solo lo que ese cuadro necesita; los demas programas, ya con el cielo puesto). Si la tarjeta no puede
+// que se funde en el cielo nuevo, nunca el de antes (primero solo lo que ese cuadro necesita; los demas programas, ya con el cielo puesto). El que tarda en
+// compilar deja despues cuadros libres, para que no haya varios lentos seguidos (con la memoria de Mesa ya hecha no tarda, y no se espera). Si la tarjeta no puede
 // (menos de OpenGL ES 3.0, no compila, no hay memoria), el cielo nuevo no va en toda la sesion y queda el de antes. El estado de OpenGL lo deja
 // como estaba quien lo llama (RocolaOs.Cn59MotorPanel.cs).
 #if ROCOLA_GPU
@@ -27,6 +28,7 @@ namespace Rocola
             internal int Modo; internal float Dt;
             internal float Base;   // (uv desde abajo) por debajo van las letras sin vidrio: el cielo se oscurece; -1 nada
             internal float Dia0;   // cuanto es de dia (0 a 1), para el degradado del arranque
+            internal bool EnVivo;  // se viene del estilo anterior con la rocola andando: sin degradado (el anterior se sigue viendo hasta que este lista)
             internal System.Numerics.Vector4 Letreros; internal float LetrerosK;   // la caja de los letreros de la atraccion (0 a 1, y desde arriba) y cuanto se ven
         }
         private struct Nivel { internal int Nw, Nh, Pasos, Luces, Fr, Div; }
@@ -45,7 +47,7 @@ namespace Rocola
         private static Prog progG, progE, progEstira, progRayo, progLuna, progGr, progSola;
         private static int compilados;                 // cuantos van (uno por cuadro)
         private static bool sinCerrada;                // los de la noche cerrada no compilan aqui: no se vuelve a probar
-        private const int Programas = 3 + NVariantes + 7;
+        internal const int Programas = 3 + NVariantes + 7;
         private static uint vboGr;
         private static int nGrandes;
         private static uint texF, texD, texM, texVL, vboE, texGr, fboGr;
@@ -80,6 +82,13 @@ namespace Rocola
         internal static bool Asentado { get { return Lista && prisa <= 0 && texVieja == 0; } }   // (la medida: ya no se rehacen las nubes de prisa)
         internal static object Dueno;   // el dispositivo que lo pinta (la ventana de prueba F12 no le suelta lo suyo al cerrarse)
         internal static bool Tiene { get { return compilados > 0 || subidos > 0; } }
+        // LOS PROGRAMAS SIN TIRONES SEGUIDOS: tras uno que tardo, cuadros libres (pocos mientras aun no hay cielo; casi un segundo ya con el puesto)
+        internal const int LibresAntes = 2, LibresDespues = 45, LibresMax = 1200;
+        internal static double LentoMs = 6;            // desde cuanto se nota (las pruebas lo ponen en 0)
+        private static int libres, aplazado;           // cuantos cuadros faltan; cuantos se lleva esperando a que dejen de elegir
+        internal static bool Compilo;                  // (pruebas) en este cuadro se compilo uno
+        internal static bool Completo { get { return compilados >= Programas; } }
+        private static float lunaVe;                   // la luna se hornea de fondo: cuando llega, entra suave
         // (pruebas y medidas) cuanto se ha pintado en el cuadro de ahora
         internal static int Vueltas, FranjasNube, FranjasC, Vistas;   // (Vistas: un bit por franja de nube pintada)
         internal static string Motivo = "";
@@ -112,7 +121,7 @@ namespace Rocola
             for (int i = 0; i < 4; i++) { Borra(ref texB[i]); verB[i] = 0; }
             if (vboE != 0) { uint b = vboE; GlMas.DeleteBuffers(1, &b); vboE = 0; }
             if (vboGr != 0) { uint b = vboGr; GlMas.DeleteBuffers(1, &b); vboGr = 0; }
-            subidos = 0;
+            subidos = 0; libres = aplazado = 0; lunaVe = 0f;
         }
 
         // ------------------------------------------------------------ programas
@@ -165,10 +174,23 @@ namespace Rocola
             for (int k = 3 + NVariantes; k < Programas; k++) if (!Hay(k)) return k;
             return -1;
         }
-        private static int Falta() { for (int k = 0; k < Programas; k++) if (!Hay(k)) return k; return -1; }
+        // lo que queda por compilar con el cielo ya puesto: primero lo que se puede ver en seguida (la noche cerrada y el agua del reposo), luego lo demas
+        private static int Falta(int v)
+        {
+            if (v >= 0)
+            {
+                bool cerrada = (v & 3) == 3; int agua = v >> 2;
+                if (cerrada && !Hay(3 + Normales + agua)) return 3 + Normales + agua;
+                if (!Hay(3 + (v ^ 4))) return 3 + (v ^ 4);
+                if (cerrada && !Hay(3 + Normales + 1 - agua)) return 3 + Normales + 1 - agua;
+            }
+            for (int k = 0; k < Programas; k++) if (!Hay(k)) return k;
+            return -1;
+        }
         private static void CompilaUno(int i)
         {
             if (Hay(i)) return;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             Prog p;
             if (i < 3) p = progN[i] = Enlaza("nubes " + i, RocolaOsCnGlsl.VsImagen, RocolaOsCnGlsl.Fn(Niveles[i].Pasos, Niveles[i].Luces));
             else if (i < 3 + NVariantes) { int v = i - 3; p = progC[v] = Enlaza("cielo " + v, RocolaOsCnGlsl.VsImagen, v < Normales ? RocolaOsCnGlsl.Fc((v & 1) != 0, (v & 2) != 0, (v & 4) != 0) : RocolaOsCnGlsl.Fc(true, true, v > Normales, true)); }
@@ -185,7 +207,8 @@ namespace Rocola
             if (p == null && i >= 3 + Normales && i < 3 + NVariantes) { sinCerrada = true; return; }   // (los de la noche cerrada solo ahorran: sin ellos, el de siempre)
             if (p == null) { Falla("un sombreador no compila"); return; }
             Calienta(p);
-            compilados++;
+            compilados++; Compilo = true;
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds >= LentoMs) libres = iCur >= 0 ? LibresDespues : LibresAntes;
         }
 
         // el primer dibujo de cada programa, aqui (1 punto en una imagen aparte): la tarjeta acaba de compilarlo ahora y no a media pantalla despues
@@ -423,7 +446,7 @@ namespace Rocola
         internal static bool Cuadro(in Dado d, int quiere, bool pinta)
         {
             if (noPuede) return false;
-            FranjasNube = FranjasC = 0;
+            FranjasNube = FranjasC = 0; Compilo = false;
             if (quiere < 0) { Suelta(); return false; }   // (la medida dijo «el de antes»: se suelta todo)
             if (!probado)
             {
@@ -436,7 +459,7 @@ namespace Rocola
             {
                 CompilaUno(3 + NVariantes + 2);   // (el de estirar: con el se ensena el degradado)
                 if (noPuede) return false;
-                arrancado = true; Degradado(d.Dia0);
+                arrancado = true; if (!d.EnVivo) Degradado(d.Dia0);
             }
             RocolaOsCnDatos datos = RocolaOsCnDatos.Listos;
             if (datos == null) { RocolaOsCnDatos.Pide(); if (RocolaOsCnDatos.Fallo) Falla("no abren los datos"); return noPuede ? false : Vieja(d, pinta); }
@@ -444,7 +467,9 @@ namespace Rocola
             RocolaOsCnCuadro c = RocolaOsCn.Cuadro;
             int v0 = c.Listo ? Variante(c.Ex[1], c.Fa[2], c.W[3], c.Fa[1], c.Horizonte) : -1;
             int falta1 = Urgente(quiere, v0);
-            if (falta1 >= 0) { CompilaUno(falta1); return noPuede ? false : Vieja(d, pinta); }
+            if (iCur < 0 && libres > 0 && (falta1 >= 0 || subidos < 5)) { libres--; return Vieja(d, pinta); }   // (el de antes tardo: este cuadro, libre)
+            // (ya con el cielo puesto, el que haga falta -la vuelta que viene, otro detalle- se compila y el cuadro se pinta igual)
+            if (falta1 >= 0) { CompilaUno(falta1); if (noPuede) return false; if (iCur < 0) return Vieja(d, pinta); }
             if (subidos < 5) { SubeUno(datos); return noPuede ? false : Vieja(d, pinta); }
             if (!c.Listo) return Vieja(d, pinta);
             if (nivelHecho != quiere || anchoHecho != d.W || altoHecho != d.H)
@@ -490,8 +515,14 @@ namespace Rocola
                 int libre = 3 - iCur - iSig;
                 iPrev = iCur; iCur = iSig; iSig = libre; paso = 0; Vueltas++;
             }
-            // (ya con el cielo puesto, los programas que faltan, uno por cuadro)
-            if (compilados < Programas && prisa <= 0) { int f = Falta(); if (f >= 0) { CompilaUno(f); if (noPuede) return false; GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); } }
+            // (ya con el cielo puesto, los programas que faltan, de uno en uno y espaciados; mientras alguien elige se espera, hasta 20 segundos)
+            if (libres > 0) libres--;
+            else if (compilados < Programas && prisa <= 0)
+            {
+                bool ya = v0 >= 0 && (v0 & 3) == 3 && !Hay(3 + Normales + (v0 >> 2));   // (el de la noche cerrada no espera: ahorra trabajo desde ahora)
+                int f = ya || c.Calma > .99f || ++aplazado > LibresMax ? Falta(v0) : -1;
+                if (f >= 0) { CompilaUno(f); if (noPuede) return false; GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); }
+            }
             if (!pinta) return false;
             if (texVieja != 0 && (mezcla += d.Dt / .8f) < 1f) Pantalla(d, texVieja, texC[a], mezcla, horVieja, horC[a], deArranque ? mezcla : 1f);
             else { Borra(ref texVieja); deArranque = false; Pantalla(d, texC[de], texC[a], k, horC[de], horC[a], 1f); }
@@ -554,6 +585,7 @@ namespace Rocola
                 }
             }
             float* q = stackalloc float[12];
+            lunaVe = d.LunaTex == 0 ? 0f : Math.Min(1f, lunaVe + d.Dt / .6f);
             // f) el relampago, sin esperar la vuelta (de arriba al horizonte)
             if (c.Rayo > .004f && progRayo != null)
             {
@@ -575,7 +607,7 @@ namespace Rocola
                     Prog l = progLuna;
                     GL.UseProgram(l.P); GL.Uniform2f(l.U("m"), mx, my);
                     GlMas.Uniform4f(l.U("uL"), c.LunaXy[0], c.LunaXy[1], r, d.W / (float)d.H);
-                    GlMas.Uniform4f(l.U("uK"), c.Fa[2] * RocolaOsCielo.CuerpoDe(c.Calma) * entra, c.Ex[1], d.LunaU, d.LunaV);
+                    GlMas.Uniform4f(l.U("uK"), c.Fa[2] * RocolaOsCielo.CuerpoDe(c.Calma) * entra * lunaVe, c.Ex[1], d.LunaU, d.LunaV);
                     GlMas.Uniform3f(l.U("uTint"), 1f, 1f - .2f * d.Oro, 1f - .5f * d.Oro);
                     Camara(l, c); Corrida(l, c); LunaNubes(l, c);
                     GL.VertexAttribPointer(0, 2, GL.FLOAT, 0, 8, (IntPtr)q); GL.DrawArrays(GL.TRIANGLES, 0, 6);

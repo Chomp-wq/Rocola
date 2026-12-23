@@ -303,7 +303,7 @@ namespace Rocola
             int lado = r * 2f > 96f ? 192 : 128;
             int paso = (int)(faseLuna * 120.0) % 120;
             if (lunaCieloTex != IntPtr.Zero && paso == lunaCieloPaso && lado == lunaCieloLado && !RocolaOsLunaRealCambio()) return;   // ROCOLA OS g652: (XP) if (lunaCieloTex != IntPtr.Zero && paso == lunaCieloPaso && lado == lunaCieloLado) return; — con la luna de verdad (luna_real), si la clave cambio desde que se horneo la textura se vuelve a hornear; false sin ROCOLA_OS
-            if (Form1.LunaIluminada(faseLuna) < Form1.LunaMinima) return;   // cerca de la nueva no se ve: nada que hornear
+            if (Form1.LunaIluminada(faseLuna) < Form1.LunaMinima || RocolaOsLunaEspera(lado, (paso + 0.5) / 120.0)) return;   // ROCOLA OS g2630: (XP) if (Form1.LunaIluminada(faseLuna) < Form1.LunaMinima) return;   // cerca de la nueva no se ve: nada que hornear — (la 59) la de verdad se hornea en un hilo de fondo: mientras, la que haya
             using (SKBitmap b = RocolaOsHornoLuna(lado, (paso + 0.5) / 120.0))   // ROCOLA OS g653: (XP) using (SKBitmap b = Form1.HorneaLuna(lado, (paso + 0.5) / 120.0))   // EN LINUX: el horno da un SKBitmap y Upload (D3D9Star.cs) lo recibe tal cual — la luna de verdad (RocolaOs.CieloLunaReal.cs) con luna_real y el cielo vivo; si no, Form1.HorneaLuna
                 lunaCieloTex = Upload(lunaCieloTex, ref lunaCieloBw, ref lunaCieloBh, b, out lunaCieloU, out lunaCieloV);
             lunaCieloPaso = paso; lunaCieloLado = lado;

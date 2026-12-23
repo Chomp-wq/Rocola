@@ -16,7 +16,56 @@ namespace Rocola
 #pragma warning disable CA2255
         [System.Runtime.CompilerServices.ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void Registra() { RocolaOsOrdenes.ConHilos("--prueba-cn-motor", Prueba); }
+        internal static void Registra() { RocolaOsOrdenes.ConHilos("--prueba-cn-motor", Prueba); RocolaOsOrdenes.ConHilos("--prueba-cn-fotos", Fotos); }
+
+        // el fondo como se ve en la pantalla (el dispositivo lo guarda con el rojo y el azul cambiados y el renglon de arriba primero)
+        private static void Foto(string ruta, int w, int h)
+        {
+            byte[] p = new byte[w * h * 4], q = new byte[w * h * 3];
+            GL.BindFramebuffer(GL.FRAMEBUFFER, fondo);
+            fixed (byte* b = p) GL.ReadPixels(0, 0, w, h, GL.RGBA, GL.UNSIGNED_BYTE, b);
+            for (int i = 0, k = 0; i < p.Length; i += 4) { q[k++] = p[i + 2]; q[k++] = p[i + 1]; q[k++] = p[i]; }
+            using FileStream s = File.Create(ruta);
+            s.Write(System.Text.Encoding.ASCII.GetBytes("P6\n" + w + " " + h + "\n255\n")); s.Write(q);
+        }
+
+        // --prueba-cn-fotos CARPETA [filtro] [nivel] [cuantas]: el cielo solo (sin pared ni adornos), con las cuentas de verdad, a 1280x1024. Una foto por hora
+        // y clima (y mas, corriendo las nubes, con cuantas). filtro: solo las que lo lleven en el nombre («nublado», «12-», «noche»...). Para comparar cambios
+        private static int Fotos(string[] a)
+        {
+            const int w = 1280, h = 1024;
+            string carpeta = a.Length > 0 ? a[0] : "."; string filtro = a.Length > 1 ? a[1] : ""; int nivel = a.Length > 2 ? int.Parse(a[2]) : 1, cuantas = a.Length > 3 ? int.Parse(a[3]) : 1;
+            Directory.CreateDirectory(carpeta);
+            using FueraDePantalla p = new FueraDePantalla(w, h);
+            int id = 0; GL.GetIntegerv(0x8CA6, &id); fondo = (uint)id;
+            RocolaOsCnDatos.Pide(); while (RocolaOsCnDatos.Listos == null && !RocolaOsCnDatos.Fallo) Thread.Sleep(20);
+            Tarjeta.Vtx[] q = new Tarjeta.Vtx[6]; float x1 = w - .5f, y1 = h - .5f;
+            q[0].X = -.5f; q[0].Y = -.5f; q[1].X = x1; q[1].Y = -.5f; q[2].X = x1; q[2].Y = y1;
+            q[3].X = -.5f; q[3].Y = -.5f; q[4].X = x1; q[4].Y = y1; q[5].X = -.5f; q[5].Y = y1;
+            dado = new RocolaOsCnMotor.Dado { Fondo = fondo, W = w, H = h, Trozos = q, Vertices = 6, LunaTex = 0, LunaU = 1, LunaV = 1, LunaEscala = 1, Modo = 1, Dt = .1f, Base = -1 };
+            double ms = 0;
+            foreach (int hora in new[] { 7, 9, 12, 15, 17, 18, 20, 23, 3 })
+                foreach (string clima in new[] { "despejado", "poco", "medio", "claro", "nublado", "lluvia" })
+                {
+                    string nombre = (hora >= 19 || hora < 6 ? "noche-" : "dia-") + hora + "-" + clima;
+                    if (filtro.Length > 0 && !nombre.Contains(filtro, StringComparison.Ordinal)) continue;
+                    RocolaOsCieloReal.Reinicia(); RocolaOsCn.ReiniciaNubes();
+                    RocolaOsCieloFoto f = RocolaOsCielo.HazFoto(false);
+                    f.Lat = 20.67; f.Lon = -103.35; f.Utc = new DateTime(2026, 12, 24, 6, 30, 0, DateTimeKind.Utc).AddHours(hora);
+                    f.DN6 = f.CL2 = f.CL3 = f.CL4 = true; f.ClimaSabido = f.ClimaReal = true; f.Real = RocolaOsCieloMuestra.De(RocolaOsClima.Forzar(clima));
+                    var e = new RocolaOsCieloEscena { Ancho = w, Alto = h, Horizonte = 834, Modo = 1, Calma = 1, Dt = .0166 };
+                    RocolaOsCnCuadro c = RocolaOsCn.Cuadro; c.Listo = false;
+                    for (int k = 0; k < 4000 && !c.Listo; k++) { e.Ms = ms += 16.6; RocolaOsCn.CalculaCon(null, e, f); Thread.Sleep(1); }
+                    for (int n = 0; n < cuantas; n++)
+                    {
+                        for (int k = 0; k < 90; k++) { e.Ms = ms += 16.6; RocolaOsCn.CalculaCon(null, e, f); Cuadro(nivel); }
+                        Foto(Path.Combine(carpeta, nombre + (cuantas > 1 ? "-" + n : "") + ".ppm"), w, h);
+                        for (int k = 0; k < 4000 && n + 1 < cuantas; k++) { e.Ms = ms += 95; RocolaOsCn.CalculaCon(null, e, f); }
+                    }
+                    Console.WriteLine("  " + nombre);
+                }
+            return GlMas.GetError() == 0 ? 0 : 1;
+        }
 
         private static int buenas, malas;
         private static void Ve(bool si, string que) { if (si) buenas++; else malas++; Console.WriteLine((si ? "  bien  " : "  MAL   ") + que); }
@@ -96,7 +145,7 @@ namespace Rocola
         internal static int Prueba(string[] a)
         {
             buenas = malas = 0;
-            string carpeta = a.Length > 1 ? a[1] : null;
+            string carpeta = a.Length > 0 ? a[0] : null;   // (a trae solo lo que va detras de la orden)
             using FueraDePantalla f = new FueraDePantalla(W, H);
             Console.WriteLine("  " + f.Descripcion + ", " + GL.Texto(GL.VERSION));
             int id = 0; GL.GetIntegerv(0x8CA6, &id); fondo = (uint)id;
@@ -117,6 +166,25 @@ namespace Rocola
             Pon(4, 1);
             string sinNada = Vivas();
             r.Restart();
+            // al prender: ningun cuadro lento pegado a otro (aqui, como si todos tardaran), y el degradado a la vista desde el primero
+            {
+                RocolaOsCnMotor.LentoMs = 0; Cuadro(-1);
+                int seguidos = 0, peor = 0, hechos = 0, primera = -1, cielo = -1, tarde = 0; double msPeor = 0; int i = 0;
+                Stopwatch u = new Stopwatch();
+                for (; i < 3000 && hechos < RocolaOsCnMotor.Programas; i++)
+                {
+                    u.Restart(); bool ok = Cuadro(1); GL.Finish(); double ms = u.Elapsed.TotalMilliseconds;
+                    if (ok && primera < 0) primera = i;
+                    if (cielo < 0 && RocolaOsCnMotor.Lista) cielo = i;
+                    if (RocolaOsCnMotor.Compilo) { hechos++; seguidos++; if (cielo >= 0) tarde++; msPeor = Math.Max(msPeor, ms); } else seguidos = 0;
+                    peor = Math.Max(peor, seguidos);
+                }
+                Ve(peor <= 1 && hechos == RocolaOsCnMotor.Programas, "al prender, " + hechos + " programas en " + i + " cuadros (" + tarde + " ya con el cielo puesto), como mucho " + peor + " seguidos (el que mas tardo, " + msPeor.ToString("0") + " ms)");
+                Ve(primera == 0 && cielo > 0, "el degradado se ve desde el primer cuadro y el cielo entra en el " + cielo);
+                RocolaOsCnMotor.LentoMs = 6; Cuadro(-1);
+                Ve(Vivas() == sinNada, "y se suelta todo");
+                r.Restart();
+            }
             for (int nivel = 0; nivel < 3; nivel++)
             {
                 RocolaOsCnMotor.Vistas = 0;
@@ -134,7 +202,7 @@ namespace Rocola
                         double l = Luz();
                         if (clima == 0 && hora == 4) { medio = l; sol = LuzEn(.5f, .1f); lejos = Math.Max(LuzEn(.04f, .1f), LuzEn(.96f, .1f)); }
                         if (clima == 0 && hora == 0) media = l;
-                        if (carpeta != null && nivel == 2 && clima == 1) { Directory.CreateDirectory(carpeta); f.Captura(Path.Combine(carpeta, "cn-" + (hora * 3) + ".ppm")); }
+                        if (carpeta != null && nivel == 2 && clima == 1) { Directory.CreateDirectory(carpeta); Foto(Path.Combine(carpeta, "cn-" + (hora * 3) + ".ppm"), W, H); }
                     }
                 dado.Modo = 1;
                 int fr = nivel == 0 ? 14 : 18;
@@ -149,7 +217,7 @@ namespace Rocola
             Ve(otra > 0 && GlMas.GetError() == 0, "soltar todo y rehacer: vuelve a pintar a los " + otra + " cuadros, sin errores");
             // cambiar de nivel: no se deja de ensenar ni un cuadro (nada de ver el cielo de antes en medio) y la memoria vuelve a ser la misma
             Pon(4, 1);
-            for (int i = 0; i < 80; i++) Cuadro(1);
+            for (int i = 0; i < 80 || (i < 3000 && !RocolaOsCnMotor.Completo); i++) Cuadro(1);   // (y con todos los programas ya compilados)
             string en1 = Vivas(); double luz1 = Luz();
             foreach (int nivel in new[] { 2, 0, 1 })
             {
@@ -164,7 +232,7 @@ namespace Rocola
             Ve(Vivas() == en1, "ida y vuelta de nivel: en la tarjeta hay lo mismo (" + en1 + " / " + Vivas() + ")");
             Ve(!Cuadro(-1) && !RocolaOsCnMotor.Tiene && Vivas() == sinNada, "estilo anterior: se suelta todo (" + sinNada + " / " + Vivas() + ")");
             Ve(Hasta(1) > 0, "y vuelve el nuevo");
-            for (int i = 0; i < 80; i++) Cuadro(1);
+            for (int i = 0; i < 80 || (i < 3000 && !RocolaOsCnMotor.Completo); i++) Cuadro(1);   // (y con todos los programas ya compilados)
             Ve(Vivas() == en1, "ida y vuelta de estilo: en la tarjeta hay lo mismo (" + Vivas() + ")");
             // sin memoria por cuadro
             Pon(0, 1);
