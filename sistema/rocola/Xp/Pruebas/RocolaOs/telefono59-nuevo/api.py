@@ -427,6 +427,114 @@ def escena_reabre():
     si('boton de encendido (SIGTERM): sin fila, sin aleatorio ni repetir', c.get('fila') == [] and c.get('aleatorio') == 0 and c.get('repetir') == 0, c)
     r.cierra()
 
+def escena_lenta():
+    print('== lenta (la pantalla tarda a media orden, y la rocola se reabre a media orden: nada se hace dos veces)')
+    so, ctl = os.path.join(W, 'lento.so'), os.path.join(W, 'lento.txt')
+    r = Rocola('lenta', extra={'LD_PRELOAD': so, 'ROCOLA_LENTO': ctl})
+    def tarda(marca, ms):   # la primera vez que la pantalla pregunte por un archivo con esa marca, el disco tarda eso (lento.c)
+        with open(ctl + '.n', 'w') as f: f.write('%s\t%d' % (marca, ms))
+        os.rename(ctl + '.n', ctl)
+    def toque(ruta, tq, **q):
+        t = time.time(); s, j = pide('POST', ruta, tq=tq, **q); return s, j, time.time() - t
+    def veces(que): return sum(1 for x in r.bitacora().splitlines() if 'Teléfono del Dueño' in x and que in x)   # (lo que de verdad se hizo: la fila se mueve sola mientras suena)
+    if not r.arranca(): return
+    si('la biblioteca esta', espera(lambda: locales('Amanecer Contigo'), 40))
+    pon('Tono de Cuarenta'); time.sleep(1.5)
+    # 1. «Poner las 3» ya empezo y tarda 9 s: la persona, si no le dicen que quedo, lo repite con otro toque
+    clave = next(d['clave'] for d in get('api/c59/buscar', q='Cartas', tipo='discos')['discos'] if 'Cartas' in d['disco']); t1 = time.time()
+    tarda('Cartas que Nunca', 9000)
+    s, j, seg = toque('api/c59/pon-disco', 'a1', clave=clave, revuelto=0); s2 = None
+    if s != 200 and not j.get('sigue'): s2 = toque('api/c59/pon-disco', 'a2', clave=clave, revuelto=0)[0]
+    espera(lambda: veces('puso el disco') > 0, 10); time.sleep(3); v = veces('puso el disco')
+    si('un disco que tarda 9 s en entrar: entra UNA vez (contesto %s a los %.1f s «%s»; repetido: %s; entro %d)' % (s, seg, j.get('error') or 'bien', s2, v), not os.path.exists(ctl) and v == 1)
+    # 2. tarda 14 s: dice que ya la esta haciendo, la repetida se junta con ella y el primer toque sabe como acabo
+    ref = locales('Ruido de Fondo')[0]['ref']
+    tarda('Ruido', 14000)
+    s, j, seg = toque('api/pedir/poner', 'b1', id=ref)
+    s2, j2, seg2 = toque('api/pedir/poner', 'b2', id=ref)
+    s3, j3, _ = toque('api/pedir/poner', 'b1', id=ref, sabe=1)
+    si('una de 14 s: contesta «sigue» (%s a los %.1f s, «%s»)' % (s, seg, j.get('error')), s == 503 and j.get('sigue') == 1, (s, j.get('error')))
+    si('repetirla con otro toque recibe la misma (id %s y %s)' % (j2.get('id'), j3.get('id')), s2 == 200 and s3 == 200 and j2.get('id') is not None and j2.get('id') == j3.get('id'), (s2, s3, j2.get('error'), j3.get('error')))
+    si('y entro UNA vez (%d)' % veces('puso «01 Ruido'), veces('puso «01 Ruido') == 1)
+    s, j, _ = toque('api/pedir/poner', 'nunca-mandado', id=ref, sabe=1)
+    si('preguntar por un toque que la rocola no conoce no hace nada (%s «%s»)' % (s, j.get('error')), s == 409 and 'No se sabe' in (j.get('error') or '') and veces('puso «01 Ruido') == 1)
+    # 3. el disco entero y «saltar»: la respuesta se pierde porque la rocola se reabre; la pagina manda otra vez el MISMO toque
+    clave = next(d['clave'] for d in get('api/c59/buscar', q='Faroles', tipo='discos')['discos']); time.sleep(max(0, t1 + 72 - time.time()))   # (dos discos por minuto)
+    a = veces('puso el disco'); s, j, _ = toque('api/c59/pon-disco', 'd1', clave=clave, revuelto=0); time.sleep(1.5); en = j.get('entraron')
+    r.cierra(signal.SIGUSR1)
+    if not r.arranca(): return
+    s2, j2, _ = toque('api/c59/pon-disco', 'd1', clave=clave, revuelto=0); time.sleep(1.5); b = veces('puso el disco') - a
+    si('«Poner las %s» y reabrir: el mismo toque no lo mete otra vez (entro %d vez; contesto %s y trae el estado)' % (en, b, s2), s == 200 and s2 == 200 and b == 1 and 'suena' in j2, (s, s2, j2.get('error'), j.get('error')))
+    espera(lambda: estado().get('suena', {}).get('hay'), 20); a = veces('salto')
+    s, j, _ = toque('api/pedir/saltar', 's1'); time.sleep(1.5)
+    r.cierra(signal.SIGUSR1)
+    if not r.arranca(): return
+    espera(lambda: estado().get('suena', {}).get('hay'), 20); time.sleep(1)
+    s2, j2, _ = toque('api/pedir/saltar', 's1'); time.sleep(2); b = veces('salto') - a
+    si('«Saltar» y reabrir: el mismo toque no salta otra (salto %d; contesto %s)' % (b, s2), s == 200 and s2 == 200 and b == 1, (s, s2))
+    # 4. la rocola se cae A LA MITAD de la orden
+    l = locales('Satélites')
+    if not l: espera(lambda: locales('Satélites'), 40); l = locales('Satélites')
+    ref = l[0]['ref']; tarda('Sat', 12000); res = {}
+    h = threading.Thread(target=lambda: res.update(r=pide('POST', 'api/pedir/poner', id=ref, tq='m1'))); h.start()
+    espera(lambda: not os.path.exists(ctl), 10); time.sleep(0.5)
+    r.cierra(signal.SIGKILL); h.join()
+    if not r.arranca(): return
+    s, j, _ = toque('api/pedir/poner', 'm1', id=ref); time.sleep(1.5)
+    si('se cayo a media orden: no se repite a ciegas, y lo dice (%s «%s»)' % (s, j.get('error')), s == 409 and 'reabri' in (j.get('error') or '') and veces('puso «02 Sat') == 0)
+    t = open(os.path.join(r.run, 'rocola-c59-toques'), encoding='utf-8').read() if os.path.exists(os.path.join(r.run, 'rocola-c59-toques')) else ''
+    si('lo apuntado en /run no lleva la llave, el telefono ni la cancion (%d renglones)' % t.count('\n'), t != '' and KD not in t and hashlib.sha256(KD.encode()).hexdigest() not in t.lower() and 'Dueño' not in t and ref not in t)
+    r.cierra()
+
+def escena_abierto():
+    print('== abierto (un disco abierto en el celular mientras la lista de atras sigue buscando; y tras reabrir)')
+    r = Rocola('abierto')
+    if not r.arranca(): return
+    si('la biblioteca esta', espera(lambda: locales('Amanecer Contigo'), 40))
+    pon('Tono de Cuarenta'); time.sleep(1)
+    dis = get('api/c59/buscar', q='Cartas', tipo='discos').get('discos', [])
+    cl = dis[0]['clave']; ca = get('api/c59/disco', clave=cl).get('canciones', [])
+    for q in ('Amanecer', 'Ruido', 'Luna', 'Amanecer', 'Ruido', 'Luna', 'Amanecer', 'Ruido'): get('api/c59/buscar', q=q, tipo='musica')
+    n = len(fila()); s, j = pide('POST', 'api/pedir/poner', id=ca[0]['ref'])
+    si('tras 8 busquedas mas de ese telefono, una cancion del disco abierto se pone (%s «%s»)' % (s, j.get('error')), s == 200 and len(fila()) == n + 1, (s, j.get('error')))
+    r.cierra(signal.SIGUSR1)
+    if not r.arranca(): return
+    espera(lambda: locales('Amanecer Contigo'), 40)
+    s, j = pide('POST', 'api/pedir/poner', id=ca[-1]['ref']); nu = get('api/c59/disco', clave=cl).get('canciones', [])
+    s2, j2 = pide('POST', 'api/pedir/poner', id=nu[-1]['ref']) if nu else (0, {})
+    si('tras reabrir, la clave del disco sigue valiendo: se pide otra vez y la misma cancion se pone (%s y %s)' % (s, s2), s == 404 and s2 == 200 and nu[-1]['titulo'] == ca[-1]['titulo'], (s, s2, j2.get('error')))
+    r.cierra()
+
+def escena_revisar():
+    print('== revisar (la papelera se lee fuera del hilo de la pantalla; muchos cambios seguidos, una sola relectura)')
+    so, ctl = os.path.join(W, 'lento.so'), os.path.join(W, 'lento.txt')
+    r = Rocola('revisar', extra={'LD_PRELOAD': so, 'ROCOLA_LENTO': ctl, 'ROCOLA_LIBRE_MIN': '0'}, ajustes='revisa_biblioteca=1\nesconder=1\n')
+    pap = os.path.join(r.d, 'musica', '.rocola-papelera'); os.makedirs(pap)
+    otras = os.path.join(r.d, 'musica'); dia = time.strftime('%Y-%m-%dT%H:%M:%S')
+    with open(os.path.join(pap, 'diario.txt'), 'w') as f:
+        for i in range(300):
+            open(os.path.join(pap, 'pieza-%03d.mp3' % i), 'wb').write(b'x' * 100); f.write('P|%s|pieza-%03d.mp3|%s/quitada %03d.mp3\n' % (dia, i, otras, i))
+    if not r.arranca(): return
+    si('la biblioteca esta', espera(lambda: locales('Amanecer Contigo'), 40)); time.sleep(11)   # (las raices se saben a los 10 s)
+    v = get('api/dueno/revision').get('revision', {})
+    with open(ctl, 'w') as f: f.write('.rocola-papelera\t4000')
+    t = time.time(); v = get('api/dueno/revision').get('revision', {}); seg = time.time() - t; toco = not os.path.exists(ctl)
+    if not toco: os.remove(ctl)
+    si('«Revisar la música» con 300 en la papelera: la pantalla no toca la papelera (%s; tardo %.2f s y vio %d)' % ('la toco' if toco else 'no la toco', seg, len(v.get('pap', []))), not toco and len(v.get('pap', [])) == 200)   # (la pagina ensena las 200 mas nuevas)
+    ids = [x['id'] for x in get('api/dueno/buscar', q='Contigo').get('halla', {}).get('lista', [])] + [x['id'] for x in get('api/dueno/buscar', q='Ruido').get('halla', {}).get('lista', [])] + [x['id'] for x in get('api/dueno/buscar', q='Luna').get('halla', {}).get('lista', [])]
+    def veces(): return r.bitacora().count('se vuelve a leer la biblioteca (')
+    a = veces(); hechos = 0
+    for i in ids[:4]:
+        s, j = pide('POST', 'api/dueno/esconder', id=i); hechos += s == 200; time.sleep(3)
+    b = veces() - a; time.sleep(25); c = veces() - a
+    si('%d cambios, uno cada 3 s: UNA relectura (durante los cambios %d, en total %d)' % (hechos, b, c), hechos >= 3 and c == 1)
+    lis = [x for x in get('api/dueno/escondidas').get('escondidas', {}).get('lista', [])]
+    if lis:
+        s, j = pide('POST', 'api/dueno/devolver', t=lis[0]['t'], r=lis[0]['r']); s2, _ = pide('POST', 'api/dueno/listo'); t = time.time(); ya = espera(lambda: veces() - a == 2, 8)
+        si('al salir de la seccion se lee ya, sin esperar los 15 s (%s, a los %.1f s)' % (s2, time.time() - t), s == 200 and s2 == 200 and ya)
+    si('y el encargado no puede pedirlo (403)', pide('POST', 'api/dueno/listo', k=KE)[0] == 403)
+    r.cierra()
+
 def escena_spotify():
     print('== spotify (la API web FALSA y el Soloist FALSO: nunca los de verdad)')
     api, falso, sx = os.environ.get('API', '/tmp/g1tel-api'), os.environ.get('FALSO', '/tmp/g1tel-falso'), os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'spotify-xp')
