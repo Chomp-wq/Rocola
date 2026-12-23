@@ -164,7 +164,7 @@ namespace Rocola
         internal static void Aplica(float[] mezcla, int n)
         {
             Estado e = estado;
-            if (e == null) return;
+            if (e == null) { guardados = 0; return; }   // (nunca encendida: no hay nada guardado, aunque Vacia() haya contado ceros)
             if (!ReferenceEquals(e, visto))
             {
                 visto = e;
@@ -200,6 +200,8 @@ namespace Rocola
         // (la 59, sonido-2; el hilo del motor, al abrir la tarjeta) lo guardado en ceros: lo que quedo de antes de cerrarla salia de golpe por ese
         // canal durante el segundo de ceros (un chasquido o un pedacito de cancion en una sola zona)
         internal static void Vacia() { Ceros(); }
+        // (las pruebas) como al abrir la rocola con la tecnica apagada: sin nada pedido todavia
+        internal static void SinPedir() { estado = null; visto = null; }
     }
 
     public partial class Form1

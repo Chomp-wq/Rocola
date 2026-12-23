@@ -27,7 +27,7 @@ namespace Rocola
             internal static int Corre(string[] a)
             {
                 bien = mal = 0;
-                Adelanto(); Spotify(); Retardo(); Vivo();
+                Adelanto(); Spotify(); Retardo(); RetardoPrimeraVez(); Vivo();
                 Console.WriteLine(mal == 0 ? "TODO BIEN (" + bien + " comprobaciones)" : mal + " MAL de " + (bien + mal));
                 return mal == 0 ? 0 : 1;
             }
@@ -181,6 +181,27 @@ namespace Rocola
                 bool l = true; for (int i = 3 * T + 882; i < 4 * T; i++) l &= y[i * 2] == x[(i - 882) * 2] && y[i * 2 + 1] == x[i * 2 + 1];
                 bool fin = true; for (int i = 4 * T + 882; i < 5 * T; i++) fin &= y[i * 2] == x[i * 2] && y[i * 2 + 1] == x[i * 2 + 1];
                 Si("ya puesto, bit a bit el canal retrasado; al quitarlo, bit a bit la entrada", r && l && fin);
+                RocolaOsRetardoCanal.Pon(0, 0);
+            }
+
+            // la primera vez que se enciende despues de abrir la rocola: sin pedir nada, se abre la tarjeta (Vacia), suena 1 s y se enciende
+            private static void RetardoPrimeraVez()
+            {
+                const int T = 44100;
+                float[] x = Tono(200, T, 2 * T, 0.5), y = (float[])x.Clone();
+                double paso = 0.5 * 2 * Math.Sin(Math.PI * 200 / T);
+                RocolaOsRetardoCanal.SinPedir(); RocolaOsRetardoCanal.Vacia();
+                float[] b = new float[882];
+                for (int off = 0; off < 2 * T; off += 441)
+                {
+                    if (off == T) RocolaOsRetardoCanal.Cambia(1323, 1);
+                    Array.Copy(y, off * 2, b, 0, 882); RocolaOsRetardoCanal.Aplica(b, 441); Array.Copy(b, 0, y, off * 2, 882);
+                }
+                double md = 0, floja = 1;
+                for (int i = 1; i < 2 * T; i++) md = Math.Max(md, Math.Abs(y[i * 2 + 1] - y[i * 2 - 1]));
+                for (int i = 0; i + 441 <= 2 * T; i += 441) { double e = 0; for (int j = 0; j < 441; j++) e += y[(i + j) * 2 + 1] * (double)y[(i + j) * 2 + 1]; floja = Math.Min(floja, Math.Sqrt(e / 441) / (0.5 / Math.Sqrt(2))); }
+                bool puesto = true; for (int i = T + 3 * 1323; i < 2 * T; i++) puesto &= y[i * 2 + 1] == x[(i - 1323) * 2 + 1];
+                Si("tecnica 9 encendida por primera vez: salto " + N(md) + " (el del tono " + N(paso) + "), nivel mas bajo " + N(floja) + ", y queda puesta", md <= paso * 1.05 && floja > 0.95 && puesto);
                 RocolaOsRetardoCanal.Pon(0, 0);
             }
 
