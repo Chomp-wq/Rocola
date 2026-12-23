@@ -7,6 +7,9 @@
 //   - LOS GENEROS CON SU ACENTO (g2621 a g2627). Por dentro siguen siendo «Electronica», «Clasica» y «Gotico» (los usan los colores, lo mas
 //     pedido y el infinito); el acento se pone al darselos a lo que los escribe.
 //   - «SPOTIFY NO DISPONIBLE» ENCIMA DE LAS 8 PORTADAS (g2087): el globo grande tapaba el aviso.
+//   - EL SOL (O LA LUNA) DETRAS DEL TITULO DE LA FICHA (g2629): al mediodia el sol, amarillo claro, quedaba detras de la primera letra blanca de
+//     «En esta rocola». Solo mientras un astro cae sobre las letras, estas llevan una orilla oscura (las mismas letras en negro, corridas un
+//     poco); con el cielo libre detras no se dibuja nada de mas y todo se ve como siempre.
 using System;
 using System.Globalization;
 
@@ -65,5 +68,48 @@ namespace Rocola
             DibujaAviso();
         }
 
+        private Tarjeta.Vtx[] fichaSombraV; private float fichaSombraK; private double fichaSombraMs; private SkiaSharp.SKBitmap fichaSombraDe;
+
+        // g2629 (FichaQuad): la orilla oscura de las letras que tienen detras el sol o la luna. Son las mismas letras en negro, cuatro veces, corridas un poco, y solo
+        // alrededor del astro (se apaga a tres radios): el resto de la ficha se ve como siempre. Entra en un tercio de segundo
+        private void RocolaOsFichaSombra(int s, float x, float y, SkiaSharp.SKBitmap b, float alfa)
+        {
+            if (!RocolaOs.Activo || !ReferenceEquals(b, atrCuadro.Ficha)) return;
+            float[] c;
+            if (!RocolaOsVivaCu.Cortes.TryGetValue(b, out c)) return;   // (c[2]: donde acaban el letrero, el nombre y el artista; las pastillas ya llevan su fondo)
+            double ms = AhoraMs(), dt = Math.Max(0.0, Math.Min(100.0, ms - fichaSombraMs)); fichaSombraMs = ms;
+            if (!ReferenceEquals(fichaSombraDe, b)) { fichaSombraDe = b; fichaSombraK = 0f; }
+            fichaSombraK += (1f - fichaSombraK) * (float)(1.0 - Math.Exp(-dt / 120.0));
+            float x1 = x + b.Width, y1 = y + Math.Min(b.Height, c[2]), d = Math.Max(1f, Height / 512f);
+            int n = 0;
+            for (int i = 0; i < 2; i++)   // 0 la luna, 1 el sol
+            {
+                float r = RocolaOsClimaLuces.AR[i], ax = RocolaOsClimaLuces.AX[i], ay = RocolaOsClimaLuces.AY[i];
+                float fuerza = Math.Min(1f, RocolaOsClimaLuces.AA[i] * 2f) * fichaSombraK * alfa * .5f;
+                if (fuerza < .01f || r <= 0f || ax + 3f * r <= x || ax - 3f * r >= x1 || ay + 3f * r <= y || ay - 3f * r >= y1) continue;
+                if (fichaSombraV == null) fichaSombraV = new Tarjeta.Vtx[2 * 9 * 4 * 6];
+                for (int k = 0; k < 4; k++)
+                {
+                    float ox = (k & 1) == 0 ? -d : d, oy = (k & 2) == 0 ? -d * .5f : d * 1.5f;
+                    for (int j = 0; j < 9; j++)
+                    {
+                        float qx0 = Math.Max(x, Math.Min(x1, ax + FichaSombraEn(j % 3) * r)), qx1 = Math.Max(x, Math.Min(x1, ax + FichaSombraEn(j % 3 + 1) * r));
+                        float qy0 = Math.Max(y, Math.Min(y1, ay + FichaSombraEn(j / 3) * r)), qy1 = Math.Max(y, Math.Min(y1, ay + FichaSombraEn(j / 3 + 1) * r));
+                        if (qx1 - qx0 < .01f || qy1 - qy0 < .01f) continue;
+                        float ku = vitTexU[s] / b.Width, kv = vitTexV[s] / b.Height; int o = n * 6;
+                        QuadUV(fichaSombraV, o, qx0 + ox, qy0 + oy, qx1 + ox, qy1 + oy, (qx0 - x) * ku, (qy0 - y) * kv, (qx1 - x) * ku, (qy1 - y) * kv, 0u);
+                        float ix0 = FichaSombraCerca(qx0 - ax, r), ix1 = FichaSombraCerca(qx1 - ax, r), iy0 = FichaSombraCerca(qy0 - ay, r), iy1 = FichaSombraCerca(qy1 - ay, r);
+                        uint a00 = FichaSombraNegro(fuerza * ix0 * iy0), a10 = FichaSombraNegro(fuerza * ix1 * iy0), a11 = FichaSombraNegro(fuerza * ix1 * iy1), a01 = FichaSombraNegro(fuerza * ix0 * iy1);
+                        fichaSombraV[o].Color = a00; fichaSombraV[o + 1].Color = a10; fichaSombraV[o + 2].Color = a11;   // (el orden de QuadUV)
+                        fichaSombraV[o + 3].Color = a00; fichaSombraV[o + 4].Color = a11; fichaSombraV[o + 5].Color = a01;
+                        n++;
+                    }
+                }
+            }
+            if (n > 0) stars.DrawTexturedBatch(vitTex[s], fichaSombraV, n * 2);
+        }
+        private static float FichaSombraEn(int i) { return i == 0 ? -3f : i == 1 ? -1.4f : i == 2 ? 1.4f : 3f; }   // donde se parte, en radios del astro
+        private static float FichaSombraCerca(float d, float r) { return Math.Max(0f, Math.Min(1f, (3f - Math.Abs(d) / r) / 1.6f)); }
+        private static uint FichaSombraNegro(float a) { return Alfa(a) & 0xFF000000u; }
     }
 }

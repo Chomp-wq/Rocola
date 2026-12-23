@@ -1167,7 +1167,7 @@ namespace Rocola
         private void FichaQuad(int s, float x, float y, SKBitmap b, float alfa)   // EN LINUX: un SKBitmap
         {
             if (alfa <= .003f || vitTex[s] == IntPtr.Zero || RocolaOsVivaRayas(s, x, y, b, alfa)) return;   // ROCOLA OS g2024: (XP) if (alfa <= .003f || vitTex[s] == IntPtr.Zero) return; — (la 59, viva_ficha) la ficha que entra se pinta en cuatro partes
-            SetTexQuadA(atrQuad, x, y, x + b.Width, y + b.Height, vitTexU[s], vitTexV[s], Alfa(alfa));
+            RocolaOsFichaSombra(s, x, y, b, alfa); SetTexQuadA(atrQuad, x, y, x + b.Width, y + b.Height, vitTexU[s], vitTexV[s], Alfa(alfa));   // ROCOLA OS g2629: (XP) SetTexQuadA(atrQuad, x, y, x + b.Width, y + b.Height, vitTexU[s], vitTexV[s], Alfa(alfa)); — con el sol o la luna justo detras, las letras llevan su orilla oscura (RocolaOs/RocolaOs.DetallesUso.cs)
             stars.DrawQuad(vitTex[s], atrQuad);
         }
         private static uint Alfa(float a)
