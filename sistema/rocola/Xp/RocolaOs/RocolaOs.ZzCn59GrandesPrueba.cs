@@ -146,7 +146,7 @@ namespace Rocola
             for (int i = 12; i < 24; i++) de[i] = de[i - 12];
             int n = RocolaOsCnFugazForma.Haz(de, 24, a);
             float ancho = Math.Abs(a[6].Y - a[7].Y) + Math.Abs(a[6].X - a[7].X);
-            Di(n == 72 && ancho < 4 && a[8].Color >> 24 == 0, "fugaz: " + n + " vertices, trazo de " + F(ancho) + " px que acaba en transparente");
+            Di(n == 4 * RocolaOsCnFugazForma.Por / 2 && ancho < 4 && a[8].Color >> 24 == 0, "fugaz: " + n + " vertices, trazo de " + F(ancho) + " px que acaba en transparente");
         }
 
         private static void Dibujo(string carpeta)

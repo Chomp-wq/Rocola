@@ -116,9 +116,11 @@ namespace Rocola
             }
         }
         // g2342 (DrawAtlasCell): solo la cara de la portada (los letreros no se tocan)
-        private Tarjeta.Vtx[] RocolaOsCnCelda(Tarjeta.Vtx[] v, in GpuGridCell c)
+        private Tarjeta.Vtx[] RocolaOsCnCelda(Tarjeta.Vtx[] v, in GpuGridCell c, IntPtr tex)
         {
-            if (!RocolaOsCnLz.Va || c.Direct) return v;
+            if (!RocolaOsCnLz.Va) return v;
+            if (c.Layout.Separate && RocolaOsCn.Luz.SolGrados > -8f) CnLetreros(v, tex);
+            if (c.Direct) return v;
             int o = c.Layout.Separate ? 24 : 0;
             if (v.Length < o + 6) return v;
             float x0 = v[o].X, y0 = v[o].Y, x1 = x0, y1 = y0;
@@ -127,6 +129,24 @@ namespace Rocola
             RocolaOsCnLz.Hacia(cx, cy, out ux, out uy);
             for (int i = o; i < o + 6; i++) v[i].Color = RocolaOsCnLz.Plana(v[i].Color, RocolaOsCnLz.Lim(((v[i].X - cx) * ux + (v[i].Y - cy) * uy) * m, -1f, 1f));
             return v;
+        }
+        // DE DIA, los nombres de los discos (tambien los que no estan elegidos) en blanco y con sombra oscura detras, como en la maqueta: sobre
+        // nubes blancas no se leian. La sombra es el mismo letrero en negro, corrido unos puntos (30 a 41 de la casilla separada)
+        private static readonly float[] cnSx = { -1.6f, 1.6f, 0f, 1.4f }, cnSy = { 0f, 0f, -1.5f, 2.2f };
+        private readonly Tarjeta.Vtx[] cnSombra = new Tarjeta.Vtx[4 * 12];
+        private void CnLetreros(Tarjeta.Vtx[] v, IntPtr tex)
+        {
+            if (v.Length < 42 || stars == null) return;
+            uint alfa = v[30].Color & 0xFF000000u;
+            for (int k = 0; k < 4; k++)
+                for (int i = 0; i < 12; i++)
+                {
+                    Tarjeta.Vtx q = v[30 + i];
+                    q.X += cnSx[k]; q.Y += cnSy[k]; q.Color = alfa;
+                    cnSombra[k * 12 + i] = q;
+                }
+            stars.DrawTexturedBatch(tex, cnSombra, 16);
+            for (int i = 30; i < 42; i++) v[i].Color = alfa | 0x00FFFFFFu;
         }
         // g2344 (DibujaBoleto)
         private Tarjeta.Vtx[] RocolaOsCnBoleto(Tarjeta.Vtx[] v)

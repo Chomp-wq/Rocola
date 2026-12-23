@@ -3023,7 +3023,7 @@ namespace Rocola
         private void DrawAtlasCell(IntPtr tex, GpuGridCell c, float u, float v, uint color)
         {
             AtlasCellVertices(c, u, v, color, atlasQuad);
-            stars.DrawTexturedBatch(tex, RocolaOsCnCelda(atlasQuad, c), c.Layout.Separate ? 14 : 6); // etiquetas/contorno, un envio   // ROCOLA OS g2342: (XP) stars.DrawTexturedBatch(tex, atlasQuad, c.Layout.Separate ? 14 : 6); // etiquetas/contorno, un envio — (cielo nuevo) la cara de la portada toma la luz
+            stars.DrawTexturedBatch(tex, RocolaOsCnCelda(atlasQuad, c, tex), c.Layout.Separate ? 14 : 6); // etiquetas/contorno, un envio   // ROCOLA OS g2342: (XP) stars.DrawTexturedBatch(tex, atlasQuad, c.Layout.Separate ? 14 : 6); // etiquetas/contorno, un envio — (cielo nuevo) la cara de la portada toma la luz
         }
         internal static void AtlasCellVertices(GpuGridCell c, float u, float v, uint color, Tarjeta.Vtx[] result)
         {

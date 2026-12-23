@@ -126,15 +126,18 @@ namespace Rocola
             }
             if (capa == RocolaOsCieloCapa.AntesDelEstado)
             {
+                // el color de la cancion detras de la franja (debajo de sus letras): un vidrio tenido, como en la maqueta; en el reposo y en la pared,
+                // el disco y el buscador
+                float cr = ((NebColor >> 16) & 255) / 255f, cg = ((NebColor >> 8) & 255) / 255f, cb = (NebColor & 255) / 255f;
+                RocolaOsCnLuz z = RocolaOsCn.Luz;
+                cr += (z.Ar - cr) * .25f; cg += (z.Ag - cg) * .25f; cb += (z.Ab - cb) * .25f;
                 if (idleBlend > .004f && idleTex != IntPtr.Zero)
                 {
                     CnAnota(-20f, StatusTopY, Width + 40f, idleH + 20f, 0f, idleBlend);
-                    // el color de la cancion detras de la franja (debajo de sus letras): un vidrio tenido, como en la maqueta
-                    float cr = ((NebColor >> 16) & 255) / 255f, cg = ((NebColor >> 8) & 255) / 255f, cb = (NebColor & 255) / 255f;
-                    RocolaOsCnLuz z = RocolaOsCn.Luz;
-                    cr += (z.Ar - cr) * .25f; cg += (z.Ag - cg) * .25f; cb += (z.Ab - cb) * .25f;
                     CnRect(0f, StatusTopY, Width, Height, RocolaOsCnLz.Argb(.34f * idleBlend, cr, cg, cb), RocolaOsCnLz.Argb(.16f * idleBlend, cr, cg, cb));
                 }
+                if (uiBotTex != IntPtr.Zero && uiBotH > 0 && idleBlend < .99f)
+                    CnRect(0f, Height - uiBotH, Width, Height, RocolaOsCnLz.Argb(.34f * (1f - idleBlend), cr, cg, cb), RocolaOsCnLz.Argb(.18f * (1f - idleBlend), cr, cg, cb));
                 CnManda(false);
                 return;
             }

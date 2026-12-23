@@ -237,6 +237,13 @@ namespace Rocola
             subidos++;
         }
 
+        private const int MirroredRepeat = 0x8370;
+        // la luna y las nubes: (su radio, 0 sin luna; cuanto es cielo nublado: 0 pocas nubes, 1 nublado)
+        private static void LunaNubes(Prog p, RocolaOsCnCuadro c)
+        {
+            float k = Math.Max(0f, Math.Min(1f, (c.Nube[0] - .6f) / .5f));
+            GL.Uniform2f(p.U("uCm"), c.Fa[2] > .01f ? c.LunaTapa : 0f, k * k * (3f - 2f * k));
+        }
         private static bool ImagenesDe(int nivel, int w, int h, RocolaOsCnDatos d)
         {
             if (iCur >= 0) { Borra(ref texVieja); texVieja = texC[iCur]; texC[iCur] = 0; mezcla = 0; }   // (lo que se ve no se suelta todavia)
@@ -246,6 +253,8 @@ namespace Rocola
             Nivel v = Niveles[nivel];
             cw = Math.Max(16, w / v.Div); ch = Math.Max(16, h / v.Div);
             bool ok = Imagen(v.Nw, v.Nh, out texN[0], out fboN[0]) && Imagen(v.Nw, v.Nh, out texN[1], out fboN[1]);
+            // (las nubes se corren con el viento: fuera de su orilla siguen en espejo, no la ultima columna estirada)
+            for (int i = 0; i < 2 && ok; i++) { GL.BindTexture(GL.TEXTURE_2D, texN[i]); GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, MirroredRepeat); GL.TexParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, MirroredRepeat); }
             for (int i = 0; i < 3 && ok; i++) ok = Imagen(cw, ch, out texC[i], out fboC[i]);
             Borra(ref texVL);
             byte[] vl = d.Lactea;
@@ -334,7 +343,7 @@ namespace Rocola
             Copia(c.Cam, f.Cam); Copia(c.Sol, f.Sol); Copia(c.Luna, f.Luna); Copia(c.TS, f.TS); Copia(c.TL, f.TL); Copia(c.CS, f.CS); Copia(c.CL, f.CL);
             Copia(c.Az, f.Az); Copia(c.Ah, f.Ah); Copia(c.Ex, f.Ex); Copia(c.W, f.W); Copia(c.Vi, f.Vi); Copia(c.Eq, f.Eq); Copia(c.SolXy, f.SolXy);
             Copia(c.LunaXy, f.LunaXy); Copia(c.Fa, f.Fa); Copia(c.Musica, f.Musica); Copia(c.GasA, f.GasA); Copia(c.GasB, f.GasB);
-            f.Fase = c.Fase; f.RayoX = c.RayoX; f.RayoY = c.RayoY; f.Lluvia = c.Lluvia; f.Blanco = c.Blanco; f.Ritmo = c.Ritmo; f.T = c.T; f.Horizonte = c.Horizonte; Copia(c.Nube, f.Nube);
+            f.Fase = c.Fase; f.RayoX = c.RayoX; f.RayoY = c.RayoY; f.Lluvia = c.Lluvia; f.Blanco = c.Blanco; f.Ritmo = c.Ritmo; f.T = c.T; f.Horizonte = c.Horizonte; f.LunaTapa = c.LunaTapa; Copia(c.Nube, f.Nube);
             variante = (f.Ex[1] > .002f || f.Fa[2] > .002f ? 1 : 0) | (f.W[3] < .97f ? 2 : 0) | (f.Fa[1] > 0 && f.Horizonte > .002f ? 4 : 0);
             GL.ActiveTexture(GL.TEXTURE0 + 10);
             for (int i = 0; i < 4; i++)
@@ -361,7 +370,7 @@ namespace Rocola
             fixed (float* m = c.Musica) GlMas.Uniform4fv(p.U("uMu"), 3, m);
             V4(p, "uNa", c.GasA); V4(p, "uNb", c.GasB);
             GL.Uniform2f(p.U("uAs"), c.SolXy[0], c.SolXy[1]); GL.Uniform2f(p.U("uAl"), c.LunaXy[0], c.LunaXy[1]); GL.Uniform2f(p.U("uVi"), c.Vi[0], c.Vi[1]);
-            V4(p, "uFa", c.Fa);
+            V4(p, "uFa", c.Fa); LunaNubes(p, c);
             GL.Uniform1f(p.U("uT"), (float)(c.T % 10000));   // (10000: todos los movimientos repiten sin salto)
             GL.Uniform1f(p.U("uHo"), c.Horizonte); GL.Uniform1f(p.U("uAsp"), anchoHecho / (float)altoHecho);
             int alto = (ch + partes - 1) / partes;
@@ -483,7 +492,7 @@ namespace Rocola
                     GlMas.Uniform4f(l.U("uL"), c.LunaXy[0], c.LunaXy[1], r, d.W / (float)d.H);
                     GlMas.Uniform4f(l.U("uK"), c.Fa[2], c.Ex[1], d.LunaU, d.LunaV);
                     GlMas.Uniform3f(l.U("uTint"), 1f, 1f - .2f * d.Oro, 1f - .5f * d.Oro);
-                    Camara(l, c); Corrida(l, c);
+                    Camara(l, c); Corrida(l, c); LunaNubes(l, c);
                     GL.VertexAttribPointer(0, 2, GL.FLOAT, 0, 8, (IntPtr)q); GL.DrawArrays(GL.TRIANGLES, 0, 6);
                 }
             }
@@ -493,6 +502,7 @@ namespace Rocola
                 GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE);
                 Prog e = progE;
                 GL.UseProgram(e.P); M3(e, "uIn", c.In); Camara(e, c); Corrida(e, c);
+                GL.Uniform1f(e.U("uTop"), modo == 1 ? 1f : 0f);
                 GlMas.Uniform4f(e.U("uS"), (float)(c.T % 4096), c.Estrellas * (1f + .22f * c.Fa[2]), d.W / 1280f, 1f);   // (con luna se siguen viendo)
                 GlMas.Uniform4f(e.U("uAl"), c.LunaXy[0], c.LunaXy[1], c.LunaTapa, d.W / (float)d.H);
                 GL.BindBuffer(GL.ARRAY_BUFFER, vboE);
@@ -510,6 +520,7 @@ namespace Rocola
             Prog g = progGr;
             GL.UseProgram(g.P); M3(g, "uIn", c.In); Camara(g, c); Corrida(g, c);
             GlMas.Uniform4f(g.U("uS"), (float)(c.T % 4096), c.Estrellas, d.W / 1280f, d.Base);
+            GL.Uniform1f(g.U("uTop"), modo == 1 ? 1f : 0f);
             GlMas.Uniform4f(g.U("uAl"), c.LunaXy[0], c.LunaXy[1], c.LunaTapa, d.W / (float)d.H);
             GlMas.Uniform4f(g.U("uMs"), RocolaOsCnGrandes.Graves, RocolaOsCnGrandes.Agudos, RocolaOsCnGrandes.CorteG, RocolaOsCnGrandes.CorteM);
             V4(g, "uGe", RocolaOsCnGrandes.Genero); V4(g, "uPo", RocolaOsCnGrandes.Portada);
