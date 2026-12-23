@@ -56,10 +56,17 @@ namespace Rocola
             int n = Nivel();
             return n >= 0 && n < 2 && Malas == 0 && Medido[s] == n && (ahora < Desde || ahora - Desde >= Espera(entre));
         }
-        // tras probar el de arriba: sube si cabe; si no, se queda y la que viene tarda el doble
+        // tras probar el de arriba: sube si cabe; si no, se queda y la que viene tarda el doble. Con musica la pared nunca se queda quieta (a los 15 s sin tocar
+        // sale el reposo): si esperara a probar tambien la pared, en una noche con musica seguida no volvia a subir. Asi que el reposo, que es lo que mas
+        // pesa, sube las dos; la pared la cuida la guardia, que tambien mira mientras eligen
         internal void Subida(int s, float peor, long ahora)
         {
-            if (peor <= Tope60) { Medido[s] = Math.Min(2, Medido[s] + 1); Malas = 0; if (Medido[1 - s] < Medido[s]) return; }   // (falta la otra pantalla: sin esperar)
+            if (peor <= Tope60)
+            {
+                int n = Medido[s]; Medido[s] = Math.Min(2, n + 1); Malas = 0;
+                if (s == 1 && Medido[0] == n) Medido[0] = Medido[1];
+                if (Medido[1 - s] < Medido[s]) return;   // (cupo en la pared: falta el reposo, sin esperar)
+            }
             else Veces = Math.Min(VecesTope, Veces + 1);
             Desde = ahora;
         }

@@ -88,13 +88,13 @@ namespace Rocola
 
         // UNA NOCHE DE FIESTA (8 horas, de 20 en 20 segundos): la guardia cada 10 minutos (cada 2 tras una mala), la pared o el reposo quietos a ratos.
         // «cuesta»: los ms de cada nivel a esa hora. Devuelve cuantas veces cambio el nivel, cuanto rato estuvo en el mas alto y el nivel del final
-        private static void Vive(Func<long, int, float> cuesta, out int cambios, out double arriba, out int fin, out double bajo30)
+        private static void Vive(Func<long, int, float> cuesta, out int cambios, out double arriba, out int fin, out double bajo30, bool musica = false)
         {
             RocolaOsCnRegla r = new RocolaOsCnRegla(); Mide(r, 0, 6, 9, 13, 0); Mide(r, 1, 6, 9, 13, 0);
             long guardia = 0; cambios = 0; int n = r.Nivel(); long alto = 0, malo = 0, total = 8 * 3600;
             for (long t = 0; t < total; t += 20)
             {
-                int s = t / 300 % 2 == 0 ? 0 : 1;
+                int s = !musica && t / 300 % 2 == 0 ? 0 : 1;   // (con musica seguida la pared nunca se queda quieta: solo se puede probar en el reposo)
                 if (t % 100 == 0 && r.PuedeSubir(s, t, 1200)) r.Subida(s, cuesta(t, r.Nivel() + 1), t);
                 if (t - guardia >= (r.Malas > 0 ? 120 : 600)) { r.Guardia(cuesta(t, r.Nivel()), t, 1200); guardia = t; }
                 if (r.Nivel() != n) { cambios++; n = r.Nivel(); }
@@ -112,6 +112,8 @@ namespace Rocola
             Ve(c == 0 && f == 2, "un tropiezo de un minuto: ni un cambio (antes, ligero o medio toda la noche)");
             Vive((t, n) => sana[n] * (t >= 7200 && t < 9000 ? 1.6f : 1f), out c, out a, out f, out m);
             Ve(c == 2 && f == 2 && a > .85, "media hora pesada: baja, vuelve a subir y ya (" + c + " cambios, en alto el " + (a * 100).ToString("0") + " % de la noche)");
+            Vive((t, n) => sana[n] * (t >= 7200 && t < 9000 ? 1.6f : 1f), out c, out a, out f, out m, true);
+            Ve(c == 2 && f == 2 && a > .85, "lo mismo con musica seguida toda la noche (solo reposo): tambien vuelve a subir (" + c + " cambios, en alto el " + (a * 100).ToString("0") + " %)");
             Vive((t, n) => sana[n] * (t >= 7200 ? 1.6f : 1f), out c, out a, out f, out m);
             Ve(c == 1 && f == 1, "pesada el resto de la noche: baja una vez y se queda (" + c + " cambio)");
             Vive((t, n) => sana[n] * (t / 1800 % 2 == 1 ? 1.6f : 1f), out c, out a, out f, out m);
