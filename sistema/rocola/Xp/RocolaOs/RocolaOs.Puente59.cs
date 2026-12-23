@@ -2,9 +2,10 @@
 // afinacion o la correccion del celular tiraba todo lo medido (dias de volumen disparejo). Como el tramo B es un filtro lineal, lo medido con la curva
 // de antes se corrige con la diferencia de las dos curvas, tercio por tercio, hasta que el repaso de fondo vuelva a medir esa cancion.
 //
-// EL BAJO VIRTUAL (moverlo, apagarlo o cambiar su modo) si se puentea aunque no sea lineal: medido con 16 canciones a -6, -10, -14 y
-// apagado, la sonoridad cambia 0,1 dB o menos en la mayoria y hasta 0,5 en la de grave mas hondo (es lo que puede errar la puente hasta el repaso); el
-// pico queda cubierto con MargenBajoDb.
+// EL BAJO VIRTUAL (moverlo, apagarlo o cambiar su modo) si se puentea aunque no sea lineal. Medido a -6, -10, -14 y apagado. Con el paso alto en 80 Hz
+// la sonoridad cambia 0,1 dB o menos en la mayoria (hasta 0,5 en la de grave mas hondo) y el pico queda cubierto con MargenBajoDb. Con el paso alto mas
+// arriba, al encenderlo o subirlo se corre mucho mas: hasta 1,1 dB de sonoridad (110 a 150 Hz; la puente puede sonar eso de mas hasta el repaso) y 1,2 de
+// pico, que se cubren con MargenBajoAltoDb.
 // NO se puentea (vale lo de antes: sin medida): si cambio el mono por bandas (tecnica 3), el recorte de agudos de la 11, el
 // orden del paso alto; si la huella no se entiende («sin-piezas»); si no se tiene la curva del celular de antes; o si la medida no trae sus tercios.
 // Con la curva de la medida igual a la de ahora, nada de esto corre: todo como antes, bit a bit.
@@ -36,6 +37,8 @@ namespace Rocola
         internal const double MargenPasoDb = 0.6;        // ademas, si sube el paso alto (mueve la fase y con ella los picos: se corrio hasta 1,1 dB)
         internal const double MargenBajaPasoDb = 1.0;    // ademas, por cada octava que BAJA el paso alto (entra grave que la sonoridad casi no cuenta)
         internal const double MargenBajoDb = 0.3;        // ademas, si cambio el bajo virtual (encendido, apagado, su mezcla o su modo)
+        internal const double MargenBajoAltoDb = 1.5;    // en su lugar, si se enciende, sube o cambia de modo con el paso alto nuevo arriba de PasoBajoAltoHz
+        private const double PasoBajoAltoHz = 90.0;
         private const double SubeDesdeHz = 200.0, SubeDb = 1.0, SubeAlgoDb = 0.2;
         private const double CambioMaxDb = 10.0;         // una correccion mayor que esta no se cree (renglon danado)
         // EL BAJO VIRTUAL sale de lo que el paso alto quita: al subirlo suena un poco mas de lo que dice la curva (dB por octava de paso alto, medido)
@@ -139,6 +142,14 @@ namespace Rocola
             for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
             return true;
         }
+        // se enciende, sube su mezcla o cambia de modo ("modo;dB"; null = apagado)
+        private static bool SubeElBajo(string de, string a)
+        {
+            if (a == null) return false;
+            if (de == null) return true;
+            string[] x = de.Split(';'), y = a.Split(';');
+            return x[0] != y[0] || D(y[1]) > D(x[1]);
+        }
         private static Cambio CambioDe(string vieja, string nueva)
         {
             string k = vieja + "|" + nueva;
@@ -166,7 +177,7 @@ namespace Rocola
                     if (sube > SubeAlgoDb && !MismaAfinacion(a.P.Afinacion, b.P.Afinacion)) c.Margen = Math.Max(c.Margen, MargenAfinaDb);
                     if (b.P.ConPasoAlto && (!a.P.ConPasoAlto || b.P.PasoAltoHz > a.P.PasoAltoHz)) c.Margen += MargenPasoDb;
                     else if (a.P.ConPasoAlto && b.P.ConPasoAlto) c.Margen += MargenBajaPasoDb * Math.Log2(a.P.PasoAltoHz / b.P.PasoAltoHz);
-                    if (a.Bajo != b.Bajo) c.Margen += MargenBajoDb;
+                    if (a.Bajo != b.Bajo) c.Margen += b.P.ConPasoAlto && b.P.PasoAltoHz > PasoBajoAltoHz && SubeElBajo(a.Bajo, b.Bajo) ? MargenBajoAltoDb : MargenBajoDb;
                     if (a.Bajo != null && b.Bajo != null && a.P.ConPasoAlto && b.P.ConPasoAlto) c.BajoDb = BajoPorOctavaDb * Math.Log2(b.P.PasoAltoHz / a.P.PasoAltoHz);
                 }
                 if (hechas.Count >= 32) hechas.Clear();
