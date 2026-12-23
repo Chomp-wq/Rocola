@@ -307,6 +307,7 @@ namespace Rocola
             try { RocolaOsCielo.Cuadro(stars, Width, Height, auCuadro.BaseY - AurLineaAlza, StatusTopY, sceneMode, ShowAlbum, idleBlend, ms); }
             catch (Exception ex) { RocolaOsCielo.CaeNucleo("el cuadro del cielo", ex); return; }
             RocolaOsCnPrepara();   // (la 59) el cielo nuevo: si toca este cuadro, sus cuentas (antes de Prepara: los pintores de antes lo miran)
+            RocolaOsCnSueltaNubes();   // (las del estilo «Anterior»: RocolaOs.DetallesUso.cs)
             RocolaOsCielo.Prepara(this);
         }
         // g123 (CieloMedioBase): si la imagen intermedia del cielo se tiene que volver a pintar por lo de Rocola OS (DN1, el velo, los tintes)

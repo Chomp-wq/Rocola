@@ -1048,7 +1048,8 @@ namespace Rocola
                 Rocola.Nativo.Letra f;
                 if (!rocolaOsPgLetras.TryGetValue(cf, out f)) { f = Rocola.Nativo.Letra.EnPuntos(familia, pt, true); rocolaOsPgLetras[cf] = f; }
                 Color c = ColorDeEtiqueta(etiqueta);
-                SizeF sz = TextoGdiPlus.Mide(etiqueta, f, AjusteLetra.DelSistema, new SizeF(999, 999999f), FormatoTexto.TipograficoCompartido);
+                string escrito = RocolaOsGenero.Visto(etiqueta);
+                SizeF sz = TextoGdiPlus.Mide(escrito, f, AjusteLetra.DelSistema, new SizeF(999, 999999f), FormatoTexto.TipograficoCompartido);
                 int w = (int)Math.Ceiling(sz.Width) + 16, h = (int)Math.Ceiling(sz.Height) + 5;
                 if (w < 8) w = 8; if (h < 8) h = 8;
                 b = Mapas.Nuevo(w, h);
@@ -1066,7 +1067,7 @@ namespace Rocola
                     FormatoTexto sf = new FormatoTexto(); sf.Horizontal = Alinea.Centro; sf.Vertical = Alinea.Centro;
                     sf.Banderas = BanderasTexto.SinPartir;
                     using (SKPaint sb = new SKPaint { Color = Lighten(c, 0.45).Sk() })
-                        TextoGdiPlus.Escribe(g, etiqueta, f, ajuste, sb, new RectangleF(0, 0, w, h), sf);
+                        TextoGdiPlus.Escribe(g, escrito, f, ajuste, sb, new RectangleF(0, 0, w, h), sf);
                 }
                 rocolaOsPgHorno[clave] = b;
                 return b;

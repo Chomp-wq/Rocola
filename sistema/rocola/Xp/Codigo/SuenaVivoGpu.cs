@@ -478,7 +478,7 @@ namespace Rocola
             ReposoGrande x = new ReposoGrande();
             if (nowPlaying != null && !nowPlaying.IsVideo && nowPlaying.Song != null)
             {
-                string et = GeneroDeCancion(nowPlaying.Song, nowPlaying.Disc) ?? "";
+                string et = RocolaOsGenero.Visto(GeneroDeCancion(nowPlaying.Song, nowPlaying.Disc)) ?? "";   // ROCOLA OS g2625: (XP) string et = GeneroDeCancion(nowPlaying.Song, nowPlaying.Disc) ?? ""; — el genero se escribe con su acento (el nombre de dentro no cambia) (RocolaOs/RocolaOs.DetallesUso.cs)
                 x.Genero = et; x.GeneroColor = (et.Length > 0) ? ColorDeEtiqueta(et) : DefaultAccent;
             }
             x.Minutos = new int[enCola];

@@ -64,7 +64,8 @@ namespace Rocola
             try
             {
                 if (que == 2) { if (searchOpen && searchOverlay.Escrito.Length == 0) CloseSearch(); return; }
-                if (!RocolaOsMenuSePuede() || !topeAyuda.Pide(Environment.TickCount)) return;
+                if (!RocolaOsMenuSePuede()) return;
+                if (!topeAyuda.Pide(Environment.TickCount)) { AvisaTopeCombo(); return; }   // (el mismo tope y el mismo aviso que ROJO + ABAJO: antes no pasaba nada)
                 // recien despierta, un segundo toque (quien aprieta «dos veces») no debe cerrar el menu
                 rocolaOsMrRebote = rocolaOsRojoDesperto ? RocolaOsUso.ReboteDespiertaMs : RocolaOsUso.ReboteMs;
                 RocolaOsMenuAbre();

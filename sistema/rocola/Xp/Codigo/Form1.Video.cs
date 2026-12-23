@@ -623,7 +623,7 @@ namespace Rocola
         private void ActualizaGenero()
         {
             if (pastGenero == null) return;
-            string et = (nowPlaying != null && !nowPlaying.IsVideo) ? GeneroDeCancion(nowPlaying.Song, nowPlaying.Disc) : "";
+            string et = (nowPlaying != null && !nowPlaying.IsVideo) ? RocolaOsGenero.Visto(GeneroDeCancion(nowPlaying.Song, nowPlaying.Disc)) : "";   // ROCOLA OS g2623: (XP) string et = (nowPlaying != null && !nowPlaying.IsVideo) ? GeneroDeCancion(nowPlaying.Song, nowPlaying.Disc) : ""; — el genero se escribe con su acento (el nombre de dentro no cambia) (RocolaOs/RocolaOs.DetallesUso.cs)
             if (et == pastGenero.Texto) return;
             pastGenero.Texto = et;
             pastGenero.Tinte = (et.Length > 0) ? ColorDeEtiqueta(et) : DefaultAccent;
@@ -658,7 +658,7 @@ namespace Rocola
             // ni un espacio util (un titulo de una sola palabra larguisima): se corta por letra
             int n = 0;
             while (n + 1 < abajo.Length && TextoGdi.Mide(abajo.Substring(0, n + 1), f).Width <= tope) n++;   // EN LINUX: TextRenderer.MeasureText (Nativo/TextoGdi.cs)
-            if (n > 0 && n < abajo.Length) { arriba = abajo.Substring(0, n); abajo = abajo.Substring(n); }
+            n = RocolaOsCorte.Sano(abajo, n); if (n > 0 && n < abajo.Length) { arriba = abajo.Substring(0, n); abajo = abajo.Substring(n); }   // ROCOLA OS g2670: (XP) if (n > 0 && n < abajo.Length) { arriba = abajo.Substring(0, n); abajo = abajo.Substring(n); } — al recortar no se parte un emoji por la mitad (RocolaOs/RocolaOs.DetallesUso.cs)
         }
 
         private void ProgressTimer_Tick(object sender, EventArgs e)

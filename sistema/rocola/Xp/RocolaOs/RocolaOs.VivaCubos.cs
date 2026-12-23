@@ -304,7 +304,9 @@ namespace Rocola
             if (r <= 0f || r >= 1f) return;
             float x0 = x + ph * .5f, x1 = x + pw - ph * .5f;
             float centro = x - pw * .6f + pw * 2.2f * r, medio = pw * .22f, sesgo = ph * .18f;
-            uint luz = ((uint)(70f * alfa) << 24) | 0xFFFFFFu, nada = 0x00FFFFFFu;
+            float orilla = Math.Min(centro - x0, x1 - centro) / medio;   // (23-12-2026) entra y sale apagandose: con su centro fuera quedaba un rectangulo claro cortado a plomo
+            if (orilla <= 0f) return;
+            uint luz = ((uint)(70f * alfa * Math.Min(1f, orilla)) << 24) | 0xFFFFFFu, nada = 0x00FFFFFFu;
             VivaBanda(0, centro - medio, centro, nada, luz, x0, x1, y + 3f, y + ph - 3f, sesgo);
             VivaBanda(6, centro, centro + medio, luz, nada, x0, x1, y + 3f, y + ph - 3f, sesgo);
             stars.DrawMeshAdd(vivaLuzV, 4);

@@ -211,7 +211,7 @@ namespace Rocola
             {
                 if (TextoGdiPlus.Mide(r[i], f, aj, SizeF.Empty, null).Width <= ancho) continue;
                 string c = r[i].TrimEnd('»');
-                while (c.Length > 1 && TextoGdiPlus.Mide(c + "…»", f, aj, SizeF.Empty, null).Width > ancho) c = c.Substring(0, c.Length - 1);
+                while (c.Length > 1 && TextoGdiPlus.Mide(c + "…»", f, aj, SizeF.Empty, null).Width > ancho) c = c.Substring(0, RocolaOsCorte.Sano(c, c.Length - 1));
                 r[i] = c.TrimEnd() + "…»";
             }
             return r;

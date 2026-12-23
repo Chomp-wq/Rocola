@@ -9,6 +9,7 @@
 #   tap C MS [N]    down, MS milisegundos y up (la hora de cada evento es la de verdad: el pulso mide MS)
 #   hold C MS [N]   down, y el nucleo repite (valor 2) a los 250 ms y cada 33 ms hasta los MS, y up
 #   rep C [N]       un solo evento de valor 2 (la repeticion del nucleo) con su SYN_REPORT, sin tocar el estado (la 55, SP: la prueba del monedero los pone a mano)
+#   pegadas C V MS [N]  V pulsaciones de C (de 5 ms cada una) que el nucleo vio cada MS milisegundos y que se leen todas juntas: la pantalla atrasada (23-12-2026)
 #   latido C MS [N] solo el latido (valor 2 cada 33 ms durante MS), sin tocar el estado
 #   perdido C [N]   la tecla se suelta en el nucleo (el estado) pero el evento de soltar NO se manda: un soltar perdido
 #   drop [N]        manda SYN_DROPPED y, hasta el SYN_REPORT, lo que se le diga con «dentro»
@@ -57,8 +58,9 @@ def fd_de(n):
             raise
     return a[0]
 
+hora = None   # (pegadas) la hora del nucleo (us) que lleva el evento, en vez de la de ahora
 def manda(n, tipo, codigo, valor):
-    t = time.monotonic_ns() // 1000
+    t = time.monotonic_ns() // 1000 if hora is None else hora
     dato = struct.pack('<qqHHi', t // 1000000, t % 1000000, tipo, codigo, valor)
     fd = fd_de(n)
     for _ in range(200):
@@ -116,6 +118,12 @@ for s, acc, args, crudo in acciones:
             if (time.monotonic() - ini) * 1000 >= 250 and (time.monotonic() - ini) * 1000 < ms:
                 manda(n, EV_KEY, c, 2); manda(n, EV_SYN, SYN_REPORT, 0)
         tecla(n, c, 0)
+    elif acc == 'pegadas':
+        c, v, ms = int(a[0]), int(a[1]), int(a[2])
+        base = time.monotonic_ns() // 1000 - v * ms * 1000
+        for i in range(v):
+            hora = base + i * ms * 1000; tecla(n, c, 1); hora += 5000; tecla(n, c, 0)
+        hora = None
     elif acc == 'rep': manda(n, EV_KEY, int(a[0]), 2); manda(n, EV_SYN, SYN_REPORT, 0)
     elif acc == 'latido':
         c, ms = int(a[0]), int(a[1]); ini = time.monotonic()

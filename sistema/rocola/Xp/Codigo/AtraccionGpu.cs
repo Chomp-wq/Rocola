@@ -403,7 +403,7 @@ namespace Rocola
                     if (c > mejor) { mejor = c; g = e; }
                 }
             }
-            if (g.Length > 0 && g != "Otros") { d.Genero = g; d.GeneroColor = ColorDeEtiqueta(g); }
+            if (g.Length > 0 && g != "Otros") { d.Genero = RocolaOsGenero.Visto(g); d.GeneroColor = ColorDeEtiqueta(g); }   // ROCOLA OS g2624: (XP) if (g.Length > 0 && g != "Otros") { d.Genero = g; d.GeneroColor = ColorDeEtiqueta(g); } — el genero se escribe con su acento (el nombre de dentro no cambia) (RocolaOs/RocolaOs.DetallesUso.cs)
             return d;
         }
 
@@ -857,7 +857,7 @@ namespace Rocola
             while (t.Length > 1)
             {
                 int corte = t.LastIndexOf(' ', t.Length - 1);
-                t = (corte > 0) ? t.Substring(0, corte) : t.Substring(0, t.Length - 1);
+                t = (corte > 0) ? t.Substring(0, corte) : t.Substring(0, RocolaOsCorte.Sano(t, t.Length - 1));   // ROCOLA OS g2671: (XP) t = (corte > 0) ? t.Substring(0, corte) : t.Substring(0, t.Length - 1); — al recortar no se parte un emoji por la mitad (RocolaOs/RocolaOs.DetallesUso.cs)
                 t = t.TrimEnd(' ', ',', '(', '-', ':', ';', '\u00ab');
                 string prueba = t + "\u2026";
                 if (TextoGdiPlus.Mide(prueba, f, ajuste, SizeF.Empty, sf).Width <= ancho) return prueba;   // EN LINUX: g.MeasureString
@@ -878,7 +878,7 @@ namespace Rocola
             while (cita.Length > 1)
             {
                 int corte = cita.LastIndexOf(' ', cita.Length - 1);
-                cita = (corte > 0) ? cita.Substring(0, corte) : cita.Substring(0, cita.Length - 1);
+                cita = (corte > 0) ? cita.Substring(0, corte) : cita.Substring(0, RocolaOsCorte.Sano(cita, cita.Length - 1));   // ROCOLA OS g2672: (XP) cita = (corte > 0) ? cita.Substring(0, corte) : cita.Substring(0, cita.Length - 1); — al recortar no se parte un emoji por la mitad (RocolaOs/RocolaOs.DetallesUso.cs)
                 cita = cita.TrimEnd(' ', ',', '(', '-', ':', ';');
                 string prueba = antes + cita + "\u2026" + despues;
                 if (TextoGdiPlus.Mide(prueba, f, ajuste, SizeF.Empty, sf).Width <= tope) return prueba;   // EN LINUX: g.MeasureString
@@ -1167,7 +1167,7 @@ namespace Rocola
         private void FichaQuad(int s, float x, float y, SKBitmap b, float alfa)   // EN LINUX: un SKBitmap
         {
             if (alfa <= .003f || vitTex[s] == IntPtr.Zero || RocolaOsVivaRayas(s, x, y, b, alfa)) return;   // ROCOLA OS g2024: (XP) if (alfa <= .003f || vitTex[s] == IntPtr.Zero) return; — (la 59, viva_ficha) la ficha que entra se pinta en cuatro partes
-            SetTexQuadA(atrQuad, x, y, x + b.Width, y + b.Height, vitTexU[s], vitTexV[s], Alfa(alfa));
+            RocolaOsFichaSombra(s, x, y, b, alfa); SetTexQuadA(atrQuad, x, y, x + b.Width, y + b.Height, vitTexU[s], vitTexV[s], Alfa(alfa));   // ROCOLA OS g2629: (XP) SetTexQuadA(atrQuad, x, y, x + b.Width, y + b.Height, vitTexU[s], vitTexV[s], Alfa(alfa)); — con el sol o la luna justo detras, las letras llevan su orilla oscura (RocolaOs/RocolaOs.DetallesUso.cs)
             stars.DrawQuad(vitTex[s], atrQuad);
         }
         private static uint Alfa(float a)

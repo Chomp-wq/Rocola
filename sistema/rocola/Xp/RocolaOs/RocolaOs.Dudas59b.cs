@@ -318,7 +318,7 @@ namespace Rocola
             if (tope < 120 || TextoGdi.Mide(artista, lblNow.Font).Width <= tope) return artista;
             int n = artista.Length;
             while (n > 4 && TextoGdi.Mide(artista.Substring(0, n).TrimEnd() + "…", lblNow.Font).Width > tope) n--;
-            return artista.Substring(0, n).TrimEnd() + "…";
+            return artista.Substring(0, RocolaOsCorte.Sano(artista, n)).TrimEnd() + "…";
         }
 
         // quien canta, para ENSENAR: 'hoy' si no es de varios, si el archivo no lo dice o todavia no se ha leido (se encarga)

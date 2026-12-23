@@ -226,7 +226,7 @@ namespace Rocola
             if (TextoGdiPlus.Mide(s, f, aj, new SizeF(0, 0), FormatoTexto.SinFormato).Width <= ancho) return s;
             int lo = 0, hi = s.Length;
             while (lo < hi) { int m = (lo + hi + 1) / 2; if (TextoGdiPlus.Mide(s.Substring(0, m) + "...", f, aj, new SizeF(0, 0), FormatoTexto.SinFormato).Width <= ancho) lo = m; else hi = m - 1; }
-            return s.Substring(0, lo) + "...";
+            return s.Substring(0, RocolaOsCorte.Sano(s, lo)) + "...";
         }
     }
 }
