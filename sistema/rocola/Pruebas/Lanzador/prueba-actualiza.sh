@@ -31,6 +31,7 @@ echo 'set rocola_slot=a
 set rocola_otro=b' > "$W/disco/rocola-os/arranque.cfg"
 export ROCOLA_API="$API" ROCOLA_SIN_HORA=1 ROCOLA_RUN="$W/run" ROCOLA_DATOS="$W/datos" ROCOLA_DISCO="$W/disco" ROCOLA_SISTEMA_VERSION="$W/version"
 export ROCOLA_XP_BIN="$W/no-hay/rocola-xp"
+export ROCOLA_LOOP=/dev/null ROCOLA_CMDLINE="$W/cmdline"   # (la 59: que copia corre; nada de las imagenes montadas en esta maquina)
 export ROCOLA_ACT_MEM_MB=0   # (53, Y3: lo de antes se prueba sin el freno de la memoria; el freno, abajo)
 echo 7 > "$W/version"
 act() { busybox ash "$ACT" "$@" > "$W/sale" 2>&1; echo $? > "$W/rc"; }
@@ -449,6 +450,23 @@ act bajar
 si "«bajar» si, y queda listo" bash -c "[ '$(campo fase)' = programa_lista ]"
 limpia_px
 unset ROCOLA_PROGRAMA_XP
+
+echo "== arranque.cfg vacio o en ceros (un apagon al cambiarle el nombre): la copia que corre no se toca (la 59)"
+# corre la A (lo que GRUB arranca con el archivo asi). usa ARRANQUE LOOP LINEA: deja los tres y baja el sistema 8
+usa() { limpia; publica 8; echo EN-USO-A > "$W/disco/rocola-os/a/sistema.img"; echo EN-USO-B > "$W/disco/rocola-os/b/sistema.img"
+	printf "$1" > "$W/disco/rocola-os/arranque.cfg"; printf '%s\n' "$2" > "$W/loop"; echo "$3" > "$W/cmdline"; ROCOLA_LOOP="$W/loop" act bajar; }
+esta() { [ "$(cat "$W/disco/rocola-os/$1/sistema.img")" = "EN-USO-$(echo $1 | tr ab AB)" ]; }
+nuevo() { [ "$(wc -c < "$W/disco/rocola-os/$1/sistema.img")" = 3000000 ] && grep -qx "set rocola_slot=$1" "$W/disco/rocola-os/arranque.cfg"; }
+LA=/rocola/disco/rocola-os/a/sistema.img; LB=/rocola/disco/rocola-os/b/sistema.img
+usa '' "$LA" "rocola.slot=a rocola.disco=1234"; si "vacio, corre la A (la dice la imagen montada): la A intacta y el nuevo en la B" bash -c "$(declare -f esta nuevo); W='$W'; esta a && nuevo b"
+usa '' "" "rocola.slot=a rocola.disco=1234"; si "vacio y sin poder leer la imagen montada: la dice la linea del nucleo" bash -c "$(declare -f esta nuevo); W='$W'; esta a && nuevo b"
+usa '\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0' "$LA" "rocola.slot=a"; si "en ceros, corre la A: lo mismo" bash -c "$(declare -f esta nuevo); W='$W'; esta a && nuevo b"
+usa '' "$LB" "rocola.slot=b"; si "vacio, corre la B: la B intacta y el nuevo en la A" bash -c "$(declare -f esta nuevo); W='$W'; esta b && nuevo a"
+usa 'set rocola_slot=b\nset rocola_otro=a\n' "$LA" "rocola.slot=a"; si "arranque.cfg dice B pero corre la A: manda la que corre (la A intacta)" bash -c "$(declare -f esta nuevo); W='$W'; esta a && nuevo b"
+usa 'set rocola_slot=b\nset rocola_otro=a\n' "" "rocola.slot=a"; si "la linea del nucleo pide la A pero el initramfs uso la B (y lo dejo en arranque.cfg): la B intacta" bash -c "$(declare -f esta nuevo); W='$W'; esta b && nuevo a"
+usa 'set rocola_slot=a\nset rocola_otro=b\n' "$LA" "rocola.slot=a"; si "lo normal: como siempre, la A intacta y el nuevo en la B" bash -c "$(declare -f esta nuevo); W='$W'; esta a && nuevo b"
+usa '' "" "console=tty1"; si "si nada dice cual corre: no se escribe en ninguna, no se baja y lo dice" bash -c "$(declare -f esta); W='$W'; esta a && esta b && [ ! -e '$W/disco/rocola-os/probando' ] && [ '$(campo fase)' = error ] && [ $(bajo) = 0 ]"
+limpia
 
 kill $PID 2>/dev/null
 echo

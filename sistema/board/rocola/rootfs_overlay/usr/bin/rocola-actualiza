@@ -255,7 +255,8 @@ instala_copia() {
 	mv -f "$D/bzImage.nuevo" "$D/bzImage" && mv -f "$D/initrd.gz.nuevo" "$D/initrd.gz" && mv -f "$D/sistema.img.nuevo" "$D/sistema.img" \
 		&& echo "$n" > "$D/version" || { FALLO="no se pudieron poner los archivos en su sitio"; return 1; }
 	sync
-	echo 0 > "$OS/probando" && printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$otro" "$slot" > "$OS/arranque.cfg.nuevo" && mv -f "$OS/arranque.cfg.nuevo" "$OS/arranque.cfg" \
+	# (la 59) sync antes del cambio de nombre: un apagon justo despues no debe dejar el nombre nuevo sin su contenido
+	echo 0 > "$OS/probando" && printf 'set rocola_slot=%s\nset rocola_otro=%s\n' "$otro" "$slot" > "$OS/arranque.cfg.nuevo" && sync && mv -f "$OS/arranque.cfg.nuevo" "$OS/arranque.cfg" \
 		|| { rm -f "$OS/probando"; FALLO="no se pudo escribir el arranque (¿se llenó el disco?)"; return 1; }
 	sync
 	return 0
@@ -406,7 +407,13 @@ sis=$CORRE
 n=$(ultima sistema "$OS/sistema-malas")
 ULTIMA=${n:-$sis}
 if [ -f "$OS/arranque.cfg" ]; then
-	slot=$(sed -n 's/^set rocola_slot=\([ab]\).*/\1/p' "$OS/arranque.cfg"); otro=a; [ "$slot" = a ] && otro=b
+	# LA COPIA QUE CORRE ES LA QUE NO SE TOCA; se escribe en la otra. (la 59) Antes solo se miraba arranque.cfg: vacio o en ceros (un apagon justo al
+	# cambiarle el nombre), GRUB arranca la A, aqui no salia ninguna y se tomaba la A por «la otra»: se borraba el sistema EN USO. Ahora manda la imagen
+	# montada de verdad (loop0, que la pone el initramfs); si no se lee, arranque.cfg; y si tampoco, la que GRUB le dijo al nucleo
+	slot=$(sed -n 's|.*/rocola-os/\([ab]\)/sistema\.img$|\1|p' "${ROCOLA_LOOP:-/sys/block/loop0/loop/backing_file}" 2>/dev/null)
+	[ -n "$slot" ] || slot=$(sed -n 's/^set rocola_slot=\([ab]\).*/\1/p' "$OS/arranque.cfg")
+	[ -n "$slot" ] || slot=$(sed -n 's/.*rocola\.slot=\([ab]\).*/\1/p' "${ROCOLA_CMDLINE:-/proc/cmdline}" 2>/dev/null)
+	otro=a; [ "$slot" = a ] && otro=b
 	if [ -f "$OS/probando" ] || [ -f "$RUN/rocola-reinicio-sistema" ]; then
 		dice="$dice; sistema nuevo en prueba"
 		if [ -f "$RUN/rocola-reinicio-sistema" ]; then
@@ -417,6 +424,10 @@ if [ -f "$OS/arranque.cfg" ]; then
 		# el disco vino marcado «sin revisar» (un apagon; S99rocola): un sistema nuevo son 1,4 GB que caerian en un NTFS sin revisar
 		dice="$dice; sistema $n: espera a que se revise el disco (un apagon lo dejo marcado: apaga y prende la rocola; al prender lo revisa sola)"
 		FASE=espera; MENSAJE="Hay un sistema nuevo ($n) pero el disco quedó sin revisar tras un apagón: apaga y prende la rocola; al prender lo revisa sola."
+	elif [ -n "$n" ] && [ "$n" -gt "$sis" ] && [ -z "$slot" ]; then
+		# (la 59) no se sabe que copia corre: no se escribe en ninguna (podria ser la que esta en uso)
+		dice="$dice; sistema $n: no se sabe que copia del sistema corre: no se baja"
+		falla "Hay un sistema nuevo ($n), pero no se sabe qué copia está en uso: no se baja para no dañarla." "$dice"
 	elif [ -n "$n" ] && [ "$n" -gt "$sis" ]; then
 		FASE=hay_nueva; MENSAJE="Hay un sistema nuevo: el $n."
 		libre=$(df -k "$OS" | awk 'NR==2 {print $4}'); ocupa=$(du -sk "$OS/$otro" 2>/dev/null | awk '{print $1}')

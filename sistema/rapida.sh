@@ -73,6 +73,23 @@ git -C "$REPO" diff --no-renames --name-only --diff-filter=D "$BASE_SHA" HEAD --
 	r=${f#"$B/rootfs_overlay"}; [ -e "$REPO/$f" ] || { echo "se quita $r"; sudo rm -f "$M$r"; }
 done
 
+# 2b. (la 59) LOS GUIONES, AL MENOS BIEN ESCRITOS, antes de compilar nada: la prueba de arranque del flujo (QEMU con el sistema solo) no pasa por el
+# initramfs ni llega a la rocola, asi que un /init o un guion con una comilla de menos se publicaba y el bar no arrancaba. Con el sh de aqui y, si
+# corre en este procesador, con el BusyBox del propio sistema (el que los corre en el bar)
+bb_sis() { sudo "$M/lib/ld-linux-x86-64.so.2" --library-path "$M/lib:$M/usr/lib" "$M/bin/busybox" "$@"; }
+[ "$(bb_sis echo bien 2>/dev/null)" = bien ] && con_bb=1 || con_bb=
+nguiones=0
+while read -r f; do
+	nguiones=$((nguiones + 1))
+	sh -n "$f" < /dev/null || { echo "rapida.sh: ${f#"$REPO/"} esta mal escrito (sh -n): no se publica" >&2; exit 1; }
+	[ -n "$con_bb" ] || continue
+	bb_sis ash -n "$f" < /dev/null && r=0 || r=$?
+	if [ "$r" -gt 128 ]; then con_bb=; echo "guiones: el ash del sistema no corre entero en este procesador (codigo $r): se sigue solo con sh"   # (una senal no es un error del guion)
+	elif [ "$r" != 0 ]; then echo "rapida.sh: ${f#"$REPO/"} esta mal escrito (el ash del sistema): no se publica" >&2; exit 1; fi
+done < <(echo "$REPO/$B/initramfs/init"; grep -rlE -m1 '^#! ?/bin/(sh|ash)' "$REPO/$B/rootfs_overlay")
+[ "$nguiones" -ge 10 ] || { echo "rapida.sh: solo se encontraron $nguiones guiones que revisar" >&2; exit 1; }
+echo "guiones: $nguiones bien escritos (sh${con_bb:+ y el ash del sistema})"
+
 # 3. EL MENU DE LA MEMORIA USB (post-build.sh lo copia igual)
 sudo cp -f "$REPO/$B/grub-bios.cfg" "$M/boot/grub/grub.cfg"
 
@@ -98,7 +115,12 @@ if con_xp && { [ ! -x "$M/usr/lib/rocola-xp/rocola-xp" ] || cambio sistema/rocol
 		-p:RocolaPerfil=a4 -p:RocolaVersion="$V" -p:RocolaCommit="$C" -p:RocolaFecha="$F" -o "$T/programa-xp" > "$T/publica-xp.txt" 2>&1) \
 		|| { tail -n 60 "$T/publica-xp.txt" >&2; echo "rapida.sh: rocola-xp no compilo" >&2; exit 1; }
 	esperada="rocola-xp programa $V ($C) compilado $F"
-	linea=$(timeout 30 "$T/programa-xp/rocola-xp" --version 2>/dev/null | head -1) || true
+	linea=$(timeout 30 "$T/programa-xp/rocola-xp" --version 2>"$T/version-xp.txt") && rc=0 || rc=$?
+	linea=$(echo "$linea" | head -1)
+	# (la 59) si no contesta, solo se perdona que a ESTE procesador le falten las instrucciones del A4 (132, o lo que dice el programa al abrir); con
+	# cualquier otra cosa no se publica: seria un programa que no abre
+	if [ -z "$linea" ] && [ "$rc" != 132 ] && ! grep -qi 'instruction set' "$T/version-xp.txt"; then
+		cat "$T/version-xp.txt" >&2; echo "rapida.sh: rocola-xp --version no contesta (codigo $rc): no se publica" >&2; exit 1; fi
 	if [ -z "$linea" ]; then echo "rocola-xp: aqui no corre --version; se apunta la linea esperada: $esperada"; linea=$esperada
 	elif [ "$linea" != "$esperada" ]; then echo "rapida.sh: rocola-xp --version dice «$linea» y se esperaba «$esperada»" >&2; exit 1; fi
 	sudo install -D -m 755 "$T/programa-xp/rocola-xp" "$M/usr/lib/rocola-xp/rocola-xp"
