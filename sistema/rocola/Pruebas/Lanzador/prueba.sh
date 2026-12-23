@@ -48,6 +48,7 @@ for p in poweroff reboot mpg123 kmscube; do printf '#!/bin/sh\necho "%s: $*" >> 
 printf '#!/bin/sh\nexit 0\n' > "$R/usr/bin/amixer"
 printf '#!/bin/sh\n[ "$1" = -l ] && printf "card 0: PCH [HDA Intel PCH], device 0: ALC887 Analog [ALC887 Analog]\\ncard 1: Device [USB Audio Device], device 0: USB Audio [USB Audio]\\n"\nexit 0\n' > "$R/usr/bin/aplay"
 printf '#!/bin/sh\necho "speaker-test: $*" >> /tmp/falso.log\nexec sleep 10\n' > "$R/usr/bin/speaker-test"
+cp "$REPO/sistema/board/rocola/initramfs/init" "$R/init.sh"   # (el caso «cadena» usa la cuenta de arranques del /init)
 cp "$AQUI/dentro.sh" "$R/prueba.sh"
 chmod 755 "$R/usr/bin/"* "$R/prueba.sh" "$R/etc/acpi/PWRF/00000080" "$R/etc/init.d/S99rocola"
 # sh -n de todos los guiones, con el BusyBox del sistema
@@ -57,6 +58,6 @@ done
 # el GitHub de mentira (fuera de la raiz; escucha en 127.0.0.1, que se ve igual desde dentro)
 python3 -I "$AQUI/gh_falso.py" "$R/gh" "$R/tmp/gh.puerto" & GH=$!
 for i in $(seq 30); do [ -s "$R/tmp/gh.puerto" ] && break; sleep 0.2; done
-[ $# -gt 0 ] || set -- arranque ia importa caidas confirma consola reinicia boton boton2 boton3 colgar sana memoria vivoviejo vigsleep equipodiag sinsleep consleep apaga pegada cuelgue cuelguemem presion cortediag sinprograma sonido prueba s99 noaguanta botonprueba sinbuzon actualiza seguro registro tarjeta letras hora musica equipo contrato gobernador gcclaves arranquerenglon programa
+[ $# -gt 0 ] || set -- arranque ia importa caidas confirma consola reinicia boton boton2 boton3 colgar sana memoria vivoviejo vigsleep equipodiag sinsleep consleep apaga pegada cuelgue cuelguemem presion cortediag sinprograma sonido prueba s99 noaguanta botonprueba cadena sinbuzon actualiza seguro registro tarjeta letras hora musica equipo contrato gobernador gcclaves arranquerenglon programa
 for t in "$@"; do echo "=== $t"; unshare --pid --fork --mount chroot "$R" /prueba.sh "$t" | tee -a "$R/tmp/resumen.txt"; done
 echo "=== RESUMEN: $(grep -c '^  BIEN' "$R/tmp/resumen.txt") BIEN, $(grep -c '^  MAL' "$R/tmp/resumen.txt") MAL"

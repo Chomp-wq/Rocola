@@ -344,6 +344,38 @@ botonprueba)   # (la 59) el boton con un sistema en prueba: un apagado limpio no
 	enprueba 2; lanza; : > /run/rocola-disco-revisar; sleep 5; toca; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "2/1" "con el disco «sin revisar» no se escribe en el"
 	enprueba 'x y'; lanza; sleep 5; toca; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "x y/1" "con basura en el archivo no se toca (el initramfs la toma por 0) y se apaga"
 	enprueba 2; lanza; sleep 5; echo "basura" > /run/rocola-latido.b; killall -STOP rocola-xp; printf '%-31s\n' "zz yy" > /run/rocola-latido; killall -CONT rocola-xp; killall -KILL rocola; toca; ok "$(n 'poweroff: -n$')" 1 "un latido con basura: se apaga igual" ;;
+cadena)   # (la 59) los encendidos seguidos con los guiones de verdad: la cuenta de /init, S99rocola, el lanzador y el boton
+	OSD=/rocola/disco/rocola-os
+	{ echo 'reboot() { echo "init: reboot $*" >> /tmp/cadena; exit 7; }; umount() { :; }; sleep() { :; }; apunta() { echo "$*" >> "/disco$OS/sistema.txt"; }; OS=/rocola-os'
+	  sed -n '/^P=\/disco\$OS\/probando; PRUEBA_N=$/,/^fi$/p; /^pon_arranque() {/p; /^if grep -q rocola.anterior \/proc\/cmdline; then$/,/^fi$/p' /init.sh; } > /tmp/init-p.sh
+	sh -n /tmp/init-p.sh || echo "  MAL: la pieza de init"
+	# (con su nombre propio, para poder quitar en cada encendido el vigilante del anterior: aqui el equipo no se apaga de verdad)
+	{ echo '#!/bin/sh'; sed -n '/^\t\tif \[ -f \/rocola\/disco\/rocola-os\/probando \]; then$/,/^\t\tfi$/p' /etc/init.d/S99rocola | sed 's/do sleep 10;/do sleep 1;/'; } > /tmp/s99cadena; chmod 755 /tmp/s99cadena
+	ln -sfn /rocola/disco /disco
+	disco() { limpia; mkdir -p $OSD/a $OSD/b /rocola/datos/xp; echo 58 > $OSD/a/version; echo 59 > $OSD/b/version; echo 0 > $OSD/probando; printf 'set rocola_slot=b\nset rocola_otro=a\n' > $OSD/arranque.cfg; echo creditos=7 > /rocola/datos/xp/rocola_estado.txt; rm -f /tmp/cadena; }
+	# un encendido: /run limpio; GRUB lee el slot; la cuenta de init; si no vuelve, S99rocola y el lanzador
+	prende() { killall -KILL s99cadena 2>/dev/null; killall rocola 2>/dev/null; killall -KILL rocola-xp sleep 2>/dev/null; sleep 1; rm -rf /run/*; echo tty1 > /run/vt; : > /tmp/falso.log; SLOT=$(sed -n 's/^set rocola_slot=//p' $OSD/arranque.cfg); OTRO=a; [ "$SLOT" = a ] && OTRO=b
+		SLOT=$SLOT OTRO=$OTRO sh /tmp/init-p.sh; r=$?; if [ $r = 7 ]; then echo "encendido slot=$SLOT: init vuelve al otro" >> /tmp/cadena; return 7; fi
+		cat $OSD/$SLOT/version > /etc/rocola-sistema-version; /tmp/s99cadena; lanza "$@"; }
+	cuenta() { cat $OSD/probando 2>/dev/null || echo NO-HAY; }
+	echo "  -- la 59 se cae siempre"
+	disco; echo "134 1" > /tmp/falso.sale; t0=$(ahora_ms); v=0
+	while [ $v -lt 6 ]; do v=$((v + 1)); prende ROCOLA_ESPERAS="1 1 1 9" || continue; [ "$SLOT" = a ] && break; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 200; echo "encendido $v slot=$SLOT probando=$(cuenta) reinicio=$(n 'reboot: -n$') estado=$(cat /rocola/datos/xp/rocola_estado.txt)" >> /tmp/cadena; done
+	sed 's/^/    /' /tmp/cadena; sed 's/^/    sistema.txt: /' $OSD/sistema.txt
+	ok "$v/$(n 'reinicio=1' /tmp/cadena)/$SLOT/$(cuenta)/$(cat $OSD/sistema-malas)/$(cat /rocola/datos/xp/rocola_estado.txt)" "4/2/a/NO-HAY/59/creditos=7" "dos encendidos malos que se reinician solos, al tercero vuelve y el cuarto ya es la 58; los creditos siguen"
+	echo "  -- el boton cinco veces con la 59 sana, y luego se queda prendida"
+	disco; l=; for v in 1 2 3 4 5; do prende; sleep 5; ROCOLA_BOTON_FUERZA=0 sh /etc/acpi/PWRF/00000080; l="$l$SLOT$(cuenta) "; done
+	prende ROCOLA_CONFIRMA=4; hasta '[ ! -e /rocola/disco/rocola-os/probando ]' 150
+	ok "$l$SLOT$(cuenta)/$(si -e $OSD/sistema-malas)" "b0 b0 b0 b0 b0 bNO-HAY/no" "nunca vuelve, y al quedarse prendida se confirma"
+	echo "  -- mezcla: una caida en bucle, un boton sano y otra caida en bucle"
+	disco; echo "134 1" > /tmp/falso.sale; prende ROCOLA_ESPERAS="1 1 1 9"; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 200; l="$(cuenta) "
+	rm -f /tmp/falso.sale; prende; sleep 5; ROCOLA_BOTON_FUERZA=0 sh /etc/acpi/PWRF/00000080; l="$l$(cuenta) "
+	echo "134 1" > /tmp/falso.sale; prende ROCOLA_ESPERAS="1 1 1 9"; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 200; l="$l$(cuenta) "
+	prende; r=$?; ok "$l$r/$(sed -n 's/^set rocola_slot=//p' $OSD/arranque.cfg)" "1 1 2 7/a" "las dos malas cuentan y la sana no"
+	echo "  -- la 59 se cae 3 veces y se queda: se confirma"
+	disco; echo "134 1" > /tmp/falso.sale; prende ROCOLA_ESPERAS="1 1 1 1" ROCOLA_CONFIRMA=5; hasta '[ "$(n "sale con 134")" -ge 3 ]' 100; rm -f /tmp/falso.sale; hasta '[ ! -e /rocola/disco/rocola-os/probando ]' 150
+	ok "$(cuenta)/$(n 'reboot: -n$')/$(n 'quedo bien' $OSD/sistema.txt)" "NO-HAY/0/1" "tres caidas pasajeras no la tumban"
+	killall -KILL s99cadena 2>/dev/null; rm -f /disco ;;
 sinbuzon)   # (4-12-2026) el buzon se quito: S99rocola ya no lo arranca y borra UNA vez la llave que alguna rocola tuviera guardada
 	ok "$(si -e /usr/bin/rocola-buzon)" no "rocola-buzon ya no esta en el sistema"
 	ok "$(grep -c 'exec .*rocola-buzon' /etc/init.d/S99rocola)" 0 "S99rocola no tiene ninguna linea que lo ejecute"
