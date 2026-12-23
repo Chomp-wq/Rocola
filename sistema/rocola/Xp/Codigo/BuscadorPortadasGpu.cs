@@ -1265,7 +1265,7 @@ namespace Rocola
                     Track t = it.TrackRef;
                     titulo = (t != null && !string.IsNullOrEmpty(t.Title)) ? TituloSinPista(t.Title) : (it.Display ?? "");   // sin "03 - " (AcabadoGpu.cs)
                     string artista = (t != null && !string.IsNullOrEmpty(t.Artist)) ? t.Artist : (it.AlbumRef != null ? (it.AlbumRef.Artist ?? "") : "");
-                    string dur = (GetDuracion != null) ? (GetDuracion(it) ?? "") : "";
+                    artista = RocolaOsD59bQuien(it.AlbumRef, t, artista); string dur = (GetDuracion != null) ? (GetDuracion(it) ?? "") : "";   // ROCOLA OS g2537: (XP) string dur = (GetDuracion != null) ? (GetDuracion(it) ?? "") : ""; — (la 59, dudas_59) quien canta en la tarjeta del resultado
                     // La duracion si ya se sabe; si no, el disco: lo que ayude a reconocerla.
                     string extra = dur.Length > 0 ? dur : (it.AlbumRef != null ? (it.AlbumRef.Name ?? "") : "");
                     sub = artista.Length > 0 ? (extra.Length > 0 ? artista + " \u00b7 " + extra : artista) : extra;

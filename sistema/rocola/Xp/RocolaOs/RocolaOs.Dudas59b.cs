@@ -27,9 +27,32 @@ namespace Rocola
         {
             // (al juntar con la parte del disco, que declara la misma funcion, este registro se quita)
             RocolaOs.Registra(new RocolaOsFuncion { Nombre = F, Que = "las dudas de diseno aprobadas de la 59", DeFabrica = true });
+            RocolaOsOrdenes.Si("--prueba-dudas-artista", Prueba);
         }
 
         internal static bool Va { get { return RocolaOs.Activo && RocolaOs.Encendida(F); } }
+
+        private static int Prueba(string[] args)
+        {
+            int mal = 0;
+            Action<string, bool> si = (que, ok) => { if (!ok) mal++; Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); };
+            foreach (string g in new[] { "Varios", "VV. AA.", "Artista desconocido", "Intérprete desconocido", "Sin Artista", "www.musicagratis.com", "MusicaNorteña.net", "http://x" })
+                si("relleno: " + g, Generico(g));
+            foreach (string g in new[] { "50 Cent", "Los Bukis", "La Banda.Commando" }) si("quien canta: " + g, !Generico(g));
+            string[] sale = Decide("Varios", new[] { "07 Santana", "03 - Los Bukis", "50 Cent", "4 - Maná", "Artista desconocido", "2 Minutos" });
+            si("sin el numero de pista: " + string.Join(" | ", sale), sale[0] == "Santana" && sale[1] == "Los Bukis" && sale[2] == "50 Cent" && sale[3] == "4 - Maná" && sale[4] == null && sale[5] == "2 Minutos");
+            var diez = new string[10]; for (int i = 0; i < 10; i++) diez[i] = "Grupo " + i; diez[9] = "10 - Selena";
+            si("«10 - Selena» en la pista 10", Decide("Varios", diez)[9] == "Selena");
+            var disco = new[] { "18 Sabor a Mí", "19 Perfidia" }; var n = new string[19];
+            for (int i = 0; i < 19; i++) n[i] = (i + 1).ToString("00") + " Tema " + i;
+            n[18] = disco[1];
+            Limpia(new List<string[]> { n }, () => { });
+            si("el titulo «19 Perfidia» en su lugar", limpios != null && limpios.ContainsKey("19 Perfidia") && limpios["19 Perfidia"] == "Perfidia");
+            Limpia(new List<string[]> { new[] { "99 Problemas", "1979" } }, () => { });
+            si("«99 Problemas» y «1979» se quedan", limpios.Count == 0);
+            Console.WriteLine(mal == 0 ? "TODO BIEN" : mal + " MAL");
+            return mal == 0 ? 0 : 1;
+        }
 
         // ---------- 7: el elegido del buscador ----------
         internal static readonly Color Oscuro = Color.FromArgb(20, 20, 54), OscuroSuave = Color.FromArgb(70, 70, 112);
@@ -41,7 +64,7 @@ namespace Rocola
         internal static Color Relleno(Color fondo, Color borde) { return borde.ToArgb() == Blanco ? borde : fondo; }
 
         // ---------- 9: quien canta ----------
-        private static readonly string[] SinNombre = { "", "varios", "varios artistas", "artistas varios", "various", "various artists", "va", "v a", "vv aa", "desconocido", "unknown", "unknown artist" };
+        private static readonly string[] SinNombre = { "", "varios", "varios artistas", "artistas varios", "various", "various artists", "va", "v a", "vv aa", "desconocido", "unknown", "unknown artist", "artista desconocido", "interprete desconocido", "autor desconocido", "sin artista" };
 
         internal static string Llano(string s)
         {
@@ -54,7 +77,58 @@ namespace Rocola
             }
             return b.ToString().TrimEnd();
         }
-        internal static bool Generico(string artista) { return Array.IndexOf(SinNombre, Llano(artista)) >= 0; }
+        internal static bool Generico(string artista) { return EsDireccion(artista) || Array.IndexOf(SinNombre, Llano(artista)) >= 0; }
+        // «www.musicagratis.com»: relleno de quien bajo la musica, no quien canta
+        private static bool EsDireccion(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            if (s.Contains("www.", StringComparison.OrdinalIgnoreCase) || s.Contains("http", StringComparison.OrdinalIgnoreCase)) return true;
+            foreach (string fin in new[] { ".com", ".net" })
+            {
+                int i = s.IndexOf(fin, StringComparison.OrdinalIgnoreCase);
+                if (i > 0 && (i + 4 >= s.Length || !char.IsLetter(s[i + 4]))) return true;
+            }
+            return false;
+        }
+        // el numero de pista pegado al artista de la etiqueta: con cero delante, o «10 - Nombre» en la pista 10
+        private static string SinNumero(string s, int lugar)
+        {
+            if (s == null) return "";
+            int desde, cifras; bool signo;
+            int n = RocolaOsD59.Pista(s, out desde, out signo, out cifras);
+            return n >= 0 && cifras == 2 && (s[0] == '0' || (signo && n == lugar)) ? s.Substring(desde) : s;
+        }
+
+        // ---------- 9: los numeros de pista de los titulos (todas las pantallas pasan por TituloSinPista, g2210) ----------
+        // nombre tal cual -> sin numero, de los nombres de la biblioteca que la lista del disco tambien limpia (RocolaOsD59.Limpia)
+        private static volatile Dictionary<string, string> limpios;
+        private static int miradoEn; private static bool mirado;
+
+        internal static bool Limpio(ref string titulo)
+        {
+            if (titulo.Length < 3 || !char.IsDigit(titulo[0]) || !Va) return false;
+            int ahora = Environment.TickCount;
+            if (!mirado || unchecked(ahora - miradoEn) > 5000)   // ha cambiado la biblioteca? se mira en el hilo de la pantalla
+            {
+                mirado = true; miradoEn = ahora;
+                RocolaOs.Encarga("dudas59-titulos", delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsD59bTitulos(); });
+            }
+            Dictionary<string, string> m = limpios; string l;
+            if (m == null || !m.TryGetValue(titulo, out l)) return false;
+            titulo = l; return true;
+        }
+        // en un hilo de fondo
+        internal static void Limpia(List<string[]> discos, Action avisa)
+        {
+            var m = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string[] n in discos)
+            {
+                string[] l = RocolaOsD59.Limpia(n);
+                for (int i = 0; i < n.Length; i++) if (l[i].Length > 0 && l[i] != n[i]) m[n[i]] = l[i];
+            }
+            limpios = m;
+            if (m.Count > 0) avisa();
+        }
         // «01 Ramon Ayala»: el numero de pista que se colo (solo con cero delante: «50 Cent» y «2 Minutos» se quedan)
         internal static string SinPista(string s)
         {
@@ -64,9 +138,11 @@ namespace Rocola
         }
 
         // Que se ensena de cada cancion de un disco, con las etiquetas ya leidas: null = como hoy.
-        internal static string[] Decide(string artistaDisco, IList<string> etiquetas)
+        internal static string[] Decide(string artistaDisco, IList<string> crudas)
         {
-            string[] sale = new string[etiquetas.Count];
+            string[] etiquetas = new string[crudas.Count];
+            for (int i = 0; i < etiquetas.Length; i++) etiquetas[i] = SinNumero(crudas[i], i + 1);
+            string[] sale = new string[etiquetas.Length];
             bool varios = Generico(artistaDisco);
             if (!varios)
             {
@@ -147,12 +223,56 @@ namespace Rocola
         }
         private void RocolaOsD59bLlegaron()
         {
+            if (searchOverlay != null) { searchOverlay.DatosVer++; if (searchOpen) searchOverlay.Invalidate(); }
             CambioElPanelDeReposo();
             UpdateNowPlayingUI();
             if (songList != null) { songList.EsperaVer++; songList.OlvidaPagina(); songList.Invalidate(); }   // EsperaVer entra en la firma de lo horneado
 #if ROCOLA_GPU
             uiOverlaySig = SigNada; uiBotLastSig = SigNada;
 #endif
+        }
+
+        private int rocolaOsD59bCuantos; private Album rocolaOsD59bPrimero, rocolaOsD59bUltimo;
+        // si la biblioteca es otra, se apuntan los nombres de cada disco y se limpian en un hilo de fondo
+        internal void RocolaOsD59bTitulos()
+        {
+            int n = albums.Count;
+            if (n == 0 || (n == rocolaOsD59bCuantos && ReferenceEquals(albums[0], rocolaOsD59bPrimero) && ReferenceEquals(albums[n - 1], rocolaOsD59bUltimo))) return;
+            rocolaOsD59bCuantos = n; rocolaOsD59bPrimero = albums[0]; rocolaOsD59bUltimo = albums[n - 1];
+            var discos = new List<string[]>(n * 2);
+            foreach (Album a in albums)
+            {
+                if (a == null || a.IsTop || a.Tracks == null || a.TrackInfo != null) continue;
+                string[] archivos = new string[a.Tracks.Count], titulos = new string[a.Tracks.Count];
+                for (int i = 0; i < archivos.Length; i++)
+                {
+                    Track t = a.Tracks[i];
+                    archivos[i] = t != null && t.Path != null ? System.IO.Path.GetFileNameWithoutExtension(t.Path) : "";
+                    titulos[i] = t != null ? t.Title ?? "" : "";
+                }
+                discos.Add(archivos); discos.Add(titulos);
+            }
+            RocolaOs.Hilo("dudas59-titulos", delegate { RocolaOsD59b.Limpia(discos, () => RocolaOs.Encarga("dudas59-artista", RocolaOsD59bLlegaron)); });
+        }
+
+        // quien canta una cancion de la biblioteca (buscador y celular); solo en el hilo de la pantalla
+        private static string RocolaOsD59bQuien(Album a, Track t, string hoy)
+        {
+            Form1 f = RocolaOs.LaRocola;
+            if (f == null || t == null || t.Path == null || !RocolaOsD59b.Va) return hoy;
+            if (a != null && !a.IsTop) f.RocolaOsD59bPide(a);
+            return RocolaOsD59b.De(t.Path) ?? hoy;
+        }
+
+        // la franja de lo que suena: un artista larguisimo se corta antes de comerse la tarjeta de la fila
+        private string RocolaOsD59bFranja(string artista)
+        {
+            if (!RocolaOsD59b.Va || lblNow == null || pastCola == null || queue.Count == 0 || string.IsNullOrEmpty(artista)) return artista;
+            int tope = pastCola.Left - 20 - 200 - 28 - lblNow.Left - (pastGenero != null && pastGenero.Visible ? pastGenero.Width + 12 : 100);
+            if (tope < 120 || TextoGdi.Mide(artista, lblNow.Font).Width <= tope) return artista;
+            int n = artista.Length;
+            while (n > 4 && TextoGdi.Mide(artista.Substring(0, n).TrimEnd() + "…", lblNow.Font).Width > tope) n--;
+            return artista.Substring(0, n).TrimEnd() + "…";
         }
 
         // quien canta, para ENSENAR: 'hoy' si no es de varios, si el archivo no lo dice o todavia no se ha leido (se encarga)
@@ -182,7 +302,7 @@ namespace Rocola
 
         private partial class SongListView
         {
-            private Rocola.Nativo.Letra rocolaOsD59bLetra; private float rocolaOsD59bCuerpo;
+            private readonly Rocola.Nativo.Letra[] rocolaOsD59bLetras = new Rocola.Nativo.Letra[4]; private float rocolaOsD59bCuerpo;
             private SKPaint rocolaOsD59bPincel;
             private FormatoTexto rocolaOsD59bFmt;
 
@@ -194,20 +314,27 @@ namespace Rocola
                 string a = f != null ? f.RocolaOsD59bDeFila(idx) : null;
                 if (a == null) return;
                 float cuerpo = Font.Puntos * .66f;
-                if (rocolaOsD59bLetra == null || rocolaOsD59bCuerpo != cuerpo)
+                if (rocolaOsD59bCuerpo != cuerpo)
                 {
-                    if (rocolaOsD59bLetra != null) rocolaOsD59bLetra.Dispose();
-                    rocolaOsD59bLetra = Rocola.Nativo.Letra.EnPuntos(Font.Familia, cuerpo, true);
+                    for (int i = 0; i < 4; i++) { if (rocolaOsD59bLetras[i] != null) rocolaOsD59bLetras[i].Dispose(); rocolaOsD59bLetras[i] = null; }
                     rocolaOsD59bCuerpo = cuerpo;
                     rocolaOsD59bPincel = rocolaOsD59bPincel ?? new SKPaint();
                     rocolaOsD59bFmt = new FormatoTexto(); rocolaOsD59bFmt.Banderas = BanderasTexto.SinPartir; rocolaOsD59bFmt.Corte = CorteTexto.PuntosPorLetra;
                     rocolaOsD59bFmt.Horizontal = Alinea.Lejos; rocolaOsD59bFmt.Vertical = Alinea.Centro;
                 }
+                // si no cabe, la letra baja hasta el 82 % (en tres pasos) antes de cortar con puntos
                 int libre = tr.Width - AnchoTexto(ajuste, nombre ?? "", Font) - 24;
-                int ancho = Math.Min(libre, AnchoTexto(ajuste, a, rocolaOsD59bLetra) + 4);
-                if (ancho < Math.Min(90, AnchoTexto(ajuste, a, rocolaOsD59bLetra))) return;
+                Rocola.Nativo.Letra letra = null; int pide = 0;
+                for (int i = 0; i < 4; i++)
+                {
+                    letra = rocolaOsD59bLetras[i] ?? (rocolaOsD59bLetras[i] = Rocola.Nativo.Letra.EnPuntos(Font.Familia, cuerpo * (1f - .06f * i), true));
+                    pide = AnchoTexto(ajuste, a, letra) + 4;
+                    if (pide <= libre) break;
+                }
+                int ancho = Math.Min(libre, pide);
+                if (ancho < Math.Min(90, pide)) return;
                 rocolaOsD59bPincel.Color = RocolaOsVidrio59.Gris(Color.FromArgb(175, 190, 215)).Sk();
-                TextoGdiPlus.Escribe(g, a, rocolaOsD59bLetra, ajuste, rocolaOsD59bPincel, new Rectangle(tr.Right - ancho, tr.Y, ancho, tr.Height), rocolaOsD59bFmt, copia, medio);
+                TextoGdiPlus.Escribe(g, a, letra, ajuste, rocolaOsD59bPincel, new Rectangle(tr.Right - ancho, tr.Y, ancho, tr.Height), rocolaOsD59bFmt, copia, medio);
                 tr.Width -= ancho + 16;
             }
         }

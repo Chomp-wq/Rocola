@@ -97,7 +97,7 @@ namespace Rocola
                 Track t = it.TrackRef;
                 string titulo = !string.IsNullOrEmpty(t.Title) ? RocolaOsB2Nombre(it) : (it.Display ?? "");
                 string artista = !string.IsNullOrEmpty(t.Artist) ? t.Artist : (it.AlbumRef != null ? (it.AlbumRef.Artist ?? "") : "");
-                filas[k] = new SugFila { Texto = titulo, De = artista, Tipo = 2, Item = it };
+                filas[k] = new SugFila { Texto = titulo, De = RocolaOsD59bQuien(it.AlbumRef, t, artista), Tipo = 2, Item = it };
                 return true;
             });
             if (ks == null || ks.Count < 3) return null;

@@ -295,7 +295,7 @@ namespace Rocola
                     string titulo = !string.IsNullOrEmpty(t.Title) ? RocolaOsB2Nombre(it) : (it.Display ?? "");   // (sin su numero de pista, como lo da el motor)
                     string artista = !string.IsNullOrEmpty(t.Artist) ? t.Artist : (it.AlbumRef != null ? (it.AlbumRef.Artist ?? "") : "");
                     int n; long o; veces.TryGetValue(t.Path, out n); orden.TryGetValue(t.Path, out o);
-                    porId[t.Path] = new SugFila { Texto = titulo, De = artista, Tipo = 2, Item = it };
+                    porId[t.Path] = new SugFila { Texto = titulo, De = RocolaOsD59bQuien(it.AlbumRef, t, artista), Tipo = 2, Item = it };
                     cands.Add(new RocolaOsSpDisp.Cand { Id = t.Path, Veces = n, Orden = o, Spotify = false });
                 }
                 if (conSpotify) RocolaOsSpSemanaCandidatos(5, cands, porId);

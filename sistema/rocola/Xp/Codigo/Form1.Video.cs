@@ -535,7 +535,7 @@ namespace Rocola
 #if ROCOLA_GPU
                 if (gpuEnabled) tit = TituloSinPista(tit);
 #endif
-                nowFullText = tit; nowArtista = RocolaOsD59bArtista(nowPlaying, art);   // ROCOLA OS g2535: (XP) nowFullText = tit; nowArtista = art; — (la 59, dudas_59) y en la franja de lo que suena
+                nowFullText = tit; nowArtista = RocolaOsD59bFranja(RocolaOsD59bArtista(nowPlaying, art));   // ROCOLA OS g2535: (XP) nowFullText = tit; nowArtista = art; — (la 59, dudas_59) y en la franja de lo que suena
             }
             else { nowFullText = RocolaOsT59Nada(); nowArtista = RocolaOsT59NadaSub(); }   // ROCOLA OS g1903: (XP) else { nowFullText = "Nada reproduciendose"; nowArtista = ""; } — (la 59, textos_59) sin nada sonando invita
             iaBadgeKind = MejActivo() ? 2 : 0;   // dorado = el DSEE espectral reconstruyendo DE VERDAD

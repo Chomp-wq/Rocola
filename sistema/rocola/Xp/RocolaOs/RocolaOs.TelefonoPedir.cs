@@ -296,7 +296,7 @@ namespace Rocola
                     if (EstaDanada(si.TrackRef.Path) || RocolaOsAliasEsconder.Cancion(si.TrackRef.Path) || (si.AlbumRef != null && RocolaOsAliasEsconder.Disco(si.AlbumRef.Folder))) continue;   // (la 55, X10: ni lo escondido, aunque la biblioteca aun no se vuelva a leer)
                     string id = TfToken(); tfRes[id] = new TfResultado { Dato = si, Hasta = ahora + 600000, Tel = nombre ?? "", Vez = vez };
                     s.Append(nLoc > 0 ? "," : "").Append("{\"id\":").Append(RocolaOsTelefonoServidor.Q(id)).Append(",\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(TelTitulo(si.TrackRef.Title ?? "", si.TrackRef.Path))))
-                        .Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Artist ?? ""))).Append(",\"d\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Album ?? "")))
+                        .Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(RocolaOsD59bQuien(si.AlbumRef, si.TrackRef, si.TrackRef.Artist ?? "")))).Append(",\"d\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(si.TrackRef.Album ?? "")))
                         .Append(",\"pv\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsTelefonoTapas.Apunta(si.AlbumRef != null ? si.AlbumRef.CoverPath : null, null))).Append('}');   // (la 57) su portada
                     nLoc++;
                 }

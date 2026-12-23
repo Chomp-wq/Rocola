@@ -86,6 +86,7 @@ namespace Rocola
         // g2210 (AcabadoGpu.cs, TituloSinPista): «04 Cancion» (dos cifras, la primera cero) es la pista, igual que en el reposo y en el disco
         internal static bool RocolaOsT59SinCero(ref string titulo)
         {
+            if (RocolaOsD59b.Limpio(ref titulo)) return true;   // (la 59, dudas_59) «19 Perfidia» en su lugar 19, como en la fila
             if (!RocolaOsVista59.Textos) return false;
             string sin = RocolaOsRep59SinCero(titulo);
             if (sin.Length == titulo.Length) return false;
