@@ -126,7 +126,7 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  if(ag>0.&&uFa.y<0.)c*=mix(1.,.45,clamp(ag*9.,0.,1.));else if(ag>0.){c*=mix(vec3(1.),mix(.82,.62,smoothstep(0.,.16,ag))*vec3(.92,.98,1.05),smoothstep(0.,.03,ag));vec3 son=uNa.rgb*min(uNa.a,1.)*.6+uNb.rgb*min(uNb.a,1.)*.4;c=1.-(1.-c)*(1.-son*.24*smoothstep(0.,.07,ag));}
 
  // de noche, azul hondo y con contraste: lo gris de la luna y la bruma no debe tapar las estrellas; los colores de la cancion se respetan
- float gris=1.-smoothstep(.06,.24,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c=mix(c,c*vec3(.56,.68,.98),nf*gris*(1.-.6*uW.w)*.85);c=mix(c,c*c*(3.-2.*c),nf*.30*(1.-uW.w));
+ float gris=1.-smoothstep(.06,.24,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));gris*=max(1.-smoothstep(.30,.62,dot(c,vec3(.3,.55,.15))),smoothstep(0.,.35,na2));c=mix(c,c*vec3(.56,.68,.98),nf*gris*(1.-.6*uW.w)*.85);c=mix(c,c*c*(3.-2.*c),nf*.30*(1.-uW.w));
  c*=1.-uEx.w*mix(.55,1.,smoothstep(.1,.9,uv.y));
  // de dia, mientras alguien elige, todo el fondo mas tenue (nubes igual que el cielo); el disco del sol baja menos: ya lo baja su cuerpo
  c*=1.-.25*uCq.w*(1.-nf)*(1.-.6*sd);
