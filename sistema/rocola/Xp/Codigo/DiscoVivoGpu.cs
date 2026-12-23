@@ -64,8 +64,8 @@ namespace Rocola
             Rocola.Nativo.Letra f = fuenteListaNormal, vieja = null;   // EN LINUX: Font -> Letra (Nativo/Letras.cs), la de la vista
             if ((vivo & SongListView.VivoGrande) != 0)
             {
-                fila = FilaGrande(songList.Height);
-                float cuerpo = CuerpoGrande(fila);
+                fila = RocolaOsDudasFila(songList.Height);   // ROCOLA OS g2510: (XP) fila = FilaGrande(songList.Height); — (la 59, dudas_59) diez canciones por pagina (RocolaOs/RocolaOs.Dudas59a.cs)
+                float cuerpo = CuerpoGrande(FilaGrande(songList.Height));   // ROCOLA OS g2511: (XP) float cuerpo = CuerpoGrande(fila); — (la 59, dudas_59) la letra no se achica al juntar los renglones
                 if (fuenteListaGrande == null || Math.Abs(fuenteListaGrande.Puntos - cuerpo) > 0.01f)   // EN LINUX: Font.SizeInPoints -> Letra.Puntos (Nativo/Letras.cs)
                 {
                     vieja = fuenteListaGrande;

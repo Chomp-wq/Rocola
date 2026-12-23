@@ -73,7 +73,7 @@ namespace Rocola
         // el disco abierto lleva lo nuevo: no los de videos, ni los de «lo mas sonado» ni el dorado (tienen su rotulo)
         private bool RocolaOsD59Va(Album a)
         {
-            return a != null && RocolaOsVista59.Disco && gpuEnabled && a.TrackInfo == null && !a.IsTop && currentLetter != VideoMark && !RocolaOsDoradoEs(a);
+            return a != null && RocolaOsVista59.Disco && gpuEnabled && a.TrackInfo == null && !a.IsTop && currentLetter != VideoMark && (!RocolaOsDoradoEs(a) || RocolaOsDudas59.Va);
         }
 
         // g1930 (Form1.cs, songList.GetText)
@@ -159,6 +159,7 @@ namespace Rocola
             Album a = currentAlbum;
             if (!RocolaOsD59Va(a) || songList == null || panelSongs == null) return;
             int ancho = Math.Max(200, songList.Left - 36);
+            if (RocolaOsDudas59.Va && RocolaOsDoradoNombre(a) != null && songItems.Count <= 10) ancho = Math.Max(ancho, (int)(650 * RocolaOsD59Escala()));   // (dudas_59) el dorado no tiene paginas: el nombre grande puede pasar por donde iba «PAGINA 1/2»
             int alto = (int)(200 * RocolaOsD59Escala());
             if (rocolaOsD59Titulo == null || !ReferenceEquals(rocolaOsD59TituloDe, a) || rocolaOsD59TituloW != ancho || rocolaOsD59TituloH != alto || rocolaOsD59TituloN != songItems.Count)
             {
@@ -177,6 +178,8 @@ namespace Rocola
             string nombre = !string.IsNullOrEmpty(a.Name) ? a.Name : a.Artist ?? "";
             string artista = !string.IsNullOrEmpty(a.Name) ? a.Artist ?? "" : "";
             string datos = RocolaOsD59Datos(a);
+            string dorado = RocolaOsDudas59.Va ? RocolaOsDoradoNombre(a) : null;   // (dudas_59) el disco dorado, con el mismo encabezado
+            if (dorado != null) { nombre = "Lo mejor de " + dorado; artista = dorado; datos = (songItems.Count == 1 ? "1 canción" : songItems.Count + " canciones") + " · Las más conocidas"; }
             string familia = lblAlbum.Font.Familia;
             AjusteLetra aj = AjusteLetra.SuaveAjustada;
             // el nombre: en un renglon hasta 26 px; si no, en dos a 28

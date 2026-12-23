@@ -281,7 +281,7 @@ namespace Rocola
             if (s < 172800) return "hace " + (s / 3600) + " h";
             return "hace " + (s / 86400) + " días";
         }
-        private static string UnicaActGb(long bytes) { return bytes >= 1073741824L ? (bytes / 1073741824.0).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " GB" : RocolaOsActualiza.Mb(bytes) + " MB"; }
+        private static string UnicaActGb(long bytes) { return bytes >= 1073741824L ? (bytes / 1073741824.0).ToString("0.0", CultureInfo.InvariantCulture).Dec() + " GB" : RocolaOsActualiza.Mb(bytes) + " MB"; }
         private static double UnicaActPorFraccion()
         {
             long todo = RocolaOsPgPaquete.BytesTodo; if (todo <= 0) return -1;

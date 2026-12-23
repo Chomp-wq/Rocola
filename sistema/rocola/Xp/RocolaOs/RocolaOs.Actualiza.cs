@@ -291,7 +291,7 @@ namespace Rocola
             internal static string Mb(long bytes)
             {
                 double m = bytes / 1048576.0;
-                string s = m >= 10 ? ((long)Math.Round(m)).ToString(CultureInfo.InvariantCulture) : m.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',');
+                string s = m >= 10 ? ((long)Math.Round(m)).ToString(CultureInfo.InvariantCulture) : m.ToString("0.0", CultureInfo.InvariantCulture).Dec();
                 return s;
             }
             internal static string Duracion(double seg)

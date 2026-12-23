@@ -372,7 +372,7 @@ namespace Rocola
                     double v = SalidaNueva.Vaiven(y, z, esc, tasa, tasa / 100, tasa / 5, out bloques);
                     SalidaNueva.ConstanteVaivenDb = v;
                     string txt = "Ganancia constante (cadena " + (billar ? "B" : "A") + ", ruido rosa con escalones de +10 y -10 dB, " + bloques + " bloques de 10 ms): vaiven "
-                        + (double.IsNaN(v) ? "?" : v.ToString("0.000", CultureInfo.InvariantCulture).Replace('.', ',')) + " dB"
+                        + (double.IsNaN(v) ? "?" : v.ToString("0.000", CultureInfo.InvariantCulture).Dec()) + " dB"
                         + (double.IsNaN(v) ? "" : v <= SalidaNueva.ConstanteMetaDb ? " — BIEN (meta 0,1 dB o menos)" : " — MAL: algo mueve el nivel (meta 0,1 dB o menos)");
                     SalidaNueva.ConstanteTexto = txt;
                     RocolaOs.Apunta(SalidaNueva.NombreFuncion, txt);

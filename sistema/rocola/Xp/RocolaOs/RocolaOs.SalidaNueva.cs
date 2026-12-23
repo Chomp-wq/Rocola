@@ -141,7 +141,7 @@ namespace Rocola
         internal static string TextoFormato()
         {
             if (FormatoAbierto == 0) return "—";
-            string hz = TasaAbierta % 1000 == 0 ? (TasaAbierta / 1000).ToString(CultureInfo.InvariantCulture) : (TasaAbierta / 1000.0).ToString("0.0##", CultureInfo.InvariantCulture).Replace('.', ',');
+            string hz = TasaAbierta % 1000 == 0 ? (TasaAbierta / 1000).ToString(CultureInfo.InvariantCulture) : (TasaAbierta / 1000.0).ToString("0.0##", CultureInfo.InvariantCulture).Dec();
             return SalidaNuevaPcm.NombreFormato(FormatoAbierto) + " (" + SalidaNuevaPcm.BitsUtiles(FormatoAbierto) + " bits) a " + hz + " kHz";
         }
         internal static string Resumen()

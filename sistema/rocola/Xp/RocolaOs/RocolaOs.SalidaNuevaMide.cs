@@ -281,15 +281,15 @@ namespace Rocola
                 return sb.ToString();
             }
         }
-        internal static string D(double x) { return double.IsNaN(x) ? "?" : x.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture).Replace('.', ','); }
+        internal static string D(double x) { return double.IsNaN(x) ? "?" : x.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture).Dec(); }
         internal static string Dn(double x) { return double.IsNaN(x) ? "?" : Math.Round(x).ToString("0", CultureInfo.InvariantCulture); }
-        internal static string D1(double x) { return double.IsNaN(x) ? "?" : x.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ','); }
-        internal static string Pct(double x) { return double.IsNaN(x) ? "?" : (x * 100).ToString(x * 100 >= 10 ? "0.0" : x * 100 >= 0.1 ? "0.00" : "0.000", CultureInfo.InvariantCulture).Replace('.', ',') + " %"; }
+        internal static string D1(double x) { return double.IsNaN(x) ? "?" : x.ToString("0.0", CultureInfo.InvariantCulture).Dec(); }
+        internal static string Pct(double x) { return double.IsNaN(x) ? "?" : (x * 100).ToString(x * 100 >= 10 ? "0.0" : x * 100 >= 0.1 ? "0.00" : "0.000", CultureInfo.InvariantCulture).Dec() + " %"; }
         internal static string NombreHz(double hz)
         {
             if (double.IsNaN(hz)) return "?";
-            if (hz >= 1000) { double k = hz / 1000.0; return (Math.Abs(k - Math.Round(k)) < 0.05 ? Math.Round(k).ToString("0", CultureInfo.InvariantCulture) : k.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',')) + " kHz"; }
-            return (Math.Abs(hz - Math.Round(hz)) < 0.05 ? Math.Round(hz).ToString("0", CultureInfo.InvariantCulture) : hz.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',')) + " Hz";
+            if (hz >= 1000) { double k = hz / 1000.0; return (Math.Abs(k - Math.Round(k)) < 0.05 ? Math.Round(k).ToString("0", CultureInfo.InvariantCulture) : k.ToString("0.0", CultureInfo.InvariantCulture).Dec()) + " kHz"; }
+            return (Math.Abs(hz - Math.Round(hz)) < 0.05 ? Math.Round(hz).ToString("0", CultureInfo.InvariantCulture) : hz.ToString("0.0", CultureInfo.InvariantCulture).Dec()) + " Hz";
         }
 
         // ================================================================== EN LA ROCOLA (en un hilo de fondo)

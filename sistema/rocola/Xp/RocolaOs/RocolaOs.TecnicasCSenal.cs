@@ -278,8 +278,8 @@ namespace Rocola
             r.Canal = r.DMs > 0 ? 0 : 1;   // la derecha llega tarde: la izquierda es la mas cercana y es la que se retrasa
             string lado = r.Canal == 0 ? "izquierda" : "derecha";
             r.Mensaje = medios == 0
-                ? "En ese lugar las dos zonas llegan juntas (diferencia " + r.DMs.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " ms): no hace falta retraso."
-                : "En ese lugar la zona " + (r.Canal == 0 ? "derecha" : "izquierda") + " llega " + a.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " ms después. Se propone retrasar la zona " + lado + " (la más cercana) " + RocolaOsTecnicasC.RetardoTexto(medios) + ".";
+                ? "En ese lugar las dos zonas llegan juntas (diferencia " + r.DMs.ToString("0.0", CultureInfo.InvariantCulture).Dec() + " ms): no hace falta retraso."
+                : "En ese lugar la zona " + (r.Canal == 0 ? "derecha" : "izquierda") + " llega " + a.ToString("0.0", CultureInfo.InvariantCulture).Dec() + " ms después. Se propone retrasar la zona " + lado + " (la más cercana) " + RocolaOsTecnicasC.RetardoTexto(medios) + ".";
             return r;
         }
 

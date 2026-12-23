@@ -143,6 +143,6 @@ namespace Rocola
             return "Lo aprendido: " + p.ToString(CultureInfo.InvariantCulture) + " % lleno (" + (usado / 1048576).ToString(CultureInfo.InvariantCulture) + " de "
                 + (total / 1048576).ToString(CultureInfo.InvariantCulture) + " MB).";
         }
-        private static string GbUno(long bytes) { return (bytes / 1073741824.0).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ','); }
+        private static string GbUno(long bytes) { return (bytes / 1073741824.0).ToString("0.0", CultureInfo.InvariantCulture).Dec(); }
     }
 }

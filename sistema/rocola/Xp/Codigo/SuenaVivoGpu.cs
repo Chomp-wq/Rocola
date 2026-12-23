@@ -301,14 +301,14 @@ namespace Rocola
             if (fInvTxt == null) fInvTxt = Rocola.Nativo.Letra.EnPuntos(lblToast.Font.Familia, 12.5f, true);   // EN LINUX: new Font(lblToast.Font.FontFamily, 12.5f, FontStyle.Bold): la familia de la Letra del rotulo, directo
             if (fInvPie == null) fInvPie = Rocola.Nativo.Letra.EnPuntos(lblToast.Font.Familia, 10.5f, true);   // EN LINUX: new Font(lblToast.Font.FontFamily, 10.5f, FontStyle.Bold): la familia de la Letra del rotulo, directo
             int libre = BordeLibreAvisos();   // con video en ventana, centrada en lo que se ve (si no, la tapaba a medias)
-            Size tam = TamanoInvita(libre);
+            Size tam = RocolaOsDudasTam(libre);   // ROCOLA OS g2513: (XP) Size tam = TamanoInvita(libre); — (la 59, dudas_59) la tarjeta «Te falta un crédito» abajo de la portada (RocolaOs/RocolaOs.Dudas59a.cs)
             if (invitaBmp == null || invitaBmp.Width != tam.Width || invitaBmp.Height != tam.Height)
             {
                 if (invitaBmp != null) invitaBmp.Dispose();
                 invitaBmp = Mapas.Nuevo(tam.Width, tam.Height);   // EN LINUX: new Bitmap(w, h, Format32bppPArgb): un SKBitmap premultiplicado y transparente (Nativo/Mapas.cs)
             }
             PointF ranura; float r;
-            PintaInvita(invitaBmp, que, it != null && it.IsVideo, CreditsPerCoin, fInvTit, fInvTxt, fInvPie, out ranura, out r);
+            PintaInvita(invitaBmp, que, it != null && it.IsVideo, CreditsPerCoin, fInvTit, fInvTxt, fInvPie, out ranura, out r); RocolaOsDudasPinta(invitaBmp, que, it != null && it.IsVideo, CreditsPerCoin, ref ranura, ref r);   // ROCOLA OS g2514: (XP) PintaInvita(invitaBmp, que, it != null && it.IsVideo, CreditsPerCoin, fInvTit, fInvTxt, fInvPie, out ranura, out r); — (la 59, dudas_59) la tarjeta nueva, con «1 moneda = N créditos»
             double ahora = GpuPanel.AhoraMs();
             // Si ya estaba a la vista, no vuelve a entrar: solo se alarga (quien insiste ve que la tarjeta sigue ahi).
             bool yaEstaba = invita.Has && ahora < invita.Hasta - InvitaSaleMs;
@@ -316,7 +316,7 @@ namespace Rocola
             if (!yaEstaba) invita.Desde = ahora;
             invita.Hasta = ahora + InvitaMs;
             invita.X = Math.Max(0f, (libre - tam.Width) * .5f);
-            invita.Y = Math.Max(90f, (BotStripTop(h) - tam.Height) * .5f);
+            invita.Y = Math.Max(90f, (BotStripTop(h) - tam.Height) * .5f); RocolaOsDudasSitio();   // ROCOLA OS g2515: (XP) invita.Y = Math.Max(90f, (BotStripTop(h) - tam.Height) * .5f); — (la 59, dudas_59) a su sitio
             invita.RanuraX = ranura.X; invita.RanuraY = ranura.Y; invita.MonedaR = r;
             invita.Color = 0xFFF2CE48u;
             return true;

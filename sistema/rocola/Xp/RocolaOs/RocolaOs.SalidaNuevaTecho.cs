@@ -94,7 +94,7 @@ namespace Rocola
             if (k.N == 0) s = "Con techo " + cc + " dBTP y nivel " + tt + " LUFS: aún no hay canciones medidas para contar cuántas caben.";
             else
             {
-                s = "Con techo " + cc + " dBTP y nivel " + tt + " LUFS caben el " + k.CabePct.ToString(k.CabePct >= 99.5 && k.CabePct < 100 ? "0.0" : "0", CultureInfo.InvariantCulture).Replace('.', ',')
+                s = "Con techo " + cc + " dBTP y nivel " + tt + " LUFS caben el " + k.CabePct.ToString(k.CabePct >= 99.5 && k.CabePct < 100 ? "0.0" : "0", CultureInfo.InvariantCulture).Dec()
                     + " % de tus " + k.N + " canciones medidas";
                 if (k.NoCaben > 0) s += "; las demás quedan hasta " + SalidaNuevaMide.D1(k.HastaDb) + " dB más bajas (la mitad de ellas, menos de " + SalidaNuevaMide.D1(k.MedianaDb) + ")";
                 s += ".";
