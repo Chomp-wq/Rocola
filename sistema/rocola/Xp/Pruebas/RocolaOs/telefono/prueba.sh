@@ -289,7 +289,9 @@ if [[ " $escenas " == *" foto "* ]]; then
     H "$B/t/$K/api/estado" > "$W/foto/estado-primera.json"
     si "foto: la primera peticion tras un rato sin mirar da un estado valido y lleva el telefono" bash -c "python3 -c 'import json,sys; json.load(open(sys.argv[1]))' '$W/foto/estado-primera.json' && grep -q 'Telefono de prueba' '$W/foto/estado-primera.json'"
     # (la 59) ya no se arma cada segundo: se arma cuando la pagina la pide, y la pagina pregunta cada 2,5 s
-    b=$(fotos); for i in 1 2 3 4 5 6 7 8; do H "$B/t/$K/api/estado" > /dev/null; sleep 2.5; done; sleep 4; c=$(fotos)
+    # (rocola-vivo.txt se escribe cada 15 s: se cuenta de una escritura nueva a otra nueva, no con la que hubiera)
+    vivonuevo() { local m0 i; m0=$(stat -c %Y "$W/foto/run/rocola-vivo.txt"); for i in $(seq 1 80); do [ "$(stat -c %Y "$W/foto/run/rocola-vivo.txt")" != "$m0" ] && break; sleep 0.25; done; }
+    vivonuevo; b=$(fotos); for i in 1 2 3 4 5 6 7 8; do H "$B/t/$K/api/estado" > /dev/null; sleep 2.5; done; vivonuevo; c=$(fotos)
     echo "  (preguntando cada 2,5 s durante 20 s: $(( ${c:-0} - ${b:-0} )) fotos)"
     si "foto: con la pagina abierta se arma una por pregunta (entre 6 y 12; antes, unas 20)" bash -c "n=$(( ${c:-0} - ${b:-0} )); [ \$n -ge 6 ] && [ \$n -le 12 ]"
     # (la 59) una sola orden de guardar por respuesta, y la pagina comprimida es la misma de siempre
