@@ -730,6 +730,7 @@ namespace Rocola
                 if ((h[5] & 0x40) == 0x40) fin += 4;                                                 // la cabecera extendida
                 fin += h[6] * (1 << 21) + h[7] * (1 << 14) + h[8] * (1 << 7) + h[9];                 // los datos (synchsafe)
                 if ((h[5] & 0x10) == 0x10) fin += 10;                                                // el pie
+                if (fin >= input.Length) fin = RocolaOsId3Largo.Inicio(input, inicio + 10, fin);   // (la 59) la etiqueta dice medir mas que el archivo: el audio se busca (RocolaOs.Id3Largo.cs)
                 input.Position = Math.Min(fin, input.Length);
             }
             else input.Position = inicio;

@@ -4,6 +4,8 @@
 //                           como «You Sexy Thing» del bar, y comprueba que la cadena nueva la abre (reconstruida a una sola frecuencia), que da
 //                           las mismas muestras que el original, que la medida la abre y la mide igual, que no queda como danada y que la letra
 //                           sabe su duracion. Sin el arreglo, el indice de cuadros la rechazaba en las cuatro.
+//   id3largo MP3...         de cada MP3 arma copias cuya etiqueta ID3 dice medir mas que el archivo (con y sin portada dentro) y comprueba que abren,
+//                           dan las mismas muestras y se miden igual; y que una etiqueta cortada sin musica sigue sin abrirse.
 //   salto MP3...            (punto 21) cada MP3 de corrido y despues con saltos (como al saltar un silencio largo o volver de un corte), con y sin
 //                           los huecos del codificador: lo que sale despues de un salto tiene que ser lo mismo que de corrido en ese sitio (sin
 //                           desfase; sin contar sus primeras 2304 muestras, el calentamiento del descompresor, que en MPEG-2 a veces deja el primer
@@ -124,6 +126,49 @@ namespace Rocola
                 // 3) la letra (LRCLIB y la alineacion) sabe cuanto dura
                 double lo = RocolaOsLetraAlineaDuracion(ruta), lm = RocolaOsLetraAlineaDuracion(mez);
                 Si("otrafrecuencia " + nom + ": la letra sabe su duracion (" + N(lm, "0.00") + " s; el original " + N(lo, "0.00") + " s)", lm > 0 && Math.Abs(lm - lo) < 0.05);
+            }
+
+            // ---------------- id3largo: la etiqueta dice medir mas que el archivo
+            internal static int Id3Largo(string[] mp3s)
+            {
+                string dir = Directory.CreateTempSubdirectory("rocola-p59i-").FullName;
+                try { foreach (string m in mp3s) UnId3Largo(m, dir); }
+                finally { try { Directory.Delete(dir, true); } catch { } }
+                return Fin();
+            }
+            private static byte[] ConEtiqueta(byte[] audio, int desde, int dentro, long dice)
+            {   // una etiqueta 2.3 que dice medir 'dice', con 'dentro' bytes de portada (azar, con sincronias falsas) y detras el audio
+                byte[] d = new byte[10 + dentro + audio.Length - desde]; new Random(3).NextBytes(d.AsSpan(10, dentro));
+                for (int i = 10; i + 3 < 10 + dentro; i += 701) { d[i] = 0xFF; d[i + 1] = 0xFB; d[i + 2] = 0x90; d[i + 3] = 0x44; }
+                d[0] = (byte)'I'; d[1] = (byte)'D'; d[2] = (byte)'3'; d[3] = 3;
+                d[6] = (byte)(dice >> 21 & 0x7F); d[7] = (byte)(dice >> 14 & 0x7F); d[8] = (byte)(dice >> 7 & 0x7F); d[9] = (byte)(dice & 0x7F);
+                Array.Copy(audio, desde, d, 10 + dentro, audio.Length - desde);
+                return d;
+            }
+            private static void UnId3Largo(string ruta, string dir)
+            {
+                string nom = Path.GetFileName(ruta); byte[] o = File.ReadAllBytes(ruta); int i0 = 0;
+                if (o[0] == 'I' && o[1] == 'D' && o[2] == '3') i0 = 10 + ((o[6] & 0x7F) << 21 | (o[7] & 0x7F) << 14 | (o[8] & 0x7F) << 7 | (o[9] & 0x7F));
+                string bien1 = Path.Combine(dir, "buena.mp3"); File.WriteAllBytes(bien1, ConEtiqueta(o, i0, 60000, 60000));
+                int t0, c0; double s0; float[] a = LeeArchivo(bien1, out t0, out c0, out s0);
+                RocolaOsMedidaNueva m0 = RocolaOsMideCancion(bien1, 'B', 0, null, null);
+                foreach (long dice in new[] { o.Length + 60000L + 500, 200000000L })
+                    foreach (int dentro in new[] { 0, 60000 })
+                    {
+                        string mal1 = Path.Combine(dir, "miente-" + dice + "-" + dentro + ".mp3"); File.WriteAllBytes(mal1, ConEtiqueta(o, i0, dentro, dice));
+                        string cual = "id3largo " + nom + " (dice " + dice + " de " + new FileInfo(mal1).Length + " bytes, portada de " + dentro + ")";
+                        float[] x = null; string porque = ""; int t1 = 0, c1 = 0; double s1 = 0;
+                        try { x = LeeArchivo(mal1, out t1, out c1, out s1); } catch (Exception ex) { porque = " (" + ex.GetType().Name + ": " + ex.Message + ")"; }
+                        Si(cual + ": abre y da las mismas muestras que con la etiqueta buena (" + (x == null ? 0 : x.Length) + " de " + a.Length + ")" + porque,
+                            x != null && t1 == t0 && c1 == c0 && Math.Abs(s1 - s0) < 0.03 && System.Runtime.InteropServices.MemoryMarshal.AsBytes(x.AsSpan()).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())));
+                        RocolaOsMedidaNueva m1 = RocolaOsMideCancion(mal1, 'B', 0, null, null);
+                        Si(cual + ": se mide igual (" + (m1 == null ? "no se mide" : N(m1.Lufs, "0.00") + " LUFS, " + N(m1.TpDb, "0.00") + " dBTP") + ") y no queda danada",
+                            m0 != null && m1 != null && Math.Abs(m1.Lufs - m0.Lufs) < 0.01 && Math.Abs(m1.TpDb - m0.TpDb) < 0.01 && !RocolaOsDanadasMedida.Esta(mal1));
+                    }
+                // una etiqueta cortada de verdad (solo portada, sin musica): sigue sin abrirse, no suena ruido
+                byte[] solo = ConEtiqueta(o, o.Length, 90000, 4000000); string sin = Path.Combine(dir, "sin-musica.mp3"); File.WriteAllBytes(sin, solo);
+                bool abre = true; try { int t; int c; double s; abre = LeeArchivo(sin, out t, out c, out s).Length > 0; } catch { abre = false; }
+                Si("id3largo: una etiqueta cortada, sin musica dentro, sigue sin abrirse (no suena ruido)", !abre);
             }
 
             // ---------------- salto (punto 21)

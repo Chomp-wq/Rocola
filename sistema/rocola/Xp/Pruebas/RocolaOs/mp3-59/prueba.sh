@@ -7,6 +7,7 @@
 #   bash prueba.sh PROGRAMA [partes...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
 #   partes (de fabrica todas):
+#     id3largo        un MP3 cuya etiqueta ID3 dice medir mas que el archivo abre, da las mismas muestras y se mide igual (RocolaOs.Id3Largo.cs)
 #     otrafrecuencia  (punto 5, cuentas) un MP3 con un cuadro de 32 kHz a la mitad se abre reconstruido, da las muestras del original, se mide igual
 #     salto           (punto 21, cuentas) despues de un salto sigue justo donde va de corrido, tambien con una cabecera «Info» o «VBRI» del mismo
 #                     modo de canales que la musica (MP3 mono, estereo sin «joint», MPEG-2 y VBRI)
@@ -23,7 +24,7 @@
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SX="$G/../spotify-xp"; CN="$G/../cadena-nueva"
 prog="${1:?uso: prueba.sh PROGRAMA [partes]}"; shift
-partes="${*:-otrafrecuencia salto frecuencia unafalla tresfallas apagon}"
+partes="${*:-otrafrecuencia id3largo salto frecuencia unafalla tresfallas apagon}"
 W=${W:-/tmp/rocola-mp3-59}
 DATOS0=${DATOS0:-/tmp/rocola-infinito/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -56,6 +57,10 @@ export ROCOLA_PANTALLA=fuera:64x64
 if [[ " $partes " == *" otrafrecuencia "* ]]; then
   sec "otrafrecuencia (punto 5: cuentas)"
   d=$W/d-of; mkdir -p "$d"; ROCOLA_OS=1 ROCOLA_DATOS=$d ROCOLA_RUN=$d/run cn otrafrecuencia "$M/conjunto.mp3" "$M/estereo.mp3" > "$W/otrafrecuencia.txt"; cuenta "$W/otrafrecuencia.txt"
+fi
+if [[ " $partes " == *" id3largo "* ]]; then
+  sec "id3largo (la etiqueta ID3 dice medir mas que el archivo: cuentas)"
+  d=$W/d-id; mkdir -p "$d"; ROCOLA_OS=1 ROCOLA_DATOS=$d ROCOLA_RUN=$d/run cn id3largo "$M/conjunto.mp3" "$M/mono.mp3" "$M/mpeg2.mp3" > "$W/id3largo.txt"; cuenta "$W/id3largo.txt"
 fi
 if [[ " $partes " == *" salto "* ]]; then
   sec "salto (punto 21: cuentas)"
