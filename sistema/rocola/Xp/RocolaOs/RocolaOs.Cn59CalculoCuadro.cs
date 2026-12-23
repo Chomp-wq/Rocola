@@ -28,6 +28,15 @@ namespace Rocola
         internal double Eclipse;            // la parte de la luna tapada (0 a 1): alumbra menos
     }
 
+    // LA CALMA DEL CIELO NUEVO (N10): con la calma en 1 todo vale 1 (o 0) exacto y el cielo sale igual, pixel por pixel
+    internal static class RocolaOsCnCalma
+    {
+        // cuanto se esta calmando: 0 nadie elige, 1 calmado del todo (0,35)
+        internal static float Cuanto(float c) { return c >= 1f ? 0f : Math.Min(1f, (1f - RocolaOsCielo.CalmaDe(c)) / .65f); }
+        // las estrellas finas y la Via Lactea bajan menos (al 47 %): que se sigan adivinando
+        internal static float Fina(float c) { return 1f - .53f * Cuanto(c); }
+    }
+
     internal static partial class RocolaOsCn
     {
         private const double PI = Math.PI, G = Math.PI / 180;

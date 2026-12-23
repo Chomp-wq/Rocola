@@ -88,11 +88,11 @@ namespace Rocola
                 c.Musica[i * 4] = (float)(col[cs * 3] * v * rit); c.Musica[i * 4 + 1] = (float)(col[cs * 3 + 1] * v * rit); c.Musica[i * 4 + 2] = (float)(col[cs * 3 + 2] * v * rit);
                 c.Musica[i * 4 + 3] = (float)(.16 + .34 * i);
             }
-            double kg = .45 + .55 * calma;
+            double kg = calma;   // (N10: sin pisos, al 35 % de verdad)
             for (int i = 0; i < 3; i++) { c.GasA[i] = (float)Mez(col[1 * 3 + i], col[i], w); c.GasB[i] = (float)Mez(col[3 * 3 + i], col[2 * 3 + i], w); }
             c.GasA[3] = (float)(Mez(.30, .55 + .75 * fz * r + .55 * golpe, w) * kg);
             c.GasB[3] = (float)(Mez(.22, .45 + .7 * fz * r + 1.05 * golpe, w) * kg);
-            ritmo = 1.15 * (.42 + .58 * (1 - dia)) * (.35 + .65 * calma);
+            ritmo = 1.15 * (.42 + .58 * (1 - dia)) * calma;
             latido = .55 * golpe * calma * w;
         }
 
@@ -178,6 +178,7 @@ namespace Rocola
             };
             Haz(x, j, c, ref Luz);
             c.LunaTapa *= Form1.RocolaOsLunaEscala();
+            c.Calma = RocolaOsCielo.CalmaDe(e.Calma);
             c.Listo = true; primero = false;
         }
     }

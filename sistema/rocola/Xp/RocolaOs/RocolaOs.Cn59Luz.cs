@@ -32,6 +32,13 @@ namespace Rocola
             b = (1f - so) * (1f - tinte * (1f - z.B)) + so * z.Ab * .16f + suma * z.B;
             if (rayo > 0f) { r += (.75f - r) * rayo; g += (.85f - g) * rayo; b += (1f - b) * rayo; }
         }
+        // un color hacia el blanco (k de 0 a 1), con su misma transparencia
+        internal static uint HaciaBlanco(uint color, float k)
+        {
+            uint r = color & 0xFF000000u;
+            for (int s = 0; s < 24; s += 8) { uint v = (color >> s) & 255; r |= (uint)(v + (255 - v) * k + .5f) << s; }
+            return r;
+        }
         // LA PORTADA PLANA (pared, fichas, boleto): el color de un vertice, segun cuanto mira al astro. 'g' va de -1 (el lado lejano) a 1 (el de la luz)
         internal static uint Plana(uint color, float g)
         {
@@ -119,7 +126,7 @@ namespace Rocola
         private Tarjeta.Vtx[] RocolaOsCnCelda(Tarjeta.Vtx[] v, in GpuGridCell c, IntPtr tex)
         {
             if (!RocolaOsCnLz.Va) return v;
-            if (c.Layout.Separate && RocolaOsCn.Luz.SolGrados > -8f) CnLetreros(v, tex);
+            if (c.Layout.Separate) CnLetreros(v, tex);
             if (c.Direct) return v;
             int o = c.Layout.Separate ? 24 : 0;
             if (v.Length < o + 6) return v;
@@ -130,23 +137,25 @@ namespace Rocola
             for (int i = o; i < o + 6; i++) v[i].Color = RocolaOsCnLz.Plana(v[i].Color, RocolaOsCnLz.Lim(((v[i].X - cx) * ux + (v[i].Y - cy) * uy) * m, -1f, 1f));
             return v;
         }
-        // DE DIA, los nombres de los discos (tambien los que no estan elegidos) en blanco y con sombra oscura detras, como en la maqueta: sobre
-        // nubes blancas no se leian. La sombra es el mismo letrero en negro, corrido unos puntos (30 a 41 de la casilla separada)
+        // Los nombres de los discos con sombra oscura detras (de noche, sobre la Via Lactea o una estrella grande, no se leian); de dia ademas en
+        // blanco, como en la maqueta (el paso de gris a blanco, suave entre 10 y 6 grados de sol bajo el horizonte). La sombra es el mismo letrero
+        // en negro, corrido unos puntos (30 a 41 de la casilla separada); al desvanecerse se va antes que el letrero (su transparencia al cubo)
         private static readonly float[] cnSx = { -1.6f, 1.6f, 0f, 1.4f }, cnSy = { 0f, 0f, -1.5f, 2.2f };
         private readonly Tarjeta.Vtx[] cnSombra = new Tarjeta.Vtx[4 * 12];
         private void CnLetreros(Tarjeta.Vtx[] v, IntPtr tex)
         {
             if (v.Length < 42 || stars == null) return;
-            uint alfa = v[30].Color & 0xFF000000u;
+            uint alfa = v[30].Color & 0xFF000000u, a1 = alfa >> 24, sombra = (a1 * a1 * a1 / 65025u) << 24;
             for (int k = 0; k < 4; k++)
                 for (int i = 0; i < 12; i++)
                 {
                     Tarjeta.Vtx q = v[30 + i];
-                    q.X += cnSx[k]; q.Y += cnSy[k]; q.Color = alfa;
+                    q.X += cnSx[k]; q.Y += cnSy[k]; q.Color = sombra;
                     cnSombra[k * 12 + i] = q;
                 }
             stars.DrawTexturedBatch(tex, cnSombra, 16);
-            for (int i = 30; i < 42; i++) v[i].Color = alfa | 0x00FFFFFFu;
+            float blanco = RocolaOsCnLz.Lim((RocolaOsCn.Luz.SolGrados + 10f) / 4f);
+            for (int i = 30; i < 42; i++) v[i].Color = RocolaOsCnLz.HaciaBlanco(v[i].Color, blanco);
         }
         // g2344 (DibujaBoleto)
         private Tarjeta.Vtx[] RocolaOsCnBoleto(Tarjeta.Vtx[] v)

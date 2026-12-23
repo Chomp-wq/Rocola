@@ -26,11 +26,11 @@ namespace Rocola
         // el cuadro de verdad de una noche (hora local de Guadalajara, UTC-6)
         private static readonly RocolaOsCnAire aire = new RocolaOsCnAire();
         private static readonly RocolaOsCnJuego juego = new RocolaOsCnJuego();
-        private static void Noche(DateTime local, int w, int h)
+        private static void Noche(DateTime local, int w, int h, double nubes = 0)
         {
             DateTime utc = DateTime.SpecifyKind(local.AddHours(6), DateTimeKind.Utc);
             RocolaOsCnAstros A = RocolaOsCn.Astros(utc, Lat, Lon);
-            RocolaOsCnClima C = RocolaOsCn.Clima(0, 0, 0, .5, 0, 0, 0, 8, 0);
+            RocolaOsCnClima C = RocolaOsCn.Clima(nubes, 0, 0, .5, 0, 0, 0, 8, 0);
             aire.Calcula(juego, A.AlSol, A.AlLuna, C.Ha);
             RocolaOsCnCuadro c = RocolaOsCn.Cuadro; RocolaOsCnLuz lz = new RocolaOsCnLuz();
             var x = new RocolaOsCnEntrada { A = A, Lst = RocolaOsCn.Sideral(utc, Lon), Hora = local.TimeOfDay.TotalHours, Lat = Lat, T = 120, Dt = .016, Ho = 915.0 / 1024 - .012,
@@ -116,7 +116,11 @@ namespace Rocola
             Tramo(0, 0, true, .35, 120);
             double[] c = Tramo(1, .7f, true, .35, 1);
             double cg = c[0]; double ca = Tramo(0, .7f, true, .35, 60)[119];
-            Di(cg > .3 && cg < .37 && ca > .3 && ca < .36, "mientras alguien elige, al 35 %: golpe " + F(cg) + ", agudos " + F(ca));
+            Di(cg < .001 && ca < .001, "mientras alguien elige no crecen ni chispean: golpe " + F(cg) + ", agudos " + F(ca));
+            float c35 = .35f;
+            Di(RocolaOsCnCalma.Cuanto(1f) == 0f && RocolaOsCnCalma.Fina(1f) == 1f && RocolaOsCielo.CuerpoDe(1f) == 1f, "con calma 1 todos los factores valen 1 (o 0) exacto");
+            Di(Math.Abs(RocolaOsCnCalma.Cuanto(c35) - 1f) < 1e-6f && Math.Abs(RocolaOsCnCalma.Fina(c35) - .47f) < 1e-6f && Math.Abs(RocolaOsCielo.CalmaDe(c35) - .35f) < 1e-6f && Math.Abs(RocolaOsCielo.CuerpoDe(c35) - .74f) < 1e-6f,
+                "con calma 0,35: grandes " + F(RocolaOsCielo.CalmaDe(c35)) + ", finas y Via Lactea " + F(RocolaOsCnCalma.Fina(c35)) + ", disco de la luna y el sol " + F(RocolaOsCielo.CuerpoDe(c35)));
             double[] no = Tramo(1, .7f, false, 1, 240);
             Di(no[478] < .01 && no[479] < .01, "sin musica solo titilan: graves " + F(no[478]) + ", agudos " + F(no[479]));
         }
@@ -202,6 +206,20 @@ namespace Rocola
                         t[si] += r.Elapsed.TotalMilliseconds / 60;
                     }
                 Di(true, "nivel " + nivel + ": el cuadro en esta maquina (sin tarjeta grafica de verdad) sin grandes " + F(t[0]) + " ms, con ellas " + F(t[1]) + " ms");
+            }
+            // con pocas nubes de dia y la noche sin luna: nadie elige (calma 1) y alguien elige (0,35)
+            foreach (var (nombre, cuando, nubes) in new[] { ("dia", new DateTime(2026, 12, 24, 13, 0, 0), .35), ("noche", new DateTime(2027, 1, 8, 22, 0, 0), 0.0) })
+            {
+                Noche(cuando, W, H, nubes);
+                double[] luz = new double[2]; int[] cl = new int[2];
+                for (int z = 0; z < 2; z++)
+                {
+                    RocolaOsCn.Cuadro.Calma = z == 0 ? 1f : .35f; //calma
+                    dado.Dt = .1f; for (int k = 0; k < 90; k++) { RocolaOsCnGrandes.Graves = RocolaOsCnGrandes.Agudos = 0; RocolaOsCnMotor.Cuadro(dado, 2, true); } dado.Dt = 0f;
+                    (luz[z], cl[z]) = Mide(); if (carpeta != null) f.Captura(Path.Combine(carpeta, nombre + "-" + z + ".ppm"));
+                }
+                RocolaOsCn.Cuadro.Calma = 1f; //calma
+                Di(luz[1] < luz[0] && cl[1] < cl[0] / 2 + 50, nombre + ": mientras alguien elige, luz media " + F(luz[0]) + " a " + F(luz[1]) + ", puntos claros " + cl[0] + " a " + cl[1]); //calma
             }
             RocolaOsCnGrandes.Encendido = true;
             RocolaOsCnMotor.Suelta();

@@ -1,7 +1,7 @@
 // LAS ESTRELLAS GRANDES Y MEDIANAS DEL CIELO NUEVO (la 59; el dueno: «faltan estrellas grandes como en la version anterior, que reaccionen con la
 // musica y se noten mas»). Son las estrellas de verdad mas brillantes del catalogo, en su lugar, dibujadas ademas como estrellas grandes con destello
 // en cruz (port de la maqueta, S/cielos/cielo.src.js, VE y FE). Las grandes crecen con el golpe de graves y las medianas chispean con la voz y los
-// agudos; mientras alguien elige la musica les llega al 35 %. Van en un dibujo aparte (las finas siguen con su sombreador). El corte de magnitud
+// agudos; mientras alguien elige bajan al 35 % de brillo y no crecen con la musica. Van en un dibujo aparte (las finas siguen con su sombreador). El corte de magnitud
 // se ajusta solo para que a la vista queden unas 30 grandes y 105 medianas en cualquier fecha y hora.
 using System;
 
@@ -55,7 +55,7 @@ namespace Rocola
             refAg = Math.Max(ag, .15 + (refAg - .15) * Math.Exp(-dt / 20));
             double an = Math.Min(1, ag / refAg);
             chispa += (an - chispa) * (1 - Math.Exp(-dt / (an > chispa ? .05 : .2)));
-            double k = calma * w;
+            double k = w * (calma >= 1 ? 1 : Math.Max(0, (calma - .35) / .65));   // calmadas del todo no crecen
             Graves = (float)(golpe * k); Agudos = (float)(chispa * k);
             Color(Genero, genero, (float)w); Color(Portada, portada, 1);
         }

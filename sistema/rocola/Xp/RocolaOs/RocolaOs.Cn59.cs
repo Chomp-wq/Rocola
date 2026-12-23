@@ -30,6 +30,7 @@ namespace Rocola
         internal float Rayo, RayoX, RayoY;                                  // uAc.r y uRa.yz
         internal float Lluvia, Blanco = 1f;                                 // uAc.g y uAc.b
         internal float Estrellas, LunaTapa;                                 // uS.y (brillo) y uAl.z (el hueco de la luna)
+        internal float Calma = 1f;                                          // 1 normal; 0,35 mientras alguien elige (N10): solo apaga, no cambia la luz de los demas
         internal float SolGrados;                                           // la altura del sol (grados): de quien son los rayos entre las nubes
         internal double T;                                                  // segundos (los movimientos lentos)
         internal float Horizonte;                                           // uHo: 0 abajo, 1 arriba
