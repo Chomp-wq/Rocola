@@ -14,7 +14,7 @@ namespace Rocola
             if (CintaTarjeta.Graba && CintaTarjeta.Fuera) return false;
             if (dev == IntPtr.Zero || lost || !inScene || enMedia || fondoFbo == 0 || sombreadores == null) return false;
             Junta();
-            d.Fondo = fondoFbo; d.W = fondoAncho; d.H = fondoAlto;
+            RocolaOsCnMotor.Dueno = this; d.Fondo = fondoFbo; d.W = fondoAncho; d.H = fondoAlto;
             bool ok;
             try { ok = RocolaOsCnMotor.Cuadro(d, quiere, pinta); }
             finally

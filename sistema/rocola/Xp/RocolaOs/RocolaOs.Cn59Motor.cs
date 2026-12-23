@@ -76,6 +76,7 @@ namespace Rocola
         internal static int NivelHecho { get { return nivelHecho; } }
         internal static bool Cubre { get { return Lista || (!noPuede && texVieja != 0); } }   // hay cielo nuevo que ensenar
         internal static bool Asentado { get { return Lista && prisa <= 0 && texVieja == 0; } }   // (la medida: ya no se rehacen las nubes de prisa)
+        internal static object Dueno;   // el dispositivo que lo pinta (la ventana de prueba F12 no le suelta lo suyo al cerrarse)
         internal static bool Tiene { get { return compilados > 0 || subidos > 0; } }
         // (pruebas y medidas) cuanto se ha pintado en el cuadro de ahora
         internal static int Vueltas, FranjasNube, FranjasC, Vistas;   // (Vistas: un bit por franja de nube pintada)
