@@ -68,7 +68,7 @@ namespace Rocola
             if (ruta == null) return null;
             RocolaOsMedidaNueva m;
             if (!tabla.TryGetValue(Clave(ruta, cadena), out m)) return null;
-            if (cadena == 'B' && !HuellaVale(m.HuellaB)) return RocolaOsPuente.De(m);   // (la 59) con otra curva: corregida, si se puede (RocolaOs.Puente59.cs)
+            if (cadena == 'B' && !HuellaVale(m.HuellaB)) return OtraVale(m) ?? RocolaOsPuente.De(m) ?? RocolaOsPuente.De(m.Otra);   // (la 59) con otra curva: corregida, si se puede (RocolaOs.Puente59.cs)
             return m;
         }
         // LO MEDIDO QUE VALE: el mismo archivo (su sello) y, con la B, sus mismas piezas
@@ -89,7 +89,7 @@ namespace Rocola
         internal static RocolaOsMedidaNueva Cruda(string ruta, char cadena)
         {
             RocolaOsMedidaNueva m;
-            if (ruta == null || !tabla.TryGetValue(Clave(ruta, cadena), out m) || (cadena == 'B' && !HuellaVale(m.HuellaB))) return null;
+            if (ruta == null || !tabla.TryGetValue(Clave(ruta, cadena), out m) || (cadena == 'B' && !HuellaVale(m.HuellaB) && (m = OtraVale(m)) == null)) return null;
             return DelArchivo(ruta, m);
         }
         // (la 55, PM: RocolaOs.SelloArchivo.cs) sin un FileInfo por archivo: lo mismo con una llamada a statx (o con FileInfo si es un caso raro). Lo
@@ -105,7 +105,7 @@ namespace Rocola
             {
                 RocolaOsMedidaNueva m = kv.Value;
                 if (m.Cadena != cadena || m.Alg != RocolaOsMedidaNueva.Algoritmo || m.Ruta == null || m.Ruta.StartsWith("spotify:", StringComparison.Ordinal)) continue;
-                if (cadena == 'B' && m.HuellaB != RocolaOsCadenaB.HuellaAhora && (m = RocolaOsPuente.De(m)) == null) continue;   // (la 59: tambien las puenteadas)
+                if (cadena == 'B' && m.HuellaB != RocolaOsCadenaB.HuellaAhora && (m = OtraVale(m) ?? RocolaOsPuente.De(m)) == null) continue;   // (la 59: tambien las puenteadas)
                 l.Add(m);
             }
         }
@@ -122,7 +122,26 @@ namespace Rocola
                     yield return DeAhora(kv.Value);
         }
         // (la 59) la de la B con otra curva, corregida si se puede; si no, tal cual (como antes)
-        private static RocolaOsMedidaNueva DeAhora(RocolaOsMedidaNueva m) { return m.Cadena == 'B' && !HuellaVale(m.HuellaB) ? RocolaOsPuente.De(m) ?? m : m; }
+        private static RocolaOsMedidaNueva DeAhora(RocolaOsMedidaNueva m) { return m.Cadena == 'B' && !HuellaVale(m.HuellaB) ? OtraVale(m) ?? RocolaOsPuente.De(m) ?? m : m; }
+        // (la 59) LAS DOS DE LA TECNICA 3 («mono sin cancelaciones»). Cambia lo que se mide, y la tabla solo guardaba una por cancion: encenderla un rato
+        // pisaba la buena y, al apagarla, esa cancion iba con la estimacion (2,8 dB mas baja) hasta medirla otra vez. Ahora la que se pisa se queda detras
+        // de la nueva si es del mismo archivo y solo se distinguen en eso, y vuelve a valer al momento (tambien al leer la tabla, que las trae las dos).
+        private const string MarcaMono = ";mb1";
+        private static RocolaOsMedidaNueva OtraVale(RocolaOsMedidaNueva m) { RocolaOsMedidaNueva o = m.Otra; return o != null && HuellaVale(o.HuellaB) ? o : null; }
+        private static bool SoloElMono(RocolaOsMedidaNueva a, RocolaOsMedidaNueva b)
+        {
+            string x = a.HuellaB, y = b.HuellaB;
+            return x != null && y != null && a.Alg == b.Alg && a.Largo == b.Largo && a.Creada == b.Creada && a.Escrita == b.Escrita
+                && x.Contains(MarcaMono, StringComparison.Ordinal) != y.Contains(MarcaMono, StringComparison.Ordinal) && x.Replace(MarcaMono, "") == y.Replace(MarcaMono, "");
+        }
+        // 'vieja' es la que 'm' va a sustituir en la tabla
+        private static void Enlaza(RocolaOsMedidaNueva m, RocolaOsMedidaNueva vieja)
+        {
+            if (ReferenceEquals(m, vieja)) return;
+            RocolaOsMedidaNueva o = SoloElMono(m, vieja) ? vieja : vieja.Otra != null && SoloElMono(m, vieja.Otra) ? vieja.Otra : null;
+            if (o == vieja && o.Otra != null) { o = vieja.Copia(); }   // (sin cadena de tres: su «Otra» es de la huella de 'm')
+            m.Otra = o;
+        }
 
         // ---------- leer y escribir ----------
         private static readonly object cerrojoCarga = new object(), cerrojoEscribe = new object();
@@ -142,11 +161,12 @@ namespace Rocola
                 {
                     CargaTabla(Ruta, rapida, tabla, orden, out lineas, out desde, out nuevos, out entero, out delBak);
                     leida = true;
-                    if (lineas - tabla.Count >= 200 && lineas > tabla.Count * 3 / 2)
+                    int otras = 0; foreach (RocolaOsMedidaNueva m in tabla.Values) if (m.Otra != null) otras++;
+                    if (lineas - tabla.Count - otras >= 200 && lineas > (tabla.Count + otras) * 3 / 2)
                     {
                         compactada = true;
                         StringBuilder sb = new StringBuilder(Cabecera + "\n");
-                        foreach (RocolaOsMedidaNueva m in tabla.Values) Renglon(sb, m);
+                        foreach (RocolaOsMedidaNueva m in tabla.Values) { if (m.Otra != null) Renglon(sb, m.Otra); Renglon(sb, m); }
                         lock (cerrojoEscribe) Form1.RocolaOsEscribeSeguro(Ruta, sb.ToString());
                         RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, Archivo + " compactada: " + lineas + " renglones a " + tabla.Count);
                     }
@@ -172,6 +192,7 @@ namespace Rocola
         {
             if (m == null || m.Ruta == null || m.Puente) return;   // (la 59: una puente es solo de memoria)
             Interlocked.Increment(ref cambiosFuera);   // (la 55, B28) antes de tocar la tabla: si se estaba leyendo, la copia rapida no se escribe
+            RocolaOsMedidaNueva v; if (m.Cadena == 'B' && tabla.TryGetValue(Clave(m.Ruta, m.Cadena), out v)) Enlaza(m, v);   // (la 59, la tecnica 3)
             tabla[Clave(m.Ruta, m.Cadena)] = m;
             Interlocked.Increment(ref Version);
             RocolaOsCopias.Tocada(m.Ruta);   // (la 53, Q1) las copias repetidas solo se rehacen si la medida es de una cancion de algun grupo

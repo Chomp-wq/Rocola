@@ -34,6 +34,7 @@ namespace Rocola
                 RocolaOsMedidaNueva m = DeRenglon(l, vistas);
                 if (m == null) return;
                 RocolaOsClaveMedida k = Clave(m.Ruta, m.Cadena);
+                RocolaOsMedidaNueva v; if (m.Cadena == 'B' && t.TryGetValue(k, out v)) Enlaza(m, v);
                 // (con 'orden': una llave nueva se anade igual que con el indice, y una que ya estaba se cambia en su sitio: el diccionario queda igual)
                 if (orden == null) t[k] = m;
                 else if (t.TryAdd(k, m)) orden.Add(k);
@@ -67,6 +68,7 @@ namespace Rocola
             if (cubre <= 0) { rg = 0; return 0; }
             foreach (KeyValuePair<RocolaOsClaveMedida, RocolaOsMedidaNueva> kv in l)
             {
+                RocolaOsMedidaNueva v; if (kv.Key.Cadena == 'B' && t.TryGetValue(kv.Key, out v)) Enlaza(kv.Value, v);   // (la 59) la de la tecnica 3 viene justo antes de la suya
                 if (orden == null) t[kv.Key] = kv.Value;
                 else if (t.TryAdd(kv.Key, kv.Value)) orden.Add(kv.Key);
                 else t[kv.Key] = kv.Value;
@@ -91,18 +93,25 @@ namespace Rocola
             bytes = 0;
             if (orden == null || orden.Count != t.Count) { motivo = "la tabla no es la que se acaba de leer"; return false; }
             Func<bool> igual = delegate { return t.Count == orden.Count && (sigueIgual == null || sigueIgual()); };
-            return RocolaOsTablaRapida.Medida.Escribe(rapida, texto, largo, lineas, orden.Count, delegate (BinaryWriter w)
+            int otras = 0; foreach (RocolaOsClaveMedida k in orden) { RocolaOsMedidaNueva m; if (t.TryGetValue(k, out m) && m.Otra != null) otras++; }
+            return RocolaOsTablaRapida.Medida.Escribe(rapida, texto, largo, lineas, orden.Count + otras, delegate (BinaryWriter w)
             {
                 foreach (RocolaOsClaveMedida k in orden)
                 {
                     RocolaOsMedidaNueva m;
                     if (!t.TryGetValue(k, out m)) throw new InvalidOperationException("una llave sin medida");
-                    EscribeRec(w, m);
-                    bool propia = !string.Equals(k.Ruta, m.Ruta, StringComparison.Ordinal) || k.Cadena != m.Cadena;
-                    w.Write(propia);
-                    if (propia) { RocolaOsTablaRapida.Cad(w, k.Ruta); w.Write(k.Cadena); }
+                    if (m.Otra != null) UnRec(w, k, m.Otra);
+                    UnRec(w, k, m);
                 }
             }, igual, out bytes, out motivo);
+        }
+
+        private static void UnRec(BinaryWriter w, RocolaOsClaveMedida k, RocolaOsMedidaNueva m)
+        {
+            EscribeRec(w, m);
+            bool propia = !string.Equals(k.Ruta, m.Ruta, StringComparison.Ordinal) || k.Cadena != m.Cadena;
+            w.Write(propia);
+            if (propia) { RocolaOsTablaRapida.Cad(w, k.Ruta); w.Write(k.Cadena); }
         }
 
         // ---------------------------------------------------------------- una medida
