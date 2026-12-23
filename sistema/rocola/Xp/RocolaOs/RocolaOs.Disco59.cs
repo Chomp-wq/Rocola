@@ -154,6 +154,11 @@ namespace Rocola
         // ------------------------------------------------------------------ el titulo del disco con sus datos
         private SKBitmap rocolaOsD59Titulo; private Album rocolaOsD59TituloDe; private int rocolaOsD59TituloW, rocolaOsD59TituloH, rocolaOsD59TituloN;
 
+        // cuantas canciones hay de verdad: el renglon «Cargando canciones…» (o «Spotify no disponible ahora») no cuenta. Contandolo, el titulo decia «1 canción» de
+        // un disco vacio, y al llegar una sola el numero no cambiaba y el titulo no se rehacia
+        private int RocolaOsD59Cuantas { get { return songItems.Count == 1 && RocolaOsFichaEsFila(songItems[0] as Track) ? 0 : songItems.Count; } }
+        private string RocolaOsD59DatosDorado { get { int n = RocolaOsD59Cuantas; return (n == 0 ? "" : n == 1 ? "1 canción · " : n + " canciones · ") + "Las más conocidas"; } }
+
         // se pinta (en coordenadas de panelSongs) despues de lblAlbum, que con esto va transparente
         private void RocolaOsD59PintaTitulo(SKCanvas g)
         {
@@ -162,11 +167,11 @@ namespace Rocola
             int ancho = Math.Max(200, songList.Left - 36);
             if (RocolaOsDudas59.Va && RocolaOsDoradoNombre(a) != null && songItems.Count <= 10) ancho = Math.Max(ancho, (int)(650 * RocolaOsD59Escala()));   // (dudas_59) el dorado no tiene paginas: el nombre grande puede pasar por donde iba «PAGINA 1/2»
             int alto = (int)(200 * RocolaOsD59Escala());
-            if (rocolaOsD59Titulo == null || !ReferenceEquals(rocolaOsD59TituloDe, a) || rocolaOsD59TituloW != ancho || rocolaOsD59TituloH != alto || rocolaOsD59TituloN != songItems.Count)
+            if (rocolaOsD59Titulo == null || !ReferenceEquals(rocolaOsD59TituloDe, a) || rocolaOsD59TituloW != ancho || rocolaOsD59TituloH != alto || rocolaOsD59TituloN != RocolaOsD59Cuantas)
             {
                 if (rocolaOsD59Titulo != null) rocolaOsD59Titulo.Dispose();
                 rocolaOsD59Titulo = RocolaOsD59HorneaTitulo(a, ancho, alto);
-                rocolaOsD59TituloDe = a; rocolaOsD59TituloW = ancho; rocolaOsD59TituloH = alto; rocolaOsD59TituloN = songItems.Count;
+                rocolaOsD59TituloDe = a; rocolaOsD59TituloW = ancho; rocolaOsD59TituloH = alto; rocolaOsD59TituloN = RocolaOsD59Cuantas;
             }
             // arriba de los botones no: 68 px (a 1024 de alto) desde el borde de la ventana
             g.DrawBitmap(rocolaOsD59Titulo, 26 - panelSongs.Left - 12, (int)(74 * RocolaOsD59Escala()) - panelSongs.Top - 12);
@@ -180,7 +185,7 @@ namespace Rocola
             string artista = !string.IsNullOrEmpty(a.Name) ? a.Artist ?? "" : "";
             string datos = RocolaOsD59Datos(a);
             string dorado = RocolaOsDudas59.Va ? RocolaOsDoradoNombre(a) : null;   // (dudas_59) el disco dorado, con el mismo encabezado
-            if (dorado != null) { nombre = "Lo mejor de " + dorado; artista = dorado; datos = (songItems.Count == 1 ? "1 canción" : songItems.Count + " canciones") + " · Las más conocidas"; }
+            if (dorado != null) { nombre = "Lo mejor de " + dorado; artista = dorado; datos = RocolaOsD59DatosDorado; }
             string familia = lblAlbum.Font.Familia;
             AjusteLetra aj = AjusteLetra.SuaveAjustada;
             // el nombre: en un renglon hasta 26 px; si no, en dos a 28
