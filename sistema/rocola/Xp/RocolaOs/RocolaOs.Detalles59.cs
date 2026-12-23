@@ -9,6 +9,24 @@ namespace Rocola
 {
     public partial class Form1
     {
+        // la guia, «Vuelve a los discos»: senala la leyenda del boton rojo de arriba (no la cancion)
+        private RectangleF RocolaOsVolverRect()
+        {
+            if (helpBar != null && helpBar.Visible && panelSongs != null && panelSongs.Visible && helpBar.RocolaOsVolver.Width > 0f)
+            { RectangleF r = helpBar.RocolaOsVolver; r.Offset(helpBar.Left, helpBar.Top); return r; }
+            return CancionElegidaRect();
+        }
+        private partial class AlbumView
+        {
+            // el marco de la guia abraza tambien el nombre del disco (antes la raya de abajo lo cruzaba)
+            internal Rectangle RocolaOsContornoConNombre()
+            {
+                Rectangle r = ContourScreenRect();
+                if (r.Width <= 0 || !RocolaOs.Activo) return r;
+                Rectangle area, lbl; Geometry(Width, Height, Selected, out area, out lbl);
+                return lbl.Height > 0 ? Rectangle.Union(r, lbl) : r;
+            }
+        }
         // la ficha de la pared: con una o dos pedidas, las filas se completan con otras del disco, en su orden. El titulo solo dice
         // «LAS MAS PEDIDAS» si todas las que salen lo son.
         internal static List<int> RocolaOsFichaCompleta(List<int> top, int n, ref bool pedidas)

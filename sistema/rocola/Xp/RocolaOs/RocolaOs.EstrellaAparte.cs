@@ -23,6 +23,20 @@ namespace Rocola
             caja = RectangleF.Empty;
             return searchOpen && searchOverlay != null && searchOverlay.Nuevo && searchOverlay.RocolaOsBusTextoCaja(out caja);
         }
+        // el rotulo «EN ESTA ROCOLA» de la ficha del escaparate (lo deja puesto AtraccionGpu.cs; Y < 0: no hay ficha)
+        internal static float RocolaOsRotuloX, RocolaOsRotuloY = -1f, RocolaOsRotuloW;
+        // con el disco abierto: la estrella tambien se apaga sobre la cabecera del disco y sobre el renglon de la pagina; en el escaparate, sobre el rotulo
+        internal float RocolaOsEstrellaDeDisco(float v, float cx, float cy, float radio)
+        {
+            if (attractOn) { if (RocolaOsRotuloY >= 0f) v = Math.Min(v, RocolaOsLejosDe(new RectangleF(RocolaOsRotuloX, RocolaOsRotuloY, RocolaOsRotuloW * .6f, 34f), cx, cy, radio)); return v; }
+            if (searchOpen || panelSongs == null || !panelSongs.Visible || songList == null) return v;
+            float k = Math.Max(.78f, Math.Min(1.4f, ClientSize.Height / 1024f));
+            float izq = panelSongs.Left + songList.Left - 26f;
+            if (izq > 60f) v = Math.Min(v, RocolaOsLejosDe(new RectangleF(20f, 70f * k, izq - 20f, 160f * k), cx, cy, radio));
+            if (songPager != null && songPager.Visible)
+                v = Math.Min(v, RocolaOsLejosDe(new RectangleF(panelSongs.Left + songPager.Bounds.X, panelSongs.Top + songPager.Bounds.Y, songPager.Bounds.Width, songPager.Bounds.Height), cx, cy, radio));
+            return v;
+        }
         // 0 con el centro de la estrella sobre la caja (o casi), 1 lejos; en medio, suave
         internal static float RocolaOsLejosDe(RectangleF caja, float cx, float cy, float radio)
         {
@@ -58,6 +72,7 @@ namespace Rocola
             float v = Form1.RocolaOsTopVela();
             Form1 r = RocolaOs.LaRocola; RectangleF caja;
             if (RocolaOs.Activo && r != null && r.RocolaOsTextoVacio(out caja)) v = Math.Min(v, Form1.RocolaOsLejosDe(caja, cx, cy, radio));
+            if (RocolaOs.Activo && r != null) v = r.RocolaOsEstrellaDeDisco(v, cx, cy, radio);
             RocolaOsEstrellaVela = v;
             return v;
         }

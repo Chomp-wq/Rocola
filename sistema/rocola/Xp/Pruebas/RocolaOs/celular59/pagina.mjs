@@ -35,7 +35,7 @@ const cierra = async p => { ok(!p.errores.length, 'errores en la pagina: ' + p.e
 const toca = async (p, sel) => { await p.locator(sel).first().click({ timeout: 6000 }); await espera(120); };
 const vistaDe = p => p.evaluate(() => document.querySelector('#v').dataset.v.split('|')[0]);
 const hojaDe = p => p.evaluate(() => document.querySelector('#tel').classList.contains('hj') ? document.querySelector('#hoja').dataset.h.split('|')[0] : '');
-const atras = async p => { await p.evaluate(() => history.back()); await espera(250); };
+const atras = async p => { await p.evaluate(() => history.back()); await espera(500); };
 async function mandado(p, re, que) { for (let i = 0; i < 40; i++) { if (R.ordenes.some(o => re.test(o))) { bien++; return true; } await espera(100); } mal++; console.log('MAL  ' + que + ': no llego ' + re + '; llego: ' + R.ordenes.slice(-4).join(' , ')); return false; }
 const nada = () => { R.ordenes.length = 0; };
 
@@ -109,7 +109,8 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
 // ---------------------------------------------------------------- cada boton manda lo suyo
 {
   const p = await abre(390, 844);
-  const boton = async (sel, re, que) => { nada(); await toca(p, sel); await mandado(p, re, que || sel); };
+  /* la pagina no hace caso de los toques 350 ms despues de cerrar una hoja: se espera antes del siguiente */
+  const boton = async (sel, re, que) => { nada(); await toca(p, sel); await mandado(p, re, que || sel); await espera(450); };
   await boton('.con [data-a="saltar"]', /^api\/pedir\/saltar/);
   nada(); await p.locator('.con [data-a="regresar"]').click({ force: true }); await espera(150); ok(!R.ordenes.length && /No hay canción anterior/.test(await p.locator('#av').textContent()), 'regresar apagado: dice por que y no manda');
   await boton('[data-a="aleatorio"]', /aleatorio\?on=1/); ok(await p.locator('[data-a="aleatorio"].s').count() == 1, 'aleatorio queda encendido');

@@ -156,6 +156,26 @@ namespace Rocola
                 && f.DpNombres() == "A|B|C|D|E" && ReferenceEquals(f.RocolaOsDpCuentasFicha(a, rA), f.songCounts) && !rocolaOsDpFichaMetal);
             RocolaOs.PonAjuste(RocolaOsDp.K, "1");
 
+            // (la 59) los numeros de pista que se colaban, y los nombres que de verdad empiezan con numero
+            Func<string[], string> limpia = x => string.Join("|", RocolaOsD59.Limpia(x));
+            DpSi("un disco de una cancion pierde su «01»", limpia(new[] { "01 Una Noche" }) == "Una Noche");
+            DpSi("«19 Días y 500 Noches» y «99 Problemas» no se tocan", limpia(new[] { "19 Días y 500 Noches" }) == "19 Días y 500 Noches" && limpia(new[] { "99 Problemas", "Otra" }) == "99 Problemas|Otra");
+            DpSi("pistas 01, 08 y 10 de un disco: sin numero", limpia(new[] { "01 Alba", "08 Brisa", "10 El Rey" }) == "Alba|Brisa|El Rey");
+            string ocho = "08 Hotel California", diez = "10 El Rey";
+            bool o = RocolaOsT59SinCero(ref ocho), d = RocolaOsT59SinCero(ref diez);
+            DpSi("en el buscador: «08 Hotel California» pierde el numero", !RocolaOsVista59.Textos || (o && ocho == "Hotel California" && !d));
+            Album pistas = DpDisco("Pistas", "/m/01 Alba.mp3", "/m/19 Días y 500 Noches.mp3", "/m/10 El Rey.mp3");
+            Func<int, string> fila = i => RocolaOsNombreFila(new PlayItem { Disc = pistas, Song = pistas.Tracks[i] }, pistas.Tracks[i].Title);
+            DpSi("en la fila: con todas numeradas y distintas se quita el numero de cada una", !RocolaOsVista59.Textos || (fila(0) == "Alba" && fila(2) == "El Rey"));
+            Album suelto = DpDisco("Suelto", "/m/99 Problemas.mp3", "/m/Otra.mp3");
+            DpSi("en la fila: «99 Problemas» se queda", RocolaOsNombreFila(new PlayItem { Disc = suelto, Song = suelto.Tracks[0] }, "99 Problemas") == "99 Problemas");
+
+            // (la 59) la ficha de la pared siempre con tres renglones, sin inventar
+            bool ped = true; var tres = RocolaOsFichaCompleta(new List<int> { 4 }, 10, ref ped);
+            DpSi("ficha: una pedida y 10 canciones: 3 renglones y ya no dice «las mas pedidas»", !RocolaOs.Activo || (string.Join(" ", tres) == "4 0 1" && !ped));
+            bool ped2 = true; var dos = RocolaOsFichaCompleta(new List<int> { 1 }, 2, ref ped2);
+            DpSi("ficha: un disco de 2 no inventa renglones", !RocolaOs.Activo || (dos.Count == 2 && !ped2));
+
             DpSi("el renglon del titulo", RocolaOsDp.Renglon == "Las más pedidas van primero");
 
             f.DpEntra(a); long m0 = GC.GetTotalMemory(true);
