@@ -109,7 +109,9 @@ if [[ " $escenas " == *" mp3 "* ]]; then
     echo "   S=$s: $n grupos en el cuerpo (luminancia $mn a $mx); blanco opaco $nb"
     si "mp3 ($s s): se ve la letra, todos los versos igual de visibles, ni opacos ni translucidos (luminancia $mn a $mx, sin verso resaltado ni blanco opaco: $nb) y alineados a la izquierda" bash -c "[ $n -ge 1 ] && [ $nb -lt 400 ] && awk 'BEGIN { exit !($mn > 0.5 && $mx < 0.92) }' && echo '$gr' | awk -v l=$gL 'BEGIN { m = 9999 } \$3 >= 800 { if (\$4 < m) m = \$4 } END { exit !(m - l >= -16) }'"
   done
-  si "mp3: la columna se desliza despacio y continua (la tinta de los 68 s esta mas arriba que la de los 44 s)" bash -c "awk 'BEGIN { exit !($(analiza centro "$CAPTURAS/mp3-68.png") < $(analiza centro "$CAPTURAS/mp3-44.png") - 8) }'"
+  # (la 59) por el registro, no por la altura media de la tinta: con la columna llena la media casi no cambia aunque los versos suban
+  co=$(grep -o 'cosa=[0-9]*' "$L" | cut -d= -f2 | awk 'NR == 1 { a = $1 } $1 < p { mal = 1 } { p = $1 } END { print (mal ? "atras" : p - a) }')
+  si "mp3: la columna se desliza hacia arriba sin regresar (avanza $co versos)" bash -c "[ '$co' != atras ] && [ '$co' -ge 2 ]"
   sv=$(analiza suave "$L"); echo "   el verso de referencia entre dos lineas del log (px por segundo de cancion): $sv"
   si "mp3: continua: el verso de referencia nunca se mueve a mas de 30 px por segundo de cancion (lo normal con estos versos: 6 a 19)" bash -c "echo '$sv' | awk '{ split(\$1, m, \"=\"); split(\$2, n, \"=\"); exit !(n[2] > 100 && m[2] < 30) }'"
   cp "$CAPTURAS/mp3-56.png" "$CAPTURAS/LETRA-d-del-mp3.png" 2>/dev/null
