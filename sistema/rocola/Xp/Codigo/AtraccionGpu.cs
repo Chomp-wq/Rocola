@@ -495,7 +495,7 @@ namespace Rocola
                 {
                     int k; float ma, mdy; FaseMensaje(ms, mensajes.Count, out k, out ma, out mdy);
                     a.Msgs = msgsBmp; a.MsgsVer = msgsVer; a.MsgFila = k; a.MsgA = ma; a.MsgDy = mdy; a.MsgH = mh;
-                    a.MsgX = col.X; a.MsgY = col.Bottom - mh;
+                    a.MsgX = col.X; a.MsgY = col.Bottom - mh - RocolaOsT59Frase(h);   // ROCOLA OS g2540: (XP) a.MsgX = col.X; a.MsgY = col.Bottom - mh; — (la 59, textos_59) a 1024x768 la guia no tapa el filo de la frase
                     // Un respiro dorado detras, como el de "toca un boton para elegir" de siempre.
                     double p = .5 + .5 * Math.Sin(phase * 3.0);
                     float tw = msgsAncho[k];

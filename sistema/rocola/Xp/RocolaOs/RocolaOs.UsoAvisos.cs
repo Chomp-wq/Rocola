@@ -23,11 +23,13 @@ namespace Rocola
             if (!va || attractOn || videoFull) return;
             try
             {
-                if (searchOpen) { aviso.Y = (float)Math.Round(ClientSize.Height * 104f / 1024f); return; }
+                // (con el letrero «Resultados de ...» a la vista, sobre el renglon de la busqueda: mas abajo lo tapaba)
+                if (searchOpen) { aviso.Y = (float)Math.Round(ClientSize.Height * (searchOverlay != null && searchOverlay.RocolaOsSugLineaVisible() ? 26f : 104f) / 1024f); return; }
                 if (panelSongs == null || panelSongs.Visible || letterBar == null || !letterBar.Visible || letterBar.Top < 40) return;
                 int der = borde - 9;
                 int izq = ayudaView != null && ayudaView.Visible ? ayudaView.Left + ayudaView.Width + 8 : ClientSize.Width / 2;
-                if (der - izq < 300 && ayudaView != null && ayudaView.Visible) izq = ayudaView.Left;
+                // (un aviso corto, sin renglon abajo, cabe al lado de AYUDA sin pisarla)
+                if (der - izq < (string.IsNullOrEmpty(det) ? 240 : 300) && ayudaView != null && ayudaView.Visible) izq = ayudaView.Left;
                 SKBitmap bmp = RocolaOsAvisoAngosto(tipo, tit, det, der - izq, letterBar.Top - 2);
                 if (avisoBmp != null) avisoBmp.Dispose();
                 avisoBmp = bmp;

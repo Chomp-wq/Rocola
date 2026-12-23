@@ -102,7 +102,8 @@ namespace Rocola
             else pastCred.Etiqueta = "Créditos";
             if (nowPlaying == null && lblNowTop != null) { nowFullText = RocolaOsT59Nada(); nowArtista = RocolaOsT59NadaSub(); PositionMejorada(); }
         }
-        private int RocolaOsT59Aire() { return RocolaOsVista59.Textos && ClientSize.Width >= 1280 && ClientSize.Height >= 1024 ? 8 : 0; }
+        private int RocolaOsT59Aire() { return !RocolaOsVista59.Textos ? 0 : ClientSize.Width >= 1280 && ClientSize.Height >= 1024 ? 8 : 6; }   // (a 1024x768, 6: el marco no corta los numeros)
+        private int RocolaOsT59Frase(int alto) { return RocolaOsVista59.Textos && alto < 900 ? 3 : 0; }   // (g2540) la frase de la atraccion, 3 puntos arriba de la guia
         private void RocolaOsT59Estado() { if (lblStatus != null && lblStatus.Text.Length > 0) lblStatus.Text = RocolaOsT59.Texto(lblStatus.Text); }
 
         // la franja sin nada sonando: la que invita (no en la atraccion, que es pantalla limpia)
