@@ -126,8 +126,14 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  vec3 cn=tm(Ln);cn=1.-(1.-cn)*(1.-(na*1.25+vec3(.03,.035,.05))*nf*(.55+.45*n.g));cn+=mu*(n.b*.55+n.g*.10)*uRa.x*smoothstep(.55,.0,v.y)*mix(1.,.62,nf);
  cn*=mix(1.,.45+1.25*n.g*n.g,nf*uW.w);cn+=vec3(.035,.05,.095)*nf*uW.w*smoothstep(.15,.85,n.b);
  // el relieve: grano por dentro, luz de un lado y sombra del otro (el tope de bu: sin puntos blancos sueltos)
+#ifdef CERRADA
  cn*=1.+grano*(.30-.10*uW.w)*(.4+.6*ce.y)+(clamp(lado,-.45,.35)*(.40-.18*uW.w)+min(bu,.05)*(.55-.3*uW.w)*(.3+.7*ce.y))*(1.-.6*nk);
- if(nk>0.)cn+=uTL*max(lado,0.)*.10*nk*uCq.x;
+#else
+ // nublado de dia: por zonas grandes que van con las nubes, mas o menos relieve y algo mas claro u oscuro (parejo parecia un acolchado). De noche o despejado, nada
+ float nd=uW.w*(1.-uEx.y),ma=clamp(texture(uM,pc*.46+.19).b*2.5-.75,0.,1.);cn*=1.+nd*(ma*.24-.108);
+ cn*=1.+(1.+nd*(ma*1.15-.75))*(grano*(.30-.10*uW.w)*(.4+.6*ce.y)+(clamp(lado,-.45,.35)*(.40-.18*uW.w)+min(bu,.05)*(.55-.3*uW.w)*(.3+.7*ce.y))*(1.-.6*nk));
+#endif
+ cn+=uTL*max(lado,0.)*.10*nk*uCq.x;
  cn=mix(cn,aire,clamp(ai,0.,.92));
  // la orilla se deshace con el ruido (el centro, lleno, se queda entero); de noche, pocas y delgadas
  float na2=clamp(n.a*1.04,0.,1.);na2=clamp(na2+grano*2.2*na2*(1.-na2)*ce.x,0.,1.);
