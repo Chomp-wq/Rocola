@@ -52,7 +52,7 @@ Este archivo dice SOLO lo que hoy vale: reglas, decisiones del dueño en vigor y
 - Cambiar la curva o el paso alto de la B cambia su huella y obliga a medir otra vez toda la biblioteca (días): hacerlo solo una vez y juntos. El ecualizador del dueño (10 bandas, dos memorias) no la cambia.
 - La que no está medida se mide rápido al pedirla («Preparando canción…»). Sin medir, la estimación aprende de la biblioteca; Spotify la primera vez usa la mediana de las de Spotify medidas.
 - Sustitución invisible (`calidad_spotify`): un MP3 que suena claramente peor (corte bajo 16 kHz, menos de 128 kbps en CBR o menos de 44,1 kHz) suena desde Spotify sin ningún cambio visible, solo con pareja segura.
-- MODO NOCHE: empieza a las 23:00 (el dueño la cambia desde el teléfono), baja en una hora a 80 %, madrugada desde la 1 a 70 %, a las 7 sube; en el billar con la cuna (`noche_forma=1`); otro horario de viernes y sábado apagado. Es por los vecinos: nunca devolverles el grave que se les quita.
+- MODO NOCHE: empieza a las 23:00 (el dueño la cambia desde el teléfono), baja en una hora a 80 %, madrugada desde la 1 a 70 %, a las 7 sube; en el billar con la cuna (`noche_forma=1`); otro horario de viernes y sábado apagado. Es por los vecinos: nunca devolverles el grave que se les quita, salvo el que el dueño suba A MANO en el ecualizador (23-12-2026: «Déjalo así, que me haga caso con el grave»).
 - «Técnicas de procesamiento avanzadas» (1, 3, 4, 5, 9, 10, 11, 13, 23 y 25): hechas, en Ctrl+F3 → Billar y en el teléfono, APAGADAS hasta que el dueño las oiga. Valen al momento.
 - Colchón de la tarjeta: 300 ms. El amplificador se ajusta UNA vez con «Ajustar el amplificador» y después el volumen se sube en la rocola.
 
