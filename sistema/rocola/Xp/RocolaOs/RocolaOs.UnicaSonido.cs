@@ -175,8 +175,9 @@ namespace Rocola
             for (int i = 0; i < m.Length && i < nom.Length; i++)
                 if (m[i] != 0) l.Add(nom[i] + " " + (m[i] > 0 ? "+" : "−") + Math.Abs(m[i] * 0.5).ToString("0.#", CultureInfo.InvariantCulture).Dec());
             string mem = bil ? " (memoria del billar)" : "";
-            if (l.Count == 0) return "Tu ecualizador: todo en 0." + mem;
-            return "Tu ecualizador: " + string.Join(", ", l.GetRange(0, Math.Min(3, l.Count))) + (l.Count > 3 ? " y " + (l.Count - 3) + " más" : "") + " dB." + mem;
+            string que = bil && RocolaOsEqAuto.Puesto ? "Tus retoques" : "Tu ecualizador";   // (la 59) con el automatico, sus barras son retoques
+            if (l.Count == 0) return que + ": todo en 0." + mem;
+            return que + ": " + string.Join(", ", l.GetRange(0, Math.Min(3, l.Count))) + (l.Count > 3 ? " y " + (l.Count - 3) + " más" : "") + " dB." + mem;
         }
         private string UnicaMedidasTexto()
         {
@@ -255,11 +256,11 @@ namespace Rocola
             for (int i = 0; i < EcualizadorDueno.Bandas; i++)
             {
                 int b = i;
-                bandas.Add(UnicaFilas.Deslizador(nom[i], null, -24, 24, () => (int)Math.Round(f.EqDuenoDb(f.EqDuenoModoBillar, b) * 2.0), v => f.EqDuenoCambiaBanda(b, v * 0.5), txt,
+                bandas.Add(UnicaFilas.Deslizador(nom[i], null, -24, 24, () => (int)Math.Round(f.EqDuenoDb(f.EqDuenoModoBillar, b) * 2.0), v => { f.EqDuenoCambiaBanda(b, v * 0.5); RocolaOsEqAuto.GuardaRetoques(); }, txt,
                     fabrica: 0, compacto: true, separacion: 7, claveConfig: "eq_dueno"));
             }
             bandas.Add(UnicaFilas.Botones(
-                UnicaFilas.Boton("Todo en 0", () => { f.EqDuenoCero(f.EqDuenoModoBillar); u.Cambio(); }),
+                UnicaFilas.Boton("Todo en 0", () => { f.EqDuenoCero(f.EqDuenoModoBillar); RocolaOsEqAuto.GuardaRetoques(); u.Cambio(); }),
                 UnicaFilas.Boton(() => f.EqDuenoSinPuesto ? "Ponerlo (" + f.EqDuenoSinSegundos + " s)" : "Oír sin ecualizador (15 s)", () => f.EqDuenoSinCambia())));
             double[] ultima = null;
             return new UnicaHoja
@@ -268,7 +269,7 @@ namespace Rocola
                 AlSalir = ff => ff.EqDuenoSinTermina(),   // fuera de esta hoja nunca queda quitado
                 Tarjetas = new[]
                 {
-                    UnicaTarjeta.Nueva("TUS DIEZ BANDAS", unicaNaranja, 0, bandas.ToArray()),
+                    UnicaTarjeta.Nueva(f.EqDuenoModoBillar && RocolaOsEqAuto.Puesto ? "TUS RETOQUES" : "TUS DIEZ BANDAS", unicaNaranja, 0, bandas.ToArray()),
                     UnicaTarjeta.Nueva("LA CURVA", unicaAzul, 1,
                         UnicaFilas.Marca(UnicaFilas.Pieza(168, ancho =>
                         {
@@ -289,7 +290,8 @@ namespace Rocola
                             for (int k = 0; k < du.Length; k++) su[k] = fj[k] + du[k];
                             return new[] { EqCurvaHz, fj, du, su };
                         }),
-                        UnicaFilas.Texto(() => f.EqDuenoModoBillar ? "Editando la memoria del modo billar. La normal tiene la suya y cambia sola al apagarlo."
+                        UnicaFilas.Texto(() => f.EqDuenoModoBillar && RocolaOsEqAuto.Puesto ? "Ecualizador automático encendido: estas barras son retoques sobre lo que la rocola pone en cada canción. Tu curva guardada vuelve al apagarlo."
+                            : f.EqDuenoModoBillar ? "Editando la memoria del modo billar. La normal tiene la suya y cambia sola al apagarlo."
                             : "Editando la memoria normal. El modo billar tiene la suya y cambia sola al prenderlo.")),
                 },
             };

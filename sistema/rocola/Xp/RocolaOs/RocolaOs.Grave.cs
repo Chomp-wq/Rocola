@@ -32,7 +32,9 @@ namespace Rocola
         internal static int? ForzarGrado, ForzarNotaHz, ForzarCuanto;
         internal static void Suelta() { ForzarLimpio = null; ForzarNota = null; ForzarGrado = null; ForzarNotaHz = null; ForzarCuanto = null; ForzarCallaBajo = null; }
 
-        internal static bool Limpio { get { return ForzarLimpio ?? RocolaOs.AjusteSiNo(KLimpio); } }
+        // (la 59) con el ecualizador automatico encendido y el modo billar, «Grave limpio» no se arma de dia: hace lo mismo. De noche si (si estaba
+        // encendido): el ecualizador no alcanza a quitar lo que quitaba su estante, y de noche nada puede quedar con mas grave que hoy
+        internal static bool Limpio { get { return (ForzarLimpio ?? RocolaOs.AjusteSiNo(KLimpio)) && !(Form1.localAuto && RocolaOsEqAuto.Puesto && !Form1.RocolaOsEqAutoDeNoche()); } }
         internal static int Grado { get { return Math.Max(0, Math.Min(2, ForzarGrado ?? RocolaOs.AjusteEntero(KGrado))); } }
         internal static bool Nota { get { return ForzarNota ?? RocolaOs.AjusteSiNo(KNota); } }
         internal static int NotaHz { get { return ForzarNotaHz ?? RocolaOs.AjusteEntero(KNotaHz); } }

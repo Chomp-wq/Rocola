@@ -31,7 +31,7 @@ namespace Rocola
 
         // El modo del ecualizador: el billar guardado (no el que «Comparar a ciegas» cambia en vivo).
         internal bool EqDuenoModoBillar { get { return localAuto; } }   // ROCOLA OS g603: (XP) internal bool EqDuenoModoBillar { get { return LocalAutoAGuardar; } } — el ecualizador del dueno con la cadena nueva (la etapa de la cadena de XP, su margen por cancion y lo fijo del local y del billar viejo se borraron el 28-11-2026)
-        private int[] EqDuenoArreglo(bool billar) { return billar ? eqDuenoBillar : eqDuenoNormal; }
+        private int[] EqDuenoArreglo(bool billar) { return billar ? (RocolaOsEqAuto.Puesto ? RocolaOsEqAuto.Retoques : eqDuenoBillar) : eqDuenoNormal; }   // ROCOLA OS g2495: (XP) private int[] EqDuenoArreglo(bool billar) { return billar ? eqDuenoBillar : eqDuenoNormal; } — (la 59) con el ecualizador automatico, los mandos del billar editan los retoques (RocolaOs/RocolaOs.EqAuto.cs; apagado, lo de siempre)
 
         internal int[] EqDuenoMedios(bool billar) { return (int[])EqDuenoArreglo(billar).Clone(); }
         internal double EqDuenoDb(bool billar, int banda) { return banda < 0 || banda >= EcualizadorDueno.Bandas ? 0.0 : EqDuenoArreglo(billar)[banda] * 0.5; }

@@ -61,6 +61,13 @@ namespace Rocola
                     UnicaFilas.Deslizador("Cuánto bajo virtual", null, (int)RocolaOsBillar2Bajo.MezclaMinDb, (int)RocolaOsBillar2Bajo.MezclaMaxDb,
                         () => (int)Math.Round(RocolaOsBillar2.ParamsDeAjustes().BajoVirtualDb), v => UnicaBillarPon(RocolaOsBillar2.KBajoDb, v.ToString(CultureInfo.InvariantCulture)),
                         v => UnicaMen(v, "dB"), fabrica: (int)RocolaOsBillar2Bajo.MezclaDeFabricaDb, clave: RocolaOsBillar2.KBajoDb, motivo: sinBajo),
+                    // (la 59) el ecualizador automatico (encendido de fabrica) y el golpe de verdad (apagado): RocolaOs.EqAuto.cs y PicoReal.cs
+                    UnicaFilas.Interruptor("Ecualizador automático", "Mueve las barras según cada canción. Las tuyas quedan de retoques.", () => RocolaOs.AjusteSiNo(RocolaOsEqAuto.Clave),
+                        v => { UnicaBillarPon(RocolaOsEqAuto.Clave, v ? "1" : "0"); f.RocolaOsEqAutoCambio(); u.Cambio(); }, fabrica: true, clave: RocolaOsEqAuto.Clave, motivo: RocolaOsTecnicas.SoloConBillar,
+                        ayuda: "Baja el grave solo en las canciones que traen de más y sube lo que falta, sin volver a medir nada. Sustituye a «Grave limpio» y a la técnica de tono parejo. De noche no sube el grave."),
+                    UnicaFilas.Interruptor("Medir los golpes de verdad", "Las que caben ya no quedan bajas. Vale desde la siguiente canción.", () => RocolaOs.AjusteSiNo(RocolaOsPicoReal.Clave),
+                        v => UnicaBillarPon(RocolaOsPicoReal.Clave, v ? "1" : "0"), fabrica: false, clave: RocolaOsPicoReal.Clave, motivo: RocolaOsTecnicas.SoloConBillar,
+                        ayuda: "Mide en segundo plano la fuerza real de cada canción de la cola. Solo de día. Además, al mover una barra a media canción, ya no baja toda."),
                     UnicaFilas.Botones(UnicaFilas.Boton("Afinar con el celular…", () => u.Abre("afinar"))),
                     UnicaFilas.Botones(UnicaFilas.Boton("Corregir las bocinas con el celular…", () => u.Abre("bocinas"))),   // (D)
                     UnicaFilas.Botones(UnicaFilas.Boton("Técnicas de procesamiento avanzadas…", () => u.Abre("tecnicas"))),   // (la 55, TEA)

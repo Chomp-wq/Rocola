@@ -125,7 +125,13 @@ namespace Rocola
             {
                 if (m.Muda) continue;
                 double dl, dtp, ot;
-                RocolaOsDespuesCon(r, eq, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
+                int[] suya = eq;
+                if (cadena == 'B' && RocolaOsEqAuto.Puesto)
+                {   // (la 59) con el ecualizador automatico, cada cancion con sus barras mas los retoques
+                    r.BarrasAuto = RocolaOsEqAuto.Barras(m.Tercios, RocolaOsEqAuto.Meta(false), m.CorteHz);
+                    suya = (int[])eq.Clone(); for (int i = 0; i < suya.Length; i++) suya[i] = EcualizadorDueno.Acota(suya[i] + r.BarrasAuto[i]);
+                }
+                RocolaOsDespuesCon(r, suya, m.Tercios, m.TpDb, m.PicosEq, out dl, out dtp, out ot);
                 lp.Add(new double[] { m.Lufs + dl, m.TpCurvaDb + dtp });   // (la 59: sin el margen de las puenteadas, que bajaria el nivel de todo)
             }
             return lp;
@@ -138,7 +144,7 @@ namespace Rocola
             double t = RocolaOsCadenasNuevas.T, c = RocolaOsCadenasNuevas.C;
             int[] eq = EqDuenoMedios(cadena == 'B'); bool agudos = RocolaOsCadenasNuevas.Agudos;
             double golpes = RocolaOsGolpesCuenta(cadena);
-            string clave = cadena + "|" + t + "|" + c + "|" + string.Join(",", eq) + "|" + RocolaOsMedidaTabla.Cuantas + "|" + agudos + "|" + golpes + "|" + (cadena == 'B' ? RocolaOsCadenaB.HuellaAhora : "");
+            string clave = cadena + "|" + t + "|" + c + "|" + string.Join(",", eq) + "|" + RocolaOsMedidaTabla.Cuantas + "|" + agudos + "|" + golpes + "|" + (cadena == 'B' ? RocolaOsCadenaB.HuellaAhora : "") + (cadena == 'B' && RocolaOsEqAuto.Puesto ? "|auto" : "");
             RocolaOsTechoNivel.Cuenta k = rocolaOsTechoCuenta;
             long ahora = Environment.TickCount64;
             // (de fondo; si solo cambio lo medido -el repaso va sumando-, como mucho cada 5 s)
