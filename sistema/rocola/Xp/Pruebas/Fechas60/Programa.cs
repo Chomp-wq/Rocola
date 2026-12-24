@@ -38,7 +38,7 @@ namespace Rocola
             if (g[0] == "lista") { foreach (string c in RocolaOsF6Fechas.Claves) Console.WriteLine((RocolaOsF6Fechas.Nueva(c).Hecha ? "hecha      " : "pendiente  ") + c); return 0; }
             string k = g[1]; RocolaOsF6Fecha f = Nueva(k); if (f == null) { Console.WriteLine("no hay fecha " + k); return 2; }
             if (!f.Hecha) { Console.WriteLine(k + ": todavia no se pasa de la maqueta"); return 3; }
-            RocolaOsF6Hoja h = RocolaOsF6Hoja.Lee(Motor(k) ? "navidad" : k); ent = Console.OpenStandardInput(); D.DeTajo = g[0] == "compara" || g[0] == "vertices";
+            RocolaOsF6Hoja h = RocolaOsF6Hoja.Lee(Motor(k) ? "navidad" : k); ent = Console.OpenStandardInput(); D.DeTajo = g[0] == "compara" || g[0] == "vertices"; D.RelojDeTajo = g[0] == "suave";
             if (g[0] == "brinca") return Brinca(k, f, h, g.Length > 2 ? int.Parse(g[2]) : 3);
             if (g[0] == "compara" || g[0] == "suave") return Compara(k, f, h, g.Length > 2 ? int.Parse(g[2]) : 3);
             if (g[0] == "mide") return Mide(k, f, h);
@@ -51,7 +51,7 @@ namespace Rocola
         private static RocolaOsF6Estado Estado()
         {
             for (int i = 0; i < 8; i++) bandas[i] = a[20 + i];
-            return new RocolaOsF6Estado { modo = (int)a[1], hora = a[2], y0 = a[3], ca = a[4], viento = a[5], golpe = a[6], suena = S(a[7]), quieta = S(a[8]), lista = S(a[9]), hayElegida = S(a[10]), elegidaX = a[11], elegidaY = a[12], elegidaL = a[13], ambR = a[14], ambG = a[15], ambB = a[16], noche = a[17], ta = a[18], ll = a[19] };
+            return new RocolaOsF6Estado { modo = (int)a[1], hora = a[2], y0 = a[3], ca = a[4], viento = a[5], golpe = a[6], suena = S(a[7]), quieta = S(a[8]), lista = S(a[9]), hayElegida = S(a[10]), elegidaX = a[11], elegidaY = a[12], elegidaL = a[13], ambR = a[14], ambG = a[15], ambB = a[16], noche = a[17], ta = a[18], ll = a[19], dia = a[34] };
         }
         private static bool noHubo;
         private static void Pinta()
@@ -123,7 +123,7 @@ namespace Rocola
                     if (Math.Abs(D.al - a[28]) > 1e-9 || Math.Abs(D.lis - a[29]) > 1e-9 || Math.Abs(D.qui - a[30]) > 1e-9) Falla("al, lis, qui: maqueta " + a[28] + " " + a[29] + " " + a[30] + "  C# " + D.al + " " + D.lis + " " + D.qui);
                     if (Math.Abs(D.TinteR * 255 - a[31]) + Math.Abs(D.TinteG * 255 - a[32]) + Math.Abs(D.TinteB * 255 - a[33]) > .01) Falla("la tinta: maqueta " + a[31] + " " + a[32] + " " + a[33] + "  C# " + D.TinteR * 255 + " " + D.TinteG * 255 + " " + D.TinteB * 255);
                 }
-                else if (c == 4) { que = DiQue(); maq.Clear(); D.nApuntes = 0; noHubo = false; Pinta(); }
+                else if (c == 4) { que = DiQue(); maq.Clear(); D.nApuntes = 0; noHubo = false; int v0 = D.nV; Pinta(); string v = Vertices(h, v0); if (v != null) { Falla("los vertices: " + v); Cuenta("vertices mal"); } }
                 else if (c == 5) { if ((int)a[0] == 9) { if (!noHubo) Falla("la maqueta no cambia la barra de la cancion y C# si"); else noHubo = false; } else maq.Add(Maqueta()); }
                 else if (c == 6)
                 {
@@ -141,7 +141,7 @@ namespace Rocola
             }
             if (D.Perdidos > 0) { mal++; Console.WriteLine("NO CUPIERON " + D.Perdidos + " dibujos en el arreglo de vertices"); }
             foreach (KeyValuePair<string, int> p in porQue) Console.WriteLine("  " + p.Value + " llamadas con " + p.Key);
-            Console.WriteLine((mal == 0 ? "IGUAL " : "MAL ") + k + (D.DeTajo ? "" : " (suave)") + ": " + dibujos + " dibujos en " + cuadros + " cuadros" + (mal > 0 ? ", " + mal + " diferencias" : ""));
+            Console.WriteLine((mal == 0 ? "IGUAL " : "MAL ") + k + (D.DeTajo ? "" : " (suave)") + ": " + dibujos + " dibujos en " + cuadros + " cuadros, y sus vertices" + (peorOnda + peorTira > 0 ? " (la guirnalda, a " + F(peorOnda) + " puntos de la mitad de cada rebanada; las orillas, a " + F(peorTira) + ")" : "") + (mal > 0 ? ", " + mal + " diferencias" : ""));
             return mal == 0 ? 0 : 1;
         }
     }
