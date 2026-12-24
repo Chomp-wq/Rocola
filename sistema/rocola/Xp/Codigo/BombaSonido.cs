@@ -114,7 +114,7 @@ namespace Rocola
         // Hasta donde llena el hilo: el primer segundo mientras la salida no ha pedido nada; despues, el colchon.
         private int Hasta() { return salidaLeyo ? colchonN : anillo.Length; }
 
-        public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs)
+        private Func<float[], int, int, int> leePuente_; public int Read(Span<float> destino) { return Puente.Lee(leePuente_ ??= Read, destino); }   // ROCOLA OS g2771: (XP) public int Read(Span<float> destino) { return Puente.Lee(Read, destino); }   // NAudio 3 (Puente.cs) — el delegado guardado en vez de uno nuevo por lectura, como las demas piezas (Puente.cs)
         public int Read(float[] buffer, int offset, int count)
         {
             lock (cerrojo)
@@ -129,7 +129,7 @@ namespace Rocola
                     if (lleno > 0)
                     {
                         int k = Math.Min(lleno, count - hechos), n = anillo.Length;
-                        for (int i = 0; i < k; i++) { buffer[offset + hechos + i] = anillo[ini]; if (++ini == n) ini = 0; }
+                        ini = RocolaOsSonVectores.DelAnillo(anillo, ini, buffer, offset + hechos, k);   // ROCOLA OS g2772: (XP) for (int i = 0; i < k; i++) { buffer[offset + hechos + i] = anillo[ini]; if (++ini == n) ini = 0; } — lo mismo en uno o dos trozos seguidos, no muestra por muestra (RocolaOs/RocolaOs.SonVectores.cs)
                         lleno -= k; hechos += k;
                         Monitor.PulseAll(cerrojo);   // hay sitio: que el hilo siga
                         continue;
@@ -182,7 +182,7 @@ namespace Rocola
                         else
                         {
                             int len = anillo.Length, p = ini + lleno; if (p >= len) p -= len;
-                            for (int i = 0; i < n; i++) { anillo[p] = trozo[i]; if (++p == len) p = 0; }
+                            RocolaOsSonVectores.AlAnillo(trozo, anillo, p, n);   // ROCOLA OS g2773: (XP) for (int i = 0; i < n; i++) { anillo[p] = trozo[i]; if (++p == len) p = 0; } — lo mismo en uno o dos trozos seguidos, no muestra por muestra (RocolaOs/RocolaOs.SonVectores.cs)
                             lleno += n; atascada = false;
                             lista = TomaAviso(false);
                             Monitor.PulseAll(cerrojo);
