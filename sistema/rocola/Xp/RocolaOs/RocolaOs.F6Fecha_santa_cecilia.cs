@@ -193,7 +193,7 @@ namespace Rocola
         {
             if (t == D.lista && b + h < 880) D.Tira(I.cenefita, a + 10, b + h - 2.6, w - 20, 26.3);
             if (t == D.barra) { if (D.modo != D.atraccion) Teclado(0, D.modo == D.extendido ? b + 5 : b + 13, D.W, D.modo == D.extendido ? 34 : 18); }
-            else if (t == D.buscar) Teclado(a + 26, b + 6, w - 52, 20, true); else if (t == D.panel) Teclado(a + 22, b + 5, w - 44, 19, true); else if (t == D.lista) Teclado(a + 24, b + 3, w - 48, 26, true);
+            else if (t == D.buscar) Teclado(a + 26, b + 6, w - 52, 20, true); else if (t == D.panel) Teclado(a + 22, b + 5, w - 44, 19, true); else if (t == D.lista) Teclado(a + 24, b + 3, w - 48, D.hojas ? 17 : 26, true);   // (con varias paginas, mas bajo: arriba van «PAGINA 1 / 2» y «SIGUIENTE»)
         }
         // en la pared: una corchea de oro parada en la esquina del disco elegido; brinca con el bajo y da una maroma al moverse
         internal override void Elegido(double a, double b, double m)
