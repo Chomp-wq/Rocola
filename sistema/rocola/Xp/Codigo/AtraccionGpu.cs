@@ -954,7 +954,7 @@ namespace Rocola
             float bx, bw, bh, bdy;
             topBmp = HorneaTop(topFilas, portadas, topTotal, (int)pag.Width, (int)pag.Height, cabW, cabH, filasY, filaH, out bx, out bw, out bh, out bdy);
             topBarraX = bx; topBarraW = bw; topBarraH = bh; topBarraDy = bdy;
-            topVer++; topW = w; topH = h; topFaltan = faltan; topIntento = Environment.TickCount;
+            topBmp = RocolaOsTopLee.Pon(topBmp); topVer++; topW = w; topH = h; topFaltan = faltan; topIntento = Environment.TickCount;   // ROCOLA OS g2835: (XP) topVer++; topW = w; topH = h; topFaltan = faltan; topIntento = Environment.TickCount; — (la 60) una sombra suave detras de «Lo mas pedido» para que se lea sobre las luces claras
         }
         internal static SKBitmap HorneaTop(List<FilaNoche> filas, SKBitmap[] portadas, int total, int ancho, int alto, float cabW, float cabH, float filasY, float filaH,   // EN LINUX: un SKBitmap (lo sube Upload, que ya lo recibe); las portadas, sus puntos
                                           out float barraX, out float barraW, out float barraH, out float barraDy)
