@@ -1,5 +1,7 @@
 // fechas60: comprueba y mide el motor de las fechas nuevas sin la rocola (ver LEEME.md)
 //   node volcador.js CLAVE | fechas60 compara CLAVE [cuantas]   compara dibujo por dibujo contra la maqueta y ensena las primeras diferencias
+//   ROCOLA_SUAVE=1 node volcador.js CLAVE | fechas60 suave CLAVE [cuantas]   lo mismo como corre en la rocola (relojes que se suman), con la calma y el viento fijos
+//   fechas60 brinca CLAVE [cuantas]                              la rocola de verdad (calma, viento, pantallas y raya que se mueven): que nada salte ni salga de golpe
 //   node volcador.js CLAVE | fechas60 mide CLAVE                 lo que gasta por pantalla: puntos pintados, vertices, dibujos, microsegundos y memoria pedida
 //   node volcador.js CLAVE | fechas60 vertices CLAVE CARPETA ESCENA CUADRO ...   deja en archivos los vertices de esos cuadros (los pinta foto.py)
 //   fechas60 lista                                               que fechas ya estan hechas
@@ -32,12 +34,13 @@ namespace Rocola
         private static int Main(string[] g)
         {
             Console.OutputEncoding = new System.Text.UTF8Encoding(false);
-            if (g.Length == 0) { Console.WriteLine("fechas60 lista | compara CLAVE | mide CLAVE | vertices CLAVE CARPETA ESCENA CUADRO..."); return 2; }
+            if (g.Length == 0) { Console.WriteLine("fechas60 lista | compara CLAVE | suave CLAVE | brinca CLAVE | mide CLAVE | vertices CLAVE CARPETA ESCENA CUADRO..."); return 2; }
             if (g[0] == "lista") { foreach (string c in RocolaOsF6Fechas.Claves) Console.WriteLine((RocolaOsF6Fechas.Nueva(c).Hecha ? "hecha      " : "pendiente  ") + c); return 0; }
             string k = g[1]; RocolaOsF6Fecha f = Nueva(k); if (f == null) { Console.WriteLine("no hay fecha " + k); return 2; }
             if (!f.Hecha) { Console.WriteLine(k + ": todavia no se pasa de la maqueta"); return 3; }
-            RocolaOsF6Hoja h = RocolaOsF6Hoja.Lee(Motor(k) ? "navidad" : k); ent = Console.OpenStandardInput();
-            if (g[0] == "compara") return Compara(k, f, h, g.Length > 2 ? int.Parse(g[2]) : 3);
+            RocolaOsF6Hoja h = RocolaOsF6Hoja.Lee(Motor(k) ? "navidad" : k); ent = Console.OpenStandardInput(); D.DeTajo = g[0] == "compara" || g[0] == "vertices";
+            if (g[0] == "brinca") return Brinca(k, f, h, g.Length > 2 ? int.Parse(g[2]) : 3);
+            if (g[0] == "compara" || g[0] == "suave") return Compara(k, f, h, g.Length > 2 ? int.Parse(g[2]) : 3);
             if (g[0] == "mide") return Mide(k, f, h);
             if (g[0] == "vertices") return Vertices(k, f, h, g);
             return 2;
@@ -138,7 +141,7 @@ namespace Rocola
             }
             if (D.Perdidos > 0) { mal++; Console.WriteLine("NO CUPIERON " + D.Perdidos + " dibujos en el arreglo de vertices"); }
             foreach (KeyValuePair<string, int> p in porQue) Console.WriteLine("  " + p.Value + " llamadas con " + p.Key);
-            Console.WriteLine((mal == 0 ? "IGUAL " : "MAL ") + k + ": " + dibujos + " dibujos en " + cuadros + " cuadros" + (mal > 0 ? ", " + mal + " diferencias" : ""));
+            Console.WriteLine((mal == 0 ? "IGUAL " : "MAL ") + k + (D.DeTajo ? "" : " (suave)") + ": " + dibujos + " dibujos en " + cuadros + " cuadros" + (mal > 0 ? ", " + mal + " diferencias" : ""));
             return mal == 0 ? 0 : 1;
         }
     }

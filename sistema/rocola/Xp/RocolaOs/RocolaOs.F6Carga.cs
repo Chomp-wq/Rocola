@@ -98,6 +98,7 @@ namespace Rocola
                 RocolaOsF6Fecha f = RocolaOsF6Fechas.Nueva(claveHilo); if (f == null) throw new InvalidDataException("no hay fecha con esa clave");
                 RocolaOsF6Hoja h = RocolaOsF6Hoja.Lee(claveHilo);
                 px = Imagen(RocolaOsF6Hoja.Recurso(claveHilo), h.Ancho, h.Alto, claveHilo == PruebaRota);
+                h.Aclara(new Span<byte>(px, h.Ancho * h.Alto * 4), h.Ancho * 4);
                 fechaHilo = f; hojaHilo = h;
             }
             catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; }

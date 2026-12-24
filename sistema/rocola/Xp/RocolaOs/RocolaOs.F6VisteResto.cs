@@ -69,7 +69,7 @@ namespace Rocola
                     if (atrSlotA >= 0 && a.Ficha != null) RocolaOsF6Ficha(a.Ficha, a.FichaX, a.FichaY, a.FichaAlfa * a.VitrinaA * esc, false);
                     if (atrSlotB >= 0 && a.FichaB != null) RocolaOsF6Ficha(a.FichaB, a.FichaX, a.FichaBY, a.FichaBAlfa * a.VitrinaA * esc, true);
                 }
-                if (RocolaOsF6.modo == RocolaOsF6.atraccion) RocolaOsF6.Delante();
+                RocolaOsF6.DelanteDe(RocolaOsF6.atraccion);
                 RocolaOsF6Vista.Cierra(this);
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir el escaparate", ex); }
@@ -88,11 +88,13 @@ namespace Rocola
         // ---------------------------------------------------------------- DELANTE, en «ahora suena» (debajo de la ficha y de los avisos)
         internal void RocolaOsF6Delante()
         {
-            if (RocolaOsF6.modo != RocolaOsF6.extendido || idleBlend <= .5f) return;
+            bool suena = RocolaOsF6.Peso(RocolaOsF6.extendido) > .004, sale = sceneMode != 4 && RocolaOsF6.Peso(RocolaOsF6.atraccion) > .004;     // (la atraccion, al irse: su capa ya no se pinta)
+            if (!suena && !sale) return;
             try
             {
-                RocolaOsF6Vista.Abre(); double al = RocolaOsF6.al; RocolaOsF6.al = al * (idleBlend * 2f - 1f);
-                RocolaOsF6.Delante(); RocolaOsF6.al = al;
+                RocolaOsF6Vista.Abre();
+                if (sale) RocolaOsF6.DelanteDe(RocolaOsF6.atraccion);
+                if (suena) RocolaOsF6.DelanteDe(RocolaOsF6.extendido);
                 RocolaOsF6Vista.Cierra(this);
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("lo de delante", ex); }

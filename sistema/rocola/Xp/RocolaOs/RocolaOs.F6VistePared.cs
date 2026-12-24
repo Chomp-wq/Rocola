@@ -14,7 +14,7 @@ namespace Rocola
             try
             {
                 float k = RocolaOsF6Vista.K, ui = SceneAlpha() * PaletteAlpha() * ControlsOpacity * AtrUiAlfa;
-                RocolaOsF6Vista.Abre();
+                RocolaOsF6Vista.Abre(); int habia = RocolaOsF6.EnPantalla(RocolaOsF6.normal);      // (mientras «ahora suena» se abre, la pared sigue con lo suyo)
                 // lo que cuelga de BUSCAR y AYUDA (hasta donde empiezan las letras) y de las letras
                 Rectangle bu = Rectangle.Empty, ay = Rectangle.Empty, le = Rectangle.Empty; Form1 fo = RocolaOs.LaRocola;
                 if (ui > .01f && fo != null && fo.RocolaOsF6Navega(out bu, out ay, out le))
@@ -35,12 +35,9 @@ namespace Rocola
                     RocolaOsF6Ropa.Pon(RocolaOsF6.casilla, c.CoverRect.X + f.X, c.CoverRect.Y + f.Y, f.Width, f.Height, 0f, c.A * WallOpacity);
                 }
                 RocolaOsF6Marco(k, le);
-                if (RocolaOsF6.modo == RocolaOsF6.normal)
-                {
-                    double al = RocolaOsF6.al; RocolaOsF6.al = al * Math.Min(1f, WallOpacity);
-                    RocolaOsF6.Fecha.Delante(); RocolaOsF6.al = al;
-                }
-                RocolaOsF6Vista.Cierra(this);
+                double al = RocolaOsF6.al, q = RocolaOsF6.Peso(RocolaOsF6.normal) * Math.Min(1f, WallOpacity);
+                if (q > .004) { RocolaOsF6.al = al * q; RocolaOsF6.Fecha.Delante(); RocolaOsF6.al = al; }     // (no DelanteDe: el adorno del disco elegido ya lo puso el marco)
+                RocolaOsF6.EnPantalla(habia); RocolaOsF6Vista.Cierra(this);
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir la pared", ex); }
         }

@@ -98,7 +98,7 @@ namespace Rocola
                                 for (int i = 0; i < 150; i++)
                                 {
                                     t += 1 / 60.0;
-                                    RocolaOsF6Estado o = new RocolaOsF6Estado { modo = m, hora = (i / 150.0) * 24, y0 = alto == 0 ? (m == 1 ? 760 : 912) : (m == 1 ? 700 : 850), ca = i < 60 ? 1 : .35, viento = i / 50.0, golpe = i % 30 < 4 ? 1 : 0, suena = i > 20,
+                                    RocolaOsF6Estado o = new RocolaOsF6Estado { modo = m, alto = alto == 0 ? 1024 : 960, k = alto == 0 ? 1 : .8, rayaPared = alto == 0 ? 921 : 860, rayaSuena = alto == 0 ? 697 : 655, reposo = m == 1 ? Math.Min(1, i / 30.0) : 0, hora = (i / 150.0) * 24, y0 = alto == 0 ? (m == 1 ? 697 : 921) : (m == 1 ? 655 : 860), ca = i < 60 ? 1 : .35, viento = i / 50.0, golpe = i % 30 < 4 ? 1 : 0, suena = i > 20,
                                         quieta = i > 40 && i < 120, lista = m == 0 && i > 130, hayElegida = m == 2, elegidaX = 300 + i, elegidaY = 400, elegidaL = 200, ambR = .4, ambG = .45, ambB = .6, noche = .8, ta = 0, ll = 0 };
                                     for (int j = 0; j < 8; j++) bandas[j] = .5 + .5 * Math.Sin(t * (1 + j));
                                     for (int j = 0; j < 64; j++) onda[j] = .5;

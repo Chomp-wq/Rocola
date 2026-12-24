@@ -42,7 +42,7 @@ namespace Rocola
         // UN BRILLO REDONDO que suma luz: c es su color y ry su alto si no es redondo
         internal static void Luz(double a, double b, double r, uint c, double fuerza = 1, double ry = 0)
         {
-            fuerza *= al; if (fuerza <= .01) return; if (ry == 0 || double.IsNaN(ry)) ry = r;
+            fuerza *= al * luzK; if (fuerza <= .01) return; if (ry == 0 || double.IsNaN(ry)) ry = r;
             if (Fuera(a - r, b - ry, 2 * r, 2 * ry)) return;
             fuerza = Lim(fuerza); ApuntaLuz(a, b, r, ry, c, fuerza); Brillo(a, b, r, ry, Color(c, fuerza, true)); Ga = 1;
         }
@@ -145,15 +145,18 @@ namespace Rocola
         }
 
         // LO QUE CAE por todo el cielo (nieve, petalos, confeti). s: las imagenes; cuadros: si cada una es una vuelta de n cuadros; n: cuantas (en la atraccion);
-        // tam: de que alto a que alto; vel: puntos por segundo; mece: vaiven; gira: vueltas por segundo; plano: giro en el plano. Se posa en el piso y se deshace
+        // tam: de que alto a que alto; vel: puntos por segundo; mece: vaiven; gira: vueltas por segundo; plano: giro en el plano. Se posa en el piso y se deshace.
+        // El recorrido va con el reloj de la calma y se cuenta hasta la raya fija de la pantalla (raya); lo que la de verdad se mueva (y0) solo lo estira
         internal static void Cae(in RocolaOsF6Cae o)
         {
-            int n = (int)Round(o.n * cuota); double piso = y0, vel = Or(o.vel, 32), mece = Ni(o.mece, 24), Al = Ni(o.al, 1), gi = Or(o.gira, .25), pos = o.posa == 0 ? 0 : Or(o.posa, 2.6);
+            int n = (int)Round(o.n * cuota); double piso = y0, vel = Or(o.vel, 32), mece = Ni(o.mece, 24), Al = Ni(o.al, 1), gi = Or(o.gira, .25), pos = (o.posa == 0 ? 0 : Or(o.posa, 2.6)) * (DeTajo ? Calma : 1);
             for (int i = 0; i < n; i++)
             {
-                double s = o.sem + i * 7.31, a0 = Az(s), a3 = Az(s + 3), ta = Mez(o.tam.Item1, o.tam.Item2, Math.Pow(Az(s + 1), 1.5)), v = vel * (.6 + .8 * Az(s + 2)) * (.7 + .3 * ta / o.tam.Item2) * (.45 + .55 * ca);
-                double fin = piso - 1 + (modo == atraccion ? 16 * Az(s + 11) : 0), h = fin + 50, rest = pos * v, u = Mod(Az(s + 5) * (h + rest) + t * v, h + rest), b = Math.Min(u, h) - 50, cay = Math.Min(1, (h - u) / 26); bool en = u > h; double tt = en ? t - (u - h) / v : t;
-                double a = Mod(a3 * (W + 120) + tt * viento * 14 * (.5 + a0) + mece * Math.Sin(tt * (.35 + .4 * Az(s + 4)) + s) + 18 * viento * Racha(a3 * W), W + 120) - 60, A = Z(a, Math.Min(b, piso - 34)) * Al;
+                double s = o.sem + i * 7.31, a0 = Az(s), a3 = Az(s + 3), ta = Mez(o.tam.Item1, o.tam.Item2, Math.Pow(Az(s + 1), 1.5)), v = vel * (.6 + .8 * Az(s + 2)) * (.7 + .3 * ta / o.tam.Item2);
+                double fin = raya - 1 + (modo == atraccion ? 16 * Az(s + 11) : 0), h = fin + 50, rest = pos * v, u = Mod(Az(s + 5) * (h + rest) + tCalma * v, h + rest), b = Math.Min(u, h) - 50, cay = Math.Min(1, (h - u) / 26), tt = t, tv = tViento; bool en = u > h;
+                if (en) { if (DeTajo) { tt = t - (u - h) / (v * Calma); tv = tt * viento; } else CuandoIba(tCalma - (u - h) / v, out tt, out tv); }
+                if (piso != raya) b = (b + 50) * (h + piso - raya) / h - 50;
+                double a = Mod(a3 * (W + 120) + tv * 14 * (.5 + a0) + mece * Math.Sin(tt * (.35 + .4 * Az(s + 4)) + s) + 18 * viento * Racha(a3 * W), W + 120) - 60, A = Z(a, Math.Min(b, piso - 34)) * Al;
                 if (en) A *= Lim((h + rest - u) / (rest * .6)); if (A <= .01) continue;
                 int c = o.s[i % o.s.Length]; double g = o.plano * (Az(s + 6) - .5) * 2 * tt + s;
                 if (o.halo != 0 && !en) Luz(a, b, ta * Or(o.haloR, 1.4), o.halo, A * Or(o.haloF, .3));
@@ -164,11 +167,11 @@ namespace Rocola
         // LO QUE SUBE despacio (globos, farolitos, corazones, notas)
         internal static void Sube(in RocolaOsF6Sube o)
         {
-            int n = (int)Round(o.n * cuota); double h = y0 + 160, sem = Or(o.sem, 50), vel = Or(o.vel, 24), mece = Ni(o.mece, 18), fe = Or(o.fe, 60), Al = Ni(o.al, 1), gi = Ni(o.giro, .10);
+            int n = (int)Round(o.n * cuota); double h = raya + 160, sem = Or(o.sem, 50), vel = Or(o.vel, 24), mece = Ni(o.mece, 18), fe = Or(o.fe, 60), Al = Ni(o.al, 1), gi = Ni(o.giro, .10);
             for (int i = 0; i < n; i++)
             {
-                double s = sem + i * 5.17, ta = Mez(o.tam.Item1, o.tam.Item2, Az(s + 1)), v = vel * (.7 + .6 * Az(s + 2)) * (.45 + .55 * ca), a3 = Az(s + 3), lado = o.orillas ? (i % 2 != 0 ? Mez(.80, .99, a3) : Mez(.01, .20, a3)) : a3;
-                double a = lado * W + mece * Math.Sin(t * (.4 + .3 * Az(s + 4)) + s), b = y0 + 80 - Mod(Az(s + 5) * h + t * v, h), A = Z(a, b, fe) * Al; if (A <= .01) continue;
+                double s = sem + i * 5.17, ta = Mez(o.tam.Item1, o.tam.Item2, Az(s + 1)), v = vel * (.7 + .6 * Az(s + 2)), a3 = Az(s + 3), lado = o.orillas ? (i % 2 != 0 ? Mez(.80, .99, a3) : Mez(.01, .20, a3)) : a3;
+                double a = lado * W + mece * Math.Sin(t * (.4 + .3 * Az(s + 4)) + s), b = y0 + 80 - Mod(Az(s + 5) * h + tCalma * v, h) * (y0 + 160) / h, A = Z(a, b, fe) * Al; if (A <= .01) continue;
                 if (o.halo != 0) Luz(a, b, ta * Or(o.haloR, 1), o.halo, A * Or(o.haloF, .3) * (1 + .5 * golpe));
                 Sp(o.s[i % o.s.Length], a, b, new RocolaOsF6O { h = ta, al = A, giro = gi * Math.Sin(t * .8 + s) });
             }

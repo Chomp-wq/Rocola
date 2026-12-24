@@ -23,7 +23,7 @@ namespace Rocola
             try
             {
                 float k = RocolaOsF6Vista.K, al = 1f - idleBlend; Form1 fo = RocolaOs.LaRocola;
-                RocolaOsF6Vista.Abre();
+                RocolaOsF6Vista.Abre(); int habia = sceneMode == 1 ? RocolaOsF6.EnPantalla(RocolaOsF6.normal) : RocolaOsF6.modo;
                 Rectangle a = Rectangle.Empty, b = Rectangle.Empty, c = Rectangle.Empty;
                 if (al > .01f && uiBotTex != IntPtr.Zero && uiBotW > 0 && uiBotH > 0 && sceneMode >= 1 && sceneMode <= 3)
                 {
@@ -45,6 +45,7 @@ namespace Rocola
                     if (c.Height > 0) RocolaOsF6Ropa.Pon(RocolaOsF6.letras, c.X, c.Y, c.Width, c.Height, 12f * k, ui, encima);
                 }
                 RocolaOsF6Busca(ui, RocolaOsF6Ropa.Arriba);
+                if (habia != RocolaOsF6.modo) RocolaOsF6.EnPantalla(habia);
                 RocolaOsF6Vista.Cierra(this);
                 if (al > .01f && sceneMode >= 1 && sceneMode <= 3 && fo != null && RocolaOsF6VisteFranja && fo.RocolaOsF6Franja(out a, out b)) RocolaOsF6Fondos(a, b, al);
             }
@@ -91,7 +92,7 @@ namespace Rocola
             try
             {
                 float k = RocolaOsF6Vista.K, y = StatusTopY;
-                RocolaOsF6Vista.Abre();
+                RocolaOsF6Vista.Abre(); int habia = RocolaOsF6.EnPantalla(RocolaOsF6.extendido);
                 RocolaOsF6Ropa.Pon(RocolaOsF6.barra, -20f, y, Width + 40f * k, idleH + 20f, 0f, idleBlend, RocolaOsF6Ropa.Arriba | RocolaOsF6Ropa.Abajo | RocolaOsF6Ropa.Suyo, 1e9, 1e9, 1f);
                 int n = RocolaOsVista59.Reposo ? RocolaOsRep59.Cuantas : 0; float cy, alto, hueco, cx, ancho;
                 if (n > 0 && n <= 3)
@@ -110,7 +111,7 @@ namespace Rocola
                     RectangleF g = reposoCuadro.Genero;
                     RocolaOsF6Ropa.Pon(RocolaOsF6.pastilla, g.X, y + g.Y, g.Width, g.Height, g.Height * .5f, idleBlend, RocolaOsF6Ropa.Arriba | RocolaOsF6Ropa.Suyo, 6);
                 }
-                RocolaOsF6Vista.Cierra(this);
+                RocolaOsF6.EnPantalla(habia); RocolaOsF6Vista.Cierra(this);
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir ahora suena", ex); }
         }
@@ -120,9 +121,9 @@ namespace Rocola
             if (idleBlend <= .01f || idleTex == IntPtr.Zero || RocolaOsF6.Fecha.esquina == null || RocolaOsF6.Fecha.esquina.en[RocolaOsF6.barra] == 0) return;
             try
             {
-                RocolaOsF6Vista.Abre();
+                RocolaOsF6Vista.Abre(); int habia = RocolaOsF6.EnPantalla(RocolaOsF6.extendido);
                 RocolaOsF6Ropa.Pon(RocolaOsF6.barra, -20f, StatusTopY, Width + 40f * RocolaOsF6Vista.K, idleH + 20f, 0f, idleBlend, RocolaOsF6Ropa.Esquinas);
-                RocolaOsF6Vista.Cierra(this);
+                RocolaOsF6.EnPantalla(habia); RocolaOsF6Vista.Cierra(this);
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir ahora suena, detras", ex); }
         }
