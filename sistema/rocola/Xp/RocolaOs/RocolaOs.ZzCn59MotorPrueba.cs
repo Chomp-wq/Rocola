@@ -185,6 +185,21 @@ namespace Rocola
                 Ve(Vivas() == sinNada, "y se suelta todo");
                 r.Restart();
             }
+            // (24-12-2026) los que faltan no se compilan mientras alguien toca los botones (caian al mover la eleccion o al abrir un disco): con una pausa, si; y si
+            // nadie para nunca, al minuto tambien
+            {
+                int dedo = 100; RocolaOsCnMotor.TeclaDePrueba = () => dedo;
+                RocolaOsCnMotor.LentoMs = 0; int i = 0, tocando = 0, conPausa = 0, siempre = -1;
+                while (i++ < 3000 && !(Cuadro(0) && RocolaOsCnMotor.Lista && RocolaOsCnMotor.NivelHecho == 0)) { }
+                for (i = 0; i < 3 * RocolaOsCnMotor.LibresMax - 100; i++) { Cuadro(0); if (RocolaOsCnMotor.Compilo) tocando++; }
+                dedo = RocolaOsCnMotor.PausaMs; for (i = 0; i < 3000 && !RocolaOsCnMotor.Completo; i++) { Cuadro(0); if (RocolaOsCnMotor.Compilo) conPausa++; }
+                Ve(tocando == 0 && conPausa > 0 && RocolaOsCnMotor.Completo, "tocando los botones " + (3 * RocolaOsCnMotor.LibresMax - 100) + " cuadros se compilan " + tocando + " de los que faltan; con una pausa, los " + conPausa + " en " + i + " cuadros");
+                Cuadro(-1); dedo = 100; i = 0;
+                while (i++ < 3000 && !(Cuadro(0) && RocolaOsCnMotor.Lista && RocolaOsCnMotor.NivelHecho == 0)) { }
+                for (i = 0; i < 9000 && !RocolaOsCnMotor.Completo; i++) { Cuadro(0); if (RocolaOsCnMotor.Compilo && siempre < 0) siempre = i; }
+                Ve(siempre >= 3 * RocolaOsCnMotor.LibresMax - 100 && RocolaOsCnMotor.Completo, "sin parar nunca de tocar: el primero en el cuadro " + siempre + " y todos listos en el " + i);
+                RocolaOsCnMotor.TeclaDePrueba = null; RocolaOsCnMotor.LentoMs = 6; Cuadro(-1); r.Restart();
+            }
             for (int nivel = 0; nivel < 3; nivel++)
             {
                 RocolaOsCnMotor.Vistas = 0;

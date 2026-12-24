@@ -198,7 +198,9 @@ namespace Rocola.Nativo
         private static unsafe SKBitmap ConClave(SKBitmap b, SKRectI o, Color bajo, Color alto)
         {
             SKBitmap t = MapaClave(new SKImageInfo(o.Width, o.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
-            using (SKCanvas c = new SKCanvas(t)) { c.Clear(SKColors.Transparent); using (SKPaint p = new SKPaint { BlendMode = SKBlendMode.Src }) c.DrawBitmap(b, o, new SKRect(0, 0, o.Width, o.Height), p); }
+            // (24-12-2026) con FromPixels: DrawBitmap sacaba antes una copia de la imagen ENTERA (la lista del disco, casi 2 MB) para copiar de ella
+            using (SKImage si = SKImage.FromPixels(b.Info, b.GetPixels(), b.RowBytes))
+            using (SKCanvas c = new SKCanvas(t)) { c.Clear(SKColors.Transparent); using (SKPaint p = new SKPaint { BlendMode = SKBlendMode.Src }) c.DrawImage(si, o, new SKRect(0, 0, o.Width, o.Height), p); }
             byte* px = (byte*)t.GetPixels(); int paso = t.RowBytes;
             // (rendimiento, 23-12-2026) de cuatro en cuatro los puntos con alfa 0 o 255 (casi toda la lista del disco): la misma cuenta de abajo sin
             // dividir (un punto con alfa 0 nunca cumple: el alfa de la clave es 255); los grupos con algun punto semitransparente, punto a punto

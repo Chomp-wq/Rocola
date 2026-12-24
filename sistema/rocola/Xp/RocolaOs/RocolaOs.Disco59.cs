@@ -169,17 +169,18 @@ namespace Rocola
             int alto = (int)(200 * RocolaOsD59Escala());
             if (rocolaOsD59Titulo == null || !ReferenceEquals(rocolaOsD59TituloDe, a) || rocolaOsD59TituloW != ancho || rocolaOsD59TituloH != alto || rocolaOsD59TituloN != RocolaOsD59Cuantas)
             {
-                if (rocolaOsD59Titulo != null) rocolaOsD59Titulo.Dispose();
-                rocolaOsD59Titulo = RocolaOsD59HorneaTitulo(a, ancho, alto);
+                rocolaOsD59Titulo = RocolaOsD59HorneaTitulo(a, ancho, alto, rocolaOsD59Titulo);
                 rocolaOsD59TituloDe = a; rocolaOsD59TituloW = ancho; rocolaOsD59TituloH = alto; rocolaOsD59TituloN = RocolaOsD59Cuantas;
             }
             // arriba de los botones no: 68 px (a 1024 de alto) desde el borde de la ventana
-            g.DrawBitmap(rocolaOsD59Titulo, 26 - panelSongs.Left - 12, (int)(74 * RocolaOsD59Escala()) - panelSongs.Top - 12);
+            RocolaOsTituloSombra.Pon(g, rocolaOsD59Titulo, 26 - panelSongs.Left - 12, (int)(74 * RocolaOsD59Escala()) - panelSongs.Top - 12);
         }
         private float RocolaOsD59Escala() { return Math.Max(.78f, Math.Min(1.4f, ClientSize.Height / 1024f)); }
 
-        private SKBitmap RocolaOsD59HorneaTitulo(Album a, int ancho, int alto)
+        // usado: el titulo de antes, que ya no hace falta (si mide lo mismo se pinta encima, sin pedir memoria; si no, se suelta)
+        private SKBitmap RocolaOsD59HorneaTitulo(Album a, int ancho, int alto, SKBitmap usado)
         {
+            float pie;   // hasta donde llegan los renglones
             float k = RocolaOsD59Escala();
             string nombre = !string.IsNullOrEmpty(a.Name) ? a.Name : a.Artist ?? "";
             string artista = !string.IsNullOrEmpty(a.Name) ? a.Artist ?? "" : "";
@@ -201,7 +202,7 @@ namespace Rocola
                     renglones.AddRange(RocolaOsDosRenglones(nombre, f, aj, ancho));
                 }
             }
-            SKBitmap letras = Mapas.Nuevo(ancho + 24, alto);
+            SKBitmap letras = RocolaOsTituloSombra.Letras(ancho + 24, alto);
             using (SKCanvas g = new SKCanvas(letras))
             {
                 float y = 12;
@@ -222,20 +223,12 @@ namespace Rocola
                     float pt = 19f * k;
                     while (pt > 13f * k && RocolaOsD59Ancho(RocolaOsDp.Renglon, familia, pt, aj) > ancho) pt -= 1f;
                     using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(familia, pt, true)) RocolaOsD59Escribe(g, aj, RocolaOsDp.Renglon, f, Color.FromArgb(255, 210, 122), 13, y, ancho);
+                    y += 31f * k;
                 }
+                pie = y;
             }
             // la sombra es de la letra, difusa: el cielo y la luna no cambian
-            SKBitmap sale = Mapas.Nuevo(ancho + 24, alto);
-            using (SKCanvas g = new SKCanvas(sale))
-            using (SKImageFilter sombra = SKImageFilter.CreateDropShadowOnly(0, 2, 5f, 5f, new SKColor(0, 0, 0, 235)))
-            using (SKPaint p = new SKPaint { ImageFilter = sombra })
-            {
-                g.DrawBitmap(letras, 0, 0, p);
-                g.DrawBitmap(letras, 0, 0, p);
-                g.DrawBitmap(letras, 0, 0);
-            }
-            letras.Dispose();
-            return sale;
+            return RocolaOsTituloSombra.Pinta(letras, usado, (int)Math.Ceiling(pie) + 16);
         }
         private static float RocolaOsD59Ancho(string t, string familia, float px, AjusteLetra aj)
         {

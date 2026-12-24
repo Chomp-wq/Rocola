@@ -376,7 +376,7 @@ namespace Rocola
             try
             {
                 // EN LINUX: LockRect de toda la textura = una memoria aparte de su medida (Nativo/TexturasGl.cs), que se sube al soltarla
-                if (!TexturasGl.Medida((uint)tex, out lw, out lh)) return false;
+                if (!TexturasGl.Medida((uint)tex, out lw, out lh)) return false; RocolaOsSubeJusto.Recorta(w, h, ref tw, ref th, ref lw, ref lh);   // ROCOLA OS g2680: (XP) if (!TexturasGl.Medida((uint)tex, out lw, out lh)) return false; — (la 59) de una textura mucho mas grande que su imagen se sube la imagen y dos puntos de orilla, no el relleno entero (RocolaOs/RocolaOs.Disco59Abre.cs)
                 bits = TexturasGl.Memoria((long)lw * lh * 4, out propia); pitch = lw * 4;   // EN LINUX
                 texLocked = true;
 
