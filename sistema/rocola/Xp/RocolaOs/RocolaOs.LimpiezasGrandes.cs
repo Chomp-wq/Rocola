@@ -38,7 +38,7 @@ namespace Rocola
         }
         private static readonly object cerrojo = new object();
         private static readonly Una[] cola = new Una[16]; private static int colaN, colaPerdidas;   // (lo que falta de escribir; el hilo «memoria» lo vacia cada 5 s)
-        private static long indiceB, indiceF, montonF, montonF2, pedidoAntes;
+        private static long indiceB, indiceF, montonF, montonF2, pedidoAntes; private static int cuentaF; private static double pausaF;
         private static int antes, horaAntes, horaBloq, horaRenglones; private static double horaMaxB, horaMaxF; private static long horaOcupada, horaAlta;
         internal static int Todas { get { return GC.CollectionCount(2) - antes; } }
         internal static int Bloqueantes, DeFondo; internal static double MaxBloqMs, MaxFondoMs;
@@ -70,15 +70,16 @@ namespace Rocola
         {
             lock (cerrojo)
             {
+                int van = GC.CollectionCount(2) - antes;
                 GCMemoryInfo b = GC.GetGCMemoryInfo(GCKind.FullBlocking);
-                if (b.Index > 0 && b.Index != indiceB) { indiceB = b.Index; Anota(b, true); }
+                if (b.Index > 0 && b.Index != indiceB) { indiceB = b.Index; Anota(b, true, true); }
                 if (!deFondo) return;
                 // (el numero de una de fondo ya apuntada cambia si en medio hubo una chica: es la misma si el monton mide lo mismo, byte por byte, que en una de las dos ultimas)
                 GCMemoryInfo f = GC.GetGCMemoryInfo(GCKind.Background);
-                if (f.Index > 0 && f.Index != indiceF) { indiceF = f.Index; if (f.HeapSizeBytes != montonF && f.HeapSizeBytes != montonF2) { montonF2 = montonF; montonF = f.HeapSizeBytes; Anota(f, false); } }
+                if (f.Index > 0 && f.Index != indiceF) { indiceF = f.Index; if (f.HeapSizeBytes != montonF && f.HeapSizeBytes != montonF2) { montonF2 = montonF; montonF = f.HeapSizeBytes; van -= Bloqueantes; bool nueva = van > cuentaF; if (nueva) cuentaF = van; Anota(f, false, nueva); } }   // (si no ha empezado otra desde la apuntada, es la misma, leida antes a medias: se corrige, no se cuenta dos veces)
             }
         }
-        private static void Anota(GCMemoryInfo g, bool bloqueante)
+        private static void Anota(GCMemoryInfo g, bool bloqueante, bool nueva)
         {
             Una u = new Una { Indice = g.Index, Tick = Environment.TickCount64, Bloqueante = bloqueante, Compacto = g.Compacted, OcupadaMb = g.MemoryLoadBytes >> 20, AltaMb = g.HighMemoryLoadThresholdBytes >> 20,
                 TotalMb = g.TotalAvailableMemoryBytes >> 20, MontonMb = g.HeapSizeBytes >> 20, HuecosMb = g.FragmentedBytes >> 20, VivoMb = g.PromotedBytes >> 20,
@@ -89,7 +90,8 @@ namespace Rocola
             lock (cerrojo)
             {
                 u.PedidoMb = (pide - pedidoAntes) >> 20; pedidoAntes = pide;
-                if (bloqueante) { Bloqueantes++; horaBloq++; } else DeFondo++;
+                if (!nueva && u.PausaMs <= pausaF) return;
+                if (bloqueante) { Bloqueantes++; horaBloq++; } else { pausaF = u.PausaMs; if (nueva) DeFondo++; }
                 if (bloqueante) { if (u.PausaMs > MaxBloqMs) MaxBloqMs = u.PausaMs; if (u.PausaMs > horaMaxB) horaMaxB = u.PausaMs; }
                 else { if (u.PausaMs > MaxFondoMs) MaxFondoMs = u.PausaMs; if (u.PausaMs > horaMaxF) horaMaxF = u.PausaMs; }
                 if (u.OcupadaMb > horaOcupada) horaOcupada = u.OcupadaMb;
