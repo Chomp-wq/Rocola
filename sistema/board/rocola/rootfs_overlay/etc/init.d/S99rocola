@@ -36,7 +36,18 @@ case "$1" in
 		disco_dev=$(awk '$2 == "/rocola/disco" {print $1; exit}' /proc/mounts); disco_vi=/proc/fs/ntfs3/${disco_dev##*/}/volinfo
 		if [ -n "$disco_dev" ] && [ -r "$disco_vi" ] && [ "$(sed -n 6p "$disco_vi")" = dirty ]; then echo "$disco_dev" > /run/rocola-disco-revisar
 		elif [ -n "$disco_dev" ] && [ -r "$disco_vi" ]; then
-		  ( v=$disco_vi; while sleep 15; do [ -r "$v" ] || exit 0; [ "$(sed -n 7p "$v")" = dirty ] && sync; done ) &
+		  # (la 60) sin abrir programas: cada vuelta lanzaba un sleep y un sed (8 por minuto, todo el dia, unos 4 ms del A4 cada uno). La espera es un
+		  # read -t sobre una tuberia que nadie escribe (como `espera` del lanzador; si no se puede armar o contesta algo raro, el sleep de siempre) y el
+		  # renglon 7 se lee con read
+		  ( v=$disco_vi; f=/run/.rocola-sync.$$; t=
+			{ mkfifo "$f" && ( exec 7<>"$f" ); } 2>/dev/null && exec 7<>"$f" && t=1; rm -f "$f"
+			while :; do
+				if [ -n "$t" ] && [ -p /proc/self/fd/7 ]; then read -r -t 15 _x <&7 2>/dev/null; r=$?; { [ $r -le 1 ] || [ $r -gt 128 ]; } || { t=; continue; }
+				else sleep 15 || exit 0; fi
+				[ -r "$v" ] || exit 0
+				n=0; l=; { while [ $n -lt 7 ] && IFS= read -r l; do n=$((n + 1)); done < "$v"; } 2>/dev/null
+				[ "$n:$l" = 7:dirty ] && sync
+			done ) &
 		fi
 		# EL DESINSTALADOR PARA WINDOWS XP (7-11-2026, el dueno: «Si haz un desinstalador»): en \rocola-os, para quitar Rocola OS desde XP
 		# (doble clic en Desinstalar_Rocola_OS.cmd). Se pone si falta o cambio (en las rocolas instaladas antes, con la primera
