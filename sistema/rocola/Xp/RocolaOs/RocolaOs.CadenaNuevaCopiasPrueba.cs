@@ -102,10 +102,34 @@ namespace Rocola
         private static int PruebaQ1(string[] a)
         {
             pBien = pMal = 0;
-            try { Q1(a.Length > 0 ? int.Parse(a[0], CultureInfo.InvariantCulture) : 25000); }
+            try { ConvertidaNoSuple(); Q1(a.Length > 0 ? int.Parse(a[0], CultureInfo.InvariantCulture) : 25000); }
             catch (Exception ex) { Console.WriteLine("ERROR " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); return 1; }
             Console.WriteLine((pMal == 0 ? "TODO BIEN" : "HAY FALLOS") + ": " + pBien + " bien, " + pMal + " mal");
             return pMal == 0 ? 0 : 1;
+        }
+
+        // (la 59) la que tiene mas agudos se pone en lugar de la otra si es un MP3 de verdad; si es un M4A con nombre .mp3 (su cabecera), cada una suena como es
+        private static void ConvertidaNoSuple()
+        {
+            string buena = RocolaOs.Datos("q1-buena.mp3"), m4a = RocolaOs.Datos("q1-m4a.mp3");
+            System.IO.File.WriteAllBytes(buena, new byte[] { 0xFF, 0xFB, 0x90, 0x64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+            System.IO.File.WriteAllBytes(m4a, new byte[] { 0, 0, 0, 0x20, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'M', (byte)'4', (byte)'A', (byte)' ', 0, 0, 0, 0, 0, 0, 0, 0 });
+            short[] forma = new short[120]; for (int t = 0; t < forma.Length; t++) forma[t] = (short)(-200 + (int)(150 * Math.Sin(t * 0.2)));
+            Func<string, float, KeyValuePair<Rec, RocolaOsMedidaNueva>> una = (ruta, corte) =>
+            {
+                RocolaOsMedidaNueva m = new RocolaOsMedidaNueva { Ruta = ruta, Segundos = 180.0, Lufs = -18.0, CorteHz = corte, Tercios = new float[RocolaOsMedidaNueva.Bandas] };
+                for (int k = 0; k < m.Tercios.Length; k++) m.Tercios[k] = -30f - k * 0.3f;
+                return new KeyValuePair<Rec, RocolaOsMedidaNueva>(new Rec { Ruta = ruta, Base = "t", Artista = "a", Hz = 44100, Forma = forma }, m);
+            };
+            var peor = una("/musica/q1-peor.mp3", 16000f); var fp = new RocolaOsCopiaFicha { CorteHz = 16000f, Huecos = 0 };
+            foreach (string ruta in new[] { buena, m4a })
+            {
+                var mejor = una(ruta, 19000f); var fm = new RocolaOsCopiaFicha { CorteHz = 19000f, Huecos = 0 };
+                Par x = Compara(peor.Key, peor.Value, fp, mejor.Key, mejor.Value, fm), y = Compara(mejor.Key, mejor.Value, fm, peor.Key, peor.Value, fp);
+                bool vale = ruta == buena;
+                PEs(x.Estado == 1 && y.Estado == 1 && x.Mejor == (vale ? 2 : 0) && y.Mejor == (vale ? 1 : 0), vale ? "la de mas agudos, MP3 de verdad: suena en lugar de la otra" : "la de mas agudos es un M4A con nombre .mp3: cada una suena como es", x.Por);
+            }
+            System.IO.File.Delete(buena); System.IO.File.Delete(m4a);
         }
 
         private static void Q1(int ngr)

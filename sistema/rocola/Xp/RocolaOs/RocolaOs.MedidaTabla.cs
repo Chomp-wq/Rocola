@@ -398,7 +398,7 @@ namespace Rocola
             {
                 Pedido p;
                 bool algo = false;
-                while (!parar && cola.TryDequeue(out p)) { algo = true; RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); Uno(p, true); }   // (la 55, MR: mientras la medida rapida trabaja, espera)
+                while (!parar && cola.TryDequeue(out p)) { algo = true; RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); Form1.RocolaOsConvertidaPideCola(p.Ruta, delegate { return parar; }); Uno(p, true); }   // (la 55, MR: mientras la medida rapida trabaja, espera)
                 RocolaOsMedidaNueva v;
                 while (Vivas.TryDequeue(out v)) { if (VivaVale(v)) RocolaOsMedidaTabla.Pon(v); algo = true; }
                 if (!algo) hayCola.WaitOne(2000);
@@ -593,13 +593,14 @@ namespace Rocola
             {
                 // LA PRIMERA: lo crudo, la revision de los cuadros y el analisis; con el des-enfasis de su cabecera ya puesto
                 RocolaOsMedidaCruda cr = new RocolaOsMedidaCruda();
-                bool mp3 = ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase);
+                bool convertida = NoEsMp3Rapido(ruta), mp3 = !convertida && ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase);   // (la 59: de un M4A con nombre .mp3 se mide su copia; sus bytes no son cuadros de MP3)
                 if (mp3) cr.Info = RocolaOsInfoMp3.TomaRecordada(ruta, largo, creada, escrita) ?? RocolaOsInfoMp3.Lee(ruta);
                 RocolaOsFicha provisional = new RocolaOsFicha { Enfasis = cr.Info != null && cr.Info.EsMp3 ? cr.Info.Enfasis : 0 };
-                if (previa == null) RocolaOsOjeada(ruta, provisional, cadena);   // (la ojeada: el mono y el retumbe ya puestos si se ven)
+                if (previa == null && mp3) RocolaOsOjeada(ruta, provisional, cadena);   // (la ojeada: el mono y el retumbe ya puestos si se ven)
                 m = RocolaOsUnaPasada(ruta, cadena, zumbidoHz, previa, true, cancela, provisional, cr, conForma, out forma);
                 if (m == null) return null;
                 ficha = RocolaOsArmaFicha(ruta, largo, creada, escrita, cr, previa ?? m);
+                if (convertida) ficha.Tramos = null;   // (la 59) los «tramos rotos» son de cuadros de MP3: en una convertida serian falsos (un M4A sano salia danado, y danado se busca en Spotify)
                 ficha.Silencios = m.Silencios; ficha.ConSilencios = m.ConSilencios; ficha.ZumbidoHz = m.ZumbidoMedido;
                 bool pideXp = previa == null && (m.CanalMudo >= 0 || m.Invertido || m.ContinuaL != 0f || m.ContinuaR != 0f);
                 // el zumbido: el que encontro esta medida en lo crudo manda (el de XP solo fue el de la primera pasada)
@@ -708,7 +709,7 @@ namespace Rocola
             {
                 if (ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (NoEsMp3Rapido(ruta)) return null;
+                    if (NoEsMp3Rapido(ruta)) return RocolaOsConvertidaParaMedir(ruta, cruda);   // (la 59) otro formato: su copia en WAV, si ya esta (RocolaOs.Convierte.cs)
                     s = ComoEstereo(new RocolaOsFuenteFlotante(ruta, false, false, cruda, ficha));
                     string como;
                     s = RocolaOsSinHuecos(ruta, s, out como);

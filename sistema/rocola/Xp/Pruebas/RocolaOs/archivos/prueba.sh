@@ -150,7 +150,9 @@ if [[ " $partes " == *" usb "* ]]; then
   si "repetirla no duplica nada (ni «(2)»): se saltaron" bash -c "[ -z \"\$(find '$m' -name '* (2).*')\" ] && grep -c 'musica copiada de la USB' '$b' | grep -qE '^[23]$'"
   si "las canciones marcadas llegaron juntas a la carpeta «Sueltas»" bash -c "[ -f '$m/Sueltas/a.mp3' ] || [ -f '$m/Sueltas/b.mp3' ]"
   si "la USB sigue igual (solo lectura: nada nuevo, nada borrado)" bash -c "[ -f '$u/Los Cuervos del Sur/uno.mp3' ] && [ \$(find '$u' -type f | wc -l) = \$(find '$u' -type f | wc -l) ] && [ -z \"\$(find '$u' -name '*.parte' -o -name '.guardando*')\" ]"
-  si "la musica que ya estaba en la rocola sigue (nada borrado ni pisado)" bash -c "[ -d '$m/Los Ejemplos' ]"
+  # (24-12-2026: archivo por archivo contra los datos de partida, los que sean; antes solo miraba si estaba la carpeta «Los Ejemplos», que no todos los datos traen)
+  antes=0; malas=0; while IFS= read -r -d '' f; do antes=$((antes + 1)); cmp -s "$DATOS0/musica/$f" "$m/$f" || malas=$((malas + 1)); done < <(cd "$DATOS0/musica" && find . -type f -print0)
+  si "la musica que ya estaba en la rocola sigue (nada borrado ni pisado): $antes archivos, $malas distintos" test "$antes" -gt 0 -a "$malas" = 0
   si "la bitacora dice cuantas y a donde" bash -c "grep -qF 'musica copiada de la USB a «Los Cuervos del Sur»' '$b'"
   si "rocola_error.txt sin fallos de Rocola OS" nocontiene "$d/rocola_error.txt" "Rocola OS"
   for x in $CAPS; do guarda_captura "$o/$x.png" "$x.png"; done

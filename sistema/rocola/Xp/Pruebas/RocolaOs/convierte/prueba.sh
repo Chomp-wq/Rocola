@@ -8,13 +8,13 @@
 #   06 lenta.mp3 (AAC, 990: con un ffmpeg falso que tarda 35 s)  07 buena.mp3 (un MP3 de verdad, 330)
 #   bash prueba.sh PROGRAMA [escenas...]
 #   PROGRAMA: la carpeta con rocola-xp.dll (JIT) o aot:CARPETA (NativeAOT)
-#   escenas (de fabrica todas): convierte xp atiempo lenta rota sinffmpeg sinsitio sinrocolaos
+#   escenas (de fabrica todas): convierte sana xp atiempo lenta rota sinffmpeg sinsitio sinrocolaos
 #   W (/root/rocola-trabajo/fase11/xp-1718-linux/convierte; se rehace)
 # Hace falta ser root para «sinsitio» (un tmpfs de 40 MB). Cada comprobacion: BIEN o MAL; al final «TODO BIEN (N)» o cuantas MAL (sale con 1).
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); SX="$G/../spotify-xp"
 prog="${1:?uso: prueba.sh PROGRAMA [escenas]}"; shift
-partes="${*:-convierte xp atiempo lenta rota sinffmpeg sinsitio sinrocolaos}"
+partes="${*:-convierte sana xp atiempo lenta rota sinffmpeg sinsitio sinrocolaos}"
 W=${W:-/root/rocola-trabajo/fase11/xp-1718-linux/convierte}
 DATOS0=${DATOS0:-/root/rocola-trabajo/port/ventanas/datos0}
 if [ "${prog#aot:}" != "$prog" ]; then RX=("$(cd "${prog#aot:}" && pwd)/rocola-xp"); else RX=(dotnet "$(cd "$prog" && pwd)/rocola-xp.dll"); fi
@@ -86,7 +86,7 @@ mira() { grep '^mira' "$W/$1/log.txt" | sed -n "${2}p"; }
 cred() { mira "$1" "$2" | sed -n 's/.*creditos=\([0-9]*\).*/\1/p'; }   # los creditos que dice «mira» (solo si algo suena)
 conv() { local c="${1:-}"; [ -d "$c" ] && find "$c" -name '*.wav' ! -name '*.haciendo.wav' | wc -l || echo 0; }
 sec() { echo "== $1"; }
-OS="ROCOLA_OS=convierte,calidad-prueba"
+OS="ROCOLA_OS=convierte,medida_nueva,calidad-prueba"   # (24-12-2026: con la medida de la cadena nueva, que es la que va en el bar; la de XP -rocola_volumen.txt- ya no se hace desde la limpieza del 20-12-2026)
 
 # ---------------------------------------------------------------- convierte: los cuatro de otro formato suenan desde su WAV; el MP3 en WAV y el bueno, igual
 if [[ " $partes " == *" convierte "* ]]; then
@@ -109,7 +109,21 @@ if [[ " $partes " == *" convierte "* ]]; then
   si "convierte: LOS ORIGINALES IGUALES byte a byte (sha256), con su tamano y su fecha" cmp -s "$W/convierte-antes.txt" "$W/convierte-despues.txt"
   si "convierte: nada en rocola_incompatibles.txt" bash -c "[ ! -s '$d/rocola_incompatibles.txt' ]"
   si "convierte: lo mas sonado las cuenta por su ruta .mp3 de siempre (rocola_stats.txt), nunca por la del WAV" bash -c "for n in '01 m4a' '02 ogg' '03 flac' '04 wav'; do grep -q \"|.*Disco Raro/\$n.mp3\" '$d/rocola_stats.txt' || exit 1; done; ! grep -q '\\.wav' '$d/rocola_stats.txt'"
-  si "convierte: el repaso las midio desde su WAV, bajo la ruta del original (rocola_volumen.txt: las seis)" bash -c "for n in '01 m4a' '02 ogg' '03 flac' '04 wav' '05 mp3wav' '07 buena'; do grep -q \"|.*Disco Raro/\$n.mp3\$\" <(tr -d '\r' < '$d/rocola_volumen.txt') || exit 1; done; ! grep -q '\\.wav' '$d/rocola_volumen.txt'"
+  t=$d/rocola_medida_nueva.txt; tr -d '\r' < "$t" 2>/dev/null > "$W/convierte-medida.txt"
+  si "convierte: MEDIDAS desde su WAV, bajo la ruta del original (rocola_medida_nueva.txt: las seis, ninguna .wav; antes del 24-12-2026 las cuatro de otro formato no se median nunca)" bash -c "for n in '01 m4a' '02 ogg' '03 flac' '04 wav' '05 mp3wav' '07 buena'; do grep -q \"^[AB].*Disco Raro/\$n.mp3\" '$W/convierte-medida.txt' || { echo \"      falta \$n\"; exit 1; }; done; ! grep -q '\\.wav' '$W/convierte-medida.txt'"
+  python3 "$G/niveles.py" "$W/convierte-medida.txt" | sed 's/^/   /'
+  si "convierte: la medida de cada una es la de su sonido (los mismos LUFS que su version de siempre, a menos de 1 LU: el mismo tono a la misma altura)" python3 "$G/niveles.py" "$W/convierte-medida.txt" 1.0
+  si "convierte: las que esperaban en la cola ya estaban convertidas y medidas cuando les toco (bitacora: «medida al entrar a la cola» de 02, 03 y 04)" bash -c "for n in '02 ogg' '03 flac' '04 wav'; do grep -q \"medida al entrar a la cola.*\$n.mp3\" '$b' || { echo \"      falta \$n\"; exit 1; }; done"
+fi
+
+# ---------------------------------------------------------------- sana: un M4A sano que acaba de golpe no queda «danado» en su ficha (danado se busca en Spotify)
+if [[ " $partes " == *" sana "* ]]; then
+  sec "sana (un M4A mono de 22 kHz que acaba con la musica sonando: el relleno del AAC es un granulo mudo; su ficha, sin tramos rotos)"
+  hace "08 sana" 440 40 -c:a aac -b:a 64k -ac 1 -ar 22050 -f mp4
+  d=$(datos sana "08 sana")
+  abre sana "$d" "7:67" "9:pon 08 sana.mp3" 16 $OS ROCOLA_CONVERTIDAS="$W/sana-wav"
+  r=$(tr -d '\r' < "$d/rocola_ficha.txt" 2>/dev/null | grep '08 sana.mp3' | tail -1)
+  si "sana: medida, con su ficha, y sin tramos rotos (antes de la revision del 24-12-2026 la ficha decia uno: «$(echo "$r" | grep -oE '[[:space:]][0-9]+-[0-9]+([[:space:]]|;)' | tr -d '[:space:]')»)" bash -c "[ -n '$(echo "$r" | cut -c1-20)' ] && ! echo '$r' | grep -qE '[[:space:]][0-9]+-[0-9]+([[:space:]]|;)'"
 fi
 
 # ---------------------------------------------------------------- xp: sin la funcion, lo de XP (credito devuelto, danada, rocola_incompatibles.txt)
@@ -234,8 +248,8 @@ if [[ " $partes " == *" sinrocolaos "* ]]; then
   d=$(datos sinrocolaos "01 m4a" "07 buena"); C=$W/sinrocolaos-wav
   abre sinrocolaos "$d" "" "" 25 ROCOLA_CONVERTIDAS="$C"
   si "sinrocolaos: sale con 0" test "$(cat $W/sinrocolaos/salio)" = 0
-  si "sinrocolaos: ninguna copia, ni bitacora ni rocola_os.txt" bash -c "[ ! -e '$C' ] && [ ! -e '$d/rocola_os_bitacora.txt' ] && [ ! -e '$d/rocola_os.txt' ] && [ ! -e '$d/convertidas' ]"
-  si "sinrocolaos: el repaso no la mide (como XP: rocola_volumen.txt sin «01 m4a»; la buena si)" bash -c "! grep -q '01 m4a.mp3' '$d/rocola_volumen.txt' 2>/dev/null && grep -q '07 buena.mp3' '$d/rocola_volumen.txt'"
+  si "sinrocolaos: ninguna copia, ni rocola_os.txt, ni nada de «convierte» en la bitacora (la escribe el sonido nuevo, que va tambien sin ROCOLA_OS desde el 28-11-2026)" bash -c "[ ! -e '$C' ] && ! grep -qF '[convierte]' '$d/rocola_os_bitacora.txt' 2>/dev/null && [ ! -e '$d/rocola_os.txt' ] && [ ! -e '$d/convertidas' ]"
+  si "sinrocolaos: el repaso no la mide (rocola_medida_nueva.txt sin «01 m4a»; la buena si)" bash -c "! grep -q '01 m4a.mp3' '$d/rocola_medida_nueva.txt' 2>/dev/null && grep -q '07 buena.mp3' '$d/rocola_medida_nueva.txt'"
 fi
 
 echo

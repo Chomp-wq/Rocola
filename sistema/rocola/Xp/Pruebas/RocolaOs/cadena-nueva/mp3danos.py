@@ -20,6 +20,7 @@
 #   corto_*.mp3                               de 14 s para la escena: limpio, danado (ganancia), mono, el mismo limpio con otras etiquetas
 import sys, os, ctypes, struct, subprocess, wave
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # (filtro.py: mp3.sh la corre con «python3 -I», sin esta carpeta)
 
 wav, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
@@ -150,7 +151,7 @@ def kfiltro(fs):
 
 
 def lufs(x, fs=FS):
-    from scipy import signal
+    import filtro as signal
     b1, a1, b2, a2 = kfiltro(fs)
     y = signal.lfilter(b2, a2, signal.lfilter(b1, a1, x, axis=0), axis=0)
     e = (y ** 2).sum(axis=1); h = fs // 10; nb = len(e) // h
@@ -172,7 +173,7 @@ open(out + '/crc_lateral.mp3', 'wb').write(dana(limpio_crc, 'lateral'))
 cs = cuadros(limpio); k = int(20.0 * FS / 1152) + 1
 open(out + '/cortada.mp3', 'wb').write(limpio[:cs[k][0] + cs[k][1] // 2])
 # el enfasis: la musica PREENFATIZADA (los agudos subidos con el filtro inverso de 50/15 us, como en el disco) y la bandera puesta
-from scipy import signal
+import filtro as signal
 t1, t2 = 50e-6, 15e-6
 bz, az = signal.bilinear([t1, 1], [t2, 1], FS)
 pre = signal.lfilter(bz, az, x, axis=0); pre = pre / np.max(np.abs(pre)) * 0.8
