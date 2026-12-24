@@ -217,6 +217,7 @@ def escena_infinito():
     time.sleep(8)
     c = inf().get('cinco', [])
     A.si('cinco: %d, con titulo, porque e id' % len(c), 2 <= len(c) <= 5 and all(x['titulo'] and x['porque'] and x['id'] for x in c), c)
+    A.si('las cinco son distintas', len(set((x['titulo'], x.get('artista')) for x in c)) == len(c), c)
     A.pide('POST', 'api/c59/inf/quita', id=c[-1]['id'])
     A.si('quitar una: ya no esta', c[-1]['id'] not in [x['id'] for x in inf().get('cinco', [])], inf().get('cinco'))
     c = inf().get('cinco', [])

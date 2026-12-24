@@ -152,7 +152,6 @@ namespace Rocola
             string firma = RocolaOsInfFirma();
             bool tiempo = n == null || (resta >= 0 && resta <= RocolaOsInfEntraSeg) || (n.IsVideo == false && resta < 0);
             bool pensando, viejas, hay; InfEleccion lista = null; int cuantas; bool falta;
-            RocolaOsInfSacaLasQueNoCaben();
             lock (rocolaOsInfCerrojo)
             {
                 pensando = rocolaOsInfPensando; hay = rocolaOsInfPensadas.Count > 0;
@@ -161,6 +160,7 @@ namespace Rocola
             // (ya no va con lo que se puso: se piensan otra vez, si queda tiempo)
             // (la 59) sin nada sonando tambien, aunque ya este pensando otra (esa ya no sirve y la suelta): antes tomaba la primera de la lista vieja
             if (viejas && (n == null || (resta < 0 || resta > 12) && !pensando)) { RocolaOsInfTiraPensadas(false); RocolaOsInfPide(firma); return; }
+            RocolaOsInfSacaLasQueNoCaben();   // (despues de soltar las viejas: si las viejas se quedaran sin ninguna, nadie soltaria lo que se esta pensando y esperaria callada)
             // (fiesta-4) si la suya de Spotify no sono, o ya no hay red: de tu musica
             if (tiempo) lista = RocolaOsInfSinSpotify() ? RocolaOsInfTomaDeLaTuya() : RocolaOsInfTomaLista(null);
             if (lista != null)
@@ -200,6 +200,7 @@ namespace Rocola
                 for (int i = 0; e == null && i < rocolaOsInfPensadas.Count; i++) if (rocolaOsInfPensadas[i].Pieza.Ruta != null) { e = rocolaOsInfPensadas[i]; rocolaOsInfPensadas.RemoveAt(i); }
                 for (int i = 0; e == null && i < rocolaOsInfPensadas.Count; i++) if (!RocolaOsInfYaNo(rocolaOsInfPensadas[i].Repuesto)) { e = rocolaOsInfPensadas[i].Repuesto; rocolaOsInfPensadas.RemoveAt(i); }
                 if (e != null) for (int i = rocolaOsInfPensadas.Count - 1; i >= 0; i--) if (rocolaOsInfPensadas[i].Pieza.Clave == e.Pieza.Clave) rocolaOsInfPensadas.RemoveAt(i);
+                if (e != null) rocolaOsInfPensadasVez++;   // (lo que se este pensando no sabe de esta: podia escogerla otra vez y sonar dos veces seguidas)
                 hay = rocolaOsInfPensadas.Count > 0;
             }
             if (e == null && hay) RocolaOsInfTiraPensadas(false);
@@ -209,7 +210,7 @@ namespace Rocola
         private InfEleccion RocolaOsInfTomaRepuesto(InfEleccion de)
         {
             InfEleccion e = de.Repuesto; if (RocolaOsInfYaNo(e)) return null;
-            lock (rocolaOsInfCerrojo) rocolaOsInfPensadas.RemoveAll(p => p.Pieza.Clave == e.Pieza.Clave);
+            lock (rocolaOsInfCerrojo) { rocolaOsInfPensadas.RemoveAll(p => p.Pieza.Clave == e.Pieza.Clave); rocolaOsInfPensadasVez++; }
             return e;
         }
         // (la 59) una de repuesto se penso hace rato: ya no vale si sono desde entonces (12 h) o si el dueno la quito de la lista, rechazo a su artista o dijo «Esta no»
