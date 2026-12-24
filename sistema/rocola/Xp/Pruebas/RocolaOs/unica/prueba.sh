@@ -92,7 +92,7 @@ corre() {
   local c="" e="" x L
   IFS=',' read -ra L <<< "${CAP#,}"; for x in "${L[@]}"; do [ -z "$x" ] && continue; c="$c,${x%%:*}:$o/${x#*:}.png"; done; c="${c#,}"
   IFS=',' read -ra L <<< "${EST#,}"; for x in "${L[@]}"; do [ -z "$x" ] && continue; e="$e,${x%%:*}:$o/estado-${x#*:}.txt"; done; e="${e#,}"
-  local os=(ROCOLA_OS=1); [ "${SIN_OS:-0}" = 1 ] && os=()
+  local os=(ROCOLA_OS=1); [ "${1:-}" = SIN_OS=1 ] && { os=(); shift; }   # (24-12-2026: llega como argumento; antes se miraba como variable y «sinos» corria CON ROCOLA_OS)
   ( cd "$d" && exec env -u ROCOLA_OS -u ROCOLA_PANTALLA ROCOLA_PANTALLA=fuera:1024x768 "${os[@]}" ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=null \
       ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 \
       ROCOLA_PULSA="${PUL#,}" ROCOLA_ESTADO_EN="$e" ROCOLA_CAPTURA="$c" ROCOLA_CAPTURA_SALE=$([ "$sen" = NADA ] && echo 1 || echo 0) \
@@ -134,7 +134,7 @@ TIT="^activa=Hoja'Rocola · Ajustes · "
 if [[ " $escenas " == *" secciones "* ]]; then
   echo "== secciones (las nueve, cada pestana y cada hoja interior)"
   d=$(datos secciones); nueva
-  paso $F3 2.5; mira abierta; espera abierta "${TIT}Sonido'"
+  paso $F3 2.5; mira abierta; espera abierta "${TIT}De un vistazo'"   # (24-12-2026: desde la 55 -F9, 15-12-2026- la ventana abre en «De un vistazo»; antes, en Sonido)
   # Sonido: las hojas «noche», «eq», «bib» y, dentro de esta, «copias»
   toca UnicaSeccion:sonido; mira sonido; espera sonido "${TIT}Sonido'"
   toca "Unica:Graves y madrugada…" 1.2; mira s-noche; espera s-noche "${TIT}Sonido · "; toca UnicaVolver
@@ -167,10 +167,8 @@ if [[ " $escenas " == *" secciones "* ]]; then
   # Actualizaciones (4-12-2026): sus dos pestanas
   toca UnicaSeccion:actualizaciones; mira actualizaciones; espera actualizaciones "${TIT}Actualizaciones'"
   toca UnicaPestana1; mira ac-p1; espera ac-p1 "${TIT}Actualizaciones'"; toca UnicaPestana0
-  # Archivos: sus tres pestanas
+  # Archivos (24-12-2026: sin pestanas desde el gestor nuevo de la 55, encargo AR)
   toca UnicaSeccion:archivos; mira archivos; espera archivos "${TIT}Archivos'"
-  toca UnicaPestana1; mira ar-p1; espera ar-p1 "${TIT}Archivos'"
-  toca UnicaPestana2; mira ar-p2; espera ar-p2 "${TIT}Archivos'"
   foto fin; toca UnicaListo 1.5; mira cerrada; espera cerrada "^activa=Form1'Rocola'"
   paso 27 1.0; mira listo
   corre secciones "$d" TERM 150 PATH="$FALSO_PATH" ROCOLA_LANZADOR=1
@@ -213,9 +211,10 @@ if [[ " $escenas " == *" teclado "* ]]; then
   paso 9 0.8; mira tab1
   paso 9 0.8; mira tab2
   paso 16+9 0.8; mira mtab
-  paso 17+34 1.0; mira seccion2; espera seccion2 "${TIT}Bocinas'"
-  paso 17+34 1.0; mira seccion3; espera seccion3 "${TIT}Billar'"
-  paso 17+33 1.0; mira seccion2b; espera seccion2b "${TIT}Bocinas'"
+  # (24-12-2026: la primera es ahora «De un vistazo»; de ella, Ctrl+AvPag lleva a Sonido y despues a Bocinas)
+  paso 17+34 1.0; mira seccion2; espera seccion2 "${TIT}Sonido'"
+  paso 17+34 1.0; mira seccion3; espera seccion3 "${TIT}Bocinas'"
+  paso 17+33 1.0; mira seccion2b; espera seccion2b "${TIT}Sonido'"
   paso 17+33 1.0; paso 17+33 1.0; mira seccion1; espera seccion1 "${TIT}Sonido'"
   # Esc desde una hoja interior vuelve un paso (a la seccion); desde la seccion cierra
   toca "Unica:Ecualizador…" 1.2; mira hoja; espera hoja "${TIT}Sonido · "
@@ -251,7 +250,7 @@ if [[ " $escenas " == *" f4 "* ]]; then
   echo "== f4 (Ctrl+F4 ya no abre nada)"
   d=$(datos f4); nueva
   paso $F4 1.5; mira f4
-  paso $F3 2.5; mira f3; espera f3 "${TIT}Sonido'"
+  paso $F3 2.5; mira f3; espera f3 "${TIT}De un vistazo'"
   paso 27 1.5; mira cerrada; espera cerrada "^activa=Form1'Rocola'"
   mira listo
   corre f4 "$d" TERM 90
