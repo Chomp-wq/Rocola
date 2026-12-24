@@ -13,6 +13,7 @@ namespace Rocola
     {
         internal byte[] Forma, Detalle;                 // 3D, un byte por punto: 128x64x128 y 32x32x32
         internal byte[] Mapa; internal int MapaW, MapaH;         // RGBA
+        internal byte[] Rizo;                                    // RGBA, como el mapa: (R, R sin cuestas, B, B sin cuestas), para rizar las nubes sin doblarlas
         internal byte[] Lactea; internal int LacteaW, LacteaH;   // RGBA
         internal float[] Estrellas; internal int Catalogo, Todas;              // (rumbo, altura, magnitud, color) x estrella; primero las del catalogo
         internal float[] Grandes;                                                // las candidatas a grande o mediana
@@ -60,12 +61,58 @@ namespace Rocola
                 d.Forma = Tres("cn-forma.webp", 128, 64, 128, 8);
                 d.Detalle = Tres("cn-detalle.png", 32, 32, 32, 8);
                 d.Mapa = Imagen("cn-mapa.png", out d.MapaW, out d.MapaH);
+                d.Rizo = RizoDe(d.Mapa, d.MapaW, d.MapaH);
                 d.Lactea = Imagen("cn-lactea.webp", out d.LacteaW, out d.LacteaH);
                 EstrellasDe(d);
                 d.Grandes = RocolaOsCnGrandes.Arma(d.Estrellas, d.Catalogo);
                 Listos = d;
             }
             catch (Exception ex) { Fallo = true; RocolaOs.Falla("cielo nuevo", "abrir sus datos (queda el cielo de antes)", ex); }
+        }
+
+        // EL RIZO DE LAS NUBES (24-12-2026). El sombreador corre cada punto de la nube con el ruido del mapa, para deshacerle la orilla. Donde el ruido tiene
+        // una cuesta mas fuerte que lo que se corre, la imagen se DOBLA y el mismo pedazo sale dos veces: una bolita suelta junto a la nube, o un hoyo de cielo
+        // (la «manchita gris azulada») donde la nube esta llena. Aqui se hace, una vez, el mismo ruido con las cuestas limitadas: donde ya era suave queda casi igual.
+        internal const int CuestaR = 4, CuestaB = 3;   // lo mas que cambia de un punto al de al lado (de 255); en diagonal, por raiz de 2
+        internal static byte[] RizoDe(byte[] mapa, int w, int h)
+        {
+            byte[] r = new byte[w * h * 4], abajo = new byte[w * h], arriba = new byte[w * h];
+            for (int canal = 0; canal <= 2; canal += 2)
+            {
+                for (int i = 0; i < w * h; i++) { byte v = r[i * 4 + canal] = mapa[i * 4 + canal]; abajo[i] = v; arriba[i] = (byte)(255 - v); }
+                int g = canal == 0 ? CuestaR : CuestaB, d = canal == 0 ? 6 : 4;
+                Tiende(abajo, w, h, g, d); Tiende(arriba, w, h, g, d);
+                for (int i = 0; i < w * h; i++) r[i * 4 + canal + 1] = (byte)((abajo[i] + 255 - arriba[i] + 1) >> 1);   // (en medio de las dos envolventes)
+            }
+            return r;
+        }
+        // la mayor imagen que no pasa de b y no sube mas de g por punto (d en diagonal); el mapa se repite, asi que da la vuelta en las orillas
+        private static void Tiende(byte[] b, int w, int h, int g, int d)
+        {
+            for (bool cambio = true; cambio;)
+            {
+                cambio = false;
+                for (int y = 0; y < h; y++)
+                {
+                    int f = y * w, n = (y == 0 ? h - 1 : y - 1) * w;
+                    for (int x = 0; x < w; x++)
+                    {
+                        int l = x == 0 ? w - 1 : x - 1, e = x == w - 1 ? 0 : x + 1;
+                        int m = Math.Min(Math.Min(b[f + l], b[n + x]) + g, Math.Min(b[n + l], b[n + e]) + d);
+                        if (m < b[f + x]) { b[f + x] = (byte)m; cambio = true; }
+                    }
+                }
+                for (int y = h - 1; y >= 0; y--)
+                {
+                    int f = y * w, s = (y == h - 1 ? 0 : y + 1) * w;
+                    for (int x = w - 1; x >= 0; x--)
+                    {
+                        int l = x == 0 ? w - 1 : x - 1, e = x == w - 1 ? 0 : x + 1;
+                        int m = Math.Min(Math.Min(b[f + e], b[s + x]) + g, Math.Min(b[s + l], b[s + e]) + d);
+                        if (m < b[f + x]) { b[f + x] = (byte)m; cambio = true; }
+                    }
+                }
+            }
         }
 
         // las del catalogo y el polvo tenue repartido como la Via Lactea (mismo azar que la maqueta)

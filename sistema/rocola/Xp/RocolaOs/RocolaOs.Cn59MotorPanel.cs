@@ -24,7 +24,7 @@ namespace Rocola
                 GlMas.DisableVertexAttribArray(3);
                 GL.Disable(GL.SCISSOR_TEST); GL.Disable(GL.BLEND); GlMas.ColorMask(1, 1, 1, 0);
                 GL.BindBuffer(GL.ARRAY_BUFFER, 0);
-                for (uint u = 1; u < 11; u++) { GL.ActiveTexture(GL.TEXTURE0 + u); GL.BindTexture(GL.TEXTURE_2D, 0); if (u == 8 || u == 9) GL.BindTexture(GlMas.TEXTURE_3D, 0); }
+                for (uint u = 1; u < 12; u++) { GL.ActiveTexture(GL.TEXTURE0 + u); GL.BindTexture(GL.TEXTURE_2D, 0); if (u == 8 || u == 9) GL.BindTexture(GlMas.TEXTURE_3D, 0); }
                 GL.ActiveTexture(GL.TEXTURE0); GL.BindTexture(GL.TEXTURE_2D, 0);
                 PonDestino(fondoFbo, fondoAncho, fondoAlto);
                 sombreadores.Olvida(); stTss = 0; stBlend = 0; stTex = new IntPtr(-1);
