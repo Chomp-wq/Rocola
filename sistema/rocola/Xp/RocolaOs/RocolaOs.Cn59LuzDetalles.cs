@@ -47,13 +47,13 @@ namespace Rocola
         internal void RocolaOsCnLuzPrepara()
         {
             RocolaOsCnLz.Ancho = Width; RocolaOsCnLz.Alto = Height;
-            cnPzN = 0; DispositivoTarjeta.CnCuboN = 0;
+            cnPzN = 0; cnPortadaI = 0; DispositivoTarjeta.CnCuboN = 0;
         }
         private static float CnAz(double n) { double s = Math.Sin(n * 127.1 + 11.7) * 43758.5453; return (float)(s - Math.Floor(s)); }
         private void CnV(float x, float y, uint c)
         {
             if (cnN >= cnM.Length) return;
-            cnM[cnN].X = x - .5f; cnM[cnN].Y = y - .5f; cnM[cnN].Z = 0f; cnM[cnN].Rhw = 1f; cnM[cnN].Color = c; cnM[cnN].U = 0f; cnM[cnN].V = 0f; cnN++;
+            ref Tarjeta.Vtx v = ref cnM[cnN]; v.X = x - .5f; v.Y = y - .5f; v.Z = 0f; v.Rhw = 1f; v.Color = c; v.U = 0f; v.V = 0f; cnN++;
         }
         private void CnTri(float ax, float ay, uint a, float bx, float by, uint b, float cx, float cy, uint c)
         { if (cnN + 3 <= cnM.Length) { CnV(ax, ay, a); CnV(bx, by, b); CnV(cx, cy, c); } }
@@ -90,7 +90,7 @@ namespace Rocola
             if (cnPzN >= cnPz.Length || al <= .02f || w < 90f || h < 24f) return;
             CnPieza p; p.X = x; p.Y = y; p.W = w; p.H = h; p.R = r; p.Al = al > 1f ? 1f : al; p.Raya = raya;
             cnPz[cnPzN++] = p;
-            CnReflejo(p);
+            CnReflejo(p, cnPzN - 1);   // (la 60: con memoria, RocolaOs.MemoMallas60.cs)
         }
         // (la 59) dentro de las esquinas redondas: si no, asomaba la esquina cuadrada de la luz
         private static void CnDentro(in CnPieza p, ref float x, ref float y)
@@ -187,7 +187,7 @@ namespace Rocola
             RocolaOsCnLuz z = RocolaOsCn.Luz;
             double T = (AhoraMs() / 1000.0) % 100000.0;
             bool nevada = RocolaOsF6BarraVestida;   // (la 60) la barra y «ahora suena» con la orilla de la fecha encima: su raya de luz quedaba pintada sobre la nieve
-            for (int k = 0; k < cnPzN; k++) if (!(nevada && cnPz[k].X <= 2f && cnPz[k].W >= Width - 4f)) CnCanto(cnPz[k]);
+            for (int k = 0; k < cnPzN; k++) if (!(nevada && cnPz[k].X <= 2f && cnPz[k].W >= Width - 4f)) CnCanto(cnPz[k], k);   // (con memoria, RocolaOs.MemoMallas60.cs)
             CnManda(false);
             if (z.Lluvia > .08f)
             {

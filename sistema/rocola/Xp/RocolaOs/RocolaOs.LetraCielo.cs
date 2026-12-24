@@ -698,7 +698,8 @@ namespace Rocola
                 System.Threading.Monitor.Pulse(letraCola);
             }
         }
-        // el hilo de fondo: solo SKBitmap (la letra de cada encargo es suya); se va solo tras 3 s sin encargos
+        // el hilo de fondo: solo SKBitmap (la letra de cada encargo es suya); se va solo tras 30 s sin encargos (la 60; eran 3 s: con versos largos se
+        // abria un hilo nuevo por verso, y abrirlo espera en el hilo de la pantalla: 0,5 a 2 ms)
         private void LetraHiloCorre()
         {
             while (true)
@@ -707,7 +708,7 @@ namespace Rocola
                 lock (letraCola)
                 {
                     while (letraPorHacer.Count == 0)
-                        if (!System.Threading.Monitor.Wait(letraCola, 3000) && letraPorHacer.Count == 0) { letraHilo = null; return; }
+                        if (!System.Threading.Monitor.Wait(letraCola, 30000) && letraPorHacer.Count == 0) { letraHilo = null; return; }
                     t = letraPorHacer[0]; letraPorHacer.RemoveAt(0);
                 }
                 if (t.Gen == letraGen && !t.Ln.Descartada)

@@ -316,7 +316,7 @@ namespace Rocola
                     st.DrawMesh(v, t / 3);
                 }
                 // el filo de luz (VI5): un anillo de 1,2 px por dentro del contorno, mas claro arriba
-                if (f.VI5 && (pz.Tipo == RocolaOsVidrio.Pastillas || pz.Tipo == RocolaOsVidrio.Ficha || pz.Tipo == RocolaOsVidrio.Lista)) VidrioFiloPastilla(st, pz, filo);   // (sobre la raya de XP: una sola)
+                if (f.VI5 && (pz.Tipo == RocolaOsVidrio.Pastillas || pz.Tipo == RocolaOsVidrio.Ficha || pz.Tipo == RocolaOsVidrio.Lista)) VidrioFiloPastilla(st, pz, filo, k);   // (sobre la raya de XP: una sola)
                 else if (f.VI5 && pz.Tipo != RocolaOsVidrio.Aviso && !(pz.Tipo == RocolaOsVidrio.Franja && RocolaOsF6BarraVestida)) VidrioFilo(st, pz, filo, k);   // (la 60: con la orilla de la fecha en «ahora suena», sin raya encima)
             }
             VidrioFiloVacia(st);
@@ -391,7 +391,7 @@ namespace Rocola
         }
         // (la 59) la pastilla ya trae su raya (la de XP, suave): el filo va ENCIMA de ella (mismo rectangulo y radio, medio punto incluido) y se deshace a
         // los dos lados. Antes era un anillo por dentro, sin suavizar: se veia doble y con dientes.
-        private void VidrioFiloPastilla(GpuStarfield st, RocolaOsVidrio.Pieza pz, uint rgb)
+        private int VidrioFiloPastilla(GpuStarfield st, RocolaOsVidrio.Pieza pz, uint rgb)   // (devuelve cuantos vertices puso: los guarda RocolaOs.MemoMallas60.cs)
         {
             int n = RocolaOsVidrio.AnilloPastilla(pz.X, pz.Y, pz.W, pz.H, pz.R, .5f);
             if (vidrioFiloBuf == null) vidrioFiloBuf = new Tarjeta.Vtx[RocolaOsVidrio.MaxPuntos * 6 * 8];
@@ -409,7 +409,7 @@ namespace Rocola
                     FiloV(ref v[t++], mx[i], my[i], ci); FiloV(ref v[t++], ex[j], ey[j], cero); FiloV(ref v[t++], ex[i], ey[i], cero);
                 }
             }
-            vidrioFiloN = t;
+            vidrioFiloN = t; return n * 12;
         }
         private static uint FiloColor(uint rgb, RocolaOsVidrio.Pieza pz, float y, float arriba, float abajo)
         {

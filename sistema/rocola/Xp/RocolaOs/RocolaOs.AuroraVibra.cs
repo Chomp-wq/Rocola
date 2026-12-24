@@ -103,6 +103,7 @@ namespace Rocola
         internal RocolaOsVibraCuerpo() { Quien = "AV la aurora que vibra"; Orden = RocolaOsCieloOrden.Fiestas + 50; }
         internal override bool Activo { get { return RocolaOsAuroraVibra.Toma; } }
         internal override void Columna(GpuPanel p, int i, float fx, float nivel, bool suelo, int puntos) { p.RocolaOsVibraColumna(i); }
+        internal override void Columnas(GpuPanel p, int puntos, float[] fx, float[] nivel, bool suelo) { p.RocolaOsVibraColumnas(puntos); }
     }
 
     internal sealed partial class GpuPanel
@@ -139,7 +140,7 @@ namespace Rocola
                 if (conIdx)
                 {
                     if (vibP == null || vibP.Length < np + 2) vibP = new Tarjeta.Vtx[np + 2];
-                    if (vibI == null || vibI.Length < nv) vibI = new ushort[nv];
+                    if (vibI == null || vibI.Length != nv) vibI = new ushort[nv];   // (la 60) otra malla, otro arreglo: sus indices quedan en la tarjeta (IdxFijos)
                 }
                 else if (vibV == null || vibV.Length < nv) vibV = new Tarjeta.Vtx[nv];
                 if (vibBr == null) vibBr = new Tarjeta.Vtx[AurLineaCols * 12];

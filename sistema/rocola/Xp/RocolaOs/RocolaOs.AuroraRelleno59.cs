@@ -5,6 +5,7 @@
 // cinta, el medidor de Ctrl+F3, la calibracion sin decidir o ROCOLA_AURORA_IDX=0) se arma la lista de XP. --prueba-aurora-relleno lo compara.
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 using Rocola.Pantalla;
 
 namespace Rocola
@@ -27,6 +28,7 @@ namespace Rocola
         private sealed class RocolaOsRellenoRejilla
         {
             public readonly float[] X; public readonly int[] Col, Izq, Der; public readonly int Ancho;
+            public readonly uint[] Color; public Tarjeta.Vtx[] HechoEn; public int HechoFilas;   // (la 60) los colores de una fila, y en que arreglo estan ya la x y lo fijo
             public RocolaOsRellenoRejilla(int cols, int salto, float ancho)
             {
                 int celdas = cols / salto, n = 0;
@@ -41,7 +43,7 @@ namespace Rocola
                     Izq[c] = n - 1;
                     x[n] = der; col[n] = i + salto; Der[c] = n++;
                 }
-                Ancho = n; X = new float[n]; Col = new int[n];
+                Ancho = n; X = new float[n]; Col = new int[n]; Color = new uint[cols + 1];
                 Array.Copy(x, X, n); Array.Copy(col, Col, n);
             }
         }
@@ -75,26 +77,53 @@ namespace Rocola
             stars.DrawMesh(aurV, n / 3);
         }
 
-        // los puntos, fila por fila: las del suelo (si va) del horizonte hacia abajo y luego las de la cortina del horizonte hacia arriba
-        private static void RocolaOsRellenoPuntos(Tarjeta.Vtx[] v, RocolaOsRellenoRejilla g, float[] hCol, uint[] cCortina, uint[] cSuelo, float[] aCol, float[] rCol,
+        // los puntos, fila por fila: las del suelo (si va) del horizonte hacia abajo y luego las de la cortina del horizonte hacia arriba.
+        // (la 60, pan) Los mismos, bit por bit, con menos: la x y lo que nunca cambia se escriben una vez por malla (la rejilla recuerda en que arreglo), los
+        // colores van de cuatro en cuatro y por columna (los dos puntos de una orilla llevan el mismo) y el peso de cada franja sale de una tabla
+        private static readonly float[] rellenoPeso = RellenoPesos();
+        private static float[] RellenoPesos() { float[] p = new float[AurFilas + 1]; for (int j = 0; j <= AurFilas; j++) p[j] = AurBaja((float)j / AurFilas); return p; }
+        private static unsafe void RocolaOsRellenoPuntos(Tarjeta.Vtx[] v, RocolaOsRellenoRejilla g, float[] hCol, uint[] cCortina, uint[] cSuelo, float[] aCol, float[] rCol,
                                                   float baseY, float alturaPanel, bool suelo)
         {
-            int puntos = AurCols + 1;
+            int puntos = AurCols + 1, filas = AurFilas + 1 + (suelo ? AurSuelo + 1 : 0);
             float borde = (alturaPanel > baseY) ? alturaPanel : baseY;
             float hondo = borde - baseY;
-            int n = 0;
-            for (int j = 0; suelo && j <= AurSuelo; j++)
+            if (v.Length < filas * g.Ancho || hCol.Length < puntos || aCol.Length < puntos || rCol.Length < puntos || cCortina.Length < (AurFilas + 1) * puntos || suelo && cSuelo.Length < (AurSuelo + 1) * puntos || g.Color.Length < puntos)
+                throw new ArgumentException("el relleno de la aurora no cabe");
+            if (!ReferenceEquals(g.HechoEn, v) || g.HechoFilas < filas)
             {
-                float s = (float)j / AurSuelo, m = AurSueloAlfa(s), y = baseY + hondo * s;
-                int k = j * puntos;
-                for (int q = 0; q < g.Ancho; q++) { int i = g.Col[q]; AurV3(ref v[n++], g.X[q], y, AurArgb(cSuelo[k + i], aCol[i] * m)); }
+                for (int j = 0, k = 0; j < filas; j++) for (int q = 0; q < g.Ancho; q++) AurV3(ref v[k++], g.X[q], 0f, 0u);
+                g.HechoEn = v; g.HechoFilas = filas;
             }
-            for (int j = 0; j <= AurFilas; j++)
+            fixed (Tarjeta.Vtx* pv = v) fixed (float* h = hCol, a = aCol, r = rCol) fixed (uint* cor = cCortina, sue = cSuelo, c = g.Color) fixed (int* col = g.Col)
             {
-                float f = (float)j / AurFilas, m = AurBaja(f), r = AurRampa(f);
-                int k = j * puntos;
-                for (int q = 0; q < g.Ancho; q++) { int i = g.Col[q]; AurV3(ref v[n++], g.X[q], baseY - hCol[i] * f, AurArgb(cCortina[k + i], aCol[i] * m * (1f + (rCol[i] - 1f) * r))); }
+                Tarjeta.Vtx* o = pv;
+                for (int j = 0; suelo && j <= AurSuelo; j++)
+                {
+                    float s = (float)j / AurSuelo, m = AurSueloAlfa(s), y = baseY + hondo * s - 0.5f;
+                    RellenoColores(sue + j * puntos, a, null, m, 0f, puntos, c);
+                    for (int q = 0; q < g.Ancho; q++, o++) { o->Y = y; o->Color = c[col[q]]; }
+                }
+                for (int j = 0; j <= AurFilas; j++)
+                {
+                    float f = (float)j / AurFilas;
+                    RellenoColores(cor + j * puntos, a, r, rellenoPeso[j], AurRampa(f), puntos, c);
+                    for (int q = 0; q < g.Ancho; q++, o++) { int i = col[q]; o->Y = baseY - h[i] * f - 0.5f; o->Color = c[i]; }
+                }
             }
+        }
+        // AurArgb(color, a*m) o, con r, AurArgb(color, a*m*(1 + (r-1)*rampa))
+        private static unsafe void RellenoColores(uint* de, float* a, float* r, float m, float rampa, int puntos, uint* c)
+        {
+            int i = 0;
+            Vector128<float> vm = Vector128.Create(m), vr = Vector128.Create(rampa), uno = Vector128<float>.One;
+            for (; i + 4 <= puntos; i += 4)
+            {
+                Vector128<float> w = Vector128.Load(a + i) * vm;
+                if (r != null) w *= uno + (Vector128.Load(r + i) - uno) * vr;
+                Vector128.Store(RocolaOsCuentas.Argb(Vector128.Load(de + i), w), c + i);
+            }
+            for (; i < puntos; i++) c[i] = AurArgb(de[i], r != null ? a[i] * m * (1f + (r[i] - 1f) * rampa) : a[i] * m);
         }
 
         private static ushort[] RocolaOsRellenoIndices(RocolaOsRellenoRejilla g, bool suelo)
