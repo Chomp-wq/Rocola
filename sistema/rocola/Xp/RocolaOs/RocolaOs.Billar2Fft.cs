@@ -73,6 +73,14 @@ namespace Rocola
                 int j = br[i];
                 if (j > i) { double a = r[i]; r[i] = r[j]; r[j] = a; a = m[i]; m[i] = m[j]; m[j] = a; }
             }
+            Mariposas(r, m, inversa);
+            if (inversa && escala) { double s = 1.0 / h; for (int i = 0; i < h; i++) { r[i] *= s; m[i] *= s; } }
+        }
+        // (la 60) quien ya deja cada punto en su sitio barajado (RocolaOs.Billar2Vectores.cs) llama a esta: solo las mariposas, sin escalar
+        internal int[] Baraja { get { return t.Bits; } }
+        internal void Mariposas(double[] r, double[] m, bool inversa)
+        {
+            int h = t.H;
             double[] tc = t.CosE, ts = inversa ? t.SinVuelta : t.SinIda;   // (30-11-2026, rendimiento) giros contiguos por etapa, la decision ida/vuelta fuera del bucle
             for (int size = 2; size <= h; size <<= 1)
             {
@@ -90,16 +98,29 @@ namespace Rocola
                         r[j] += tr; m[j] += ti;
                     }
             }
-            if (inversa && escala) { double s = 1.0 / h; for (int i = 0; i < h; i++) { r[i] *= s; m[i] *= s; } }
         }
 
         // ADELANTE: x (N reales, desde 'desde') -> su espectro de k = 0..N/2 en re e im (N/2 + 1 cada uno). X[k] = suma x[n] e^(-2 pi i k n / N).
         internal void Adelante(double[] x, int desde, double[] re, double[] im)
         {
             int h = t.H;
+            double[] cn = t.CosN, sn = t.SinN;
+            if (RocolaOsBillar2Vectores.Puede && desde >= 0 && desde + 2 * h <= x.Length && re.Length > h && im.Length > h)
+            {   // (la 60) lo mismo, barajando al entrar y de dos en dos (RocolaOs.Billar2Vectores.cs)
+                unsafe
+                {
+                    fixed (double* px = &x[desde], pr = zr, pi = zi, pc = cn, ps = sn, qr = re, qi = im) fixed (int* br = t.Bits)
+                    {
+                        RocolaOsBillar2Vectores.Entra(px, br, pr, pi, h);
+                        Mariposas(zr, zi, false);
+                        qr[0] = pr[0] + pi[0]; qi[0] = 0.0; qr[h] = pr[0] - pi[0]; qi[h] = 0.0;
+                        RocolaOsBillar2Vectores.Separa(pr, pi, pc, ps, qr, qi, h);
+                    }
+                }
+                return;
+            }
             for (int n = 0, j = desde; n < h; n++, j += 2) { zr[n] = x[j]; zi[n] = x[j + 1]; }
             Compleja(false);
-            double[] cn = t.CosN, sn = t.SinN;
             // k = 0 y k = H: reales
             re[0] = zr[0] + zi[0]; im[0] = 0.0;
             re[h] = zr[0] - zi[0]; im[h] = 0.0;
@@ -120,6 +141,19 @@ namespace Rocola
         {
             int h = t.H;
             double[] cn = t.CosN, sn = t.SinN;
+            if (RocolaOsBillar2Vectores.Puede && desde >= 0 && desde + 2 * h <= y.Length && re.Length > h && im.Length > h)
+            {   // (la 60) lo mismo, barajando al entrar y de dos en dos (RocolaOs.Billar2Vectores.cs)
+                unsafe
+                {
+                    fixed (double* py = &y[desde], pr = zr, pi = zi, pc = cn, ps = sn, qr = re, qi = im) fixed (int* br = t.Bits)
+                    {
+                        RocolaOsBillar2Vectores.Junta(qr, qi, pc, ps, br, pr, pi, h);
+                        Mariposas(zr, zi, true);
+                        RocolaOsBillar2Vectores.Sale(pr, pi, py, h);
+                    }
+                }
+                return;
+            }
             for (int k = 0; k < h; k++)
             {
                 int q = h - k;

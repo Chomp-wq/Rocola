@@ -206,7 +206,8 @@ namespace Rocola
             if (canales == 2)
             {
                 double s = voltear ? -0.5 : 0.5;
-                for (int f = 0, j = 0; f < got; f++, j += 2)
+                int f0 = RocolaOsBillar2Vectores.Puede ? RocolaOsBillar2Vectores.Mono(l, w, desde, got, s) : 0;   // (la 60) de dos en dos (RocolaOs.Billar2Vectores.cs)
+                for (int f = f0, j = 2 * f0; f < got; f++, j += 2)
                 {
                     double v = 0.5 * l[j] + s * l[j + 1];
                     w[desde + f] = double.IsFinite(v) ? v : 0.0;
@@ -328,7 +329,8 @@ namespace Rocola
             double paso = salen > 1 ? (m1 - m0) / salen : 0.0;
             int un = unionN;
             double iu = un > 0 ? 1.0 / un : 0.0;
-            for (int t = 0, q = 0; t < salen; t++)
+            int van = un == 0 && hacia == null && canales == 2 && (!conNoche || !conDia) && RocolaOsBillar2Vectores.Puede ? RocolaOsBillar2Vectores.Doble(conNoche ? yn : yd, K, c, salen) : 0;   // (la 60) lo de casi siempre
+            for (int t = van, q = 2 * van; t < salen; t++)
             {
                 int i = K + t;
                 double y;
@@ -383,7 +385,12 @@ namespace Rocola
         private void Producto(double[] h, double[] y, double[] rel = null)
         {
             int n = N / 2;
-            if (bajo != null && rel != null)
+            if (RocolaOsBillar2Vectores.Puede)
+            {   // (la 60) de dos en dos, lo mismo (RocolaOs.Billar2Vectores.cs)
+                RocolaOsBillar2Vectores.Producto(re, h, bajo != null ? bajo.Ar : null, bajo != null ? rel : null, pr, n);
+                RocolaOsBillar2Vectores.Producto(im, h, bajo != null ? bajo.Ai : null, bajo != null ? rel : null, pi, n);
+            }
+            else if (bajo != null && rel != null)
             {   // (55, NA) la noche con la cuna: el bajo virtual pasa por la cuna (lo mismo que le hace a la musica), banda por banda
                 double[] ar = bajo.Ar, ai = bajo.Ai;
                 for (int k = 0; k <= n; k++) { double g = h[k], r = rel[k]; pr[k] = re[k] * g + ar[k] * r; pi[k] = im[k] * g + ai[k] * r; }
