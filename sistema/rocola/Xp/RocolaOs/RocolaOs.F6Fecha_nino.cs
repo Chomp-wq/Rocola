@@ -162,7 +162,12 @@ namespace Rocola
             }
             else if (t == D.buscar) D.Sp(Trompo(x * 9), a + w - 90, b - 9, new() { h = 34, ay = 1, giro = .13 * Math.Sin(x * 3.3) });
             else if (t == D.panel) D.Sp(I.pelota, a + w - 70, b - 20 - 13 * Math.Abs(Math.Sin(x * 3)), new() { h = 26, giro = x * 1.6 });
-            else if (t == D.barra && D.sinF) { PasaTren(D.Hace(D.moneda)); Brincan(916, 931, 197, D.Hace(D.elige)); }
+            else if (t == D.barra && (D.sinF || D.ocupada && D.modo == D.normal))
+            {
+                double u = D.Hace(D.moneda); if (!D.ocupada) PasaTren(u);
+                else if (u < 1.7) { D.Luz(1195, 948, 95, C(255, 226, 150), .8 * D.Lim(u * 8) * D.Lim((1.7 - u) * 1.2), 34); D.Estalla(SALTAN, 1196, b + 26, u, new() { n = 16, v = 300, g = 430, abre = 176, dur = 1.6, tam = (14, 22), sem = D.Veces(D.moneda) * 5 }); }   // (sin lugar para el tren)
+                if (D.sinF) Brincan(916, 931, 197, D.Hace(D.elige));
+            }
             else if (t == D.cubo && D.qui > .02) { double k = D.Lim(D.qui * 1.4); D.Sp(Trompo(x * 9), a + w * .84, b - 15 - 60 * (1 - D.Sv(k)), new() { h = 58, ay = 1, giro = .12 * Math.Sin(x * 3.3), al = k }); D.Sp(I.cubosabc, a + w * .13, b - 14 - 70 * (1 - D.Sv(k)), new() { h = 54, ay = 1, al = k }); }
         }
 
@@ -207,7 +212,7 @@ namespace Rocola
         // el resorte brinca por delante de la portada con su estrella, avienta juguetes y se vuelve a guardar. En la pared sale por la pastilla de la cola
         internal override void Delante()
         {
-            double u = D.Hace(D.elige); bool no = D.modo == D.normal; if (no) { PasaTren(D.Hace(D.moneda)); Brincan(916, 931, 197, u); }
+            double u = D.Hace(D.elige); bool no = D.modo == D.normal; if (no) { if (!D.ocupada) PasaTren(D.Hace(D.moneda)); Brincan(916, 931, 197, u); }
             if (u >= 3 || D.portada == null) return; double e = D.e; bool at = D.modo == D.atraccion;
             if (no) { double sy0 = u < .1 ? .1 : (u < 2.2 ? 1 + .4 * Math.Exp(-u * 2.2) * Math.Cos(u * 13) : Math.Max(.05, 1 - (u - 2.2) / .4)); if (u < 2.6) D.Sp(I.resorte, 1055, 936, new() { h = 60, ay = 1, sy = sy0, giro = .2 * Math.Sin(u * 7) * Math.Exp(-u) }); return; }
             double X = 572, y = D.y0 + 3 - (at ? 0 : 18), sy = u < .12 ? .12 : (u < 2.45 ? 1 + .42 * Math.Exp(-(u - .12) * 2.1) * Math.Cos((u - .12) * 13) : Math.Max(.12, 1 - (u - 2.45) / .32)); bool ab = u > .06 && u < 2.8; double g = .16 * Math.Sin(u * 7) * Math.Exp(-u * .9);
