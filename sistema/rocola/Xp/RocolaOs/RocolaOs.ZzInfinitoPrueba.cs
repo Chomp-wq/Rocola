@@ -310,6 +310,25 @@ namespace Rocola
                 }
                 InfSi("no se calla solo: con todo ya sonado sigue poniendo (" + hubo + " de 200) y lo dice (" + dicho + "); nunca las 2 ultimas (" + ultima + ") ni lo prohibido (" + prohibida + ")", hubo == 200 && dicho == 200 && ultima == 0 && prohibida == 0);
             }
+            // EL QUE SE ACABA DE SALTAR no vuelve mientras haya otro (con poca musica ganaban sus canciones sin tocar); si solo queda el, suena
+            {
+                InfIndice sx = new InfIndice();
+                foreach (string ar in new[] { "Uno", "Dos", "Tres", "Cuatro", "Cinco" }) InfLocal(sx, ar, "Rock", 1990, "MX", "A de " + ar, "B de " + ar);
+                RocolaOsInfCierraIndice(sx, new List<InfGusto>());
+                int otro = 0, solo = 0;
+                for (int i = 0; i < 400; i++)
+                {
+                    InfPedido p = new InfPedido { Firma = "r" };
+                    foreach (string ar in new[] { "Uno", "Dos", "Tres", "Cuatro" }) foreach (string ti in new[] { "A de ", "B de " })
+                    { string c = RocolaOsInfArtKey(ar) + "\n" + RocolaOsInfTitKey(ti + ar); p.Recientes.Add(c); p.Recientes3.Add(c); p.Edad[c] = 240000; }
+                    p.Semillas.Add(InfSem(sx, "Tres", "B de Tres", 2, true));
+                    p.UltimosArtistas.Add(RocolaOsInfArtKey("Tres")); p.UltimosArtistas.Add(RocolaOsInfArtKey("Dos")); p.UltimosArtistas.Add(RocolaOsInfArtKey("Uno"));
+                    p.Rechazados.Add(RocolaOsInfArtKey("Cinco")); if (i % 2 == 1) sx.Fuera.Add(RocolaOsInfArtKey("Cuatro")); else sx.Fuera.Clear();
+                    InfEleccion e = RocolaOsInfElige(sx, p, rnd, null);
+                    if (i % 2 == 0 ? e.Pieza != null && e.Pieza.Artista != "Cinco" : e.Pieza != null && e.Pieza.Artista == "Cinco") { if (i % 2 == 0) otro++; else solo++; }
+                }
+                InfSi("el artista que se acaba de saltar no vuelve si hay otro (" + otro + " de 200), y si solo queda el, suena (" + solo + " de 200)", otro == 200 && solo == 200);
+            }
             // Spotify: las de su lista que no estan en tu musica salen «por buscar»; con «lo mejor» de un artista, sus canciones con su puesto
             {
                 InfIndice sx = new InfIndice();

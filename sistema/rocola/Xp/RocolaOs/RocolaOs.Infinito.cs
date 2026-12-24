@@ -1020,7 +1020,7 @@ namespace Rocola
                 List<InfPieza> azar = new List<InfPieza>();
                 for (int i = 0; i < 150 && i < ix.ConMusica.Count * 2; i++)
                 {
-                    InfArtista a = ix.ConMusica[rnd.Next(ix.ConMusica.Count)];
+                    InfArtista a = ix.ConMusica[vuelta >= 3 && ix.ConMusica.Count <= 75 ? i % ix.ConMusica.Count : rnd.Next(ix.ConMusica.Count)];   // (con poca musica, todos: al azar podia faltar justo el que se podia poner)
                     if (ix.Fuera.Contains(a.Key) || (perdon < 3 && ultimos.Contains(a.Key)) || (perdon < 2 && ped.Rechazados.Contains(a.Key))) continue;
                     RocolaOsInfArmaLocales(ix, a);
                     for (int j = 0; j < a.Locales.Count && j < (vuelta == 1 ? 3 : 8); j++) azar.Add(a.Locales[j]);
@@ -1054,6 +1054,8 @@ namespace Rocola
                 if (ped.Animo == 3 && ped.IntensAhora >= 0 && p.Conf >= 0.45f && Math.Abs(p.Intens - ped.IntensAhora) > 0.30) p.Puntos -= 0.15;
                 // (ya no queda nada sin repetir en 12 h: entra la que sono hace mas)
                 if (vuelta >= 2) { long hace; if (ped.Edad.TryGetValue(p.Clave, out hace) || (p.Ruta != null && ped.Edad.TryGetValue(p.Ruta, out hace)) || (p.Uri != null && ped.Edad.TryGetValue(p.Uri, out hace))) p.Puntos = hace / 1000.0; else p.Puntos += 1e6; }
+                // (24-12-2026) el artista que el dueno acaba de saltar, al final de todos: con poca musica, sus canciones sin tocar ganaban y volvia enseguida
+                if (vuelta >= 3 && !ped.Rechazados.Contains(p.ArtKey)) p.Puntos += 1e7;
                 if (!buenas.Contains(p)) buenas.Add(p);
             }
             }
