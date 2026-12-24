@@ -18,8 +18,9 @@ namespace Rocola
             try
             {
                 RocolaOsVidrio59.Panel p = v59[0]; float k = RocolaOsF6Vista.K; double hasta = (Height - uiBotH - (p.Y + p.H)) / k;
+                Form1 fo = RocolaOs.LaRocola; float letras = fo == null ? 0f : fo.RocolaOsF6HojasAbajo(); double sube = letras > 0f && letras < p.Y ? Math.Max(5, (p.Y - letras) / k - 3) : 1e9;   // con varias paginas, sin llegar a «PAGINA 1 / 2»
                 RocolaOsF6Vista.Abre();
-                RocolaOsF6Ropa.Pon(RocolaOsF6.lista, p.X, p.Y, p.W, p.H, p.R, p.Alfa, RocolaOsF6Ropa.Todo, 1e9, hasta > 40 ? hasta - 12 : 0);
+                RocolaOsF6Ropa.Pon(RocolaOsF6.lista, p.X, p.Y, p.W, p.H, p.R, p.Alfa, RocolaOsF6Ropa.Todo, sube, hasta > 40 ? hasta - 12 : 0);
                 RocolaOsF6Vista.Cierra(this);
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir la lista", ex); }
@@ -33,11 +34,12 @@ namespace Rocola
             {
                 float k = RocolaOsF6Vista.K, ui = SceneAlpha() * PaletteAlpha() * ControlsOpacity * AtrUiAlfa;
                 RocolaOsF6Vista.Abre();
+                Form1 fo = RocolaOs.LaRocola; float atajos = fo == null ? -1e6f : fo.RocolaOsF6AtajosAbajo();   // «Lo mas pedido hoy» casi toca los paneles: ahi la orilla va mas baja
                 if (v59BusN > 0)
                     for (int i = Math.Max(0, v59N - v59BusN); i < v59N; i++)
                     {
                         RocolaOsVidrio59.Panel p = v59[i]; double hasta = (Height - uiBotH - (p.Y + p.H)) / k;
-                        RocolaOsF6Ropa.Pon(RocolaOsF6.panel, p.X, p.Y, p.W, p.H, p.R, p.Alfa, RocolaOsF6Ropa.Todo, 1e9, hasta > 40 ? hasta - 12 : 0);
+                        RocolaOsF6Ropa.Pon(RocolaOsF6.panel, p.X, p.Y, p.W, p.H, p.R, p.Alfa, RocolaOsF6Ropa.Todo, p.Y - atajos < 14f * k ? 6 : 1e9, hasta > 40 ? hasta - 12 : 0);
                     }
                 RocolaOsF6Busca(ui, RocolaOsF6Ropa.Abajo | RocolaOsF6Ropa.Esquinas | RocolaOsF6Ropa.Suyo);
                 RocolaOsF6Vista.Cierra(this);

@@ -186,8 +186,8 @@ namespace Rocola
             cnN = 0;
             RocolaOsCnLuz z = RocolaOsCn.Luz;
             double T = (AhoraMs() / 1000.0) % 100000.0;
-            bool nevada = RocolaOsF6BarraVestida;   // (la 60) la barra con la orilla de la fecha encima: su raya de luz quedaba pintada sobre la nieve
-            for (int k = 0; k < cnPzN; k++) if (!(nevada && cnPz[k].X < 0f && cnPz[k].W > Width)) CnCanto(cnPz[k]);
+            bool nevada = RocolaOsF6BarraVestida;   // (la 60) la barra y «ahora suena» con la orilla de la fecha encima: su raya de luz quedaba pintada sobre la nieve
+            for (int k = 0; k < cnPzN; k++) if (!(nevada && cnPz[k].X <= 2f && cnPz[k].W >= Width - 4f)) CnCanto(cnPz[k]);
             CnManda(false);
             if (z.Lluvia > .08f)
             {

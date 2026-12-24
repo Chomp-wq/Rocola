@@ -130,14 +130,22 @@ namespace Rocola
         // ---------------------------------------------------------------- LA BARRA DE LA CANCION (RocolaOsVvOnda): los colores de lo ya tocado y lo que la avanza
         private static uint[] RocolaOsF6Onda() { uint[] o = RocolaOsF6Ropa.Hay ? RocolaOsF6.Fecha.onda : null; return o != null && o.Length > 0 ? o : null; }
         private static bool RocolaOsF6HayCabeza { get { return RocolaOsF6Ropa.Hay && RocolaOsF6.Fecha.cabeza != null; } }
-        private void RocolaOsF6PonCabeza(float px, float y)
+        private void RocolaOsF6PonCabeza(float px, float y, float x, float ancho)
         {
             try
             {
-                RocolaOsF6Cabeza z = RocolaOsF6.Fecha.cabeza; double k = RocolaOsF6Vista.K, p = px / k, b = y / k, H = RocolaOsF6.Or(z.alto, 30) * (1 + .15 * Math.Max(0f, Math.Min(1f, idleBlend)));
+                RocolaOsF6Cabeza z = RocolaOsF6.Fecha.cabeza; double k = RocolaOsF6Vista.K, p = px / k, b = y / k, H = RocolaOsF6.Or(z.alto, 30) * (1 + .15 * Math.Max(0f, Math.Min(1f, idleBlend))), e = 1;
+                // en la franja el artista y el genero van 20 puntos arriba de la barra: mientras pasa por debajo de ellos va mas chico, sin tocarlos
+                float hasta, bajo; Form1 fo = RocolaOs.LaRocola;
+                if (idleBlend < .5f && fo != null && fo.RocolaOsF6Artista(out hasta, out bajo) && bajo < y)
+                {
+                    double cabe = Math.Max(.5, Math.Min(1, (y - bajo) / k / (H * .5 - z.dy))), pasa = Math.Max(0, Math.Min(1, (p - hasta / k - H * .5) / 40));
+                    e = cabe + (1 - cabe) * pasa;
+                }
+                H *= e; double m = H * .75 - 12; if (m > 0 && ancho / k > 4 * m) p = Math.Max(x / k + m, Math.Min((x + ancho) / k - m, p));   // ni encima de los minutos, al empezar y al acabar
                 RocolaOsF6Vista.Abre();
                 RocolaOsF6.Luz(p, b, H * .7, z.luz, .35 + .2 * RocolaOsF6.golpe);
-                RocolaOsF6.Sp(z.img, p, b + z.dy, new RocolaOsF6O { h = H, giro = z.rueda ? p / (H * .5) : .10 * Math.Sin(RocolaOsF6.t * 2.2) + z.giro });
+                RocolaOsF6.Sp(z.img, p, b + z.dy * e, new RocolaOsF6O { h = H, giro = z.rueda ? p / (H * .5) : .10 * Math.Sin(RocolaOsF6.t * 2.2) + z.giro });
                 RocolaOsF6Vista.Cierra(this);
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("lo que avanza la cancion", ex); }
@@ -154,8 +162,10 @@ namespace Rocola
             if (!searchOpen || searchOverlay == null || !searchOverlay.Nuevo) return 0;
             int n = searchOverlay.RocolaOsF6Cajas(a, out s); RocolaOsF6BusEscala = s; return n;
         }
+        internal float RocolaOsF6AtajosAbajo() { return !searchOpen || searchOverlay == null || !searchOverlay.Nuevo ? -1e6f : searchOverlay.RocolaOsF6AtajosAbajo(); }
         private partial class SearchOverlay
         {
+            internal float RocolaOsF6AtajosAbajo() { return atajoRects.Count == 0 ? -1e6f : Top + atajoRects[0].Bottom; }
             internal int RocolaOsF6Cajas(Rectangle[] a, out float s)
             {
                 RepartoBusca r = AseguraReparto(); s = r.S; int n = 0;

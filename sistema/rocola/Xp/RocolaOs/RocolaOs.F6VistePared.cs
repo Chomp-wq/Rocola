@@ -87,6 +87,20 @@ namespace Rocola
             if (letterBar != null && letterBar.Visible && !RocolaOsParedSinCasillas()) letras = letterBar.Bounds;
             return true;
         }
+        // hasta donde bajan las letras de «ANTERIOR · PAGINA 1 / 2 · SIGUIENTE», encima de la lista del disco (0 si el disco es de una sola pagina)
+        internal float RocolaOsF6HojasAbajo()
+        {
+            if (panelSongs == null || !panelSongs.Visible || songPager == null || !songPager.Visible) return 0f;
+            Rectangle r = songPager.Bounds; float letra = Math.Max(12f, Math.Min(20f, r.Height * .43f));
+            return panelSongs.Top + r.Top + r.Height * .5f + letra * .46f;
+        }
+        // el renglon del artista y el genero en la franja de abajo: hasta donde llega y hasta donde bajan sus letras
+        internal bool RocolaOsF6Artista(out float hasta, out float bajo)
+        {
+            hasta = bajo = 0f; if (lblNow == null || !lblNow.Visible) return false;
+            hasta = pastGenero != null && pastGenero.Visible ? pastGenero.Right : Math.Min(lblNow.Right, lblNow.Left + 300); bajo = lblNow.Top + lblNow.Height * .5f + 8f;
+            return true;
+        }
         // «En cola» y «Creditos»
         internal bool RocolaOsF6Franja(out Rectangle cola, out Rectangle cred)
         {

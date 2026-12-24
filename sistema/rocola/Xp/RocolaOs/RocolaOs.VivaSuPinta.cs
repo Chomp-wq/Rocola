@@ -51,7 +51,7 @@ namespace Rocola
             float px = x + ancho * k;
             if (!avanza) { SetTexQuadA(vvQ, px - 1.5f, y - h * .62f, px + 1.5f, y + h * .62f, 1, 1, 0xFFFFFFFFu); Array.Copy(vvQ, 0, vvOnda, m, 6); m += 6; }
             stars.DrawMesh(vvOnda, m / 3);
-            if (avanza) { RocolaOsF6PonCabeza(px, y); return true; }
+            if (avanza) { RocolaOsF6PonCabeza(px, y, x, ancho); return true; }
             stars.GlowBatchBegin(1);
             stars.GlowBatchAdd(px, y, 22f, ((uint)(255 * (.62f + .18f * (float)Math.Sin(ahora / 1000.0 * 4.6))) << 24) | tinta);
             stars.GlowBatchEnd();
