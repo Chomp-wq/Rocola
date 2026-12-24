@@ -175,7 +175,7 @@ namespace Rocola
             int cutTop = Math.Max(page.Top, Math.Min(page.Bottom, selected.Top));
             int cutBottom = Math.Max(cutTop, Math.Min(page.Bottom, selected.Bottom));
             if (selected.IsEmpty) { cutTop = page.Bottom; cutBottom = page.Bottom; }
-            DrawPieceBand(page, index, page.Top, cutTop, tint);
+            if (RocolaOsPagina60(page, index, cutTop, cutBottom, tint)) return; DrawPieceBand(page, index, page.Top, cutTop, tint);   // ROCOLA OS g2734: (XP) DrawPieceBand(page, index, page.Top, cutTop, tint); — (la 60) la pagina de canciones quieta, sin mandar lo vacio
             DrawPieceBand(page, index, cutBottom, page.Bottom, tint);
         }
         private void DrawPieceBand(Rectangle page, int index, int top, int bottom, uint tint)

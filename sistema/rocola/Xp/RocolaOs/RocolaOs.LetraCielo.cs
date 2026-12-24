@@ -169,6 +169,7 @@ namespace Rocola
     internal sealed class RocolaOsLetraLinea
     {
         internal IntPtr TexA, TexN; internal float UA, VA, UN, VN; internal int WA, HA, WN, HN;
+        internal Rectangle CajaA, CajaN;   // (la 60) el rectangulo de cada mapa que tiene algo (texeles): lo unico que se pinta (RocolaOs.Tarjeta60.cs)
         internal GpuStarfield De;
         internal SKBitmap Pend;     // el mapa DESENFOCADO ya horneado (por el hilo de fondo), guardado hasta que el cuadro siguiente cree su textura
         internal volatile bool Pedido, Descartada, Fallo;   // (30-11-2026, rendimiento) en manos del hilo de fondo / soltada mientras tanto / el horneado fallo (no se pide otra vez)
@@ -185,7 +186,7 @@ namespace Rocola
     internal sealed class RocolaOsLetraTrabajo
     {
         internal RocolaOsLetraLinea Ln; internal int Gen; internal string[] Lineas; internal float Px; internal int Ancho; internal bool Blur;
-        internal SKBitmap Nitido, Borroso; internal float MsD, MsB;
+        internal SKBitmap Nitido, Borroso; internal float MsD, MsB; internal Rectangle CajaA, CajaN;
         internal void Libera() { if (Nitido != null) { Nitido.Dispose(); Nitido = null; } if (Borroso != null) { Borroso.Dispose(); Borroso = null; } }
     }
 
@@ -715,11 +716,11 @@ namespace Rocola
                     try
                     {
                         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                        t.Nitido = RocolaOsLetraHornea.Dibuja(t.Lineas, t.Px, t.Ancho);
+                        t.Nitido = RocolaOsLetraHornea.Dibuja(t.Lineas, t.Px, t.Ancho); t.CajaA = RocolaOsTrozos60.Caja(t.Nitido);
                         long t1 = System.Diagnostics.Stopwatch.GetTimestamp(); t.MsD = Ms(t1 - t0);
                         if (t.Blur && t.Gen == letraGen && !t.Ln.Descartada)
                         {
-                            t.Borroso = RocolaOsLetraHornea.Desenfoca(t.Nitido, t.Px);
+                            t.Borroso = RocolaOsLetraHornea.Desenfoca(t.Nitido, t.Px); t.CajaN = RocolaOsTrozos60.Caja(t.Borroso);
                             t.MsB = Ms(System.Diagnostics.Stopwatch.GetTimestamp() - t1);
                         }
                     }
@@ -748,7 +749,7 @@ namespace Rocola
             long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             float u, v; IntPtr tex = st.CreateOverlay(bmp, out u, out v);
             letraMsHornea = Math.Max(letraMsHornea, t.MsD); letraMsBlur = Math.Max(letraMsBlur, t.MsB); letraMsSube = Math.Max(letraMsSube, Ms(System.Diagnostics.Stopwatch.GetTimestamp() - t1));
-            ln.TexA = tex; ln.UA = u; ln.VA = v; ln.WA = bmp.Width; ln.HA = bmp.Height; letraHorneados++;
+            ln.TexA = tex; ln.UA = u; ln.VA = v; ln.WA = bmp.Width; ln.HA = bmp.Height; ln.CajaA = t.CajaA; ln.CajaN = t.CajaN; letraHorneados++;
             t.Nitido = null; bmp.Dispose();
             if (t.Borroso != null) { ln.Pend = t.Borroso; t.Borroso = null; letraPend = ln; }
         }
@@ -852,9 +853,10 @@ namespace Rocola
                     continue;
                 }
                 if (it.Sinc) letraTinte = RocolaOsLetraModelo.TinteD(LetraVistaD(k, letraPzY[q]));
+                LetraRecorte(ln, x0, y0, s);
                 if (bw < 0.995f) LetraCaja(st, ln.TexA, x0, y0, x1, y1, ln.UA, ln.VA, aTot * (1f - bw));
                 if (bw > 0.005f) LetraCaja(st, ln.TexN, x0, y0, x1, y1, ln.UN, ln.VN, aTot * bw);
-                letraTinte = 0xFFFFFFu;
+                letraTinte = 0xFFFFFFu; recLn = null;
             }
             // «Letra: LRCLIB»: en la fila de AHORA SUENA del panel (lo pinta la capa de antes de la ficha, ya con el panel debajo) o, si no cabe o no hay capas, abajo a la derecha
             if (letraCreditoTex != IntPtr.Zero && ReferenceEquals(letraCreditoDe, st) && !LetraRotuloLejos)

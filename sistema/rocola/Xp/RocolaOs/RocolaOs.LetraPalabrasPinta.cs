@@ -193,6 +193,7 @@ namespace Rocola
             float h = Math.Max(3f, gPx * 0.12f) * s, pad = gPad;
             float suben = gPx * RocolaOsLetraPalabras.SubeEm * s;
             bool halo = false;
+            LetraRecorte(ln, x0, y0, s);
             for (int pasada = 0; pasada < 2; pasada++)
             {
                 if (pasada == 1 && (!halo || ln.TexN == IntPtr.Zero)) break;
@@ -243,6 +244,7 @@ namespace Rocola
                 }
                 LetraRemata(st);
             }
+            recLn = null;
         }
         // el brillo de la nota sostenida (debajo de las letras): una luz calida que avanza con la voz y otra azulada sobre la palabra
         private void LetraNota(GpuStarfield st, float tx0, float tx1, float cy, float k, float br, float s)
@@ -272,7 +274,8 @@ namespace Rocola
             float ya, float yb, float up, float mult)
         {
             if (n < 2 || mult <= 0.004f) return;
-            if (letraBatchN > 0 && letraTexPend != tex) { st.DrawTexturedBatch(letraTexPend, letraBatch, letraBatchN / 3); letraBatchN = 0; }
+            if (letraBatchN > 0 && letraTexPend != tex) LetraManda(st, letraTexPend);
+            if (up > recSube) recSube = up; if (up < recBaja) recBaja = up;
             float yaC = Math.Max(ya - up, gTop), ybC = Math.Min(yb - up, letraBot);
             if (ybC <= yaC) return;
             int ny = LetraCortes(yaC, ybC);
@@ -285,7 +288,7 @@ namespace Rocola
                 {
                     float xa = xs[i], xb = xs[i + 1];
                     if (xb <= xa) continue;
-                    if (letraBatchN + 6 > letraBatch.Length) { st.DrawTexturedBatch(tex, letraBatch, letraBatchN / 3); letraBatchN = 0; }
+                    if (letraBatchN + 6 > letraBatch.Length) LetraManda(st, tex);
                     float ua = (xa - X0) * du, ub = (xb - X0) * du;
                     uint c00 = LetraCol(yt, mult * al[i]), c10 = LetraCol(yt, mult * al[i + 1]), c11 = LetraCol(yu, mult * al[i + 1]), c01 = LetraCol(yu, mult * al[i]);
                     Tarjeta.Vtx[] q = letraBatch; int o = letraBatchN;
@@ -300,8 +303,23 @@ namespace Rocola
         private IntPtr letraTexPend;
         private void LetraRemata(GpuStarfield st)
         {
-            if (letraBatchN > 0 && letraTexPend != IntPtr.Zero) st.DrawTexturedBatch(letraTexPend, letraBatch, letraBatchN / 3);
-            letraBatchN = 0; letraTexPend = IntPtr.Zero;
+            if (letraBatchN > 0 && letraTexPend != IntPtr.Zero) LetraManda(st, letraTexPend);
+            letraBatchN = 0; letraTexPend = IntPtr.Zero; recSube = recBaja = 0f;
+        }
+        // (la 60) SOLO LO QUE TIENE ALGO: el mapa de un verso mide el ancho de la columna y su margen; la tarjeta recorta lo pendiente al rectangulo escrito
+        // (con un texel del filtrado y un punto de sobra, y lo que suben las palabras). El dibujo es el mismo: dentro del recorte sale igual, bit a bit
+        private RocolaOsLetraLinea recLn; private float recX, recY, recS, recSube, recBaja;
+        private void LetraRecorte(RocolaOsLetraLinea ln, float x0, float y0, float s) { recLn = ln; recX = x0; recY = y0; recS = s; recSube = recBaja = 0f; }
+        private void LetraManda(GpuStarfield st, IntPtr tex)
+        {
+            int n = letraBatchN / 3; letraBatchN = 0;
+            if (recLn == null || RocolaOsTrozos60.Entero) { st.DrawTexturedBatch(tex, letraBatch, n); return; }
+            Rectangle c = tex == recLn.TexA ? recLn.CajaA : recLn.CajaN;
+            if (c.Width <= 0) return;
+            bool recorta = st.Dispositivo.RocolaOsRecorta((int)Math.Floor(recX + (c.Left - 1) * recS) - 1, (int)Math.Floor(recY + (c.Top - 1) * recS - recSube) - 1,
+                (int)Math.Ceiling(recX + (c.Right + 1) * recS) + 1, (int)Math.Ceiling(recY + (c.Bottom + 1) * recS - recBaja) + 1);
+            st.DrawTexturedBatch(tex, letraBatch, n);
+            if (recorta) st.Dispositivo.RocolaOsRecortaFin();
         }
         // los cortes en y del desvanecido de arriba y de abajo de la columna (llena letraYs; devuelve cuantos puntos)
         private int LetraCortes(float ya, float yb)
