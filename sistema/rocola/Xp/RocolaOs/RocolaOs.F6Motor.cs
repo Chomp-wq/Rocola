@@ -257,7 +257,8 @@ namespace Rocola
         }
         // cuanto se ve el fondo de una pantalla en este cuadro (0 a 1): para apagar y prender con lo mismo lo que se pinte aparte
         internal static double Peso(int pantalla) { return pantalla == destino ? (antes == destino ? 1 : avance) : (pantalla == antes && avance < 1 ? 1 - avance : 0); }
-        private static double DeE(int m) { return m == atraccion ? 1 : (m == extendido ? .74 : .26); }
+        // (a 1024x768 hay 960 puntos de alto y no 1024: del mensaje de la atraccion al piso caben 150 y no 205; las cosas van mas chicas para no quedar detras de el)
+        private static double DeE(int m) { return m == atraccion ? (H < 1000 ? .80 : 1) : (m == extendido ? .74 : .26); }
         // LO QUE SIGUE ES DE ESTA PANTALLA (los tamanos y las orillas de la fecha dependen de ella). Al abrir y cerrar «ahora suena» se visten las dos franjas en el mismo
         // cuadro: antes de vestir la de «ahora suena», EnPantalla(extendido); antes de la chica, EnPantalla(normal); y al acabar, EnPantalla de la que habia (lo que regresa)
         internal static int EnPantalla(int m)
