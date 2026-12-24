@@ -141,12 +141,13 @@ namespace Rocola
             // en la pared: junto a los creditos se asoman tres calabazas, se rien y avientan sus dulces
             if (D.modo == D.normal && um < 3.3)
             {
-                D.Luz(1195, 948, 95, C(255, 150, 40), .8 * D.Lim(um * 8) * D.Lim((1.7 - um) * 1.2), 34);
+                double pie0 = D.H - 1024;   // lo de junto a los creditos se mide desde abajo (a 1024x768 el alto de cuentas es 960)
+                D.Luz(1195, 948 + pie0, 95, C(255, 150, 40), .8 * D.Lim(um * 8) * D.Lim((1.7 - um) * 1.2), 34);
                 for (int i = 0; i < 3; i++)
                 {
-                    int n = TRES[i]; double v = um - .14 * i, s = D.Sv(v / .25) * D.Sv((3.3 - um - .06 * i) / .3), x = 868 - 66 * i, h = TH[i], ri = v > .3 && v < 2.3 ? 1 : 0, b = 984; if (v <= 0 || s <= 0) continue; double sal = v < .5 ? 22 * Math.Sin(D.PI * v / .5) : 0;
+                    int n = TRES[i]; double v = um - .14 * i, s = D.Sv(v / .25) * D.Sv((3.3 - um - .06 * i) / .3), x = 868 - 66 * i, h = TH[i], ri = v > .3 && v < 2.3 ? 1 : 0, b = 984 + pie0; if (v <= 0 || s <= 0) continue; double sal = v < .5 ? 22 * Math.Sin(D.PI * v / .5) : 0;
                     D.Luz(x, b - h * .42 - sal, h * .7 * s, C(255, 142, 30), .5 + .3 * ri); D.Sp(n == I.calabaza && ri != 0 ? I.calabazarie : n, x, b - sal, new() { h = h * s, ay = .94, giro = ri * .09 * Math.Sin(v * 30 + i), sy = 1 + ri * .07 * Math.Abs(Math.Sin(v * 15 + i)) });
-                    Avientan(x, b - h * .6, v - .35, new() { n = 4, v = 235, tam = (20, 25), dur = 2.3, abre = 80, lado = -52, sem = i * 13 + D.Veces(D.moneda) * 5, piso = 986 });
+                    Avientan(x, b - h * .6, v - .35, new() { n = 4, v = 235, tam = (20, 25), dur = 2.3, abre = 80, lado = -52, sem = i * 13 + D.Veces(D.moneda) * 5, piso = 986 + pie0 });
                 }
             }
             if (u < 3)

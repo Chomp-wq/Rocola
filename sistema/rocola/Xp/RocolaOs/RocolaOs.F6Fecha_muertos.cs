@@ -70,10 +70,11 @@ namespace Rocola
         // en la pared, con la moneda: junto a los creditos se van prendiendo veladoras, una tras otra
         private static void Prenden(double u)
         {
-            if (u > 3.9) return; D.Luz(1195, 948, 95, C(255, 186, 84), .8 * D.Lim(u * 8) * D.Lim((1.7 - u) * 1.2), 34);
+            if (u > 3.9) return; double abajo = D.H - 1024;   // se mide desde abajo (a 1024x768 el alto de cuentas es 960)
+            D.Luz(1195, 948 + abajo, 95, C(255, 186, 84), .8 * D.Lim(u * 8) * D.Lim((1.7 - u) * 1.2), 34);
             for (int i = 0; i < 6; i++)
             {
-                double x = 882 - 56 * i, s = D.Sv((u - .05 * i) / .22) * D.Sv((3.9 - u - .05 * i) / .35), p = D.Sv((u - .30 - .20 * i) / .22), y = 985; if (s <= 0) continue;
+                double x = 882 - 56 * i, s = D.Sv((u - .05 * i) / .22) * D.Sv((3.9 - u - .05 * i) / .35), p = D.Sv((u - .30 - .20 * i) / .22), y = 985 + abajo; if (s <= 0) continue;
                 D.Sp(i % 2 != 0 ? I.veladora2 : I.veladora, x, y, new() { h = 46 * s, ay = .96 });
                 if (p > 0) { double c = Math.Max(0, 1 - (u - .3 - .2 * i) / .9), k = Flama(x, y - 37 * s, (19 + 10 * c) * p * s, i); D.Luz(x, y - 44 * s, (24 + 26 * c) * s, C(255, 180, 80), (.60 * k + .4 * c) * p); }
             }
