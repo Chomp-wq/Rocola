@@ -1,6 +1,6 @@
 // LAS FECHAS NUEVAS: EL MOTOR, LOS VERTICES. Cada dibujo se vuelve triangulos de UNA sola hoja en dos arreglos que se reusan (V e I); quien pinta los manda
 // tal cual. No se pintan puntos transparentes de balde: cada imagen lleva una malla ajustada a su forma (columnas con su alto justo, hechas por
-// Pruebas/Fechas60/hojas.py), y se usa solo cuando ahorra mas puntos de los que cuestan sus vertices; si no, un rectangulo. Los brillos grandes van en ocho
+// Pruebas/Fechas60/hojas.py), y se usa pieza por pieza, solo cuando en ese tamano ahorra mas puntos de los que cuestan sus vertices; si no, un rectangulo. Los brillos grandes van en ocho
 // lados (las esquinas de un brillo redondo estan vacias).
 using System;
 using System.Runtime.CompilerServices;
@@ -18,7 +18,8 @@ namespace Rocola
         internal static readonly RocolaOsF6Vtx[] V = new RocolaOsF6Vtx[CUPO_V]; internal static readonly ushort[] I = new ushort[CUPO_I];
         internal static int nV, nI;                     // cuantos van en este cuadro (Cuadro los pone en 0)
         internal static int Perdidos;                   // dibujos que no cupieron (no debe pasar nunca)
-        private const double COSTO_V = 24;              // lo que cuesta un vertice, en puntos pintados
+        private const double COSTO_V = 24;              // lo que cuesta un vertice, en pixeles pintados (48 por corte: MAPA-CAPAS §3.4)
+        private static double costoV = COSTO_V;         // lo mismo, en puntos de cuentas de esta pantalla
         private static double iw, ih;                   // un punto de la hoja, de 0 a 1
 
         internal static void Limpia() { nV = nI = 0; }
@@ -47,7 +48,7 @@ namespace Rocola
         {
             double qx = cruda ? q.CX : q.X, qy = cruda ? q.CY : q.Y;
             tx += m0 * L + m2 * U; ty += m1 * L + m3 * U; m0 *= s; m1 *= s; m2 *= s; m3 *= s;
-            if (q.N > 2 && area * q.Sobra > COSTO_V * (2 * q.N - 4) || q.N == 2 && q.Sobra > 0)
+            if (q.N > 2 && area * q.Sobra > costoV * (2 * q.N - 4) || q.N == 2 && q.Sobra > 0)
             {
                 if (!Cabe(2 * q.N, 6 * q.N - 6)) return;
                 float[] X = Hoja.MX, T = Hoja.MT, B = Hoja.MB;
@@ -68,7 +69,7 @@ namespace Rocola
         private static void Brillo(double a, double b, double rx, double ry, uint c)
         {
             double u = Hoja.BrilloX + 64, v = Hoja.BrilloY + 64;
-            if (4 * rx * ry * .1716 < COSTO_V * 4) { Recto(a - rx, b - ry, 2 * rx, 2 * ry, u - 64, v - 64, 128, 128, c); return; }
+            if (4 * rx * ry * .1716 < costoV * 4) { Recto(a - rx, b - ry, 2 * rx, 2 * ry, u - 64, v - 64, 128, 128, c); return; }
             if (!Cabe(8, 18)) return;
             const double k = 64 * Oct; double ox = rx * Oct, oy = ry * Oct;   // cuatro columnas: la de la izquierda, dos de en medio y la de la derecha
             Ver(a - rx, b - oy, u - 64, v - k, c); Ver(a - rx, b + oy, u - 64, v + k, c);
@@ -105,7 +106,7 @@ namespace Rocola
         // ---------- una orilla: punta, pedazos de en medio (uno derecho y otro en espejo) y punta, en una sola malla: donde uno acaba empieza el otro
         private static void Orilla(in RocolaOsF6Imagen q, double a, double b, double w, double h, double ew, double L, double s, bool una, int N, uint c)
         {
-            const double f = .12; double A = q.W * f, B = q.W * (1 - f), cw = L > 1 ? L / N : 0; bool m = q.N > 2 && w * h * q.Sobra > COSTO_V * 2 * (q.N - 2) * Math.Max(1, L / (q.W * s));
+            const double f = .12; double A = q.W * f, B = q.W * (1 - f), cw = L > 1 ? L / N : 0; bool m = q.N > 2 && w * h * q.Sobra > costoV * 2 * (q.N - 2) * Math.Max(1, L / (q.W * s));
             Tramo(q, 0, A, a, a + ew, b, h, m, true, c);
             if (una) { if (L > 1) Tramo(q, A, A + L / s, a + ew, a + ew + L, b, h, m, false, c); Tramo(q, B, q.W, a + w - ew, a + w, b, h, m, true, c); return; }
             for (int i = 0; i < N && L > 1; i++) { double x = a + ew + i * cw; if (i % 2 != 0) Tramo(q, B, A, x, x + cw, b, h, m, false, c); else Tramo(q, A, B, x, x + cw, b, h, m, false, c); }

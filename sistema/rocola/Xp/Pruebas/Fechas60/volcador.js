@@ -31,7 +31,7 @@ const DICHO={},W={};W.window=W;Object.assign(W,{Math,Object,Array,Number,String,
  document:{createElement:()=>new Lienzo()},Image:class{constructor(){this.width=1024;this.height=1024;HOJA=this}set src(v){setImmediate(()=>this.onload())}},fetch:async()=>({json:async()=>J})});
 vm.createContext(W);for(const f of [A+'/deco.js',motor?`${__dirname}/motor/${k}.js`:`${A}/f/${k}.js`])vm.runInContext(fs.readFileSync(f,'utf8'),W,{filename:f});
 const {DECO}=W,MODOS=['atraccion','extendido','normal','disco','buscador','ayuda'],SUC=['moneda','elige','cambia','mueve'],TIPOS=['barra','letras','boton','buscar','panel','lista','tarjeta','pastilla','lente','marco','cubo','casilla'],QUE=['tras','arriba','delante','viste','cubo','gorro','avance'],ON=onda();
-(async()=>{let ne=0;for(const e of escenas()){await DECO.pon(k);process.stderr.write(`#${ne} ${e.nombre}\n`);di(1,ne++);DECO.olvida();
+(async()=>{let ne=0;for(const e of escenas(process.env.ROCOLA_SUAVE==='1')){await DECO.pon(k);process.stderr.write(`#${ne} ${e.nombre}\n`);di(1,ne++);DECO.olvida();
   for(const c of e.l){const o=c.o,z=o.lz,el=o.elegida||[0,0,0];for(const q of c.pasa){DECO.pasa(q);di(3,SUC.indexOf(q))}
    DECO.cuadro(PANT,c.t,o);const D=DECO.D,T=D.tinte||[1,1,1];
    di(2,c.t,MODOS.indexOf(o.modo),o.hora,o.y0,o.ca,o.viento,o.golpe,o.suena,o.quieta,o.lista,o.elegida?1:0,...el,...z.amb,z.noche,z.ta,z.ll,...o.b,D.al,D.lis,D.qui,...T.map(v=>Math.round(v*255)));
