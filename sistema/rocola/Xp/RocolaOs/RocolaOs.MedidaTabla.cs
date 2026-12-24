@@ -168,6 +168,7 @@ namespace Rocola
         internal static void Carga()
         {
             if (cargada) return;
+            bool yo = false;
             lock (cerrojoCarga)
             {
                 if (cargada) return;
@@ -193,10 +194,10 @@ namespace Rocola
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "leer " + Archivo, ex); }
                 Interlocked.Increment(ref Version); RocolaOsCopias.TocadaTodo();
-                cargada = true;
-                AlCargar();
+                cargada = true; yo = true;
                 if (leida && rapida != null) DespuesDeCargar(rapida, libre, orden, lineas, desde, nuevos, entero, delBak, compactada, cambios0, Environment.TickCount64 - t0);
             }
+            if (yo) AlCargar();   // (la 59) FUERA del cerrojo (el hilo que mide lo de la cola lo espera) y con la copia rapida ya escrita (una medida nueva a media cuenta la dejaba sin escribir)
             RocolaOsInvertidoRevisa.Intenta();   // (1-12-2026, M1) si la tabla de fichas ya esta, a revisar lo marcado «invertido» con el criterio viejo
         }
         // (la 59) LO TIPICO DE LA BIBLIOTECA Y LAS PAREJAS A-B, YA HECHOS cuando se arme la primera que los pida (una sin medir): los contaba ahi mismo, recorriendo
