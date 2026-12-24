@@ -72,7 +72,7 @@ namespace Rocola
                 {
                     int j = s == 1 ? 7 - i : i; double b = D.suena ? D.b[j] : .30 + .25 * Math.Pow(Math.Sin(D.t * 1.3 - j * .8), 2), x = s == 1 ? W - X : X;
                     RocolaOsF6Amarre r = D.Cuelga(I.foco, x, at ? 22 : 16, at ? l : l * 2.1, new() { h = 74 * e, ay = .17, hilo = 0x454b5c, gr = 2.2, fase = j * 1.3, amp = .05 + .05 * b + tr, gira = 1.1 });
-                    double k = x > 290 && x < 990 ? 1 - D.lis : 1; D.Luz(r[0] - Math.Sin(r[2]) * 30 * e, r[1] + 38 * e, (15 + 23 * b) * e, C(255, 206, 120), (.30 + .95 * b) * k);
+                    double k = x > D.lisDe && x < D.lisA ? 1 - D.lis : 1; D.Luz(r[0] - Math.Sin(r[2]) * 30 * e, r[1] + 38 * e, (15 + 23 * b) * e, C(255, 206, 120), (.30 + .95 * b) * k);
                 }
             }
             // la plomada y la cuchara

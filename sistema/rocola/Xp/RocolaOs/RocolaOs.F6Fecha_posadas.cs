@@ -86,7 +86,7 @@ namespace Rocola
             {
                 double fx = F_X[i], on = Cad(fx), fl = Des(fx), H1 = 100 * e; O o = new() { h = H1, hilo = 0xcaa56a, amp = .055 + .14 * fl };
                 RocolaOsF6Amarre p = D.Cuelga(F_N[i], fx, F_Y[i], F_L[i], o with { al = on >= .99 ? 0 : 1 }); D.Cuelga(F_N[i] + 1, fx, F_Y[i], F_L[i], o with { al = on });
-                double y = p[1] + H1 * .50, hi = D.lis != 0 && fx > 290 && fx < 990 ? 1 - D.lis : 1; D.Luz(p[0] - H1 * .5 * Math.Sin(p[2] * 1.5), y, (22 + 52 * fl) * e, F_C[i], hi * on * (.44 * D.Late(D.vela, i * 1.3) + .10 * D.b[2 + i % 4] + .5 * fl));
+                double y = p[1] + H1 * .50, hi = D.lis != 0 && fx > D.lisDe && fx < D.lisA ? 1 - D.lis : 1; D.Luz(p[0] - H1 * .5 * Math.Sin(p[2] * 1.5), y, (22 + 52 * fl) * e, F_C[i], hi * on * (.44 * D.Late(D.vela, i * 1.3) + .10 * D.b[2 + i % 4] + .5 * fl));
             }
             // las pinatas: la de la derecha es la que recibe
             double S = at ? 192 : 168, X0 = 1138, Y0 = -6, L = at ? 16 : 12, golpea = um < 3 ? Math.Exp(-um * 1.15) * Math.Sin(um * 6.4) * .55 : 0;

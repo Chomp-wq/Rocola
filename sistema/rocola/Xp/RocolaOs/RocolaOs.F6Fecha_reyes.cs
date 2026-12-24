@@ -139,10 +139,10 @@ namespace Rocola
             for (int i = 0; i < 3; i++)
             {
                 double c0 = CORONAS[i * 4], c1 = CORONAS[i * 4 + 1], c3 = CORONAS[i * 4 + 3]; int c2 = (int)CORONAS[i * 4 + 2];
-                double oz = D.Ola(uc - .25, c0 / W, .62, .13); if (oz > .05 && (D.lis < 1 || c0 < 290)) D.Luz(c0, Y0 + 128 + c1 * (at ? 1 : .5) + c3 * e * .4, c3 * e * .95, C(255, 214, 120), .75 * oz);
+                double oz = D.Ola(uc - .25, c0 / W, .62, .13); if (oz > .05 && (D.lis < 1 || c0 < D.lisDe)) D.Luz(c0, Y0 + 128 + c1 * (at ? 1 : .5) + c3 * e * .4, c3 * e * .95, C(255, 214, 120), .75 * oz);
                 RocolaOsF6Amarre p = D.Cuelga(CORONA[c2], c0, Y0 + 118, c1, new() { h = c3 * e, hilo = 0, amp = .05, gira = 1.2, ay = -.02 });
                 // las dos cadenitas que la cargan
-                if (D.lis < 1 || c0 < 290) D.Sp(I.cadenas, c0, Y0 + 100, new() { h = c1 * (at ? 1 : .5) + 18 + 20 * e, ay = 0, giro = p[2], al = c0 > 290 && c0 < 990 ? 1 - D.lis : 1 });
+                if (D.lis < 1 || c0 < D.lisDe) D.Sp(I.cadenas, c0, Y0 + 100, new() { h = c1 * (at ? 1 : .5) + 18 + 20 * e, ay = 0, giro = p[2], al = c0 > D.lisDe && c0 < D.lisA ? 1 - D.lis : 1 });
             }
             for (int k = 0; k < 2; k++)
             {

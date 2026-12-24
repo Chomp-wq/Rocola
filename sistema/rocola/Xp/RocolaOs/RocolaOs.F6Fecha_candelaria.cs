@@ -97,7 +97,7 @@ namespace Rocola
         {
             if (sb != 0 && Math.Abs(x - D.portada[0]) < 240) y -= 66 * sb;
             RocolaOsF6Amarre p = D.Cuelga(n, x, y, l, new() { h = h * e, hilo = 0xd9b45c, fase = x * .013, amp = .05 + .42 * Math.Abs(Aire(x)) });
-            if (D.lis < 1 || x < 290 || x > 990) D.Luz(p[0], p[1] + h * e * .55, h * e * .37, n == I.vasorojo ? C(255, 96, 50) : C(255, 176, 80), (.52 + .2 * D.b[i % 8] + (um < 3 ? .8 * D.Ola(Math.Max(0, um - .5), Math.Abs(x - 640) / 700, 1.1, .18) : 0)) * D.Late(D.vela, i) * (x > 290 && x < 990 ? 1 - D.lis : 1));
+            if (D.lis < 1 || x < D.lisDe || x > D.lisA) D.Luz(p[0], p[1] + h * e * .55, h * e * .37, n == I.vasorojo ? C(255, 96, 50) : C(255, 176, 80), (.52 + .2 * D.b[i % 8] + (um < 3 ? .8 * D.Ola(Math.Max(0, um - .5), Math.Abs(x - 640) / 700, 1.1, .18) : 0)) * D.Late(D.vela, i) * (x > D.lisDe && x < D.lisA ? 1 - D.lis : 1));
         }
 
         private static readonly double[] GLOBO_V = { .10, .62, .66, .20 }, GLOBO_H = { 58, 50, 42, 54 };

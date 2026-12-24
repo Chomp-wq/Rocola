@@ -83,7 +83,7 @@ namespace Rocola
         private static void Cu(double x, double l, double h, int v, double e, double amp)
         {
             RocolaOsF6Amarre q = D.Cuelga(v == 0 ? I.quijadaa : I.quijadab, x, 24, l, new() { h = h * e, hilo = 0xffe9c8, fase = x, amp = amp, gira = 1 });
-            if (D.lis >= 1 && x > 290 && x < 990) return; double g = D.golpe * (D.suena ? 1 : 0);
+            if (D.lis >= 1 && x > D.lisDe && x < D.lisA) return; double g = D.golpe * (D.suena ? 1 : 0);
             D.Sp(v == 0 ? I.calaveraa : I.calaverab, q.x - Math.Sin(q.g) * -h * .05 * g, q.y - h * .05 * g * e, new() { h = h * e, ay = 0, giro = q.g });
         }
         internal override void Arriba()
