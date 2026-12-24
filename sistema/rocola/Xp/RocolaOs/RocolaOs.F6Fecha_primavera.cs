@@ -107,7 +107,7 @@ namespace Rocola
             D.Cae(new() { s = PETALO, cuadros = 6, n = 15, tam = (13, 27), vel = 27, gira = .22, mece = 34, sem = 5 });
             // las semillas de diente de leon, que se las lleva el aire
             int nv = (int)D.Round(6 * D.cuota);
-            for (int i = 0; i < nv; i++) { double q = i * 7.7, v = 9 + 7 * D.Az(q), X = D.Mod(D.Az(q + 1) * D.W + x * v * (1 + D.viento * .4) + 260 * (so < 3 ? 1 - Math.Exp(-so * 1.4) : 1), D.W + 80) - 40, Y = y0 - 90 - D.Az(q + 2) * (y0 - 300) + 26 * Math.Sin(x * .4 + q); D.Sp(I.vilano, X, Y, new O { h = 26 + 14 * D.Az(q + 3), giro = .35 + .25 * Math.Sin(x * .7 + q), al = .9 * D.Z(X, Y) }); }
+            for (int i = 0; i < nv; i++) { double q = i * 7.7, v = 9 + 7 * D.Az(q), X = D.Mod(D.Az(q + 1) * D.W + D.Reloj(i, v * (1 + D.viento * .4)) + 260 * (so < 3 ? 1 - Math.Exp(-so * 1.4) : 1), D.W + 80) - 40, Y = y0 - 90 - D.Az(q + 2) * (y0 - 300) + 26 * Math.Sin(x * .4 + q); D.Sp(I.vilano, X, Y, new O { h = 26 + 14 * D.Az(q + 3), giro = .35 + .25 * Math.Sin(x * .7 + q), al = .9 * D.Z(X, Y) }); }
             // la rafaga: petalos que cruzan con el viento
             if (so < 2.6)
             {
