@@ -34,12 +34,12 @@ namespace Rocola
             {
                 float k = RocolaOsF6Vista.K, ui = SceneAlpha() * PaletteAlpha() * ControlsOpacity * AtrUiAlfa;
                 RocolaOsF6Vista.Abre();
-                Form1 fo = RocolaOs.LaRocola; float atajos = fo == null ? -1e6f : fo.RocolaOsF6AtajosAbajo();   // «Lo mas pedido hoy» casi toca los paneles: ahi la orilla va mas baja
+                Form1 fo = RocolaOs.LaRocola; float atajos = fo == null ? -1e6f : fo.RocolaOsF6AtajosAbajo(); bool sug = fo != null && fo.RocolaOsF6HaySug;   // «Lo mas pedido hoy» casi toca los paneles: ahi la orilla va mas baja
                 if (v59BusN > 0)
                     for (int i = Math.Max(0, v59N - v59BusN); i < v59N; i++)
                     {
                         RocolaOsVidrio59.Panel p = v59[i]; double hasta = (Height - uiBotH - (p.Y + p.H)) / k;
-                        RocolaOsF6Ropa.Pon(RocolaOsF6.panel, p.X, p.Y, p.W, p.H, p.R, p.Alfa, RocolaOsF6Ropa.Todo, p.Y - atajos < 14f * k ? 6 : 1e9, hasta > 40 ? hasta - 12 : 0);
+                        RocolaOsF6Ropa.Pon(RocolaOsF6.panel, p.X, p.Y, p.W, p.H, p.R, p.Alfa, RocolaOsF6Ropa.Todo, p.Y - atajos < 14f * k ? 6 : 1e9, hasta > 40 && !sug ? hasta - 12 : 0);
                     }
                 RocolaOsF6Busca(ui, RocolaOsF6Ropa.Abajo | RocolaOsF6Ropa.Esquinas | RocolaOsF6Ropa.Suyo);
                 RocolaOsF6Vista.Cierra(this);

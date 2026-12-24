@@ -97,8 +97,8 @@ namespace Rocola
         // el renglon del artista y el genero en la franja de abajo: hasta donde llega y hasta donde bajan sus letras
         internal bool RocolaOsF6Artista(out float hasta, out float bajo)
         {
-            hasta = bajo = 0f; if (lblNow == null || !lblNow.Visible) return false;
-            hasta = pastGenero != null && pastGenero.Visible ? pastGenero.Right : Math.Min(lblNow.Right, lblNow.Left + 300); bajo = lblNow.Top + lblNow.Height * .5f + 8f;
+            hasta = bajo = 0f; if (lblNow == null) return false;
+            hasta = FinRenglonArtista(); bajo = lblNow.Top + (LetraLejosActiva() ? BajaArtistaLejos() : 0) + lblNow.Height * .5f + 8f;
             return true;
         }
         // «En cola» y «Creditos»

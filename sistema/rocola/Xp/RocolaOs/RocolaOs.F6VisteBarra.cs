@@ -163,8 +163,10 @@ namespace Rocola
             int n = searchOverlay.RocolaOsF6Cajas(a, out s); RocolaOsF6BusEscala = s; return n;
         }
         internal float RocolaOsF6AtajosAbajo() { return !searchOpen || searchOverlay == null || !searchOverlay.Nuevo ? -1e6f : searchOverlay.RocolaOsF6AtajosAbajo(); }
+        internal bool RocolaOsF6HaySug { get { return searchOverlay != null && searchOverlay.RocolaOsF6HaySug; } }   // «LO MAS PEDIDO DE LA SEMANA» o «SUGERENCIAS», pegado debajo de las teclas
         private partial class SearchOverlay
         {
+            internal bool RocolaOsF6HaySug { get { return sugM != null; } }
             internal float RocolaOsF6AtajosAbajo() { return atajoRects.Count == 0 ? -1e6f : Top + atajoRects[0].Bottom; }
             internal int RocolaOsF6Cajas(Rectangle[] a, out float s)
             {
