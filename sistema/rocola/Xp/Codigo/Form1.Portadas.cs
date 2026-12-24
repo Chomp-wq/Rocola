@@ -631,7 +631,7 @@ namespace Rocola
             }
             finally
             {
-                if (!salio)
+                RocolaOsLecturaDeja(); if (!salio)   // ROCOLA OS g2701: (XP) if (!salio) — (la 59) el lector que termina deja su arreglo de lectura para el siguiente (RocolaOs/RocolaOs.LecturaCaratula.cs)
                     lock (coverLock)
                     {
                         coverPumpCount--;
@@ -848,7 +848,7 @@ namespace Rocola
                 else
                 {
                     b = lecturaCaratula;
-                    if (b == null || b.Length < n) { b = new byte[Math.Max((int)n, 256 * 1024)]; lecturaCaratula = b; }
+                    if (b == null || b.Length < n) { b = RocolaOsLecturaPide((int)n, b); lecturaCaratula = b; }   // ROCOLA OS g2700: (XP) if (b == null || b.Length < n) { b = new byte[Math.Max((int)n, 256 * 1024)]; lecturaCaratula = b; } — (la 59) el arreglo pasa de un lector al siguiente (RocolaOs/RocolaOs.LecturaCaratula.cs)
                 }
                 int hecho = 0, r;
                 while (hecho < n && (r = fs.Read(b, hecho, (int)n - hecho)) > 0) hecho += r;

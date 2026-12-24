@@ -297,10 +297,11 @@ namespace Rocola
             int svr = PrioridadHilo.Nice(ThreadPriority.Highest), bgc = PrioridadHilo.Nice(ThreadPriority.Normal), nSvr = 0, nBgc = 0, puestos = 0;
             string[] hs;
             try { hs = System.IO.Directory.GetDirectories("/proc/self/task"); } catch { return; }
+            Span<byte> letras = stackalloc byte[64];   // (la 59: el nombre de un hilo son 15 letras; ReadAllText pedia ~15 KB por hilo, 2 MB por minuto)
             foreach (string h in hs)
             {
                 string nombre;
-                try { nombre = System.IO.File.ReadAllText(h + "/comm").Trim(); } catch { continue; }
+                try { using (Microsoft.Win32.SafeHandles.SafeFileHandle a = System.IO.File.OpenHandle(h + "/comm")) nombre = System.Text.Encoding.UTF8.GetString(letras.Slice(0, System.IO.RandomAccess.Read(a, letras, 0))).Trim(); } catch { continue; }
                 int quiero;
                 if (nombre.StartsWith(".NET Server GC", StringComparison.Ordinal)) { quiero = svr; nSvr++; }
                 else if (nombre.StartsWith(".NET BGC", StringComparison.Ordinal)) { quiero = bgc; nBgc++; }
