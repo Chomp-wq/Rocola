@@ -29,7 +29,8 @@ sync_con_tope() { sync & _s=$!; _i=0; while kill -0 $_s 2>/dev/null && [ $_i -lt
 # Si falta algo (pantalla congelada, no llego a abrir, se cae), cuenta como siempre: apagar y prender sigue sirviendo para volver al anterior; y
 # desconectarla o dejar el boton apretado no pasa por aqui: tambien cuenta. Esto solo mira /run y /proc (nada que un disco atorado pueda detener), y en
 # un subproceso: si algo falla aqui, el boton apaga igual
-sano=$( [ ! -f "$RUN/rocola-caidas-prueba" ] && [ ! -f "$RUN/rocola-disco-revisar" ] || exit 0
+# (24-12-2026) rocola-prueba-perdonada: a este arranque el lanzador ya se lo quito de la cuenta (un corte de luz con la rocola andando): no se le quita dos veces
+sano=$( [ ! -f "$RUN/rocola-caidas-prueba" ] && [ ! -f "$RUN/rocola-disco-revisar" ] && [ ! -f "$RUN/rocola-prueba-perdonada" ] || exit 0
 	read -r p n _ < "$RUN/rocola-latido" || exit 0
 	a=$(date +%s); b=$(date -r "$RUN/rocola-latido" +%s)
 	for x in "$p" "$n" "$a" "$b"; do case "$x" in ''|0|*[!0-9]*) exit 0 ;; esac; done

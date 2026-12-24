@@ -495,11 +495,16 @@ volumen() {
 CONFIRMA=${ROCOLA_CONFIRMA:-120}
 # (la 59, 24-12-2026) LA CUENTA DEL SISTEMA EN PRUEBA, CORREGIDA. \rocola-os\probando la sube el initramfs en CADA arranque y a la tercera sin confirmar
 # vuelve al anterior y da el nuevo por malo. Un arranque que acabo sin culpa del sistema no debe contar:
-# EL REINICIO PEDIDO (el celular, Ctrl+F3 -> Actualizar, la madrugada: reinicia_equipo_pedido) con la rocola sana: como el boton de encendido, que ya
+#  - EL REINICIO PEDIDO (el celular, Ctrl+F3 -> Actualizar, la madrugada: reinicia_equipo_pedido) con la rocola sana: como el boton de encendido, que ya
 #    lo descontaba (/etc/acpi/PWRF/00000080, por donde pasa tambien «Apagar» del celular). Las mismas reglas: 3 latidos o mas, el ultimo reciente, sin
 #    caidas ni cuelgues en este encendido y cerrada en orden.
+#  - UN CORTE DE LUZ CON LA ROCOLA YA ANDANDO: la luz que se va y vuelve dos veces antes de los 2 minutos dejaba por malo un sistema bueno. No se puede
+#    distinguir de una maquina que se congela entera, asi que solo se perdona UNO por version del sistema: cuando la rocola lleva PERDONA s en pie y
+#    latiendo se le quita ese arranque a la cuenta (prueba_perdona). Un sistema malo que aguanta 30 s y se congela da, como mucho, un arranque de mas.
+#    Si en ese mismo encendido el programa se cae o se cuelga, se le vuelve a sumar (prueba_cayo).
 # prueba_cuenta: -1 o 1 a la cuenta (los mismos bytes que escribe el initramfs), de fondo y esperado como mucho 3 s; el sync, de quien llama
-PROBANDO=$DISCO/rocola-os/probando
+PROBANDO=$DISCO/rocola-os/probando; PERDONADA=$RUN/rocola-prueba-perdonada
+PERDONA=${ROCOLA_PERDONA:-30}; PERDONADOS=${ROCOLA_PERDONADOS:-/rocola/datos/rocola_prueba_perdonada}; MONTAJES=${ROCOLA_MONTAJES:-/proc/mounts}
 prueba_cuenta() {
 	( [ -f "$PROBANDO" ] && read -r _n < "$PROBANDO" && case "$_n" in [0-9]|[1-9][0-9]) _n=$((_n + $1)); [ "$_n" -ge 0 ] && echo "$_n" > "$PROBANDO" ;; esac ) 2>/dev/null &
 	_d=$!; _i=0; while [ $_i -lt 15 ] && kill -0 $_d 2>/dev/null; do sleep 0.2 || { sleep 1; _i=$((_i + 4)); }; _i=$((_i + 1)); done
@@ -511,10 +516,25 @@ xp_sana() {   # $1: de hace cuantos segundos puede ser el ultimo latido (lo mism
 	for _x in "$_p" "$_l" "$_a" "$_b"; do case "$_x" in ''|0|*[!0-9]*) return 1 ;; esac; done
 	[ "$_l" -ge 3 ] && [ $((_a - _b)) -ge 0 ] && [ $((_a - _b)) -le "$1" ]
 }
-( while espera 5; do
+prueba_perdona() {   # 1: todavia no se puede decir (se vuelve a mirar en 5 s); 0: ya esta, o no toca
+	[ -f "$PROBANDO" ] || return 0
+	xp_sana 15 || return 1
+	_v=; { read -r _v < "$SISVER"; } 2>/dev/null; [ -n "$_v" ] || return 0
+	grep -q " ${PERDONADOS%/*} " "$MONTAJES" 2>/dev/null || return 0   # (sin lo aprendido montado, lo apuntado no dura: se perdonaria siempre)
+	_y=; { read -r _y _ < "$PERDONADOS"; } 2>/dev/null; [ "$_y" = "$_v" ] && return 0
+	# PRIMERO queda en el disco que a esta version ya se le perdono (con sync, y leido otra vez) y DESPUES se descuenta: al reves, un sistema que se congela
+	# justo despues se perdonaria en cada arranque. De fondo: un disco que no contesta no detiene a nadie (y no descuenta)
+	( { printf '%s %s\n' "$_v" "$(date '+%Y-%m-%d %H:%M')" > "$PERDONADOS.n" && mv -f "$PERDONADOS.n" "$PERDONADOS" && sync; } 2>/dev/null || { rm -f "$PERDONADOS.n"; exit 0; }
+	  _y=; { read -r _y _ < "$PERDONADOS"; } 2>/dev/null; [ "$_y" = "$_v" ] && [ ! -f "$RUN/rocola-caidas-prueba" ] || exit 0
+	  : > "$PERDONADA"; prueba_cuenta -1; sync
+	  apunta "sistema $_v en prueba: la rocola lleva $PERDONA s en pie; si se va la luz ahora, este arranque no cuenta (una sola vez por sistema)" ) &
+	return 0
+}
+( PERD=; while espera 5; do
 	ahora=$(segundos)
 	for p in $(xp_abierta); do
 		desde=$(awk '{print int($22 / 100)}' "/proc/$p/stat" 2>/dev/null)   # (cuando arranco, en s desde que prendio: el campo 22 va en centesimas)
+		[ -n "$desde" ] && [ -z "$PERD" ] && [ $((ahora - desde)) -ge "$PERDONA" ] && prueba_perdona && PERD=1
 		[ -n "$desde" ] && [ $((ahora - desde)) -ge "$CONFIRMA" ] || continue
 		# (la 59) colgada desde que se abrio (el latido sigue en el «0» que dejo este lanzador: su pantalla nunca dio una vuelta) no es «en pie»: se
 		# espera a que lata (el vigilante la corta a los 240 s). Sin el archivo, o con cualquier otra cosa en el, vale como siempre
@@ -988,6 +1008,7 @@ PRUEBA_CAIDAS=${ROCOLA_PRUEBA_CAIDAS:-4}; prueba_n=0
 prueba_cayo() {   # $1 cuanto cuenta, $2 el motivo
 	[ "$PROG_DE" = sistema ] && [ -f "$DISCO/rocola-os/probando" ] && [ ! -f "$RUN/rocola-confirmado" ] || return 0
 	prueba_n=$((prueba_n + $1)); { echo "$prueba_n" > "$RUN/rocola-caidas-prueba"; } 2>/dev/null
+	[ -f "$PERDONADA" ] && { rm -f "$PERDONADA"; prueba_cuenta 1; }   # (el corte de luz perdonado, arriba: este arranque si cuenta)
 	[ "$prueba_n" -lt "$PRUEBA_CAIDAS" ] || { echo "$2" > "$RUN/rocola-no-aguanta"; } 2>/dev/null
 }
 sale_del_seguro() {   # (una rocola que aguanto SEGURO_MIN s y se cerro sin caerse: lo normal otra vez)
@@ -1005,7 +1026,7 @@ reinicia_equipo_pedido() {
 	[ -f "$RUN/rocola-reinicia-equipo-ya" ] || return 0
 	por=$(head -n 1 "$RUN/rocola-reinicia-equipo-ya" 2>/dev/null); rm -f "$RUN/rocola-reinicia-equipo-ya"
 	apunta_fondo "Reinicio del equipo pedido por la rocola (${por:-sin motivo})"
-	[ "$1" = 0 ] && [ -f "$PROBANDO" ] && xp_sana 30 && prueba_cuenta -1
+	[ "$1" = 0 ] && [ -f "$PROBANDO" ] && [ ! -f "$PERDONADA" ] && xp_sana 30 && prueba_cuenta -1
 	apaga_o reiniciar reboot; sleep 60
 }
 # LA TEMPERATURA DEL PROCESADOR (la 55, B24, 15-12-2026): rocola-xp la lee de /sys/class/hwmon (RocolaOs.Temperatura.cs) del sensor «k10temp».

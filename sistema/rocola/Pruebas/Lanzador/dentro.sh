@@ -366,6 +366,32 @@ reinicioprueba)   # (la 59, 24-12-2026) «Reiniciar» desde el celular, Ctrl+F3 
 	enprueba 2; echo "134 0" > /tmp/falso.sale; lanza ROCOLA_ESPERAS="1 1 1 1"; hasta '[ -f /run/rocola-caidas-prueba ]' 40; rm -f /tmp/falso.sale; sleep 7; pide; reinicio; ok "$(cat $OSD/probando)" 2 "se cayo una vez en este encendido: cuenta"
 	enprueba 2; lanza; : > /run/rocola-disco-revisar; sleep 5; pide; reinicio; ok "$(cat $OSD/probando)/$(n 'reboot: -n$')" "2/1" "con el disco «sin revisar» no se escribe en el, y se reinicia"
 	enprueba 'x y'; lanza; sleep 5; pide; reinicio; ok "$(cat $OSD/probando)/$(n 'reboot: -n$')" "x y/1" "con basura en el archivo no se toca, y se reinicia" ;;
+corteprueba)   # (la 59, 24-12-2026) un corte de luz con la rocola ya andando se perdona UNA vez por version del sistema; lo demas cuenta como siempre
+	OSD=/rocola/disco/rocola-os; M="ROCOLA_MONTAJES=/tmp/montajes ROCOLA_PERDONA=6"
+	echo "/dev/loop1 /rocola/datos ext4 rw 0 0" > /tmp/montajes
+	enprueba() { limpia; mkdir -p $OSD /rocola/datos; echo "${1:-2}" > $OSD/probando; echo 59 > /etc/rocola-sistema-version; }
+	perdonada() { cut -d' ' -f1 /rocola/datos/rocola_prueba_perdonada 2>/dev/null || echo no-hay; }
+	enprueba 2; lanza $M; sleep 4; ok "$(cat $OSD/probando)" 2 "a los 4 s todavia cuenta"
+	hasta '[ -f /run/rocola-prueba-perdonada ]' 60; sleep 2; bit; ok "$(cat $OSD/probando)/$(perdonada)/$(n 'este arranque no cuenta' /rocola/datos/rocola_actualizaciones.txt)" "1/59/1" "en pie y latiendo: 2 pasa a 1, queda apuntado que a la 59 ya se le perdono"
+	ROCOLA_BOTON_FUERZA=0 sh /etc/acpi/PWRF/00000080; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "1/1" "y el boton no lo quita dos veces"
+	echo "  -- el siguiente encendido de la misma version: ya no"
+	killall -KILL rocola-xp 2>/dev/null; rm -rf /run/*; echo tty1 > /run/vt; echo 2 > $OSD/probando; : > /tmp/falso.log; lanza $M; sleep 14; ok "$(cat $OSD/probando)/$(si -f /run/rocola-prueba-perdonada)" "2/no" "una sola vez por version"
+	echo "  -- otra version del sistema: otra vez una"
+	enprueba 1; echo "58 2026-12-18 10:00" > /rocola/datos/rocola_prueba_perdonada; lanza $M; hasta '[ -f /run/rocola-prueba-perdonada ]' 60; sleep 2; ok "$(cat $OSD/probando)/$(perdonada)" "0/59" "1 pasa a 0"
+	echo "  -- perdonada y despues se cae (o se cuelga) en ese mismo encendido: se le vuelve a sumar"
+	enprueba 2; lanza $M ROCOLA_ESPERAS="1 1 1 1"; hasta '[ -f /run/rocola-prueba-perdonada ]' 60; sleep 2; a=$(cat $OSD/probando); echo 134 > /tmp/falso.cierra; hasta '[ "$(n arranca)" -ge 2 ]' 60; sleep 1
+	ok "$a/$(cat $OSD/probando)/$(si -f /run/rocola-prueba-perdonada)/$(cat /run/rocola-caidas-prueba)" "1/2/no/1" "2 pasa a 1 y con la caida vuelve a 2"
+	sleep 12; ok "$(cat $OSD/probando)" 2 "y ya no se perdona en ese encendido"
+	enprueba 2; lanza $M ROCOLA_VIGILA_CADA=1 ROCOLA_CUELGUE=5 ROCOLA_ESPERAS="1 1 1 1"; hasta '[ -f /run/rocola-prueba-perdonada ]' 60; sleep 1; kill -STOP "$(xppid)"; hasta '[ "$(n arranca)" -ge 2 ]' 80; sleep 1
+	ok "$(cat $OSD/probando)/$(cat /run/rocola-caidas-prueba)" "2/2" "lo mismo con un cuelgue"
+	echo "  -- lo que nunca se perdona"
+	enprueba 2; echo no > /tmp/falso.latido; lanza $M; sleep 14; ok "$(cat $OSD/probando)/$(perdonada)" "2/no-hay" "la que nunca latio"
+	enprueba 2; echo "para 3" > /tmp/falso.latido; lanza $M ROCOLA_PERDONA=20; sleep 28; ok "$(cat $OSD/probando)/$(perdonada)" "2/no-hay" "la que latio al principio y se congelo"
+	enprueba 2; lanza $M; : > /run/rocola-disco-revisar; sleep 14; ok "$(cat $OSD/probando)" 2 "con el disco «sin revisar» no se escribe en el"
+	enprueba 2; lanza ROCOLA_PERDONA=6; sleep 14; ok "$(cat $OSD/probando)/$(perdonada)" "2/no-hay" "sin lo aprendido montado aparte (no quedaria apuntado): cuenta"
+	enprueba 2; mkdir /rocola/datos/rocola_prueba_perdonada.n; lanza $M; sleep 14; ok "$(cat $OSD/probando)/$(si -f /run/rocola-prueba-perdonada)" "2/no" "si no se puede apuntar (los datos llenos): cuenta"
+	limpia; mkdir -p $OSD /rocola/datos; echo 59 > /etc/rocola-sistema-version; lanza $M; sleep 14; ok "$(si -e $OSD/probando)/$(perdonada)" "no/no-hay" "sin un sistema en prueba no se escribe nada"
+	rm -f /tmp/montajes ;;
 paradaprueba)   # (la 59, 24-12-2026) un sistema en prueba que se queda PARADO al abrir se corta mucho antes de los 240 s; una rocola lenta que trabaja, no
 	OSD=/rocola/disco/rocola-os
 	sed -n '/^\t\tif \[ -f \/rocola\/disco\/rocola-os\/probando \]; then$/,/^\t\tfi$/p' /etc/init.d/S99rocola | sed 's/do sleep 10;/do sleep 1;/' > /tmp/s99.sh
@@ -416,7 +442,15 @@ cadena)   # (la 59) los encendidos seguidos con los guiones de verdad: la cuenta
 	echo "  -- (24-12-2026) «Reiniciar» desde el celular cinco veces con la 59 sana"
 	disco; l=; for v in 1 2 3 4 5; do prende; sleep 5; echo "pedido desde el telefono" > /run/rocola-reinicia-equipo-ya; killall -USR1 rocola-xp; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 100; l="$l$SLOT$(cuenta) "; done
 	prende; ok "$l$SLOT/$(si -e $OSD/sistema-malas)" "b0 b0 b0 b0 b0 b/no" "nunca vuelve (antes, al tercero)"
-	killall -KILL s99cadena 2>/dev/null; rm -f /disco ;;
+	echo "  -- la luz se va tres veces seguidas con la 59 ya andando (y sin andar): tres cortes la aguantan una vez"
+	echo "/dev/loop1 /rocola/datos ext4 rw 0 0" > /tmp/montajes; corte() { killall -KILL rocola s99cadena rocola-xp sleep 2>/dev/null; }   # (como un corte: nadie se despide)
+	disco; l=; for v in 1 2 3 4 5; do prende ROCOLA_MONTAJES=/tmp/montajes ROCOLA_PERDONA=6 || { l="${l}vuelve"; break; }; sleep 13; corte; l="$l$SLOT$(cuenta) "; done
+	ok "$l" "b0 b1 b2 vuelve" "con la rocola andando: dos cortes ya no vuelven al anterior; al cuarto encendido, si"
+	disco; l=; for v in 1 2 3 4 5; do prende ROCOLA_MONTAJES=/tmp/montajes ROCOLA_PERDONA=6 || { l="${l}vuelve"; break; }; sleep 3; corte; l="$l$SLOT$(cuenta) "; done
+	ok "$l" "b1 b2 vuelve" "sin llegar a andar: como siempre, al tercero"
+	disco; l=; prende ROCOLA_MONTAJES=/tmp/montajes ROCOLA_PERDONA=6; sleep 13; corte; l="$(cuenta) "; prende ROCOLA_MONTAJES=/tmp/montajes ROCOLA_PERDONA=6; sleep 3; corte; l="$l$(cuenta) "; prende ROCOLA_MONTAJES=/tmp/montajes ROCOLA_PERDONA=6 ROCOLA_CONFIRMA=8; hasta '[ ! -e /rocola/disco/rocola-os/probando ]' 150
+	ok "$l$SLOT$(cuenta)/$(si -e $OSD/sistema-malas)" "0 1 bNO-HAY/no" "dos cortes y al tercero se queda prendida: se confirma"
+	rm -f /tmp/montajes; killall -KILL s99cadena 2>/dev/null; rm -f /disco ;;
 sinbuzon)   # (4-12-2026) el buzon se quito: S99rocola ya no lo arranca y borra UNA vez la llave que alguna rocola tuviera guardada
 	ok "$(si -e /usr/bin/rocola-buzon)" no "rocola-buzon ya no esta en el sistema"
 	ok "$(grep -c 'exec .*rocola-buzon' /etc/init.d/S99rocola)" 0 "S99rocola no tiene ninguna linea que lo ejecute"
