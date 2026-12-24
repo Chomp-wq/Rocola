@@ -50,6 +50,14 @@ namespace Rocola
         {
             int n = D.Veces(D.cambia); double u = D.Hace(D.cambia); return D.t * 22 + (n != 0 ? CARR / 3 * 2 * (n - 1) + CARR / 3 * 2 * D.Sv(u / 4.6) : 0);
         }
+        // el paso de cada Rey sale de lo caminado entre el largo de su paso, que cambia con el tamano de la pantalla: se va sumando, para que las patas no
+        // brinquen mientras se pasa de una pantalla a otra (de tajo, como la maqueta, la cuenta directa)
+        private readonly double[] fasePaso = new double[3], caminado = new double[3], cuando = new double[3];
+        private double Fase(int c, double d, double paso)
+        {
+            if (D.DeTajo || D.t - cuando[c] > .5 || D.t < cuando[c]) fasePaso[c] = d / paso; else fasePaso[c] += (d - caminado[c]) / paso;
+            caminado[c] = d; cuando[c] = D.t; return fasePaso[c];
+        }
         // los tres Reyes: el cuerpo es una imagen y cada pata son dos (muslo y cana) que giran. l: su alto en unidades, c: lo que hay al centro, L: muslo y cana,
         // z: la cadera, P: [x de la cadera, su tiempo, del lado de alla] de las cuatro patas
         private sealed class Bes { internal int cuerpo, cana, canaf, muslo, muslof; internal bool elefante; internal double l, c0, c1, z, L0, L1, A, R0, R1; internal double[] P; }
@@ -216,7 +224,7 @@ namespace Rocola
                 {
                     double q1 = CARAVANA[c * 3], q2 = CARAVANA[c * 3 + 1], q3 = CARAVANA[c * 3 + 2];
                     double v = D.Mod(d + (2 - q1) * CARR / 3 + 118, CARR), X = 790 + v * .965, al = D.Sv(v / 40) * D.Sv((CARR - v) / 44), pz = gy - 19 * e, h = q2 * e1;
-                    D.Sombra(X, pz, h * .68, .8 * al); Bestia(TRES[c], X, pz, h, d / (q3 * e1) + q1 * .31, al);
+                    D.Sombra(X, pz, h * .68, .8 * al); Bestia(TRES[c], X, pz, h, Fase(c, d, q3 * e1) + q1 * .31, al);
                     if (uc < 4.8)
                     {
                         double f = Math.Sin(D.PI * uc / 4.8) * al;
