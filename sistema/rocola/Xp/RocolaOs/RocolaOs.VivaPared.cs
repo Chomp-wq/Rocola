@@ -318,7 +318,7 @@ namespace Rocola
         // las piezas de la lista: 0 el cristal, 1 la pagina, 2 el renglon elegido. true = ya la dibuje yo
         private bool RocolaOsVpaPieza(int i, Rectangle pr, uint ink)
         {
-            if (i == 0 && RocolaOsVidrio59.Va) return V59Orilla(pr, ink);   // (vidrio_nuevo) solo la raya de la orilla
+            if (i == 0 && RocolaOsVidrio59.Va) { bool puesta = V59Orilla(pr, ink); RocolaOsF6Lista(); return puesta; }   // (vidrio_nuevo) solo la raya de la orilla
             if (!vpaEnDisco || i > 2) return false;
             double ms = AhoraMs();
             float s = (float)((ms - vpaAbre) / (1000.0 * RocolaOsVpa.Lento));

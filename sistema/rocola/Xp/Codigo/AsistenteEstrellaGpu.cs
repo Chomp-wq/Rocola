@@ -382,7 +382,7 @@ namespace Rocola
                 AsistenteEstiraMalla(e3filo, filo, cx, cy + radio * 1.40f, asistenteEstira);
                 AsistenteEstiraMalla(e3caras, n, cx, cy + radio * 1.40f, asistenteEstira);
                 if (filo > 0) stars.DrawMesh(e3filo, filo / 3);
-                if (n > 0) stars.DrawMesh(e3caras, n / 3);
+                if (n > 0) { stars.DrawMesh(e3caras, n / 3); RocolaOsF6PonGorro(cx, cy, radio * Estrella3dEscala, asistentePose.Yaw, (uint)(alfa * 255f), asistenteEstira, cy + radio * 1.40f); }   // ROCOLA OS g2831: (XP) if (n > 0) stars.DrawMesh(e3caras, n / 3); — (la 60, fechas nuevas) el mismo gorro cuando la estrella ayuda
             }
             else if (lunaTex != IntPtr.Zero)
             {

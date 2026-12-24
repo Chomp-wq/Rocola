@@ -31,7 +31,7 @@ namespace Rocola
         internal override void Pinta(GpuPanel p, int capa)
         {
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
-            if (f == null || !f.FI2 || f.Hoy.Fiestas.Length == 0) return;
+            if (f == null || !f.FI2 || f.Hoy.Fiestas.Length == 0 || RocolaOsF6Vista.Calla) return;   // (la 60: con las fechas nuevas puestas, no)
             lista.Clear();
             foreach (RocolaOsFiesta x in f.Hoy.Fiestas) lista.Add(x);
             GpuStarfield st = p.RocolaOsEstrellas;

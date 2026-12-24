@@ -317,7 +317,7 @@ namespace Rocola
                 }
                 // el filo de luz (VI5): un anillo de 1,2 px por dentro del contorno, mas claro arriba
                 if (f.VI5 && (pz.Tipo == RocolaOsVidrio.Pastillas || pz.Tipo == RocolaOsVidrio.Ficha || pz.Tipo == RocolaOsVidrio.Lista)) VidrioFiloPastilla(st, pz, filo);   // (sobre la raya de XP: una sola)
-                else if (f.VI5 && pz.Tipo != RocolaOsVidrio.Aviso) VidrioFilo(st, pz, filo, k);
+                else if (f.VI5 && pz.Tipo != RocolaOsVidrio.Aviso && !(pz.Tipo == RocolaOsVidrio.Franja && RocolaOsF6BarraVestida)) VidrioFilo(st, pz, filo, k);   // (la 60: con la orilla de la fecha en «ahora suena», sin raya encima)
             }
             VidrioFiloVacia(st);
         }

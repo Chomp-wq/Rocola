@@ -706,7 +706,7 @@ namespace Rocola
                     {
                         if (pos[i].X < 0f) continue;
                         float py = y + pos[i].Y * (pilH + gapPil);
-                        if (i == 0 && d.Genero.Length > 0) PastillaGenero(g, suave, ajuste, pil[i], fPil, pc[i], pos[i].X, py, pilH, ancho);   // EN LINUX: el lienzo y su estado
+                        RocolaOsF6Pastillas.Apunta(bmp, pos[i].X, py, AnchoPastilla(ajuste, pil[i], fPil, pilH), pilH); if (i == 0 && d.Genero.Length > 0) PastillaGenero(g, suave, ajuste, pil[i], fPil, pc[i], pos[i].X, py, pilH, ancho);   // EN LINUX: el lienzo y su estado   // ROCOLA OS g2834: (XP) if (i == 0 && d.Genero.Length > 0) PastillaGenero(g, suave, ajuste, pil[i], fPil, pc[i], pos[i].X, py, pilH, ancho);   // EN LINUX: el lienzo y su estado — (la 60, fechas nuevas) apunta donde queda cada pastilla de la ficha, para vestirla
                         else Pastilla(g, suave, ajuste, pil[i], fPil, pc[i], pos[i].X, py, pilH, ancho);   // EN LINUX: el lienzo y su estado
                     }
                 }

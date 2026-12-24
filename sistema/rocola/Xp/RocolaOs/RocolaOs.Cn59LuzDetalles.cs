@@ -120,6 +120,18 @@ namespace Rocola
             }
             if (z.Rayo > .02f) { uint f = RocolaOsCnLz.Argb(z.Rayo * .16f * p.Al, .78f, .84f, 1f); CnRect(p.X + 3, p.Y + 3, p.X + p.W - 3, p.Y + p.H - 3, f, f); }
         }
+        // lo mismo en la franja de abajo (la pared, el disco y el buscador). Lo llama g2832 (RocolaOsF6Franja) ANTES de la imagen de la franja: en la 59 iba despues
+        // y el color quedaba encima de «En cola», «Creditos» y el nombre de la cancion
+        private void RocolaOsCnVeloFranja()
+        {
+            if (!RocolaOsCnLz.Va || stars == null || uiBotTex == IntPtr.Zero || uiBotH <= 0 || idleBlend >= .99f || !RocolaOsCielo.Va) return;
+            RocolaOsCnLuz z = RocolaOsCn.Luz; float v = 1f - idleBlend;
+            float cr = ((NebColor >> 16) & 255) / 255f, cg = ((NebColor >> 8) & 255) / 255f, cb = (NebColor & 255) / 255f;
+            cr += (z.Ar - cr) * .25f; cg += (z.Ag - cg) * .25f; cb += (z.Ab - cb) * .25f;
+            cnN = 0;
+            CnRect(0f, Height - uiBotH, Width, Height, RocolaOsCnLz.Argb(.34f * v, cr, cg, cb), RocolaOsCnLz.Argb(.18f * v, cr, cg, cb));
+            CnManda(false);
+        }
         internal void RocolaOsCnPiezas(int capa)
         {
             if (!RocolaOsCnLz.Va || stars == null) return;
@@ -137,7 +149,7 @@ namespace Rocola
             if (capa == RocolaOsCieloCapa.AntesDelEstado)
             {
                 // el color de la cancion detras de la franja (debajo de sus letras): un vidrio tenido, como en la maqueta; en el reposo y en la pared,
-                // el disco y el buscador
+                // el disco y el buscador va antes: RocolaOsCnVeloFranja
                 float cr = ((NebColor >> 16) & 255) / 255f, cg = ((NebColor >> 8) & 255) / 255f, cb = (NebColor & 255) / 255f;
                 RocolaOsCnLuz z = RocolaOsCn.Luz;
                 cr += (z.Ar - cr) * .25f; cg += (z.Ag - cg) * .25f; cb += (z.Ab - cb) * .25f;
@@ -146,8 +158,6 @@ namespace Rocola
                     CnAnota(-20f, StatusTopY, Width + 40f, idleH + 20f, 0f, idleBlend);
                     CnRect(0f, StatusTopY, Width, Height, RocolaOsCnLz.Argb(.34f * idleBlend, cr, cg, cb), RocolaOsCnLz.Argb(.16f * idleBlend, cr, cg, cb));
                 }
-                if (uiBotTex != IntPtr.Zero && uiBotH > 0 && idleBlend < .99f)
-                    CnRect(0f, Height - uiBotH, Width, Height, RocolaOsCnLz.Argb(.34f * (1f - idleBlend), cr, cg, cb), RocolaOsCnLz.Argb(.18f * (1f - idleBlend), cr, cg, cb));
                 CnManda(false);
                 return;
             }
@@ -176,7 +186,8 @@ namespace Rocola
             cnN = 0;
             RocolaOsCnLuz z = RocolaOsCn.Luz;
             double T = (AhoraMs() / 1000.0) % 100000.0;
-            for (int k = 0; k < cnPzN; k++) CnCanto(cnPz[k]);
+            bool nevada = RocolaOsF6BarraVestida;   // (la 60) la barra y «ahora suena» con la orilla de la fecha encima: su raya de luz quedaba pintada sobre la nieve
+            for (int k = 0; k < cnPzN; k++) if (!(nevada && cnPz[k].X <= 2f && cnPz[k].W >= Width - 4f)) CnCanto(cnPz[k]);
             CnManda(false);
             if (z.Lluvia > .08f)
             {

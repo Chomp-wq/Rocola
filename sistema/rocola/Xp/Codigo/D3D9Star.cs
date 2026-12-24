@@ -2859,7 +2859,7 @@ namespace Rocola
                 }
             }
             PiezasConLaVentana(gw, uiPropia); RocolaOsLetraPinta();   // ROCOLA OS g380: (XP) PiezasConLaVentana(gw, uiPropia); — la letra de lo que suena en el cielo del reposo (K6, como la de Apple Music): la columna de versos sobre la raya del horizonte, bajo el panel del reposo y los textos de XP (RocolaOs/RocolaOs.LetraCielo.cs; sin ROCOLA_OS o con letra_cielo=0 no hace nada)   // el buscador con portadas: su casilla, lo elegido y sus tarjetas van con la ventana (BuscadorPortadasGpu.cs)
-            if (uiBotTex != IntPtr.Zero && uiBotW > 0 && uiBotH > 0)
+            RocolaOsF6Franja(); if (uiBotTex != IntPtr.Zero && uiBotW > 0 && uiBotH > 0)   // ROCOLA OS g2832: (XP) if (uiBotTex != IntPtr.Zero && uiBotW > 0 && uiBotH > 0) — (la 60) debajo de las letras de la franja: el color de la cancion (en la 59 las tenia por encima) y lo que viste la barra, BUSCAR, AYUDA, las letras y el campo del buscador en una fecha
             {
                 uint botAlfa = (uint)((1-idleBlend)*255);   // con el reposo del todo abierto va a opacidad cero: no se manda
                 if (botAlfa > 0) DibujaTeselas(uiBotTex, uiBotTeselas, 0, Height - uiBotH, uiBotW, Height, uiBotU, uiBotV, (botAlfa << 24) | 0x00FFFFFFu, uiBotQuad);   // (DibujoLigeroGpu.cs)
@@ -2873,7 +2873,7 @@ namespace Rocola
                 DibujaLatidoGenero(py);   // lo que suena, en grande: la pastilla del genero late con los graves
                 DibujaTituloReposo(py);   // y el titulo que no cabe se desliza
             }
-            DibujaCintasTexto(false);
+            RocolaOsF6Reposo(); DibujaCintasTexto(false);   // ROCOLA OS g2833: (XP) DibujaCintasTexto(false); — (la 60, fechas nuevas) lo que viste «ahora suena»: su orilla, las tarjetas de lo que sigue y la pastilla del genero; sin fecha no hace nada
             DrawSmoothProgress();
             // DESTELLOS del boton pulsado (buscador): halos aditivos ENCIMA de la UI, animados por la GPU (sin re-subir textura).
             if (GetUiGlows != null)
