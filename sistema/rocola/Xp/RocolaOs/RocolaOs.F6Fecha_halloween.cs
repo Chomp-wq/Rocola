@@ -34,6 +34,7 @@ namespace Rocola
         private static int Bate(double s, double f = 0) { return I.murci0 + (int)Math.Floor(D.Mod(D.t * (1.6 + .5 * D.Az(s)) + f + D.Az(s + 1), 1) * N6) % N6; }
         // dulces que salen volando, caen al piso, rebotan y ahi se quedan un momento (nunca se van al agua)
         private struct Dulces { internal double sem, n, dur, abre, lado, v, piso; internal (double, double) tam; }
+        private static readonly int[] DULCES = { I.dulce1, I.dulce2 };
         private static void Avientan(double a, double b, double u, in Dulces o)
         {
             if (u < 0 || u > o.dur) return; const double g = 640;
@@ -143,7 +144,7 @@ namespace Rocola
             {
                 double pie0 = D.H - 1024;   // lo de junto a los creditos se mide desde abajo (a 1024x768 el alto de cuentas es 960)
                 D.Luz(1195, 948 + pie0, 95, C(255, 150, 40), .8 * D.Lim(um * 8) * D.Lim((1.7 - um) * 1.2), 34);
-                for (int i = 0; i < 3; i++)
+                if (!D.ocupada) for (int i = 0; i < 3; i++)
                 {
                     int n = TRES[i]; double v = um - .14 * i, s = D.Sv(v / .25) * D.Sv((3.3 - um - .06 * i) / .3), x = 868 - 66 * i, h = TH[i], ri = v > .3 && v < 2.3 ? 1 : 0, b = 984 + pie0; if (v <= 0 || s <= 0) continue; double sal = v < .5 ? 22 * Math.Sin(D.PI * v / .5) : 0;
                     D.Luz(x, b - h * .42 - sal, h * .7 * s, C(255, 142, 30), .5 + .3 * ri); D.Sp(n == I.calabaza && ri != 0 ? I.calabazarie : n, x, b - sal, new() { h = h * s, ay = .94, giro = ri * .09 * Math.Sin(v * 30 + i), sy = 1 + ri * .07 * Math.Abs(Math.Sin(v * 15 + i)) });
@@ -171,7 +172,11 @@ namespace Rocola
         {
             if (t == D.lista && b + h < 880) D.Tira(I.chorros, a + 10, b + h - 2.5, w - 20, 25.2);
             if (t == D.letras) { Baja(222, b + h, 74, 30, 0); Baja(846, b + h, 120, 34, 2.4); } else if (t == D.buscar) Baja(a + w - 70, b + h, 86, 40, 1); else if (t == D.lista && w > 300) Baja(a + 14, b + h, 30, 34, 3);
-            if (t == D.barra) { if (D.modo != D.extendido) Te(0, b, 62, false); }
+            if (t == D.barra)
+            {
+                if (D.modo != D.extendido) Te(0, b, 62, false);
+                if (D.modo == D.normal && D.ocupada) D.Estalla(DULCES, 1196, b + 26, D.Hace(D.moneda), new() { n = 18, v = 300, g = 430, abre = 176, dur = 1.6, tam = (16, 22), sem = D.Veces(D.moneda) * 5 });   // (sin lugar para las calabazas)
+            }
             else if (t == D.buscar) { Te(a + w, b, 46, true); Te(a + w, b + h, 46, true, true); }
             else if (t == D.lista) { Te(a, b, 72, false, false, .34); Te(a + w, b, 72, true, false, .34); }
             else if (t == D.panel) { Te(a + w, b + h, 40, true, true); Te(a, b + h, 40, false, true); }
