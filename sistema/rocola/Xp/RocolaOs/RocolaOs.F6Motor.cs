@@ -165,6 +165,7 @@ namespace Rocola
             Tine(o); bool empieza = desde < 0 || t < desde; if (empieza) desde = t;
             double pasado = Math.Max(0, t - (lt == 0 ? t : lt));
             lis = Lim(lis + (o.lista ? 1 : -1) * pasado / .5); qui = Lim(qui + (o.quieta ? .55 : -3) * pasado); lt = t;
+            musica = empieza || DeTajo || RelojDeTajo ? (suena ? 1 : 0) : Lim(musica + (suena ? 1 : -1) * pasado / .5);
             al = Sv((t - desde) / .9); Relojes(pasado, empieza); Cambia(o, pasado, empieza);
             // la portada y los textos de esta pantalla (se guardan por pantalla: la que se va conserva los suyos)
             double[] p = portadaDe[modo]; hayPortadaDe[modo] = true;
@@ -194,6 +195,7 @@ namespace Rocola
         // ---------- LOS RELOJES QUE SE SUMAN: lo que cae y lo que sube va a la velocidad de la calma, y el viento lo empuja. Si se multiplicaran por el reloj (como en la
         // maqueta, donde no cambian) todo saltaria de lugar cada vez que alguien toca un boton
         internal static double tCalma, tViento;
+        internal static double musica;                 // 0 sin cancion y 1 con cancion, y tarda medio segundo en pasar: para un LUGAR que en la maqueta cambia de tajo con D.suena
         internal static bool DeTajo;                   // SOLO PRUEBAS: como la maqueta, sin mezclar pantallas y con reloj por velocidad
         internal static bool RelojDeTajo;              // SOLO PRUEBAS: nada mas Reloj como la maqueta (con «suave» la musica entra y sale, y una velocidad que cambia no puede dar lo mismo)
         private const int HN = 128; private static readonly double[] hT = new double[HN], hC = new double[HN], hV = new double[HN]; private static int hN, hI; private static double cIni, vIni;   // los relojes de los ultimos 12 segundos, cada decima, y con que calma y que viento empezaron

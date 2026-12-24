@@ -74,6 +74,8 @@ Si de verdad es el motor, dilo con el renglón de la diferencia.
   mismo con `D.suena` o una banda dentro del paréntesis. Se pasa a `D.Reloj(cual, algo)`: da lo mismo en el comparador y en la rocola se va sumando. `cual` es un número
   tuyo, uno por cosa (`0`, `1 + i`...). Donde sale: anio_nuevo (`D.t*(.16+(D.suena?.10:0))`), bandera, independencia y revolucion (`..*D.viento`), nino
   (`D.suena?7+5*D.b[6]:3`) y primavera (`x*v*(1+D.viento*.4)` es `D.Reloj(cual, v * (1 + D.viento * .4))`).
+- **`D.suena ? a : b` en un lugar** (una pelota, las cuentas de un ábaco): al empezar o acabar la música salta de uno a otro. `D.Mez(b, a, D.musica)` da lo mismo en el
+  comparador y en la rocola pasa en medio segundo. En una luz o un color no hace falta.
 - **Una vuelta que se cuenta con `D.y0`** (`D.mod(v*D.t, D.y0-..)`, lo que sube o baja por su cuenta): la raya se mueve al abrir «ahora suena» y todo cambiaría de lugar.
   La vuelta se cuenta con `D.Raya` (la raya quieta de esa pantalla) y `D.y0` solo estira lo que sale: `k = D.Mod(.., D.Raya) / D.Raya`, `y = D.y0 * k`. Casi todo el que lo hace
   puede usar `Cae` o `Sube`, que ya lo traen.
@@ -111,7 +113,8 @@ entra y sale, la portada quieta y girando, y de una pantalla a otra. Los nombres
 
 La maqueta cambia de pantalla de tajo y su calma y su viento no se mueven. En la rocola la calma baja cada vez que alguien toca un botón y las pantallas entran y salen
 poco a poco. Por eso el motor tiene dos maneras: `DeTajo` (solo `compara`, igual a la maqueta) y la de la rocola. `compara` corre también la segunda (`suave`) con la calma
-y el viento fijos, donde debe dar lo mismo; y `brinca` corre 38 segundos de rocola de verdad y revisa cuadro por cuadro que nada salte, salga ni se vaya de golpe.
+y el viento fijos, donde debe dar lo mismo; y `brinca` corre 38 segundos de rocola de verdad y revisa cuadro por cuadro que nada salte, salga ni se vaya de golpe
+(lo que así es en la maqueta, como una tecla que se prende o una rueda que cruza de prisa, lo reconoce y no lo cuenta; `brinca` no mira los sucesos). `todo1` no sale limpio ahí: sus copos desaparecen al tocar el piso, para probar `posa:0`.
 Para una fecha: mientras se cambia de pantalla tus funciones se llaman **dos veces** en el mismo cuadro, una con cada `D.modo`. No cuentes cuadros ni sumes `dt` ahí.
 
 Para quien engancha (`RocolaOsF6Estado` y `RocolaOs.F6Motor.cs`):
@@ -133,7 +136,7 @@ Para quien engancha (`RocolaOsF6Estado` y `RocolaOs.F6Motor.cs`):
 
 ```
 node volcador.js navidad 2>/dev/null | dotnet /tmp/f60-prueba-XXXX/fechas60.dll vertices navidad CARPETA 1 30 21 25     (escena y cuadro)
-ADORNOS=carpeta_de_la_maqueta NODE_PATH=$(npm root -g) node foto.js navidad CARPETA 1 30 21 25
+ADORNOS=carpeta_con_pag_y_sal NODE_PATH=$(npm root -g) node foto.js navidad CARPETA 1 30 21 25
 ```
 
 La guirnalda (`Ondea`) y las orillas (`Tira`) van en una sola malla continua; la maqueta las pega en rebanadas encimadas .4 y .7 puntos. Por eso ahí la foto cambia:

@@ -31,7 +31,7 @@ function* escenas(suave){
   // 3. dos seguidos: el mismo otra vez antes de acabar, y uno encima de otro
   {const nombre=m+': sucesos encimados',l=[];let t=4000.25+cual*7;const P={18:['moneda'],27:['moneda'],50:['elige'],57:['cambia'],66:['elige','mueve'],75:['moneda','cambia'],76:['moneda']};for(let i=0;i<150;i++,t+=DT)l.push(cuadro(m,t,{suena:i%60<40,luz:3,quieta:quieta(t),sel:i<66?7:8,pasa:P[i]||[]}));yield {nombre,l}}
   // 4. la rocola lleva dias prendida, y un tropiezo de mas de medio segundo
-  {const nombre=m+': dias prendida, con tropiezos',l=[];let t=3*86400+.37;for(let i=0;i<40;i++,t+=i%13===12?.8:i%7===3?DT*3:DT)l.push(cuadro(m,t,{suena:true,quieta:true,sel:11,pasa:i===20?['cambia']:[]}));yield {nombre,l}}}
+  {const nombre=m+': dias prendida, con tropiezos',l=[];let t=3*86400+.37;for(let i=0;i<40;i++,t+=i%13===12?.8:i%7===3?DT*3:DT)l.push(cuadro(m,t,{suena:true,quieta:true,sel:11,pasa:i===15?['moneda']:i===20?['cambia']:i===28?['elige']:[]}));yield {nombre,l}}}
  if(suave)return;
  // 5. la lista «Lo mas pedido» entra y sale, con sucesos a media lista
  {const nombre='atraccion: la lista entra y sale',l=[];let t=600;const P={20:['moneda'],35:['elige'],40:['elige'],70:['cambia'],75:['moneda'],108:['elige'],125:['elige']};   // con la lista a mas de la mitad, pedir una cancion no cuenta
