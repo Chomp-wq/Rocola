@@ -23,7 +23,18 @@ namespace Rocola
 
         // ---------- LOS TRAMOS
         // empieza un tramo: lo que se junte desde aqui va en el siguiente Cierra
-        internal static void Abre() { RocolaOsF6.Limpia(); }
+        internal static void Abre() { RocolaOsF6.Limpia(); if (PruebaFalla > 0) MiraFalla(); }
+        // (pruebas) ROCOLA_F6_FALLA=N[:S]: a los S segundos de puestas (10) lanza al abrir el tramo N del cuadro, o al prepararlo si N es 99
+        private static int PruebaFalla = -1, abiertos; private static double fallaA = 10, puestaA = -1;
+        private static void LeeFalla()
+        {
+            string[] q = (Environment.GetEnvironmentVariable("ROCOLA_F6_FALLA") ?? "").Split(':');
+            int.TryParse(q[0], out PruebaFalla); if (q.Length > 1) double.TryParse(q[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out fallaA);
+        }
+        private static void MiraFalla()
+        {
+            if (puestaA >= 0 && escena.Ms / 1000.0 - puestaA > fallaA && ++abiertos == PruebaFalla) throw new InvalidOperationException("falla de prueba en el tramo " + PruebaFalla);
+        }
         // manda lo juntado en UN dibujo. alfa multiplica todo el tramo; corteAbajo = no pintar debajo de esa y (en pixeles)
         internal static void Cierra(GpuPanel p, float alfa = 1f, float corteAbajo = float.MaxValue)
         {
@@ -104,7 +115,7 @@ namespace Rocola
         private static readonly float[] bandasF = new float[8]; private static readonly double[] bandas = new double[8];
         internal static void Prepara(GpuPanel p)
         {
-            Va = false; VerticesAntes = VerticesCuadro; VerticesCuadro = 0; Tramos = 0;
+            Va = false; VerticesAntes = VerticesCuadro; VerticesCuadro = 0; Tramos = 0; if (PruebaFalla < 0) LeeFalla();
             if (Caida) { Calla = false; RocolaOsF6Carga.Paso(null); return; }
             try { Cuadro(p); } catch (Exception ex) { Falla("preparar el cuadro", ex); }
         }
@@ -130,6 +141,7 @@ namespace Rocola
             RocolaOsF6.Cuadro(s, o, bandas);
             Form1 r = RocolaOs.LaRocola; if (r != null) r.RocolaOsF6Mira(s);          // los sucesos: despues de Cuadro (su hora es la de este cuadro) y antes de pintar
             Va = true;
+            if (PruebaFalla > 0) { if (puestaA < 0) puestaA = s; abiertos = PruebaFalla == 99 ? 98 : 0; if (PruebaFalla == 99) MiraFalla(); }
         }
 
         // el estado de este cuadro, en puntos de cuentas
@@ -254,7 +266,7 @@ namespace Rocola
         internal static void Registra() { RocolaOsCielo.PonPintor(RocolaOsCieloCapa.ConLaLuna, new Pintor()); }
 
         internal static void Vivo(System.Text.StringBuilder sb)
-        { sb.Append("fechas_nuevas=").Append(Va ? RocolaOsF6Carga.Puesta : Caida ? "caidas" : RocolaOsF6Carga.Rota != null ? "rota_" + RocolaOsF6Carga.Rota : "no").Append(" vertices ").Append(VerticesAntes).Append(" perdidos ").Append(RocolaOsF6.Perdidos).Append('\n'); }
+        { sb.Append("fechas_nuevas=").Append(Va ? RocolaOsF6Carga.Puesta : Caida ? "caidas" : RocolaOsF6Carga.Rota != null ? "rota_" + RocolaOsF6Carga.Rota : "no").Append(" vertices ").Append(VerticesAntes).Append(" perdidos ").Append(RocolaOsF6.Perdidos).Append(" sucesos ").Append(RocolaOsF6.Veces(RocolaOsF6.moneda)).Append('/').Append(RocolaOsF6.Veces(RocolaOsF6.elige)).Append('/').Append(RocolaOsF6.Veces(RocolaOsF6.cambia)).Append('/').Append(RocolaOsF6.Veces(RocolaOsF6.mueve)).Append('\n'); }
     }
 
     internal sealed partial class GpuPanel

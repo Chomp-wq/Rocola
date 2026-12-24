@@ -25,7 +25,7 @@ namespace Rocola
         private static int Corre(string[] a)
         {
             bien = mal = 0;
-            Dias(); Hojas(); Motor(a.Length > 0 ? a[0] : null); Tarjeta();
+            Dias(); Hojas(); Motor(a.Length > 0 ? a[0] : null); Azar(a.Length > 0 ? a[0] : null); Tarjeta();
             Console.WriteLine("--prueba-fechas60: " + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
         }
@@ -124,6 +124,51 @@ namespace Rocola
                 Va(c + ": hasta " + maxV + " puntos y " + maxI / 3 + " triangulos por cuadro; " + (ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, cuadros)).ToString("0.000") + " ms de cuentas");
             }
             RocolaOsF6.PonFecha(null, null);
+        }
+
+        // ---------- AL AZAR: lo que la maqueta nunca hizo. Pantallas que cambian a media entrada, sucesos encimados, la raya en cualquier sitio, el reloj de semanas prendida o
+        // de un cuadro larguisimo, la musica en cero o al maximo, el viento y la lluvia de golpe y pantallas de otra forma: sin caerse, sin un punto roto y sin pedir memoria
+        private static void Azar(string solo)
+        {
+            double[] bandas = new double[8], onda = new double[64], zonas = new double[20]; int total = 0, maxV = 0; long per0 = RocolaOsF6.Perdidos;
+            foreach (string c in RocolaOsF6Fechas.Claves)
+            {
+                if (solo != null && solo != c) continue;
+                RocolaOsF6Fecha f = RocolaOsF6Fechas.Nueva(c); if (!f.Hecha) continue;
+                Random z = new Random(60); RocolaOsF6.PonFecha(f, RocolaOsF6Hoja.Lee(c)); RocolaOsF6.Olvida(); double t = 5; int m = 0, roto = 0; string cae = null; long pedida = 0;
+                double y1 = 921, y2 = 697, alto = 1024, rep = 0;
+                try
+                {
+                    for (int i = 0; i < 4000; i++, total++)
+                    {
+                        if (i == 2000) t = 86400.0 * 40;                                     // cuarenta dias prendida
+                        double dt = z.Next(60) == 0 ? z.NextDouble() * 9 : z.Next(9) == 0 ? 0 : 1 / 60.0; t += dt;
+                        if (z.Next(25) == 0) m = z.Next(6);
+                        if (z.Next(300) == 0) { alto = 1280 * (new[] { .5625, .6, .75, .8, 1.0 })[z.Next(5)]; y1 = alto * .9; y2 = alto * .68; }
+                        rep = m == 1 ? Math.Min(1, rep + z.NextDouble() * .2) : Math.Max(0, rep - z.NextDouble() * .2);
+                        for (int j = 0; j < 8; j++) bandas[j] = z.Next(3) == 0 ? 0 : z.Next(3) == 0 ? 1 : z.NextDouble();
+                        for (int j = 0; j < 64; j++) onda[j] = z.NextDouble(); for (int j = 0; j < 20; j++) zonas[j] = j % 5 == 4 ? z.NextDouble() : z.NextDouble() * 1280;
+                        RocolaOsF6Estado o = new RocolaOsF6Estado { modo = m, alto = alto, k = z.Next(2) == 0 ? 1 : .8, rayaPared = y1, rayaSuena = y2, reposo = rep, y0 = z.Next(20) == 0 ? 40 + z.NextDouble() * (alto - 50) : y1 + (y2 - y1) * rep, hora = z.NextDouble() * 24, 
+                            ca = z.NextDouble(), viento = z.NextDouble() * 4.6 - .6, golpe = z.NextDouble(), suena = z.Next(2) == 0, quieta = z.Next(2) == 0, lista = z.Next(4) == 0, hayElegida = z.Next(3) > 0, elegidaX = z.NextDouble() * 1280, elegidaY = z.NextDouble() * alto, elegidaL = 200, 
+                            hayPortada = z.Next(2) == 0, portadaX = z.NextDouble() * 1280, portadaY = z.NextDouble() * alto, portadaL = z.NextDouble() * 500, zonas = zonas, nZonas = z.Next(5), ambR = z.NextDouble(), ambG = z.NextDouble(), ambB = z.NextDouble(), 
+                            noche = z.NextDouble(), dia = z.NextDouble(), ta = z.NextDouble(), ll = z.Next(2) == 0 ? 0 : z.NextDouble() };
+                        long m0 = GC.GetAllocatedBytesForCurrentThread();
+                        RocolaOsF6.Cuadro(t, o, bandas); for (int q = z.Next(8) == 0 ? z.Next(9) : 0; q > 0; q--) RocolaOsF6.Pasa(z.Next(4));
+                        RocolaOsF6.Limpia(); RocolaOsF6.Tras(); RocolaOsF6.Arriba();
+                        for (int q = 0; q < RocolaOsF6.TIPOS; q++) RocolaOsF6.Viste(q, z.NextDouble() * 1400 - 100, z.NextDouble() * alto, z.Next(6) == 0 ? 3 : z.NextDouble() * 1300, z.Next(6) == 0 ? 2 : z.NextDouble() * 500, z.NextDouble() * 40);
+                        if (z.Next(9) == 0) RocolaOsF6.cu = null; else RocolaOsF6.Cubo(z.NextDouble() * 900, z.NextDouble() * 600, z.NextDouble() * 500, z.NextDouble() * 500);
+                        RocolaOsF6.Gorro(z.NextDouble() * 1280, z.NextDouble() * alto, 8 + z.NextDouble() * 200, t, z.NextDouble() * 6 - 3); RocolaOsF6.Avance(300, 950, 700, z.NextDouble(), 0x8060FF, m == 1, onda);
+                        RocolaOsF6.Delante(); RocolaOsF6.DelanteDe(z.Next(6));
+                        if (i > 500) pedida += GC.GetAllocatedBytesForCurrentThread() - m0;
+                        int nV = RocolaOsF6.nV, nI = RocolaOsF6.nI; if (nI % 3 != 0) roto++; if (nV > maxV) maxV = nV;
+                        for (int j = 0; j < nV; j++) { ref RocolaOsF6Vtx v = ref RocolaOsF6.V[j]; if (!float.IsFinite(v.X) || !float.IsFinite(v.Y) || !(v.U > -.01f && v.U < 1.01f && v.V > -.01f && v.V < 1.01f)) roto++; }
+                        for (int j = 0; j < nI; j++) if (RocolaOsF6.I[j] >= nV) roto++;
+                    }
+                }
+                catch (Exception ex) { cae = ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace; }
+                Ve(cae == null, c + ": al azar, sin caerse" + (cae == null ? "" : " " + cae)); Ve(roto == 0, c + ": al azar, ningun punto roto (" + roto + ")"); Ve(pedida == 0, c + ": al azar, cero memoria por cuadro (" + pedida + ")");
+            }
+            RocolaOsF6.PonFecha(null, null); Va("al azar: " + total + " cuadros, hasta " + maxV + " puntos en uno, " + (RocolaOsF6.Perdidos - per0) + " dibujos que no cupieron");
         }
 
         // ---------- LA HOJA EN LA TARJETA
