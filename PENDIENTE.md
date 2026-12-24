@@ -267,6 +267,7 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 - Revisar antes `HISTORIA.md` y lo ya descartado por medida, para no repetir.
 - **De los dos barridos del 23-12-2026** (los demás detalles se resolvieron ese mismo día: HISTORIA (13e)) quedan solo los que piden el equipo del bar o una compilación completa:
   - Limpieza de memoria: por qué las completas paran todo (91 a 347 ms) y si conviene nice 10 en vez de 19 en los hilos de fondo. Leer en la bitácora del bar «memoria del equipo ocupada X de Y MB» y comparar una noche con `nice_fondo=10`, mirando los cuadros.
+  - Abrir un disco: medido el 24-12-2026 contra la 58, tarda un cuadro más (18 → 37 ms aquí), aunque el peor cuadro de todo el recorrido bajó de 64 a 40 ms. Repartir ese trabajo entre cuadros.
   - Tarjeta de video: la copia final de pantalla entera, después de leer la medida real del bar.
   - Núcleo: `CONFIG_HIGH_RES_TIMERS`, `NO_HZ_IDLE` y `PRINTK_TIME` faltan de verdad; piden una compilación completa. En esa misma, el freno de guiones mal escritos de `rapida.sh`.
 - **Ideas que decide el dueño:** «Los Bukis» también por la B; un botón «Ya vamos a cerrar»; dedicatorias desde el celular; la lista de «Lo que buscaron y no hubo»; sugerir «No me acuerdo quién canta» cuando el buscador no encuentra nada.
