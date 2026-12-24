@@ -369,12 +369,23 @@ namespace Rocola
                 {
                     Array.Clear(zr, 0, M); Array.Clear(zi, 0, M);
                     double[] gp = b.Gp[banda], gn = b.Gn[banda];
+                    if (RocolaOsBillar2Vectores.Puede)
+                    {   // (la 60) cada punto directo a su sitio barajado: son unos pocos, lo demas son ceros
+                        int[] br = fC.Baraja;
+                        for (int k = 0; k <= b.KP; k++) { double g = gp[k]; int j = br[k]; zr[j] = cr[k] * g; zi[j] = ci[k] * g; }
+                        for (int k = 1; k <= b.KN; k++) { double g = gn[k]; int j = br[M - k]; zr[j] = cr[k] * g; zi[j] = -ci[k] * g; }
+                        fC.Mariposas(zr, zi, true);
+                    }
+                    else
+                    {
                     for (int k = 0; k <= b.KP; k++) { double g = gp[k]; zr[k] = cr[k] * g; zi[k] = ci[k] * g; }
                     for (int k = 1; k <= b.KN; k++) { double g = gn[k]; zr[M - k] = cr[k] * g; zi[M - k] = -ci[k] * g; }   // conj(X(k) e^(...))·G(-k)
                     fC.ComplejaSinEscala(zr, zi, true);
+                    }
                     double er = 0, ei = 0;
                     if (empalmeN > 0) { er = eR[banda]; ei = eI[banda]; }
-                    for (int m = mC0; m < mP1; m++)
+                    int desdeM = empalmeN <= 0 && RocolaOsBillar2Vectores.Puede ? RocolaOsBillar2Vectores.Armonicos(zr, zi, cruda, mC0, mP1, invN, impares) : mC0;   // (la 60) de dos en dos
+                    for (int m = desdeM; m < mP1; m++)
                     {
                         double x = zr[m] * invN, y = zi[m] * invN;
                         if (empalmeN > 0)
@@ -398,6 +409,8 @@ namespace Rocola
                 fR.Adelante(ym, 0, yre, yim);
                 double[] uf = b.Ufac, ar = Ar, ai = Ai;
                 int h = M / 2;
+                if (RocolaOsBillar2Vectores.Puede) RocolaOsBillar2Vectores.Vuelve(yre, yim, zr, zi, M, s, cn, sn, n, uf, ar, ai);   // (la 60; zr y zi ya no se usan en este bloque)
+                else
                 for (int k = 0, km = 0, q = 0; k <= n / 2; k++, km++, q += s)
                 {
                     if (km >= M) km -= M;

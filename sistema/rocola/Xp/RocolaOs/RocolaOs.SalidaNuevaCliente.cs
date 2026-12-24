@@ -471,6 +471,12 @@ namespace Rocola
                 // el video que acabo: lo ultimo (5 ms) se apaga
                 long quedanDespues = hay - toma;
                 int apaga = Termina && quedanDespues < Tasa * 5 / 1000 ? (int)Math.Min(toma, Tasa * 5 / 1000 - quedanDespues) : 0;
+                if (rampa == 0 && apaga == 0)
+                {   // (la 60) lo de siempre: seguido, en un trozo o dos (la vuelta del anillo), de cuatro en cuatro (RocolaOs.SalidaNuevaVectores.cs)
+                    int i0 = (int)(tomados % capacidad), n1 = Math.Min(toma, capacidad - i0);
+                    SalidaNueva.SumaCon(mezcla, 0, anillo, i0 * 2, n1 * 2, g1); SalidaNueva.SumaCon(mezcla, n1 * 2, anillo, 0, (toma - n1) * 2, g1);
+                }
+                else
                 for (int c = 0; c < toma; c++)
                 {
                     float g = c < rampa ? g0 + (g1 - g0) * (c + 1) / rampa : g1;

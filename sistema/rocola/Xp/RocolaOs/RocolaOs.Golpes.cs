@@ -102,6 +102,7 @@ namespace Rocola
             long rec = 0;
             for (int i = o; i < fin; i += 2)
             {
+                if (actual == meta && (i = RocolaOsSonVectores.PorSiCabe(b, i, fin, actual, codo)) >= fin) break;   // (la 60) lo que no llega al codo, de cuatro en cuatro (RocolaOs.SonVectores.cs)
                 if (actual < meta) { actual += paso; if (actual > meta) actual = meta; }
                 else if (actual > meta) { actual -= paso; if (actual < meta) actual = meta; }
                 double w = Math.Abs(actual - 1.0) * lleno;

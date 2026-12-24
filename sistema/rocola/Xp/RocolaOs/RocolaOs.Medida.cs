@@ -382,10 +382,11 @@ namespace Rocola
                 for (int ch = 0; ch < canales; ch++)
                 {
                     float[] x = ch == 0 ? hL : hR;
+                    int hecho = RocolaOsMedidaVectores.Pico(x, n, f, ref t);   // (la 60) de ocho en ocho, saltando lo que no puede ganar (RocolaOs.MedidaVectores.cs); aqui, lo que quede
                     for (int p = 0; p < Sobre - 1; p++)
                     {
                         float[] c = f[p];
-                        int b = 0;
+                        int b = hecho;
                         for (; b + W <= n; b += W)
                         {
                             System.Numerics.Vector<float> acc = System.Numerics.Vector<float>.Zero;
@@ -627,7 +628,8 @@ namespace Rocola
         // tabla de siempre (t[k * paso] para el coseno, t[n/2 + k * paso] para el seno, y su negado para la ida: «-x» exacto, ceros con signo
         // incluidos), copiados una vez en el orden en que se leen; las operaciones en coma flotante son las mismas y en el mismo orden.
         // La etapa de 'half' mariposas empieza en half - 1 de cada arreglo (1 + 2 + 4 + ... = half - 1).
-        private sealed class Plan { internal int[] Br; internal double[] Cos, SenVuelta, SenIda; }
+        private static int[] CambiosDe(int[] br) { List<int> l = new List<int>(br.Length); for (int i = 0; i < br.Length; i++) if (br[i] > i) { l.Add(i); l.Add(br[i]); } return l.ToArray(); }   // (la 60)
+        private sealed class Plan { internal int[] Cambios; internal double[] Cos, SenVuelta, SenIda; }
         private static readonly Plan[] planes = new Plan[32];
         private static Plan PlanDe(int n, int bits)
         {
@@ -635,7 +637,7 @@ namespace Rocola
             if (p != null) return p;
             double[] t; int[] br;
             Tablas(n, out t, out br);
-            p = new Plan { Br = br, Cos = new double[Math.Max(1, n - 1)], SenVuelta = new double[Math.Max(1, n - 1)], SenIda = new double[Math.Max(1, n - 1)] };
+            p = new Plan { Cambios = CambiosDe(br), Cos = new double[Math.Max(1, n - 1)], SenVuelta = new double[Math.Max(1, n - 1)], SenIda = new double[Math.Max(1, n - 1)] };
             int h2 = n / 2;
             for (int half = 1; half < n; half <<= 1)
             {
@@ -656,8 +658,8 @@ namespace Rocola
             if (n < 2 || (n & (n - 1)) != 0) { HaceViejo(re, im, inversa); return; }
             int bits = 0; while ((1 << bits) < n) bits++;
             Plan pl = PlanDe(n, bits);
-            int[] br = pl.Br;
-            for (int i = 0; i < n; i++) { int j = br[i]; if (j > i) { double a = re[i]; re[i] = re[j]; re[j] = a; a = im[i]; im[i] = im[j]; im[j] = a; } }
+            int[] ca = pl.Cambios;
+            for (int c = 0; c + 1 < ca.Length; c += 2) { int i = ca[c], j = ca[c + 1]; double a = re[i]; re[i] = re[j]; re[j] = a; a = im[i]; im[i] = im[j]; im[j] = a; }   // (la 60) los mismos cambios, ya apuntados: sin preguntar punto por punto
             double[] cs = pl.Cos, sn = inversa ? pl.SenVuelta : pl.SenIda;
             for (int size = 2; size <= n; size <<= 1)
             {

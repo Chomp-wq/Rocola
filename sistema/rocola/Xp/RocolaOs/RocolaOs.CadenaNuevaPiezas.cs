@@ -520,6 +520,7 @@ namespace Rocola
                 if (Tope != null) RevisaTope();
                 if (!algo) { for (int b = 0; b < EcualizadorDueno.Bandas; b++) if (obj[b] != 0) { algo = true; break; } }
                 if (!algo) return n;   // todo en 0 desde el principio: tal cual, bit a bit
+                if (EnSerie(buffer, offset, n >> 1)) return n;   // (la 60) las barras quietas: la lectura entera, con los filtros en fila (RocolaOs.SonVectores.cs)
                 int fin = offset + (n & ~1), i = offset;
                 while (i < fin)
                 {
@@ -576,6 +577,39 @@ namespace Rocola
                     i += 2 * m;
                 }
                 return n;
+            }
+            // (la 60) CON LAS BARRAS QUIETAS (ya en su sitio y con sus coeficientes hechos) los trozos de 32 cuadros no hacen nada distinto unos de otros: la lectura entera de una
+            // vez y los filtros en fila (RocolaOs.SonVectores.cs). Lo mismo bit a bit; moviendose, el bucle de siempre. false = no se hizo.
+            private readonly double[] coFila = new double[EcualizadorDueno.Bandas * 5], stFila = new double[EcualizadorDueno.Bandas * 4];
+            private unsafe bool EnSerie(float[] buffer, int offset, int cuadros)
+            {
+                if (cuadros < Bloque || !RocolaOsSonVectores.Puede || EcualizadorDueno.Bandas > RocolaOsSonVectores.SerieMax) return false;
+                int nf = 0;
+                for (int k = 0; k < EcualizadorDueno.Bandas; k++)
+                {
+                    if (!valida[k]) { if (corre[k]) return false; continue; }
+                    double a = act[k];
+                    if (a != obj[k] * 0.5 || (a != 0.0 && !corre[k]) || (corre[k] && a != coPara[k])) return false;
+                    if (corre[k]) nf++;
+                }
+                if (nf == 0) return true;
+                bool igual = !SinAtajo && Iguales(buffer, offset, cuadros);
+                int B = EcualizadorDueno.Bandas;
+                for (int k = 0, f = 0; k < B; k++) if (corre[k]) Array.Copy(co, k * 5, coFila, 5 * f++, 5);
+                fixed (float* b = &buffer[offset]) fixed (double* c = coFila, s = stFila)
+                    for (int ch = 0; ch < (igual ? 1 : 2); ch++)
+                    {
+                        for (int k = 0, f = 0; k < B; k++) if (corre[k]) Array.Copy(st, (ch * B + k) * 4, stFila, 4 * f++, 4);
+                        RocolaOsSonVectores.Serie(b + ch, cuadros, c, s, nf);
+                        for (int k = 0, f = 0; k < B; k++) if (corre[k]) Array.Copy(stFila, 4 * f++, st, (ch * B + k) * 4, 4);
+                    }
+                if (igual)
+                {
+                    for (int f = 0, q = offset; f < cuadros; f++, q += 2) buffer[q + 1] = buffer[q];
+                    Array.Copy(st, 0, st, st.Length / 2, st.Length / 2);
+                    Unas++;
+                }
+                return true;
             }
             internal static bool SinAtajo;   // (solo las pruebas: la cuenta doble de siempre, para comparar)
             internal long Unas;              // cuantos bloques se calcularon una vez
@@ -711,7 +745,7 @@ namespace Rocola
                 float tope = TopeLin, meta = (tope < fija ? tope : fija) * Noche;
                 if (float.IsNaN(actual)) actual = meta;
                 int fin = offset + (n & ~1);
-                if (actual == meta) { for (int i = offset; i < fin; i++) buffer[i] *= meta; if (golpes) Golpes.Aplica(buffer, offset, fin); return n; }
+                if (actual == meta) { RocolaOsSonVectores.Por(buffer, offset, fin, meta); if (golpes) Golpes.Aplica(buffer, offset, fin); return n; }
                 // el modo noche (el reloj) o el empalme con la anterior del mismo disco: hacia la meta en 20 ms por cada vez la ganancia
                 float paso = pasoMax * Math.Max(meta, actual);
                 for (int i = offset; i < fin; i += 2)

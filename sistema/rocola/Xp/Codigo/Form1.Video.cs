@@ -443,7 +443,7 @@ namespace Rocola
             double ahoraFino = 0.0;
             if (espectro) { acFino = AuroraFinaEmpieza(rate, out nFino, out largoFino); ahoraFino = AuroraMs(); }
 #endif
-            for (int c = 0; c < chunks; c++)              // el RMS se calcula FUERA del lock (no retiene a la UI)
+            for (int c = RocolaOsPulsoDeGolpe(buffer, offset, count, chunks, len, ch, tLo, tMid, tHi, tEsp, ref lp1, ref lp2, sc, sl, acFino, ref nFino, largoFino, samplesPerSec); c < chunks; c++)   // ROCOLA OS g2770: (XP) for (int c = 0; c < chunks; c++)              // el RMS se calcula FUERA del lock (no retiene a la UI) — la escalera del espectro, de cuatro en cuatro: las mismas cuentas y el mismo resultado (RocolaOs/RocolaOs.SonVectores.cs); si no puede, el bucle de siempre
             {
                 int start = offset + c * len;
                 int end = (c == chunks - 1) ? offset + count : start + len;

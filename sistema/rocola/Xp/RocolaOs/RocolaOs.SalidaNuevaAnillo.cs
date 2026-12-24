@@ -37,13 +37,18 @@ namespace Rocola
             if (a == null) return;
             int pos = Volatile.Read(ref anilloPos), largo = a.Length, total = n * 2;
             if (pos >= largo) pos = 0;
-            for (int i = 0; i < total; i++)
-            {
-                float v = m[i] * 32767f;
-                int s = (int)(v >= 0f ? v + 0.5f : v - 0.5f);
-                if (s > 32767) s = 32767; else if (s < -32768) s = -32768;
-                a[pos] = (short)s;
-                if (++pos == largo) pos = 0;
+            for (int i = 0; i < total; )
+            {   // (la 60) hasta el final de lo pedido o la vuelta del anillo, seguido
+                int seguidas = Math.Min(total - i, largo - pos), k = 0;
+                unsafe { fixed (float* pm = &m[i]) fixed (short* pa = &a[pos]) k = A16DeGolpe(pm, pa, seguidas); }   // (RocolaOs.SalidaNuevaVectores.cs)
+                for (; k < seguidas; k++)
+                {
+                    float v = m[i + k] * 32767f;
+                    int s = (int)(v >= 0f ? v + 0.5f : v - 0.5f);
+                    if (s > 32767) s = 32767; else if (s < -32768) s = -32768;
+                    a[pos + k] = (short)s;
+                }
+                i += seguidas; pos += seguidas; if (pos == largo) pos = 0;
             }
             Volatile.Write(ref anilloPos, pos);
             Interlocked.Add(ref anilloEscritas, total);
