@@ -304,6 +304,7 @@ namespace Rocola
         private static void RocolaOsCargandoFranja(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, IVista c)
         {
             Form1 f = RocolaOs.LaRocola;
+            if (f != null && ReferenceEquals(c, f.pastCred)) f.RocolaOsF6ApuntaArtista();   // (la 60) donde queda el renglon del artista, para lo que avanza la cancion
             if (f == null || !f.RocolaOsCargandoSale || !ReferenceEquals(c, f.pastCred) || f.lblNow == null) return;
             try
             {

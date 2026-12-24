@@ -113,6 +113,8 @@ namespace Rocola
 
         // ---------- LOS SUCESOS
         private static readonly int[] evN = new int[4]; private static readonly double[] evT = new double[4];
+        // «Lo mas pedido»: donde esta su texto y entre que x no cuelga nada. Lo de fabrica es lo de la maqueta; en la rocola la lista es mas grande (lo pone RocolaOsF6Vista)
+        internal static double lisDe = 290, lisA = 990, lisX0 = 60, lisY0 = 120, lisX1 = 1000, lisY1 = 880;
         internal static void Pasa(int q) { if (q == elige && lis > .5) return; evN[q]++; evT[q] = t; }
         internal static void Olvida() { Array.Clear(evN); }
         internal static double Hace(int q) { return evN[q] > 0 ? t - evT[q] : 999; }    // segundos desde la ultima vez (999 si nunca)
@@ -154,7 +156,7 @@ namespace Rocola
             // donde hay textos: lo que flota se apaga ahi
             nZonas = 0;
             if (modo == extendido) Zona(205, 84, 1275, 548, .88);
-            else if (modo == atraccion) { if (o.lista) Zona(60, 120, 1000, 880, 1); else { Zona(612, 330, 1262, 724, 1); Zona(96, 236, 568, 752, .6); } }
+            else if (modo == atraccion) { if (o.lista) Zona(lisX0, lisY0, lisX1, lisY1, 1); else { Zona(612, 330, 1262, 724, 1); Zona(96, 236, 568, 752, .6); } }
             else { Zona(0, 0, W, 138, 1); Zona(0, 812, W, 940, .7); }
         }
         private static void Zona(double a, double b, double c, double d, double k) { int i = nZonas++ * 5; zonas[i] = a; zonas[i + 1] = b; zonas[i + 2] = c; zonas[i + 3] = d; zonas[i + 4] = k; }

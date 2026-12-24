@@ -116,7 +116,7 @@ namespace Rocola
         {
             RocolaOsF6O o = o0;
             if (modo == extendido) largo *= .5;
-            if (lis > 0 && a > 290 && a < 990) { if (lis >= 1) return new RocolaOsF6Amarre(a, b, 0); o.al = Ni(o.al, 1) * (1 - lis); }
+            if (lis > 0 && a > lisDe && a < lisA) { if (lis >= 1) return new RocolaOsF6Amarre(a, b, 0); o.al = Ni(o.al, 1) * (1 - lis); }
             double f = Ni(o.fase, a * .013), k = Round(a), am = Suave(1, k, Ni(o.amp, .05)) * (.35 + .65 * ca) * (1 + viento), ra = Racha(a);
             double g = am * (.62 * Math.Sin(Fase(k, Or(o.vel, 1.3) * Math.Sqrt(70 / (largo + 50))) + f) + .9 * ra) + .03 * viento * (1 + ra), X = a + largo * Math.Sin(-g), Y = b + largo * Math.Cos(g);
             if (o.hilo != 0 && largo > 1) { uint c = o.hilo == RocolaOsF6O.HiloDeFabrica ? 0xC9A86A : o.hilo; double A = Lim(Ni(o.al, 1) * al * .8), gr = Or(o.gr, 1.3); ApuntaHilo(a, b, X, Y, gr, c, A); Hilo(a, b, X, Y, gr, Color(c, A, false)); Ga = 1; }

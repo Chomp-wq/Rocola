@@ -94,13 +94,15 @@ namespace Rocola
             Rectangle r = songPager.Bounds; float letra = Math.Max(12f, Math.Min(20f, r.Height * .43f));
             return panelSongs.Top + r.Top + r.Height * .5f + letra * .46f;
         }
-        // el renglon del artista y el genero en la franja de abajo: hasta donde llega y hasta donde bajan sus letras
-        internal bool RocolaOsF6Artista(out float hasta, out float bajo)
+        // el renglon del artista y el genero en la franja de abajo: hasta donde llega y hasta donde bajan sus letras. Se apunta al dibujar la franja (una vez por imagen:
+        // medir letras pide memoria), con las mismas cuentas que lo pintan
+        private float f6ArtHasta, f6ArtBajo;
+        internal void RocolaOsF6ApuntaArtista()
         {
-            hasta = bajo = 0f; if (lblNow == null) return false;
-            hasta = FinRenglonArtista(); bajo = lblNow.Top + (LetraLejosActiva() ? BajaArtistaLejos() : 0) + lblNow.Height * .5f + 8f;
-            return true;
+            if (lblNow == null || lblNow.Font == null) return;
+            f6ArtHasta = FinRenglonArtista(); f6ArtBajo = lblNow.Top + BajaArtistaLejos() + lblNow.Height * .5f + 8f;
         }
+        internal bool RocolaOsF6Artista(out float hasta, out float bajo) { hasta = f6ArtHasta; bajo = f6ArtBajo; return bajo > 0f; }
         // «En cola» y «Creditos»
         internal bool RocolaOsF6Franja(out Rectangle cola, out Rectangle cred)
         {
