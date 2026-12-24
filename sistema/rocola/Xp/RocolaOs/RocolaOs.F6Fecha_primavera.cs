@@ -207,7 +207,7 @@ namespace Rocola
         {
             double k = D.Sv(D.Lim(m / .75)), X = a + 20 - (1 - k) * 86, Y = b + 3 - (1 - k) * 54 + (1 - k) * k * 60;
             D.Sp(I.florfucsia, a + 7, b + 9, new O { h = 27 * D.Mez(.6, 1, D.Lim(m / .4)), giro = .4 }); D.Sp(I.florrosa, a + 2, b + 30, new O { h = 18 * D.Mez(.6, 1, D.Lim((m - .1) / .4)) });
-            Mari(true, X + 12, Y - 4 + D.marcoBaja, 50, k < 1 ? D.t * 3.4 : .12 + .12 * Math.Sin(D.t * 1.6), -.22 + (1 - k) * .7);
+            Mari(true, X + 12, Y - 4 + .3 * D.marcoBaja, 50, k < 1 ? D.t * 3.4 : .12 + .12 * Math.Sin(D.t * 1.6), -.22 + (1 - k) * .7);
         }
     }
 }
