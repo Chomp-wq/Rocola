@@ -107,10 +107,16 @@ namespace Rocola
         private Tarjeta.Vtx[] RocolaOsCnPortada(Tarjeta.Vtx[] v, int n)
         {
             if (!RocolaOsCnLz.Va || n > cnPortada.Length) return v;
+            Tarjeta.Vtx[] g = CnPortadaGuardada(v, n);   // (la 60: la misma portada en el mismo sitio con la misma luz; RocolaOs.MemoMallas60.cs)
+            if (g != null) return g;
+            CnPortadaArma(v, cnPortada, n);
+            return cnPortada;
+        }
+        private static void CnPortadaArma(Tarjeta.Vtx[] v, Tarjeta.Vtx[] a, int n)
+        {
             float x0 = v[0].X, y0 = v[0].Y, x1 = x0, y1 = y0;
             for (int i = 1; i < n; i++) { x0 = Math.Min(x0, v[i].X); x1 = Math.Max(x1, v[i].X); y0 = Math.Min(y0, v[i].Y); y1 = Math.Max(y1, v[i].Y); }
-            CnDegradado(v, cnPortada, n, x0, y0, x1, y1);
-            return cnPortada;
+            CnDegradado(v, a, n, x0, y0, x1, y1);
         }
         private static void CnDegradado(Tarjeta.Vtx[] de, Tarjeta.Vtx[] a, int n, float x0, float y0, float x1, float y1)
         {

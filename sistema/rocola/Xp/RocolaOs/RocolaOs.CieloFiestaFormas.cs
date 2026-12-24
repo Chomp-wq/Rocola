@@ -19,7 +19,7 @@ namespace Rocola
         internal float Tono = 1f;
         private uint Dim(uint c)
         { return (c & 0xFF000000u) | ((uint)(((c >> 16) & 255) * Tono) << 16) | ((uint)(((c >> 8) & 255) * Tono) << 8) | (uint)((c & 255) * Tono); }
-        private void P(float x, float y, uint c) { if (Tono < 1f) c = Dim(c); V[N].X = x; V[N].Y = y; V[N].Z = 0f; V[N].Rhw = 1f; V[N].Color = c; V[N].U = 0f; V[N].V = 0f; N++; }
+        private void P(float x, float y, uint c) { if (Tono < 1f) c = Dim(c); ref Tarjeta.Vtx v = ref V[N]; v.X = x; v.Y = y; v.Z = 0f; v.Rhw = 1f; v.Color = c; v.U = 0f; v.V = 0f; N++; }   // (la 60: una sola cuenta del lugar)
 
         // ---- el color
         internal static uint Con(uint rgb, float alfa)
