@@ -38,6 +38,8 @@ namespace Rocola
             if (!f.Hecha) { Console.WriteLine(k + ": todavia no se pasa de la maqueta"); return 3; }
             RocolaOsF6Hoja h = RocolaOsF6Hoja.Lee(Motor(k) ? "navidad" : k); ent = Console.OpenStandardInput();
             if (g[0] == "compara") return Compara(k, f, h, g.Length > 2 ? int.Parse(g[2]) : 3);
+            if (g[0] == "mide") return Mide(k, f, h);
+            if (g[0] == "vertices") return Vertices(k, f, h, g);
             return 2;
         }
         // todo1, todo2 y todo3 (motor/) no son fechas: comprueban el motor entero con la hoja de la Navidad
