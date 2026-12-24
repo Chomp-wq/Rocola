@@ -25,7 +25,7 @@ namespace Rocola
         internal static void Sp(int n, double a, double b) { Sp(n, a, b, nada); }
         internal static void Sp(int n, double a, double b, in RocolaOsF6O o)
         {
-            double A = Ni(o.al, 1) * al; if (A <= .004) return;
+            double A = Ni(o.al, 1) * al; if (A <= .004 || parte == SoloTiras) return;
             if (o.h <= .3) return;
             ref readonly RocolaOsF6Imagen q = ref ima[n];
             double s = !double.IsNaN(o.h) ? o.h / q.FH : (o.w != 0 && !double.IsNaN(o.w) ? o.w / q.FW : Or(o.esc, 1)), ax = Ni(o.ax, .5), ay = Ni(o.ay, .5), sy = Ni(o.sy, 1), sx = Ni(o.sx, 1); if (o.voltea) sx = -sx;
@@ -105,10 +105,13 @@ namespace Rocola
         private static double tope = double.NegativeInfinity, topeOrilla, topeEntra; private static bool topeBaja;
         internal static void PonTope(double y, double orilla, bool baja, double entra) { tope = y; topeOrilla = orilla; topeBaja = baja; topeEntra = entra; }
         internal static void QuitaTope() { tope = double.NegativeInfinity; }
+        // de lo que una fecha viste por su cuenta, que se pinta: todo, solo las tiras, o todo menos las tiras (en «ahora suena» lo que flota va detras de las letras)
+        internal const int SoloTiras = 1, SinTiras = 2; internal static int parte;
         // UNA ORILLA (nieve, betun, flores, flecos): la imagen n a lo largo de w puntos con alto h; sus puntas (12 % de cada lado) no se estiran y lo de en medio se
         // repite en espejo, asi nunca se ve la union
         internal static void Tira(int n, double a, double b, double w, double h, double fuerza = 1)
         {
+            if (parte == SinTiras) return;
             if (b < tope && b < topeOrilla) { h = topeBaja ? Math.Min(h, topeOrilla + topeEntra - tope) : h * (topeOrilla - tope) / (topeOrilla - b); b = tope; }
             if (!(h > .3)) return;     // (casi sin alto no se ve, y sus pedazos serian miles)
             ref readonly RocolaOsF6Imagen q = ref ima[n]; const double f = .12;

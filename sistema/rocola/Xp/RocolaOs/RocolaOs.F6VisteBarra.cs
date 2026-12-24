@@ -100,7 +100,9 @@ namespace Rocola
             {
                 float k = RocolaOsF6Vista.K, y = StatusTopY;
                 RocolaOsF6Vista.Abre(); int habia = RocolaOsF6.EnPantalla(RocolaOsF6.extendido);
+                if (RocolaOsF6.Fecha.suOrilla) RocolaOsF6.parte = RocolaOsF6.SoloTiras;      // (sus burbujas y estrellitas ya van detras de las letras: RocolaOsF6Detras)
                 RocolaOsF6Ropa.Pon(RocolaOsF6.barra, -20f, y, Width + 40f * k, idleH + 20f, 0f, idleBlend, RocolaOsF6Ropa.Arriba | RocolaOsF6Ropa.Abajo | RocolaOsF6Ropa.Suyo, 1e9, 1e9, 1f);
+                RocolaOsF6.parte = 0;
                 int n = RocolaOsVista59.Reposo ? RocolaOsRep59.Cuantas : 0; float cy, alto, hueco, cx, ancho;
                 if (n > 0 && n <= 3)
                 {
@@ -122,14 +124,15 @@ namespace Rocola
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir ahora suena", ex); }
         }
-        // las esquinas del tablero, detras de sus letras
+        // las esquinas del tablero, detras de sus letras, y lo que flota dentro de su vidrio (las burbujas de Año Nuevo, las estrellitas de Reyes y la Guadalupana)
         internal void RocolaOsF6Detras()
         {
-            if (idleBlend <= .01f || idleTex == IntPtr.Zero || RocolaOsF6.Fecha.esquina == null || RocolaOsF6.Fecha.esquina.en[RocolaOsF6.barra] == 0) return;
+            if (idleBlend <= .01f || idleTex == IntPtr.Zero || !RocolaOsF6.Fecha.suOrilla && (RocolaOsF6.Fecha.esquina == null || RocolaOsF6.Fecha.esquina.en[RocolaOsF6.barra] == 0)) return;
             try
             {
-                RocolaOsF6Vista.Abre(); int habia = RocolaOsF6.EnPantalla(RocolaOsF6.extendido);
-                RocolaOsF6Ropa.Pon(RocolaOsF6.barra, -20f, StatusTopY, Width + 40f * RocolaOsF6Vista.K, idleH + 20f, 0f, idleBlend, RocolaOsF6Ropa.Esquinas);
+                RocolaOsF6Vista.Abre(); int habia = RocolaOsF6.EnPantalla(RocolaOsF6.extendido); RocolaOsF6.parte = RocolaOsF6.SinTiras;
+                RocolaOsF6Ropa.Pon(RocolaOsF6.barra, -20f, StatusTopY, Width + 40f * RocolaOsF6Vista.K, idleH + 20f, 0f, idleBlend, RocolaOsF6.Fecha.suOrilla ? RocolaOsF6Ropa.Esquinas | RocolaOsF6Ropa.Suyo : RocolaOsF6Ropa.Esquinas);
+                RocolaOsF6.parte = 0;
                 RocolaOsF6.EnPantalla(habia); RocolaOsF6Vista.Cierra(this);
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir ahora suena, detras", ex); }
