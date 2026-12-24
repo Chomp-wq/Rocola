@@ -19,7 +19,7 @@ Este archivo dice SOLO lo que hoy vale: reglas, decisiones del dueño en vigor y
 - No afirmar que algo funciona en el A4, con Spotify o Soloist de verdad, ni que suena mejor, sin haberlo probado allí. Decir qué pasó y qué no.
 - «Los detalles chicos importan, arregla todo» (23-12-2026): lo «bajo» que encuentre un revisor también se arregla antes de cerrar; si algo no se puede, se le dice.
 - Hablarle en español sencillo, corto y sin tecnicismos. No proponer compras de equipo sin preguntarle antes qué tiene. No volver a proponer lo de la sección 11.
-- Forma de trabajo: la sesión orquesta, revisa y junta; el código lo escriben agentes Sonnet; cada entrega se revisa y se prueba antes de juntarla.
+- Forma de trabajo: la sesión orquesta, revisa y junta; el código lo escriben agentes Sonnet; cada entrega se revisa y se prueba antes de juntarla. A cada revisor, TOPE DE TIEMPO escrito (45 min) y pruebas de menos de 2 minutos: las baterías grandes las corre la sesión una vez, con todo junto (24-12-2026: uno se pasó 6 horas, 5 de ellas esperando).
 
 ## 3. GitHub, commits y privacidad
 - El repositorio es PÚBLICO. Nunca subir llaves, fotos del dueño o del bar, su correo ni su nombre (tampoco en capturas, pruebas o archivos; en las pruebas el teléfono se llama «Teléfono del Dueño»).

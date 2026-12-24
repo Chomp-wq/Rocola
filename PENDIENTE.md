@@ -230,20 +230,15 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
   - El dueno (22-12-2026): «Sí, hazme la maqueta para la 60», «Si queda para la 59 mejor que entre en la 59», «Haz que sea lo más preciso posible, revisa como está hecho el AKINATOR de verdad, ve si hay alguna base de datos gratuita». Maqueta jugable hecha (172 artistas). APROBADA el 22-12-2026: «No me acuerdo quién canta» y 8 portadas («Sí, prográmalo con las 8 portadas»). Se agrega: mas datos por artista, aprender de cada partida (contando) y la cancion mas conocida junto a cada portada.
   - Fuentes con permiso para un negocio: Wikidata, lo principal de MusicBrainz, las copias de Discogs y ListenBrainz (CC0). No: Last.fm, generos y etiquetas de MusicBrainz (no comerciales), ni el servicio de Akinator.
 
-## 9. Más optimizaciones de rendimiento, al terminar todo lo de la 59 (pedido del 22-12-2026)
-«Al terminar todo se buscaran más optimizaciónes de rendimiento, con que corra a 30 fps esta bien, pero preferiría más obviamente».
-- Empieza cuando esté junto y probado lo de la 59 (cielo nuevo y «No me acuerdo quién canta»).
-- Piso: 30 cuadros por segundo en la peor escena; la meta es 60. No se pone a 30 a propósito.
-- Primero se mide todo junto (p50, p95, p99, máximo, por escena) contra la 58; después se buscan mejoras por zonas: dibujo y tarjeta, cielo, memoria, hilos, sonido, disco, celular, sistema.
-- Revisar antes `HISTORIA.md` y lo ya descartado por medida, para no repetir.
-- **De los dos barridos del 23-12-2026** (los demás detalles se resolvieron ese mismo día: HISTORIA (13e)) quedan solo los que piden el equipo del bar o una compilación completa:
-  - Memoria: las pausas «de 91 a 347 ms» eran de la prueba (cgroups), no del bar (HISTORIA, 24-12-2026). Con la 59 puesta, leer en la bitácora «limpieza grande n.», «de las grandes (N), M con todo parado», «el motor tardo» y «armar la cancion tardo». Quedan las de las limpiezas chicas con la biblioteca grande (20 a 60 ms, picos de 83 a 202 en el primer minuto y medio, medidos con la máquina cargada; el colchón del sonido es de 300 ms). Falta repetir sin cgroups la corrida de 100 min con la biblioteca chica.
-  - Memoria: la 59 usa unos 44 MB más que la 58, sin causa encontrada. No urge: sobran más de 1 100 MB en la prueba.
-  - `--prueba-cn-motor` en NativeAOT: el cielo pide 48 bytes cada 120 cuadros (con dotnet, 0). No se nota; ver de dónde salen.
-  - Armar la primera canción de la sesión: 30 a 40 ms (los filtros del modo billar).
-  - Cielo nuevo: la primera vez que se prende un programa nuevo queda un cuadro largo (30 a 50 ms aquí) por cada programa que falte, cuando alguien se detiene 3 s o más.
-  - Tarjeta de video: la copia final de pantalla entera, después de leer la medida real del bar.
-  - Núcleo: `CONFIG_HIGH_RES_TIMERS`, `NO_HZ_IDLE` y `PRINTK_TIME` faltan de verdad; piden una compilación completa. En esa misma, el freno de guiones mal escritos de `rapida.sh`.
+## 9. Rendimiento: la búsqueda del 24-12-2026 está HECHA (rama j61, sin subir); lo que queda
+Piso: 30 cuadros por segundo en la peor escena; la meta es 60. Lo hecho y lo descartado por medida, en `HISTORIA.md` (24-12-2026, «MAS RENDIMIENTO DE CPU Y GPU»).
+- **Publicarla cuando el dueño lo diga** (es una RÁPIDA). Antes, una sesión larga (horas) con todo junto, que falta.
+- **Medir en el A4, tras instalarla:** cuadros por segundo en «ahora suena», disco y noche despejada; en la bitácora, «[arranque] ms de cada paso» (`espera_tablas`), «[cielo] mientras se leian las tablas se compilaron N de los 21 programas», «limpieza grande n.», «el motor tardo» y «armar la cancion tardo»; Spotify con Soloist de verdad (que reconecte y tome una llave nueva). `--prueba-son60 piezas CANCION.mp3` da las cifras del sonido.
+- **La copia final de la pantalla entera** (1,05 ms calculados): lo más grande que queda en la tarjeta. Pintar directo en la imagen del monitor pide el equipo del bar delante y una clave para apagarlo: un error deja la pantalla en negro.
+- **Para el próximo sistema COMPLETO:** `CONFIG_HIGH_RES_TIMERS`, `NO_HZ_IDLE` y `PRINTK_TIME`; el freno de guiones mal escritos de `rapida.sh`; y el parche de Mesa r600 (`r600_shader_precompile_key` no coincide con la del primer dibujo y cada programa se compila dos veces).
+- **Pausas de memoria:** la más larga no bajó (129 a 257 ms aquí, con la biblioteca grande). Armar la primera canción de la sesión: 30 a 40 ms. Los nombres de la pared salen poco a poco la primera vez que se abre una letra.
+- **Pruebas por arreglar:** `Pruebas/Ventanas/Hoja` no compila (le falta `LetraNueva`); «catalogo: busca», «pared-generos: exclusiones» y «medida-rapida: espera» dan MAL igual con la 59 (ver si son los datos o un error); `--prueba-aot` dice «10 hilos mal».
+- **Lo decide el dueño, porque se notaría:** que el celular pregunte menos seguido con la página abierta; que la biblioteca se vuelva a leer menos veces tras un cambio; la aurora en menos cuadros (solo si faltara fuerza).
 - **Ideas que decide el dueño:** «Los Bukis» también por la B; un botón «Ya vamos a cerrar»; dedicatorias desde el celular; la lista de «Lo que buscaron y no hubo»; sugerir «No me acuerdo quién canta» cuando el buscador no encuentra nada.
 
 ## 10. Lo que quedó de la 59 para después de la fiesta (23-12-2026)
