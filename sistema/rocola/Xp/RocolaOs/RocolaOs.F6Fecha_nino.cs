@@ -156,8 +156,8 @@ namespace Rocola
                 double k = D.Mod(x * .05, 1), A = D.Sv(D.Lim(k * 9)) * D.Sv(D.Lim((1 - k) * 9));
                 for (int i = 0; i < 3; i++)
                 {
-                    int n = LTREN[i]; double d = LTREN_D[i], q = LTREN_H[i], X = a + 40 + k * (w - 80) + d;
-                    if (X > a + 16) { var (fw, fh) = D.Mide(n); RocolaOsF6Punto[] P = D.Puntos(n); D.Sp(n, X, b - 19, new() { h = q, ay = .935, al = A }); for (int j = 0; j < P.Length && j < (n == I.loco ? 3 : 2); j++) D.Sp(I.rueda, X + (P[j][0] - .5) * q * fw / fh, b - 23, new() { h = q * .32, giro = k * (w - 80) / 5, al = A }); }
+                    int n = LTREN[i]; double d = LTREN_D[i], q = LTREN_H[i], X = a + 40 + k * (w - 80) + d, v = A * D.EntreHojas((X - a) / w);
+                    if (X > a + 16 && v > 0) { var (fw, fh) = D.Mide(n); RocolaOsF6Punto[] P = D.Puntos(n); D.Sp(n, X, b - 19, new() { h = q, ay = .935, al = v }); for (int j = 0; j < P.Length && j < (n == I.loco ? 3 : 2); j++) D.Sp(I.rueda, X + (P[j][0] - .5) * q * fw / fh, b - 23, new() { h = q * .32, giro = k * (w - 80) / 5, al = v }); }
                 }
             }
             else if (t == D.buscar) D.Sp(Trompo(x * 9), a + w - 90, b - 9, new() { h = 34, ay = 1, giro = .13 * Math.Sin(x * 3.3) });

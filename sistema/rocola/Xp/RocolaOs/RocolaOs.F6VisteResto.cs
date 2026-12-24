@@ -19,8 +19,8 @@ namespace Rocola
             {
                 RocolaOsVidrio59.Panel p = v59[0]; float k = RocolaOsF6Vista.K; double hasta = (Height - uiBotH - (p.Y + p.H)) / k;
                 Form1 fo = RocolaOs.LaRocola; float letras = fo == null ? 0f : fo.RocolaOsF6HojasAbajo(); double sube = letras > 0f && letras < p.Y ? Math.Max(5, (p.Y - letras) / k - 3) : 1e9;   // con varias paginas, sin llegar a «PAGINA 1 / 2»
-                RocolaOsF6Vista.Abre();
-                RocolaOsF6Ropa.Pon(RocolaOsF6.lista, p.X, p.Y, p.W, p.H, p.R, p.Alfa, RocolaOsF6Ropa.Todo, sube, hasta > 40 ? hasta - 12 : 0);
+                RocolaOsF6Vista.Abre(); RocolaOsF6.hojas = sube < 1e8;
+                RocolaOsF6Ropa.Pon(RocolaOsF6.lista, p.X, p.Y, p.W, p.H, p.R, p.Alfa, RocolaOsF6Ropa.Todo, sube, hasta > 40 ? hasta - 12 : 0); RocolaOsF6.hojas = false;
                 RocolaOsF6Vista.Cierra(this);
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir la lista", ex); }

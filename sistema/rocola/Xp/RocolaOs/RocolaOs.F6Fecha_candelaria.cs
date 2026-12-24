@@ -78,7 +78,7 @@ namespace Rocola
             if (k != 0) { double m = t == D.casilla ? 0 : Math.Min(r, h / 2) * .55; D.Tira(I.cerachica, a + m, b - k * .785, w - 2 * m, k); return; }
             double V0, V1;
             if (t == D.lista) { V0 = -34; V1 = 22; } else if (t == D.panel) { V0 = -30; V1 = 18; } else if (t == D.buscar) { V0 = -40; V1 = 16; } else return;
-            double x = a + w + V0, H2 = V1, y = b + 3; D.Sp(I.velita, x, y, new() { h = H2, ay = 1 }); Llama(x, y - H2 * .86, H2 * 1.05, 0 + w);
+            double x = t == D.lista ? D.EnHojas(a + w + V0, a, w) : a + w + V0, H2 = V1, y = b + 3; D.Sp(I.velita, x, y, new() { h = H2, ay = 1 }); Llama(x, y - H2 * .86, H2 * 1.05, 0 + w);
         }
 
         internal override void Arriba()

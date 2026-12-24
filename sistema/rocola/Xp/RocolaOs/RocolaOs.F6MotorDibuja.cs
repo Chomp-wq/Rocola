@@ -105,6 +105,11 @@ namespace Rocola
         private static double tope = double.NegativeInfinity, topeOrilla, topeEntra; private static bool topeBaja;
         internal static void PonTope(double y, double orilla, bool baja, double entra) { tope = y; topeOrilla = orilla; topeBaja = baja; topeEntra = entra; }
         internal static void QuitaTope() { tope = double.NegativeInfinity; }
+        // LA LISTA CON VARIAS PAGINAS (en la maqueta siempre es de una): encima van «ANTERIOR», «PAGINA 1 / 2» y «SIGUIENTE». Lo que esta quieto en su orilla de arriba se
+        // pone en el hueco de la derecha, y lo que corre por ella solo se ve en los dos huecos
+        internal static bool hojas;
+        internal static double EnHojas(double antes, double a, double w) { return hojas ? a + w * .742 : antes; }
+        internal static double EntreHojas(double u) { return hojas ? Lim((.062 - Math.Abs(Math.Abs(u - .5) - .243)) / .03) : 1; }
         // de lo que una fecha viste por su cuenta, que se pinta: todo, solo las tiras, o todo menos las tiras (en «ahora suena» lo que flota va detras de las letras)
         internal const int SoloTiras = 1, SinTiras = 2; internal static int parte;
         // UNA ORILLA (nieve, betun, flores, flecos): la imagen n a lo largo de w puntos con alto h; sus puntas (12 % de cada lado) no se estiran y lo de en medio se
