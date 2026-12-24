@@ -14,6 +14,12 @@ namespace Rocola
         private const double Libre = 1e9;
         private static readonly int[] dos = { 0, 1 }, cuatro = { 0, 1, 2, 3 };
 
+        // LA TIRA QUE NO CABE NI UNA VEZ se corta (Tira, «una») y en la union con su punta queda un escalon: aqui se le baja el alto lo que haga falta para que quepa
+        private static double SinCorte(int img, double w, double H)
+        {
+            double tope = w / (.7 * RocolaOsF6.Largo(img)); return H <= tope ? H : Math.Max(tope, H * .5);
+        }
+
         // hay con que vestir ese tipo de caja en la fecha de hoy
         internal static bool Hay { get { return RocolaOsF6Vista.Va && RocolaOsF6.Fecha != null; } }
 
@@ -29,14 +35,16 @@ namespace Rocola
             if ((partes & Abajo) != 0 && q != null && q.en[tipo] != 0 && cuelga > 3)
             {
                 double H = q.alto * q.en[tipo], s = RocolaOsF6.Ni(q.sube, .12), m = tipo == RocolaOsF6.barra ? 0 : Math.Min(e, c * .1) * .8;
+                if (tipo != RocolaOsF6.barra) H = SinCorte(q.img, c - 2 * m, H);
                 if (H * (1 - s) > cuelga) H = cuelga / (1 - s);
                 RocolaOsF6.Tira(q.img, a + m, (tipo == RocolaOsF6.barra ? b : b + d) - H * s, c - 2 * m, H, RocolaOsF6.Ni(q.al, 1));
             }
             q = f.arriba;
-            if ((partes & Arriba) != 0 && q != null && q.en[tipo] != 0 && sube > 2)
+            if ((partes & Arriba) != 0 && q != null && q.en[tipo] != 0 && (sube > 2 || tipo == RocolaOsF6.marco))
             {
                 double H = q.alto * q.en[tipo], s = RocolaOsF6.Ni(q.sube, .7), m = tipo == RocolaOsF6.barra || tipo == RocolaOsF6.casilla || tipo == RocolaOsF6.cubo ? 0 : Math.Min(e, d / 2) * .55;
-                if (tipo == RocolaOsF6.barra)
+                if (tipo != RocolaOsF6.barra) H = SinCorte(q.img, c - 2 * m, H);
+                else
                 {   // en la franja de siempre las letras empiezan 15 puntos abajo de su orilla: lo que entra se queda en 17 (en la maqueta la franja es 5 puntos mas alta)
                     s = RocolaOsF6.Mez(.36, s, reposo); double t = RocolaOsF6.Mez(17, 1000, reposo * reposo); if (H * (1 - s) > t) H = t / (1 - s);
                 }

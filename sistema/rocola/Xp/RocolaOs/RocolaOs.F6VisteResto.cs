@@ -85,6 +85,8 @@ namespace Rocola
             for (int i = 0; i < p.N; i++) RocolaOsF6Ropa.Pon(RocolaOsF6.pastilla, x + p.X[i], y + p.Y[i], p.W[i], p.H, p.H * .5f, alfa, RocolaOsF6Ropa.Arriba | RocolaOsF6Ropa.Suyo, 9);
         }
 
+        internal bool RocolaOsF6TopLleno { get { return atrCuadro.Has && atrCuadro.Filas >= 5; } }      // «Lo mas pedido» con sus cinco renglones
+
         // ---------------------------------------------------------------- DELANTE, en «ahora suena» (debajo de la ficha y de los avisos)
         internal void RocolaOsF6Delante()
         {

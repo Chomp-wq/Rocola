@@ -194,7 +194,7 @@ namespace Rocola
         // (de una pantalla a otra pinta las dos, una yendose y otra entrando: lo hace el motor; en el disco y en el buscador no hay nada atras)
         internal static void Fondo(GpuPanel p)
         {
-            try { Abre(); RocolaOsF6.Tras(); if (moja) LucesDelPiso(); int v0 = RocolaOsF6.nV; RocolaOsF6.Arriba(); SubeConLaLista(v0); bajoGuia = true; Cierra(p); }
+            try { Abre(); RocolaOsF6.Tras(); topLleno = RocolaOsF6.lis > 0 && (topLleno || p.RocolaOsF6TopLleno); if (topLleno) ApagaElPiso(); if (moja) LucesDelPiso(); int v0 = RocolaOsF6.nV; RocolaOsF6.Arriba(); SubeConLaLista(v0); bajoGuia = true; Cierra(p); }
             catch (Exception ex) { Falla("lo de atras", ex); }
             finally { bajoGuia = false; }
         }
@@ -205,6 +205,21 @@ namespace Rocola
             if (RocolaOsF6.lis <= 0) return;
             float q = (float)RocolaOsF6.lis, sube = 46f * q * q * (3f - 2f * q); RocolaOsF6Vtx[] v = RocolaOsF6.V;
             for (int i = desde; i < RocolaOsF6.nV; i++) v[i].Y -= sube;
+        }
+
+        // y con sus cinco renglones, el ultimo queda encima de la fila del piso (en la maqueta acaba arriba): entre x = 98 y 1190 la fila y el suelo se apagan casi por
+        // completo, para que se lea; los de las dos puntas se quedan. (El color de cada vertice ya va multiplicado por su transparencia: apagar es bajar los cuatro)
+        private static bool topLleno;          // (hasta que acaba de irse la lista)
+        private static void ApagaElPiso()
+        {
+            float q = (float)RocolaOsF6.lis, baja = .88f * q * q * (3f - 2f * q), arriba = (float)RocolaOsF6.y0 - 125f; RocolaOsF6Vtx[] v = RocolaOsF6.V;
+            for (int i = 0; i < RocolaOsF6.nV; i++)
+            {
+                if (v[i].Y < arriba) continue;
+                float x = v[i].X, s = Math.Min(Math.Min(1f, (x - 98f) / 24f), (1190f - x) / 20f); if (s <= 0f) continue;
+                uint f = (uint)((1f - baja * s) * 256f), c = v[i].C;
+                v[i].C = ((c & 0xFF00FFu) * f >> 8 & 0xFF00FFu) | ((c >> 8 & 0xFF00FFu) * f & 0xFF00FF00u);
+            }
         }
 
         // las luces de la fila, para el piso mojado y los halos de la neblina (las que FI2 le daba al clima): se leen de los propios vertices, los que llevan el

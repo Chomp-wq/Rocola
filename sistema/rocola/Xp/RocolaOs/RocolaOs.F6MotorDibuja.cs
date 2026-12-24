@@ -14,6 +14,7 @@ namespace Rocola
 
         // la medida de una imagen (el cuadro completo que se renderizo, en puntos de la rocola)
         internal static (double, double) Mide(int n) { return (ima[n].FW, ima[n].FH); }
+        internal static double Largo(int n) { return ima[n].W / (double)ima[n].H; }      // cuantas veces su alto mide el largo de una tira
 
         // cuanto de una caja cae en la pantalla
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

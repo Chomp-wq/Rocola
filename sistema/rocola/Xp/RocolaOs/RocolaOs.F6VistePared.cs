@@ -49,7 +49,7 @@ namespace Rocola
             float x0 = contourQuad[0].X + .5f, y0 = contourQuad[0].Y + .5f, x1 = contourQuad[2].X + .5f, y1 = contourQuad[2].Y + .5f;
             if (x1 - x0 < 20f || y1 - y0 < 20f) return;
             // el primer renglon queda pegado a las letras: ahi lo de arriba se baja, para no tapar cuantos discos tiene cada letra
-            double sube = letras.Height > 0 && y0 < letras.Bottom + 30f * k ? Math.Max(2.5, (y0 - letras.Bottom) / k) : 1e9;
+            double sube = letras.Height > 0 && y0 < letras.Bottom + 30f * k ? (y0 - letras.Bottom) / k + 6 : 1e9;
             RocolaOsF6Ropa.Pon(RocolaOsF6.marco, x0, y0, x1 - x0, y1 - y0, 13f * k, WallOpacity, RocolaOsF6Ropa.Todo, sube);
             double al = RocolaOsF6.al; RocolaOsF6.al = al * Math.Min(1f, WallOpacity);
             RocolaOsF6.Fecha.Elegido(x0 / k, y0 / k, RocolaOsF6.Hace(RocolaOsF6.mueve)); RocolaOsF6.al = al;
