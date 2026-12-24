@@ -154,6 +154,21 @@ namespace Rocola
             while (RocolaOsCnDatos.Listos == null && !RocolaOsCnDatos.Fallo && r.ElapsedMilliseconds < 60000) Thread.Sleep(20);
             Ve(RocolaOsCnDatos.Listos != null, "los datos abren en " + r.ElapsedMilliseconds + " ms (" + (RocolaOsCnDatos.Listos == null ? 0 : RocolaOsCnDatos.Listos.Todas) + " estrellas)");
             if (RocolaOsCnDatos.Listos == null) return 1;
+            {   // el rizo de las nubes: r y b, los del mapa; g y a, los mismos sin cuestas fuertes (de un punto al de al lado, dando la vuelta en las orillas)
+                RocolaOsCnDatos t = RocolaOsCnDatos.Listos; int w = t.MapaW, h = t.MapaH, distintos = 0, cr = 0, cb = 0, cuestaMapa = 0; long cambio = 0;
+                Stopwatch u = Stopwatch.StartNew(); byte[] z = RocolaOsCnDatos.RizoDe(t.Mapa, w, h); long tardo = u.ElapsedMilliseconds;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int i = (y * w + x) * 4, d = (y * w + (x + 1) % w) * 4, v = ((y + 1) % h * w + x) * 4;
+                        if (z[i] != t.Mapa[i] || z[i + 2] != t.Mapa[i + 2] || z[i] != t.Rizo[i] || z[i + 1] != t.Rizo[i + 1] || z[i + 2] != t.Rizo[i + 2] || z[i + 3] != t.Rizo[i + 3]) distintos++;
+                        cambio += Math.Abs(z[i] - z[i + 1]) + Math.Abs(z[i + 2] - z[i + 3]);
+                        cr = Math.Max(cr, Math.Max(Math.Abs(z[i + 1] - z[d + 1]), Math.Abs(z[i + 1] - z[v + 1]))); cb = Math.Max(cb, Math.Max(Math.Abs(z[i + 3] - z[d + 3]), Math.Abs(z[i + 3] - z[v + 3])));
+                        cuestaMapa = Math.Max(cuestaMapa, Math.Max(Math.Abs(z[i] - z[d]), Math.Abs(z[i] - z[v])));
+                    }
+                uint suma = 2166136261; foreach (byte b in z) suma = (suma ^ b) * 16777619;
+                Ve(distintos == 0 && cr <= RocolaOsCnDatos.CuestaR && cb <= RocolaOsCnDatos.CuestaB && cuestaMapa > 3 * cr, "el rizo de las nubes no se dobla: cuesta mayor " + cr + " y " + cb + " (la del mapa, " + cuestaMapa + "); cambia " + (cambio / (2.0 * w * h)).ToString("0.0") + " de 255 en promedio, en " + tardo + " ms, huella " + suma.ToString("x8"));
+            }
             Tarjeta.Vtx[] q = new Tarjeta.Vtx[6];
             float x1 = W - .5f, y1 = H - .5f;
             q[0].X = -.5f; q[0].Y = -.5f; q[1].X = x1; q[1].Y = -.5f; q[2].X = x1; q[2].Y = y1;

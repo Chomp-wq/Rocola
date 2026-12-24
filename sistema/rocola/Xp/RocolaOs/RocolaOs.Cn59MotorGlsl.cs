@@ -52,7 +52,7 @@ void main(){vec3 v=mira(uv);if(v.y<.004){o=vec4(0);return;}
         internal static string Fc(bool noche, bool sol, bool agua, bool cerrada = false)
         {
             return Ini + Prec + (noche ? "#define NOCHE\n" : "") + (sol ? "#define SOL\n" : "") + (agua ? "#define AGUA\n" : "") + (cerrada ? "#define CERRADA\n" : "") + Comun + @"
-uniform sampler2D uA,uB,uC,uE,uN,uGr,uM,uVL;uniform vec3 uSol,uLun,uTS,uTL,uCS,uCL,uAz,uAh,uAc;uniform vec4 uEx,uW,uRa;uniform mat3 uEq;uniform vec4 uMu[3];uniform vec4 uNa,uNb;uniform vec2 uAs,uAl,uVi,uCm;uniform vec4 uFa;uniform float uT,uHo,uAsp;uniform vec4 uCq;
+uniform sampler2D uA,uB,uC,uE,uN,uGr,uM,uRz,uVL;uniform vec3 uSol,uLun,uTS,uTL,uCS,uCL,uAz,uAh,uAc;uniform vec4 uEx,uW,uRa;uniform mat3 uEq;uniform vec4 uMu[3];uniform vec4 uNa,uNb;uniform vec2 uAs,uAl,uVi,uCm;uniform vec4 uFa;uniform float uT,uHo,uAsp;uniform vec4 uCq;
 #ifdef CERRADA
 #define LUZ(sol,luna) luna
 #else
@@ -77,8 +77,9 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  float gr=texture(uGr,U).r;vec2 pn=.6/vec2(textureSize(uN,0)),un=rn(v);
  // LAS NUBES CON CUERPO (C1, C2, C3): el ruido del mapa, pegado al plano de las nubes (se mueve con ellas), deshace la orilla y les da relieve. De cerca (arriba) mas
  vec2 pc=v.xz*.55/(v.y+.55)+uVi*.17,ce=smoothstep(vec2(.03,.10),vec2(.30,.55),vec2(v.y)),ha=normalize(LUZ(uSol,uLun).xz+1e-4);
- vec3 g1=texture(uM,pc*2.2).rgb,g2=texture(uM,pc.yx*6.+.37).rgb;float bu=g1.r-texture(uM,pc*2.2+ha*.03).r;
- vec2 de=(vec2(g1.r,g2.b)-.5)*(.007+.018*ce.y)+(vec2(g2.r,g1.b)-.5)*(.006+.012*ce.y);un+=de*ce.x;
+ // (uRz: r y b, los del mapa; g y a, los mismos con las cuestas limitadas. Corren la nube sin que se doble: ni bolitas ni hoyos)
+ vec3 g1=texture(uM,pc*2.2).rgb;vec4 g2=texture(uRz,pc.yx*6.+.37);float bu=g1.r-texture(uM,pc*2.2+ha*.03).r;
+ vec2 de=(vec2(g1.r,g2.a)-.5)*(.007+.018*ce.y)+(vec2(g2.g,g1.b)-.5)*(.006+.012*ce.y);un+=de*ce.x;
  vec4 n=.5*(texture(uN,un+pn*vec2(.7,.5))+texture(uN,un-pn*vec2(.7,.5)));
  // la cara al sol (o a la luna): donde hacia alla hay menos nube, le pega la luz; donde hay mas, sombra
  vec2 al=LUZ(uAs,uAl)-U;float lado=n.a-texture(uN,un+normalize(al+1e-4)*(.010+.018*ce.y)).a;
@@ -171,8 +172,9 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  // una sombra suave de dia detras de las letras sin vidrio: la ficha de la atraccion (uAc.r > 0) o el renglon de arriba de la pared (uAc.r < 0)
  vec2 ls=(uv-vec2(.64,.57))*vec2(3.3,4.2);c*=1.-max(uAc.r,0.)*.34*exp(-dot(ls,ls)*dot(ls,ls))-max(-uAc.r,0.)*.40*smoothstep(.85,.96,uv.y);
 #if defined(SOL)&&!defined(CERRADA)
- // el disco del sol, al final: las bajas del fondo (la pared, mientras alguien elige) no lo dejan gris
- c=mix(c,max(c,cd*vec3(1.,.95,.78)),sd*(1.-nf));
+ // el disco del sol, al final: las bajas del fondo (la pared, mientras alguien elige) no lo dejan gris. Crema a toda hora: sin el tope de azul y el poco
+ // de verde, a media manana y a media tarde (con el fondo casi blanco) solo le subia el rojo y salia ROSA
+ c=mix(c,max(min(c*vec3(1.,1.035,1.),vec3(1.,1.,.81)),cd*vec3(1.,.95,.78)),sd*(1.-nf));
 #endif
  c+=(hz(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1.);}
 ";

@@ -53,6 +53,7 @@ namespace Rocola
         internal static uint Textura;
         internal static bool Lista;                        // ya subida entera al menos una vez
         internal static int Tenidos, Subidas;              // (pruebas)
+        internal static bool Fallo { get { return fallo; } }
         internal static bool Libre { get { return Volatile.Read(ref estado) == 0 && !fallo; } }
 
         internal static void Pide(float[] colores)
@@ -420,11 +421,11 @@ namespace Rocola
                     RocolaOsNubesAtlas.Pide(colores); ultimoPedido = (float)e.Ms;
                 }
             }
-            // entran en 2 s cuando las texturas estan listas (sin salto)
+            // entran en 2 s cuando las texturas estan listas (sin salto); si vienen del estilo «Nuevo», ya las tapa la foto que se va: enteras desde el principio
             if (!RocolaOsNubesAtlas.Lista) { alfaEntra = 0f; entraMs = -1; }
             else
             {
-                if (entraMs < 0) entraMs = e.Ms;
+                if (entraMs < 0) entraMs = p.CnTapado ? e.Ms - 2000.0 : e.Ms;
                 alfaEntra = (float)Math.Min(1.0, (e.Ms - entraMs) / 2000.0);
             }
             RocolaOsClimaLuces.ZonasDe(e);

@@ -50,7 +50,7 @@ namespace Rocola
         internal const int Programas = 3 + NVariantes + 7;
         private static uint vboGr;
         private static int nGrandes;
-        private static uint texF, texD, texM, texVL, vboE, texGr, fboGr;
+        private static uint texF, texD, texM, texRz, texVL, vboE, texGr, fboGr;
         private static readonly uint[] texN = new uint[2], fboN = new uint[2];   // la imagen de nubes que se ve (iN) y la que se esta pintando
         private static readonly uint[] texB = new uint[4], texC = new uint[3], fboC = new uint[3];
         private static readonly int[] verB = new int[4];
@@ -117,7 +117,7 @@ namespace Rocola
             for (int i = 0; i < NVariantes; i++) if (progC[i] != null) { GlMas.DeleteProgram(progC[i].P); progC[i] = null; }
             foreach (Prog p in new[] { progG, progE, progEstira, progRayo, progLuna, progGr, progSola }) if (p != null) GlMas.DeleteProgram(p.P);
             progG = progE = progEstira = progRayo = progLuna = progGr = progSola = null; compilados = 0;
-            Borra(ref texF); Borra(ref texD); Borra(ref texM); Borra(ref texVL); Borra(ref texGr); BorraF(ref fboGr);
+            Borra(ref texF); Borra(ref texD); Borra(ref texM); Borra(ref texRz); Borra(ref texVL); Borra(ref texGr); BorraF(ref fboGr);
             for (int i = 0; i < 4; i++) { Borra(ref texB[i]); verB[i] = 0; }
             if (vboE != 0) { uint b = vboE; GlMas.DeleteBuffers(1, &b); vboE = 0; }
             if (vboGr != 0) { uint b = vboGr; GlMas.DeleteBuffers(1, &b); vboGr = 0; }
@@ -154,8 +154,8 @@ namespace Rocola
             Prog r = new Prog { P = p };
             GL.UseProgram(p);
             // cada muestreador, en su unidad de siempre
-            string[] nom = { "uA", "uB", "uC", "uE", "uN", "uGr", "uM", "uVL", "uF", "uD", "uP", "uQ", "uLT" };
-            int[] uni = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2 };
+            string[] nom = { "uA", "uB", "uC", "uE", "uN", "uGr", "uM", "uVL", "uF", "uD", "uP", "uQ", "uLT", "uRz" };
+            int[] uni = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 11 };
             for (int i = 0; i < nom.Length; i++) { int l = GL.GetUniformLocation(p, nom[i]); if (l >= 0) GL.Uniform1i(l, uni[i]); }
             return r;
         }
@@ -282,6 +282,7 @@ namespace Rocola
                     break;
                 default:
                     if (!Imagen(160, 128, out texGr, out fboGr)) { Falla("no se crea una imagen"); return; }
+                    fixed (byte* p = d.Rizo) texRz = Textura2D(d.MapaW, d.MapaH, (int)GL.RGBA, GL.RGBA, GL.UNSIGNED_BYTE, p, GlMas.REPEAT, GlMas.REPEAT, true);
                     break;
             }
             if (GlMas.GetError() != 0) { Falla("no se crea una textura"); return; }
@@ -480,7 +481,7 @@ namespace Rocola
             modo = d.Modo; dia = RocolaOsCn.Luz.Hay ? RocolaOsCn.Luz.Dia : 0f;
             if (c.Salto) { prisa = 3; nuevas = 0; hechasN = 0; }   // (la hora o el clima saltaron: la imagen empieza otra vez, sin promediar con lo de antes)
             // las texturas, cada una en su unidad
-            Ata(4, GL.TEXTURE_2D, texN[iN < 0 ? 0 : iN]); Ata(5, GL.TEXTURE_2D, texGr); Ata(6, GL.TEXTURE_2D, texM); Ata(7, GL.TEXTURE_2D, texVL);
+            Ata(4, GL.TEXTURE_2D, texN[iN < 0 ? 0 : iN]); Ata(5, GL.TEXTURE_2D, texGr); Ata(6, GL.TEXTURE_2D, texM); Ata(11, GL.TEXTURE_2D, texRz); Ata(7, GL.TEXTURE_2D, texVL);
             Ata(8, GlMas.TEXTURE_3D, texF); Ata(9, GlMas.TEXTURE_3D, texD);
             GL.EnableVertexAttribArray(0);
             GL.Disable(GL.BLEND); GL.Disable(GL.SCISSOR_TEST);
