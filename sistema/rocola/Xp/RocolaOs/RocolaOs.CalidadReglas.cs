@@ -184,7 +184,7 @@ namespace Rocola
             if (string.IsNullOrEmpty(s)) return "";
             string d;
             try { d = UnicodeXp.FormaD(s); } catch { d = s; }
-            StringBuilder b = new StringBuilder(d.Length);
+            StringBuilder b = RocolaOsTexto.Prestado(d.Length);
             bool esp = true;
             foreach (char ch in d)
             {
@@ -192,7 +192,8 @@ namespace Rocola
                 if (char.IsLetterOrDigit(ch)) { b.Append(char.ToLowerInvariant(ch)); esp = false; }
                 else if (!esp) { b.Append(' '); esp = true; }
             }
-            return b.ToString().Trim();
+            if (esp && b.Length > 0) b.Length--;   // (el espacio del final: no hay otro)
+            return b.ToString();
         }
         // LAS MARCAS DE QUE ES OTRA GRABACION (otra version de la misma cancion). Remasterizada, editada para radio, «version original», mono o
         // estereo no cuentan: es la misma grabacion.
@@ -207,14 +208,16 @@ namespace Rocola
             new[] { "sinfonica", "sinfonico", "orquesta", "symphonic" },
             new[] { "version banda", "version nortena", "version mariachi", "version salsa", "version cumbia" },
         };
+        private static readonly string[][] MarcasSueltas = Array.ConvertAll(Marcas, g => Array.ConvertAll(g, w => " " + w + " "));   // (la 60: hechas una vez, no en cada titulo)
         // las marcas de un titulo (en lo normalizado, palabra por palabra), en orden y sin repetir: «vivo,acustica»...
         internal static string MarcasDe(string titulo)
         {
             string t = " " + Normaliza(titulo) + " ";
-            List<string> m = new List<string>();
-            foreach (string[] g in Marcas)
-                foreach (string w in g)
-                    if (t.IndexOf(" " + w + " ", StringComparison.Ordinal) >= 0) { if (!m.Contains(g[0])) m.Add(g[0]); break; }
+            List<string> m = null;
+            for (int i = 0; i < MarcasSueltas.Length; i++)
+                foreach (string w in MarcasSueltas[i])
+                    if (t.Contains(w, StringComparison.Ordinal)) { if (m == null) m = new List<string>(); if (!m.Contains(Marcas[i][0])) m.Add(Marcas[i][0]); break; }
+            if (m == null) return "";
             m.Sort(StringComparer.Ordinal);
             return string.Join(",", m);
         }
@@ -236,11 +239,12 @@ namespace Rocola
         // las palabras que en una cola « - ...» o entre parentesis dicen que es una version, una remasterizacion o una edicion (se quita del titulo base)
         private static readonly string[] Colas = { "remaster", "remasterizado", "remasterizada", "remastered", "version", "edit", "edicion", "mono", "stereo", "estereo",
             "vivo", "live", "directo", "concierto", "mix", "remix", "acustica", "acustico", "acoustic", "unplugged", "karaoke", "instrumental", "demo", "original", "radio", "single", "album" };
+        private static readonly string[] ColasSueltas = Array.ConvertAll(Colas, w => " " + w + " ");   // (la 60: hechas una vez, no en cada titulo)
         // EL TITULO BASE: sin lo de entre parentesis o corchetes y sin la cola « - ...» si es de version (o un ano); normalizado
         internal static string TituloBase(string titulo)
         {
             if (string.IsNullOrEmpty(titulo)) return "";
-            StringBuilder b = new StringBuilder(titulo.Length);
+            StringBuilder b = RocolaOsTexto.Prestado(titulo.Length);
             int prof = 0;
             foreach (char ch in titulo)
             {
@@ -254,7 +258,7 @@ namespace Rocola
             {
                 string cola = " " + Normaliza(s.Substring(g + 3)) + " ";
                 bool deVersion = false;
-                foreach (string w in Colas) if (cola.IndexOf(" " + w + " ", StringComparison.Ordinal) >= 0) { deVersion = true; break; }
+                foreach (string w in ColasSueltas) if (cola.Contains(w, StringComparison.Ordinal)) { deVersion = true; break; }
                 if (!deVersion) foreach (string w in cola.Split(' ')) if (w.Length == 4 && (w.StartsWith("19", StringComparison.Ordinal) || w.StartsWith("20", StringComparison.Ordinal)) && int.TryParse(w, out _)) { deVersion = true; break; }
                 if (deVersion) s = s.Substring(0, g);
             }

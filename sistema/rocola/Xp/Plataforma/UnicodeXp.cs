@@ -19,7 +19,7 @@ namespace Rocola
             int i = 0, n = s.Length;
             for (; i < n; i++) { char c = s[i]; if (c >= 0xC0) break; }   // (lo de antes de U+00C0 no cambia: la mayoria de los textos)
             if (i == n) return s;
-            StringBuilder sb = new StringBuilder(n + 8);
+            StringBuilder sb = RocolaOsTexto.Prestado(n + 8);
             sb.Append(s, 0, i);
             for (; i < n; i++)
             {
