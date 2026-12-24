@@ -223,7 +223,7 @@ namespace Rocola
             if (t == D.lista && b + h < 880) D.Tira(I.flecos, a + 10, b + h - 0.9, w - 20, 21.6);
             if (t == D.boton) { if (a < 500) Mo(a + w - 16, b + 1, 32, 0); }
             else if (t == D.buscar) { Flor(I.flor, a + w - 8, b + 4, 42, .3); Flor(I.flor2, a + w - 34, b + 1, 30, 1); Mo(a + w - 62, b - 8, 34, 2); }
-            else if (t == D.lista) { Flor(I.flor, a + w - 4, b + 2, 44, .5); Flor(I.flor2, a + w - 32, b - 4, 32); Flor(I.flor, a + 4, b + h - 2, 40, 1); Flor(I.flor2, a + 30, b + h + 4, 28); }
+            else if (t == D.lista) { double q = D.hojas ? 8 : 0; Flor(I.flor, a + w - 4, b + 2 + q, 44, .5); Flor(I.flor2, a + w - 32, b - 4 + q, 32); Flor(I.flor, a + 4, b + h - 2, 40, 1); Flor(I.flor2, a + 30, b + h + 4, 28); }
             else if (t == D.panel) { Flor(I.flor, a + w - 2, b + 2, 36, .4); Flor(I.flor2, a + 2, b + h, 32, .9); }
             else if (t == D.barra)
             {

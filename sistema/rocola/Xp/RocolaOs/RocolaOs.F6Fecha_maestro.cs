@@ -116,8 +116,8 @@ namespace Rocola
             if (t == D.boton) { if (a < 600) D.Sp(I.manzana, a + w - D.Hueco(96), b + h - 8, new() { h = 38 * D.Cabe(30), ay = .93, giro = .10 * Math.Sin(x * 1.7) + (D.suena ? .06 * D.golpe : 0) }); else Buho(a + w - D.Hueco(88), b + h - 7, 56 * D.Cabe(28), 1, 2); }
             else if (t == D.lista)
             {
-                Buho(a + w - 74, b - 15, 70, 1, 1);
-                for (int i = 0; i < 3; i++) D.Sp(LETRAS[i], a + 74 + 31 * i, b - 28 - (D.suena ? 7 * D.b[i + 1] : 2 * Math.Sin(x * 1.5 + i)), new() { h = 31, giro = .10 * Math.Sin(x * 1.3 + i) });
+                Buho(D.EnHojas(a + w - 74, a, w), b - 15, 70, 1, 1); double L0 = D.hojas ? a + w * .258 - 31 : a + 74;   // (con varias paginas, en los huecos de sus letreros)
+                for (int i = 0; i < 3; i++) D.Sp(LETRAS[i], L0 + 31 * i, b - 28 - (D.suena ? 7 * D.b[i + 1] : 2 * Math.Sin(x * 1.5 + i)), new() { h = 31, giro = .10 * Math.Sin(x * 1.3 + i) });
             }
             else if (t == D.buscar) { double k = .5 - .5 * Math.Cos(x * .5); D.Sp(I.lapizcab, a + w * .70 + w * .2 * k, b - 12 + 3 * Math.Sin(x * 9), new() { h = 74 }); }
             else if (t == D.panel) D.Sp(I.manzana, a + w - 64, b - 12, new() { h = 34, ay = .93, giro = .08 * Math.Sin(x * 1.4) });
