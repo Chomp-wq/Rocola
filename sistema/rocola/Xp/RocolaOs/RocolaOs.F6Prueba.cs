@@ -151,7 +151,7 @@ namespace Rocola
                 RocolaOsF6Carga.PruebaRota = "navidad";
                 Ve(Espera("navidad", () => RocolaOsF6Carga.Rota != null, () => !RocolaOsF6Carga.Pendiente) && !RocolaOsF6Carga.Trabaja && RocolaOsF6Carga.Textura == 0, "una hoja rota se dice y no se usa (vuelven los adornos de la 59)");
                 int ab = RocolaOsF6Carga.Abiertas; for (int i = 0; i < 50; i++) RocolaOsF6Carga.Paso("navidad"); Ve(RocolaOsF6Carga.Abiertas == ab, "y no se vuelve a pedir en cada cuadro");
-                RocolaOsF6Carga.PruebaRota = null; RocolaOsF6Carga.Paso(null);
+                RocolaOsF6Carga.PruebaRota = null; RocolaOsF6Carga.Paso(null); RocolaOsF6Carga.Rota = null;
                 Ve(Espera("navidad", () => RocolaOsF6Carga.Pendiente, null), "apagar y prender la vuelve a probar"); RocolaOsF6Carga.Suelta();
                 Ve(RocolaOsF6Carga.Textura == 0 && !RocolaOsF6Carga.Trabaja, "y al final no queda nada"); tex0 = (int)GlMas.GetError(); Ve(tex0 == 0, "sin errores de OpenGL (" + tex0 + ")");
             }

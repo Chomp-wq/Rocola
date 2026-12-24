@@ -39,9 +39,27 @@ namespace Rocola
                 if (m < 256) { rb = (rb * m >> 8) & 0x00FF00FFu; ga = (ga * m >> 8) & 0x00FF00FFu; }
                 q.C = rb >> 16 | rb << 16 | ga << 8;
             }
+            nI = Poda(v, RocolaOsF6.I, nI);
             st.RocolaOsF6(RocolaOsF6Carga.Textura, v, nV, RocolaOsF6.I, nI, corteAbajo >= escena.Alto ? int.MaxValue : (int)Math.Ceiling(corteAbajo));
             if (nV > MaxV) MaxV = nV; Tramos++; VerticesCuadro += nV;
             RocolaOsF6.Limpia();
+        }
+        // lo que cae entero fuera de la pantalla, o entero debajo del panel de la guia (que es casi opaco), no se manda
+        private static bool bajoGuia;
+        private static int Poda(RocolaOsF6Vtx[] v, ushort[] idx, int nI)
+        {
+            float w = escena.Ancho, h = escena.Alto, gx0 = 1, gy0 = 1, gx1 = 0, gy1 = 0; int n = 0;
+            RocolaOsGuiaTarjeta g = RocolaOsFv3.Guia;
+            if (bajoGuia && g != null && g.Has && g.Env > .999f) { gx0 = g.Px + 8 * g.S; gy0 = g.Py + 8 * g.S; gx1 = g.Px + (RocolaOsGuia.PW - 8) * g.S; gy1 = g.Py + (RocolaOsGuia.PH - 8) * g.S; }
+            for (int i = 0; i + 2 < nI; i += 3)
+            {
+                ref RocolaOsF6Vtx p = ref v[idx[i]]; ref RocolaOsF6Vtx q = ref v[idx[i + 1]]; ref RocolaOsF6Vtx r = ref v[idx[i + 2]];
+                float x0 = Math.Min(p.X, Math.Min(q.X, r.X)), x1 = Math.Max(p.X, Math.Max(q.X, r.X)), y0 = Math.Min(p.Y, Math.Min(q.Y, r.Y)), y1 = Math.Max(p.Y, Math.Max(q.Y, r.Y));
+                if (x1 < 0 || y1 < 0 || x0 > w || y0 > h || x0 >= gx0 && x1 <= gx1 && y0 >= gy0 && y1 <= gy1) continue;
+                if (n != i) { idx[n] = idx[i]; idx[n + 1] = idx[i + 1]; idx[n + 2] = idx[i + 2]; }
+                n += 3;
+            }
+            return n;
         }
         // algo lanzo dentro de un tramo: se apunta UNA vez y las fechas nuevas se apagan toda la sesion (vuelven los adornos de la 59)
         internal static void Falla(string donde, Exception ex)
@@ -94,16 +112,14 @@ namespace Rocola
         {
             RocolaOsCieloFoto f = RocolaOsCielo.Foto; escena = RocolaOsCielo.Escena; GpuStarfield st = p.RocolaOsEstrellas;
             if (f == null || st == null || !st.Ok) { Calla = false; return; }
-            string quiere = Toca(f);
-            RocolaOsF6Carga.Paso(quiere);
-            if (quiere == null) { Calla = false; esperaDesde = -1; salida = 1f; if (RocolaOsF6.Fecha != null) RocolaOsF6.PonFecha(null, null); return; }
-            double s = escena.Ms / 1000.0, dt = escena.Dt;
-            // la nueva ya esta: la vieja se apaga en menos de medio segundo y la nueva entra sola (el motor la sube en 0,9 s)
-            if (RocolaOsF6Carga.Pendiente)
-            {
-                salida = RocolaOsF6Carga.Puesta == null || escena.Modo == 0 ? 0f : salida - (float)(dt / .45);
-                if (salida <= 0f) { RocolaOsF6Fecha x; RocolaOsF6Hoja h; RocolaOsF6Carga.Cambia(out x, out h); RocolaOsF6.PonFecha(x, h); RocolaOsF6.Olvida(); salida = 1f; }
-            }
+            double s = escena.Ms / 1000.0, dt = escena.Dt; string quiere = Toca(f);
+            if (quiere == null) RocolaOsF6Carga.Rota = null; else if (quiere == RocolaOsF6Carga.Rota) quiere = null;     // (apagar y prender la vuelve a probar)
+            // LA QUE SE VA (otra fecha ya lista, o ya no toca ninguna) se apaga en menos de medio segundo; la nueva entra sola (el motor la sube en 0,9 s)
+            bool seVa = RocolaOsF6Carga.Puesta != null && (quiere == null || RocolaOsF6Carga.Pendiente);
+            salida = seVa ? (escena.Modo == 0 ? 0f : salida - (float)(dt / .45)) : RocolaOsF6Carga.Pendiente ? 0f : Math.Min(1f, salida + (float)(dt / .45));
+            RocolaOsF6Carga.Paso(quiere == null && salida > 0f ? RocolaOsF6Carga.Puesta : quiere);
+            if (quiere == null && RocolaOsF6Carga.Puesta == null) { Calla = false; esperaDesde = -1; salida = 1f; if (RocolaOsF6.Fecha != null) RocolaOsF6.PonFecha(null, null); return; }
+            if (salida <= 0f && RocolaOsF6Carga.Pendiente) { RocolaOsF6Fecha x; RocolaOsF6Hoja h; RocolaOsF6Carga.Cambia(out x, out h); RocolaOsF6.PonFecha(x, h); RocolaOsF6.Olvida(); salida = 1f; }
             bool puesta = RocolaOsF6Carga.Puesta != null && RocolaOsF6.Listo;
             // mientras se abre, ni las nuevas ni las viejas (saldrian un instante y se irian); si no abre o tarda, las viejas
             if (puesta || !RocolaOsF6Carga.Trabaja) esperaDesde = -1; else if (esperaDesde < 0) esperaDesde = s;
@@ -157,9 +173,10 @@ namespace Rocola
                 Abre();
                 if (sin) RocolaOsF6.modo = RocolaOsF6.normal;              // (mientras se apagan siguen como en la pared)
                 RocolaOsF6.Tras(); if (moja) LucesDelPiso(); RocolaOsF6.Arriba(); RocolaOsF6.modo = m;
-                Cierra(p, alfaFondo * alfaFondo * (3f - 2f * alfaFondo));
+                bajoGuia = true; Cierra(p, alfaFondo * alfaFondo * (3f - 2f * alfaFondo));
             }
             catch (Exception ex) { RocolaOsF6.modo = m; Falla("lo de atras", ex); }
+            finally { bajoGuia = false; }
         }
 
         // las luces de la fila, para el piso mojado y los halos de la neblina (las que FI2 le daba al clima): se leen de los propios vertices, los que llevan el
