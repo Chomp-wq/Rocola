@@ -130,7 +130,7 @@ namespace Rocola
         }
 
         // ---------- la diferencia de dos curvas, por tercio (dB) ----------
-        private sealed class Cambio { internal double[] Db; internal double[] Eq; internal double Margen, BajoDb; }
+        private sealed class Cambio { internal double[] Db; internal double[] Eq; internal double Margen, BajoDb; internal string Huella, HuellaNoche; }   // (la 59: las dos huellas de la puente, una vez para todas las canciones y no una copia en cada medida)
         private static readonly Dictionary<string, Cambio> hechas = new Dictionary<string, Cambio>(StringComparer.Ordinal);
         private static double Diferencia(double f, RocolaOsBillar2Params de, RocolaOsBillar2Params a)
         {
@@ -163,7 +163,7 @@ namespace Rocola
                 if (vale && b.Cel != null) vale = Curvas().TryGetValue(b.Cel, out b.P.Celular);
                 if (vale)
                 {
-                    c = new Cambio { Db = new double[RocolaOsMedidaNueva.Bandas], Eq = new double[EcualizadorDueno.Bandas] };
+                    c = new Cambio { Huella = nueva + Marca, HuellaNoche = nueva + Marca + RocolaOsMedidaTabla.MarcaNoche, Db = new double[RocolaOsMedidaNueva.Bandas], Eq = new double[EcualizadorDueno.Bandas] };
                     double sube = 0;
                     for (int i = 0; i < c.Db.Length; i++)
                     {
@@ -209,7 +209,7 @@ namespace Rocola
             double norma = total > 0 && antes > 0 ? 10.0 * Math.Log10(total / antes) : 0.0;
             for (int i = 0; i < r.Tercios.Length; i++) r.Tercios[i] = (float)(m.Tercios[i] + c.Db[i] - norma);
             if (r.PicosEq != null) for (int i = 0; i < r.PicosEq.Length; i++) r.PicosEq[i] = (float)(m.PicosEq[i] + Math.Max(0.0, c.Eq[i]) + c.Margen);
-            r.HuellaB = nueva + Marca + (noche ? RocolaOsMedidaTabla.MarcaNoche : "");
+            r.HuellaB = noche ? c.HuellaNoche : c.Huella;   // (nueva + «~puente», y «~noche» si lo era)
             r.Puente = true;
             r.PuenteSobraDb = pico - dl;   // lo que el pico lleva de mas sobre la pura correccion de la curva
             return r;
