@@ -30,6 +30,7 @@ namespace Rocola
             float paso = ancho / n, k = (float)Math.Max(0, Math.Min(1, progressDraw)), h = 15f + 6f * Math.Max(0f, Math.Min(1f, idleBlend));
             uint tinta = ProgressLight(p.Color, 0.3f);
             int tr = (int)(tinta >> 16 & 255), tg = (int)(tinta >> 8 & 255), tb = (int)(tinta & 255), m = 0;
+            uint[] fecha = RocolaOsF6Onda(); bool avanza = RocolaOsF6HayCabeza;   // (la 60) en una fecha: lo ya tocado con sus colores y, en lugar de la raya, lo que la avanza
             for (int i = 0; i < n; i++)
             {
                 float u = (float)i / n;
@@ -37,7 +38,8 @@ namespace Rocola
                 byte v = 0; for (int j = a; j < b; j++) if (f[j] > v) v = f[j];
                 float alto = RocolaOsVs.Alto(v, max) * h + 2f;
                 uint c;
-                if (u < k)
+                if (u < k && fecha != null) c = 0xFF000000u | fecha[i / 3 % fecha.Length];
+                else if (u < k)
                 {
                     float q = .28f + .3f * (1f - Math.Min(1f, (k - u) * 14f));
                     c = VvArgb(1f, (int)(tr + (255 - tr) * q), (int)(tg + (255 - tg) * q), (int)(tb + (255 - tb) * q));
@@ -47,9 +49,9 @@ namespace Rocola
                 Array.Copy(vvQ, 0, vvOnda, m, 6); m += 6;
             }
             float px = x + ancho * k;
-            SetTexQuadA(vvQ, px - 1.5f, y - h * .62f, px + 1.5f, y + h * .62f, 1, 1, 0xFFFFFFFFu);
-            Array.Copy(vvQ, 0, vvOnda, m, 6); m += 6;
+            if (!avanza) { SetTexQuadA(vvQ, px - 1.5f, y - h * .62f, px + 1.5f, y + h * .62f, 1, 1, 0xFFFFFFFFu); Array.Copy(vvQ, 0, vvOnda, m, 6); m += 6; }
             stars.DrawMesh(vvOnda, m / 3);
+            if (avanza) { RocolaOsF6PonCabeza(px, y); return true; }
             stars.GlowBatchBegin(1);
             stars.GlowBatchAdd(px, y, 22f, ((uint)(255 * (.62f + .18f * (float)Math.Sin(ahora / 1000.0 * 4.6))) << 24) | tinta);
             stars.GlowBatchEnd();

@@ -189,7 +189,7 @@ namespace Rocola
         // (antes de abrir la escena, tras HuecosDePortadas) que paneles de vidrio va a haber y que huecos dejan
         private void RocolaOsVidrio59Cuadro(GpuWin gw)
         {
-            v59N = 0; v59Copiar = v59Hornear = false;
+            v59N = 0; v59Copiar = v59Hornear = false; RocolaOsF6Ventana(gw);
             if (!RocolaOsVidrio59.Va || stars == null) return;
             if (stars.V59NoPuede) { RocolaOsVidrio59.SinSoporte = true; RocolaOs.Apunta("cielo", "vidrio_nuevo: la tarjeta no pudo hacer la imagen borrosa; los paneles quedan como antes"); return; }
             double ahora = AhoraMs();

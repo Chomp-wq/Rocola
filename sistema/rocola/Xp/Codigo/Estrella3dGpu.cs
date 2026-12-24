@@ -209,7 +209,7 @@ namespace Rocola
             int n = PoseEstrella(e3caras, 0, e3filo, 0, cx, cy, r, yaw, pitch, roll, color, (color >> 24), false, 1.1f, out filo, out mejor, out brillo);   // ROCOLA OS g821: (XP) int n = PoseEstrella(e3caras, 0, e3filo, 0, cx, cy, r, yaw, pitch, roll, color, 255, false, 1.1f, out filo, out mejor, out brillo); — el alfa de las caras de la estrella 3D es el del color (255 salvo la letra del cielo: la estrella mas tenue detras del verso que se canta, g820; RocolaOs/RocolaOs.LetraPalabrasPinta.cs)
             // La franja va DEBAJO: donde cae sobre otra cara que se ve, esa cara la tapa, y solo queda la de fuera.
             if (filo > 0) stars.DrawMesh(e3filo, filo / 3);
-            if (n > 0) stars.DrawMesh(e3caras, n / 3);
+            if (n > 0) { stars.DrawMesh(e3caras, n / 3); RocolaOsF6PonGorro(cx, cy, r, yaw, color >> 24, 0f, 0f); }   // ROCOLA OS g2830: (XP) if (n > 0) stars.DrawMesh(e3caras, n / 3); — (la 60, fechas nuevas) el gorro de la fecha sobre la punta de la estrella; sin fecha no hace nada
             if (EstrellaEspejo) DibujaEspejoEstrella(n, cx, cy, r);   // E5: su reflejo bajo el horizonte (PulidoGpu.cs)
             // E3: el destello en cruz donde mas refleja, que se mueve con el giro (PulidoGpu.cs).
             if (EstrellaDestello && mejor >= 0 && brillo > .2f) { DibujaDestello(e3brilloX, e3brilloY, r, brillo, now); return; }
