@@ -147,7 +147,7 @@ namespace Rocola
             try
             {
                 int right = destino.X + origen.Width, bottom = destino.Y + origen.Height;
-                int r = right == w ? Pow2(w) : right, b = bottom == h ? Pow2(h) : bottom;
+                int r = right == w ? RocolaOsSubeJusto.Lado(w, Pow2(w), w, h, Pow2(w), Pow2(h)) : right, b = bottom == h ? RocolaOsSubeJusto.Lado(h, Pow2(h), w, h, Pow2(w), Pow2(h)) : bottom;   // ROCOLA OS g2681: (XP) int r = right == w ? Pow2(w) : right, b = bottom == h ? Pow2(h) : bottom; — (la 59) lo mismo que g2680 en un trozo que llega a la orilla
                 lx = destino.X; ly = destino.Y; lw = r - destino.X; lh = b - destino.Y;   // EN LINUX: la zona (antes D3DRECT)
                 // EN LINUX: LockRect de la zona = una memoria aparte de su medida (Nativo/TexturasGl.cs), que se sube al soltarla; como Direct3D,
                 // no si la zona no cabe en la textura

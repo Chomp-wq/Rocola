@@ -600,6 +600,7 @@ namespace Rocola
                 || (panelSongs != null && panelSongs.Visible) || (currentLetter == RocolaOsSpotifyParedMarca && rocolaOsSpPared != null);
         }
         internal DateTime RocolaOsUltimaTecla() { return lastInput; }
+        internal int RocolaOsTeclaHaceMs() { int t = lastInputTick; if (t == 0) return int.MaxValue; int d = unchecked(Environment.TickCount - t); return d < 0 ? int.MaxValue : d; }   // (cuanto hace del ultimo boton)
         internal void RocolaOsRatonMueve(DateTime antes, DateTime ahora) { RocolaOsCielo.RatonMueve(antes, ahora); }   // (g438)
     }
 }
