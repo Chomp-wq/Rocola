@@ -75,7 +75,8 @@ CADA_USB=${ROCOLA_SOLOIST_USB:-30}             # sin llave, cada cuanto se mira 
 REVISA=${ROCOLA_SOLOIST_REVISA:-3600}          # con Soloist en marcha, cada cuanto se mira si caduca pronto (y la USB si falta algo: 900)
 REINTENTO=${ROCOLA_SOLOIST_REINTENTO:-3600}    # bajar uno nuevo porque caduca pronto: como mucho una vez cada tanto
 UMBRAL=${ROCOLA_SOLOIST_UMBRAL:-21}            # (24-11-2026, revision de mejoras) con menos de tantos dias de vida se baja el nuevo (antes 7)
-TICK=${ROCOLA_SOLOIST_TICK:-30}                # lo que no hace falta cada 0,5 s (rotar la bitacora, la huella de la llave, los dias, lo pendiente)
+TICK=${ROCOLA_SOLOIST_TICK:-30}                # lo que no hace falta cada 0,5 s (si cambio la llave, lo pendiente)
+LENTO=${ROCOLA_SOLOIST_LENTO:-$((TICK * 20))}  # (la 60) y lo que abre programas (rotar la bitacora, la huella de la llave, los dias): cada 10 min y no cada 30 s
 ESTRENO=${ROCOLA_SOLOIST_ESTRENO:-600}         # un programa recien bajado: 3 arranques sin WebSocket en tantos segundos y se vuelve al anterior
 REINICIA_MIN=${ROCOLA_SOLOIST_REINICIA_MIN:-600}  # el archivo «reinicia» de rocola-xp: como mucho un reinicio cada tanto
 CADUCADO_ESPERA=${ROCOLA_SOLOIST_CADUCADO:-600}  # caducado y sin uno nuevo que bajar: se vuelve a intentar a los tantos segundos
@@ -92,8 +93,10 @@ ahora() { date +%s; }
 PADRE=$(awk '{print $4}' "/proc/$$/stat" 2>/dev/null); PARAR=
 # U: los milisegundos desde que prendio el equipo (de /proc/uptime, sin abrir ningun proceso: lo usan las esperas del cierre)
 uptime_ms() { U=; read -r U _ 2>/dev/null < /proc/uptime; U=${U%.*}${U#*.}0; }
-# vivo_pid PID: el proceso existe y no es un zombi (sin abrir ningun proceso)
-vivo_pid() { l=; read -r l 2>/dev/null < "/proc/$1/stat" || return 1; l=${l##*) }; [ "${l%% *}" != Z ]; }
+# vivo_pid PID: el proceso existe y no es un zombi (sin abrir ningun proceso). (la 60) con un solo test: /proc/PID/exe no lleva a nada en cuanto el
+# proceso acaba, tambien si es un zombi. Antes se leia /proc/PID/stat entero, y el read de ash lee de letra en letra: unas 300 llamadas al sistema
+# cada vez, varias veces por segundo todo el dia (0,1 ms de procesador cada mirada; ahora 0,003)
+vivo_pid() { [ -e "/proc/$1/exe" ]; }
 # (la 55, SISTEMA6) espera N: esperar N segundos (decimales: FEATURE_SH_READ_FRAC) SIN lanzar un proceso. Antes cada vuelta de `pausa` (2 por segundo mientras
 # Soloist corre), de `duerme` y de `corta` hacia `sleep N & wait; kill`: fork + exec de BusyBox (~1,4 ms de procesador aqui, ~4 ms en el A4) varias
 # veces por segundo. Ahora es `read -t N` sobre una tuberia anonima que nadie escribe (fd 7, abierta para leer y escribir: sin EOF ni bloqueo al abrir):
@@ -158,6 +161,10 @@ lee_llave() {
 	return 0
 }
 huella_llave() { md5sum "$LLAVE" 2>/dev/null | cut -c1-32; }
+# (la 60) la marca lleva la fecha de la llave que se miro: si la llave tiene otra (o ya no esta), hay que volver a mirarla. Son tests del propio guion:
+# antes se le sacaba la huella (dos programas) cada 30 s
+marca_llave() { touch -r "$LLAVE" "$AQUI/llave.vista" 2>/dev/null; }
+llave_tocada() { [ ! -e "$LLAVE" ] || [ ! -e "$AQUI/llave.vista" ] || [ "$LLAVE" -nt "$AQUI/llave.vista" ] || [ "$LLAVE" -ot "$AQUI/llave.vista" ]; }
 # normaliza_llave ARCHIVO: la primera linea con algo, sin espacios ni marca de UTF-8; vacio si no parece una llave (nunca se ensena)
 normaliza_llave() {
 	v=$(tr -d '\r' 2>/dev/null < "$1" | awk 'NR == 1 { sub(/^\357\273\277/, "") } 1' | tr -d ' \t' | grep -v '^$' | head -n 1)
@@ -658,6 +665,7 @@ arranca() {
 		[ -n "$TUBO" ] && kill -KILL "$TUBO" 2>/dev/null; wait "$TUBO" 2>/dev/null; TUBO=; TUBERIA=
 		quita_huerfanos; R=sinpid
 	fi
+	marca_llave   # (antes de mirarla: si la cambian mientras tanto, la fecha ya no es la de la marca)
 	T0=$(segundos); LISTO=; HUELLA=$(huella_llave)
 	estado arrancando
 }
@@ -711,8 +719,10 @@ pausa() {
 	if [ -z "$LISTO" ] && [ $(( ${AHORA_S:-0} - ${T0:-0} )) -lt 20 ]; then espera 0.1; else espera 0.5; fi
 	[ -z "$PARAR" ]
 }
-# (sin abrir ningun proceso: se mira cada 0,2-0,5 s. El 4o campo de /proc/$$/stat, el padre de ahora; si murio, el que lo adopto)
-padre_vivo() { [ "$PADRE" = 1 ] && return 0; l=; read -r l 2>/dev/null < "/proc/$$/stat"; l=${l##*) }; l=${l#* }; [ "${l%% *}" = "$PADRE" ]; }
+# (sin abrir ningun proceso: se mira cada 0,2-0,5 s. (la 60) como vivo_pid: el proceso que nos abrio sigue ahi. Que siga siendo NUESTRO padre -el
+# 4o campo de /proc/$$/stat; si murio, el que lo adopto- se mira ademas cada TICK s, por si otro proceso heredara su numero)
+padre_vivo() { [ "$PADRE" = 1 ] || [ -e "/proc/$PADRE/exe" ]; }
+padre_mio() { [ "$PADRE" = 1 ] && return 0; l=; read -r l 2>/dev/null < "/proc/$$/stat"; l=${l##*) }; l=${l#* }; [ "${l%% *}" = "$PADRE" ]; }
 rota() { [ -f "$BITACORA" ] && [ "$(wc -c < "$BITACORA")" -gt 1048576 ] && mv -f "$BITACORA" "$BITACORA.1"; }
 
 # (la 59, sistema-4) LA PRIMERA VEZ DEL ENCENDIDO, A QUE HAYA RED Y HORA: recien prendida, Soloist se abria antes de que el router diera
@@ -794,7 +804,7 @@ corre() {
 		espera_red || break
 		# 3. arrancarlo y vigilarlo
 		arranca
-		ULTIMA_REVISION=$(segundos); T30=$ULTIMA_REVISION; QUE=$(identidad_tar); rm -f "$AQUI/pendiente"; LLAVE_AVISADA=
+		ULTIMA_REVISION=$(segundos); T30=$ULTIMA_REVISION; T_LENTO=$ULTIMA_REVISION; QUE=$(identidad_tar); rm -f "$AQUI/pendiente"; LLAVE_AVISADA=
 		while vivo; do
 			pausa || break
 			mira_expira
@@ -827,16 +837,21 @@ corre() {
 			fi
 			[ $(( AHORA_S - T30 )) -ge "$TICK" ] || continue
 			T30=$AHORA_S
-			rota
+			padre_mio || { PARAR=padre; break; }
+			# (la 60) lo lento, cada LENTO s; la llave ademas en cuanto la tocan, y cada TICK s si ya se vio que es otra y espera su hueco
+			_lento=; [ $(( AHORA_S - T_LENTO )) -ge "$LENTO" ] && { _lento=1; T_LENTO=$AHORA_S; rota; }
+			_llave=$_lento$LLAVE_AVISADA; llave_tocada && _llave=1
 			# los dias que quedan, de la fecha de caducidad (con Soloist semanas en pie el numero de arriba envejece)
-			if [ -n "$CADUCA" ]; then _d=$(dias_hasta "$CADUCA"); [ -n "$_d" ] && [ "$_d" != "$DIAS" ] && { DIAS=$_d; estado; }; fi
+			if [ -n "$_lento" ] && [ -n "$CADUCA" ]; then _d=$(dias_hasta "$CADUCA"); [ -n "$_d" ] && [ "$_d" != "$DIAS" ] && { DIAS=$_d; estado; }; fi
 			if [ -f "$AQUI/estrenando" ] && [ -n "$LISTO" ] && [ $(( AHORA_S - $(cat "$AQUI/estrenando") )) -ge "$ESTRENO" ]; then
 				rm -f "$AQUI/estrenando" "$AQUI/estrenando.fallos"; [ -n "$PROGRAMA" ] && rm -f "${PROGRAMA%/*}/soloist.estreno"; apunta "El programa de Spotify nuevo se ha portado bien $ESTRENO s: ya no se estrena"
 			fi
 			# la llave cambio (otra de la USB o escrita): con la nueva
 			# (2-12-2026, R4-11) reiniciar a Soloist corta lo que suene: con una cancion pagada de Spotify, la llave nueva espera el hueco
 			# (si Soloist ni siquiera ha arrancado bien, se reinicia al momento)
-			if [ "$(huella_llave)" != "$HUELLA" ]; then
+			if [ -z "$_llave" ]; then :
+			elif [ "$(huella_llave)" = "$HUELLA" ]; then marca_llave   # (la tocaron y es la misma: no se vuelve a mirar)
+			else
 				if [ -z "$LISTO" ] || hueco_spotify; then apunta "La llave de Soloist cambio: se vuelve a arrancar"; para; R=llave; break; fi
 				[ -z "$LLAVE_AVISADA" ] && { LLAVE_AVISADA=1; apunta "La llave de Soloist cambio: se vuelve a arrancar en cuanto la rocola no tenga nada de Spotify"; }
 			fi

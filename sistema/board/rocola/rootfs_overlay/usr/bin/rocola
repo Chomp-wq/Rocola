@@ -603,9 +603,12 @@ recorta_registro() {
 # fallocate) y la rocola, que lo vuelve a intentar sola, guarda lo pendiente en segundos. Se aparta otra vez cuando hay sitio de sobra (8 veces eso). Solo con los datos montados aparte (nunca en el sistema ni en el disco de la musica).
 RESERVA=${ROCOLA_RESERVA:-/rocola/datos/.reserva}; RESERVA_KB=${ROCOLA_RESERVA_KB:-16384}; RESERVA_MIN_KB=${ROCOLA_RESERVA_MIN_KB:-20480}
 revisa_reserva() {
-	grep -q " ${RESERVA%/*} " /proc/mounts || return 0
-	_rl=$(df -Pk "${RESERVA%/*}" 2>/dev/null | awk 'NR == 2 {print $2 - $3}')
-	case "$_rl" in ''|*[!0-9]*) return 0 ;; esac
+	# (la 60) de cuatro programas por minuto, uno: montados se quedan, asi que se mira hasta que lo estan; y las cuentas del df las hace el guion
+	# (las 7 palabras de su encabezado, el dispositivo, el total y lo usado)
+	[ -n "$RESERVA_MONTADA" ] || { grep -q " ${RESERVA%/*} " /proc/mounts || return 0; RESERVA_MONTADA=1; }
+	set -- $(df -Pk "${RESERVA%/*}" 2>/dev/null)
+	case "$9:${10}" in *[!0-9:]*|:*|*:) return 0 ;; esac
+	_rl=$(($9 - ${10}))
 	if [ -f "$RESERVA" ]; then
 		[ "$_rl" -lt "$RESERVA_MIN_KB" ] && rm -f "$RESERVA" && apunta "los datos estan llenos (quedaban $_rl KB): se suelta lo apartado ($((RESERVA_KB / 1024)) MB) para poder guardar creditos y cola"
 	elif [ "$_rl" -gt $((RESERVA_KB * 8)) ]; then
@@ -919,7 +922,9 @@ vigila() {
 		RSS=0; RSSANON=0
 		if [ ! -f "$EN_CONSOLA" ] && vg_xp; then
 			[ "$XP" = "$PID_VISTO" ] || { PID_VISTO=$XP; T_PID=$AHORA; LAT=; ARMADO=; }
-			RSSANON=0; { while read -r _k _v _; do case $_k in VmRSS:) RSS=$_v ;; RssAnon:) RSSANON=$_v; break ;; esac; done < "/proc/$XP/status"; } 2>/dev/null   # (53, K12: tambien lo anonimo, que es lo que de verdad crece)
+			# (53, K12: tambien lo anonimo, que es lo que de verdad crece). (la 60) de /proc/PID/statm, un renglon en paginas de 4 KB (todo, en memoria, lo
+			# compartido o de archivo): los mismos VmRSS y RssAnon de status sin leer de letra en letra sus 25 renglones de antes
+			_rt=; _rs=; { read -r _ _rt _rs _ < "/proc/$XP/statm"; } 2>/dev/null; [ -n "$_rs" ] && { RSS=$((_rt * 4)); RSSANON=$(((_rt - _rs) * 4)); }
 			# LOS CUELGUES
 			_lp=; _ln=; { read -r _lp _ln _ < "$LATIDO"; } 2>/dev/null
 			[ "$_lp" = "$XP" ] && [ "$_ln" != "$LAT" ] && { LAT=$_ln; T_LAT=$AHORA; ARMADO=1; SIN_LATIDO=0; }

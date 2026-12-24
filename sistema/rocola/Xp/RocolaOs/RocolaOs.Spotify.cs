@@ -683,6 +683,14 @@ namespace Rocola
 
         // ---------- la conexion (I2) ----------
         private static string wsAddrRaro;
+        private static long huellaPuerto = long.MinValue;   // (long.MinValue: no se ha leido) la del ultimo ws.port leido con la conexion abierta
+        private static string rutaPuerto, rutaPuertoDe;
+        private static long HuellaPuerto()
+        {
+            string d = CarpetaSoloist;
+            if (rutaPuerto == null || rutaPuertoDe != d) { rutaPuerto = Path.Combine(d, "ws.port"); rutaPuertoDe = d; }
+            return RocolaOsLecturaBarata.Huella(rutaPuerto);
+        }
         private static string LeePuerto()
         {
             try
@@ -712,7 +720,11 @@ namespace Rocola
                 if (ahora - ultimoMiraPuertoMs >= 1000)
                 {   // ¿Soloist se reinicio? (otro ws.port): se reconecta
                     ultimoMiraPuertoMs = ahora;
-                    string p = LeePuerto();
+                    // (la 60) con la conexion abierta basta con saber si el archivo es el mismo: se compara su huella, sin memoria nueva. Antes cada segundo se leian los
+                    // dos archivos en cadenas (unos 16 KB cada vez, 57 MB por hora). ws.addr se lee al conectar y cuando cambia el puerto
+                    long h = HuellaPuerto();
+                    if (h == -1 || h == huellaPuerto) return;   // (-1: sin el archivo no hay nada que comparar)
+                    string p = LeePuerto(); huellaPuerto = p != null ? h : long.MinValue;
                     if (p != null && p != puertoVisto) { CierraWs("cambio ws.port (" + puertoVisto + " -> " + p + ")"); proximoIntentoMs = ahora; }
                 }
                 return;
@@ -750,7 +762,7 @@ namespace Rocola
             conectadoMs = ahora;   // (23-11-2026: la espera vuelve a 500 ms solo si la conexion duro; CierraWs)
             MarcaListo(ref wsPrimeraMs, "ws");   // (la 55, SP, B19)
             vidaPendiente = false; vidaSinRespuesta = false;   // (2-12-2026, N7)
-            ws = w; puertoVisto = puerto; Ws0 = puerto;
+            ws = w; puertoVisto = puerto; Ws0 = puerto; huellaPuerto = long.MinValue;
             int gen = ++wsGen;
             Volatile.Write(ref NoEmpezoSeguidas, 0);   // (30-11-2026, revision) conexion nueva: la cuenta vuelve a 0
             CambiaEstado(e => { e.Ws = true; e.WsCambioMs = Environment.TickCount64; });
@@ -1744,6 +1756,7 @@ namespace Rocola
         }
 
         // ---------- el estado en /run (sin secretos; clave=valor) ----------
+        private static readonly StringBuilder sbEstado = new StringBuilder(1024);
         private static void EscribeEstado()
         {
             try
@@ -1751,7 +1764,7 @@ namespace Rocola
                 RocolaOsSpotifyEstado st = Estado;
                 RocolaOsSpotifyPeticion p = Actual;
                 bool sonando = p != null && !p.Rematada && Volatile.Read(ref p.Fase) == RocolaOsSpotifyPeticion.Suena;
-                StringBuilder sb = new StringBuilder();
+                StringBuilder sb = sbEstado; sb.Clear();   // (la 60) el mismo siempre, y se compara sin armar el texto: cada segundo sale igual
                 sb.Append("ws=").Append(st.Ws ? 1 : 0).Append('\n');
                 sb.Append("sesion=").Append(st.Sesion ? 1 : 0).Append('\n');
                 sb.Append("activa=").Append(st.Activa ? 1 : 0).Append('\n');
@@ -1768,8 +1781,8 @@ namespace Rocola
                 sb.Append("anillo=").Append(Anillo != null && Anillo.Abierto ? 1 : 0).Append('\n');
                 sb.Append(RocolaOsSpotifyDiario.EstadoHoy());   // (2-12-2026, el diario: lo de hoy, «dia_*=»; la memoria USB guarda este archivo tal cual)
                 sb.Append("error=").Append((UltimoError ?? "").Replace('\n', ' ')).Append('\n');
+                if (estadoEscrito != null && sb.Equals(estadoEscrito.AsSpan())) return;
                 string t = sb.ToString();
-                if (t == estadoEscrito) return;
                 string ruta = RunSpotify("estado");
                 Directory.CreateDirectory(Path.GetDirectoryName(ruta));
                 File.WriteAllText(ruta + ".n", t);
