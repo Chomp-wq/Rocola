@@ -47,7 +47,8 @@ namespace Rocola
         {
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             RocolaOsCieloEscena e = RocolaOsCielo.Escena;
-            if (f == null || (e.Modo != 4 && e.Modo != 1) || e.Ancho < 64) { entraMs = -1; ultimoMs = -1; return; }
+            if (f == null || (e.Modo != 4 && e.Modo != 1) || e.Ancho < 64 || RocolaOsF6Vista.Calla) {   // (la 60: con las fechas nuevas puestas, no)
+                entraMs = -1; ultimoMs = -1; return; }
             bool cal = f.FI5 && f.Hoy.Fiestas.Length > 0, prop = RocolaOsCieloFiestas.HayPropias(f);
             if (!cal && !prop) return;
             GpuStarfield st = p.RocolaOsEstrellas;

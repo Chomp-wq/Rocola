@@ -24,7 +24,7 @@ using Rocola.Pantalla;
 
 namespace Rocola
 {
-    internal sealed unsafe class SombreadoresTarjeta
+    internal sealed unsafe partial class SombreadoresTarjeta   // (la 60: lo de las fechas nuevas, en RocolaOs.F6Pinta.cs)
     {
         private const string Cabecera =
             "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n" +

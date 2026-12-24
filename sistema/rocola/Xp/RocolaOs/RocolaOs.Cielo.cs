@@ -59,6 +59,7 @@ namespace Rocola
         internal bool DN1, DN2, DN3B, DN4, DN5, DN6, FI1, FI2, FI3, FI4, FI5, FI6, CL1, CL2, CL3, CL4, CL5, VI1, VI2, VI3, VI4, VI5, VI6;
         internal bool Colores, AstroLuz, SolNuevo, LunaNueva;   // (la 59) cielo_colores, astro_luz, sol_nuevo, luna_nueva (RocolaOs.CieloColores59.cs)
         internal bool Nebulosas = true;       // false: con el cielo vivo, las nebulosas de XP no se dibujan (clave nebulosas=0; gancho g320)
+        internal bool FechasNuevas;           // (la 60) la clave fechas_nuevas: los adornos nuevos de cada fecha en vez de FI2 y del ambiente de FI5 y FI6
         internal bool FiestaComoNoche;        // (la 55, DD) fiesta_dia=1: lo de las fiestas en la zona de la aurora y del horizonte va de dia como de noche (RocolaOs.FiestaDia.cs)
         internal bool Cielo, Fiestas, ClimaVa, Vidrio;   // las cuatro funciones
     }
@@ -171,6 +172,7 @@ namespace Rocola
                     RocolaOsClave.SiNo("fuegos", true, true, "FI4: fuegos artificiales en el Grito y en Ano Nuevo"),
                     RocolaOsClave.SiNo("escaparate_fiesta", true, true, "FI5: papel picado, lo que flota de cada fiesta y el mensaje de la fecha (escaparate y reposo; la pared, mas tenue)"),
                     RocolaOsClave.SiNo("fechas_propias", true, true, "FI6: tus fechas (cumpleanos y aniversarios de rocola_fechas.txt)"),
+                    RocolaOsClave.SiNo("fechas_nuevas", true, true, "los adornos nuevos de cada fecha (0: los de la 59)"),
                     RocolaOsClave.SiNo(RocolaOsFiestaDia.Clave, true, true, RocolaOsFiestaDia.Que),
                 },
                 Arranca = f => Arranca(f),
@@ -368,6 +370,7 @@ namespace Rocola
             f.FI1 = f.Fiestas && RocolaOs.AjusteSiNo("aurora_fiesta"); f.FI2 = f.Fiestas && RocolaOs.AjusteSiNo("horizonte_fiesta");
             f.FI3 = f.Fiestas && RocolaOs.AjusteSiNo("fugaz_fiesta"); f.FI4 = f.Fiestas && RocolaOs.AjusteSiNo("fuegos");
             f.FI5 = f.Fiestas && RocolaOs.AjusteSiNo("escaparate_fiesta"); f.FI6 = f.Fiestas && RocolaOs.AjusteSiNo("fechas_propias");
+            f.FechasNuevas = f.Fiestas && (f.FI2 || f.FI5) && RocolaOs.AjusteSiNo("fechas_nuevas");   // (la 60: RocolaOs.F6Vista.cs)
             f.FiestaComoNoche = f.Fiestas && RocolaOsFiestaDia.Pide();   // (la 55, DD) los adornos de dia como de noche
             f.CL1 = f.ClimaVa; f.CL2 = f.ClimaVa && RocolaOs.AjusteSiNo("lluvia"); f.CL3 = f.ClimaVa && RocolaOs.AjusteSiNo("tormenta");
             f.CL4 = f.ClimaVa && RocolaOs.AjusteSiNo("neblina"); f.CL5 = f.ClimaVa && RocolaOs.AjusteSiNo("clima_escaparate");
@@ -408,6 +411,9 @@ namespace Rocola
               .Append(" lugar ").Append(f.Lugar.Replace('\n', ' ')).Append(" clima ").Append(f.ClimaSabido ? f.Clima.Nombre : "sin_saber")
               .Append(" fiestas ").Append(f.Hoy.Nombres).Append(" calma ").Append(escena.Calma.ToString("0.00", CultureInfo.InvariantCulture))
               .Append(verHasta > 0 ? " ver_como" : "").Append('\n');
+#if ROCOLA_GPU
+            RocolaOsF6Vista.Vivo(sb);
+#endif
         }
 
         // ================================================================ EL CUADRO (gancho g120: en la pantalla, al empezar cada cuadro)

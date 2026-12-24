@@ -319,6 +319,7 @@ namespace Rocola
                     UnicaFilas.Texto(() => UnicaClimaCuando())),
                 UnicaTarjeta.Nueva("LAS FIESTAS", unicaCAmbar, 1,
                     UnicaB.Funcion("Fiestas en el cielo", "Guirnaldas, flores y adornos propios de cada fecha.", "fiestas"),
+                    UnicaB.Os("Adornos nuevos", "Los de cada fecha, más bonitos y con la música.", "fechas_nuevas", sinFiestas, nuevo: true),
                     UnicaB.Os("Fuegos artificiales", "Grito, Año Nuevo y Nochebuena.", "fuegos", sinFiestas),
                     UnicaB.Os("Tus fechas", "Cumpleaños y aniversarios de la lista.", "fechas_propias", sinFiestas),
                     UnicaFilas.Texto(() => UnicaHoyTexto(), () => UnicaLuz.Bien)),
