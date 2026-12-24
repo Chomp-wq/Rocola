@@ -125,7 +125,7 @@ namespace Rocola
             if (puesta || !RocolaOsF6Carga.Trabaja) esperaDesde = -1; else if (esperaDesde < 0) esperaDesde = s;
             Calla = puesta || RocolaOsF6Carga.Trabaja && s - esperaDesde < EsperaMax;
             if (!puesta || escena.Modo == 0 || escena.Ancho < 64 || escena.Alto < 64 || escena.Horizonte < 40f || escena.Horizonte > escena.Alto - 10f) return;
-            K = escena.Ancho / 1280f; RocolaOsF6.lisDe = 100; RocolaOsF6.lisA = 1210;   // (GeometriaTop, AtraccionGpu.cs)
+            K = escena.Ancho / 1280f; RocolaOsF6.lisDe = 100; RocolaOsF6.lisA = 1210; RocolaOsF6.lisAlza = 16;   // (GeometriaTop, AtraccionGpu.cs)
             RocolaOsF6Estado o = new RocolaOsF6Estado(); Llena(p, f, s, dt, ref o);
             RocolaOsF6.Cuadro(s, o, bandas);
             Form1 r = RocolaOs.LaRocola; if (r != null) r.RocolaOsF6Mira(s);          // los sucesos: despues de Cuadro (su hora es la de este cuadro) y antes de pintar

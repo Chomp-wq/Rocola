@@ -55,7 +55,7 @@ namespace Rocola
             Colgado(I.vidriorojo, 1064, 92, 48, 74, 6, true, e, um, sube); Colgado(I.sobrecito, 1166, 104, 28, 62, 0, false, e, um, sube);
             // el corazon grande: late en su lugar, colgado del centro
             double g = (.022 + .04 * Math.Exp(-um)) * Math.Sin(D.t * 1.25) + .012 * D.viento * D.Racha(640), la = um < 2 ? Latido(um - .12) : 0, s = 1 + .055 * (D.suena ? 1.6 * D.golpe : Latido(D.Mod(D.t, 1.35))) + .24 * la,
-                H = 172 * e, L = e < 1 ? 66 : 84, X = D.W / 2 - Math.Sin(g) * L, Y = -6 + L * Math.Cos(g), al = 1 - D.lis * 0;
+                H = 172 * e, L = e < 1 ? 66 : 84, X = D.W / 2 - Math.Sin(g) * L, Y = -6 + L * Math.Cos(g) - D.lisAlza * D.lis, al = 1 - D.lis * 0;
             D.Luz(X, Y + 4, (64 + 64 * la) * e, C(255, 50, 90), .36 + .5 * la); D.Sp(I.corazon, X, Y, new() { h = H * s, ay = .52, giro = g * 1.4, al = al });
             // la moneda: del corazon grande brota otro dibujado con corazoncitos de perla; late con el (pum-pum) y se va volando hacia los lados, por la guirnalda
             if (um < 3)

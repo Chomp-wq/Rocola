@@ -77,7 +77,7 @@ namespace Rocola
             }
             C_(I.gota, 112, 100, 34, 66, e, uc); C_(I.ramito, 206, 92, 34, 92, e, uc); C_(I.tarjeton, 336, 98, 34, 76, e, uc); C_(I.gota, 452, 96, 42, 66, e, uc); C_(I.gota, 828, 96, 42, 66, e, uc); C_(I.tarjeton, 944, 98, 34, 76, e, uc); C_(I.ramito, 1074, 92, 34, 92, e, uc); C_(I.gota, 1168, 100, 34, 66, e, uc);
             // el camafeo grande de en medio
-            double g = .020 * Math.Sin(D.t * 1.2) + .012 * D.viento * D.Racha(640) + .05 * Math.Exp(-uc * 1.1) * Math.Sin(uc * 5), L = e < 1 ? 60 : 74, H = 182 * e, Xc = 640 - Math.Sin(g) * L, Yc = L * Math.Cos(g) - 4; D.Luz(Xc, Yc + 58 * e, 52 * e, C(255, 190, 190), .20 + .3 * (D.suena ? D.golpe : .3)); D.Sp(I.camafeo, Xc, Yc, new() { h = H, ay = .46, giro = g * 1.4 }); double um2 = D.Mod(D.t * .22, 1); if (um2 < .5) D.Luz(Xc - 46 * e + 184 * e * um2, Yc - 20 * e + 30 * um2, 34 * e, C(255, 250, 244), .5 * Math.Sin(D.PI * um2 * 2));
+            double g = .020 * Math.Sin(D.t * 1.2) + .012 * D.viento * D.Racha(640) + .05 * Math.Exp(-uc * 1.1) * Math.Sin(uc * 5), L = e < 1 ? 60 : 74, H = 182 * e, Xc = 640 - Math.Sin(g) * L, Yc = L * Math.Cos(g) - 4 - D.lisAlza * D.lis; D.Luz(Xc, Yc + 58 * e, 52 * e, C(255, 190, 190), .20 + .3 * (D.suena ? D.golpe : .3)); D.Sp(I.camafeo, Xc, Yc, new() { h = H, ay = .46, giro = g * 1.4 }); double um2 = D.Mod(D.t * .22, 1); if (um2 < .5) D.Luz(Xc - 46 * e + 184 * e * um2, Yc - 20 * e + 30 * um2, 34 * e, C(255, 250, 244), .5 * Math.Sin(D.PI * um2 * 2));
         }
         internal override void Vuela() { D.Cae(new() { s = PETALO, cuadros = 6, n = 16, tam = (14, 28), vel = 28, gira = .32, mece = 36, sem = 3 }); D.Chispas(new() { n = 4, c = CHISPA, r = 15 }); }
 

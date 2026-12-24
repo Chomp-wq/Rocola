@@ -69,9 +69,9 @@ namespace Rocola
                 D.Cuelga(I.borla, J[i] + s * (i % 4 != 0 ? 30 : 20), y0 + 4, at ? 14 : 10, new O { h = (i % 4 != 0 ? 86 : 104) * e, ay = .04, hilo = 0xe0a63a, gr = 3, fase = i + s * .7, amp = .05 + (D.suena ? .10 * D.b[i + 2] : 0) + .2 * Math.Abs(Pasa(J[i])), gira = 1.2 });
             for (int i = 1; i < 4; i += 2) D.Sp(I.escarapela, J[i], y0 + 13 * e, new O { h = 78 * e, giro = .10 * Math.Sin(D.t * .7 + i) + (i == 1 ? 1 : -1) * (uc < 2.4 ? 6.283 * D.Sv(uc / 2.4) : 0) });
             // la grande del centro, con sus colas
-            D.Sp(I.colas, W / 2, y0 + 24 * e, new O { h = 128 * e, ay = 0, giro = .035 * Math.Sin(D.t * .9) + .02 * D.Racha(W / 2) + .10 * Pasa(W / 2), sx = 1 + .03 * Math.Sin(D.t * 1.3) });
-            D.Sp(I.escarapela, W / 2, y0 + 22 * e, new O { h = (124 + 5 * D.golpe) * e * (ue < 1.8 ? .35 + .65 * D.Sv((ue - .7) / 1.1) : 1), giro = .06 * Math.Sin(D.t * .6) });
-            D.Luz(W / 2, y0 + 22 * e, 22 * e, C(255, 226, 150), .35 + .4 * D.golpe);
+            double yc = y0 - D.lisAlza * D.lis; D.Sp(I.colas, W / 2, yc + 24 * e, new O { h = 128 * e, ay = 0, giro = .035 * Math.Sin(D.t * .9) + .02 * D.Racha(W / 2) + .10 * Pasa(W / 2), sx = 1 + .03 * Math.Sin(D.t * 1.3) });
+            D.Sp(I.escarapela, W / 2, yc + 22 * e, new O { h = (124 + 5 * D.golpe) * e * (ue < 1.8 ? .35 + .65 * D.Sv((ue - .7) / 1.1) : 1), giro = .06 * Math.Sin(D.t * .6) });
+            D.Luz(W / 2, yc + 22 * e, 22 * e, C(255, 226, 150), .35 + .4 * D.golpe);
         }
         // la escarapela que condecora: sale del centro de arriba, viene dando vueltas y se prende en la esquina de la portada
         private static void Condecora(double x0, double y0, double x, double y, double h, double u, double dur = 5)
