@@ -16,13 +16,14 @@ namespace Rocola
         private void RocolaOsF6Ventana(GpuWin gw) { f6Win = gw.Has; f6WinS = gw.Scale; f6WinSy = gw.ScaleY; f6WinDy = gw.Dy; f6WinA = Math.Max(0f, Math.Min(1f, gw.Alpha)); }
 
         // el buscador, al abrirse y cerrarse, pasa por DETRAS de la franja: lo que lo viste, tambien (no encima de lo que esta sonando)
-        private float f6BusBaja;
+        private float f6BusBaja; private bool f6VeloCaido;
         private float RocolaOsF6CorteVentana { get { return f6Win && uiBotH > 0 && idleBlend < .5f ? Height - uiBotH : float.MaxValue; } }
 
         // g2832 (D3D9Star.cs, antes de la imagen de la franja)
         private void RocolaOsF6Franja()
         {
-            RocolaOsCnVeloFranja();      // el color de la cancion: DETRAS de las letras de la franja (en la 59 quedaba encima y las tenia)
+            // el color de la cancion: DETRAS de las letras de la franja (en la 59 quedaba encima y las tenia). Con su red, como la tenia en su pintor: si lanza, se queda sin el
+            if (!f6VeloCaido) try { RocolaOsCnVeloFranja(); } catch (Exception ex) { f6VeloCaido = true; RocolaOs.Falla("cn luz", "el color de la franja", ex); }
             if (!RocolaOsF6Ropa.Hay || stars == null) return;
             try
             {

@@ -97,7 +97,7 @@ namespace Rocola
         internal void RocolaOsF6ApuntaArtista()
         {
             if (lblNow == null || lblNow.Font == null) return;
-            f6ArtHasta = FinRenglonArtista(); f6ArtBajo = lblNow.Top + BajaArtistaLejos() + lblNow.Height * .5f + 8f;
+            try { f6ArtHasta = FinRenglonArtista(); f6ArtBajo = lblNow.Top + BajaArtistaLejos() + lblNow.Height * .5f + 8f; } catch { f6ArtBajo = 0f; }     // (se dibuja la franja: que no se quede a medias)
         }
         internal bool RocolaOsF6Artista(out float hasta, out float bajo) { hasta = f6ArtHasta; bajo = f6ArtBajo; return bajo > 0f; }
         // «En cola» y «Creditos»
