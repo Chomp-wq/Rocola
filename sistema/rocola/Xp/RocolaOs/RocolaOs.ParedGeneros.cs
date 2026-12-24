@@ -196,6 +196,7 @@ namespace Rocola
         private bool rocolaOsPgMideVivo;                                  // (pruebas, ROCOLA_PARED_VIVO=1: cada segundo se mide lo que SE QUEDA en la memoria tras recoger la basura, no el monton con ella)
         private long rocolaOsPgVivoMax;
         private bool rocolaOsPgSinPastillas;                              // (pruebas, ROCOLA_PARED_SIN_PASTILLAS=1: la misma pared sin pastillas, para comparar)
+        private bool rocolaOsPgMideCuadros;                               // (pruebas, ROCOLA_PARED_MIDE=1 con el modo puesto: los cuadros tambien cuentan como cambio, cada 2 s)
         private bool rocolaOsPgSoloMide;                                  // (pruebas, ROCOLA_PARED_MIDE=1 con el modo apagado: solo se miden los cuadros)
         // LO QUE PREGUNTAN LAS CASILLAS (solo la pantalla): las letras armadas que valen ahora (null sin el modo, sin la llave o sin catalogo)
         private static RocolaOsPgLetra[] rocolaOsPgVista;
@@ -240,7 +241,7 @@ namespace Rocola
             rocolaOsPgEsperanVecinas = new Dictionary<string, List<KeyValuePair<Album, int>>>(StringComparer.OrdinalIgnoreCase);
             rocolaOsPgAbriendo = new HashSet<Album>();
             rocolaOsPgCuadros = new int[1001]; rocolaOsPgCuadrosHojeo = new int[1001];
-            try { rocolaOsPgSinPastillas = Environment.GetEnvironmentVariable("ROCOLA_PARED_SIN_PASTILLAS") == "1"; rocolaOsPgMideVivo = Environment.GetEnvironmentVariable("ROCOLA_PARED_VIVO") == "1"; } catch { }
+            try { rocolaOsPgSinPastillas = Environment.GetEnvironmentVariable("ROCOLA_PARED_SIN_PASTILLAS") == "1"; rocolaOsPgMideVivo = Environment.GetEnvironmentVariable("ROCOLA_PARED_VIVO") == "1"; rocolaOsPgMideCuadros = Environment.GetEnvironmentVariable("ROCOLA_PARED_MIDE") == "1"; } catch { }
             RocolaOs.Apunta("pared_generos", "encendida: el catalogo en " + RocolaOsPgDescarga.Carpeta + " (de " + RocolaOsPgDescarga.Url + "), en cuanto haya la llave de la API");
         }
 
@@ -1369,7 +1370,7 @@ namespace Rocola
                 // archivo se rehacia entero cada 2 s desde el hilo de la pantalla (17 veces en 35 s con la rocola quieta) solo porque habia mas cuadros contados. Ahora las medidas
                 // «todos_*» son de las que siempre cambian: van al final con la memoria, y con ellas a solas se escribe cada 60 s. Las del hojeo (cambian al pasar paginas) cuentan
                 // como lo demas: en cuanto alguien toca algo, sale todo al dia. Sin Spotify (ROCOLA_PARED_MIDE=1, solo pruebas), cada 2 s como antes.
-                bool conCuadros = rocolaOsPgSoloMide;
+                bool conCuadros = rocolaOsPgSoloMide || rocolaOsPgMideCuadros;
                 int largoEstable = sb.Length;
                 if (!conCuadros && RocolaOsPgIgualAlPrevio(sb) && Environment.TickCount64 - rocolaOsPgUltimaEscrituraMs < 60000) return;
                 if (!conCuadros)

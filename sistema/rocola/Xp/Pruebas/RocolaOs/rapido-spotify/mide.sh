@@ -86,24 +86,24 @@ for e in $escenas; do
   busca)
     # dos busquedas: «inventad» (la primera: la llave y las conexiones aun no estan) y, borrada, «mentira» (ya con todo abierto)
     apifalsa $e; d=$(datos $e)
-    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(veces 15 8 8 0.1),$(escribe 16 mentira)" 22 ROCOLA_OS=1
+    abre $e "$d" "$BASE,$(escribe 9.5 inventad),$(veces 15 8 8 0.1),$(escribe 16 mentira)" 22 ROCOLA_OS=1 ROCOLA_PARED_MIDE=1
     espera $e ;;
   disco)
     # un disco de Spotify del buscador: «mentira», a su tarjeta (la 2a; se llega a los 15,5 s y se queda ahi 3 s, como quien lee), PONER lo
     # abre (1 peticion, o ninguna si ya se pidio mientras se miraba)
     apifalsa $e; d=$(datos $e)
-    abre $e "$d" "$BASE,$(escribe 9.5 mentira),$(veces 13.5 14 39),18.5:13" 23 ROCOLA_OS=1
+    abre $e "$d" "$BASE,$(escribe 9.5 mentira),$(veces 13.5 14 39),18.5:13" 23 ROCOLA_OS=1 ROCOLA_PARED_MIDE=1
     espera $e ;;
   artista)
     # la pared de un artista que solo esta en Spotify (Banda Interminable, 40 discos): en su tarjeta 3 s, PONER la abre; ARRIBA, su 2a pagina
     apifalsa $e; d=$(datos $e)
-    abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(veces 14 14 39),19:13,24:38" 28 ROCOLA_OS=1
+    abre $e "$d" "$BASE,$(escribe 9.5 interminable),$(veces 14 14 39),19:13,24:38" 28 ROCOLA_OS=1 ROCOLA_PARED_MIDE=1
     espera $e ;;
   pared)
     # la letra A con el catalogo (9 000 discos): sus portadas del Cover Art Archive (CAA ms cada una); ARRIBA (la siguiente) cada 4 s, 5 paginas; luego
     # ABAJO 2 (las ya vistas)
     apifalsa $e; d=$(datos $e)
-    abre $e "$d" "7:67,$(veces 14 5 38 4),34:40,37:40" 41 ROCOLA_OS=1 ROCOLA_PARED_VOLCADO="$W/$e/volcado"
+    abre $e "$d" "7:67,$(veces 14 5 38 4),34:40,37:40" 41 ROCOLA_OS=1 ROCOLA_PARED_MIDE=1 ROCOLA_PARED_VOLCADO="$W/$e/volcado"
     espera $e ;;
   mezcla)
     # una de XP (PONER abre el primer disco y PONER otra vez toca su primera: 3,2 s) y detras una de Spotify: el hueco entre las dos
@@ -117,7 +117,7 @@ for e in $escenas; do
     # arrancar con el modo Spotify (la llave, el catalogo, el Soloist falso): cuando se conecta con Soloist y cuando estan las portadas de la
     # primera pagina de la A
     apifalsa $e; d=$(datos $e)
-    abre $e "$d" "" 14 ROCOLA_OS=1 ROCOLA_PARED_VOLCADO="$W/$e/volcado"
+    abre $e "$d" "" 14 ROCOLA_OS=1 ROCOLA_PARED_MIDE=1 ROCOLA_PARED_VOLCADO="$W/$e/volcado"
     espera $e ;;
   suena)
     # dos de Spotify seguidas con la rocola callada (el doble del catalogo las pide: «spotify-prueba»); el Soloist falso tarda LENTO s en

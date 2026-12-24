@@ -583,6 +583,8 @@ registra() {
 			if (ok) { print n > d; close(d) }
 		}
 		print strftime("%Y-%m-%d %H:%M:%S") "  " p $0 >> b; close(b)
+		# (la 61) el recorte del vigilante va cada 10 min: si Soloist escribe sin parar, recorta quien escribe (cada 256 KB mira si paso de 1 MB)
+		t += length($0) + 40; if (t > 262144) { t = 0; system("[ \"$(wc -c < \"$B\")\" -gt 1048576 ] && mv -f \"$B\" \"$B.1\"") }
 		if (p != "soloist: ") { print $0; fflush() }
 	}'
 }
