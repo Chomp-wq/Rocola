@@ -15,6 +15,10 @@ namespace Rocola
         internal const int RocolaOsF6MaxAtajos = 12;
         private void RocolaOsF6Ventana(GpuWin gw) { f6Win = gw.Has; f6WinS = gw.Scale; f6WinSy = gw.ScaleY; f6WinDy = gw.Dy; f6WinA = Math.Max(0f, Math.Min(1f, gw.Alpha)); }
 
+        // el buscador, al abrirse y cerrarse, pasa por DETRAS de la franja: lo que lo viste, tambien (no encima de lo que esta sonando)
+        private float f6BusBaja;
+        private float RocolaOsF6CorteVentana { get { return f6Win && uiBotH > 0 && idleBlend < .5f ? Height - uiBotH : float.MaxValue; } }
+
         // g2832 (D3D9Star.cs, antes de la imagen de la franja)
         private void RocolaOsF6Franja()
         {
@@ -28,8 +32,10 @@ namespace Rocola
                 if (al > .01f && uiBotTex != IntPtr.Zero && uiBotW > 0 && uiBotH > 0 && sceneMode >= 1 && sceneMode <= 3)
                 {
                     float y = Height - uiBotH;
-                    // en el buscador el renglon de los botones queda pegado a la barra: ahi la orilla no se sale
-                    RocolaOsF6Ropa.Pon(RocolaOsF6.barra, -20f, y, Width + 40f * k, uiBotH + 20f, 0f, al, RocolaOsF6Ropa.Todo, sceneMode == 2 ? 6.5 : 1e9);
+                    // en el buscador el renglon de los botones queda pegado a la barra: ahi la orilla casi no se sale (baja en un cuarto de segundo)
+                    RocolaOsF6Viste ori = RocolaOsF6.Fecha.arriba; f6BusBaja = Math.Max(0f, Math.Min(1f, f6BusBaja + (sceneMode == 2 ? 4f : -4f) * (float)RocolaOsCielo.Escena.Dt));
+                    double sale = ori == null || f6BusBaja <= 0f ? 1e9 : RocolaOsF6.Mez(Math.Max(6.5, ori.alto * ori.en[RocolaOsF6.barra] * .36), 6.5, f6BusBaja);
+                    RocolaOsF6Ropa.Pon(RocolaOsF6.barra, -20f, y, Width + 40f * k, uiBotH + 20f, 0f, al, RocolaOsF6Ropa.Todo, sale);
                     if (fo != null && fo.RocolaOsF6Franja(out a, out b))
                     {
                         if (a.Height > 0) RocolaOsF6Ropa.Pon(RocolaOsF6.pastilla, a.X, a.Y, a.Width, a.Height, a.Height * .5f, al);
@@ -44,9 +50,10 @@ namespace Rocola
                     if (b.Height > 0) RocolaOsF6Ropa.Pon(RocolaOsF6.boton, b.X, b.Y, b.Width, b.Height, 14f * k, ui, encima);
                     if (c.Height > 0) RocolaOsF6Ropa.Pon(RocolaOsF6.letras, c.X, c.Y, c.Width, c.Height, 12f * k, ui, encima);
                 }
-                RocolaOsF6Busca(ui, RocolaOsF6Ropa.Arriba);
+                if (!f6Win) RocolaOsF6Busca(ui, RocolaOsF6Ropa.Arriba);
                 if (habia != RocolaOsF6.modo) RocolaOsF6.EnPantalla(habia);
                 RocolaOsF6Vista.Cierra(this);
+                if (f6Win) { RocolaOsF6Vista.Abre(); RocolaOsF6Busca(ui, RocolaOsF6Ropa.Arriba); RocolaOsF6Vista.Cierra(this, 1f, RocolaOsF6CorteVentana); }
                 if (al > .01f && sceneMode >= 1 && sceneMode <= 3 && fo != null && RocolaOsF6VisteFranja && fo.RocolaOsF6Franja(out a, out b)) RocolaOsF6Fondos(a, b, al);
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir la franja", ex); }
