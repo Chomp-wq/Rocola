@@ -20,7 +20,8 @@ Si de verdad es el motor, dilo con el renglón de la diferencia.
 
 1. Quita `Hecha => false` de tu archivo, pon arriba `using D = Rocola.RocolaOsF6; using O = Rocola.RocolaOsF6O;` y pasa el constructor (lo que la fecha dice de sí misma).
 2. Pasa las funciones de una en una y corre `./prueba.sh compara CLAVE` (unos 10 s). Las que faltan salen como «en C# falta».
-3. Cuando diga `IGUAL CLAVE`, corre `./prueba.sh mide CLAVE`: tiene que decir `CERO bytes pedidos en todos los cuadros`.
+3. Cuando diga `IGUAL CLAVE` y `IGUAL CLAVE (suave)`, corre `./prueba.sh brinca CLAVE` (debe decir `SIN BRINCOS`) y `./prueba.sh mide CLAVE` (debe decir
+   `CERO bytes pedidos en todos los cuadros`).
 
 ## En JS se escribe así, en C# así
 
@@ -68,6 +69,10 @@ Si de verdad es el motor, dilo con el renglón de la diferencia.
 - **`h:0` no pinta**; no poner `h` pinta a su tamaño. Si una cuenta puede dar 0 o menos, pásala igual.
 - **Lo que la fecha guarda entre cuadros** (un `let` de afuera, `D.F=..` en candelaria, `DECO.F.amor.cabeza.alto=..`): una variable de tu clase, sin regresarla a cero sola.
 - **`D.az(...)` y los relojes van en `double`**, con las mismas cuentas y en el mismo orden. Nada de `float`.
+- **`D.t*(algo que cambia)` brinca en la rocola.** En la maqueta el viento no cambia; en el bar sí, y con horas de prendida `t*viento` salta de lugar en cada cuadro. Lo
+  mismo con `D.suena` o una banda dentro del paréntesis. Se pasa a `D.Reloj(cual, algo)`: da lo mismo en el comparador y en la rocola se va sumando. `cual` es un número
+  tuyo, uno por cosa (`0`, `1 + i`...). Donde sale: anio_nuevo (`D.t*(.16+(D.suena?.10:0))`), bandera, independencia y revolucion (`..*D.viento`), nino
+  (`D.suena?7+5*D.b[6]:3`) y primavera (`x*v*(1+D.viento*.4)` es `D.Reloj(cual, v * (1 + D.viento * .4))`).
 - **Nada de memoria por cuadro**: ni `new` de clases o arreglos, ni textos, ni LINQ, ni `Func`/lambdas que usen variables de afuera. Las listas, `private static readonly`.
   Sí se vale: `new() {..}` de opciones (no pide memoria), tuplas, y funciones locales llamadas directo. Una tabla chica adentro: `ReadOnlySpan<double> R = [1, 2, 3];`.
 - **`crudo`**: la hoja trae aparte las imágenes que se pintan crudas. Si el comparador dice «la hoja no la trae cruda», el `crudo` de tu C# no es el de la maqueta.
@@ -90,11 +95,32 @@ DIFERENCIA 1 en navidad
 - El último número de «cuadro completo» es la `h`: aquí la maqueta puso 62 y el C# 62.2.
 - «otra imagen», «otra clase de dibujo», «falta» o «sobra»: algo se pinta de más o de menos, o en otro orden, desde ahí. El renglón «el de antes, igual» dice hasta dónde iba bien.
 - «sucesos» dice qué pasó antes: si solo falla después de `elige`, es lo de elegir.
+- Si solo falla la corrida `(suave)`, algo se multiplica por el reloj y cambia: mira `D.Reloj` arriba.
 - Solo se enseñan las primeras 3 (`CUANTAS=10 ./prueba.sh ..` para más) y al final la cuenta por imagen. Arregla la primera y vuelve a correr.
 - Se perdonan 0,05 puntos de lugar y 0,004 de transparencia. Nada más.
 
 Las escenas están en `momentos.js`: las seis pantallas, horas y climas, con y sin música, cada suceso 8 segundos a 15 cuadros por segundo, sucesos encimados, la lista que
 entra y sale, la portada quieta y girando, y de una pantalla a otra. Los nombres quedan en `/tmp/f60-prueba-*/CLAVE.escenas`.
+
+## Como corre en la rocola (no en la maqueta)
+
+La maqueta cambia de pantalla de tajo y su calma y su viento no se mueven. En la rocola la calma baja cada vez que alguien toca un botón y las pantallas entran y salen
+poco a poco. Por eso el motor tiene dos maneras: `DeTajo` (solo `compara`, igual a la maqueta) y la de la rocola. `compara` corre también la segunda (`suave`) con la calma
+y el viento fijos, donde debe dar lo mismo; y `brinca` corre 38 segundos de rocola de verdad y revisa cuadro por cuadro que nada salte, salga ni se vaya de golpe.
+Para una fecha: mientras se cambia de pantalla tus funciones se llaman **dos veces** en el mismo cuadro, una con cada `D.modo`. No cuentes cuadros ni sumes `dt` ahí.
+
+Para quien engancha (`RocolaOsF6Estado` y `RocolaOs.F6Motor.cs`):
+
+- Todo va en puntos de cuentas: 1280 de ancho, `alto` = Height / k (en 0, 1024) y `k` = Width / 1280.
+- `y0` es la raya de este cuadro, también mientras sube o baja; `rayaPared` y `rayaSuena`, donde queda quieta. Dar **siempre las dos**: lo que cae cuenta su recorrido con ellas.
+- `reposo` = `Escena.Reposo`. De ahí sale la mezcla entre la pared y «ahora suena». Las demás pantallas se mezclan solas en 0,35 s, también al ir al disco y al buscador.
+- `ta` es lo **nublado** (`Luz.Tapado`).
+- `hayPortada` con `portadaX/Y/L`, y `zonas` con `nZonas` (de cinco en cinco): lo de verdad. Sin ponerlos, lo de la maqueta. Se copian: el arreglo se puede reusar.
+- `Pasa(suceso)` va **después** de `Cuadro` y antes de `Tras`.
+- `Tras()` y `Arriba()` pintan ya las dos pantallas con su peso. `Delante()` pinta la de `modo`, con lo que lleva de entrada; `DelanteDe(pantalla)` pinta la que se le diga, también
+  la que se va (nada si ya no está). `Peso(pantalla)` dice cuánto se ve (0 a 1).
+- Al abrir y cerrar «ahora suena» se visten las dos franjas en el mismo cuadro, y varias fechas las visten distinto: `int h = RocolaOsF6.EnPantalla(RocolaOsF6.extendido);` antes de
+  vestir la grande y sus tarjetas, `EnPantalla(RocolaOsF6.normal)` antes de la chica, y al acabar `EnPantalla(h)`. Sin eso, a la mitad cambian de golpe.
 
 ## Verlo con los ojos
 

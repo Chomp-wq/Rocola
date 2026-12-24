@@ -2,11 +2,15 @@
 // (Pruebas/Fechas60/maqueta/deco.js). SOLO CUENTAS: no toca OpenGL ni la rocola. Cada cuadro recibe el estado (pantalla, hora, luz, musica, calma, lista, portada
 // elegida) y llena un arreglo de vertices que se reusa (RocolaOs.F6MotorMalla.cs); quien pinta manda ese arreglo a la tarjeta con UNA hoja y UNA mezcla:
 //   alfa premultiplicado, (ONE, ONE_MINUS_SRC_ALPHA); lo que suma luz lleva en 0 el alfa de su vertice. La tinta de la hora va en el color del vertice.
-// Todo en puntos de la rocola (1280x1024). Se usa SOLO desde el hilo de la pantalla. Cero memoria por cuadro.
-//   Que es igual a la maqueta se comprueba dibujo por dibujo con Pruebas/Fechas60 (LEEME.md).
+// Todo en puntos de cuentas: siempre 1280 de ancho, y el alto el que toque (1024 en el bar, 960 a 1024x768). Se usa SOLO desde el hilo de la pantalla. Cero
+// memoria por cuadro. Que es igual a la maqueta se comprueba dibujo por dibujo con Pruebas/Fechas60 (LEEME.md).
 //
-// En orden, por cuadro: Cuadro(t, estado) · Tras() (detras de todo: lo que flota y la fila del piso) · Arriba() (la guirnalda) · Viste/Cubo/Gorro/Avance con
-// cada cosa de la rocola segun se pinta · Delante(). Entre una y otra, nI dice hasta donde van los indices: cada tramo es un solo dibujo.
+// En orden, por cuadro: Cuadro(t, estado) · Pasa(suceso), si paso algo (DESPUES de Cuadro: se apunta a esa hora) · Tras() (detras de todo: lo que flota y la
+// fila del piso) · Arriba() (la guirnalda) · Viste/Cubo/Gorro/Avance con cada cosa de la rocola segun se pinta · Delante(). Entre una y otra, nI dice hasta
+// donde van los indices: cada tramo es un solo dibujo.
+//
+// EN LA ROCOLA NADA BRINCA (la maqueta cambia de pantalla de tajo, y su calma y su viento no se mueven): Tras y Arriba pintan mientras se cambia de pantalla
+// las dos, una yendose y otra entrando; y lo que cae y sube usa relojes que se van sumando. Con DeTajo (solo las pruebas) es como la maqueta.
 using System;
 using System.Runtime.CompilerServices;
 
@@ -16,15 +20,22 @@ namespace Rocola
     internal struct RocolaOsF6Estado
     {
         internal int modo;                       // RocolaOsF6.atraccion, extendido, normal, disco, buscador, ayuda
-        internal double hora, y0, ca, viento, golpe;   // la hora (0 a 24), la raya del horizonte, la calma (1 = suelto), el viento (0 = nada) y el golpe del bajo (0 a 1)
+        internal double hora, y0, ca, viento, golpe;   // la hora (0 a 24), la raya del horizonte (la de este cuadro, tambien mientras se mueve), la calma (1 = suelto), el viento (0 = nada) y el golpe del bajo (0 a 1)
         internal bool suena, quieta, lista;      // hay cancion; la portada del escaparate esta quieta; se ve «Lo mas pedido»
         internal bool hayElegida; internal double elegidaX, elegidaY, elegidaL;   // el centro y el lado del disco elegido en la pared
-        internal double ambR, ambG, ambB, noche, ta, ll;   // la luz del cielo: color de la sombra, cuanta noche, cuanto atardecer y cuanta lluvia
+        internal double ambR, ambG, ambB, noche, ta, ll;   // la luz del cielo: color de la sombra, cuanta noche, que tan NUBLADO (Luz.Tapado; no es el atardecer) y cuanta lluvia
+        // LO DE LA ROCOLA DE VERDAD. En 0 (sin poner) vale lo de la maqueta
+        internal double alto, k;                 // el alto de la pantalla en puntos de cuentas (0 = 1024) y cuantos pixeles mide un punto (0 = 1; solo para escoger malla o rectangulo)
+        internal double rayaPared, rayaSuena;    // donde queda la raya cuando ya no se mueve: en la pared (y la atraccion) y en «ahora suena». Las dos, siempre (0 = la y0 de la primera vez que se vio)
+        internal double reposo;                  // cuanto lleva abierto «ahora suena» (0 a 1): con modo normal o extendido, de ahi sale la mezcla. 0 con extendido = no se dijo: tarda Cambio segundos
+        internal bool hayPortada; internal double portadaX, portadaY, portadaL;   // el centro y el lado de la portada de la atraccion o de «ahora suena» (las de la pared van en elegida...)
+        internal double[] zonas; internal int nZonas;   // donde hay textos: de cinco en cinco, izquierda, arriba, derecha, abajo y cuanto se apaga ahi lo que flota (0 a 1). El arreglo se copia: se puede reusar. null = las de la maqueta (con el alto de esta pantalla)
     }
 
     internal static partial class RocolaOsF6
     {
-        internal const double W = 1280, H = 1024, PI = Math.PI;
+        internal const double W = 1280, PI = Math.PI;
+        internal static double H = 1024;                               // el alto de la pantalla en puntos de cuentas
         // las pantallas
         internal const int atraccion = 0, extendido = 1, normal = 2, disco = 3, buscador = 4, ayuda = 5;
         // LO QUE PASA EN LA ROCOLA: echaron una moneda, pidieron una cancion, empieza la siguiente, movieron la eleccion
@@ -41,8 +52,8 @@ namespace Rocola
         internal static readonly double[] b = new double[16];          // las 8 bandas de la musica (lo que pasa de 8 vale 0)
         internal static double[] portada;                              // [centro x, centro y, lado, quieta] o null
         internal static double[] cu;                                   // la caja del cubo del escaparate [x, y, ancho, alto], o null si todavia no sale
-        private static readonly double[] portada0 = new double[4], cu0 = new double[4];
-        private static readonly double[] zonas = new double[10]; private static int nZonas;
+        private static readonly double[] cu0 = new double[4];
+        private static double[] zonas = new double[ZONAS * 5]; private static int nZonas;
         private static double lt, desde = -1;
         private static double tr = 1, tg = 1, tb = 1;                  // la tinta de la hora
         internal static double TinteR { get { return tr; } } internal static double TinteG { get { return tg; } } internal static double TinteB { get { return tb; } }
@@ -109,6 +120,15 @@ namespace Rocola
             if (d != 0) { suV[i] = d < 0 || d > .5 ? t * vel : suV[i] + d * vel; suT[i] = t; }
             return suV[i];
         }
+        // UN RELOJ QUE PUEDE CAMBIAR DE VELOCIDAD SIN BRINCAR: donde la maqueta dice D.t*(algo que cambia: el viento, si hay musica, una banda), aqui es Reloj(cual, algo).
+        // «cual» es un numero propio de esa cosa (0, 1, 2... dentro de su fecha). Con la velocidad fija da t * vel
+        internal static double Reloj(int cual, double vel)
+        {
+            if (DeTajo) return t * vel;
+            bool nuevo; int i = Guardado(3, cual, out nuevo); double d = t - suT[i];
+            if (nuevo || d < 0 || d > 5) suV[i] = t * vel; else suV[i] += d * vel;
+            suT[i] = t; return suV[i];
+        }
         private static double AmpO(in RocolaOsF6O o) { return Suave(0, Or(o.fase, 0), Ni(o.amp, 2.2)) * (.35 + .65 * ca) * (1 + viento * .5); }
 
         // ---------- LOS SUCESOS
@@ -139,47 +159,133 @@ namespace Rocola
         // ---------- ANTES DE CADA CUADRO
         internal static void Cuadro(double ahora, in RocolaOsF6Estado o, ReadOnlySpan<double> bandas)
         {
-            Limpia(); Ga = 1; t = ahora; modo = o.modo; hora = o.hora; y0 = o.y0; ca = o.ca; viento = o.viento; golpe = o.golpe; suena = o.suena;
+            Limpia(); Ga = luzK = 1; t = ahora; modo = o.modo; hora = o.hora; y0 = o.y0; ca = o.ca; viento = o.viento; golpe = o.golpe; suena = o.suena; H = o.alto > 0 ? o.alto : 1024; costoV = o.k > 0 ? COSTO_V / (o.k * o.k) : COSTO_V;
             for (int i = 0; i < 8; i++) b[i] = i < bandas.Length ? bandas[i] : 0;
             if (Fecha == null) return;
-            Fecha.Ajusta(); pie = Fecha.pie; Tine(o); if (desde < 0) desde = t;
+            Tine(o); bool empieza = desde < 0; if (empieza) desde = t;
             double pasado = Math.Max(0, t - (lt == 0 ? t : lt));
             lis = Lim(lis + (o.lista ? 1 : -1) * pasado / .5); qui = Lim(qui + (o.quieta ? .55 : -3) * pasado); lt = t;
-            al = Sv((t - desde) / .9); e = modo == atraccion ? 1 : (modo == extendido ? .74 : .26); sinF = modo >= disco; cuota = modo == atraccion ? 1 : (modo == extendido ? .8 : .5);
-            portada = portada0;
-            if (modo == extendido) { portada0[0] = 149; portada0[1] = 890; portada0[2] = 218; portada0[3] = 0; }
-            else if (modo == atraccion) { portada0[0] = 332; portada0[1] = 470; portada0[2] = 424; portada0[3] = o.quieta ? 1 : 0; }
-            else if (o.hayElegida) { portada0[0] = o.elegidaX; portada0[1] = o.elegidaY; portada0[2] = o.elegidaL; portada0[3] = 0; }
-            else portada = null;
-            // donde hay textos: lo que flota se apaga ahi
-            nZonas = 0;
-            if (modo == extendido) Zona(205, 84, 1275, 548, .88);
-            else if (modo == atraccion) { if (o.lista) Zona(60, 120, 1000, 880, 1); else { Zona(612, 330, 1262, 724, 1); Zona(96, 236, 568, 752, .6); } }
-            else { Zona(0, 0, W, 138, 1); Zona(0, 812, W, 940, .7); }
+            al = Sv((t - desde) / .9); Relojes(pasado, empieza); Cambia(o, pasado, empieza);
+            // la portada y los textos de esta pantalla (se guardan por pantalla: la que se va conserva los suyos)
+            double[] p = portadaDe[modo]; hayPortadaDe[modo] = true;
+            if (modo > extendido) { p[0] = o.elegidaX; p[1] = o.elegidaY; p[2] = o.elegidaL; p[3] = 0; hayPortadaDe[modo] = o.hayElegida; }
+            else
+            {
+                if (o.hayPortada) { p[0] = o.portadaX; p[1] = o.portadaY; p[2] = o.portadaL; } else DeFabrica(modo, p);
+                p[3] = modo == atraccion && o.quieta ? 1 : 0;
+            }
+            if (o.zonas != null) { nZonas = Math.Min(Math.Min(o.nZonas, ZONAS), o.zonas.Length / 5); Array.Copy(o.zonas, zonasDe[modo], nZonas * 5); nZonasDe[modo] = nZonas; }
+            else ZonasDeFabrica(modo, DeTajo ? (o.lista ? 1 : 0) : lis);     // la lista entra en medio segundo; la maqueta cambiaba sus zonas de tajo
+            EnPantalla(modo);
         }
-        private static void Zona(double a, double b, double c, double d, double k) { int i = nZonas++ * 5; zonas[i] = a; zonas[i + 1] = b; zonas[i + 2] = c; zonas[i + 3] = d; zonas[i + 4] = k; }
+        // LO DE LA MAQUETA: la portada de la atraccion y de «ahora suena», y donde hay textos (lo que flota se apaga ahi)
+        private static void DeFabrica(int m, double[] p) { double j = H / 1024; if (m == extendido) { p[0] = 149; p[1] = 890 * j; p[2] = 218 * j; } else { p[0] = 332; p[1] = 470 * j; p[2] = 424 * j; } }
+        private static void ZonasDeFabrica(int m, double lista)
+        {
+            zonas = zonasDe[m]; nZonas = 0;
+            if (m == extendido) Zona(205, 84, 1275, 548, .88);
+            else if (m == atraccion) { if (lista > 0) Zona(60, 120, 1000, 880, lista); if (lista < 1) { Zona(612, 330, 1262, 724, 1 - lista); Zona(96, 236, 568, 752, .6 * (1 - lista)); } }
+            else { Zona(0, 0, W, 138, 1); Zona(0, 812, W, 940, .7); }
+            nZonasDe[m] = nZonas;
+        }
+        private const int ZONAS = 12;
+        private static void Zona(double a, double b, double c, double d, double k) { int i = nZonas++ * 5; double j = H / 1024; zonas[i] = a; zonas[i + 1] = b * j; zonas[i + 2] = c; zonas[i + 3] = d * j; zonas[i + 4] = k; }
+
+        // ---------- LOS RELOJES QUE SE SUMAN: lo que cae y lo que sube va a la velocidad de la calma, y el viento lo empuja. Si se multiplicaran por el reloj (como en la
+        // maqueta, donde no cambian) todo saltaria de lugar cada vez que alguien toca un boton
+        internal static double tCalma, tViento;
+        internal static bool DeTajo;                   // SOLO PRUEBAS: como la maqueta, sin mezclar pantallas y con reloj por velocidad
+        private const int HN = 128; private static readonly double[] hT = new double[HN], hC = new double[HN], hV = new double[HN]; private static int hN, hI; private static double cIni, vIni;   // los relojes de los ultimos 12 segundos, cada decima, y con que calma y que viento empezaron
+        private static double Calma { get { return .45 + .55 * ca; } }
+        private static void Relojes(double pasado, bool empieza)
+        {
+            if (empieza || DeTajo) { cIni = Calma; vIni = viento; tCalma = t * cIni; tViento = t * vIni; hN = 0; } else { tCalma += pasado * Calma; tViento += pasado * viento; }
+            if (hN > 0 && t - hT[hI] < .1) return;
+            hI = (hI + 1) % HN; if (hN < HN) hN++; hT[hI] = t; hC[hI] = tCalma; hV[hI] = tViento;
+        }
+        // a que hora (y con que viento) iba el reloj de la calma en c: para saber cuando se poso cada copo
+        private static void CuandoIba(double c, out double tt, out double tv)
+        {
+            double t1 = t, c1 = tCalma, v1 = tViento;
+            for (int i = 0, j = hI; i < hN; i++, j = (j + HN - 1) % HN)
+            {
+                if (hC[j] <= c) { double f = c1 > hC[j] ? (c - hC[j]) / (c1 - hC[j]) : 1; tt = hT[j] + (t1 - hT[j]) * f; tv = hV[j] + (v1 - hV[j]) * f; return; }
+                t1 = hT[j]; c1 = hC[j]; v1 = hV[j];
+            }
+            double d = (c1 - c) / cIni; tt = t1 - d; tv = v1 - d * vIni;
+        }
+
+        // ---------- DE UNA PANTALLA A OTRA. Al abrir y cerrar «ahora suena» manda lo que lleva abierto (reposo); a la atraccion, de regreso, al disco y al buscador, Cambio
+        // segundos. Mientras tanto Tras y Arriba pintan las dos: la que se va y la que entra
+        internal const double Cambio = .35;
+        private static int destino, antes; private static double avance = 1, luzK = 1;
+        private static readonly double[] rayaDe = new double[6]; private static double raya = 912;   // de cada pantalla, la raya con que se cuenta el recorrido de lo que cae y sube
+        private static readonly double[][] portadaDe = { new double[4], new double[4], new double[4], new double[4], new double[4], new double[4] }; private static readonly bool[] hayPortadaDe = new bool[6];
+        private static readonly double[][] zonasDe = { new double[ZONAS * 5], new double[ZONAS * 5], new double[ZONAS * 5], new double[ZONAS * 5], new double[ZONAS * 5], new double[ZONAS * 5] }; private static readonly int[] nZonasDe = new int[6];
+        private static void Cambia(in RocolaOsF6Estado o, double pasado, bool empieza)
+        {
+            int m = modo; bool dos = m == normal || m == extendido;
+            if (empieza || DeTajo)
+            {
+                destino = antes = m; avance = 1;
+                if (empieza) for (int i = 0; i < 6; i++) { rayaDe[i] = 0; ZonasDeFabrica(i, 0); if (hayPortadaDe[i] = i < normal) { DeFabrica(i, portadaDe[i]); portadaDe[i][3] = 0; } }
+            }
+            else if (m != destino)
+            {   // si vuelve la que se iba, sigue desde donde estaba; si llega una tercera, se va la que mas se veia
+                if (avance < 1 && m == antes) { antes = destino; avance = 1 - avance; } else { if (avance >= .5) antes = destino; avance = 0; }
+                destino = m;
+            }
+            else if (avance < 1) avance = Math.Min(1, avance + Math.Min(pasado, .1) / Cambio);
+            if (!DeTajo && dos && o.reposo > 0 && (avance >= 1 || antes == normal || antes == extendido)) { antes = m == normal ? extendido : normal; avance = Lim(m == extendido ? o.reposo : 1 - o.reposo); }
+            // (unos puntos mas o menos solo estiran el recorrido; volver a contarlo cambiaria todo de lugar)
+            if (DeTajo) rayaDe[m] = y0; else for (int i = 0; i < 6; i++) { double r = i == extendido ? o.rayaSuena : o.rayaPared; if (r > 0 && Math.Abs(r - rayaDe[i]) > 40) rayaDe[i] = r; }
+        }
+        // cuanto se ve el fondo de una pantalla en este cuadro (0 a 1): para apagar y prender con lo mismo lo que se pinte aparte
+        internal static double Peso(int pantalla) { return pantalla == destino ? (antes == destino ? 1 : avance) : (pantalla == antes && avance < 1 ? 1 - avance : 0); }
+        private static double DeE(int m) { return m == atraccion ? 1 : (m == extendido ? .74 : .26); }
+        // LO QUE SIGUE ES DE ESTA PANTALLA (los tamanos y las orillas de la fecha dependen de ella). Al abrir y cerrar «ahora suena» se visten las dos franjas en el mismo
+        // cuadro: antes de vestir la de «ahora suena», EnPantalla(extendido); antes de la chica, EnPantalla(normal); y al acabar, EnPantalla de la que habia (lo que regresa)
+        internal static int EnPantalla(int m)
+        {
+            int habia = modo; if (Fecha == null) return habia;
+            modo = m; sinF = m >= disco; cuota = m == atraccion ? 1 : (m == extendido ? .8 : .5); e = DeE(destino); if (avance < 1) e = Mez(DeE(antes), e, avance);
+            portada = hayPortadaDe[m] ? portadaDe[m] : null; zonas = zonasDe[m]; nZonas = nZonasDe[m]; if (!(rayaDe[m] > 0)) rayaDe[m] = y0; raya = rayaDe[m];
+            Fecha.Ajusta(); pie = Fecha.pie; return habia;
+        }
 
         // ---------- LAS CAPAS
         // detras de todo, delante de la aurora: lo que flota y la fila del horizonte (solo en la atraccion, «ahora suena» y la pared)
-        internal static void Tras()
+        internal static void Tras() { Capa(true); }
+        // arriba: la guirnalda y las esquinas (no va en la pared: ahi estan los botones)
+        internal static void Arriba() { Capa(false); }
+        // la que se va y la que entra. Las imagenes no dejan hueco a la mitad (como una vuelta con funde) y las luces suman siempre lo mismo
+        private static void Capa(bool tras)
         {
             if (Fecha == null) return;
-            double a = al; Ga = 1; if (modo == normal) al = a * .55;
-            Fecha.Vuela(); al = a; Fecha.Abajo(); Ga = 1;
+            int m = modo; if (avance >= 1 || antes == m) { if (m < disco || DeTajo) Una(tras); return; }
+            double a = al, k = avance, q0 = m < disco ? Math.Min(1, 2 - 2 * k) : 1 - k, q1 = antes < disco ? Math.Min(1, 2 * k) : k;
+            if (antes < disco && q0 > 0) { EnPantalla(antes); al = a * q0; luzK = (1 - k) / q0; Una(tras); }
+            if (m < disco && q1 > 0) { EnPantalla(m); al = a * q1; luzK = k / q1; Una(tras); }
+            al = a; luzK = 1; EnPantalla(m);
         }
-        // arriba: la guirnalda y las esquinas (no va en la pared: ahi estan los botones)
-        internal static void Arriba()
+        private static void Una(bool tras)
         {
-            if (Fecha == null || modo == normal || sinF) return;
-            double a = al; Ga = 1; Fecha.Arriba(); al = a; Ga = 1;
+            double a = al; Ga = 1;
+            if (tras) { if (modo == normal) al = a * .55; Fecha.Vuela(); al = a; Fecha.Abajo(); }
+            else if (modo != normal && !sinF) { Fecha.Arriba(); al = a; }
+            Ga = 1;
         }
         // delante de las portadas y de la barra (lo que se posa en una portada, lo que cruza): poquito y sin tapar textos
-        internal static void Delante()
+        internal static void Delante() { DelanteDe(modo); }
+        // lo de delante de UNA pantalla, tambien de la que se va (con lo que todavia se ve; no pinta nada si ya no esta): cada una va en su capa
+        internal static void DelanteDe(int m)
         {
             if (Fecha == null) return;
-            Ga = 1; if (modo == normal && portada != null) { Fecha.Elegido(portada[0] - 113, portada[1] - 113, Hace(mueve)); Ga = 1; }
-            if (sinF) return;
-            Fecha.Delante(); Ga = 1;
+            double q = m == modo && !(avance < 1 && antes != m) ? 1 : Peso(m), a = al; if (q <= 0) return;
+            int habia = modo; if (m != modo) EnPantalla(m); al = a * q; Ga = 1;
+            if (modo == normal && portada != null) { Fecha.Elegido(portada[0] - 113, portada[1] - 113, Hace(mueve)); Ga = 1; }
+            if (!sinF) { Fecha.Delante(); Ga = 1; }
+            al = a; if (habia != modo) EnPantalla(habia);
         }
 
         // VISTE LO QUE YA EXISTE: tipo es barra, letras, boton...; (a, b, w, h) su caja, r su esquina redonda y ga la transparencia con que se esta pintando
