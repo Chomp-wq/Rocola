@@ -143,7 +143,7 @@ namespace Rocola
         // ---------- LOS SUCESOS
         private static readonly int[] evN = new int[4]; private static readonly double[] evT = new double[4];
         // con «Lo mas pedido» no cuelga nada entre estas dos x. Lo de fabrica es lo de la maqueta; en la rocola la lista es mas ancha (lo pone RocolaOsF6Vista)
-        internal static double lisDe = 290, lisA = 990, lisAlza, marcoBaja;   // (marcoBaja: lo que baja la orilla del disco elegido por el titulo del de arriba)  (lisAlza: lo que sube el adorno de en medio para no pegarse al titulo de la lista; en la maqueta 0)
+        internal static double lisDe = 290, lisA = 990, lisAlza, marcoBaja;   // (marcoBaja: lo que se bajo la orilla del disco elegido por el titulo del de arriba o por las letras: su adorno baja con ella)  (lisAlza: lo que sube el adorno de en medio para no pegarse al titulo de la lista; en la maqueta 0)
         internal static void Pasa(int q) { if (q == elige && lis > .5) return; evN[q]++; evT[q] = t; }
         internal static void Olvida() { Array.Clear(evN); }
         internal static double Hace(int q) { return evN[q] > 0 ? t - evT[q] : 999; }    // segundos desde la ultima vez (999 si nunca)

@@ -208,7 +208,7 @@ namespace Rocola
         // en la pared: la palmatoria parada en la esquina del disco elegido; al mover la eleccion la llama se queda atras
         internal override void Elegido(double a, double b, double m)
         {
-            a -= .8 * D.marcoBaja;   // (del segundo renglon en adelante se corre al hueco: no toca el titulo de arriba)
+            a -= Math.Min(10, .4 * D.marcoBaja);   // (si la orilla bajo, se corre al hueco entre los dos titulos de arriba)
             double k = Math.Max(0, 1 - m / 1.1), g = .75 * k * Math.Sin(m * 9 + 1.2); D.Sp(I.palmatoria, a + 30, b + 15, new() { h = 58, ay = 1 });
             double t = D.t; RocolaOsF6Punto[] P = D.Puntos(I.palmatoria); double p0 = P.Length > 0 ? P[0][0] : .45, p1 = P.Length > 0 ? P[0][1] : .2, x = a + 30 + (p0 - .5) * 49, y = b + 15 - (1 - p1) * 58;
             D.Luz(x, y - 9, 30, C(255, 170, 70), .6); D.Sp(FLAMA[(int)(Math.Floor(t * 9) % 5)], x, y + 2, new() { h = 27 * (1 - .25 * k), ay = 1, giro = g + .05 * Math.Sin(t * 2), crudo = true });

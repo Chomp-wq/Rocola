@@ -117,7 +117,7 @@ namespace Rocola
         internal static void Tira(int n, double a, double b, double w, double h, double fuerza = 1)
         {
             if (parte == SinTiras) return;
-            if (b < tope && b < topeOrilla) { h = topeBaja ? Math.Min(h, topeOrilla + topeEntra - tope) : h * (topeOrilla - tope) / (topeOrilla - b); b = tope; }
+            if (b < tope && b < topeOrilla) { if (topeBaja) marcoBaja = Math.Max(marcoBaja, tope - b); h = topeBaja ? Math.Min(h, topeOrilla + topeEntra - tope) : h * (topeOrilla - tope) / (topeOrilla - b); b = tope; }
             if (!(h > .3)) return;     // (casi sin alto no se ve, y sus pedazos serian miles)
             ref readonly RocolaOsF6Imagen q = ref ima[n]; const double f = .12;
             double s = h / q.H, ew = Math.Min(q.W * f * s, w * .5), mw = q.W * (1 - 2 * f) * s, L = w - 2 * ew, A = Lim(fuerza * al); if (A <= .01 || w < 4) return;
