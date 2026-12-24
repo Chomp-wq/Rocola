@@ -568,7 +568,7 @@ namespace Rocola
         {
             string et;
             if (tk != null && tk.Path != null && songGenre.TryGetValue(tk.Path, out et) && et.Length > 0) return et;   // 1
-            if (tk != null && !string.IsNullOrEmpty(tk.Genre)) { et = GenreLabel(tk.Genre); if (et != "Otros") return et; }
+            if (tk != null && !string.IsNullOrEmpty(tk.Genre)) { et = RocolaOsEtiquetaDe(tk.Genre); if (et != "Otros") return et; }   // ROCOLA OS g2702: (XP) if (tk != null && !string.IsNullOrEmpty(tk.Genre)) { et = GenreLabel(tk.Genre); if (et != "Otros") return et; } — (la 59) la etiqueta de la ultima cancion, sin rehacerla en cada cuadro (RocolaOs/RocolaOs.LecturaCaratula.cs)
             if (org == null) return "";
             if (org.Folder != null && discTag.TryGetValue(org.Folder, out et) && et.Length > 0) return et;              // 2
             if (!string.IsNullOrEmpty(org.Artist) && artistTag.TryGetValue(org.Artist, out et) && et.Length > 0) return et;   // 3

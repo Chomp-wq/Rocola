@@ -153,13 +153,28 @@ namespace Rocola
 
         // ---------------------------------------------------------------- buscar
         private sealed class C59Art { internal string Nombre = "", Norm = ""; internal int Canciones; internal List<Album> Discos = new List<Album>(); }
-        private List<C59Art> C59Artistas()
+        // (la 59, rendimiento) LO NORMALIZADO DE CADA DISCO, guardado: cada pregunta del celular (y mientras Spotify contesta pregunta hasta 8 veces) volvia a normalizar el
+        // artista y el nombre de TODOS los discos en el hilo de la pantalla: con 8 400 discos, 2 MB y de 12 a 32 ms cada vez. Va por el lugar del disco en la lista y vale
+        // mientras ahi este ese mismo nombre y ese mismo artista (los mismos objetos): con otra biblioteca se rehace solo. Guarda textos y no discos, para no dejar
+        // viva la biblioteca de antes. Solo en el hilo de la pantalla.
+        private sealed class C59Norm { internal string Nombre, Artista, DeDisco, DeArtista; }
+        private C59Norm[] c59Norm = new C59Norm[0];
+        private C59Norm C59NormDe(int lugar, Album a)
+        {
+            if (lugar >= c59Norm.Length) Array.Resize(ref c59Norm, Math.Max(lugar + 1, Math.Max(256, albums.Count)));
+            C59Norm n = c59Norm[lugar];
+            if (n != null && ReferenceEquals(n.Nombre, a.Name) && ReferenceEquals(n.Artista, a.Artist)) return n;
+            return c59Norm[lugar] = new C59Norm { Nombre = a.Name, Artista = a.Artist, DeDisco = MotorBusqueda.Normaliza((a.Name ?? "") + " " + (a.Artist ?? "")), DeArtista = MotorBusqueda.Normaliza(a.Artist ?? "") };
+        }
+        // (toks: solo los artistas que casan, en el mismo orden que filtrando despues; null, todos)
+        private List<C59Art> C59Artistas(string[] toks = null)
         {
             Dictionary<string, C59Art> m = new Dictionary<string, C59Art>(StringComparer.Ordinal);
             List<C59Art> l = new List<C59Art>();
+            int lugar = 0;
             foreach (Album a in C59Albumes())
             {
-                string norm = MotorBusqueda.Normaliza(a.Artist ?? ""); if (norm.Length == 0) continue;
+                string norm = C59NormDe(lugar++, a).DeArtista; if (norm.Length == 0 || (toks != null && !C59Casa(norm, toks))) continue;
                 C59Art r; if (!m.TryGetValue(norm, out r)) { m[norm] = r = new C59Art { Nombre = a.Artist, Norm = norm }; l.Add(r); }
                 r.Discos.Add(a); r.Canciones += a.Tracks.Count;
             }
@@ -202,13 +217,13 @@ namespace Rocola
             if (b != null && (tipo == "todo" || tipo == "spotify")) foreach (RocolaOsSpotifyCatalogoCancion c in b.Canciones) if (C59ValeSp(c) && sp.Count < RocolaOsTelefonoPedir.ResultadosSpotify) sp.Add(new C59Cancion { Spotify = C59PistaSp(c) });
             s.Append(",\"spotify\":"); C59PonCanciones(s, sp, tel);
             // los discos: primero los de la rocola
-            int nd = 0, topeD = tipo == "discos" ? C59DiscosMax : C59DiscosTodo;
+            int nd = 0, lugarD = 0, topeD = tipo == "discos" ? C59DiscosMax : C59DiscosTodo;
             s.Append(",\"discos\":[");
             if (hay && (tipo == "todo" || tipo == "discos"))
                 foreach (Album a in C59Albumes())
                 {
                     if (nd >= topeD) break;
-                    if (!C59Casa(MotorBusqueda.Normaliza((a.Name ?? "") + " " + (a.Artist ?? "")), toks)) continue;
+                    if (!C59Casa(C59NormDe(lugarD++, a).DeDisco, toks)) continue;
                     List<Track> l = C59Pistas(a); if (l.Count == 0) continue;
                     if (nd++ > 0) s.Append(',');
                     C59PonDiscoLocal(s, a, l);
@@ -220,10 +235,9 @@ namespace Rocola
             HashSet<string> yaArt = new HashSet<string>(StringComparer.Ordinal);
             s.Append("],\"artistas\":[");
             if (hay && (tipo == "todo" || tipo == "artistas"))
-                foreach (C59Art a in C59Artistas())
+                foreach (C59Art a in C59Artistas(toks))
                 {
                     if (na >= topeA) break;
-                    if (!C59Casa(a.Norm, toks)) continue;
                     yaArt.Add(a.Norm);
                     s.Append(na++ > 0 ? "," : "").Append("{\"clave\":\"").Append(C59ClaveArtista(a.Norm)).Append("\",\"artista\":").Append(C59Q(a.Nombre)).Append(",\"discos\":").Append(a.Discos.Count)
                         .Append(",\"canciones\":").Append(a.Canciones).Append(",\"spotify\":0,\"tapa\":").Append(RocolaOsTelefonoServidor.Q(C59TapaLocal(a.Discos[0]))).Append('}');

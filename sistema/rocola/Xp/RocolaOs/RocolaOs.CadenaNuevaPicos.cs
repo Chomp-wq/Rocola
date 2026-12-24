@@ -127,6 +127,23 @@ namespace Rocola
         {
             TipicoDe(tipicos[cadena == 'B' ? 1 : 0], RocolaOsMedidaTabla.Todas(cadena), Volatile.Read(ref RocolaOsMedidaTabla.Version), Environment.TickCount64, RocolaOsMedidaTabla.Cargada, out tercios, out picos);
         }
+        internal static void OlvidaParaPrueba(char cadena) { Tip t = tipicos[cadena == 'B' ? 1 : 0]; lock (t) Volatile.Write(ref t.R, null); }
+        // (la 59) la primera cuenta, hecha por quien leyo la tabla y SIN el cerrojo (el va en nice 19): si nadie la pidio aun, queda puesta; si ya hay una entera, nada
+        internal static void Adelanta(char cadena)
+        {
+            Tip t = tipicos[cadena == 'B' ? 1 : 0];
+            Res r = Volatile.Read(ref t.R);
+            if (r != null && !r.Parcial) return;
+            int v = Volatile.Read(ref RocolaOsMedidaTabla.Version);
+            float[] ct, cp; Tip mio = new Tip();
+            Calcula(RocolaOsMedidaTabla.Todas(cadena), mio, out ct, out cp);
+            lock (t)
+            {
+                r = Volatile.Read(ref t.R);
+                if (r != null && !r.Parcial) return;
+                Volatile.Write(ref t.R, new Res { Tercios = ct, Picos = cp }); t.Version = v; t.Ms = Environment.TickCount64; t.N = mio.N;
+            }
+        }
         // (con lo que se le da: la prueba --prueba-picos-tipico le pone una tabla lenta)
         internal static void TipicoDe(object estado, IEnumerable<RocolaOsMedidaNueva> todas, int v, long ahora, bool cargada, out float[] tercios, out float[] picos)
         {

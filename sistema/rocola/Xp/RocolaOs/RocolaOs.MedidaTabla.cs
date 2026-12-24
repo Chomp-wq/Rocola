@@ -60,7 +60,12 @@ namespace Rocola
         internal static bool HuellaVale(string h)
         {
             string ya = RocolaOsCadenaB.HuellaAhora;
-            return h == ya || h == ya + MarcaNoche || h == ya + RocolaOsPuente.Marca || h == ya + RocolaOsPuente.Marca + MarcaNoche;
+            if (h == null || ya == null) return h == ya;   // (como comparando los textos enteros)
+            if (!h.StartsWith(ya, StringComparison.Ordinal)) return false;
+            // (la 59, rendimiento) lo que va detras de la huella, sin armar tres textos por medida: con las 118 000 medidas con otra curva eran ~50 MB por vuelta
+            ReadOnlySpan<char> x = h.AsSpan(ya.Length);
+            if (x.StartsWith(RocolaOsPuente.Marca, StringComparison.Ordinal)) x = x.Slice(RocolaOsPuente.Marca.Length);
+            return x.Length == 0 || x.SequenceEqual(MarcaNoche);
         }
         // LO MEDIDO de esa cancion con esa cadena, sin mirar el archivo (el disco: las demas pistas)
         internal static RocolaOsMedidaNueva Busca(string ruta, char cadena)
@@ -115,7 +120,22 @@ namespace Rocola
             foreach (KeyValuePair<RocolaOsClaveMedida, RocolaOsMedidaNueva> kv in tabla)
                 if (kv.Value.Cadena == cadena && kv.Value.Alg == RocolaOsMedidaNueva.Algoritmo && !kv.Value.Muda) yield return DeAhora(kv.Value);
         }
+        // (la 59, la pantalla parada al empezar una de Spotify) LAS LLAVES DE LAS DE SPOTIFY, aparte. Al armar una de Spotify sin medir se recorria la tabla ENTERA
+        // buscandolas (118 000 canciones para hallar unas 200) y dos veces (la ganancia con el ecualizador automatico y sin el): de 80 a 160 ms con la pantalla
+        // parada en CADA una (aqui; en el A4, mas). Solo llaves: lo medido se pregunta a la tabla de siempre, asi nunca hay dos versiones de lo mismo.
+        private static readonly ConcurrentDictionary<RocolaOsClaveMedida, bool> llavesSpotify = new ConcurrentDictionary<RocolaOsClaveMedida, bool>(RocolaOsClaveMedidaIgual.Una);
+        private static void LlaveSpotify(RocolaOsClaveMedida k) { if (k.Ruta != null && k.Ruta.StartsWith("spotify:", StringComparison.OrdinalIgnoreCase)) llavesSpotify[k] = true; }
         internal static IEnumerable<RocolaOsMedidaNueva> DeSpotify(char cadena)
+        {
+            foreach (KeyValuePair<RocolaOsClaveMedida, bool> kl in llavesSpotify)
+            {
+                RocolaOsMedidaNueva m;
+                if (tabla.TryGetValue(kl.Key, out m) && m.Cadena == cadena && m.Alg == RocolaOsMedidaNueva.Algoritmo && m.Ruta != null && m.Ruta.StartsWith("spotify:", StringComparison.Ordinal))
+                    yield return DeAhora(m);
+            }
+        }
+        // (para la prueba) como antes: la tabla entera
+        internal static IEnumerable<RocolaOsMedidaNueva> DeSpotifyRecorriendo(char cadena)
         {
             foreach (KeyValuePair<RocolaOsClaveMedida, RocolaOsMedidaNueva> kv in tabla)
                 if (kv.Value.Cadena == cadena && kv.Value.Alg == RocolaOsMedidaNueva.Algoritmo && kv.Value.Ruta != null && kv.Value.Ruta.StartsWith("spotify:", StringComparison.Ordinal))
@@ -148,6 +168,7 @@ namespace Rocola
         internal static void Carga()
         {
             if (cargada) return;
+            bool yo = false;
             lock (cerrojoCarga)
             {
                 if (cargada) return;
@@ -173,10 +194,19 @@ namespace Rocola
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "leer " + Archivo, ex); }
                 Interlocked.Increment(ref Version); RocolaOsCopias.TocadaTodo();
-                cargada = true;
+                cargada = true; yo = true;
                 if (leida && rapida != null) DespuesDeCargar(rapida, libre, orden, lineas, desde, nuevos, entero, delBak, compactada, cambios0, Environment.TickCount64 - t0);
             }
+            if (yo) AlCargar();   // (la 59) FUERA del cerrojo (el hilo que mide lo de la cola lo espera) y con la copia rapida ya escrita (una medida nueva a media cuenta la dejaba sin escribir)
             RocolaOsInvertidoRevisa.Intenta();   // (1-12-2026, M1) si la tabla de fichas ya esta, a revisar lo marcado «invertido» con el criterio viejo
+        }
+        // (la 59) LO TIPICO DE LA BIBLIOTECA Y LAS PAREJAS A-B, YA HECHOS cuando se arme la primera que los pida (una sin medir): los contaba ahi mismo, recorriendo
+        // toda la tabla con la pantalla parada (con 118 000 medidas, cientos de ms). Aqui, en el hilo que acaba de leer la tabla; los mismos numeros
+        private static void AlCargar()
+        {
+            if (tabla.Count < 2000) return;   // (con pocas no cuesta nada contarlo al pedirlo, y asi entran las recien medidas: como antes)
+            try { RocolaOsPicosEq.Adelanta('B'); RocolaOsPicosEq.Adelanta('A'); Form1.RocolaOsDiferenciaBAdelanta(); }
+            catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "lo tipico de la biblioteca por adelantado (se cuenta al pedirlo)", ex); }
         }
         // (1-12-2026, M1) quita las medidas que dicen «canal invertido» y cuya ficha dice que no (ver RocolaOsInvertidoRevisa); cuantas
         internal static int QuitaInvertidasQueLaFichaNiega()
@@ -193,7 +223,7 @@ namespace Rocola
             if (m == null || m.Ruta == null || m.Puente) return;   // (la 59: una puente es solo de memoria)
             Interlocked.Increment(ref cambiosFuera);   // (la 55, B28) antes de tocar la tabla: si se estaba leyendo, la copia rapida no se escribe
             RocolaOsMedidaNueva v; if (m.Cadena == 'B' && tabla.TryGetValue(Clave(m.Ruta, m.Cadena), out v)) Enlaza(m, v);   // (la 59, la tecnica 3)
-            tabla[Clave(m.Ruta, m.Cadena)] = m;
+            tabla[Clave(m.Ruta, m.Cadena)] = m; LlaveSpotify(Clave(m.Ruta, m.Cadena));
             Interlocked.Increment(ref Version);
             RocolaOsCopias.Tocada(m.Ruta);   // (la 53, Q1) las copias repetidas solo se rehacen si la medida es de una cancion de algun grupo
             StringBuilder sb = new StringBuilder();

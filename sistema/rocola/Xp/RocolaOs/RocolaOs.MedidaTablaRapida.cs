@@ -39,6 +39,7 @@ namespace Rocola
                 if (orden == null) t[k] = m;
                 else if (t.TryAdd(k, m)) orden.Add(k);
                 else t[k] = m;
+                if (ReferenceEquals(t, tabla)) LlaveSpotify(k);   // (la 59) las de Spotify, aparte (DeSpotify)
             };
             delBak = false;
             try
@@ -72,6 +73,7 @@ namespace Rocola
                 if (orden == null) t[kv.Key] = kv.Value;
                 else if (t.TryAdd(kv.Key, kv.Value)) orden.Add(kv.Key);
                 else t[kv.Key] = kv.Value;
+                if (ReferenceEquals(t, tabla)) LlaveSpotify(kv.Key);
             }
             return cubre;
         }

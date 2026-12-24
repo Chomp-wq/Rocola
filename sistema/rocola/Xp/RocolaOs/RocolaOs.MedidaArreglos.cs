@@ -281,6 +281,20 @@ namespace Rocola
                 Parcial = !RocolaOsMedidaTabla.Cargada
             };
         }
+        // (la 59) la primera cuenta, hecha por el hilo que leyo la tabla, sin el cerrojo mientras cuenta
+        internal static void RocolaOsDiferenciaBAdelanta()
+        {
+            RocolaOsPares p = Volatile.Read(ref rocolaOsPares);
+            if (p != null && !p.Parcial) return;
+            int v = Volatile.Read(ref RocolaOsMedidaTabla.Version);
+            RocolaOsPares n = RocolaOsCuentaPares();
+            lock (rocolaOsParesCerrojo)
+            {
+                p = Volatile.Read(ref rocolaOsPares);
+                if (p != null && !p.Parcial) return;
+                Volatile.Write(ref rocolaOsPares, n); rocolaOsParesVersion = v;
+            }
+        }
         internal static int RocolaOsDiferenciaB(out double dl, out double dtp)
         {
             lock (rocolaOsParesCerrojo)

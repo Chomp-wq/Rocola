@@ -212,7 +212,7 @@ namespace Rocola
                     long arma0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     CadenaCancion armada = RocolaOsArmaNueva(t, source, saltadoSeg);
                     double armaMs = (System.Diagnostics.Stopwatch.GetTimestamp() - arma0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                    if (armaMs >= 20) RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "armar la cancion tardo " + (int)armaMs + " ms (la pantalla espera)");   // (la 59: para ver los tirones en el bar)
+                    if (armaMs >= 20) RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "armar la cancion tardo " + (int)armaMs + " ms (la pantalla espera)" + RocolaOsArmaPasosTexto(arma0));   // (la 59: para ver los tirones en el bar)
                     return armada;
                 }
                 porque = source.WaveFormat.Channels + " canales a " + source.WaveFormat.SampleRate + " Hz";
@@ -372,8 +372,17 @@ namespace Rocola
             return 0f;
         }
 
+        // (la 59) en que se fue: hasta tener su medida, las barras del ecualizador automatico, la ganancia y las piezas (solo marcas de tiempo; el hilo de la pantalla)
+        private long rocolaOsArmaP1, rocolaOsArmaP2, rocolaOsArmaP3;
+        private string RocolaOsArmaPasosTexto(long t0)
+        {
+            double k = 1000.0 / System.Diagnostics.Stopwatch.Frequency; long ya = System.Diagnostics.Stopwatch.GetTimestamp();
+            Func<double, string> n = x => x.ToString("0", CultureInfo.InvariantCulture);
+            return ": medida " + n((rocolaOsArmaP1 - t0) * k) + ", barras " + n((rocolaOsArmaP2 - rocolaOsArmaP1) * k) + ", ganancia " + n((rocolaOsArmaP3 - rocolaOsArmaP2) * k) + ", piezas " + n((ya - rocolaOsArmaP3) * k);
+        }
         private CadenaCancion RocolaOsArmaNueva(Track t, IAudioSource source, double saltadoSeg)
         {
+            rocolaOsArmaP1 = rocolaOsArmaP2 = rocolaOsArmaP3 = System.Diagnostics.Stopwatch.GetTimestamp();
             if (RocolaOsCadenasNuevas.FallaPrueba) throw new InvalidOperationException("ROCOLA_CN_FALLA=armar (prueba)");
             RocolaOsPublicaNoche(FactorNoche());   // (a8: por si el reloj aun no dio su primera vuelta; en el hilo de la pantalla)
             // a3: ¿entra SIN PAUSA detras de la que suena? (el relevo de la siguiente del mismo disco: corteNocheRelevo lo pone XP solo ahi)
@@ -416,6 +425,7 @@ namespace Rocola
                 if (q != null) { r.Medida = q; rapida = true; r.Como = "medida rapida al pedir"; }
             }
             { PlayItem npa = nowPlaying; if (npa != null && ReferenceEquals(npa.Song, original)) RocolaOsMedidaRapida.Armada = npa; }   // («Preparando canción…» se va)
+            rocolaOsArmaP1 = System.Diagnostics.Stopwatch.GetTimestamp();
             // (la 59) EL ECUALIZADOR AUTOMATICO del billar: las barras de esta cancion, ANTES que la ganancia (RocolaOs.EqAuto.cs)
             if (r.Cadena == 'B' && RocolaOsEqAuto.Puesto)
                 r.BarrasAuto = RocolaOsAutoBarras(r, t.Path, sombra ? original.Path : null, source.WaveFormat != null ? source.WaveFormat.SampleRate : 0, copia ? null : anterior);
@@ -430,8 +440,10 @@ namespace Rocola
                 r.TonoEnteroDb = RocolaOsTonoPedidoNuevo(sombra ? original.Path : t.Path);
                 r.TonoDb = RocolaOsGrave.SinGrave(r.TonoEnteroDb);
             }
+            rocolaOsArmaP2 = System.Diagnostics.Stopwatch.GetTimestamp();
             r.GananciaDb = RocolaOsAutoGanancia(r, t, original, sombra || copia, copia ? null : anterior);   // (sin el automatico, la de siempre)
             if (r.Cadena == 'B') r.GraveTercios = RocolaOsGraveTercios(r, original, sombra, anterior);
+            rocolaOsArmaP3 = System.Diagnostics.Stopwatch.GetTimestamp();
 
             RocolaOsArmada arm = new RocolaOsArmada { Receta = r, Original = original, Sombra = sombra, Copia = copia };
             if (r.Cadena == 'B') RocolaOsAutoRecuerda(arm, !copia && anterior != null && r.Como.StartsWith("disco continuo", StringComparison.Ordinal));
