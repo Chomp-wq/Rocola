@@ -81,12 +81,11 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  vec3 g1=texture(uM,pc*2.2).rgb;vec4 g2=texture(uRz,pc.yx*6.+.37);float bu=g1.r-texture(uM,pc*2.2+ha*.03).r;
  vec2 de=(vec2(g1.r,g2.a)-.5)*(.007+.018*ce.y)+(vec2(g2.g,g1.b)-.5)*(.006+.012*ce.y);un+=de*ce.x;
  vec4 n=.5*(texture(uN,un+pn*vec2(.7,.5))+texture(uN,un-pn*vec2(.7,.5)));
- // la cara al sol (o a la luna): donde hacia alla hay menos nube, le pega la luz; donde hay mas, sombra
- vec2 al=LUZ(uAs,uAl)-U;float lado=n.a-texture(uN,un+normalize(al+1e-4)*(.010+.018*ce.y)).a;
- n.rgb/=max(n.a,.004);n.rgb*=n.rgb;n.r*=6.;
  float grano=mix(g1.r*.30+g2.b*.40+g2.r*.30-.45,g1.r*.55+g1.b*.35+g2.b*.20-.52,uW.w),nk=smoothstep(.35,.9,uEx.y)*(1.-uW.w);
- // nublado: sin parches blancos sueltos (la luz directa apretada); de noche con pocas nubes, sin anillos (la luz pareja, sin cerco claro)
- float hu=smoothstep(.75,.97,uW.w)*(1.-nk)*(1.-smoothstep(.2,.85,n.a));n.r=mix(n.r,.20,hu);n.g=mix(n.g,.6,hu);n.b=mix(n.b,.3,hu);n.r=mix(n.r,.10+.55*n.r/(1.+2.*n.r),uW.w);n.r=mix(n.r,.16,nk*.75);n.g=mix(n.g,.62,nk*.55);
+ // la orilla se deshace con el ruido (el centro, lleno, se queda entero); de noche, pocas y delgadas
+ float na2=clamp(n.a*1.04,0.,1.);na2=clamp(na2+grano*2.2*na2*(1.-na2)*ce.x,0.,1.);
+ na2*=mix(1.,.80*smoothstep(.28,.62,g1.b+.25*n.a)*smoothstep(.0,.16,v.y),nk);
+ na2=mix(na2,max(na2,.95),smoothstep(.75,.97,uW.w)*(1.-nk));
  float cx=0.,sd=0.,es=0.,ds=length((U-uAs)*a1);
 #ifdef SOL
 #ifndef CERRADA
@@ -95,12 +94,16 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
 #endif
  float dc=9./(v.y+.055);vec2 ci=v.xz*dc;vec4 mc=texture(uM,(ci+uVi*.6)/62.),md=texture(uM,(ci.yx+uVi*.4)/23.);cx=clamp(mc.g*1.5*(.55+.9*md.b)-(1.-uW.x)*.55,0.,1.)*smoothstep(.02,.16,v.y);
 #ifdef CERRADA
- vec3 Lc=uCL*mix(hg(dot(v,uLun),.6),1.,.5)*.25;L=mix(L,Lc,cx*.72);
+ if(uCL.g>0.){vec3 Lc=uCL*mix(hg(dot(v,uLun),.6),1.,.5)*.25;L=mix(L,Lc,cx*.72);}
 #else
  float cs=dot(v,uSol),fc=mix(hg(cs,.6),1.,.55);vec3 Lc=uCS*fc*.30+uAz*.75+uCL*mix(hg(dot(v,uLun),.6),1.,.5)*.25;L=mix(L,Lc,cx*.72);
 #endif
 #endif
+#ifdef CERRADA
+ vec3 c=vec3(0.);if(uEx.z>0.||uCL.g>0.){L=mix(L,vec3(dot(L,vec3(.25,.6,.15)))*vec3(.97,1.,1.06),.62*uW.w);c=tm(L*(1.-.60*uW.w));}
+#else
  L=mix(L,vec3(dot(L,vec3(.25,.6,.15)))*vec3(.97,1.,1.06),.62*uW.w);vec3 c=tm(L*(1.-.60*uW.w));
+#endif
  float nf=uEx.y;vec3 na=mix(vec3(.105,.20,.40),mix(vec3(.040,.088,.225),vec3(.014,.030,.105),smoothstep(.25,.95,v.y)),smoothstep(0.,.42,v.y));c=1.-(1.-c)*(1.-na*nf*(1.-.35*uW.w));
 #ifdef NOCHE
  vec3 e=uEq*v;vec2 q=vec2(.5-atan(e.y,e.x)/6.28318,asin(clamp(e.z,-1.,1.))/3.14159+.5);vec3 vl=textureLod(uVL,vec2(fract(q.x),1.-q.y),0.).rgb;vl=pow(vl,vec3(1.25))*vec3(.95,.92,1.15);float ex=smoothstep(.02,.34,v.y)*(1.-cx*.8)*uFa.w*(1.-.3*uFa.z)*uCq.z;c=1.-(1.-c)*(1.-vl*nf*ex*1.25);
@@ -118,33 +121,50 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
 #elif defined(CERRADA)
  c=1.-(1.-c)*(1.-uTS);
 #endif
+ // (la 60) LA LUZ DE LA NUBE, solo en los puntos que la llevan (despejado, uno de cada cinco): con na2 = 0, abajo queda c*1+cn*0, el mismo numero. La luna
+ // en nublado (uCm.y) pone nube donde no la hay: entonces, en todos. Lo que se lee de uM va fuera: elige su tamano con los puntos de al lado
+ // nublado: sin parches blancos sueltos (la luz directa apretada); de noche con pocas nubes, sin anillos (la luz pareja, sin cerco claro)
+#define COLOR n.rgb/=max(n.a,.004);n.rgb*=n.rgb;n.r*=6.;float hu=smoothstep(.75,.97,uW.w)*(1.-nk)*(1.-smoothstep(.2,.85,n.a));n.r=mix(n.r,.20,hu);n.g=mix(n.g,.6,hu);n.b=mix(n.b,.3,hu);n.r=mix(n.r,.10+.55*n.r/(1.+2.*n.r),uW.w);n.r=mix(n.r,.16,nk*.75);n.g=mix(n.g,.62,nk*.55);
+#if defined(SOL)&&!defined(CERRADA)
+ COLOR   // (lo usa tambien el resplandor del final)
+#endif
+#ifndef CERRADA
+ float m1=texture(uM,pc*.46+.19).b,m2=texture(uM,v.xz/(v.y+.06)*.11).b;
+#endif
+#ifdef SOL
+ if(na2>0.||uCm.x*uCm.y>0.)
+#endif
+ {
+#if !defined(SOL)||defined(CERRADA)
+ COLOR
+#endif
+ // la cara al sol (o a la luna): donde hacia alla hay menos nube, le pega la luz; donde hay mas, sombra
+ vec2 al=LUZ(uAs,uAl)-U;float lado=n.a-texture(uN,un+normalize(al+1e-4)*(.010+.018*ce.y)).a;
  float dn=1.6/(v.y+.03),ai=1.-exp(-dn*.017*(1.+uW.z*.6));vec3 mu=vec3(0);for(int i=0;i<3;i++){float k=(U.x-uMu[i].w)*3.2;mu+=uMu[i].rgb*exp(-k*k);}
 #ifdef CERRADA
- vec3 Ln=uCL*n.r*.62*(1.-.10*uCq.w);
+ vec3 cn=vec3(0.);if(uCL.g>0.)cn=tm(uCL*n.r*.62*(1.-.10*uCq.w));
 #else
- vec3 Ln=(uCS+uCL)*n.r*.62*(1.-.10*uCq.w)+uAz*n.g*1.02+uAh*n.b*(.07+.30*pow(.5+.5*dot(normalize(v.xz+1e-5),normalize(uSol.xz+1e-5)),3.))*(.5+texture(uM,v.xz/(v.y+.06)*.11).b);
+ vec3 Ln=(uCS+uCL)*n.r*.62*(1.-.10*uCq.w)+uAz*n.g*1.02+uAh*n.b*(.07+.30*pow(.5+.5*dot(normalize(v.xz+1e-5),normalize(uSol.xz+1e-5)),3.))*(.5+m2);
+ vec3 cn=tm(Ln);
 #endif
- vec3 cn=tm(Ln);cn=1.-(1.-cn)*(1.-(na*1.25+vec3(.03,.035,.05))*nf*(.55+.45*n.g));cn+=mu*(n.b*.55+n.g*.10)*uRa.x*smoothstep(.55,.0,v.y)*mix(1.,.62,nf);
+ cn=1.-(1.-cn)*(1.-(na*1.25+vec3(.03,.035,.05))*nf*(.55+.45*n.g));cn+=mu*(n.b*.55+n.g*.10)*uRa.x*smoothstep(.55,.0,v.y)*mix(1.,.62,nf);
  cn*=mix(1.,.45+1.25*n.g*n.g,nf*uW.w);cn+=vec3(.035,.05,.095)*nf*uW.w*smoothstep(.15,.85,n.b);
  // el relieve: grano por dentro, luz de un lado y sombra del otro (el tope de bu: sin puntos blancos sueltos)
 #ifdef CERRADA
  cn*=1.+grano*(.30-.10*uW.w)*(.4+.6*ce.y)+(clamp(lado,-.45,.35)*(.40-.18*uW.w)+min(bu,.05)*(.55-.3*uW.w)*(.3+.7*ce.y))*(1.-.6*nk);
 #else
  // nublado de dia: por zonas grandes que van con las nubes, mas o menos relieve y algo mas claro u oscuro (parejo parecia un acolchado). De noche o despejado, nada
- float nd=uW.w*(1.-uEx.y),ma=clamp(texture(uM,pc*.46+.19).b*2.5-.75,0.,1.);cn*=1.+nd*(ma*.24-.108);
+ float nd=uW.w*(1.-uEx.y),ma=clamp(m1*2.5-.75,0.,1.);cn*=1.+nd*(ma*.24-.108);
  cn*=1.+(1.+nd*(ma*1.15-.75))*(grano*(.30-.10*uW.w)*(.4+.6*ce.y)+(clamp(lado,-.45,.35)*(.40-.18*uW.w)+min(bu,.05)*(.55-.3*uW.w)*(.3+.7*ce.y))*(1.-.6*nk));
 #endif
  cn+=uTL*max(lado,0.)*.10*nk*uCq.x;
  cn=mix(cn,aire,clamp(ai,0.,.92));
- // la orilla se deshace con el ruido (el centro, lleno, se queda entero); de noche, pocas y delgadas
- float na2=clamp(n.a*1.04,0.,1.);na2=clamp(na2+grano*2.2*na2*(1.-na2)*ce.x,0.,1.);
- na2*=mix(1.,.80*smoothstep(.28,.62,g1.b+.25*n.a)*smoothstep(.0,.16,v.y),nk);
- na2=mix(na2,max(na2,.95),smoothstep(.75,.97,uW.w)*(1.-nk));
 #ifdef NOCHE
  // cerca de la luna: con pocas nubes se vuelven claras y delgadas; con nublado queda su resplandor detras
  if(uCm.x>0.){float dl=length((U-uAl)*a1)/uCm.x,cer=(1.-smoothstep(1.1,2.3,dl))*(1.-uCm.y)*nf;cn+=vec3(.17,.20,.29)*cer*uCq.x;na2*=1.-.55*cer;cn+=uTL*exp(-dl*dl*.16)*.30*uCm.y*nf*uCq.x;na2=mix(na2,max(na2,.93),uCm.y*nf*exp(-dl*dl*.07));}
 #endif
- c=c*(1.-na2)+cn*na2;sd*=1.-na2;
+ c=c*(1.-na2)+cn*na2;}
+ sd*=1.-na2;
 #if defined(SOL)&&!defined(CERRADA)
  c=1.-(1.-c)*(1.-tm(uTS*(exp(-ds*7.)*.07+exp(-ds*ds*260.)*.22)*mix(.2,1.,gr)*(1.-.8*uW.w))*step(-.1,uSol.y+.10)*.55*uCq.x);
  c=mix(c,min(vec3(1.),c*vec3(1.16,1.04,.80)),exp(-ds*ds*30.)*es*(1.-.8*na2)*(1.-.6*smoothstep(1.2,.8,ds/.031)));
@@ -153,6 +173,7 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
 #elif defined(CERRADA)
  c=1.-(1.-c)*(1.-uTS);   // (uTS vale cero: el mismo redondeo que arriba, para que ni un punto cambie)
 #endif
+ if(uAc.g>0.||uW.y>0.){   // (la 60) sin lluvia ni bruma, c se queda igual
  float co=uAc.g*smoothstep(.34,.0,v.y)*(.55+.45*texture(uM,vec2(U.x*.9+uT*.004,U.x*.15+U.y*.06)).b);
 #ifdef CERRADA
  vec3 gn=mix(vec3(0.),na,nf*.8);
@@ -161,6 +182,7 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
 #endif
  c=mix(c,gn*.82,co*.7);
  float nb=uW.y*exp(-v.y*mix(9.,1.5,uW.y))*(.72+.5*texture(uM,vec2(U.x*.55+uT*.006,U.y*.7-uT*.002)).b);c=mix(c,mix(gn*1.06,vec3(.62,.66,.72)*(1.-nf*.78)*uAc.b,.45),clamp(nb,0.,.93));
+ }
  c+=vec3(.95,.52,.20)*.085*nf*exp(-el*13.)*(1.+uW.w);
  if(ag>0.&&uFa.y<0.)c*=mix(1.,.45,clamp(ag*9.,0.,1.));else if(ag>0.){c*=mix(vec3(1.),mix(.82,.62,smoothstep(0.,.16,ag))*vec3(.92,.98,1.05),smoothstep(0.,.03,ag));vec3 son=uNa.rgb*min(uNa.a,1.)*.6+uNb.rgb*min(uNb.a,1.)*.4;c=1.-(1.-c)*(1.-son*.24*smoothstep(0.,.07,ag));}
 
@@ -170,7 +192,7 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  // de dia, mientras alguien elige, todo el fondo mas tenue (nubes igual que el cielo); el disco del sol baja menos: ya lo baja su cuerpo
  c*=1.-.25*uCq.w*(1.-nf)*(1.-.6*sd);
  // una sombra suave de dia detras de las letras sin vidrio: la ficha de la atraccion (uAc.r > 0) o el renglon de arriba de la pared (uAc.r < 0)
- vec2 ls=(uv-vec2(.64,.57))*vec2(3.3,4.2);c*=1.-max(uAc.r,0.)*.34*exp(-dot(ls,ls)*dot(ls,ls))-max(-uAc.r,0.)*.40*smoothstep(.85,.96,uv.y);
+ if(uAc.r!=0.){vec2 ls=(uv-vec2(.64,.57))*vec2(3.3,4.2);c*=1.-max(uAc.r,0.)*.34*exp(-dot(ls,ls)*dot(ls,ls))-max(-uAc.r,0.)*.40*smoothstep(.85,.96,uv.y);}
 #if defined(SOL)&&!defined(CERRADA)
  // el disco del sol, al final: las bajas del fondo (la pared, mientras alguien elige) no lo dejan gris. Crema a toda hora: sin el tope de azul y el poco
  // de verde, a media manana y a media tarde (con el fondo casi blanco) solo le subia el rojo y salia ROSA
@@ -211,8 +233,10 @@ void main(){co=vec4(0);fo=0.;float m=e.z;float gr=1.-smoothstep(uMs.z-.2,uMs.z+.
         internal const string FsGrandes = Ini + "precision mediump float;in vec4 co;in float fo;uniform float uCf;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;vec2 a=abs(p);if(r>.42&&min(a.x,a.y)>.12)discard;float nu=exp(-r*mix(44.,150.,fo)),fi=mix(26.,62.,fo),cz=exp(-a.x*4.2-a.y*fi*(1.+a.x*1.6))+exp(-a.y*4.2-a.x*fi*(1.+a.y*1.6)),ha=exp(-r*13.),b=1.-r;vec3 c=(co.rgb*(ha*.30+cz)+mix(co.rgb,vec3(dot(co.rgb,vec3(.34))),.55)*nu*2.1)*b*b;o=vec4(min(c.bgr,vec3(1.))*uCf,0.);}\n";
         // la pantalla: la vuelta de antes y la nueva, segun lo que va
         internal const string FsEstira = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uP,uQ;uniform float uK,uBase;uniform vec2 uDy;\nvec3 co(sampler2D t,float y){float e=max(-y,y-1.);if(e<=0.)return texture(t,vec2(uv.x,y)).rgb;y=clamp(y,.002,.998);float w=min(e*8.,.25);vec3 s=vec3(0);for(int i=-4;i<=4;i++)s+=texture(t,vec2(uv.x+float(i)*.25*w,y)).rgb*(5.-abs(float(i)));return s/25.;}\nvoid main(){vec3 c=mix(co(uP,uv.y-uDy.x),co(uQ,uv.y-uDy.y),uK);float ab=1.-smoothstep(uBase-.02,uBase+.035,uv.y);c*=mix(1.,min(1.,.17/max(dot(c,vec3(.3,.55,.15)),.001)),ab);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;o=vec4(c.bgr,1.);}\n";
-        // lo mismo cuando ni se asoman las orillas (uDy = 0) ni hay letras sin vidrio abajo: 10 instrucciones por punto y no 25 (los mismos puntos, uno por uno)
-        internal const string FsEstiraSola = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uP,uQ;uniform float uK;\nvoid main(){vec3 c=mix(texture(uP,uv).rgb,texture(uQ,uv).rgb,uK);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;o=vec4(c.bgr,1.);}\n";
+        // lo mismo donde no se asoma una orilla (0 <= y <= 1 en las dos vueltas): sin letras sin vidrio debajo, 10 instrucciones por punto; con ellas
+        // (la 60, FsEstiraLetras), 20 y sin saltos; el completo, 25 y dos saltos. Los mismos puntos, uno por uno
+        internal const string FsEstiraSola = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uP,uQ;uniform float uK;uniform vec2 uDy;\nvoid main(){vec3 c=mix(texture(uP,vec2(uv.x,uv.y-uDy.x)).rgb,texture(uQ,vec2(uv.x,uv.y-uDy.y)).rgb,uK);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;o=vec4(c.bgr,1.);}\n";
+        internal const string FsEstiraLetras = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uP,uQ;uniform float uK,uBase;uniform vec2 uDy;\nvoid main(){vec3 c=mix(texture(uP,vec2(uv.x,uv.y-uDy.x)).rgb,texture(uQ,vec2(uv.x,uv.y-uDy.y)).rgb,uK);float ab=1.-smoothstep(uBase-.02,uBase+.035,uv.y);c*=mix(1.,min(1.,.17/max(dot(c,vec3(.3,.55,.15)),.001)),ab);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;o=vec4(c.bgr,1.);}\n";
         // el relampago, sobre lo ya pintado (suma): alumbra la nube por dentro
         internal const string FsRayo = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uN;uniform vec4 uR;\nvoid main(){vec4 n=texture(uN,(uv-.5)/1.08+.5);float g=n.g/max(n.a,.004);g*=g;vec2 d=(uv-uR.yz)*vec2(uR.w,1.);float ra=exp(-dot(d,d)*9.)*(.25+1.1*g)+.10;vec3 c=vec3(.66,.74,1.)*ra*uR.x*n.a+vec3(.30,.36,.62)*uR.x*.16;o=vec4(c.bgr,0.);}\n";
         // la luna: la textura que ya hornea el programa (fase, relieve, lunas especiales); de dia se suma, de noche casi tapa; la nube la tapa

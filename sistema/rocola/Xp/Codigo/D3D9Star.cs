@@ -1103,7 +1103,7 @@ namespace Rocola
         public void GlowBatchAdd(float cx, float cy, float r, uint argb) { GlowBatchAdd(cx, cy, r, r, argb); }
         public void GlowBatchAdd(float cx, float cy, float rx, float ry, uint argb)
         {
-            if (rx < 1f || ry < 1f || glowBatch == null || (glowBatchN + 1) * HaloVtx > glowBatch.Length) return;
+            if (rx < 1f || ry < 1f || (argb >> 24) == 0 || glowBatch == null || (glowBatchN + 1) * HaloVtx > glowBatch.Length) return;   // ROCOLA OS g2735: (XP) if (rx < 1f || ry < 1f || glowBatch == null || (glowBatchN + 1) * HaloVtx > glowBatch.Length) return; — (la 60) un halo con alfa 0 suma cero: no se manda
             Halo(glowBatch, glowBatchN * HaloVtx, cx, cy, rx, ry, argb);
             glowBatchN++;
         }
@@ -2658,7 +2658,7 @@ namespace Rocola
                     int pv = GetPiezaVersion(i);   // prepara la imagen por dentro
                     if (pv == piezaVer[i] && (piezaTex[i] != IntPtr.Zero || piezaW[i] == -1)) continue;
                     SKBitmap pb = GetPieza(i);   // EN LINUX: Bitmap -> SKBitmap (la pieza, el mismo objeto que da GetPieza)
-                    if (pb != null) SubePieza(i, pb);
+                    if (pb != null) RocolaOsPiezaSube60(i, pb);   // ROCOLA OS g2733: (XP) if (pb != null) SubePieza(i, pb); — (la 60) la sube y apunta la pagina de canciones para no pintar lo vacio
                     else { if (piezaTex[i] != IntPtr.Zero) Repone(piezaTex[i], piezaW[i], piezaH[i]); piezaTex[i] = IntPtr.Zero; piezaW[i] = piezaH[i] = -1; }
                     piezaVer[i] = pv;
                 }
@@ -2869,7 +2869,7 @@ namespace Rocola
                 float py = StatusTopY;
                 SetTexQuadA(adornoQuad, 0, py, Width, py + idleH, idleU, idleV, ((uint)(idleBlend*255) << 24) | 0x00FFFFFFu);
                 if (EstadoOpacoListo) stars.DrawOpaqueQuad(idleTex, adornoQuad);
-                else stars.DrawQuad(idleTex, adornoQuad);
+                else RocolaOsEstadoPinta60(py);   // ROCOLA OS g2732: (XP) else stars.DrawQuad(idleTex, adornoQuad); — (la 60) el panel del reposo sin mandar sus trozos vacios
                 DibujaLatidoGenero(py);   // lo que suena, en grande: la pastilla del genero late con los graves
                 DibujaTituloReposo(py);   // y el titulo que no cabe se desliza
             }
@@ -3242,9 +3242,9 @@ namespace Rocola
             bool regional = ReferenceEquals(bitmap, idleLastBmp) && idleTex != IntPtr.Zero
                 && unchecked(IdlePanelVersion - idleUploadedVersion) == 1 && !IdlePanelDirty.IsEmpty
                 && idleW == bitmap.Width && idleH == bitmap.Height;
-            if (!(regional && stars.UpdateOverlayRegion(idleTex, bitmap, IdlePanelDirty)))
+            if (!(regional && (regional = stars.UpdateOverlayRegion(idleTex, bitmap, IdlePanelDirty))))   // ROCOLA OS g2730: (XP) if (!(regional && stars.UpdateOverlayRegion(idleTex, bitmap, IdlePanelDirty))) — (la 60) se sabe si subio solo la zona del reloj
                 idleTex = Upload(idleTex, ref idleW, ref idleH, bitmap, out idleU, out idleV);
-            if (idleTex != IntPtr.Zero) { idleLastBmp = bitmap; idleUploadedVersion = IdlePanelVersion; }
+            RocolaOsEstadoSube60(bitmap, regional); if (idleTex != IntPtr.Zero) { idleLastBmp = bitmap; idleUploadedVersion = IdlePanelVersion; }   // ROCOLA OS g2731: (XP) if (idleTex != IntPtr.Zero) { idleLastBmp = bitmap; idleUploadedVersion = IdlePanelVersion; } — (la 60) que trozos del panel tienen algo (RocolaOs/RocolaOs.Tarjeta60.cs)
             else { idleLastBmp = null; idleUploadedVersion = -1; }
         }
 

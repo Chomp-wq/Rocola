@@ -245,6 +245,22 @@ namespace Rocola
             RocolaOsCnMotor.Suelta();
             int otra = Hasta(1);
             Ve(otra > 0 && GlMas.GetError() == 0, "soltar todo y rehacer: vuelve a pintar a los " + otra + " cuadros, sin errores");
+            // (la 60) el cielo estirado por franjas, cada una con el programa mas corto, contra todo con el completo: los mismos puntos, con el horizonte quieto o
+            // moviendose y con letras sin vidrio debajo a varias alturas
+            {
+                for (int i = 0; i < 3000 && !RocolaOsCnMotor.Completo; i++) Cuadro(1);
+                byte[] entero = new byte[W * H * 4], franjas = new byte[W * H * 4]; int casos = 0, distintos = 0; float b0 = dado.Base;
+                void Lee(byte[] a, bool todo, float x, float y)
+                {
+                    RocolaOsCnMotor.EstiraEntero = todo; RocolaOsCnMotor.EstiraPrueba(dado, x, y); GL.BindFramebuffer(GL.FRAMEBUFFER, fondo);
+                    fixed (byte* p = a) GL.ReadPixels(0, 0, W, H, GL.RGBA, GL.UNSIGNED_BYTE, p);
+                }
+                foreach (float b in new[] { -1f, .02f, .13f, .4f })
+                    foreach (var (x, y) in new[] { (0f, 0f), (0f, .03f), (-.012f, 0f), (.27f, .21f), (-.4f, -.13f), (.08f, -.07f), (1e-5f, 0f), (.9f, .2f) })
+                    { dado.Base = b; Lee(entero, true, x, y); Lee(franjas, false, x, y); casos++; if (!entero.AsSpan().SequenceEqual(franjas)) distintos++; }
+                dado.Base = b0; RocolaOsCnMotor.EstiraEntero = false;
+                Ve(distintos == 0 && RocolaOsCnMotor.Completo && GlMas.GetError() == 0, "el cielo estirado por franjas da los mismos puntos que entero: " + casos + " casos, " + distintos + " distintos");
+            }
             // cambiar de nivel: no se deja de ensenar ni un cuadro (nada de ver el cielo de antes en medio) y la memoria vuelve a ser la misma
             Pon(4, 1);
             for (int i = 0; i < 80 || (i < 3000 && !RocolaOsCnMotor.Completo); i++) Cuadro(1);   // (y con todos los programas ya compilados)
