@@ -88,7 +88,7 @@ namespace Rocola
         private static void Abaco(double a, double b, double h, double al)
         {
             double s = h / 2.7; D.Sp(I.abaco, a, b, new() { h = h, ay = .957, al = al });
-            for (int i = 0; i < 5; i++) { double y = b - (.957 * 2.7 - (2.57 - (2.02 - .38 * i))) * s, B = D.suena ? D.b[i + 1] : .5 + .5 * Math.Sin(D.t * .7 + i * 1.3); D.Sp(I.cuentas0 + i, a - .67 * s, y, new() { h = .42 * s, al = al }); D.Sp(I.cuentas0 + i, a + (.67 - .62 * D.Lim(B)) * s, y, new() { h = .42 * s, al = al }); }
+            for (int i = 0; i < 5; i++) { double y = b - (.957 * 2.7 - (2.57 - (2.02 - .38 * i))) * s, B = D.Mez(.5 + .5 * Math.Sin(D.t * .7 + i * 1.3), D.b[i + 1], D.musica); D.Sp(I.cuentas0 + i, a - .67 * s, y, new() { h = .42 * s, al = al }); D.Sp(I.cuentas0 + i, a + (.67 - .62 * D.Lim(B)) * s, y, new() { h = .42 * s, al = al }); }
         }
         private static void Libro(double a, double b, double h)
         {

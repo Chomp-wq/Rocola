@@ -34,7 +34,7 @@ namespace Rocola
             huN = 0;
             for (int j = 0; j < 8; j++)
             {
-                double v = D.suena ? 1.9 : .62, q = D.t * v + j * .37, n = Math.Floor(q), f = q - n; int k = (int)Math.Floor((j + D.Az(n * 7.3 + j * 13.1)) * L / 8); double a = D.suena ? D.Lim(D.b[j] * 1.7 - .22) : (j % 3 == n % 3 ? .75 : 0);
+                double v = D.suena ? 1.9 : .62, q = D.Reloj(700, v) + j * .37, n = Math.Floor(q), f = q - n; int k = (int)Math.Floor((j + D.Az(n * 7.3 + j * 13.1)) * L / 8); double a = D.Mez(j % 3 == n % 3 ? .75 : 0, D.Lim(D.b[j] * 1.7 - .22), D.musica);
                 if (a > .05) { huK[huN] = k; huA[huN] = a * Math.Pow(1 - f, .6); huN++; }
             }
         }

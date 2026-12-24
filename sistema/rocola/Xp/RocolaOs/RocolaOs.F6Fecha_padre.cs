@@ -132,7 +132,7 @@ namespace Rocola
                 RocolaOsF6Punto[] p = D.Puntos(I.guitarra); double gh = 186 * e, gw = gh * 1.85 / 4.05;
                 if (s != 0 && p.Length > 2) for (int i = 0; i < 3; i++) { double X = 64 + (p[0][0] - .5) * gw + (i - 1) * 3 * e + 1.2 * Math.Sin(D.t * 70 + i * 2) * b[2 + i], Y = yb - (1 - p[2][1]) * gh; D.Luz(X + gw * .06, Y, 3.2 * e, C(255, 236, 180), .75 * Math.Min(1, b[2 + i]), 58 * e); }
                 // el humo del asador (la maqueta lo baja de dia segun lz.dia; el motor no recibe ese dato)
-                for (int i = 0; i < 4; i++) { double q = D.Mod(D.t * .16 + i / 4.0, 1); D.Sp(I.humo, 1024 + 22 * q * Math.Sin(q * 5 + i) + 30 * D.viento * q, yb - 78 * e - 96 * e * q, new() { h = (18 + 36 * q) * e, al = .34 * Math.Sin(D.PI * q), giro = q * 2 + i }); }
+                for (int i = 0; i < 4; i++) { double q = D.Mod(D.t * .16 + i / 4.0, 1); D.Sp(I.humo, 1024 + 22 * q * Math.Sin(q * 5 + i) + 30 * D.viento * q, yb - 78 * e - 96 * e * q, new() { h = (18 + 36 * q) * e, al = .34 * Math.Sin(D.PI * q) * (D.dia > .5 ? .8 : 1), giro = q * 2 + i }); }
             }
             else
             {   // en la pared el coche cruza por encima de la barra, detras de los nombres

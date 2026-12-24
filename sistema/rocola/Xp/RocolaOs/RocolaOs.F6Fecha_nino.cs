@@ -119,7 +119,7 @@ namespace Rocola
             // el caballito se mece sobre su balancin
             double g = .10 * Math.Sin(x * 2.2) * (D.suena ? .6 + 1.1 * B(2, x) : .7); D.Sombra(330, y, 130 * e, .5); D.Sp(I.caballito, 330 + g * 40 * e, y + 2, new() { h = 140 * e, ay = 1, giro = g });
             // la pelota rebota con el bajo y se aplasta al caer
-            double p = D.suena ? Math.Pow(D.Lim(1 - D.golpe), .5) : Math.Abs(Math.Sin(x * 2.6)), al = Math.Sin(D.PI * D.Lim(D.suena ? p * .92 : .5)) * 0 + p, H1 = al * 46 * e, X = 820 + 20 * Math.Sin(x * .6); D.Sombra(X, y, 58 * e * (1 - .3 * al), .7 * (1 - .5 * al)); D.Sp(I.pelota, X, y - 29 * e * (.86 + .14 * al) - H1, new() { h = 58 * e, giro = x * .9, sy = .84 + .16 * D.Lim(al * 4) });
+            double p = D.Mez(Math.Abs(Math.Sin(x * 2.6)), Math.Pow(D.Lim(1 - D.golpe), .5), D.musica), al = Math.Sin(D.PI * D.Lim(D.suena ? p * .92 : .5)) * 0 + p, H1 = al * 46 * e, X = 820 + 20 * Math.Sin(x * .6); D.Sombra(X, y, 58 * e * (1 - .3 * al), .7 * (1 - .5 * al)); D.Sp(I.pelota, X, y - 29 * e * (.86 + .14 * al) - H1, new() { h = 58 * e, giro = x * .9, sy = .84 + .16 * D.Lim(al * 4) });
             // el tren: locomotora y tres vagones; las ruedas giran lo que avanza
             var (a, pr) = DondeTren(); double yt = D.y0 - (at ? 9 : 14), um = D.Hace(D.moneda);
             for (int i = 0; i < 4; i++)
