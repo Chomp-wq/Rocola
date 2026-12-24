@@ -1361,11 +1361,15 @@ namespace Rocola
                 long api = RocolaOsSpotifyCatalogoApi.Peticiones;
                 sb.Append("api_peticiones=").Append(api).Append('\n');
                 sb.Append("memoria_mb_max=").Append(rocolaOsPgMemMax / 1048576).Append("\ngc_mb_max=").Append(rocolaOsPgGcMax / 1048576).Append("\nvivo_mb_max=").Append(rocolaOsPgVivoMax / 1048576).Append('\n');
-                if (rocolaOsPgCuadros != null) { RocolaOsPgPercentiles(sb, "todos", rocolaOsPgCuadros); RocolaOsPgPercentiles(sb, "hojeo", rocolaOsPgCuadrosHojeo); }
+                if (rocolaOsPgCuadros != null) RocolaOsPgPercentiles(sb, "hojeo", rocolaOsPgCuadrosHojeo);
                 RocolaOsPgMide.Escribe(sb);   // (solo con ROCOLA_PARED_MIDE_CPU=1)
                 // (30-11-2026, rendimiento) solo se escribe si el texto cambio desde lo ultimo escrito (mismas claves; sigue como mucho cada 2 s)
                 // (2-12-2026, F5) «memoria_mb» y «gc_mb» cambian siempre: se comparan SIN esas dos lineas y se escribe con ellas al menos cada 60 s (con las medidas de cuadros de las pruebas, todo como antes).
-                bool conCuadros = rocolaOsPgCuadros != null;
+                // (la 60, 24-12-2026) EN EL BAR NUNCA SE CALLABA: «con las medidas de cuadros» valia siempre, porque con Spotify encendido los cuadros se cuentan siempre, y el
+                // archivo se rehacia entero cada 2 s desde el hilo de la pantalla (17 veces en 35 s con la rocola quieta) solo porque habia mas cuadros contados. Ahora las medidas
+                // «todos_*» son de las que siempre cambian: van al final con la memoria, y con ellas a solas se escribe cada 60 s. Las del hojeo (cambian al pasar paginas) cuentan
+                // como lo demas: en cuanto alguien toca algo, sale todo al dia. Sin Spotify (ROCOLA_PARED_MIDE=1, solo pruebas), cada 2 s como antes.
+                bool conCuadros = rocolaOsPgSoloMide;
                 int largoEstable = sb.Length;
                 if (!conCuadros && RocolaOsPgIgualAlPrevio(sb) && Environment.TickCount64 - rocolaOsPgUltimaEscrituraMs < 60000) return;
                 if (!conCuadros)
@@ -1373,6 +1377,7 @@ namespace Rocola
                     if (rocolaOsPgPrevio.Length < largoEstable) rocolaOsPgPrevio = new char[largoEstable + 1024];
                     sb.CopyTo(0, rocolaOsPgPrevio, 0, largoEstable); rocolaOsPgPrevioLargo = largoEstable;
                 }
+                if (rocolaOsPgCuadros != null) RocolaOsPgPercentiles(sb, "todos", rocolaOsPgCuadros);
                 sb.Append("memoria_mb=").Append(RocolaOsLecturaBarata.WorkingSet() / 1048576).Append("\ngc_mb=").Append(GC.GetTotalMemory(false) / 1048576).Append('\n');
                 if (rocolaOsPgRuta == null)
                 {
