@@ -45,7 +45,7 @@ def estante(x, f0, db, alto):
         b = [A * ((A + 1) - (A - 1) * c + k), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - k)]; a = [(A + 1) + (A - 1) * c + k, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - k]
     else:
         b = [A * ((A + 1) + (A - 1) * c + k), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - k)]; a = [(A + 1) - (A - 1) * c + k, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - k]
-    from scipy.signal import lfilter
+    from filtro import lfilter
     return lfilter(np.array(b) / a[0], np.array(a) / a[0], x, axis=0)
 
 c = cancion(24, 11)

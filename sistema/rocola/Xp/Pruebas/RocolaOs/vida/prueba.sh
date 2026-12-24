@@ -59,7 +59,9 @@ if [[ " $partes " == *" vivo "* ]]; then
   espera "$V" suena 1 25
   si "con una cancion puesta: suena=1, su titulo y su artista, de=disco y la posicion y la duracion" bash -c "grep -qx 'suena=1' '$V' && grep -q '^titulo=.' '$V' && grep -q '^artista=.' '$V' && grep -qx 'de=disco' '$V' && grep -q '^pos_s=[0-9]' '$V' && grep -q '^dur_s=[0-9]' '$V'"
   si "con la cancion sonando: libre=0 y los creditos que dejo la moneda" bash -c "grep -qx 'libre=0' '$V' && [ \"\$(sed -n 's/^creditos=//p' '$V' | tail -1)\" -ge 1 ]"
-  si "la biblioteca: canciones y discos de los datos de prueba (6 y 3) y biblioteca=listo" bash -c "grep -qx 'canciones=6' '$V' && grep -qx 'discos=3' '$V' && grep -qx 'biblioteca=listo' '$V'"
+  # (24-12-2026) cuantas son se cuenta en los datos de partida que se usen (antes pedia 6 y 3, los de una maquina que ya no existe)
+  NC=$(find "$DATOS0/musica" -iname '*.mp3' | wc -l); ND=$(find "$DATOS0/musica" -iname '*.mp3' -printf '%h\n' | sort -u | wc -l)
+  si "la biblioteca: canciones y discos de los datos de prueba ($NC y $ND; dice $(valor "$V" canciones) y $(valor "$V" discos)) y biblioteca=listo" bash -c "grep -qx 'canciones=$NC' '$V' && grep -qx 'discos=$ND' '$V' && grep -qx 'biblioteca=listo' '$V'"
   si "lo de cada funcion va detras (los renglones de RenglonesVivos)" bash -c "grep -q '^cadena_nueva=' '$V' && grep -q '^salida_nueva=' '$V'"
   si "ni una llave ni la cuenta en el archivo" bash -c "! grep -qiE 'llave=|token|password|secret' '$V'"
   si "no queda ningun archivo de paso (.n)" test ! -e "$V.n"
