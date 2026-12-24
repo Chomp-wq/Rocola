@@ -667,7 +667,7 @@ FONDO="$FONDO $!"
 MEMINFO=${ROCOLA_MEMINFO:-/proc/meminfo}
 VG_CADA=${ROCOLA_VIGILA_CADA:-5}
 VG_AVISO=${ROCOLA_MEM_AVISO:-800}; VG_ALTA=${ROCOLA_MEM_ALTA:-500}; VG_CRITICA=${ROCOLA_MEM_CRITICA:-300}; VG_BORDE=${ROCOLA_MEM_BORDE:-200}
-VG_CUELGUE=${ROCOLA_CUELGUE:-90}; VG_CUELGUE_ARRANQUE=${ROCOLA_CUELGUE_ARRANQUE:-240}; VG_PARADA=${ROCOLA_CUELGUE_PARADA:-60}
+VG_CUELGUE=${ROCOLA_CUELGUE:-90}; VG_CUELGUE_ARRANQUE=${ROCOLA_CUELGUE_ARRANQUE:-240}; VG_PARADA=${ROCOLA_CUELGUE_PARADA:-60}; VG_VMSTAT=${ROCOLA_VMSTAT:-/proc/vmstat}
 # (la 59, sistema-3; las variables, solo para las pruebas: VG_MATA=true es un «kill» que no mata)
 VG_PEGADO=${ROCOLA_CUELGUE_PEGADO:-60}; VG_MATA=${ROCOLA_VG_MATA:-kill}; VG_REINICIOS=${ROCOLA_REINICIOS:-/rocola/datos/rocola_reinicios_cuelgue}
 VG_ENTRE=${ROCOLA_REABRE_ENTRE:-600}; VG_ENTRE_BORDE=${ROCOLA_REABRE_BORDE_ENTRE:-120}; VG_CRITICA_TOPE=${ROCOLA_CRITICA_TOPE:-600}
@@ -721,17 +721,18 @@ vg_nivel() {
 # encendidos: unos 19 minutos). Una rocola sana y lenta (el primer arranque, un disco grande, la biblioteca entera) TRABAJA: gasta procesador, lee del
 # disco o su hilo principal despierta. Parada quiere decir TODO esto durante VG_PARADA s seguidos, sin haber latido nunca: el hilo principal no desperto
 # ni una vez (sus cambios de contexto no se mueven), NINGUN hilo espera al disco (estado D: recorrer carpetas de un disco frio casi no gasta procesador ni
-# cuenta como leido), y el programa entero gasto menos del 8 % de un nucleo y leyo menos de 64 KB por vuelta. Con cualquier cosa que se mueva la cuenta empieza otra vez y quedan los 240 s de siempre. Solo con \rocola-os\probando y sin
-# confirmar; solo lee /proc, con builtins. Deja en PARADA los segundos que lleva asi.
+# cuenta como leido), el programa entero gasto menos del 8 % de un nucleo y en toda la maquina se leyeron de los discos menos de 64 KB por vuelta. Con cualquier cosa que se mueva la cuenta empieza otra vez y quedan los 240 s de siempre. Solo con \rocola-os\probando y sin
+# confirmar; solo lee /proc, con builtins. Deja en PARADA los segundos que lleva asi. (Lo leido sale de pgpgin de /proc/vmstat, en KB, de toda la maquina: el
+# nucleo de la rocola NO trae /proc/PID/io -sin CONFIG_TASK_IO_ACCOUNTING-. Que lea otro programa solo retrasa el corte, nunca lo adelanta.)
 vg_parada() {
 	[ -f "$PROBANDO" ] && [ ! -f "$RUN/rocola-confirmado" ] || return 1
 	_s=; { read -r _s < "/proc/$XP/stat"; } 2>/dev/null; [ -n "$_s" ] || return 1
 	_s=${_s##*) }; set -- $_s; _qe=$1; _qc=$((${12} + ${13}))
 	_qv=; { while read -r _k _v _; do case $_k in *voluntary_ctxt_switches:) _qv=$_qv.$_v ;; esac; done < "/proc/$XP/task/$XP/status"; } 2>/dev/null
-	_ql=; { while read -r _k _v _; do [ "$_k" = rchar: ] && { _ql=$_v; break; }; done < "/proc/$XP/io"; } 2>/dev/null
+	_ql=; { while read -r _k _v _; do [ "$_k" = pgpgin ] && { _ql=$_v; break; }; done < "$VG_VMSTAT"; } 2>/dev/null
 	[ -n "$_qv" ] && [ -n "$_ql" ] || return 1
 	for _k in "/proc/$XP/task/"[0-9]*/stat; do _s=; { read -r _s < "$_k"; } 2>/dev/null; case "${_s##*) }" in D*) _qe=D; break ;; esac; done
-	if [ "$Q_PID" != "$XP" ] || [ "$_qv" != "$Q_V" ] || [ "$_qe" = D ] || [ $((_qc - Q_C)) -gt $(((AHORA - Q_T) * 8)) ] || [ $((_ql - Q_L)) -gt 65536 ]; then Q_DESDE=$AHORA; fi
+	if [ "$Q_PID" != "$XP" ] || [ "$_qv" != "$Q_V" ] || [ "$_qe" = D ] || [ $((_qc - Q_C)) -gt $(((AHORA - Q_T) * 8)) ] || [ $((_ql - Q_L)) -gt 64 ]; then Q_DESDE=$AHORA; fi
 	Q_PID=$XP; Q_V=$_qv; Q_C=$_qc; Q_L=$_ql; Q_T=$AHORA; PARADA=$((AHORA - Q_DESDE))
 	[ "$PARADA" -ge "$VG_PARADA" ]
 }

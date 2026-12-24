@@ -395,9 +395,11 @@ corteprueba)   # (la 59, 24-12-2026) un corte de luz con la rocola ya andando se
 paradaprueba)   # (la 59, 24-12-2026) un sistema en prueba que se queda PARADO al abrir se corta mucho antes de los 240 s; una rocola lenta que trabaja, no
 	OSD=/rocola/disco/rocola-os
 	sed -n '/^\t\tif \[ -f \/rocola\/disco\/rocola-os\/probando \]; then$/,/^\t\tfi$/p' /etc/init.d/S99rocola | sed 's/do sleep 10;/do sleep 1;/' > /tmp/s99.sh
-	enprueba() { limpia; mkdir -p $OSD /rocola/datos; echo "${1:-1}" > $OSD/probando; echo 9 > /etc/rocola-sistema-version; echo "$2" > /tmp/falso.latido; }
+	enprueba() { limpia; mkdir -p $OSD /rocola/datos; echo "${1:-1}" > $OSD/probando; echo 9 > /etc/rocola-sistema-version; echo "$2" > /tmp/falso.latido; printf 'nr_free_pages 1\npgpgin 1000\n' > /tmp/vmstat; }
 	latidos() { _n=; { read -r _ _n _ < /run/rocola-latido; } 2>/dev/null; si "${_n:-0}" -gt 0; }
-	V="ROCOLA_VIGILA_CADA=1 ROCOLA_CUELGUE_PARADA=6 ROCOLA_CUELGUE_ARRANQUE=40 ROCOLA_ESPERAS=1"
+	# (/proc/vmstat es de toda la maquina: aqui, uno quieto; «lee» lo sube. El nucleo de la rocola no trae /proc/PID/io: el guion no puede depender de el)
+	V="ROCOLA_VIGILA_CADA=1 ROCOLA_CUELGUE_PARADA=6 ROCOLA_CUELGUE_ARRANQUE=40 ROCOLA_ESPERAS=1 ROCOLA_VMSTAT=/tmp/vmstat"
+	ok "$(grep -v '^[[:space:]]*#' /usr/bin/rocola | grep -c '/proc/[^ ]*/io["; ]')/$(grep -c '^pgpgin ' /proc/vmstat)" "0/1" "no se usa /proc/PID/io, y /proc/vmstat trae pgpgin"
 	for m in quieta fondo; do
 		enprueba 1 $m; t0=$(ahora_ms); sh /tmp/s99.sh; lanza $V; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 300; t1=$(ahora_ms); [ $m = quieta ] && bit
 		d=$(( (t1 - t0 + 500) / 1000 )); ok "$(n arranca)/$(n 'reboot: -n$')/$(( d < 30 ))/$(n 'el programa no aguanta: se colgo' $OSD/sistema.txt)/$(n 'sin hacer nada' /rocola/datos/rocola_actualizaciones.txt)" "2/1/1/1/2" "«$m»: dos cortes y se reinicia (a los $d s; sin esto, 80)"
@@ -407,7 +409,8 @@ paradaprueba)   # (la 59, 24-12-2026) un sistema en prueba que se queda PARADO a
 	done
 	echo "  -- fuera de la prueba, y ya confirmado: los 240 s de siempre"
 	limpia; mkdir -p $OSD /rocola/datos; echo quieta > /tmp/falso.latido; lanza $V; sleep 20; ok "$(n arranca)/$(n colgada /rocola/datos/rocola_actualizaciones.txt)" "1/0" "sin \\rocola-os\\probando no se corta antes"
-	enprueba 1 quieta; : > /run/rocola-confirmado; lanza $V; sleep 20; ok "$(n arranca)/$(n colgada /rocola/datos/rocola_actualizaciones.txt)" "1/0" "ya confirmado, tampoco" ;;
+	enprueba 1 quieta; : > /run/rocola-confirmado; lanza $V; sleep 20; ok "$(n arranca)/$(n colgada /rocola/datos/rocola_actualizaciones.txt)" "1/0" "ya confirmado, tampoco"
+	enprueba 1 quieta; rm -f /tmp/vmstat; lanza $V; sleep 20; ok "$(n arranca)/$(n colgada /rocola/datos/rocola_actualizaciones.txt)" "1/0" "sin poder saber cuanto se lee, tampoco" ;;
 cadena)   # (la 59) los encendidos seguidos con los guiones de verdad: la cuenta de /init, S99rocola, el lanzador y el boton
 	OSD=/rocola/disco/rocola-os
 	{ echo 'reboot() { echo "init: reboot $*" >> /tmp/cadena; exit 7; }; umount() { :; }; sleep() { :; }; apunta() { echo "$*" >> "/disco$OS/sistema.txt"; }; OS=/rocola-os'

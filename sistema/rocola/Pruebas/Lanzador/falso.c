@@ -18,7 +18,7 @@
 //                          /tmp/falso.term = «sordo»: no atiende SIGTERM (para el boton que corta a la que no acaba).
 //                          (la 59, 24-12-2026) /tmp/falso.latido, para el corte de la que se queda PARADA al abrir un sistema en prueba: «quieta» (el hilo
 //                          principal espera para siempre, como en un abrazo mortal), «fondo» (lo mismo con un hilo de fondo que despierta cada 10 ms, como el
-//                          del sonido), «gira S» (espera S s a un hilo que gasta procesador y despues late), «lee S» (a uno que solo lee), «disco S» (a uno en estado D, como el que espera a un disco lento, sin gastar nada) y «tarda S» (da
+//                          del sonido), «gira S» (espera S s a un hilo que gasta procesador y despues late), «lee S» (a uno que solo lee del disco: sube el pgpgin de /tmp/vmstat, ROCOLA_VMSTAT), «disco S» (a uno en estado D, como el que espera a un disco lento, sin gastar nada) y «tarda S» (da
 //                          vueltas S s sin latir y despues late). /tmp/falso.manda: una orden de sh que corre a los 5 s, como la rocola lanza «Apagar».
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,7 +35,7 @@ static void alterm(int s) { term = 1; }
 static void alusr1(int s) { usr1 = 1; }
 static volatile int fin;
 static void *gira(void *x) { volatile long k = 0; while (!fin) k++; return 0; }
-static void *lee(void *x) { static char t[65536]; while (!fin) { int f = open("/proc/self/exe", O_RDONLY); if (f >= 0) { read(f, t, sizeof t); close(f); } usleep(100000); } return 0; }
+static void *lee(void *x) { long k = 1000; while (!fin) { FILE *f = fopen("/tmp/vmstat.n", "w"); if (f) { fprintf(f, "nr_free_pages 1\npgpgin %ld\npgpgout 5\n", k += 64); fclose(f); rename("/tmp/vmstat.n", "/tmp/vmstat"); } usleep(100000); } return 0; }   // (lo que diria /proc/vmstat)
 static void *disco(void *x) { if (vfork() == 0) { struct timespec t = { *(int *)x, 0 }; nanosleep(&t, 0); _exit(0); } return 0; }   // (el padre de un vfork espera en D hasta que el hijo acaba)
 static void *late_poco(void *x) { for (;;) usleep(10000); return 0; }
 static void *cuenta(void *x) { sleep(*(int *)x); fin = 1; return 0; }
