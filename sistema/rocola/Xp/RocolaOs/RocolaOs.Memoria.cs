@@ -54,6 +54,12 @@ namespace Rocola
             });
         }
 
+        // (la 59) que se hacia, en una palabra (textos fijos: no reserva nada)
+        internal string RocolaOsMemoriaVista()
+        {
+            return libBuilding ? "armando la biblioteca" : attractOn ? "en la atraccion" : ajustesAbiertos ? "en Ctrl+F3" : searchOpen ? "en el buscador" : (panelSongs != null && panelSongs.Visible) ? "en un disco" : "en la pared";
+        }
+
         // ¿alguien esta eligiendo? (en el hilo de la pantalla) lo de la calma del cielo, con 20 s de boton
         internal bool RocolaOsMemoriaEligiendo()
         {
@@ -216,6 +222,7 @@ namespace Rocola
                     + "; GC " + (System.Runtime.GCSettings.IsServerGC ? "de servidor" : "de estacion") + ", " + Environment.ProcessorCount + " nucleos");
             }
             catch { }
+            RocolaOsLimpiezas.Arranca();   // (la 59) las limpiezas grandes, una por una (RocolaOs.LimpiezasGrandes.cs)
             hilo = RocolaOs.Hilo("memoria", ThreadPriority.Normal, Corre);
         }
 
@@ -224,6 +231,7 @@ namespace Rocola
         {
             bool e = true, l = false;
             try { e = r.RocolaOsMemoriaEligiendo(); l = r.RocolaOsLibre(); } catch { }
+            try { RocolaOsLimpiezas.Haciendo(r.RocolaOsMemoriaVista()); } catch { }   // (la 59: que se estaba haciendo, para el renglon de una limpieza larga)
             bool eraLibre = libre;
             eligiendo = e; libre = l;
             if (l && !eraLibre) despierta.Set();   // (al quedar libre: una vuelta ya)
@@ -260,7 +268,7 @@ namespace Rocola
                 RocolaOs.Apunta(Nombre, "en la ultima hora el programa pidio al monton de .NET " + ((f.GcPedidoBytes - horaPedido) / 1048576.0 / h).ToString("0.0", CultureInfo.InvariantCulture)
                     + " MB por minuto (el minuto mayor, " + pedidoMbMinMax.ToString("0.0", CultureInfo.InvariantCulture) + "); limpiezas por minuto (generacion 0 o mas / 1 o mas / 2): "
                     + ((f.Gc0 - horaG0) / h).ToString("0.0", CultureInfo.InvariantCulture) + " / " + ((f.Gc1 - horaG1) / h).ToString("0.0", CultureInfo.InvariantCulture) + " / " + ((f.Gc2 - horaG2) / h).ToString("0.00", CultureInfo.InvariantCulture)
-                    + "; la pausa mayor vista " + f.GcPausaMaxMs + " ms");
+                    + "; la pausa mayor vista " + f.GcPausaMaxMs + " ms" + RocolaOsLimpiezas.Hora());
                 horaTick = ahora; horaPedido = f.GcPedidoBytes; horaG0 = f.Gc0; horaG1 = f.Gc1; horaG2 = f.Gc2; pedidoMbMinMax = 0;
             }
         }
@@ -273,6 +281,7 @@ namespace Rocola
             {
                 despierta.WaitOne(5000);
                 if (parar) break;
+                RocolaOsLimpiezas.Escribe();
                 ahora = Environment.TickCount64;
                 if (ahora - ultimaFoto >= FotoCadaMs)
                 {
@@ -356,6 +365,7 @@ namespace Rocola
             sb.Append("mem_gc_pausas_ms=").Append(f.GcPausaTotalMs.ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("mem_gc_pausa_max_ms=").Append(f.GcPausaMaxMs.ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("mem_gc_cuantas=").Append(f.Gc0.ToString(CultureInfo.InvariantCulture)).Append('/').Append(f.Gc1.ToString(CultureInfo.InvariantCulture)).Append('/').Append(f.Gc2.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            RocolaOsLimpiezas.Vivo(sb);
             if (f.CArena >= 0)
             {
                 sb.Append("mem_c_arena_mb=").Append(Mb(f.CArena)).Append('\n');
