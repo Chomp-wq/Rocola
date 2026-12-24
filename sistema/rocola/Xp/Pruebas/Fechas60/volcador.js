@@ -34,7 +34,7 @@ const {DECO}=W,MODOS=['atraccion','extendido','normal','disco','buscador','ayuda
 (async()=>{let ne=0;for(const e of escenas(process.env.ROCOLA_SUAVE==='1')){await DECO.pon(k);process.stderr.write(`#${ne} ${e.nombre}\n`);di(1,ne++);DECO.olvida();
   for(const c of e.l){const o=c.o,z=o.lz,el=o.elegida||[0,0,0];for(const q of c.pasa){DECO.pasa(q);di(3,SUC.indexOf(q))}
    DECO.cuadro(PANT,c.t,o);const D=DECO.D,T=D.tinte||[1,1,1];
-   di(2,c.t,MODOS.indexOf(o.modo),o.hora,o.y0,o.ca,o.viento,o.golpe,o.suena,o.quieta,o.lista,o.elegida?1:0,...el,...z.amb,z.noche,z.ta,z.ll,...o.b,D.al,D.lis,D.qui,...T.map(v=>Math.round(v*255)));
+   di(2,c.t,MODOS.indexOf(o.modo),o.hora,o.y0,o.ca,o.viento,o.golpe,o.suena,o.quieta,o.lista,o.elegida?1:0,...el,...z.amb,z.noche,z.ta,z.ll,...o.b,D.al,D.lis,D.qui,...T.map(v=>Math.round(v*255)),z.dia);
    for(const p of c.pinta){const q=p[0];di(4,QUE.indexOf(q),...p.slice(1).map(v=>typeof v==='string'?(TIPOS.includes(v)?TIPOS.indexOf(v):color('rgb('+v+')')[0]):v));
     if(q==='viste'){PANT.globalAlpha=p[7]==null?1:p[7];DECO.viste(...p.slice(1,7));PANT.globalAlpha=1}else if(q==='avance'){if(!DECO.avance(...p.slice(1),ON))di(5,9)}else DECO[q](...p.slice(1));
     if(PANT.pila.length||PANT.ga!==1&&q!=='gorro')throw Error('el lienzo no quedo como estaba en '+q);PANT.ga=1;di(6)}}}

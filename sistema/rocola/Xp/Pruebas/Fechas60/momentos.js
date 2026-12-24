@@ -2,8 +2,8 @@
 // lo que se guarda entre cuadros (lo suave, el vaiven, la lista que entra, la portada que se queda quieta) tambien se compare.
 // Un cuadro es {t, o: el estado, pasa: [sucesos], pinta: [[que, ...]]}. Las medidas de lo que se viste son las que usa la maqueta (rocola.js), apuntadas de ella.
 const frac=v=>v-Math.floor(v),DT=1/15;
-// la luz del cielo a varias horas y con varios climas: [hora, amb, noche, ta (atardecer), ll (lluvia), viento]
-const LUCES=[[21,[.1,.15,.33],1,0,0,.4],[0,[.08,.1,.24],1,0,0,-.6],[3.5,[.1,.13,.3],1,0,.8,1.4],[6.4,[.52,.4,.5],.35,.9,0,0],[7.6,[.62,.55,.6],0,.45,0,.4],[13,[.62,.72,.9],0,0,0,.4],[16,[.5,.55,.6],0,0,.6,1.1],[18.6,[.7,.42,.36],.1,1,0,.7],[19.4,[.3,.24,.42],.7,.5,.2,.2]];
+// la luz del cielo a varias horas y con varios climas: [hora, amb, noche, ta (nublado), ll (lluvia), viento, dia]
+const LUCES=[[21,[.1,.15,.33],1,0,0,.4,0],[0,[.08,.1,.24],1,0,0,-.6,0],[3.5,[.1,.13,.3],1,0,.8,1.4,0],[6.4,[.52,.4,.5],.35,.9,0,0,.42],[7.6,[.62,.55,.6],0,.45,0,.4,.8],[13,[.62,.72,.9],0,0,0,.4,1],[16,[.5,.55,.6],0,0,.6,1.1,1],[18.6,[.7,.42,.36],.1,1,0,.7,.55],[19.4,[.3,.24,.42],.7,.5,.2,.2,.1]];
 const banda=(i,t)=>Math.abs(Math.sin(t*(1.7+i*.63)+i*1.1))**1.5,golpe=t=>Math.exp(-frac(t*1.9)*4.2);
 const celda=i=>[118+208*(i%6),239+259*(i/6|0)];   // el centro de cada disco de la pared, ya con los 11 puntos que sube el marco
 const Y0={atraccion:912,extendido:697,normal:915,disco:915,buscador:915,ayuda:915},CA={atraccion:1,extendido:1,normal:.45,disco:.4,buscador:.4,ayuda:.45};
@@ -21,7 +21,7 @@ function pinta(m,t,x){const p=[],k=frac(t/38);
 // suave (ROCOLA_SUAVE=1): para comparar el motor como corre en la rocola, con relojes que se van sumando: la calma en 1 y un solo viento, y sin cambiar de pantalla ni entrar
 // la lista (la maqueta lo hace de tajo y la rocola no: eso lo mira «fechas60 brinca»)
 function* escenas(suave){
- let cual=0;const cuadro=(m,t,x)=>{const L=LUCES[x.luz||0],s=x.sel||0;if(suave)x.ca=1;return {t,pasa:x.pasa||[],o:{hora:L[0],y0:Y0[m],ca:x.ca==null?CA[m]:x.ca,lz:{amb:L[1],noche:L[2],ta:L[3],ll:L[4]},viento:suave?.4:L[5],golpe:x.suena?golpe(t):0,b:[0,1,2,3,4,5,6,7].map(i=>x.suena?banda(i,t):0),suena:!!x.suena,quieta:!!x.quieta,lista:m==='atraccion'&&!!x.lista,modo:m,elegida:m==='normal'?[...celda(s),200]:null},pinta:pinta(m,t,x)}};
+ let cual=0;const cuadro=(m,t,x)=>{const L=LUCES[x.luz||0],s=x.sel||0;if(suave)x.ca=1;return {t,pasa:x.pasa||[],o:{hora:L[0],y0:Y0[m],ca:x.ca==null?CA[m]:x.ca,lz:{amb:L[1],noche:L[2],ta:L[3],ll:L[4],dia:L[6]},viento:suave?.4:L[5],golpe:x.suena?golpe(t):0,b:[0,1,2,3,4,5,6,7].map(i=>x.suena?banda(i,t):0),suena:!!x.suena,quieta:!!x.quieta,lista:m==='atraccion'&&!!x.lista,modo:m,elegida:m==='normal'?[...celda(s),200]:null},pinta:pinta(m,t,x)}};
  const quieta=t=>{const q=frac(t/6)*6;return q>1.1&&q<5.7};
  for(const m of ['atraccion','extendido','normal','disco','buscador','ayuda']){
   // 1. entra, y pasan todas las horas y climas, con musica y sin ella
