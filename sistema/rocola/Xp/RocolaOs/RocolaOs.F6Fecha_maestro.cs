@@ -113,7 +113,7 @@ namespace Rocola
         internal override void AlVestir(int t, double a, double b, double w, double h, double r)
         {
             if (t == D.lista && b + h < 880) D.Tira(I.cordon, a + 10, b + h - 3.0, w - 20, 30.4); double x = D.t;
-            if (t == D.boton) { if (a < 600) D.Sp(I.manzana, a + w - 96, b + h - 8, new() { h = 38, ay = .93, giro = .10 * Math.Sin(x * 1.7) + (D.suena ? .06 * D.golpe : 0) }); else Buho(a + w - 88, b + h - 7, 56, 1, 2); }
+            if (t == D.boton) { if (a < 600) D.Sp(I.manzana, a + w - D.Hueco(96), b + h - 8, new() { h = 38 * D.Cabe(30), ay = .93, giro = .10 * Math.Sin(x * 1.7) + (D.suena ? .06 * D.golpe : 0) }); else Buho(a + w - D.Hueco(88), b + h - 7, 56 * D.Cabe(28), 1, 2); }
             else if (t == D.lista)
             {
                 Buho(a + w - 74, b - 15, 70, 1, 1);

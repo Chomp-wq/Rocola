@@ -3,6 +3,7 @@
 #if ROCOLA_GPU
 using System;
 using System.Drawing;
+using Rocola.Nativo;
 
 namespace Rocola
 {
@@ -83,6 +84,24 @@ namespace Rocola
             if (ayudaView != null && ayudaView.Visible) ayuda = ayudaView.Bounds;
             if (letterBar != null && letterBar.Visible && !RocolaOsParedSinCasillas()) letras = letterBar.Bounds;
             return true;
+        }
+        // el hueco entre la palabra y el boton rojo de BUSCAR (0) y AYUDA (1), con las cuentas de su dibujo (RenderContent). Se mide una vez por tamano: medir letras pide memoria
+        private readonly int[] f6HuecoDe = new int[4]; private readonly float[] f6Hueco = new float[4]; private bool f6HuecoRojo;
+        internal void RocolaOsF6Hueco(bool ayuda, Rectangle q, float k)
+        {
+            int i = ayuda ? 1 : 0, w = q.Width, h = q.Height; bool rojo = RocolaOsRojoSolo.Va, sola = ayuda && ayudaView != null && ayudaView.Compacta;
+            if (rojo != f6HuecoRojo) { f6HuecoRojo = rojo; f6HuecoDe[0] = f6HuecoDe[2] = 0; }
+            int de = sola ? -w : w;
+            if (f6HuecoDe[i * 2] != de || f6HuecoDe[i * 2 + 1] != h)
+            {
+                f6HuecoDe[i * 2] = de; f6HuecoDe[i * 2 + 1] = h;
+                int d = Math.Max(12, Math.Min(30, (int)(h * .52f))); float letra;
+                using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPuntos(Letras.SinRemates, Math.Max(8f, h * .30f), true))
+                    letra = sola ? 0f : TextoGdiPlus.Mide(ayuda ? "AYUDA" : "BUSCAR", f, ayuda ? AjusteLetra.Suave : AjusteLetra.ClearTypeAjustada, new SizeF(0, 0), null).Width;
+                float libre = (sola ? 6 : 12) + RocolaOsRojoSolo.Corre(d), todo = (int)(d * 1.15f) + (sola ? 0 : 8 + letra) + libre + d, x0 = 11 + RocolaOsRojoSolo.Centra(w, todo);
+                f6Hueco[i * 2] = w - (x0 + todo - d - libre * .5f); f6Hueco[i * 2 + 1] = libre;
+            }
+            RocolaOsF6.huecoX = f6Hueco[i * 2] / k; RocolaOsF6.huecoW = f6Hueco[i * 2 + 1] / k;
         }
         // hasta donde bajan las letras de «ANTERIOR · PAGINA 1 / 2 · SIGUIENTE», encima de la lista del disco (0 si el disco es de una sola pagina)
         internal float RocolaOsF6HojasAbajo()

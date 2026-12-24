@@ -46,8 +46,9 @@ namespace Rocola
                 float ui = SceneAlpha() * PaletteAlpha() * ControlsOpacity * AtrUiAlfa;
                 if (sceneMode == 1 && ui > .01f && fo != null && fo.RocolaOsF6Navega(out a, out b, out c))
                 {
-                    if (a.Height > 0) RocolaOsF6Ropa.Pon(RocolaOsF6.boton, a.X, a.Y, a.Width, a.Height, 14f * k, ui, encima);
-                    if (b.Height > 0) RocolaOsF6Ropa.Pon(RocolaOsF6.boton, b.X, b.Y, b.Width, b.Height, 14f * k, ui, encima);
+                    if (a.Height > 0) { fo.RocolaOsF6Hueco(false, a, k); RocolaOsF6Ropa.Pon(RocolaOsF6.boton, a.X, a.Y, a.Width, a.Height, 14f * k, ui, encima); }
+                    if (b.Height > 0) { fo.RocolaOsF6Hueco(true, b, k); RocolaOsF6Ropa.Pon(RocolaOsF6.boton, b.X, b.Y, b.Width, b.Height, 14f * k, ui, encima); }
+                    RocolaOsF6.huecoX = RocolaOsF6.huecoW = 0;
                     if (c.Height > 0) RocolaOsF6Ropa.Pon(RocolaOsF6.letras, c.X, c.Y, c.Width, c.Height, 12f * k, ui, encima);
                 }
                 if (!f6Win) RocolaOsF6Busca(ui, RocolaOsF6Ropa.Arriba);

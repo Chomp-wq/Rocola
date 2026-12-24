@@ -69,6 +69,11 @@ namespace Rocola
         internal static double Az(double n) { double s = Math.Sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.Floor(s); }
         internal static double Mod(double v, double m) { return ((v % m) + m) % m; }
         internal static double Round(double v) { return Math.Floor(v + .5); }      // el Math.round de la maqueta (el de C# redondea los medios al par)
+        // EL HUECO DE BUSCAR Y AYUDA, entre la palabra y el boton rojo (lo da quien viste: en la rocola la palabra es mas larga que en la maqueta y lo que va ahi la
+        // tapaba). huecoX: su centro, desde la orilla derecha del boton; huecoW: cuanto mide. En 0, lo de la maqueta
+        internal static double huecoX, huecoW;
+        internal static double Hueco(double maqueta) { return huecoW > 0 ? huecoX : maqueta; }
+        internal static double Cabe(double ancho) { return huecoW <= 0 ? 1 : huecoW < 20 ? 0 : Math.Min(1, (huecoW - 3) / ancho); }   // (0: no cabe, no va)
         internal static double Or(double v, double d) { return v == 0 || double.IsNaN(v) ? d : v; }     // v || d
         internal static double Ni(double v, double d) { return double.IsNaN(v) ? d : v; }               // v ?? d
 

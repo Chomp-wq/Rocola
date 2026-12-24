@@ -82,8 +82,8 @@ namespace Rocola
         {
             if (t == D.lista && b + h < 880) D.Tira(I.guias, a + 10, b + h - 1.6, w - 20, 27.0);
             double x = D.t;
-            if (t == D.boton && a < 600) { double f = D.Hace(D.elige) < 1.2 || D.Hace(D.mueve) < .5 ? x * 2.6 : .12 + .10 * Math.Sin(x * 1.5) + (Math.Sin(x * .7) > .8 ? x * 1.2 % 1 * .4 : 0); Mari(true, a + w - 94, b + h * .50, 40, f, .16); }
-            else if (t == D.boton) { double v = (x * .045) % 1, k = v < .5 ? v * 2 : 2 - v * 2; D.Sp(I.catarina0 + (int)(Math.Floor(x * 5) % 2), a + w - 104 + 34 * k, b + h - 14, new O { h = 23, voltea = v >= .5 }); }
+            if (t == D.boton && a < 600) { double f = D.Hace(D.elige) < 1.2 || D.Hace(D.mueve) < .5 ? x * 2.6 : .12 + .10 * Math.Sin(x * 1.5) + (Math.Sin(x * .7) > .8 ? x * 1.2 % 1 * .4 : 0); Mari(true, a + w - D.Hueco(94), b + h * .50, 40 * D.Cabe(36), f, .16); }
+            else if (t == D.boton) { double v = (x * .045) % 1, k = v < .5 ? v * 2 : 2 - v * 2; D.Sp(I.catarina0 + (int)(Math.Floor(x * 5) % 2), a + w - D.Hueco(87) + 34 * (k - .5) * D.Cabe(90), b + h - 14, new O { h = 23, voltea = v >= .5 }); }
             else if (t == D.buscar) Mari(true, a + w - 70, b - 2, 46, .13 + .11 * Math.Sin(x * 1.4), .14);
             else if (t == D.lista) { double v = (x * .02) % 1, k = v < .5 ? v * 2 : 2 - v * 2; D.Sp(I.catarina0 + (int)(Math.Floor(x * 5) % 2), a + w * (.15 + .7 * k), b - 12, new O { h = 22, voltea = v >= .5 }); Mari(false, a + w - 96, b - 8, 34, .2 + .18 * Math.Sin(x * 1.2), -.1); }
             else if (t == D.panel) Mari(false, a + w - 70, b - 6, 34, .2 + .18 * Math.Sin(x * 1.2), -.1);
