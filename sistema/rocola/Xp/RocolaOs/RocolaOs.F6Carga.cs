@@ -25,7 +25,7 @@ namespace Rocola
         internal static string Puesta { get; private set; }
         internal static bool Pendiente { get { return entera; } }              // la nueva ya esta entera: se puede cambiar (Cambia)
         internal static bool Trabaja { get { return Volatile.Read(ref estado) != 0; } }
-        internal static string Rota { get; private set; }                      // la que fallo: no se vuelve a pedir hasta apagar y prender
+        internal static string Rota;                                           // la que fallo: no se vuelve a pedir hasta apagar y prender (la borra quien pregunta)
         internal static int Abiertas, Cambios;                                 // (pruebas)
         internal static string PruebaRota = Environment.GetEnvironmentVariable("ROCOLA_F6_ROTA");   // (pruebas) la hoja de esta clave sale rota
 
@@ -86,7 +86,7 @@ namespace Rocola
             if (Volatile.Read(ref estado) == 1) return;
             if (estado == 2) Tira();
             if (Textura != 0) { TexturasGl.Borra(Textura); Textura = 0; RocolaOs.Apunta("cielo", "fechas nuevas: se suelta la hoja de " + Puesta); }
-            Puesta = null; Rota = null;
+            Puesta = null;
         }
 
         // ---------- el hilo
