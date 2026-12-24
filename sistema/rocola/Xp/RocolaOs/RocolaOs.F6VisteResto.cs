@@ -42,7 +42,7 @@ namespace Rocola
                         RocolaOsF6Ropa.Pon(RocolaOsF6.panel, p.X, p.Y, p.W, p.H, p.R, p.Alfa, RocolaOsF6Ropa.Todo, p.Y - atajos < 14f * k ? 6 : 1e9, hasta > 40 && !sug ? hasta - 12 : 0);
                     }
                 RocolaOsF6Busca(ui, RocolaOsF6Ropa.Abajo | RocolaOsF6Ropa.Esquinas | RocolaOsF6Ropa.Suyo);
-                RocolaOsF6Vista.Cierra(this);
+                RocolaOsF6Vista.Cierra(this, 1f, RocolaOsF6CorteVentana);
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir el buscador", ex); }
         }
