@@ -317,17 +317,25 @@ namespace Rocola
         private void LetraHorneaVelo()
         {
             GpuStarfield st = letraEstrellas; if (st == null) return;
+            SKBitmap bmp = LetraVeloMapa(false);
+            float u, v; letraVeloTex = st.CreateOverlay(bmp, out u, out v); letraVeloU = u; letraVeloV = v; letraVeloDe = st; bmp.Dispose(); letraHorneados++;
+        }
+        // (la 60) los puntos se escriben directo en el mapa (premultiplicado: negro con su alfa); SKBitmap.SetPixel armaba un lienzo por punto: 4 ms de una vez al
+        // entrar al modo extendido. 'comoAntes': la prueba (--prueba-memo-mallas) compara los dos mapas byte a byte.
+        internal static unsafe SKBitmap LetraVeloMapa(bool comoAntes)
+        {
             const int N = 64;
-            SKBitmap bmp = Mapas.Nuevo(N, N);
+            SKBitmap bmp = Mapas.Nuevo(N, N); byte* p = (byte*)bmp.GetPixels(); int paso = bmp.RowBytes; if (p == null) comoAntes = true;
             for (int y = 0; y < N; y++)
                 for (int x = 0; x < N; x++)
                 {
                     float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f, rn = (float)Math.Sqrt(dx * dx + dy * dy);
                     // (una meseta hasta 0,55 del radio y de ahi se desvanece suave hasta 0 en el borde: donde esta el cuerpo, el velo entero)
                     float f = rn < 0.55f ? 1f : 1f - RocolaOsLetraModelo.Suave((rn - 0.55f) / 0.45f);
-                    bmp.SetPixel(x, y, new SKColor(0, 0, 0, (byte)Math.Max(0, Math.Min(255, (int)(255f * f + 0.5f)))));
+                    byte a = (byte)Math.Max(0, Math.Min(255, (int)(255f * f + 0.5f)));
+                    if (comoAntes) bmp.SetPixel(x, y, new SKColor(0, 0, 0, a)); else *(uint*)(p + y * paso + x * 4) = (uint)a << 24;
                 }
-            float u, v; letraVeloTex = st.CreateOverlay(bmp, out u, out v); letraVeloU = u; letraVeloV = v; letraVeloDe = st; bmp.Dispose(); letraHorneados++;
+            return bmp;
         }
         private float letraVeloU, letraVeloV;
         // EL VELO DE UN VERSO: donde el disco (cx, cy, radio R) cae dentro del recuadro del verso (xa a xb, ya a yb), con los bordes del recuadro que se desvanecen
