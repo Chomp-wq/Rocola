@@ -286,7 +286,7 @@ cierra_con() {   # cierra_con NOMBRE SENAL: una moneda, un mando de XP tocado y 
   local n="$1" sen="$2"; d=$(datos $n); nueva
   paso $F3 2.5; mira abierta
   paso 67 1.2; mira moneda
-  toca "Unica:Saltar los silencios largos" 2.0; mira listo
+  toca UnicaSeccion:sonido; toca "Unica:Saltar los silencios largos" 2.0; mira listo   # (abre en «De un vistazo»)
   corre $n "$d" $sen 90
   e=$W/$n
 }
@@ -317,7 +317,7 @@ if [[ " $escenas " == *" noche "* ]]; then
   echo "== noche (Sonido > De noche: «Probar ahora» se pone y se quita; el deslizador del 50 al 90 %)"
   d=$(datos noche); nueva
   paso $F3 2.5; mira abierta
-  toca "Unica:Probar ahora" 1.5; mira probando; espera probando "BotonPlano'Quitar prueba'"
+  toca UnicaSeccion:sonido; toca "Unica:Probar ahora" 1.5; mira probando; espera probando "BotonPlano'Quitar prueba'"
   toca "Unica:Quitar prueba" 1.5; mira quitada   # (desde 760fd7fa el nombre del boton sigue a su texto)
   toca "Unica:Cuánto se oye de noche" 1.0; paso 37 0.5; paso 37 0.5; mira listo   # a la mitad (70 %) y dos pasos a la izquierda
   corre noche "$d" KILL 90
@@ -334,7 +334,7 @@ if [[ " $escenas " == *" guarda "* ]]; then
   d=$(datos guarda); nueva
   rm -f "$d/rocola_os.txt"
   paso $F3 2.5; mira abierta
-  toca "Unica:Saltar los silencios largos" 1.0                 # un interruptor de XP (rocola_config.txt)
+  toca UnicaSeccion:sonido; toca "Unica:Saltar los silencios largos" 1.0                 # un interruptor de XP (rocola_config.txt)
   toca "Unica:Cuánto se oye de noche" 0.8; paso 39 0.5; paso 39 0.8      # un deslizador de XP: a la mitad y dos pasos a la derecha
   toca UnicaSeccion:cielo 1.0; toca "Unica:Nubes pintadas" 1.0   # un interruptor de Rocola OS (rocola_os.txt)
   mira listo
@@ -354,7 +354,7 @@ fi
 if [[ " $escenas " == *" ecualizador "* ]]; then
   echo "== ecualizador (Sonido > «Ecualizador…»: una banda se guarda al momento; «Todo en 0»)"
   d=$(datos ecualizador); nueva
-  paso $F3 2.5; mira abierta
+  paso $F3 2.5; mira abierta; toca UnicaSeccion:sonido
   toca "Unica:Ecualizador…" 1.2; mira hoja; espera hoja "${TIT}Sonido · "
   toca "Unica:500 Hz" 0.8; for k in 1 2 3 4 5 6 7 8; do paso 39 0.4; done
   mira listo
@@ -368,7 +368,7 @@ if [[ " $escenas " == *" ecualizador "* ]]; then
   revisa_espera ecualizador
   limpia ecualizador "$d"
   # otra vez con esos datos: «Todo en 0» la deja en 0 y se guarda al cerrar
-  nueva; PUL=""; paso $F3 2.5
+  nueva; PUL=""; paso $F3 2.5; toca UnicaSeccion:sonido
   toca "Unica:Ecualizador…" 1.2; mira hoja2; espera hoja2 "${TIT}Sonido · "
   toca "Unica:Todo en 0" 1.5; paso 27 1.0; paso 27 1.5; mira cerrada; espera cerrada "^activa=Form1'Rocola'"
   mira listo
