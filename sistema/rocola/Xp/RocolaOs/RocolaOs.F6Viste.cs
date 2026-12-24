@@ -58,7 +58,12 @@ namespace Rocola
                 int[] cu = q.cuales ?? (barra ? dos : cuatro); RocolaOsF6O o = new RocolaOsF6O { h = T, ax = q.ax, ay = q.ay, al = RocolaOsF6.Ni(q.al, 1) };
                 for (int j = 0; j < cu.Length; j++) { bool de = cu[j] % 2 == 1, ab = cu[j] > 1; o.voltea = de; o.sy = ab ? -1 : 1; RocolaOsF6.Sp(q.img, X + (de ? W - z : z), b + (ab ? d - z : z), o); }
             }
-            if ((partes & Suyo) != 0) f.AlVestir(tipo, a, b, c, d, e);
+            if ((partes & Suyo) != 0)
+            {   // Año Nuevo, Reyes, la Candelaria, la Guadalupana y las Posadas pintan ellas mismas la orilla de casi todo: con el mismo tope que las demas
+                bool barra = tipo == RocolaOsF6.barra, marco = tipo == RocolaOsF6.marco;
+                if (sube < Libre && (barra || marco || tipo == RocolaOsF6.tarjeta || tipo == RocolaOsF6.pastilla || tipo == RocolaOsF6.boton)) RocolaOsF6.PonTope(b - sube, b, marco || barra, barra ? 17 : Libre);
+                f.AlVestir(tipo, a, b, c, d, e); RocolaOsF6.QuitaTope();
+            }
             RocolaOsF6.al = al;
         }
     }

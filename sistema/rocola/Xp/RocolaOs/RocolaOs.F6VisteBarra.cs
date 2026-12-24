@@ -105,7 +105,7 @@ namespace Rocola
                 if (n > 0 && n <= 3)
                 {
                     RocolaOsRep59.Fila(Width, idleH, n, out cy, out alto, out hueco); cx = (int)(Width * .52f);
-                    for (int i = 0; i < n; i++) RocolaOsF6Ropa.Pon(RocolaOsF6.tarjeta, cx, y + cy + i * (alto + hueco), Width - 24 - cx, alto, 9f * k, idleBlend, RocolaOsF6Ropa.Todo, i == 0 ? 14 : hueco / k + 2, hueco / k);
+                    for (int i = 0; i < n; i++) RocolaOsF6Ropa.Pon(RocolaOsF6.tarjeta, cx, y + cy + i * (alto + hueco), Width - 24 - cx, alto, 9f * k, idleBlend, RocolaOsF6Ropa.Todo, i == 0 ? 12 : hueco / k + 2, hueco / k);
                 }
                 else if (n > 3)
                     for (int i = 0; i < n && i < 12; i++)

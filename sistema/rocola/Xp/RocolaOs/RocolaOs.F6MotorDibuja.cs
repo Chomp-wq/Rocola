@@ -100,10 +100,16 @@ namespace Rocola
             for (int i = 0; i < n; i++) Sp(nom, (i + .5) * W / n, y0 + Ni(o.baja, 3), new RocolaOsF6O { h = h, ay = 1, sx = w / (h * q.FW / q.FH), voltea = i % 2 == 1, al = Ni(o.al, 1) });
         }
 
+        // el tope de las tiras (solo en la rocola, mientras una fecha viste algo por su cuenta: RocolaOs.F6Viste.cs): ninguna empieza arriba de tope. Con baja se
+        // recorre entera hacia abajo (sin pasar de entra puntos adentro de la orilla); sin ella se achica lo que haga falta
+        private static double tope = double.NegativeInfinity, topeOrilla, topeEntra; private static bool topeBaja;
+        internal static void PonTope(double y, double orilla, bool baja, double entra) { tope = y; topeOrilla = orilla; topeBaja = baja; topeEntra = entra; }
+        internal static void QuitaTope() { tope = double.NegativeInfinity; }
         // UNA ORILLA (nieve, betun, flores, flecos): la imagen n a lo largo de w puntos con alto h; sus puntas (12 % de cada lado) no se estiran y lo de en medio se
         // repite en espejo, asi nunca se ve la union
         internal static void Tira(int n, double a, double b, double w, double h, double fuerza = 1)
         {
+            if (b < tope && b < topeOrilla) { h = topeBaja ? Math.Min(h, topeOrilla + topeEntra - tope) : h * (topeOrilla - tope) / (topeOrilla - b); b = tope; }
             if (!(h > .3)) return;     // (casi sin alto no se ve, y sus pedazos serian miles)
             ref readonly RocolaOsF6Imagen q = ref ima[n]; const double f = .12;
             double s = h / q.H, ew = Math.Min(q.W * f * s, w * .5), mw = q.W * (1 - 2 * f) * s, L = w - 2 * ew, A = Lim(fuerza * al); if (A <= .01 || w < 4) return;
