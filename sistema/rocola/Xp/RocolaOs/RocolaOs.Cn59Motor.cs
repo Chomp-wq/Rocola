@@ -565,6 +565,12 @@ namespace Rocola
             return true;
         }
 
+        internal static bool EstiraEntero;   // (la prueba) toda la pantalla con el programa completo, como antes de la 60
+        internal static void EstiraPrueba(in Dado d, float dyDe, float dyA)
+        {
+            float h = RocolaOsCn.Cuadro.Horizonte; GL.EnableVertexAttribArray(0); GL.Disable(GL.BLEND); GL.Disable(GL.SCISSOR_TEST);
+            Pantalla(d, texC[iPrev], texC[iCur], .37f, h - dyDe, h - dyA, 1f);
+        }
         private static void Estira(Prog p, in Dado d, float mx, float my, float k, float dyDe, float dyA)
         {
             GL.UseProgram(p.P); GL.Uniform2f(p.U("m"), mx, my); GL.Uniform1f(p.U("uK"), k); GL.Uniform2f(p.U("uDy"), dyDe, dyA);
@@ -589,7 +595,7 @@ namespace Rocola
             Ata(0, GL.TEXTURE_2D, de); Ata(1, GL.TEXTURE_2D, a);
             // (la 60) en franjas, cada una con el programa mas corto que da los mismos puntos: el completo, solo donde se asoma una orilla (el horizonte movido)
             float dyDe = c.Horizonte - horDe, dyA = c.Horizonte - horA; int alto1, corte, bajo;
-            if (progSola != null && progLetras != null) Franjas(d.H, d.Base, dyDe, dyA, out alto1, out corte, out bajo); else { alto1 = corte = bajo = 0; }
+            if (progSola != null && progLetras != null && !EstiraEntero) Franjas(d.H, d.Base, dyDe, dyA, out alto1, out corte, out bajo); else { alto1 = corte = bajo = 0; }
             fixed (Tarjeta.Vtx* p = d.Trozos)
             {
                 GL.VertexAttribPointer(0, 2, GL.FLOAT, 0, sizeof(Tarjeta.Vtx), (IntPtr)p);
