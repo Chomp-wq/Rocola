@@ -114,7 +114,7 @@ namespace Rocola
 
         private void Bucle()
         {
-            HilosRocola.Nombra("vigia de la pantalla");
+            HilosRocola.Nombra("vigia de la pantalla"); if (RocolaOsVigiaLigero.Corre(pantalla, umbral, avisa, delegate { return parar; })) return;   // ROCOLA OS g2750: (XP) HilosRocola.Nombra("vigia de la pantalla"); — (la 60) en Rocola OS la pantalla lleva sola la hora hasta la que esta al dia y el vigia solo la mira 10 veces por segundo: ni 40 toques ni 90 despertares (RocolaOs/RocolaOs.VigiaLigero.cs)
             ManualResetEvent atendido = new ManualResetEvent(false);
             Action toque = delegate { atendido.Set(); };   // EN LINUX: Action (en XP, MethodInvoker de WinForms: el mismo delegado sin argumentos)
             while (!parar)

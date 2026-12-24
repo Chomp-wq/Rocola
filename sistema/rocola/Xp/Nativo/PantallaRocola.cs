@@ -69,6 +69,7 @@ namespace Rocola
             // y el vigia de la pantalla manda uno cada pocas decimas de segundo
             private string sitio; internal string SitioArchivo; internal int SitioLinea;
             internal string Sitio { get { return sitio ?? (sitio = TrazaVentanas.Sitio(SitioArchivo, SitioLinea)); } set { sitio = value; } }
+            internal long Puesto;   // a que hora se encargo (TickCount64): para saber desde cuando la pantalla no atiende («al dia», abajo)
             internal Exception Error;
             private volatile bool hecho;
             private ManualResetEvent senalHecho;
@@ -95,7 +96,7 @@ namespace Rocola
                 if (v == 0) throw new InvalidOperationException("Invoke or BeginInvoke cannot be called on a control until the window handle has been created.");
                 e.Dueno = dueno; e.Vida = v;
             }
-            lock (cerrojo) encargos.Enqueue(e);
+            lock (cerrojo) { e.Puesto = Environment.TickCount64; encargos.Enqueue(e); }
             senal.Set();
             return e;
         }
@@ -139,12 +140,57 @@ namespace Rocola
         internal static Func<bool> PintaUno, HaySucio;
         internal static Func<double> ProximoPintado;
 
+        // ---------- al dia: desde cuando no atiende (24-12-2026, para el vigia de la pantalla: RocolaOs/RocolaOs.VigiaLigero.cs) ----------
+        // El vigia de XP le daba un toque a la pantalla cada 25 ms (un encargo: 40 veces por segundo se despertaba el, despertaba a la pantalla y
+        // cortaba su espera) para saber cuanto tardaba en atender. La pantalla lo sabe sola y casi gratis: «al dia» es la hora hasta la que esta
+        // atendido todo lo que se le encargo (la de ahora si no hay ningun encargo esperando; la del encargo que saca, si hay cola: van en orden).
+        // Lo que tardaria en atender un encargo puesto en ese momento es lo que falta de ahi a ahora, justo lo que media el toque. Si al ponerse
+        // al dia ve que tardo de mas, deja apuntado cuanto y que hacia. Mientras espera atenderia en el acto: al dormirse, «al dia» es la hora en
+        // que acaba la espera (si despierta mucho despues de esa hora, el procesador no se lo dieron: eso si es una parada, como antes). Sin
+        // nadie que lo pida (paradaDesdeMs = 0: las pruebas de la pantalla, la rocola sin Rocola OS), nada.
+        internal sealed class Parada { internal int Ms; internal string Que; }
+        private static long alDia;
+        private static int paradaDesdeMs;
+        private static long abiertaMs; private static string abiertaQue;   // la parada que se esta poniendo al dia (solo la pantalla)
+        private static Parada paradaHecha;
+        private static Func<int, string> queHacia = null;   // (con su «= null»: las pruebas de la pantalla compilan este archivo sin la rocola)
+        internal static void MideParadas(int desdeMs, Func<int, string> que) { queHacia = que; Volatile.Write(ref alDia, Environment.TickCount64); Volatile.Write(ref paradaDesdeMs, desdeMs); }
+        // cuanto lleva sin atender (0 o menos si espera): se pregunta desde otro hilo
+        internal static int LlevaParada { get { return (int)Math.Min(int.MaxValue, Environment.TickCount64 - Volatile.Read(ref alDia)); } }
+        // la parada que acaba de terminar, o null (la que se recoge ya no sale otra vez)
+        internal static Parada RecogeParada() { return Interlocked.Exchange(ref paradaHecha, null); }
+        // (en el hilo de la pantalla) atendido todo lo encargado hasta esa hora; 0 = hasta ahora
+        private static void AlDia(long hasta)
+        {
+            int desde = Volatile.Read(ref paradaDesdeMs);
+            if (desde <= 0) return;
+            long ahora = Environment.TickCount64, lleva = ahora - alDia;
+            if (lleva >= desde)
+            {
+                if (lleva > abiertaMs) abiertaMs = lleva;
+                if (abiertaQue == null) { Func<int, string> q = queHacia; if (q != null) abiertaQue = q((int)Math.Min(int.MaxValue, lleva)); }
+            }
+            // una parada se cuenta una vez y entera: con varios encargos esperando dura hasta que se atendio el ultimo
+            if (abiertaMs > 0 && (hasta == 0 || lleva < desde))
+            {
+                Parada p = new Parada(); p.Ms = (int)Math.Min(int.MaxValue, abiertaMs); p.Que = abiertaQue; abiertaMs = 0; abiertaQue = null;
+                Volatile.Write(ref paradaHecha, p);
+            }
+            if (hasta == 0) Volatile.Write(ref alDia, ahora); else if (hasta > alDia) Volatile.Write(ref alDia, hasta);
+        }
+        private static void Duerme(int ms)
+        {
+            if (Volatile.Read(ref paradaDesdeMs) > 0) Volatile.Write(ref alDia, Environment.TickCount64 + ms);
+            senal.WaitOne(ms);
+            AlDia(0);
+        }
+
         // ---------- lo que hay pendiente (PeekMessage con PM_NOREMOVE) ----------
         internal static bool HayPendientes
         {
             get
             {
-                lock (cerrojo) { if (encargos.Count > 0 || entrada.Count > 0) return true; }
+                lock (cerrojo) { if (encargos.Count > 0) return true; AlDia(0); if (entrada.Count > 0) return true; }
                 Func<bool> s = HaySucio;
                 if (s != null && s()) return true;
                 return ProximoReloj() <= AhoraMs;
@@ -161,7 +207,7 @@ namespace Rocola
                 if (HayPendientes) return true;
                 double falta = Math.Min(hasta, ProximoReloj()) - AhoraMs;
                 if (falta <= 0) return HayPendientes;
-                senal.WaitOne((int)Math.Ceiling(falta));
+                Duerme((int)Math.Ceiling(falta));
             }
         }
 
@@ -200,7 +246,7 @@ namespace Rocola
         {
             Pulsa();
             Encargo e = null; Action a = null;
-            lock (cerrojo) { if (encargos.Count > 0) e = encargos.Dequeue(); else if (entrada.Count > 0) a = entrada.Dequeue(); }
+            lock (cerrojo) { if (encargos.Count > 0) { e = encargos.Dequeue(); AlDia(e.Puesto); } else { AlDia(0); if (entrada.Count > 0) a = entrada.Dequeue(); } }
             if (e != null) { Atiende(e); return true; }
             if (a != null) { Protege(a); return true; }
             Func<bool> p = PintaUno;
@@ -284,7 +330,7 @@ namespace Rocola
             double hasta = Math.Min(ProximoReloj(), AhoraMs + 100);
             Func<double> pp = ProximoPintado;
             if (pp != null) hasta = Math.Min(hasta, pp());
-            senal.WaitOne(Math.Max(1, (int)Math.Ceiling(hasta - AhoraMs)));
+            Duerme(Math.Max(1, (int)Math.Ceiling(hasta - AhoraMs)));
         }
 
         // ---------- el apagado del sistema ----------
