@@ -193,6 +193,7 @@ namespace Rocola
         // una paloma posada en la esquina del disco elegido: aletea cuando se mueve la eleccion
         internal override void Elegido(double a, double b, double m)
         {
+            a -= 1.5 * D.marcoBaja; b += .3 * D.marcoBaja;   // (del segundo renglon en adelante la paloma se corre al hueco: no toca el titulo de arriba)
             double u = Math.Min(m, D.Hace(D.elige));
             if (u < 1) { double k = Math.Sin(D.PI * u); D.Vuelta(I.vuela0, 6, D.t * 2.6, a + 16, b - 16 - 20 * k, new() { h = 74, giro = -.12 * k }); }
             else D.Sp(I.paloma, a + 18, b - 1 + .6 * Math.Sin(D.t * 1.4), new() { h = 33, ay = .97 });
