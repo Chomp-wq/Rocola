@@ -9,6 +9,8 @@
 // POR QUE ES BLOQUEANTE (gc.cpp de .NET 10, generation_to_condemn): (a) la memoria del EQUIPO ocupada pasa de «alta» (90 %) y hay huecos que juntar; (b) los huecos de
 // lo viejo pasan de una parte del monton («fragmentado») y nadie eligiendo (con el modo de «al elegir», SustainedLowLatency, .NET no la hace bloqueante por eso);
 // (c) lo viejo es aun muy chico (al arrancar); (d) alguien la pidio a mano. Aqui se dice cual con los numeros de la propia limpieza.
+// CUANTAS: las cuenta .NET (CollectionCount); las bloqueantes, por su numero. Los numeros de una DE FONDO los lee solo el hilo «memoria» (cada 5 s): el aviso llega
+// antes de que .NET acabe de escribirlos (la limpieza sigue) y contandolas ahi la cuenta salia corrida (4 donde hubo 3: --prueba-mem59 con la maquina cargada).
 // ROCOLA_LIMPIEZAS=1 (pruebas): un renglon por cada limpieza grande, en la salida.
 using System;
 using System.Globalization;
@@ -36,15 +38,18 @@ namespace Rocola
         }
         private static readonly object cerrojo = new object();
         private static readonly Una[] cola = new Una[16]; private static int colaN, colaPerdidas;   // (lo que falta de escribir; el hilo «memoria» lo vacia cada 5 s)
-        private static long indiceB, indiceF, montonF, pedidoAntes;
-        private static int horaTodas, horaBloq, horaRenglones; private static double horaMaxB, horaMaxF; private static long horaOcupada, horaAlta;
-        internal static int Todas, Bloqueantes; internal static double MaxBloqMs, MaxFondoMs;
+        private static long indiceB, indiceF, montonF, montonF2, pedidoAntes;
+        private static int antes, horaAntes, horaBloq, horaRenglones; private static double horaMaxB, horaMaxF; private static long horaOcupada, horaAlta;
+        internal static int Todas { get { return GC.CollectionCount(2) - antes; } }
+        internal static int Bloqueantes, DeFondo; internal static double MaxBloqMs, MaxFondoMs;
         private static bool todas, puesto; private static volatile string haciendo = "";
 
         internal static void Arranca()
         {
             if (puesto) return; puesto = true;
             todas = Environment.GetEnvironmentVariable("ROCOLA_LIMPIEZAS") == "1";
+            antes = horaAntes = GC.CollectionCount(2);
+            GCMemoryInfo f = GC.GetGCMemoryInfo(GCKind.Background); indiceB = GC.GetGCMemoryInfo(GCKind.FullBlocking).Index; indiceF = f.Index; montonF = f.HeapSizeBytes; pedidoAntes = GC.GetTotalAllocatedBytes(false);   // (las de antes no son de esta cuenta)
             Pon();
         }
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -57,18 +62,20 @@ namespace Rocola
             ~Aviso()
             {
                 if (Environment.HasShutdownStarted) return;
-                try { Mira(); } catch { }
+                try { Mira(false); } catch { }
                 GC.ReRegisterForFinalize(this);
             }
         }
-        internal static void Mira()
+        internal static void Mira(bool deFondo)
         {
             lock (cerrojo)
             {
-                GCMemoryInfo b = GC.GetGCMemoryInfo(GCKind.FullBlocking), f = GC.GetGCMemoryInfo(GCKind.Background);
+                GCMemoryInfo b = GC.GetGCMemoryInfo(GCKind.FullBlocking);
                 if (b.Index > 0 && b.Index != indiceB) { indiceB = b.Index; Anota(b, true); }
-                // (el numero de una de fondo ya contada cambia si en medio hubo una chica: es la misma si el monton mide lo mismo, byte por byte)
-                if (f.Index > 0 && f.Index != indiceF) { indiceF = f.Index; if (f.HeapSizeBytes != montonF) { montonF = f.HeapSizeBytes; Anota(f, false); } }
+                if (!deFondo) return;
+                // (el numero de una de fondo ya apuntada cambia si en medio hubo una chica: es la misma si el monton mide lo mismo, byte por byte, que en una de las dos ultimas)
+                GCMemoryInfo f = GC.GetGCMemoryInfo(GCKind.Background);
+                if (f.Index > 0 && f.Index != indiceF) { indiceF = f.Index; if (f.HeapSizeBytes != montonF && f.HeapSizeBytes != montonF2) { montonF2 = montonF; montonF = f.HeapSizeBytes; Anota(f, false); } }
             }
         }
         private static void Anota(GCMemoryInfo g, bool bloqueante)
@@ -82,7 +89,7 @@ namespace Rocola
             lock (cerrojo)
             {
                 u.PedidoMb = (pide - pedidoAntes) >> 20; pedidoAntes = pide;
-                Todas++; horaTodas++; if (bloqueante) { Bloqueantes++; horaBloq++; }
+                if (bloqueante) { Bloqueantes++; horaBloq++; } else DeFondo++;
                 if (bloqueante) { if (u.PausaMs > MaxBloqMs) MaxBloqMs = u.PausaMs; if (u.PausaMs > horaMaxB) horaMaxB = u.PausaMs; }
                 else { if (u.PausaMs > MaxFondoMs) MaxFondoMs = u.PausaMs; if (u.PausaMs > horaMaxF) horaMaxF = u.PausaMs; }
                 if (u.OcupadaMb > horaOcupada) horaOcupada = u.OcupadaMb;
@@ -101,7 +108,7 @@ namespace Rocola
         // en el hilo «memoria», cada 5 s: lo que falta de escribir
         internal static void Escribe()
         {
-            Mira();   // (una de fondo a veces publica sus numeros despues de avisar: se ve aqui)
+            Mira(true);
             while (true)
             {
                 Una u; int perdidas;
@@ -123,9 +130,10 @@ namespace Rocola
             CultureInfo c = CultureInfo.InvariantCulture;
             lock (cerrojo)
             {
-                string s = "; de las grandes (" + horaTodas.ToString(c) + "), " + horaBloq.ToString(c) + " con todo parado (la mayor " + horaMaxB.ToString("0", c) + " ms; de las de fondo, " + horaMaxF.ToString("0", c) + " ms)"
+                int todasYa = GC.CollectionCount(2), horaTodas = todasYa - horaAntes; horaAntes = todasYa;
+                string s = horaTodas == 0 ? "; ninguna limpieza grande" : "; de las grandes (" + horaTodas.ToString(c) + "), " + horaBloq.ToString(c) + " con todo parado (la mayor " + horaMaxB.ToString("0", c) + " ms; de las de fondo, " + horaMaxF.ToString("0", c) + " ms)"
                     + "; lo mas ocupado en el equipo " + horaOcupada.ToString(c) + " MB (es alta desde " + horaAlta.ToString(c) + ")";
-                horaTodas = 0; horaBloq = 0; horaMaxB = 0; horaMaxF = 0; horaOcupada = 0; horaRenglones = 0;
+                horaBloq = 0; horaMaxB = 0; horaMaxF = 0; horaOcupada = 0; horaRenglones = 0;
                 return s;
             }
         }

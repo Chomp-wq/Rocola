@@ -70,17 +70,20 @@ namespace Rocola
 
             // (3) las limpiezas grandes
             RocolaOsLimpiezas.Arranca();
-            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); GC.WaitForPendingFinalizers(); RocolaOsLimpiezas.Mira();
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); GC.WaitForPendingFinalizers(); RocolaOsLimpiezas.Mira(true);
             int b0 = RocolaOsLimpiezas.Bloqueantes, n0 = RocolaOsLimpiezas.Todas;
             for (int i = 0; i < 3; i++) { GC.Collect(2, GCCollectionMode.Forced, true); GC.WaitForPendingFinalizers(); Thread.Sleep(30); }
             es(RocolaOsLimpiezas.Bloqueantes - b0 == 3 && RocolaOsLimpiezas.Todas - n0 == 3, "tres limpiezas grandes pedidas con todo parado: contadas " + (RocolaOsLimpiezas.Bloqueantes - b0) + " bloqueantes de " + (RocolaOsLimpiezas.Todas - n0) + "; la mayor " + RocolaOsLimpiezas.MaxBloqMs.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " ms");
-            b0 = RocolaOsLimpiezas.Bloqueantes; n0 = RocolaOsLimpiezas.Todas; int c0 = GC.CollectionCount(2);
-            for (int i = 0; i < 3; i++) { GC.Collect(2, GCCollectionMode.Forced, false); Thread.Sleep(250); GC.WaitForPendingFinalizers(); RocolaOsLimpiezas.Mira(); }
-            es(RocolaOsLimpiezas.Todas - n0 == GC.CollectionCount(2) - c0 && RocolaOsLimpiezas.Todas - n0 >= 1, "tres pedidas de fondo: contadas " + (RocolaOsLimpiezas.Todas - n0) + " de " + (GC.CollectionCount(2) - c0) + " (" + (RocolaOsLimpiezas.Bloqueantes - b0) + " con todo parado)");
+            Thread.Sleep(300); GC.WaitForPendingFinalizers(); RocolaOsLimpiezas.Mira(true);   // (que no quede ninguna de antes por apuntar)
+            b0 = RocolaOsLimpiezas.Bloqueantes; n0 = RocolaOsLimpiezas.Todas; int f0 = RocolaOsLimpiezas.DeFondo;
+            for (int i = 0; i < 12; i++) { GC.Collect(2, GCCollectionMode.Forced, false); Thread.Sleep(i < 3 ? 250 : 40); if (i < 3) GC.WaitForPendingFinalizers(); RocolaOsLimpiezas.Mira(true); }
+            Thread.Sleep(250); RocolaOsLimpiezas.Mira(true);
+            int nf = RocolaOsLimpiezas.DeFondo - f0, nb = RocolaOsLimpiezas.Bloqueantes - b0, nt = RocolaOsLimpiezas.Todas - n0;
+            es(nf >= 1 && nf + nb <= nt, "doce pedidas de fondo: .NET hizo " + nt + "; apuntadas " + nf + " de fondo y " + nb + " con todo parado (nunca mas de las que hubo)");
             string h = RocolaOsLimpiezas.Hora(); es(h.Contains(" con todo parado (la mayor ", StringComparison.Ordinal), "el renglon de cada hora: " + h);
             string re = RocolaOsLimpiezas.Renglon(new RocolaOsLimpiezas.Una { Indice = 7, Bloqueante = true, PausaMs = 146.2, OcupadaMb = 2310, AltaMb = 2198, TotalMb = 2442, MontonMb = 375, VivoMb = 312, HuecosMb = 63, PedidoMb = 40, Compacto = true }, "en un disco");
             es(re.Contains("146 ms, bloqueante: la memoria del equipo estaba alta, compacto", StringComparison.Ordinal), "el renglon de una larga: " + re);
-            long by0 = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 1000; i++) RocolaOsLimpiezas.Mira(); long por = (GC.GetAllocatedBytesForCurrentThread() - by0) / 1000;
+            long by0 = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 1000; i++) RocolaOsLimpiezas.Mira(true); long por = (GC.GetAllocatedBytesForCurrentThread() - by0) / 1000;
             es(por < 2048, "cada mirada pide " + por + " bytes");
             {   // (4) el arreglo de leer portadas: de un lector al siguiente, y nunca dos a la vez
                 string dir = Path.Combine(Path.GetTempPath(), "mem59-" + Environment.ProcessId); Directory.CreateDirectory(dir);
