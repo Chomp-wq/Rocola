@@ -133,6 +133,7 @@ namespace Rocola
         {
             internal InfPieza Pieza; internal string Por = ""; internal int Candidatas;
             internal readonly int Id = System.Threading.Interlocked.Increment(ref rocolaOsInfIds);   // (para quitarla o subirla desde el celular)
+            internal bool Mirada;                                               // (ya se comprobo que cabe: RocolaOsInfSacaLasQueNoCaben)
             internal InfEleccion Repuesto;                                      // (fiesta-4) con una de Spotify: la mejor de tu musica
             internal double Objetivo = -1;                                       // la intensidad que se buscaba (-1: no se sabia)
             internal readonly List<InfPieza> Medir = new List<InfPieza>();       // las de tu musica mejor puestas que aun no tienen su intensidad medida

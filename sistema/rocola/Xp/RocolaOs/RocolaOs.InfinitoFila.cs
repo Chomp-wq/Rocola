@@ -92,7 +92,7 @@ namespace Rocola
         // volvia con «Deshacer» ya no estaba en el conjunto (si fallaba, regalaba un credito).
 
         // ================================================================== lo que sono (las ultimas 12 h; se guarda para un reinicio a media fiesta)
-        private sealed class InfVisto { internal string Clave = "", Llave = "", ArtKey = "", TitKey = "", Titulo = "", Artista = "", GeneroCrudo = ""; internal long Ms; internal bool Manual, DeInf, Spotify; }
+        private sealed class InfVisto { internal string Clave = "", Llave = "", ArtKey = "", TitKey = "", Titulo = "", Artista = "", GeneroCrudo = ""; internal long Ms; internal bool Manual, DeInf, Spotify, Pensada; }
         private readonly List<InfVisto> rocolaOsInfVistos = new List<InfVisto>();
         private PlayItem rocolaOsInfVisto;
         private long rocolaOsInfVistoMs; private double rocolaOsInfVistoDura;
@@ -152,6 +152,7 @@ namespace Rocola
             string firma = RocolaOsInfFirma();
             bool tiempo = n == null || (resta >= 0 && resta <= RocolaOsInfEntraSeg) || (n.IsVideo == false && resta < 0);
             bool pensando, viejas, hay; InfEleccion lista = null; int cuantas; bool falta;
+            RocolaOsInfSacaLasQueNoCaben();
             lock (rocolaOsInfCerrojo)
             {
                 pensando = rocolaOsInfPensando; hay = rocolaOsInfPensadas.Count > 0;
@@ -230,10 +231,26 @@ namespace Rocola
         internal bool RocolaOsInfSiguienteQuita(string clave)
         {
             lock (rocolaOsInfCerrojo)
-                for (int i = 0; i < rocolaOsInfPensadas.Count; i++)
-                    if (rocolaOsInfPensadas[i].Pieza.Clave == clave) { rocolaOsInfPensadas.RemoveAt(i); rocolaOsInfTachadas.Add(clave); return true; }
-            return false;
+            {
+                if (rocolaOsInfPensadas.RemoveAll(p => p.Pieza.Clave == clave) == 0) return false;
+                rocolaOsInfTachadas.Add(clave); return true;
+            }
         }
+        // las pensadas de tu musica que RocolaOsInfPone no dejaria entrar (danada, o fuera de 1:30 a 8 min) salen de la lista al verlas, no cuando les toca: el celular
+        // las ensenaba y al subirlas decia «Esa no se pudo poner». En el hilo de la pantalla (la duracion es la que XP ya sabe); cada una se mira una vez
+        private void RocolaOsInfSacaLasQueNoCaben()
+        {
+            lock (rocolaOsInfCerrojo)
+                for (int i = rocolaOsInfPensadas.Count - 1; i >= 0; i--)
+                {
+                    InfEleccion e = rocolaOsInfPensadas[i];
+                    if (e.Mirada) continue;
+                    e.Mirada = true;
+                    if (e.Pieza.Ruta == null || (e.Pieza.T != null && !EstaDanada(e.Pieza.T.Path) && !RocolaOsInfFueraDeTiempo(e.Pieza.T.Path))) continue;
+                    rocolaOsInfPensadas.RemoveAt(i); rocolaOsInfTachadas.Add(e.Pieza.Clave);
+                }
+        }
+        private bool RocolaOsInfFueraDeTiempo(string ruta) { double ms = SegundosDe(ruta) * 1000.0; return ms > 0 && (ms < RocolaOsInfMinMs || ms > RocolaOsInfMaxMs); }
         internal bool RocolaOsInfSiguienteToma(string clave)
         {
             InfEleccion e = RocolaOsInfTomaLista(clave);
@@ -456,7 +473,7 @@ namespace Rocola
                 {
                     InfPieza x = pe.Pieza;
                     InfVisto v = RocolaOsInfVistoDe(x.Titulo, x.Artista, x.Ruta ?? x.Uri ?? "", x.GeneroCrudo);
-                    v.ArtKey = x.ArtKey; v.TitKey = x.TitKey; v.Clave = x.Clave; v.DeInf = true; v.Ms = ahoraUtc;
+                    v.ArtKey = x.ArtKey; v.TitKey = x.TitKey; v.Clave = x.Clave; v.DeInf = true; v.Pensada = true; v.Ms = ahoraUtc;
                     vistos.Add(v);
                 }
             }
@@ -534,7 +551,8 @@ namespace Rocola
                 int n; if (v.ArtKey.Length > 0) { ped.VecesNoche.TryGetValue(v.ArtKey, out n); ped.VecesNoche[v.ArtKey] = n + 1; }
             }
             for (int i = vistos.Count - 1; i >= 0 && ped.UltimosArtistas.Count < 3; i--) if (vistos[i].ArtKey.Length > 0) ped.UltimosArtistas.Add(vistos[i].ArtKey);
-            for (int i = vistos.Count - 1, m = 0; i >= 0 && m < 2; i--, m++) { ped.MuyRecientes.Add(vistos[i].Clave); if (vistos[i].Llave.Length > 0) ped.MuyRecientes.Add(vistos[i].Llave); }
+            // (y las cinco pensadas, todas: con poca musica se volvia a pensar una que ya estaba en la lista, salia repetida y «quitar» quitaba la otra)
+            for (int i = vistos.Count - 1, m = 0; i >= 0 && (m < 2 || vistos[i].Pensada); i--, m++) { ped.MuyRecientes.Add(vistos[i].Clave); if (vistos[i].Llave.Length > 0) ped.MuyRecientes.Add(vistos[i].Llave); }
         }
 
         // ================================================================== meterla en la fila (en el hilo de la pantalla)
@@ -547,7 +565,7 @@ namespace Rocola
                 if (x.T == null || EstaDanada(x.T.Path)) return false;
                 // (infinito-b5) el limite de 1:30 a 8 min tambien en tu musica: la duracion que XP ya sabe (un popurri de una hora no entra)
                 double dura = SegundosDe(x.T.Path) * 1000.0;
-                if (dura > 0 && (dura < RocolaOsInfMinMs || dura > RocolaOsInfMaxMs)) { RocolaOs.Apunta(RocolaOsInfFuncion, "«" + x.Titulo + "» dura " + (dura / 1000).ToString("0", CultureInfo.InvariantCulture) + " s: no entra"); return false; }
+                if (RocolaOsInfFueraDeTiempo(x.T.Path)) { RocolaOs.Apunta(RocolaOsInfFuncion, "«" + x.Titulo + "» dura " + (dura / 1000).ToString("0", CultureInfo.InvariantCulture) + " s: no entra"); return false; }
                 it = new PlayItem(); it.IsVideo = false; it.Song = x.T; it.Disc = RocolaOsDoradoDisco(x.T, x.D);
             }
             else
@@ -747,7 +765,7 @@ namespace Rocola
                         rocolaOsInfFalloFirma = ped.Firma + "|" + ped.Suena; rocolaOsInfFalloHasta = Environment.TickCount64 + (ped.Extra ? 60000 : 10000);
                         // (una vez por motivo, y de nuevo a los 5 min: no un renglon por segundo)
                         if (por != rocolaOsInfFalloDicho || Environment.TickCount64 - rocolaOsInfFalloDichoMs > 300000)
-                        { rocolaOsInfFalloDicho = por; rocolaOsInfFalloDichoMs = Environment.TickCount64; RocolaOs.Apunta(RocolaOsInfFuncion, "no se encontro que poner (" + por + ", " + ms + " ms); se vuelve a intentar cada 10 s"); }
+                        { rocolaOsInfFalloDicho = por; rocolaOsInfFalloDichoMs = Environment.TickCount64; RocolaOs.Apunta(RocolaOsInfFuncion, (ped.Extra ? "no hay otra que pensar, ademas de las que ya estan (" + por + ", " + ms + " ms); se vuelve a intentar cada minuto" : "no se encontro que poner (" + por + ", " + ms + " ms); se vuelve a intentar cada 10 s")); }
                     }
                     else rocolaOsInfFalloDicho = "";
                 }

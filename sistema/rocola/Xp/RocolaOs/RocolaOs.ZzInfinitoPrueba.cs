@@ -444,6 +444,34 @@ namespace Rocola
                 InfSi("pasadas 12 h ya no cuenta", q.Semillas.Count == 0 && q.Recientes.Count == 0);
             }
 
+            // ---------- (24-12-2026) CON POCA MUSICA la que sigue nunca es una de las ya pensadas (salia dos veces en «lo que sigue» y «quitar» quitaba la otra)
+            {
+                Random az = new Random(5); InfIndice qx = new InfIndice(); string[] suyas = { "Uno", "Dos", "Tres", "Cuatro" };
+                foreach (string ar in suyas) InfLocal(qx, ar, "Rock", 1990, "MX", "A de " + ar, "B de " + ar);
+                RocolaOsInfCierraIndice(qx, new List<InfGusto>());
+                int repe = 0, hubo = 0, demas = 0; long ms = 9000000000L;
+                for (int i = 0; i < 200; i++)
+                {
+                    int van = 3 + i % 4;   // (de 3 a 6 pensadas mas la que suena, de 8 canciones)
+                    List<string> todas = new List<string>(); foreach (string ar in suyas) { todas.Add("A de " + ar + "|" + ar); todas.Add("B de " + ar + "|" + ar); }
+                    List<InfVisto> v = new List<InfVisto>(); HashSet<string> pensadas = new HashSet<string>();
+                    for (int k = 0; k <= van; k++)
+                    {
+                        int c = az.Next(todas.Count); string[] t = todas[c].Split('|'); todas.RemoveAt(c);
+                        InfVisto x = RocolaOsInfVistoDe(t[0], t[1], "/m/" + t[1] + "/" + t[0] + ".mp3", ""); x.Ms = ms; x.Manual = k == 0; x.DeInf = k > 0; x.Pensada = k > 0; v.Add(x);
+                        if (k > 0) pensadas.Add(x.Clave);
+                    }
+                    InfPedido p = new InfPedido(); RocolaOsInfHistoria(p, v, ms); p.Extra = true;
+                    InfEleccion e = RocolaOsInfElige(qx, p, az, null);
+                    if (e.Pieza == null) continue;
+                    hubo++; if (pensadas.Contains(e.Pieza.Clave)) repe++;
+                    for (int k = 0; k < 8 - van - 1; k++) { InfVisto x = RocolaOsInfVistoDe(todas[k].Split('|')[0], todas[k].Split('|')[1], "", ""); x.Ms = ms; x.DeInf = x.Pensada = true; v.Add(x); }
+                    p = new InfPedido(); RocolaOsInfHistoria(p, v, ms); p.Extra = true; e = RocolaOsInfElige(qx, p, az, null);
+                    if (e.Pieza != null && e.Pieza.Clave != v[0].Clave) demas++;
+                }
+                InfSi("con poca musica no se piensa otra vez una que ya espera (" + repe + " de " + hubo + "), y con todas esperando no hay otra (" + demas + ")", hubo == 200 && repe == 0 && demas == 0);
+            }
+
             // ---------- (infinito-2) 200 SEGUIDAS SIN REPETIR con bastante musica, y con 40 nunca callada
             {
                 Func<int, int, Random, int[]> corre = delegate (int artistas, int canciones, Random az)

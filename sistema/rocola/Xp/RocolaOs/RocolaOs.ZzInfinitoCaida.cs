@@ -57,7 +57,7 @@ namespace Rocola
                         while (f.rocolaOsInfPensadas.Count < RocolaOsInfPensadasMax)   // (como RocolaOsInfPide y el hilo del cerebro)
                         {
                             List<InfVisto> vistos = new List<InfVisto>(f.rocolaOsInfVistos);
-                            foreach (InfEleccion pe in f.rocolaOsInfPensadas) { InfPieza x = pe.Pieza; InfVisto v = RocolaOsInfVistoDe(x.Titulo, x.Artista, x.Ruta ?? x.Uri ?? "", ""); v.ArtKey = x.ArtKey; v.TitKey = x.TitKey; v.Clave = x.Clave; v.DeInf = true; v.Ms = ms; vistos.Add(v); }
+                            foreach (InfEleccion pe in f.rocolaOsInfPensadas) { InfPieza x = pe.Pieza; InfVisto v = RocolaOsInfVistoDe(x.Titulo, x.Artista, x.Ruta ?? x.Uri ?? "", ""); v.ArtKey = x.ArtKey; v.TitKey = x.TitKey; v.Clave = x.Clave; v.DeInf = true; v.Pensada = true; v.Ms = ms; vistos.Add(v); }
                             InfPedido ped = new InfPedido(); RocolaOsInfHistoria(ped, vistos, ms); ped.SpotifyOk = !caido; ped.Extra = f.rocolaOsInfPensadas.Count > 0;
                             InfEleccion e = RocolaOsInfElige(ix, ped, rnd, f.rocolaOsInfNoEstan);
                             if (e.Pieza == null) break;
