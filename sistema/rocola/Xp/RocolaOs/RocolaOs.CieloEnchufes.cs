@@ -86,6 +86,8 @@ namespace Rocola
         internal string Quien = "?"; internal int Orden; internal bool Caido;
         internal abstract bool Activo { get; }
         internal abstract void Columna(GpuPanel p, int i, float fx, float nivel, bool suelo, int puntos);
+        // (la 60) todas las columnas de una vez (RocolaOs.AuroraColumnas60.cs): lo mismo que Columna una por una
+        internal virtual void Columnas(GpuPanel p, int puntos, float[] fx, float[] nivel, bool suelo) { for (int i = 0; i < puntos; i++) Columna(p, i, fx[i], nivel[i], suelo, puntos); }
     }
     // EL COLOR DE LA FUGAZ DE FESTEJO (gancho g139; la de XP es dorada, 0x00FFE08A): FI3 la de la fecha, FI6 confeti.
     internal abstract class RocolaOsCieloFugaz

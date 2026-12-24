@@ -148,6 +148,7 @@ namespace Rocola
         internal override bool Activo { get { return RocolaOsCieloFiestas.AuroraActiva(RocolaOsCielo.Foto); } }
         internal override void Columna(GpuPanel p, int i, float fx, float nivel, bool suelo, int puntos)
         { p.RocolaOsFiestaColumna(RocolaOsCieloFiestas.Colores(RocolaOsCielo.Foto), i, fx, nivel, suelo, puntos); }
+        internal override void Columnas(GpuPanel p, int puntos, float[] fx, float[] nivel, bool suelo) { p.RocolaOsFiestaColumnas(RocolaOsCieloFiestas.Colores(RocolaOsCielo.Foto), puntos, fx, nivel, suelo); }
 
         internal static void TineRaya(float fx, ref float r, ref float g, ref float b)
         {

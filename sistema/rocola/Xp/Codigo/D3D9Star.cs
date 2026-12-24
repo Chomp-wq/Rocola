@@ -4357,7 +4357,7 @@ namespace Rocola
             // el ancho y la paleta de la portada da el color de partida de cada franja; se guarda y solo se rehace
             // cuando cambia algo de eso (AurBases, en DibujoLigeroGpu.cs).
             AurBases(au, puntos);
-            for (int i = 0; i < puntos; i++)
+            if (!RocolaOsAurColumnas(au, puntos, t, suelo)) for (int i = 0; i < puntos; i++)   // ROCOLA OS g2740: (XP) for (int i = 0; i < puntos; i++) — (la 60, pan) las mismas cuentas de cuatro en cuatro columnas, bit por bit (RocolaOs/RocolaOs.AuroraColumnas60.cs); sin ROCOLA_OS, este ciclo
             {
                 float fx = (float)i / AurCols;
                 float v = AurPerfilColumna(au.B, i, AuroraBandas);

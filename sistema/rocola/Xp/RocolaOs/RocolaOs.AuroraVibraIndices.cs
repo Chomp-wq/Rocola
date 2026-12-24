@@ -23,6 +23,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Rocola.Pantalla;
 
 namespace Rocola
@@ -111,7 +112,23 @@ namespace Rocola
             if (!verticesSinSoporte && tris * 3 <= 196608 && verticesModo == 0 && (verticesPruebaTris == 0 || verticesPruebaTris == tris)) return false;
             return true;
         }
-        internal bool RocolaOsDrawMeshAddIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris, int mezcla = 2)
+        // (la 60, pan) LOS INDICES, UNA VEZ EN LA TARJETA. 'fijos': quien llama no vuelve a escribir en ese arreglo (con otra malla, otro arreglo): sus indices van
+        // a un bufer de la tarjeta la primera vez y los cuadros siguientes no se mandan (eran 67 KB por cuadro entre las dos mallas, y Mesa los recorria enteros
+        // para saber que puntos mandar). Uno por mezcla (las lineas suman luz, el relleno va encima). Sin bufer, como antes.
+        private readonly ushort[][] idxFijosDe = new ushort[2][]; private readonly int[] idxFijosN = new int[2]; private readonly uint[] idxFijosBufer = new uint[2];
+        private uint IdxFijos(ushort[] idx, int n, int mezcla)
+        {
+            int k = mezcla == 2 ? 0 : 1;
+            if (ReferenceEquals(idxFijosDe[k], idx) && idxFijosN[k] == n) return idxFijosBufer[k];
+            uint b = idxFijosBufer[k];
+            if (b == 0) { GL.GenBuffers(1, &b); idxFijosBufer[k] = b; if (b == 0) return 0; }
+            GL.BindBuffer(GlMas.ELEMENT_ARRAY_BUFFER, b);
+            fixed (ushort* p = idx) GL.BufferData(GlMas.ELEMENT_ARRAY_BUFFER, (IntPtr)(n * 2), p, GlMas.STATIC_DRAW);
+            GL.BindBuffer(GlMas.ELEMENT_ARRAY_BUFFER, 0);
+            idxFijosDe[k] = idx; idxFijosN[k] = n;
+            return b;
+        }
+        internal bool RocolaOsDrawMeshAddIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris, int mezcla = 2, bool fijos = false)
         {
             // lo que no se sabe que da lo mismo (antes de tocar ningun estado)
             if (puntos == null || idx == null || (long)tris * 3 > idx.Length || !inScene || !RocolaOsIdxAcepta(nPuntos, tris)) return false;
@@ -133,11 +150,12 @@ namespace Rocola
             try
             {
                 if (comprueba) while (GlMas.GetError() != 0) { }
+                uint enTarjeta = fijos ? IdxFijos(idx, tris * 3, mezcla) : 0;
                 fixed (Tarjeta.Vtx* pp = p)
                 fixed (ushort* pi = idx)
                 {
-                    if (!cliente && !IdxDeBufer(pp, nPuntos, pi, tris)) cliente = true;   // (sin bufer: como DibujaVertices, a la memoria del programa)
-                    if (cliente) sombreadores.TriangulosIndices((IntPtr)pp, pi, tris * 3, destAncho, destAlto);
+                    if (!cliente && !IdxDeBufer(pp, nPuntos, pi, tris, enTarjeta)) cliente = true;   // (sin bufer: como DibujaVertices, a la memoria del programa)
+                    if (cliente) sombreadores.TriangulosIndices((IntPtr)pp, pi, tris * 3, destAncho, destAlto, enTarjeta);
                 }
                 if (comprueba)
                 {
@@ -157,7 +175,7 @@ namespace Rocola
             }
         }
         // DibujaVertices con los puntos: el mismo anillo (DYNAMIC, DISCARD al volver al principio, NOOVERWRITE despues). False: no hay bufer.
-        private bool IdxDeBufer(Tarjeta.Vtx* pp, int n, ushort* pi, int tris)
+        private bool IdxDeBufer(Tarjeta.Vtx* pp, int n, ushort* pi, int tris, uint enTarjeta)
         {
             if (verticesGpu == IntPtr.Zero || n > verticesCap)
             {
@@ -169,7 +187,7 @@ namespace Rocola
             if (verticesPos + n > verticesCap) verticesPos = 0;
             SubeVertices((uint)verticesGpu, verticesPos * Tarjeta.VtxSize, n * Tarjeta.VtxSize, (IntPtr)pp, verticesPos == 0);
             GL.BindBuffer(GL.ARRAY_BUFFER, (uint)verticesGpu);
-            try { sombreadores.TriangulosIndicesDeBufer(verticesPos, pi, tris * 3, destAncho, destAlto); }
+            try { sombreadores.TriangulosIndicesDeBufer(verticesPos, pi, tris * 3, destAncho, destAlto, enTarjeta); }
             finally { GL.BindBuffer(GL.ARRAY_BUFFER, 0); }
             verticesPos += n;
             return true;
@@ -182,8 +200,8 @@ namespace Rocola
     internal sealed partial class GpuStarfield
     {
         // (RocolaOsVibraPinta) True: hecho (sin dispositivo no hay nada que dibujar, como DrawMeshAdd). False: el que llama dibuja la lista de siempre.
-        internal bool RocolaOsDrawMeshAddIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris) { return !Ok || gpu.RocolaOsDrawMeshAddIdx(puntos, nPuntos, idx, tris); }
-        internal bool RocolaOsDrawMeshIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris) { return !Ok || gpu.RocolaOsDrawMeshAddIdx(puntos, nPuntos, idx, tris, 3); }
+        internal bool RocolaOsDrawMeshAddIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris) { return !Ok || gpu.RocolaOsDrawMeshAddIdx(puntos, nPuntos, idx, tris, 2, true); }
+        internal bool RocolaOsDrawMeshIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris) { return !Ok || gpu.RocolaOsDrawMeshAddIdx(puntos, nPuntos, idx, tris, 3, true); }
         internal bool RocolaOsIdxAcepta(int nPuntos, int tris) { return Ok && gpu.RocolaOsIdxAcepta(nPuntos, tris); }
     }
 
@@ -199,7 +217,13 @@ namespace Rocola
         // vertices que AurBanda (por banda: izquierda arriba, derecha arriba, izquierda abajo, derecha arriba, derecha abajo, izquierda abajo). El punto de la
         // columna j es el de la derecha del tramo j y el de la izquierda del tramo j+1: su x (-8 + j*paso con paso entero) es un entero exacto en float, igual
         // por los dos lados, y su altura y sus colores salen de la misma columna. Devuelve cuantos puntos; nIdx, cuantos indices (= los vertices de antes).
-        internal static int RocolaOsVibraArmaIdx(Tarjeta.Vtx[] v, ushort[] idx, out int nIdx, float[] hs, uint[] cPie, uint[] cPunta, float[] bRaya, float[] bFilo, float ancho, float ejeY,
+        //
+        // (la 60, pan) CON MENOS TRABAJO Y LOS MISMOS PUNTOS, BIT POR BIT: los senos de dos en dos (RocolaOsCuentas), las lineas de cuatro en cuatro columnas,
+        // y en cada muestra solo se escribe lo que cambia (la altura y el color de cada punto): el ancho, la z, la w, la textura y los indices solo dependen
+        // de cuantos tramos hay y se escriben cuando eso cambia. 'v' e 'idx' son de quien llama: no se tocan fuera de aqui (se recuerdan por su referencia).
+        [ThreadStatic] private static Tarjeta.Vtx[] vHechoV; [ThreadStatic] private static ushort[] vHechoI; [ThreadStatic] private static int vHechoSegs, vHechoPaso, vHechoISegs;
+        [ThreadStatic] private static double[] vS; [ThreadStatic] private static float[] vF; [ThreadStatic] private static uint[] vU; [ThreadStatic] private static int vLargo;
+        internal static unsafe int RocolaOsVibraArmaIdx(Tarjeta.Vtx[] v, ushort[] idx, out int nIdx, float[] hs, uint[] cPie, uint[] cPunta, float[] bRaya, float[] bFilo, float ancho, float ejeY,
             float[] e, double t, float calma, int paso, float luz = 1f, float alto = 400f, float dim = 1f, float luzArriba = -1f)
         {
             float[] amp = vAmp ?? (vAmp = new float[8]), fase = vFase ?? (vFase = new float[8]), k2 = vK2 ?? (vK2 = new float[8]);
@@ -211,77 +235,149 @@ namespace Rocola
                 fase[b] = (float)(ph - dos * Math.Floor(ph / dos));
                 k2[b] = (float)(dos / RocolaOsAuroraVibra.Onda[b]);
             }
-            int segs = (int)Math.Ceiling((ancho + 16f) / paso);
-            int n = 0, ni = 0;
-            if (vYy == null || vYy.Length < segs + 1) { vYy = new float[segs + 1]; vKk = new float[segs + 1]; vTonos = new uint[segs + 1]; vNucleos = new uint[segs + 1]; }
-            float[] yy = vYy, kk = vKk; uint[] tonos = vTonos, nucleos = vNucleos;
-            if (vSinT == null || vSinT.Length < 8 * (segs + 1)) { vSinT = new double[8 * (segs + 1)]; vCosT = new double[8 * (segs + 1)]; }
+            int segs = (int)Math.Ceiling((ancho + 16f) / paso), puntos = segs + 1, m = RocolaOsCuentas.De4(puntos), np = RocolaOsVibraPuntos(segs);
+            nIdx = 3 * RocolaOsVibraTris(segs);
+            if (v.Length < np || idx.Length < nIdx || np > 65536) throw new ArgumentException("la malla de la aurora no cabe");
             if (vSdl == null)
             {
                 vSdl = new double[8 * RocolaOsAuroraVibra.Lineas]; vCdl = new double[8 * RocolaOsAuroraVibra.Lineas];
                 for (int li = 0; li < RocolaOsAuroraVibra.Lineas; li++)
                     for (int b = 0; b < 8; b++) { double d = (double)(li * 0.45f + b * 1.9f); vSdl[li * 8 + b] = Math.Sin(d); vCdl[li * 8 + b] = Math.Cos(d); }
             }
-            if (vSpan0 == null || vSpan0.Length < segs + 1) { vSpan0 = new float[segs + 1]; vK0 = new float[segs + 1]; vCol = new int[segs + 1]; }
-            double[] sinT = vSinT, cosT = vCosT, sdl = vSdl, cdl = vCdl; float[] span0 = vSpan0, k0 = vK0; int[] cols = vCol;
+            if (vS == null || vLargo != m) { vS = new double[16 * m]; vF = new float[11 * m]; vU = new uint[5 * m]; vLargo = m; }
+            if (!ReferenceEquals(vHechoI, idx) || vHechoISegs != segs) { RocolaOsVibraIdxFijos(idx, segs); vHechoI = idx; vHechoISegs = segs; }
+            fixed (Tarjeta.Vtx* pv = v) fixed (double* pd = vS, sdl0 = vSdl, cdl0 = vCdl) fixed (float* pf = vF) fixed (uint* pu = vU)
+            {
+                if (!ReferenceEquals(vHechoV, v) || vHechoSegs != segs || vHechoPaso != paso)
+                {
+                    int k = 0;
+                    for (int li = RocolaOsAuroraVibra.Lineas - 1; li >= 0; li--)
+                    {
+                        int filas = li == 0 || li == RocolaOsAuroraVibra.Lineas - 1 ? 6 : 5;
+                        for (int j = 0; j <= segs; j++) { float xc = -8f + j * paso; for (int f = 0; f < filas; f++) AurV3(ref pv[k++], xc, 0f, 0u); }
+                    }
+                    vHechoV = v; vHechoSegs = segs; vHechoPaso = paso;
+                }
+                // lo que no depende de la linea, una vez por columna
+                double* sinT = pd, cosT = pd + 8 * m;
+                float* span0 = pf, k0 = pf + m, y = pf + 2 * m, w = pf + 3 * m, xf = pf + 4 * m, r0 = pf + 5 * m, g0 = pf + 6 * m, b0 = pf + 7 * m, dr = pf + 8 * m, dg = pf + 9 * m, db = pf + 10 * m;
+                uint* c0 = pu, c1 = pu + m, c2 = pu + 2 * m, pie = pu + 3 * m, punta = pu + 4 * m;
+                for (int j = 0; j <= segs; j++)
+                {
+                    float x = -8f + j * paso;
+                    float p = x / ancho * AurCols; if (p < 0f) p = 0f; else if (p > AurCols) p = AurCols;
+                    int i = (int)p; float u = p - i; if (i >= AurCols) { i = AurCols; u = 0f; }
+                    float sp = AurCurvaH(hs, i, u) - AurLineaAlza; if (sp < 0f) sp = 0f; span0[j] = sp;
+                    int c = (int)(p + 0.5f); if (c > AurCols) c = AurCols;
+                    float lv = (hs[c] / alto - 0.2f) / 0.8f; if (lv < 0f) lv = 0f; else if (lv > 1f) lv = 1f;
+                    k0[j] = (0.9f + 0.3f * lv) * (0.8f + 0.2f * dim);
+                    xf[j] = x; pie[j] = cPie[c]; punta[j] = cPunta[c];
+                }
+                for (int j = puntos; j < m; j++) { span0[j] = span0[segs]; k0[j] = k0[segs]; xf[j] = xf[segs]; pie[j] = pie[segs]; punta[j] = punta[segs]; }
+                for (int j = 0; j < m; j += 4)
+                {
+                    Vector128<float> r, g, bl, r1, g1, bl1;
+                    RocolaOsCuentas.Canales(Vector128.Load(pie + j), out r, out g, out bl); RocolaOsCuentas.Canales(Vector128.Load(punta + j), out r1, out g1, out bl1);
+                    r.Store(r0 + j); g.Store(g0 + j); bl.Store(b0 + j); (r1 - r).Store(dr + j); (g1 - g).Store(dg + j); (bl1 - bl).Store(db + j);
+                }
+                for (int b = 0; b < 8; b++)
+                {
+                    Vector128<float> vk = Vector128.Create(k2[b]), vf = Vector128.Create(fase[b]); double* sb = sinT + b * m, cb = cosT + b * m;
+                    for (int j = 0; j < m; j += 4)
+                    {
+                        Vector128<float> a = vk * Vector128.Load(xf + j) + vf;   // (en float, como k2*x + fase)
+                        Vector128<double> s, c;
+                        RocolaOsCuentas.Seno2(Vector128.WidenLower(a), out s, out c); s.Store(sb + j); c.Store(cb + j);
+                        RocolaOsCuentas.Seno2(Vector128.WidenUpper(a), out s, out c); s.Store(sb + j + 2); c.Store(cb + j + 2);
+                    }
+                }
+                float nucleoBlanco = RocolaOsCieloFiestas.NucleoBlanco(), calmaL = calma >= 1f ? 1f : calma;
+                Vector128<float> uno = Vector128<float>.One, v255 = Vector128.Create(255f);
+                Vector128<double> margen = Vector128.Create(RocolaOsCuentas.Margen);
+                Tarjeta.Vtx* o = pv;
+                for (int li = RocolaOsAuroraVibra.Lineas - 1; li >= 0; li--)
+                {
+                    float f = RocolaOsAuroraVibra.Fraccion[li]; bool arriba = li == RocolaOsAuroraVibra.Lineas - 1, abajo = li == 0;
+                    float amL = arriba ? 0.55f : (0.75f - 0.2f * f); if (abajo) amL = 1f;
+                    float ond = (abajo ? 1f : 0.8f) * (1f - li * 0.06f);
+                    float al = arriba ? 1f : (abajo ? 0.95f : 0.55f + 0.25f * f);
+                    float coreA0 = arriba ? 0.88f : (abajo ? 0.9f : 0.62f), haloA0 = coreA0 * 0.45f;
+                    float blanco = arriba ? 0.45f : (abajo ? 0.5f : 0.28f);
+                    float hw = arriba ? 13f : (abajo ? 11f : 4.5f), mh = arriba ? 5f : (abajo ? 4f : 1.8f), cw = arriba ? 1.6f : (abajo ? 1.4f : 0f);
+                    float luzL = luzArriba < 0f ? luz : luz + (luzArriba - luz) * f;
+                    // la onda de esta linea: la suma de las ocho bandas, en su orden
+                    double* sd = sdl0 + li * 8, cd = cdl0 + li * 8;
+                    bool duda = false;
+                    for (int j = 0; j < m; j += 4)
+                    {
+                        Vector128<float> sw = Vector128<float>.Zero, malo = Vector128<float>.Zero;
+                        for (int b = 0; b < 8; b++)
+                        {
+                            Vector128<double> vc = Vector128.Create(cd[b]), vs = Vector128.Create(sd[b]);
+                            double* sb = sinT + b * m + j, cb = cosT + b * m + j;
+                            Vector128<double> d0 = Vector128.Load(sb) * vc + Vector128.Load(cb) * vs, d1 = Vector128.Load(sb + 2) * vc + Vector128.Load(cb + 2) * vs;
+                            Vector128<float> fa = Vector128.Narrow(d0 - margen, d1 - margen), fb = Vector128.Narrow(d0 + margen, d1 + margen);
+                            malo |= fa ^ fb;
+                            sw += Vector128.Create(amp[b]) * fa;
+                        }
+                        if (malo.AsInt32() != Vector128<int>.Zero) duda = true;
+                        sw.Store(w + j);
+                    }
+                    if (duda) RocolaOsVibraOndaExacta(w, segs, li, amp, fase, k2, paso);
+                    float bn = blanco * nucleoBlanco; if (bn > 1f) bn = 1f;
+                    Vector128<float> vF0 = Vector128.Create(f), eje1 = Vector128.Create(ejeY - 1f), eje3 = Vector128.Create(ejeY - 3f), vAm = Vector128.Create(amL), vOnd = Vector128.Create(ond), vBn = Vector128.Create(bn);
+                    Vector128<float> vAl = Vector128.Create(al), vCal = Vector128.Create(calmaL), vLuz = Vector128.Create(luzL), vHalo = Vector128.Create(haloA0), vCore = Vector128.Create(coreA0);
+                    for (int j = 0; j < m; j += 4)
+                    {
+                        Vector128<float> yy = eje1 - Vector128.Load(span0 + j) * vF0 + Vector128.Load(w + j) * vAm * vOnd;
+                        if (!abajo) yy = Vector128.ConditionalSelect(Vector128.GreaterThan(yy, eje3), eje3, yy);
+                        yy.Store(y + j);
+                        // AurLerpRgb y AurNeon
+                        Vector128<float> r = Vector128.Truncate(Vector128.Load(r0 + j) + Vector128.Load(dr + j) * vF0), g = Vector128.Truncate(Vector128.Load(g0 + j) + Vector128.Load(dg + j) * vF0), bl = Vector128.Truncate(Vector128.Load(b0 + j) + Vector128.Load(db + j) * vF0);
+                        Vector128<uint> tono = RocolaOsCuentas.Junta(r, g, bl), nucleo = bn <= 0f ? tono : RocolaOsCuentas.Junta(r + (v255 - r) * vBn, g + (v255 - g) * vBn, bl + (v255 - bl) * vBn);
+                        Vector128<float> kk = Vector128.Load(k0 + j) * vAl * vCal * vLuz, h = vHalo * kk, c = vCore * kk;
+                        tono.Store(c0 + j);   // (AurArgb con alfa 0)
+                        RocolaOsCuentas.Argb(tono, Vector128.ConditionalSelect(Vector128.GreaterThan(h, uno), uno, h)).Store(c1 + j);
+                        RocolaOsCuentas.Argb(nucleo, Vector128.ConditionalSelect(Vector128.GreaterThan(c, uno), uno, c)).Store(c2 + j);
+                    }
+                    // los puntos: columna a columna, sus filas de arriba abajo (con nucleo parejo, cw > 0: 6; sin el: 5): solo su altura y su color
+                    if (cw > 0f)
+                        for (int j = 0; j <= segs; j++, o += 6)
+                        {
+                            float yv = y[j]; uint k = c0[j], k1 = c1[j], kn = c2[j];
+                            o[0].Y = yv - hw - 0.5f; o[0].Color = k; o[1].Y = yv - mh - 0.5f; o[1].Color = k1; o[2].Y = yv - cw - 0.5f; o[2].Color = kn;
+                            o[3].Y = yv + cw - 0.5f; o[3].Color = kn; o[4].Y = yv + mh - 0.5f; o[4].Color = k1; o[5].Y = yv + hw - 0.5f; o[5].Color = k;
+                        }
+                    else
+                        for (int j = 0; j <= segs; j++, o += 5)
+                        {
+                            float yv = y[j]; uint k = c0[j], k1 = c1[j];
+                            o[0].Y = yv - hw - 0.5f; o[0].Color = k; o[1].Y = yv - mh - 0.5f; o[1].Color = k1; o[2].Y = yv - 0.5f; o[2].Color = c2[j];
+                            o[3].Y = yv + mh - 0.5f; o[3].Color = k1; o[4].Y = yv + hw - 0.5f; o[4].Color = k;
+                        }
+                }
+                return (int)(o - pv);
+            }
+        }
+        // la onda de una linea con Math.Sin y Math.Cos (la cuenta de la 59): solo si alguna de sus sumas cae justo entre dos floats
+        internal static int VibraExactas;   // (pruebas)
+        private static unsafe void RocolaOsVibraOndaExacta(float* w, int segs, int li, float[] amp, float[] fase, float[] k2, int paso)
+        {
+            VibraExactas++;
             for (int j = 0; j <= segs; j++)
             {
-                float x = -8f + j * paso;
-                float p = x / ancho * AurCols; if (p < 0f) p = 0f; else if (p > AurCols) p = AurCols;
-                int i = (int)p; float u = p - i; if (i >= AurCols) { i = AurCols; u = 0f; }
-                float sp = AurCurvaH(hs, i, u) - AurLineaAlza; if (sp < 0f) sp = 0f; span0[j] = sp;
-                int c = (int)(p + 0.5f); if (c > AurCols) c = AurCols; cols[j] = c;
-                float lv = (hs[c] / alto - 0.2f) / 0.8f; if (lv < 0f) lv = 0f; else if (lv > 1f) lv = 1f;
-                k0[j] = (0.9f + 0.3f * lv) * (0.8f + 0.2f * dim);
-                for (int b = 0; b < 8; b++) { double th = (double)(k2[b] * x + fase[b]); var sc = Math.SinCos(th); sinT[j * 8 + b] = sc.Sin; cosT[j * 8 + b] = sc.Cos; }
+                float x = -8f + j * paso, s = 0f;
+                for (int b = 0; b < 8; b++) { double th = (double)(k2[b] * x + fase[b]); s += amp[b] * (float)(Math.Sin(th) * vCdl[li * 8 + b] + Math.Cos(th) * vSdl[li * 8 + b]); }
+                w[j] = s;
             }
-            float nucleoBlanco = RocolaOsCieloFiestas.NucleoBlanco();
+        }
+        // los triangulos: linea a linea, tramo a tramo y banda a banda, como AurBanda. Solo dependen de cuantos tramos hay
+        private static void RocolaOsVibraIdxFijos(ushort[] idx, int segs)
+        {
+            int ni = 0, base0 = 0;
             for (int li = RocolaOsAuroraVibra.Lineas - 1; li >= 0; li--)
             {
-                float f = RocolaOsAuroraVibra.Fraccion[li]; bool arriba = li == RocolaOsAuroraVibra.Lineas - 1, abajo = li == 0;
-                float amL = arriba ? 0.55f : (0.75f - 0.2f * f); if (abajo) amL = 1f;
-                float ond = (abajo ? 1f : 0.8f) * (1f - li * 0.06f);
-                float al = arriba ? 1f : (abajo ? 0.95f : 0.55f + 0.25f * f);
-                float coreA0 = arriba ? 0.88f : (abajo ? 0.9f : 0.62f), haloA0 = coreA0 * 0.45f;
-                float blanco = arriba ? 0.45f : (abajo ? 0.5f : 0.28f);
-                float hw = arriba ? 13f : (abajo ? 11f : 4.5f), mh = arriba ? 5f : (abajo ? 4f : 1.8f), cw = arriba ? 1.6f : (abajo ? 1.4f : 0f);
-                float luzL = luzArriba < 0f ? luz : luz + (luzArriba - luz) * f;
-                for (int j = 0; j <= segs; j++)
-                {
-                    float span = span0[j];
-                    float w = 0f;
-                    int o = j * 8, od = li * 8;
-                    for (int b = 0; b < 8; b++) w += amp[b] * (float)(sinT[o + b] * cdl[od + b] + cosT[o + b] * sdl[od + b]);
-                    float y = ejeY - 1f - span * f + w * amL * ond;
-                    if (!abajo && y > ejeY - 3f) y = ejeY - 3f;
-                    yy[j] = y;
-                    int c = cols[j];
-                    uint tono = AurLerpRgb(cPie[c], cPunta[c], f);
-                    tonos[j] = tono; nucleos[j] = AurNeon(tono, blanco * nucleoBlanco);
-                    float k = k0[j];
-                    kk[j] = k * al * (calma >= 1f ? 1f : calma) * luzL;
-                }
-                // los puntos: columna a columna, sus filas de arriba abajo (con nucleo parejo, cw > 0: 6; sin el: 5)
-                int filas = cw > 0f ? 6 : 5, base0 = n;
-                for (int j = 0; j <= segs; j++)
-                {
-                    float xc = -8f + j * paso;
-                    float yv = yy[j];
-                    uint c0 = AurArgb(tonos[j], 0f), c1 = AurArgb(tonos[j], Math.Min(1f, haloA0 * kk[j])), c2 = AurArgb(nucleos[j], Math.Min(1f, coreA0 * kk[j]));
-                    if (cw > 0f)
-                    {
-                        AurV3(ref v[n], xc, yv - hw, c0); AurV3(ref v[n + 1], xc, yv - mh, c1); AurV3(ref v[n + 2], xc, yv - cw, c2);
-                        AurV3(ref v[n + 3], xc, yv + cw, c2); AurV3(ref v[n + 4], xc, yv + mh, c1); AurV3(ref v[n + 5], xc, yv + hw, c0);
-                        n += 6;
-                    }
-                    else
-                    {
-                        AurV3(ref v[n], xc, yv - hw, c0); AurV3(ref v[n + 1], xc, yv - mh, c1); AurV3(ref v[n + 2], xc, yv, c2);
-                        AurV3(ref v[n + 3], xc, yv + mh, c1); AurV3(ref v[n + 4], xc, yv + hw, c0);
-                        n += 5;
-                    }
-                }
-                // los triangulos: tramo a tramo y banda a banda, como AurBanda
+                int filas = li == 0 || li == RocolaOsAuroraVibra.Lineas - 1 ? 6 : 5;
                 for (int j = 1; j <= segs; j++)
                 {
                     int L = base0 + (j - 1) * filas, R = L + filas;
@@ -292,9 +388,8 @@ namespace Rocola
                         ni += 6;
                     }
                 }
+                base0 += (segs + 1) * filas;
             }
-            nIdx = ni;
-            return n;
         }
 
         // la lista de siempre a partir de los puntos y los indices (el camino de siempre y las pruebas): v[k] = puntos[idx[k]]
@@ -462,10 +557,10 @@ namespace Rocola
                     foreach (string extra in new[] { "", "vineta", "media" })
                     {
                         d.RocolaOsIdxPruebaModo(modo, 1);
-                        string[] cuenta = new string[2];
-                        byte[][] fondo = new byte[2][];
+                        string[] cuenta = new string[3];   // (la 60: el tercero, con los indices ya en la tarjeta)
+                        byte[][] fondo = new byte[3][];
                         bool negado = false;
-                        for (int camino = 0; camino < 2; camino++)
+                        for (int camino = 0; camino < 3; camino++)
                         {
                             d.VinetaPuntos = extra == "vineta";
                             d.EmpiezaCuenta(false);
@@ -474,7 +569,7 @@ namespace Rocola
                             bool media = extra == "media" && d.EmpiezaMedia(W, H, 2);
                             if (media) d.DrawSkyN(cieloM, 2);
                             if (camino == 0) d.DrawMeshAdd(lista, tris);
-                            else if (!d.RocolaOsDrawMeshAddIdx(p, nP, idx, tris)) { negado = true; d.DrawMeshAdd(lista, tris); }
+                            else if (!d.RocolaOsDrawMeshAddIdx(p, nP, idx, tris, 2, camino == 2)) { negado = true; d.DrawMeshAdd(lista, tris); }
                             if (media)
                             {
                                 d.TerminaMedia();
@@ -494,7 +589,8 @@ namespace Rocola
                         int dif = 0, mayor = 0;
                         if (fondo[0] == null || fondo[1] == null || fondo[0].Length != fondo[1].Length) dif = -1;
                         else for (int i = 0; i < fondo[0].Length; i++) { int x = Math.Abs(fondo[0][i] - fondo[1][i]); if (x != 0) { dif++; if (x > mayor) mayor = x; } }
-                        if (dif != 0 || negado || cuenta[0] != cuenta[1])
+                        if (dif == 0 && (fondo[2] == null || !fondo[0].AsSpan().SequenceEqual(fondo[2]))) dif = -2;
+                        if (dif != 0 || negado || cuenta[0] != cuenta[1] || cuenta[0] != cuenta[2])
                         {
                             distintos++; if (mayor > maxDif) maxDif = mayor;
                             Console.WriteLine("      distinto: malla " + m + ", " + (modo == 1 ? "memoria" : "bufer") + (extra != "" ? ", " + extra : "") + ": " + dif + " bytes (el mayor " + mayor + ")" + (negado ? ", NEGADO" : "") + ", cuentas " + cuenta[0] + " y " + cuenta[1]);
