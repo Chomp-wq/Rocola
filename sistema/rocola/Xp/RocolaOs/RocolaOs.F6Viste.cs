@@ -48,7 +48,7 @@ namespace Rocola
                 {   // en la franja de siempre las letras empiezan 15 puntos abajo de su orilla: lo que entra se queda en 17 (en la maqueta la franja es 5 puntos mas alta)
                     s = RocolaOsF6.Mez(.36, s, reposo); double t = RocolaOsF6.Mez(17, 1000, reposo * reposo); if (H * (1 - s) > t) H = t / (1 - s);
                 }
-                if (H * s > sube) { if (tipo == RocolaOsF6.marco) s = sube / H; else H = sube / s; }
+                if (H * s > sube) { if (tipo == RocolaOsF6.marco) { RocolaOsF6.marcoBaja = H * s - sube; s = sube / H; } else H = sube / s; }
                 RocolaOsF6.Tira(q.img, a + m, b - H * s, c - 2 * m, H, RocolaOsF6.Ni(q.al, 1));
             }
             q = f.esquina;
