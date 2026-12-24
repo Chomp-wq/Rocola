@@ -131,7 +131,7 @@ async function principal() {
     si(`ajustes «${s}»: con filas y sin desbordar`, (nfr > 0 || s == 'archivos') && await ancho(p) <= 1, [nfr, await ancho(p)]); await foto(p, 'aj-' + s);
     if (!cambiado && s == 'cielo' && await hay(p, '#v [data-a="aj-int"]')) {
       const b = p.locator('#v [data-a="aj-int"]').first(); const on = await b.evaluate(e => e.classList.contains('s'));
-      await b.click(); await espera(2000); cambiado = { s, on }; si('un interruptor cambia', await b.evaluate(e => e.classList.contains('s')) != on);
+      await b.click(); await espera(2000); cambiado = { s, on }; si('un interruptor cambia', await hasta(async () => await b.evaluate(e => e.classList.contains('s')) != on));   // (hasta 8 s: con la maquina cargada la respuesta tardaba mas de 2)
     }
     await atras(p);
   }
