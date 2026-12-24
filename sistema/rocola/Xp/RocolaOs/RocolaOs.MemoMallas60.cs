@@ -36,6 +36,9 @@ namespace Rocola
     {
         // todo lo que entra en la cuenta del canto y del reflejo de una pieza
         private struct CnLlave { internal CnPieza P; internal RocolaOsCnLuz Luz; internal int W, H; }
+        // la luz que entra en la cuenta: su sitio, su color, su sombra y el rayo. Lo demas (el viento, que con rafagas cambia en cada cuadro) no la toca y
+        // no debe obligar a armar de nuevo; si una de esas cuentas llega a usarlo, se quita de aqui
+        private static RocolaOsCnLuz CnLuzLlave() { RocolaOsCnLuz z = RocolaOsCn.Luz; z.Dia = z.Noche = z.Tapado = z.Lluvia = z.Viento = z.Niebla = z.SolGrados = 0f; return z; }
         private readonly RocolaOsMemoMalla[] cnMemoCanto = new RocolaOsMemoMalla[16], cnMemoReflejo = new RocolaOsMemoMalla[16];
         private bool CnCopia(RocolaOsMemoMalla m, in CnLlave k)
         {
@@ -44,7 +47,7 @@ namespace Rocola
         }
         private void CnCanto(in CnPieza p, int k)
         {
-            CnLlave l = default; l.P = p; l.Luz = RocolaOsCn.Luz; l.W = Width; l.H = Height;
+            CnLlave l = default; l.P = p; l.Luz = CnLuzLlave(); l.W = Width; l.H = Height;
             RocolaOsMemoMalla m = RocolaOsMemoMalla.De(cnMemoCanto, k, Unsafe.SizeOf<CnLlave>());
             if (CnCopia(m, l)) return;
             int n0 = cnN; CnCanto(p);
@@ -52,7 +55,7 @@ namespace Rocola
         }
         private void CnReflejo(in CnPieza p, int k)
         {
-            CnLlave l = default; l.P = p; l.Luz = RocolaOsCn.Luz; l.W = Width; l.H = Height;
+            CnLlave l = default; l.P = p; l.Luz = CnLuzLlave(); l.W = Width; l.H = Height;
             RocolaOsMemoMalla m = RocolaOsMemoMalla.De(cnMemoReflejo, k, Unsafe.SizeOf<CnLlave>());
             if (CnCopia(m, l)) return;
             int n0 = cnN; CnReflejo(p);
@@ -68,7 +71,7 @@ namespace Rocola
         {
             RocolaOsMemoMalla m = n == CnVPortada && v.Length >= n ? RocolaOsMemoMalla.De(cnMemoPortada, cnPortadaI++, CnVPortada * Unsafe.SizeOf<Tarjeta.Vtx>() + Unsafe.SizeOf<CnLuzYMedida>()) : null;
             if (m == null) return null;
-            CnLuzYMedida z = default; z.Luz = RocolaOsCn.Luz; z.W = RocolaOsCnLz.Ancho; z.H = RocolaOsCnLz.Alto;
+            CnLuzYMedida z = default; z.Luz = CnLuzLlave(); z.W = RocolaOsCnLz.Ancho; z.H = RocolaOsCnLz.Alto;
             Span<byte> k = stackalloc byte[CnVPortada * Unsafe.SizeOf<Tarjeta.Vtx>() + Unsafe.SizeOf<CnLuzYMedida>()];
             MemoryMarshal.AsBytes(new ReadOnlySpan<Tarjeta.Vtx>(v, 0, n)).CopyTo(k);
             RocolaOsMemoMalla.Bytes(z).CopyTo(k.Slice(n * Unsafe.SizeOf<Tarjeta.Vtx>()));
@@ -108,6 +111,7 @@ namespace Rocola
             for (int cuadro = 0; cuadro < 3000; cuadro++)
             {
                 if (cuadro % 60 == 59) otraLuz();
+                RocolaOsCn.Luz.Viento = f(); RocolaOsCn.Luz.Lluvia = f(); RocolaOsCn.Luz.SolGrados = f() * 90f;   // (una rafaga, la lluvia que llega: cambian en cada cuadro y no son de estas cuentas)
                 if (cuadro % 7 == 3) { otraPieza(r.Next(16)); otraPas(r.Next(24)); otraPort(r.Next(20)); }
                 if (cuadro % 11 == 5) { pz[r.Next(16)].Al = f(); pas[r.Next(24)].Alfa = f(); po[r.Next(20)][r.Next(54)].Color ^= 0x01000000u; }
                 g.cnPortadaI = 0;
