@@ -1530,7 +1530,7 @@ namespace Rocola
                         lock (CandadoDe(ruta))
                         {
                             if (n <= estadoHecho || n != System.Threading.Thread.VolatileRead(ref estadoPedido)) return;
-                            EscribeSeguroYa(ruta, texto);
+                            RocolaOsEstadoGuarda(ruta, texto);   // ROCOLA OS g2710: (XP) EscribeSeguroYa(ruta, texto); — (la 59) con los datos llenos se suelta lo apartado y se guarda ahi mismo (RocolaOs/RocolaOs.EstadoVivo.cs)
                             // Solo un archivo PUBLICADO cuenta como aplicado. Un fallo sigue pendiente.
                             System.Threading.Interlocked.Exchange(ref estadoHecho, n);
                         }

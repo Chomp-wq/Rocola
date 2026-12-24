@@ -1,11 +1,14 @@
-// EL ESTADO VIVO (rocola_estado.txt: creditos, lo que suena y la fila), DOS CUIDADOS DE LA 59 (23-12-2026):
+// EL ESTADO VIVO (rocola_estado.txt: creditos, lo que suena y la fila), TRES CUIDADOS DE LA 59 (23 y 24-12-2026):
 //  1. CORTADO A LA MITAD. Un archivo que perdio su final (un disco malo) y conserva su encabezado se leia tal cual: la fila de 4 quedaba en 1 y el
 //     renglon partido volvia como un credito. Ahora lleva un renglon «con_fin=1» al principio y otro «fin=1» al final; si falta el del final, se lee la
 //     copia (.bak: lo de un momento antes). Un archivo de antes (la 58) no trae ninguno de los dos y se lee como siempre; un programa de antes se salta
 //     los dos renglones.
 //  2. LA HORA DE 1970. Con la placa sin pila la rocola prende sin hora y lo guardado queda con esa fecha. Si al volver a leerlo ya hay hora de verdad,
 //     parecia de otro dia y se tiraban los creditos y la fila: una fecha que no puede ser no dice de que dia es, y se conserva.
-// Los ganchos: g2601 a g2604 (Codigo/Form1.Datos.cs). Sin ROCOLA_OS, lo de XP.
+//  3. LOS DATOS LLENOS. El lanzador aparta 16 MB (/rocola/datos/.reserva) y los suelta en su vuelta de cada minuto: lo puesto en ese minuto no quedaba
+//     guardado y un corte de luz se lo llevaba. Ahora el que se topa con «no hay sitio» al guardar los creditos y la fila los suelta EN ESE MOMENTO y
+//     lo guarda otra vez ahi mismo (el lanzador los vuelve a apartar cuando sobra sitio).
+// Los ganchos: g2601 a g2604 y g2710 (Codigo/Form1.Datos.cs). Sin ROCOLA_OS, lo de XP.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -37,6 +40,30 @@ namespace Rocola
             }
             if (conFin) return fin ? null : "le falta el final";
             return creditos || !RocolaOs.Activo ? null : "le falta el final";   // (uno de antes: siempre trae sus creditos)
+        }
+
+        // g2710 (EncolaEstado, en el hilo que guarda): con el disco lleno y algo apartado, se suelta y se guarda otra vez; si no, el fallo de siempre
+        private static void RocolaOsEstadoGuarda(string ruta, string texto)
+        {
+            try { EscribeSeguroYa(ruta, texto); }
+            catch (Exception ex) { if (!RocolaOsEstadoSuelta(ruta, ex)) throw; EscribeSeguroYa(ruta, texto); }
+        }
+        // lo apartado: .reserva, en la carpeta de encima de los datos (/rocola/datos/xp -> /rocola/datos; ROCOLA_RESERVA, la misma del lanzador, para probarlo)
+        private static bool RocolaOsEstadoSuelta(string ruta, Exception ex)
+        {
+            if (!RocolaOs.Activo || !RocolaOsDatosLlena.EsDiscoLleno(ex)) return false;
+            try
+            {
+                string r = Environment.GetEnvironmentVariable("ROCOLA_RESERVA");
+                if (string.IsNullOrEmpty(r)) r = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(ruta))) ?? "/", ".reserva");
+                FileInfo f = new FileInfo(r);
+                long mide = f.Exists ? f.Length : 0;
+                if (mide == 0 || f.LinkTarget != null) return false;
+                f.Delete();
+                RocolaOs.Apunta(RocolaOsVida.Nombre, "los datos estan llenos: se suelta lo apartado (" + (mide >> 20) + " MB) para guardar los creditos y la fila ahora mismo");
+                return true;
+            }
+            catch (Exception e2) { RocolaOs.Falla(RocolaOsVida.Nombre, "soltar lo apartado con los datos llenos", e2); return false; }
         }
 
         // g2601 y g2602: lo guardado, como LeeLineasSeguro; si esta cortado, la copia (si esta entera y es de la misma noche)
