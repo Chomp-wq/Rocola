@@ -47,6 +47,7 @@ namespace Rocola
         private static Prog progG, progE, progEstira, progRayo, progLuna, progGr, progSola, progLetras;
         private static int compilados;                 // cuantos van (uno por cuadro)
         private static bool sinCerrada;                // los de la noche cerrada no compilan aqui: no se vuelve a probar
+        private static bool sinLetras;                 // ni el de estirar con letras: ese cielo se estira entero con el programa completo
         internal const int Programas = 3 + NVariantes + 8;
         private static uint vboGr;
         private static int nGrandes;
@@ -168,7 +169,7 @@ namespace Rocola
         {
             if (i < 3) return progN[i] != null;
             if (i < 3 + NVariantes) return progC[i - 3] != null || sinCerrada && i >= 3 + Normales;
-            switch (i - 3 - NVariantes) { case 0: return progG != null; case 1: return progE != null; case 2: return progEstira != null; case 3: return progRayo != null; case 5: return progGr != null; case 6: return progSola != null; case 7: return progLetras != null; default: return progLuna != null; }
+            switch (i - 3 - NVariantes) { case 0: return progG != null; case 1: return progE != null; case 2: return progEstira != null; case 3: return progRayo != null; case 5: return progGr != null; case 6: return progSola != null; case 7: return progLetras != null || sinLetras; default: return progLuna != null; }
         }
         // el que hace falta para ensenar el cielo (-1: ya estan); luego los demas
         private static int Urgente(int nivel, int v)
@@ -210,6 +211,7 @@ namespace Rocola
                 default: p = progLuna = Enlaza("luna", RocolaOsCnGlsl.VsPantalla, RocolaOsCnGlsl.FsLuna); break;
             }
             if (p == null && i >= 3 + Normales && i < 3 + NVariantes) { sinCerrada = true; return; }   // (los de la noche cerrada solo ahorran: sin ellos, el de siempre)
+            if (p == null && i == 3 + NVariantes + 7) { sinLetras = true; return; }   // (ese tambien: sin el, Pantalla estira todo con el completo)
             if (p == null) { Falla("un sombreador no compila"); return; }
             Calienta(p);
             compilados++; Compilo = true;
