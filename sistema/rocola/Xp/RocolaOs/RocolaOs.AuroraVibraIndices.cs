@@ -123,10 +123,17 @@ namespace Rocola
             uint b = idxFijosBufer[k];
             if (b == 0) { GL.GenBuffers(1, &b); idxFijosBufer[k] = b; if (b == 0) return 0; }
             GL.BindBuffer(GlMas.ELEMENT_ARRAY_BUFFER, b);
+            while (GlMas.GetError() != 0) { }
             fixed (ushort* p = idx) GL.BufferData(GlMas.ELEMENT_ARRAY_BUFFER, (IntPtr)(n * 2), p, GlMas.STATIC_DRAW);
             GL.BindBuffer(GlMas.ELEMENT_ARRAY_BUFFER, 0);
+            if (GlMas.GetError() != 0) { idxFijosDe[k] = null; return 0; }   // (sin memoria en la tarjeta: este cuadro, con los indices de aqui)
             idxFijosDe[k] = idx; idxFijosN[k] = n;
             return b;
+        }
+        // con el dispositivo (SueltaFondo): si no, cada dispositivo nuevo dejaba estos dos buferes en la tarjeta
+        private void IdxFijosSuelta()
+        {
+            for (int k = 0; k < 2; k++) { uint b = idxFijosBufer[k]; if (b != 0) GlMas.DeleteBuffers(1, &b); idxFijosBufer[k] = 0; idxFijosDe[k] = null; }
         }
         internal bool RocolaOsDrawMeshAddIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris, int mezcla = 2, bool fijos = false)
         {
