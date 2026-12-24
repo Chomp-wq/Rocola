@@ -177,7 +177,7 @@ namespace Rocola
         internal bool RocolaOsF6HaySug { get { return searchOverlay != null && searchOverlay.RocolaOsF6HaySug; } }   // «LO MAS PEDIDO DE LA SEMANA» o «SUGERENCIAS», pegado debajo de las teclas
         private partial class SearchOverlay
         {
-            internal bool RocolaOsF6HaySug { get { return sugM != null; } }
+            internal bool RocolaOsF6HaySug { get { SugModelo m = sugM; return m != null && !m.Oculto && m.Filas.Length > 0; } }
             internal float RocolaOsF6AtajosAbajo() { return atajoRects.Count == 0 ? -1e6f : Top + atajoRects[0].Bottom; }
             internal int RocolaOsF6Cajas(Rectangle[] a, out float s)
             {
