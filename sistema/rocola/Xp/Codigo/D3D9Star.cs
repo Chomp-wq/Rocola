@@ -1103,7 +1103,7 @@ namespace Rocola
         public void GlowBatchAdd(float cx, float cy, float r, uint argb) { GlowBatchAdd(cx, cy, r, r, argb); }
         public void GlowBatchAdd(float cx, float cy, float rx, float ry, uint argb)
         {
-            if (rx < 1f || ry < 1f || glowBatch == null || (glowBatchN + 1) * HaloVtx > glowBatch.Length) return;
+            if (rx < 1f || ry < 1f || (argb >> 24) == 0 || glowBatch == null || (glowBatchN + 1) * HaloVtx > glowBatch.Length) return;   // ROCOLA OS g2735: (XP) if (rx < 1f || ry < 1f || glowBatch == null || (glowBatchN + 1) * HaloVtx > glowBatch.Length) return; — (la 60) un halo con alfa 0 suma cero: no se manda
             Halo(glowBatch, glowBatchN * HaloVtx, cx, cy, rx, ry, argb);
             glowBatchN++;
         }
