@@ -145,12 +145,12 @@ namespace Rocola
             // la luz: la del cielo nuevo; con el estilo «Anterior», la noche de XP y el clima suavizado
             if (RocolaOsCn.Va && RocolaOsCn.Luz.Hay)
             {
-                ref RocolaOsCnLuz z = ref RocolaOsCn.Luz; o.ambR = z.Ar; o.ambG = z.Ag; o.ambB = z.Ab; o.noche = z.Noche; o.ta = z.Tapado; o.ll = z.Lluvia; o.viento = Math.Max(-.6, Math.Min(4.0, z.Viento) - .6);
+                ref RocolaOsCnLuz z = ref RocolaOsCn.Luz; o.ambR = z.Ar; o.ambG = z.Ag; o.ambB = z.Ab; o.noche = z.Noche; o.ta = z.Tapado; o.ll = z.Lluvia; o.dia = z.Dia; o.viento = Math.Max(-.6, Math.Min(4.0, z.Viento) - .6);
             }
             else
             {
                 RocolaOsCieloClimaVista.Actualiza();
-                o.ambR = .4; o.ambG = .45; o.ambB = .6; o.noche = RocolaOsCielo.NocheCuadro; o.ta = RocolaOsCieloClimaVista.Gris; o.ll = RocolaOsCieloClimaVista.Lluvia; o.viento = Math.Max(0, RocolaOsCieloClimaVista.VientoK - 1);
+                o.ambR = .4; o.ambG = .45; o.ambB = .6; o.noche = RocolaOsCielo.NocheCuadro; o.dia = 1 - o.noche; o.ta = RocolaOsCieloClimaVista.Gris; o.ll = RocolaOsCieloClimaVista.Lluvia; o.viento = Math.Max(0, RocolaOsCieloClimaVista.VientoK - 1);
             }
             moja = o.ll > .02 || RocolaOsCieloClimaVista.Lluvia > .02f || RocolaOsCieloClimaVista.Niebla > .02f;
             // la musica: las ocho bandas de la aurora y el golpe del bajo (su propio maximo: con poco volumen se mueve igual). Sin musica, el respiro de la maqueta
