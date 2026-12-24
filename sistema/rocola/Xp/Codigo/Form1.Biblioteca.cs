@@ -1554,7 +1554,7 @@ namespace Rocola
                 if (!byLetter.TryGetValue(al.Letter, out lst)) { lst = new List<Album>(); byLetter[al.Letter] = lst; }
                 lst.Add(al);
             }
-            origenesTop = IndiceTop(albums);
+            origenesTop = new RocolaOsOrigenes(albums);   // ROCOLA OS g2762: (XP) origenesTop = IndiceTop(albums); — (la 60; RocolaOs.OrigenesTop.cs)
             albumsDelIndiceTop = albums;
         }
 
