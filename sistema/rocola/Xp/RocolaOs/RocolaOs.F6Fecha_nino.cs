@@ -147,9 +147,9 @@ namespace Rocola
             {
                 if (a < 600)
                 {   // una pelota que rebota en BUSCAR
-                    double f = D.suena ? 1 - D.golpe * .8 : .5 + .5 * Math.Sin(x * 2.4), y = Math.Abs(Math.Sin(x * 3.1)); D.Sp(I.pelota, a + w - 96, b + h - 21 - 15 * y * (D.suena ? f : 1), new() { h = 27, giro = x * 1.6, sy = 1 - .18 * (1 - y) });
+                    double f = D.suena ? 1 - D.golpe * .8 : .5 + .5 * Math.Sin(x * 2.4), y = Math.Abs(Math.Sin(x * 3.1)); D.Sp(I.pelota, a + w - D.Hueco(96), b + h - 21 - 15 * y * (D.suena ? f : 1), new() { h = 27 * D.Cabe(28), giro = x * 1.6, sy = 1 - .18 * (1 - y) });
                 }
-                else D.Sp(Trompo(x * 9), a + w - 88, b + h - 8, new() { h = 38, ay = 1, giro = .13 * Math.Sin(x * 3.3) });
+                else D.Sp(Trompo(x * 9), a + w - D.Hueco(88), b + h - 8, new() { h = 38 * D.Cabe(28), ay = 1, giro = .13 * Math.Sin(x * 3.3) });
             }
             else if (t == D.lista)
             {   // un trenecito corre por encima de la lista

@@ -72,7 +72,7 @@ namespace Rocola
         {
             if (u > 3.9) return; double abajo = D.H - 1024;   // se mide desde abajo (a 1024x768 el alto de cuentas es 960)
             D.Luz(1195, 948 + abajo, 95, C(255, 186, 84), .8 * D.Lim(u * 8) * D.Lim((1.7 - u) * 1.2), 34);
-            for (int i = 0; i < 6; i++)
+            if (!D.ocupada) for (int i = 0; i < 6; i++)
             {
                 double x = 882 - 56 * i, s = D.Sv((u - .05 * i) / .22) * D.Sv((3.9 - u - .05 * i) / .35), p = D.Sv((u - .30 - .20 * i) / .22), y = 985 + abajo; if (s <= 0) continue;
                 D.Sp(i % 2 != 0 ? I.veladora2 : I.veladora, x, y, new() { h = 46 * s, ay = .96 });
@@ -225,7 +225,11 @@ namespace Rocola
             else if (t == D.buscar) { Flor(I.flor, a + w - 8, b + 4, 42, .3); Flor(I.flor2, a + w - 34, b + 1, 30, 1); Mo(a + w - 62, b - 8, 34, 2); }
             else if (t == D.lista) { Flor(I.flor, a + w - 4, b + 2, 44, .5); Flor(I.flor2, a + w - 32, b - 4, 32); Flor(I.flor, a + 4, b + h - 2, 40, 1); Flor(I.flor2, a + 30, b + h + 4, 28); }
             else if (t == D.panel) { Flor(I.flor, a + w - 2, b + 2, 36, .4); Flor(I.flor2, a + 2, b + h, 32, .9); }
-            else if (t == D.barra) { double y = b - 6; for (int s = 0; s < 2; s++) { double x = s == 1 ? D.W : 0, d = s == 1 ? -1 : 1; Flor(I.flor2, x + d * 34, y + 2, 34, d * .8); Flor(I.flor, x + d * 6, y, 46, d * .4); } }
+            else if (t == D.barra)
+            {
+                if (D.modo == D.normal && D.ocupada) D.Estalla(PETALO, 1196, b + 26, D.Hace(D.moneda), new() { cuadros = 4, n = 24, v = 300, g = 430, abre = 176, dur = 1.6, tam = (12, 20), sem = D.Veces(D.moneda) * 5 });   // (sin lugar para las veladoras)
+                double y = b - 6; for (int s = 0; s < 2; s++) { double x = s == 1 ? D.W : 0, d = s == 1 ? -1 : 1; double p = s == 0 ? D.pegado : 0; Flor(I.flor2, x + d * (34 - 24 * p), y + 2 + 13 * p, 34, d * .8); Flor(I.flor, x + d * 6, y, 46, d * .4); }
+            }
         }
         // en la pared: una monarca posada en la esquina del disco elegido; si se mueve la eleccion, vuela y se vuelve a posar
         internal override void Elegido(double a, double b, double m)

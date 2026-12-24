@@ -105,7 +105,7 @@ namespace Rocola
         private static void Avisan()
         {
             double u = D.Hace(D.moneda), v = D.Hace(D.elige), c = D.Hace(D.cambia);
-            if (u < 2.8) { double s = D.Sv(D.Lim(u / .25)) * D.Sv(D.Lim((2.8 - u) / .4)); D.Luz(1195, 948, 95, C(255, 206, 110), .8 * D.Lim(u * 8) * D.Lim((1.7 - u) * 1.2), 34); Campana(806, 921, 8 + 62 * s, Math.Max(0, u - .15)); }
+            if (u < 2.8) { double s = D.Sv(D.Lim(u / .25)) * D.Sv(D.Lim((2.8 - u) / .4)); D.Luz(1195, 948, 95, C(255, 206, 110), .8 * D.Lim(u * 8) * D.Lim((1.7 - u) * 1.2), 34); if (!D.ocupada) Campana(806, 921, 8 + 62 * s, Math.Max(0, u - .15)); }
             if (v < 2.6) for (int i = 0; i < 5; i++) { double w = v - .13 * i; if (w <= 0 || w > 1.9) continue; double k = w / 1.9; D.Sp(LETRAS[(i + D.Veces(D.elige) * 3) % 8], 930 + 168 * i / 4, 921 - Math.Abs(Math.Sin(k * D.PI * 3)) * (1 - k) * 22, new() { h = 23 * D.Lim(w * 6) * D.Lim((1.9 - w) * 5), giro = .35 * Math.Sin(w * 8 + i) }); }
             if (c < 1.6) { double k = D.Sv(c / 1.6), x = -40 + k * (D.W + 80); for (int i = 0; i < 6; i++) D.Sp(I.polvo0 + (i % 2), x - 26 * i - 10, 918 - 6 * i, new() { h = 26 + 7 * i, al = .5 * (1 - i / 6.0) }); D.Sp(I.borrador, x, 914 + 2 * Math.Sin(c * 30), new() { h = 26, giro = .05 * Math.Sin(c * 30) }); }
         }
@@ -113,7 +113,7 @@ namespace Rocola
         internal override void AlVestir(int t, double a, double b, double w, double h, double r)
         {
             if (t == D.lista && b + h < 880) D.Tira(I.cordon, a + 10, b + h - 3.0, w - 20, 30.4); double x = D.t;
-            if (t == D.boton) { if (a < 600) D.Sp(I.manzana, a + w - 96, b + h - 8, new() { h = 38, ay = .93, giro = .10 * Math.Sin(x * 1.7) + (D.suena ? .06 * D.golpe : 0) }); else Buho(a + w - 88, b + h - 7, 56, 1, 2); }
+            if (t == D.boton) { if (a < 600) D.Sp(I.manzana, a + w - D.Hueco(96), b + h - 8, new() { h = 38 * D.Cabe(30), ay = .93, giro = .10 * Math.Sin(x * 1.7) + (D.suena ? .06 * D.golpe : 0) }); else Buho(a + w - D.Hueco(88), b + h - 7, 56 * D.Cabe(28), 1, 2); }
             else if (t == D.lista)
             {
                 Buho(a + w - 74, b - 15, 70, 1, 1);
@@ -122,6 +122,7 @@ namespace Rocola
             else if (t == D.buscar) { double k = .5 - .5 * Math.Cos(x * .5); D.Sp(I.lapizcab, a + w * .70 + w * .2 * k, b - 12 + 3 * Math.Sin(x * 9), new() { h = 74 }); }
             else if (t == D.panel) D.Sp(I.manzana, a + w - 64, b - 12, new() { h = 34, ay = .93, giro = .08 * Math.Sin(x * 1.4) });
             else if (t == D.barra && D.sinF) Avisan();
+            else if (t == D.barra && D.modo == D.normal && D.ocupada) D.Estalla(LETRAS, 1196, b + 26, D.Hace(D.moneda), new() { n = 16, v = 300, g = 430, abre = 176, dur = 1.6, tam = (13, 20), sem = D.Veces(D.moneda) * 5 });   // (sin lugar para la campana)
             else if (t == D.cubo && D.qui > .02)
             {
                 double k = D.Lim(D.qui * 1.4), y = 1 - D.Sv(k);

@@ -3,6 +3,7 @@
 #if ROCOLA_GPU
 using System;
 using System.Drawing;
+using Rocola.Nativo;
 
 namespace Rocola
 {
@@ -52,7 +53,8 @@ namespace Rocola
             double sube = letras.Height > 0 && y0 < letras.Bottom + 30f * k ? (y0 - letras.Bottom) / k + 6 : 1e9;
             RocolaOsF6Ropa.Pon(RocolaOsF6.marco, x0, y0, x1 - x0, y1 - y0, 13f * k, WallOpacity, RocolaOsF6Ropa.Todo, sube);
             double al = RocolaOsF6.al; RocolaOsF6.al = al * Math.Min(1f, WallOpacity);
-            RocolaOsF6.Fecha.Elegido(x0 / k, y0 / k, RocolaOsF6.Hace(RocolaOsF6.mueve)); RocolaOsF6.al = al;
+            // en la primera columna el marco va pegado a la orilla de la pantalla: el adorno de su esquina se corre hacia adentro (salia cortado a la mitad)
+            RocolaOsF6.Fecha.Elegido(Math.Max(x0 / k, 26), y0 / k, RocolaOsF6.Hace(RocolaOsF6.mueve)); RocolaOsF6.al = al;
         }
 
         // ---------------------------------------------------------------- EL GORRO, sobre la punta de arriba de la estrella (e3px[0], e3py[0]: recien proyectada).
@@ -84,6 +86,24 @@ namespace Rocola
             if (letterBar != null && letterBar.Visible && !RocolaOsParedSinCasillas()) letras = letterBar.Bounds;
             return true;
         }
+        // el hueco entre la palabra y el boton rojo de BUSCAR (0) y AYUDA (1), con las cuentas de su dibujo (RenderContent). Se mide una vez por tamano: medir letras pide memoria
+        private readonly int[] f6HuecoDe = new int[4]; private readonly float[] f6Hueco = new float[4]; private bool f6HuecoRojo;
+        internal void RocolaOsF6Hueco(bool ayuda, Rectangle q, float k)
+        {
+            int i = ayuda ? 1 : 0, w = q.Width, h = q.Height; bool rojo = RocolaOsRojoSolo.Va, sola = ayuda && ayudaView != null && ayudaView.Compacta;
+            if (rojo != f6HuecoRojo) { f6HuecoRojo = rojo; f6HuecoDe[0] = f6HuecoDe[2] = 0; }
+            int de = sola ? -w : w;
+            if (f6HuecoDe[i * 2] != de || f6HuecoDe[i * 2 + 1] != h)
+            {
+                f6HuecoDe[i * 2] = de; f6HuecoDe[i * 2 + 1] = h;
+                int d = Math.Max(12, Math.Min(30, (int)(h * .52f))); float letra;
+                using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPuntos(Letras.SinRemates, Math.Max(8f, h * .30f), true))
+                    letra = sola ? 0f : TextoGdiPlus.Mide(ayuda ? "AYUDA" : "BUSCAR", f, ayuda ? AjusteLetra.Suave : AjusteLetra.ClearTypeAjustada, new SizeF(0, 0), null).Width;
+                float libre = (sola ? 6 : 12) + RocolaOsRojoSolo.Corre(d), todo = (int)(d * 1.15f) + (sola ? 0 : 8 + letra) + libre + d, x0 = 11 + RocolaOsRojoSolo.Centra(w, todo);
+                f6Hueco[i * 2] = w - (x0 + todo - d - libre * .5f); f6Hueco[i * 2 + 1] = libre;
+            }
+            RocolaOsF6.huecoX = f6Hueco[i * 2] / k; RocolaOsF6.huecoW = f6Hueco[i * 2 + 1] / k;
+        }
         // hasta donde bajan las letras de «ANTERIOR · PAGINA 1 / 2 · SIGUIENTE», encima de la lista del disco (0 si el disco es de una sola pagina)
         internal float RocolaOsF6HojasAbajo()
         {
@@ -97,7 +117,7 @@ namespace Rocola
         internal void RocolaOsF6ApuntaArtista()
         {
             if (lblNow == null || lblNow.Font == null) return;
-            f6ArtHasta = FinRenglonArtista(); f6ArtBajo = lblNow.Top + BajaArtistaLejos() + lblNow.Height * .5f + 8f;
+            RocolaOsF6.ocupada = !CajaSiguienteCompacto().IsEmpty; f6ArtHasta = FinRenglonArtista(); f6ArtBajo = lblNow.Top + BajaArtistaLejos() + lblNow.Height * .5f + 8f;
         }
         internal bool RocolaOsF6Artista(out float hasta, out float bajo) { hasta = f6ArtHasta; bajo = f6ArtBajo; return bajo > 0f; }
         // «En cola» y «Creditos»
