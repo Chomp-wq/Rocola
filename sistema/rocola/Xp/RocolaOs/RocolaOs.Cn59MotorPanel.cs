@@ -71,8 +71,9 @@ namespace Rocola
         // el cambio de estilo: 0 nada, 1 se prepara el nuevo (se ve el anterior), 2 este cuadro se le toma la foto, 3 la foto se va borrando
         private int cnCambio, cnVistos;            // cnVistos: cuadros con el estilo anterior (al prender no hay de que venir)
         private bool cnIba;                        // en el cuadro de antes el cielo era el nuevo
-        private float cnFunde;
-        private const float CnFundeSeg = .7f;
+        private float cnFunde, cnEspera;           // cnEspera: lo que la foto lleva quieta, mientras las nubes del «Anterior» se cargan
+        private const float CnFundeSeg = .7f, CnEsperaMax = 3f;
+        internal bool CnTapado { get { return cnCambio == 3; } }   // la foto del estilo que se va tapa el cielo
         private readonly Tarjeta.Vtx[] cnFotoQuad = new Tarjeta.Vtx[6];
 
         // g120 (antes de abrir el cuadro, desde RocolaOsCieloCuadro): si toca, con que nivel, y las cuentas del cuadro
@@ -86,7 +87,7 @@ namespace Rocola
             bool va = RocolaOsCn.Encendido && !RocolaOsCn.Caido && fc != null && fc.Cielo;   // (con «Cielo vivo» apagado tampoco va)
             if (cnCambio == 2)   // (la foto se tomo en el cuadro de antes; si no se pudo, el cambio es de golpe)
             {
-                cnFunde = 1f;
+                cnFunde = 1f; cnEspera = 0f;
                 if (stars != null && stars.CnTarjeta != null && stars.CnTarjeta.CnHayFoto) cnCambio = 3; else { cnCambio = 0; cnVistos = 0; cnIba = false; }
             }
             // (del nuevo al anterior: un cuadro mas con el nuevo, para la foto)
@@ -118,7 +119,11 @@ namespace Rocola
             DispositivoTarjeta t = stars.CnTarjeta;
             if (t == null) { cnCambio = 0; return; }
             if (cnCambio == 2) { t.CnTomaFoto(); return; }
-            cnFunde -= (float)RocolaOsCielo.Escena.Dt / CnFundeSeg;
+            // (al volver al «Anterior» sus nubes se cargan otra vez, en un segundo o menos: la foto no empieza a borrarse sin ellas. Antes salian DESPUES del
+            // fundido, sobre un cielo ya vacio. Lo que esta sobre el cielo -pared, letras, estrella- sigue andando)
+            float dt = (float)RocolaOsCielo.Escena.Dt;
+            if (cnFunde >= 1f && !RocolaOsCn.Va && RocolaOsCieloNubes.Volumen && !RocolaOsNubesAtlas.Lista && !RocolaOsNubesAtlas.Fallo && cnEspera < CnEsperaMax) cnEspera += dt;
+            else cnFunde -= dt / CnFundeSeg;
             if (cnFunde <= 0f || !t.CnHayFoto) { t.CnSueltaFoto(); cnCambio = 0; return; }
             float a = cnFunde * cnFunde * (3f - 2f * cnFunde);
             SetTexQuadA(cnFotoQuad, 0, 0, Width, Height, 1f, 1f, ((uint)(a * 255f + .5f) << 24) | 0x00FFFFFFu);
