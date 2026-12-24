@@ -7,7 +7,7 @@
     <NoWarn>$(NoWarn);CS0649</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Programa.cs;Mide.cs;Apunta.cs;motor/Todo.cs" />
+    <Compile Include="Programa.cs;Mide.cs;Brinca.cs;Apunta.cs;motor/Todo.cs" />
     <Compile Include="../../RocolaOs/RocolaOs.F6Motor*.cs;../../RocolaOs/RocolaOs.F6Hoja*.cs;../../RocolaOs/RocolaOs.F6Fecha*.cs" Link="Motor/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../RocolaOs/Recursos/fechas/fechas.txt" LogicalName="f6-fechas.txt" />
   </ItemGroup>
