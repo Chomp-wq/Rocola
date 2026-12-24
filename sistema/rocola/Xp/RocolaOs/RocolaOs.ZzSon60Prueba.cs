@@ -210,22 +210,29 @@ namespace Rocola
                     if (Hu(y[0]) != Hu(y[1])) { mal++; Console.WriteLine("MAL  ecualizador, senal " + v % 8 + ", vuelta " + v); }
                 }
                 Console.WriteLine((mal == mal1 ? "BIEN" : "MAL") + "  el ecualizador: " + van + " senales, " + (mal - mal1) + " distintas");
-                int mal2 = mal; van = 0;
+                int mal2 = mal; van = 0; SortedSet<int> formas = new SortedSet<int>();   // las entradas donde lo unico distinto es la forma de un «no es un numero»
                 for (int n = 16; n <= 16384; n *= 2)
-                    for (int v = 0; v < 6; v++, van++)
+                    for (int vv = 0; vv < 11; vv++, van++)
                     {
-                        double[] x = new double[n + 8]; for (int i = 0; i < x.Length; i++) x[i] = v == 1 ? 0.0 : v == 2 ? -0.0 : v == 3 && i > n / 3 ? 0.0 : (az.NextDouble() * 2 - 1) * (v == 4 ? 1e-300 : 1.0);
+                        int v = vv % 6; double[] x = new double[n + 8]; for (int i = 0; i < x.Length; i++) x[i] = vv == 1 ? 0.0 : vv == 2 ? -0.0 : vv == 3 && i > n / 3 ? 0.0 : (az.NextDouble() * 2 - 1) * (vv == 4 ? 1e-300 : 1.0);
+                        if (vv == 6) for (int i = 0; i < n; i++) x[i] *= (i & 1) == 0 ? 1e-308 : (i & 3) == 1 ? 4.9e-321 : 1.0;                             // desnormales
+                        if (vv == 7) for (int i = 0; i < n; i++) x[i] *= (i & 1) == 0 ? 1e300 : 1e-300;                                                        // enormes y diminutas
+                        if (vv == 8) for (int i = 0; i < n; i++) x[i] = (i & 1) == 0 ? (i % 14 == 0 ? -0.0 : x[i] * 1e-3) : i % 10 == 1 ? -0.0 : x[i] * 1e-3;   // ceros con signo
+                        if (vv == 9) { Array.Clear(x); x[0 + v] = 0.5; x[2 + v] = 1; x[n / 2 + 1 + v] = -1; }                                                   // impulsos
+                        if (vv == 10) { x[6 + v] = double.PositiveInfinity; x[11 + v] = double.NaN; }                                                          // lo que no es un numero (en la cadena no entra: Mono lo deja en 0)
                         double[][] r = new double[2][];
                         for (int modo = 0; modo < 2; modo++)
                         {
                             RocolaOsSonVectores.DeUno = modo == 0; RocolaOsBillar2Fft f = new RocolaOsBillar2Fft(n);
                             double[] re = new double[n / 2 + 1], im = new double[n / 2 + 1], y = new double[n + 8]; f.Adelante(x, v, re, im); f.Atras(re, im, y, 7 - v);
                             List<double> t = new List<double>(re); t.AddRange(im); t.AddRange(y); r[modo] = t.ToArray();
+                            if (modo == 1 && !MemoryMarshal.AsBytes(r[0].AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(r[1].AsSpan()))) formas.Add(vv);
+                            if (modo == 1) foreach (double[] w in r) for (int i = 0; i < w.Length; i++) if (double.IsNaN(w[i])) w[i] = double.NaN;   // («no es un numero» tiene muchas formas y no significan nada: cual sale lo decide el compilador)
                         }
                         RocolaOsSonVectores.DeUno = false;
-                        if (!MemoryMarshal.AsBytes(r[0].AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(r[1].AsSpan()))) { mal++; Console.WriteLine("MAL  la FFT del billar de " + n + ", vuelta " + v); }
+                        if (!MemoryMarshal.AsBytes(r[0].AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(r[1].AsSpan()))) { mal++; Console.WriteLine("MAL  la FFT del billar de " + n + ", vuelta " + vv); }
                     }
-                Console.WriteLine((mal == mal2 ? "BIEN" : "MAL") + "  la FFT del billar, ida y vuelta: " + van + " senales, " + (mal - mal2) + " distintas"); mal2 = mal; van = 0;
+                Console.WriteLine((mal == mal2 ? "BIEN" : "MAL") + "  la FFT del billar, ida y vuelta: " + van + " senales, " + (mal - mal2) + " distintas (otra forma de NaN, solo en las entradas " + string.Join(" y ", formas) + ": 7 = pasa a infinito, 10 = trae NaN)"); mal2 = mal; van = 0;
                 List<float[]> can = new List<float[]>(); for (int v = 0; v < 24; v++) can.Add(Senal(v % 8, 30000, az));
                 for (int j = 1; j < mp3.Length; j++) { IAudioSource f = RocolaOsAbreParaMedir(mp3[j]); can.Add(Entera(f)); f.Dispose(); }
                 foreach (float[] x0 in can)
