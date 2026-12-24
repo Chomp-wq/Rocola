@@ -1,6 +1,6 @@
 // `rocola-xp --prueba-textos60 [BIBLIOTECA.txt]` (la 60): los normalizadores y las marcas de los titulos, que ya no piden memoria de paso (RocolaOsTexto.Prestado,
-// MarcasSueltas, InfCarpeta), contra los de antes, copiados aqui abajo: FormaD, MotorBusqueda.Normaliza, RocolaOsCalidad.Normaliza, MarcasDe, TituloBase y el genero
-// por el nombre de la carpeta. Con textos inventados (marcas, acentos, simbolos, emojis, surrogates rotos) y, con un archivo, cada uno de sus renglones. Dice lo que
+// MarcasSueltas, InfCarpeta), contra los de antes, copiados aqui abajo: FormaD, MotorBusqueda.Normaliza, RocolaOsCalidad.Normaliza, MarcasDe, TituloBase, el genero
+// por el nombre de la carpeta y las frases de un artista (RocolaOsPgExclusiones.Empieza). Con textos inventados (marcas, acentos, simbolos, emojis, surrogates rotos) y, con un archivo, cada uno de sus renglones. Dice lo que
 // tarda y lo que pide cada uno.
 using System;
 using System.Collections.Generic;
@@ -131,7 +131,7 @@ namespace Rocola
             l.Add(new string('ñ', 3000)); l.Add(new string('a', 20000) + " (Live)"); l.Add("Corta - Live");
             int inventados = l.Count;
             if (a.Length > 0) foreach (string x in File.ReadLines(a[0])) { l.Add(x); int k = x.LastIndexOf('/'); if (k >= 0) l.Add(x.Substring(k + 1)); }
-            int[] mal = new int[5]; string[] cual = new string[5];
+            int[] mal = new int[6]; string[] cual = new string[6]; int empiezan = 0;
             Action<int, string, string, string> ve = delegate (int que, string antes, string ahora, string de) { if (!string.Equals(antes, ahora, StringComparison.Ordinal)) { mal[que]++; cual[que] = cual[que] ?? de; } };
             InfIndice ix = new InfIndice(); string c1, c2;
             for (int i = 0; i < l.Count; i++)
@@ -139,6 +139,9 @@ namespace Rocola
                 string t = l[i];
                 ve(0, Antes60.Motor(t), MotorBusqueda.Normaliza(t), t); ve(1, Antes60.Calidad(t), RocolaOsCalidad.Normaliza(t), t);
                 ve(2, Antes60.De(t), RocolaOsCalidad.MarcasDe(t), t); ve(3, Antes60.Base(t), RocolaOsCalidad.TituloBase(t), t);
+                string n = MotorBusqueda.Normaliza(t); int esp = n.Length > 0 ? n.IndexOf(' ', r.Next(n.Length)) : -1, corta = esp >= 0 ? esp : r.Next(n.Length + 1);
+                foreach (string f in new[] { n, n.Substring(0, corta), "cri cri", "disney" })   // (la frase entera, la que acaba en espacio, y otras)
+                { bool antes = n.StartsWith(f + " ", StringComparison.Ordinal), ahora = RocolaOsPgExclusiones.Empieza(n, f); if (antes) empiezan++; ve(5, antes ? "si" : "no", ahora ? "si" : "no", n + " · " + f); }
                 string carpeta = i % 50 == 0 ? null : "/m/" + l[(i * 7) % l.Count] + "/" + (t ?? "x"), disco = l[(i * 13) % l.Count], crudo0 = i % 9 == 0 ? "Corridos" : i % 11 == 0 ? "Rock" : null;
                 for (int v = 0; v < 2; v++)   // (la segunda vez, de lo guardado)
                 {
@@ -147,8 +150,8 @@ namespace Rocola
                     ve(4, e1 + "\n" + c1, e2 + "\n" + c2, carpeta + " · " + disco);
                 }
             }
-            string[] nombres = { "MotorBusqueda.Normaliza", "RocolaOsCalidad.Normaliza", "MarcasDe", "TituloBase", "el genero por la carpeta" }; int total = 0;
-            for (int i = 0; i < 5; i++) { total += mal[i]; Console.WriteLine((mal[i] == 0 ? "  bien  " : "  MAL   ") + nombres[i] + ": " + l.Count + " textos (" + inventados + " inventados), " + mal[i] + " distintos" + (cual[i] != null ? ", «" + cual[i] + "»" : "")); }
+            string[] nombres = { "MotorBusqueda.Normaliza", "RocolaOsCalidad.Normaliza", "MarcasDe", "TituloBase", "el genero por la carpeta", "las frases de un artista (Empieza)" }; int total = 0;
+            for (int i = 0; i < 6; i++) { total += mal[i]; Console.WriteLine((mal[i] == 0 ? "  bien  " : "  MAL   ") + nombres[i] + ": " + l.Count + " textos (" + inventados + " inventados), " + mal[i] + " distintos" + (cual[i] != null ? ", «" + cual[i] + "»" : "")); }
             for (int v = 0; v < 2; v++)
                 for (int q = 0; q < 8; q++)
                 {
@@ -162,6 +165,7 @@ namespace Rocola
                     double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds; long p = GC.GetAllocatedBytesForCurrentThread() - p0;
                     if (v == 1) Console.WriteLine("  " + nombres[q / 2].PadRight(26) + (q % 2 == 0 ? "antes " : "ahora ") + (ms * 1000 / 100000).ToString("0.00", CultureInfo.InvariantCulture) + " us y " + (p / 100000) + " B por texto (" + n + ")");
                 }
+            Console.WriteLine("  (empezaban con la frase: " + empiezan + ")");
             Console.WriteLine("textos60: " + (total == 0 ? "todo bien" : total + " MAL"));
             return total == 0 ? 0 : 1;
         }
