@@ -42,7 +42,7 @@ namespace Rocola
         // una bandera en su asta: (x,b) el pie, H el alto del asta, h el de la tela; cada quien ondea a su paso y saluda (se inclina) cuando le toca
         private static void Band(double x, double b, double H, double h, int i, double saluda, int asta = -1)
         {
-            double um = D.Hace(D.moneda); bool v = false; double k = D.suena ? D.b[i % 8] : .25, g = saluda * (v ? -1 : 1), n = D.t * (.85 + .5 * D.viento + .10 * (i % 3)) + i * .37 + 1.8 * (D.Veces(D.moneda) - Math.Exp(-um * 1.1)) + .10 * k * Math.Sin(D.t * 2.2 + i), dx = v ? -1 : 1;
+            double um = D.Hace(D.moneda); bool v = false; double k = D.suena ? D.b[i % 8] : .25, g = saluda * (v ? -1 : 1), n = D.Reloj(i, .85 + .5 * D.viento + .10 * (i % 3)) + i * .37 + 1.8 * (D.Veces(D.moneda) - Math.Exp(-um * 1.1)) + .10 * k * Math.Sin(D.t * 2.2 + i), dx = v ? -1 : 1;
             D.Sp(asta < 0 ? I.astita : asta, x, b, new O { h = H, ay = 1, giro = g }); double p = asta >= 0 ? .115 : .075, X = x + Math.Sin(g) * H * (1 - p) + dx * .8, Y = b - Math.Cos(g) * H * (1 - p);
             D.Vuelta(I.bandera0, 8, n, X, Y, new O { funde = true, h = h * (1 + .07 * k), ax = .038, ay = .10, voltea = v, giro = g + (v ? -1 : 1) * (.02 * D.Racha(x) - .05 * k) });
         }
