@@ -464,12 +464,14 @@ namespace Rocola
             if (double.IsNaN(ed) || ed > EspectroTolDb) { p.Estado = -1; p.Por = "otro tono (" + (double.IsNaN(ed) ? "sin espectro" : ed.ToString("0.0", CultureInfo.InvariantCulture) + " dB") + "): otra mezcla o remasterizado"; return p; }
             p.Estado = 1;
             string porB, porA;
-            bool bMejor = ClaramenteMejor(fb, b, fa, a, out porB), aMejor = !bMejor && ClaramenteMejor(fa, a, fb, b, out porA);
+            bool bMejor = ClaramenteMejor(fb, b, fa, a, out porB) && !Convertida(b.Ruta), aMejor = !bMejor && ClaramenteMejor(fa, a, fb, b, out porA) && !Convertida(a.Ruta);
             if (bMejor) { p.Mejor = 2; p.Por = "la misma grabacion; suena " + Path.GetFileName(b.Ruta) + " en lugar de " + Path.GetFileName(a.Ruta) + ": " + porB; }
             else if (aMejor) { p.Mejor = 1; p.Por = "la misma grabacion; suena " + Path.GetFileName(a.Ruta) + " en lugar de " + Path.GetFileName(b.Ruta) + ": " + ClaramenteMejorPor(fa, a, fb, b); }
             else p.Por = "la misma grabacion; ninguna claramente mejor (cada una suena como es)";
             return p;
         }
+        // (la 59) un «MP3» que es otro formato ya se mide (desde su copia en WAV, RocolaOs.Convierte.cs), pero no se pone en lugar de otra: RocolaOsAbreCopia no lo abre
+        private static bool Convertida(string ruta) { return ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && NoEsMp3.OtroFormato(ruta) != null; }
         private static string ClaramenteMejorPor(RocolaOsCopiaFicha f, Rec r, RocolaOsCopiaFicha g, Rec s) { string x; ClaramenteMejor(f, r, g, s, out x); return x; }
 
         // ¿'b' (con su ficha) es CLARAMENTE mejor que 'a'? Una razon fuerte y ninguna en contra.

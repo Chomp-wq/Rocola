@@ -73,6 +73,7 @@ namespace Rocola
                 wav = RocolaOsConvertidas.Lista(path);   // (acabo justo entre la ultima mirada y esta: ya esta)
                 if (wav == null) return null;   // sin ffmpeg, sin sitio o no se pudo: lo de XP
             }
+            if (RocolaOsCadenasNuevas.Suena) RocolaOsEsperaLaMedida(path, path);   // (la 59) como un MP3 sin medir: con la rocola callada se mide en un momento y empieza ya con su volumen (P10)
             FuenteMedida inicio = CapturaFuente(path);   // el sello es el del original: sus medidas son las de la cancion
             FileAudioSource fuente;
             try { fuente = new FileAudioSource(wav); }
@@ -98,6 +99,36 @@ namespace Rocola
             // la espera se corta con la medida (el repaso que se para, el precalentador que cambia de cancion: MeasurementCancelled, la
             // cancelacion que ya trae este hilo); sin llegar, la ruta original y XP la rechaza como siempre (el repaso la mide en otra vuelta)
             return RocolaOsConvertidas.Espera(ruta, RocolaOsConvertidas.EsperaMedidaMs, MeasurementCancelled) ?? ruta;
+        }
+
+        // (la 59) LA MEDIDA DE LA CADENA NUEVA TAMBIEN LEE LA COPIA. Desde el 28-11-2026 la medida (RocolaOsAbreParaMedir, RocolaOs.MedidaTabla.cs) rechazaba
+        // el «MP3» que es otro formato, asi que esas canciones no se median nunca antes de sonar (salian con la estimacion, mas bajas o mas altas que las
+        // demas, hasta que una sonaba entera) y su conversion empezaba cuando ya les tocaba, con hasta 20 s de silencio. Ahora, al entrar a la cola, el hilo
+        // que mide la cola la convierte (si falta) y la mide; el repaso de fondo solo mide las que ya tienen su copia: no convierte nada (cada copia pesa).
+        internal static void RocolaOsConvertidaPideCola(string ruta, Func<bool> cancela)
+        {
+            try
+            {
+                if (!RocolaOs.Activo || !RocolaOs.Encendida(RocolaOsConvierteNombre)) return;
+                if (ruta == null || !ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) || NoEsMp3.OtroFormato(ruta) == null) return;
+                RocolaOsConvertidas.Espera(ruta, RocolaOsConvertidas.EsperaPedidaMs, cancela);
+            }
+            catch (Exception ex) { RocolaOs.Falla(RocolaOsConvierteNombre, "convertir la que entro a la cola", ex); }
+        }
+        // la copia ya hecha, para medir (null: no hay, o no se deja abrir: eso lo arregla quien la toca, Tira)
+        private static IAudioSource RocolaOsConvertidaParaMedir(string ruta, RocolaOsMedidaCruda cruda)
+        {
+            if (!RocolaOs.Activo || !RocolaOs.Encendida(RocolaOsConvierteNombre)) return null;
+            string wav = RocolaOsConvertidas.Lista(ruta);
+            if (wav == null) return null;
+            IAudioSource s = null;
+            try
+            {
+                s = new FileAudioSource(wav);
+                if (cruda != null) s = new RocolaOsMiraFuente(s, cruda);
+                return ComoEstereo(s);
+            }
+            catch { if (s != null) { try { s.Dispose(); } catch { } } return null; }
         }
     }
 
