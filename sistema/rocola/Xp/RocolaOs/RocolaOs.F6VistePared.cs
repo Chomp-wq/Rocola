@@ -43,6 +43,7 @@ namespace Rocola
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir la pared", ex); }
         }
         // el marco del disco elegido, por donde va (contourQuad: la rocola lo acaba de poner, tambien cuando viaja de un disco a otro), y su adorno de la esquina
+        private const double TituloEntra = 26;
         private void RocolaOsF6Marco(float k, Rectangle letras)
         {
             if (contourTex == IntPtr.Zero || GetContourRect == null || WallOpacity * 255f < 1f) return;
@@ -51,6 +52,15 @@ namespace Rocola
             if (x1 - x0 < 20f || y1 - y0 < 20f) return;
             // el primer renglon queda pegado a las letras: ahi lo de arriba se baja, para no tapar cuantos discos tiene cada letra
             double sube = letras.Height > 0 && y0 < letras.Bottom + 30f * k ? (y0 - letras.Bottom) / k + 6 : 1e9;
+            // y del segundo en adelante, el titulo del disco de arriba llega hasta el marco: la orilla va debajo de sus letras, dentro del vidrio (de camino a otro
+            // renglon se va soltando poco a poco: no brinca)
+            float cx = (x0 + x1) * .5f; double entra = 0;
+            for (int i = 0; i < gridN; i++)
+            {
+                if (cx < gridBuf[i].X || cx > gridBuf[i].X + gridBuf[i].W || gridBuf[i].A < .1f) continue;
+                double d = (gridBuf[i].Y + gridBuf[i].H - y0) / k - 4, s = d <= TituloEntra ? -d : (d - TituloEntra) * 2 - TituloEntra; if (s < sube) sube = s; if (-s > entra) entra = -s;
+            }
+            RocolaOsF6.marcoBaja = entra;
             RocolaOsF6Ropa.Pon(RocolaOsF6.marco, x0, y0, x1 - x0, y1 - y0, 13f * k, WallOpacity, RocolaOsF6Ropa.Todo, sube);
             double al = RocolaOsF6.al; RocolaOsF6.al = al * Math.Min(1f, WallOpacity);
             // en la primera columna el marco va pegado a la orilla de la pantalla: el adorno de su esquina se corre hacia adentro (salia cortado a la mitad)
