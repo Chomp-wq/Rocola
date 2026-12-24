@@ -74,6 +74,8 @@ namespace Rocola
         internal static double huecoX, huecoW;
         internal static double Hueco(double maqueta) { return huecoW > 0 ? huecoX : maqueta; }
         internal static double Cabe(double ancho) { return huecoW <= 0 ? 1 : huecoW < 20 ? 0 : Math.Min(1, (huecoW - 3) / ancho); }   // (0: no cabe, no va)
+        // en el buscador de la rocola el renglon de «Mover, Poner, Borrar» queda pegado a la barra: 0 lejos, 1 pegado (entra y sale poco a poco; en la maqueta, 0)
+        internal static double pegado;
         internal static double Or(double v, double d) { return v == 0 || double.IsNaN(v) ? d : v; }     // v || d
         internal static double Ni(double v, double d) { return double.IsNaN(v) ? d : v; }               // v ?? d
 

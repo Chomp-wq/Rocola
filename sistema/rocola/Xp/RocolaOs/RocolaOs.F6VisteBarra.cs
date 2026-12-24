@@ -31,7 +31,7 @@ namespace Rocola
                 Rectangle a = Rectangle.Empty, b = Rectangle.Empty, c = Rectangle.Empty;
                 if (al > .01f && uiBotTex != IntPtr.Zero && uiBotW > 0 && uiBotH > 0 && sceneMode >= 1 && sceneMode <= 3)
                 {
-                    float y = Height - uiBotH;
+                    float y = Height - uiBotH; RocolaOsF6.pegado = f6BusBaja;
                     // en el buscador el renglon de los botones queda pegado a la barra: ahi la orilla casi no se sale (baja en un cuarto de segundo)
                     RocolaOsF6Viste ori = RocolaOsF6.Fecha.arriba; f6BusBaja = Math.Max(0f, Math.Min(1f, f6BusBaja + (sceneMode == 2 ? 4f : -4f) * (float)RocolaOsCielo.Escena.Dt));
                     double sale = ori == null || f6BusBaja <= 0f ? 1e9 : RocolaOsF6.Mez(Math.Max(6.5, ori.alto * ori.en[RocolaOsF6.barra] * .36), 6.5, f6BusBaja);
