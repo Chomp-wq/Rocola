@@ -220,6 +220,7 @@ namespace Rocola
         internal const double Cambio = .35;
         private static int destino, antes; private static double avance = 1, luzK = 1;
         private static readonly double[] rayaDe = new double[6]; private static double raya = 912;   // de cada pantalla, la raya con que se cuenta el recorrido de lo que cae y sube
+        internal static double Raya { get { return raya; } }
         private static readonly double[][] portadaDe = { new double[4], new double[4], new double[4], new double[4], new double[4], new double[4] }; private static readonly bool[] hayPortadaDe = new bool[6];
         private static readonly double[][] zonasDe = { new double[ZONAS * 5], new double[ZONAS * 5], new double[ZONAS * 5], new double[ZONAS * 5], new double[ZONAS * 5], new double[ZONAS * 5] }; private static readonly int[] nZonasDe = new int[6];
         private static void Cambia(in RocolaOsF6Estado o, double pasado, bool empieza)
