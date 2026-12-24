@@ -138,8 +138,10 @@ namespace Rocola
             Form1 r = RocolaOs.LaRocola; float k = K;
             // que pantalla: la ayuda y el menu rojo son la pared con su velo encima (nada se quita)
             int m = escena.Modo; o.modo = m == 4 ? RocolaOsF6.atraccion : m == 3 ? RocolaOsF6.disco : m == 2 ? RocolaOsF6.buscador : escena.Reposo > .5f ? RocolaOsF6.extendido : RocolaOsF6.normal;
-            o.hora = f.Local.TimeOfDay.TotalHours; o.y0 = escena.Horizonte / k; o.ca = escena.Calma;
-            o.suena = r != null && r.RocolaOsFiestaSuena(); o.lista = m == 4 && r != null && r.RocolaOsAtrLista() > .5f; o.quieta = m == 4 && !o.lista && r != null && r.RocolaOsF6Quieta();
+            o.hora = f.Local.TimeOfDay.TotalHours; o.alto = escena.Alto / k; o.k = k; o.y0 = escena.Horizonte / k; o.ca = escena.Calma; o.reposo = m == 1 ? escena.Reposo : 0;
+            float raya1, raya2, px, py, pl; p.RocolaOsF6Medidas(escena.Horizonte - escena.EstadoArriba, out raya1, out raya2, out px, out py, out pl); o.rayaPared = raya1 / k; o.rayaSuena = raya2 / k;
+            float lista = m == 4 && r != null ? r.RocolaOsAtrLista() : 0f; Lugares(m, lista, px, py, pl, raya1, ref o);
+            o.suena = r != null && r.RocolaOsFiestaSuena(); o.lista = lista > .5f; o.quieta = m == 4 && !o.lista && r != null && r.RocolaOsF6Quieta();
             // la luz: la del cielo nuevo; con el estilo «Anterior», la noche de XP y el clima suavizado
             if (RocolaOsCn.Va && RocolaOsCn.Luz.Hay)
             {
@@ -160,22 +162,40 @@ namespace Rocola
             if (m == 1 && p.RocolaOsF6Marco(out x0, out y0, out x1, out y1)) { o.hayElegida = true; o.elegidaX = (x0 + x1) / 2 / k; o.elegidaY = (y0 + y1) / 2 / k; o.elegidaL = 200; }
         }
 
+        // donde esta la portada de esta pantalla y donde hay textos (lo que flota se apaga ahi). Son las cajas de verdad: el alto de la pantalla cambia el reparto
+        private static readonly double[] zonas = new double[4 * 5]; private static int nZonas;
+        private static void Lugares(int m, float lista, float px, float py, float pl, float raya, ref RocolaOsF6Estado o)
+        {
+            float k = K, w = escena.Ancho, h = escena.Alto; nZonas = 0;
+            if (m == 4)
+            {
+                System.Drawing.RectangleF c = Form1.CuboEscaparate((int)w, (int)h); float x = c.X + c.Width / 2, y = c.Y + c.Height / 2;
+                o.hayPortada = true; o.portadaX = x / k; o.portadaY = y / k; o.portadaL = c.Width * .9217f / k;      // (de frente, la cara del cubo mide eso: «Rocola mas viva»)
+                Zona(c.Right + w * .06f - 26 * k, c.Y + 89 * k, w * .986f, c.Bottom + 23 * k, 1 - lista);             // la ficha y el aviso
+                Zona(x - 236 * k, y - 235 * k, x + 236 * k, y + 281 * k, .6f * (1 - lista));                          // el cubo y su reflejo
+                if (lista > 0f)
+                {   // «Lo mas pedido» y el cubo, que se va a su esquina
+                    System.Drawing.RectangleF q = Form1.CuboEsquina((int)w, (int)h);
+                    Zona(w * .0625f, h * .0977f, w * .9336f, h * .9033f, lista); Zona(q.X - 10 * k, q.Y - 10 * k, q.Right + 10 * k, q.Bottom + 10 * k, lista);
+                }
+            }
+            else if (m == 1 && escena.Reposo > .5f)
+            {
+                o.hayPortada = pl > 8; o.portadaX = (px + pl / 2) / k; o.portadaY = (py + pl / 2) / k; o.portadaL = pl * .868f / k;
+                Zona(205 * k, h * .082f, 1275 * k, h * .535f, .88f);                                                  // la letra de la cancion
+            }
+            else { Zona(0, 0, w, h * .135f, 1); Zona(0, raya - 109 * k, w, raya + 19 * k, .7f); }                     // los botones y las letras; los titulos de la ultima fila
+            o.zonas = zonas; o.nZonas = nZonas;
+        }
+        private static void Zona(float x0, float y0, float x1, float y1, float peso)
+        { if (peso <= .004f) return; int i = nZonas++ * 5; zonas[i] = x0 / K; zonas[i + 1] = y0 / K; zonas[i + 2] = x1 / K; zonas[i + 3] = y1 / K; zonas[i + 4] = peso; }
+
         // ---------- D1, lo de atras: lo que flota, la fila del piso y la guirnalda, detras de la estrella y de las portadas
-        private static float alfaFondo = 1f;
+        // (de una pantalla a otra pinta las dos, una yendose y otra entrando: lo hace el motor; en el disco y en el buscador no hay nada atras)
         internal static void Fondo(GpuPanel p)
         {
-            // en el disco y en el buscador no van: se apagan y vuelven en un cuarto de segundo
-            int m = RocolaOsF6.modo; bool sin = m >= RocolaOsF6.disco;
-            alfaFondo = Math.Max(0f, Math.Min(1f, alfaFondo + (sin ? -1f : 1f) * (float)(escena.Dt / .25)));
-            if (!Va || alfaFondo <= 0f) return;
-            try
-            {
-                Abre();
-                if (sin) RocolaOsF6.modo = RocolaOsF6.normal;              // (mientras se apagan siguen como en la pared)
-                RocolaOsF6.Tras(); if (moja) LucesDelPiso(); RocolaOsF6.Arriba(); RocolaOsF6.modo = m;
-                bajoGuia = true; Cierra(p, alfaFondo * alfaFondo * (3f - 2f * alfaFondo));
-            }
-            catch (Exception ex) { RocolaOsF6.modo = m; Falla("lo de atras", ex); }
+            try { Abre(); RocolaOsF6.Tras(); if (moja) LucesDelPiso(); RocolaOsF6.Arriba(); bajoGuia = true; Cierra(p); }
+            catch (Exception ex) { Falla("lo de atras", ex); }
             finally { bajoGuia = false; }
         }
 
@@ -203,7 +223,7 @@ namespace Rocola
         {
             internal Pintor() { Quien = "las fechas nuevas"; Orden = RocolaOsCieloOrden.Fiestas + 10; }
             internal override void Prepara(GpuPanel p) { RocolaOsF6Vista.Prepara(p); }
-            internal override void Pinta(GpuPanel p, int capa) { if (Va || alfaFondo > 0f) Fondo(p); }
+            internal override void Pinta(GpuPanel p, int capa) { if (Va) Fondo(p); }
         }
 #pragma warning disable CA2255
         [ModuleInitializer]
@@ -216,6 +236,13 @@ namespace Rocola
 
     internal sealed partial class GpuPanel
     {
+        // donde queda la raya en la pared y con «ahora suena» abierto (sobra: cuanto baja la raya de la orilla de la franja), y la portada grande de «ahora suena»
+        internal void RocolaOsF6Medidas(float sobra, out float pared, out float suena, out float x, out float y, out float lado)
+        {
+            float chica = uiBotH > 0 ? uiBotH : Height * .1f; bool hay = idleH > chica;
+            pared = Height - chica + sobra; suena = (hay ? Height - idleH : Height * .681f) + sobra;
+            System.Drawing.Rectangle c = hay ? IdleCoverRect(Width, idleH) : System.Drawing.Rectangle.Empty; x = c.X; y = StatusTopY + c.Y; lado = c.Width;
+        }
         // el marco del disco elegido, donde quedo en el ultimo cuadro que se pinto
         internal bool RocolaOsF6Marco(out float x0, out float y0, out float x1, out float y1)
         { x0 = contourQuad[0].X + .5f; y0 = contourQuad[0].Y + .5f; x1 = contourQuad[2].X + .5f; y1 = contourQuad[2].Y + .5f; return ShowAlbum && x1 - x0 > 8f && y1 - y0 > 8f; }
