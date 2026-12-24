@@ -86,7 +86,8 @@ namespace Rocola
         internal const int LibresAntes = 2, LibresDespues = 45, LibresMax = 1200;
         internal static double LentoMs = 6;            // desde cuanto se nota (las pruebas lo ponen en 0)
         private static int libres, aplazado;           // cuantos cuadros faltan; cuantos se lleva esperando a que dejen de elegir
-        internal const int PausaMs = 1500;             // cuanto hace que nadie toca un boton para compilar uno de los que faltan
+        internal const int PausaMs = 3000;             // cuanto hace que nadie toca un boton para compilar uno de los que faltan (con 1500 caia justo cuando acaban de leer la lista recien abierta)
+        internal static int TocaMax = 15 * LibresMax;  // y si nadie para nunca: cinco minutos (con uno, a quien llevaba un minuto eligiendo le caian todos seguidos; el que de verdad haga falta no espera: Urgente)
         internal static Func<int> TeclaDePrueba;
         private static int TeclaHaceMs() { Func<int> p = TeclaDePrueba; if (p != null) return p(); Form1 r = RocolaOs.LaRocola; return r == null ? int.MaxValue : r.RocolaOsTeclaHaceMs(); }
         internal static bool Compilo;                  // (pruebas) en este cuadro se compilo uno
@@ -523,9 +524,9 @@ namespace Rocola
             else if (compilados < Programas && prisa <= 0)
             {
                 bool ya = v0 >= 0 && (v0 & 3) == 3 && !Hay(3 + Normales + (v0 >> 2));   // (el de la noche cerrada no espera: ahorra trabajo desde ahora)
-                // (ni en medio de las teclas: compilar uno tarda uno o varios cuadros y caia justo al mover la eleccion o al abrir un disco. Con una pausa de segundo y
-                // medio, uno; y si alguien no para de tocar, al minuto se compilan igual)
-                bool toca = TeclaHaceMs() < PausaMs && ++aplazado <= 3 * LibresMax;
+                // (ni en medio de las teclas: compilar uno tarda uno o varios cuadros y caia justo al mover la eleccion o al abrir un disco. Con una pausa de tres
+                // segundos, uno; y si alguien no para de tocar, a los cinco minutos se compilan igual)
+                bool toca = TeclaHaceMs() < PausaMs && ++aplazado <= TocaMax;
                 int f = !toca && (ya || c.Calma > .99f || ++aplazado > LibresMax) ? Falta(v0) : -1;
                 if (f >= 0) { CompilaUno(f); if (noPuede) return false; GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); }
             }

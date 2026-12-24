@@ -45,7 +45,7 @@ namespace Rocola
         }
         // un mapa entero en (x, y), sin escalar. SKCanvas.DrawBitmap saca primero una COPIA de todo el mapa (SKImage.FromBitmap); con FromPixels, no
         internal static void Pon(SKCanvas g, SKBitmap b, int x, int y, SKPaint p = null)
-        { using (SKImage i = SKImage.FromPixels(b.Info, b.GetPixels(), b.RowBytes)) g.DrawImage(i, x, y, p); }
+        { using (SKImage i = SKImage.FromPixels(b.Info, b.GetPixels(), b.RowBytes)) g.DrawImage(i, x, y, p); GC.KeepAlive(b); }
         // letras: lo escrito; usado: un mapa que ya no hace falta (o null); pie: de ese renglon para abajo no hay letra (la sombra llega 2 + 16 puntos mas)
         internal static SKBitmap Pinta(SKBitmap letras, SKBitmap usado, int pie)
         {
