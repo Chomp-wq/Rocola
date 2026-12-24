@@ -16,6 +16,10 @@
 //                          los S s y se queda viva (un cuelgue). /tmp/falso.come = «MB»: al arrancar pide y toca esos MB (su VmRSS).
 //                          (la 55, B8) --version dice la linea del archivo «version» de la carpeta del programa; cada arranque apunta su ruta en /tmp/falso.exe.
 //                          /tmp/falso.term = «sordo»: no atiende SIGTERM (para el boton que corta a la que no acaba).
+//                          (la 59, 24-12-2026) /tmp/falso.latido, para el corte de la que se queda PARADA al abrir un sistema en prueba: «quieta» (el hilo
+//                          principal espera para siempre, como en un abrazo mortal), «fondo» (lo mismo con un hilo de fondo que despierta cada 10 ms, como el
+//                          del sonido), «gira S» (espera S s a un hilo que gasta procesador y despues late), «lee S» (a uno que solo lee), «disco S» (a uno en estado D, como el que espera a un disco lento, sin gastar nada) y «tarda S» (da
+//                          vueltas S s sin latir y despues late). /tmp/falso.manda: una orden de sh que corre a los 5 s, como la rocola lanza «Apagar».
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,11 +27,18 @@
 #include <time.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <pthread.h>
 static const char *yo; static volatile int term, usr1;
 static long ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000L + t.tv_nsec / 1000000L; }
 static void apunta(const char *t) { FILE *f = fopen("/tmp/falso.log", "a"); if (f) { fprintf(f, "%s: [%ld] %s\n", yo, ms(), t); fclose(f); } }
 static void alterm(int s) { term = 1; }
 static void alusr1(int s) { usr1 = 1; }
+static volatile int fin;
+static void *gira(void *x) { volatile long k = 0; while (!fin) k++; return 0; }
+static void *lee(void *x) { static char t[65536]; while (!fin) { int f = open("/proc/self/exe", O_RDONLY); if (f >= 0) { read(f, t, sizeof t); close(f); } usleep(100000); } return 0; }
+static void *disco(void *x) { if (vfork() == 0) { struct timespec t = { *(int *)x, 0 }; nanosleep(&t, 0); _exit(0); } return 0; }   // (el padre de un vfork espera en D hasta que el hijo acaba)
+static void *late_poco(void *x) { for (;;) usleep(10000); return 0; }
+static void *cuenta(void *x) { sleep(*(int *)x); fin = 1; return 0; }
 static const char *env(const char *n) { const char *v = getenv(n); return v ? v : "-"; }
 int main(int c, char **v)
 {
@@ -66,7 +77,14 @@ int main(int c, char **v)
 	{ FILE *e = fopen("/tmp/falso.escribe", "r"); if (e) { fscanf(e, "%d", &kb); fclose(e); } }
 	int late = 1, para = -1; long latidos = 0;
 	{ char m[20] = ""; FILE *e = fopen("/tmp/falso.latido", "r"); if (e) { fscanf(e, "%19s %d", m, &para); fclose(e); }
+	  pthread_t h, r;
+	  if (!strcmp(m, "fondo")) pthread_create(&h, 0, late_poco, 0);
+	  if (!strcmp(m, "fondo") || !strcmp(m, "quieta")) { pthread_mutex_t c = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&c); pthread_mutex_lock(&c); }
+	  if (!strcmp(m, "gira") || !strcmp(m, "lee")) { pthread_create(&r, 0, cuenta, &para); pthread_create(&h, 0, m[0] == 'g' ? gira : lee, 0); pthread_join(h, 0); }
+	  if (!strcmp(m, "disco")) { pthread_create(&h, 0, disco, &para); pthread_join(h, 0); }
+	  if (!strcmp(m, "tarda")) for (int i = 0; i < para * 10; i++) usleep(100000);
 	  if (!strcmp(m, "no")) late = 0; else if (strcmp(m, "para")) para = -1; }
+	char manda[600] = ""; { FILE *e = fopen("/tmp/falso.manda", "r"); if (e) { fgets(manda, sizeof manda, e); fclose(e); } }
 	{ int mb = 0; FILE *e = fopen("/tmp/falso.come", "r"); if (e) { fscanf(e, "%d", &mb); fclose(e); }
 	  if (mb > 0) { char *q = malloc((size_t)mb << 20); if (q) { memset(q, 7, (size_t)mb << 20); snprintf(b, sizeof b, "come %d MB", mb); apunta(b); } } }
 	for (int i = 0; i < dura * 10 && !term && !usr1; i++) {
@@ -75,6 +93,7 @@ int main(int c, char **v)
 			if (fd >= 0) { char l[33]; snprintf(l, sizeof l, "%-31s\n", ""); int n = snprintf(l, sizeof l, "%d %ld", (int)getpid(), ++latidos); l[n] = ' '; pwrite(fd, l, 32, 0); close(fd); }
 		}
 		usleep(100000);
+		if (manda[0] && i == 50) { system(manda); manda[0] = 0; }
 		for (int k = 0; k < kb; k++) printf("linea %d %0990d\n", ++linea, 0);
 		if (kb) fflush(stdout);
 		FILE *k = fopen("/tmp/falso.cierra", "r");

@@ -343,7 +343,45 @@ botonprueba)   # (la 59) el boton con un sistema en prueba: un apagado limpio no
 	enprueba 2; echo "134 0" > /tmp/falso.sale; lanza ROCOLA_ESPERAS="1 1 1 1"; hasta '[ -f /run/rocola-caidas-prueba ]' 40; rm -f /tmp/falso.sale; sleep 7; toca; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "2/1" "se cayo una vez en este encendido aunque ahora este en pie: cuenta"
 	enprueba 2; lanza; : > /run/rocola-disco-revisar; sleep 5; toca; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "2/1" "con el disco «sin revisar» no se escribe en el"
 	enprueba 'x y'; lanza; sleep 5; toca; ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "x y/1" "con basura en el archivo no se toca (el initramfs la toma por 0) y se apaga"
+	echo "  -- (24-12-2026) «Apagar» del celular: la rocola lanza el mismo guion, aparte (setsid), y ella se cierra: el mismo descuento"
+	enprueba 2; echo 'if command -v setsid >/dev/null 2>&1; then setsid sh /etc/acpi/PWRF/00000080 >/dev/null 2>&1 & else sh /etc/acpi/PWRF/00000080 >/dev/null 2>&1 & fi' > /tmp/falso.manda
+	lanza ROCOLA_BOTON_FUERZA=0; hasta '[ "$(n "poweroff: -n\$")" -ge 1 ]' 150; ok "$(cat $OSD/probando)/$(n SIGTERM)/$(n 'poweroff: -n$')" "1/1/1" "sana y apagada desde el celular: 2 pasa a 1"
+	enprueba 2; echo no > /tmp/falso.latido; echo 'setsid sh /etc/acpi/PWRF/00000080 >/dev/null 2>&1 &' > /tmp/falso.manda; lanza ROCOLA_BOTON_FUERZA=0; hasta '[ "$(n "poweroff: -n\$")" -ge 1 ]' 150
+	ok "$(cat $OSD/probando)/$(n 'poweroff: -n$')" "2/1" "sin haber latido: cuenta"
 	enprueba 2; lanza; sleep 5; echo "basura" > /run/rocola-latido.b; killall -STOP rocola-xp; printf '%-31s\n' "zz yy" > /run/rocola-latido; killall -CONT rocola-xp; killall -KILL rocola; toca; ok "$(n 'poweroff: -n$')" 1 "un latido con basura: se apaga igual" ;;
+reinicioprueba)   # (la 59, 24-12-2026) «Reiniciar» desde el celular, Ctrl+F3 o la madrugada con un sistema en prueba: con la rocola sana no cuenta como arranque fallido
+	OSD=/rocola/disco/rocola-os
+	enprueba() { limpia; mkdir -p $OSD /rocola/datos; echo "${1:-2}" > $OSD/probando; }
+	# como RocolaOsActualizaMadrugada.PideReinicio: la nota y SIGUSR1 a si misma
+	pide() { echo "pedido desde el telefono" > /run/rocola-reinicia-equipo-ya; killall -USR1 rocola-xp; }
+	reinicio() { hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 200; }
+	enprueba 2; lanza; sleep 5; pide; reinicio; bit; ok "$(cat $OSD/probando)/$(n SIGUSR1)/$(n SIGTERM)/$(n 'reboot: -n$')/$(n arranca)" "1/1/0/1/1" "sana: 2 pasa a 1, se cierra con SIGUSR1 (creditos y fila siguen) y reinicia una vez"
+	enprueba 1; lanza; sleep 5; pide; reinicio; ok "$(cat $OSD/probando)" 0 "1 pasa a 0"
+	enprueba 0; lanza; sleep 5; pide; reinicio; ok "$(cat $OSD/probando)" 0 "0 (el sistema nuevo ya puesto y esperando el reinicio) se queda en 0"
+	limpia; mkdir -p $OSD; lanza; sleep 5; pide; reinicio; ok "$(si -e $OSD/probando)/$(n 'reboot: -n$')" "no/1" "sin un sistema en prueba no se crea nada, y se reinicia"
+	enprueba 2; lanza; sleep 1; pide; reinicio; ok "$(cat $OSD/probando)/$(n 'reboot: -n$')" "2/1" "recien abierta (menos de 3 latidos): cuenta"
+	enprueba 2; echo no > /tmp/falso.latido; lanza; sleep 5; pide; reinicio; ok "$(cat $OSD/probando)" 2 "sin haber latido: cuenta"
+	enprueba 2; echo muere > /tmp/falso.usr1; lanza; sleep 5; pide; reinicio; ok "$(cat $OSD/probando)/$(n 'reboot: -n$')" "2/1" "no se cerro en orden (salio con 138): cuenta"
+	enprueba 2; echo sordo > /tmp/falso.usr1; lanza; sleep 5; pide; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 250; ok "$(cat $OSD/probando)/$(n 'reboot: -n$')" "2/1" "no se cerro al pedirselo (se corto a los 20 s): cuenta"
+	enprueba 2; echo "134 0" > /tmp/falso.sale; lanza ROCOLA_ESPERAS="1 1 1 1"; hasta '[ -f /run/rocola-caidas-prueba ]' 40; rm -f /tmp/falso.sale; sleep 7; pide; reinicio; ok "$(cat $OSD/probando)" 2 "se cayo una vez en este encendido: cuenta"
+	enprueba 2; lanza; : > /run/rocola-disco-revisar; sleep 5; pide; reinicio; ok "$(cat $OSD/probando)/$(n 'reboot: -n$')" "2/1" "con el disco «sin revisar» no se escribe en el, y se reinicia"
+	enprueba 'x y'; lanza; sleep 5; pide; reinicio; ok "$(cat $OSD/probando)/$(n 'reboot: -n$')" "x y/1" "con basura en el archivo no se toca, y se reinicia" ;;
+paradaprueba)   # (la 59, 24-12-2026) un sistema en prueba que se queda PARADO al abrir se corta mucho antes de los 240 s; una rocola lenta que trabaja, no
+	OSD=/rocola/disco/rocola-os
+	sed -n '/^\t\tif \[ -f \/rocola\/disco\/rocola-os\/probando \]; then$/,/^\t\tfi$/p' /etc/init.d/S99rocola | sed 's/do sleep 10;/do sleep 1;/' > /tmp/s99.sh
+	enprueba() { limpia; mkdir -p $OSD /rocola/datos; echo "${1:-1}" > $OSD/probando; echo 9 > /etc/rocola-sistema-version; echo "$2" > /tmp/falso.latido; }
+	latidos() { _n=; { read -r _ _n _ < /run/rocola-latido; } 2>/dev/null; si "${_n:-0}" -gt 0; }
+	V="ROCOLA_VIGILA_CADA=1 ROCOLA_CUELGUE_PARADA=6 ROCOLA_CUELGUE_ARRANQUE=40 ROCOLA_ESPERAS=1"
+	for m in quieta fondo; do
+		enprueba 1 $m; t0=$(ahora_ms); sh /tmp/s99.sh; lanza $V; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 300; t1=$(ahora_ms); [ $m = quieta ] && bit
+		d=$(( (t1 - t0 + 500) / 1000 )); ok "$(n arranca)/$(n 'reboot: -n$')/$(( d < 30 ))/$(n 'el programa no aguanta: se colgo' $OSD/sistema.txt)/$(n 'sin hacer nada' /rocola/datos/rocola_actualizaciones.txt)" "2/1/1/1/2" "«$m»: dos cortes y se reinicia (a los $d s; sin esto, 80)"
+	done
+	for m in "gira 15" "lee 15" "disco 15" "tarda 15"; do
+		enprueba 1 "$m"; lanza $V; sleep 21; [ "$(n arranca)" = 1 ] && [ "$(latidos)" = si ] || { log; bit; }; ok "$(n arranca)/$(n colgada /rocola/datos/rocola_actualizaciones.txt)/$(si -f /run/rocola-caidas-prueba)/$(latidos)" "1/0/no/si" "«$m»: lenta pero trabajando 15 s sin latir (mas del doble del tope): no se toca, y late"
+	done
+	echo "  -- fuera de la prueba, y ya confirmado: los 240 s de siempre"
+	limpia; mkdir -p $OSD /rocola/datos; echo quieta > /tmp/falso.latido; lanza $V; sleep 20; ok "$(n arranca)/$(n colgada /rocola/datos/rocola_actualizaciones.txt)" "1/0" "sin \\rocola-os\\probando no se corta antes"
+	enprueba 1 quieta; : > /run/rocola-confirmado; lanza $V; sleep 20; ok "$(n arranca)/$(n colgada /rocola/datos/rocola_actualizaciones.txt)" "1/0" "ya confirmado, tampoco" ;;
 cadena)   # (la 59) los encendidos seguidos con los guiones de verdad: la cuenta de /init, S99rocola, el lanzador y el boton
 	OSD=/rocola/disco/rocola-os
 	{ echo 'reboot() { echo "init: reboot $*" >> /tmp/cadena; exit 7; }; umount() { :; }; sleep() { :; }; apunta() { echo "$*" >> "/disco$OS/sistema.txt"; }; OS=/rocola-os'
@@ -375,6 +413,9 @@ cadena)   # (la 59) los encendidos seguidos con los guiones de verdad: la cuenta
 	echo "  -- la 59 se cae 3 veces y se queda: se confirma"
 	disco; echo "134 1" > /tmp/falso.sale; prende ROCOLA_ESPERAS="1 1 1 1" ROCOLA_CONFIRMA=5; hasta '[ "$(n "sale con 134")" -ge 3 ]' 100; rm -f /tmp/falso.sale; hasta '[ ! -e /rocola/disco/rocola-os/probando ]' 150
 	ok "$(cuenta)/$(n 'reboot: -n$')/$(n 'quedo bien' $OSD/sistema.txt)" "NO-HAY/0/1" "tres caidas pasajeras no la tumban"
+	echo "  -- (24-12-2026) «Reiniciar» desde el celular cinco veces con la 59 sana"
+	disco; l=; for v in 1 2 3 4 5; do prende; sleep 5; echo "pedido desde el telefono" > /run/rocola-reinicia-equipo-ya; killall -USR1 rocola-xp; hasta '[ "$(n "reboot: -n\$")" -ge 1 ]' 100; l="$l$SLOT$(cuenta) "; done
+	prende; ok "$l$SLOT/$(si -e $OSD/sistema-malas)" "b0 b0 b0 b0 b0 b/no" "nunca vuelve (antes, al tercero)"
 	killall -KILL s99cadena 2>/dev/null; rm -f /disco ;;
 sinbuzon)   # (4-12-2026) el buzon se quito: S99rocola ya no lo arranca y borra UNA vez la llave que alguna rocola tuviera guardada
 	ok "$(si -e /usr/bin/rocola-buzon)" no "rocola-buzon ya no esta en el sistema"

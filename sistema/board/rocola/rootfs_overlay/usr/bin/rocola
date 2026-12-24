@@ -493,6 +493,24 @@ volumen() {
 # bucle no se confirma: S99rocola reinicia a la 4a caida (la 59: prueba_cayo) o a los 15 minutos, y a la tercera el initramfs vuelve solo al sistema anterior. (Antes bastaba
 # con ver la rocola abierta en un instante a los 3 minutos; con rocola-xp sin respaldo, eso podia dar por bueno un sistema roto.)
 CONFIRMA=${ROCOLA_CONFIRMA:-120}
+# (la 59, 24-12-2026) LA CUENTA DEL SISTEMA EN PRUEBA, CORREGIDA. \rocola-os\probando la sube el initramfs en CADA arranque y a la tercera sin confirmar
+# vuelve al anterior y da el nuevo por malo. Un arranque que acabo sin culpa del sistema no debe contar:
+# EL REINICIO PEDIDO (el celular, Ctrl+F3 -> Actualizar, la madrugada: reinicia_equipo_pedido) con la rocola sana: como el boton de encendido, que ya
+#    lo descontaba (/etc/acpi/PWRF/00000080, por donde pasa tambien «Apagar» del celular). Las mismas reglas: 3 latidos o mas, el ultimo reciente, sin
+#    caidas ni cuelgues en este encendido y cerrada en orden.
+# prueba_cuenta: -1 o 1 a la cuenta (los mismos bytes que escribe el initramfs), de fondo y esperado como mucho 3 s; el sync, de quien llama
+PROBANDO=$DISCO/rocola-os/probando
+prueba_cuenta() {
+	( [ -f "$PROBANDO" ] && read -r _n < "$PROBANDO" && case "$_n" in [0-9]|[1-9][0-9]) _n=$((_n + $1)); [ "$_n" -ge 0 ] && echo "$_n" > "$PROBANDO" ;; esac ) 2>/dev/null &
+	_d=$!; _i=0; while [ $_i -lt 15 ] && kill -0 $_d 2>/dev/null; do sleep 0.2 || { sleep 1; _i=$((_i + 4)); }; _i=$((_i + 1)); done
+}
+xp_sana() {   # $1: de hace cuantos segundos puede ser el ultimo latido (lo mismo que mira el boton)
+	[ ! -f "$RUN/rocola-caidas-prueba" ] && [ ! -f "$RUN/rocola-disco-revisar" ] || return 1
+	_p=; _l=; { read -r _p _l _ < "$RUN/rocola-latido"; } 2>/dev/null
+	_a=$(date +%s); _b=$(date -r "$RUN/rocola-latido" +%s 2>/dev/null)
+	for _x in "$_p" "$_l" "$_a" "$_b"; do case "$_x" in ''|0|*[!0-9]*) return 1 ;; esac; done
+	[ "$_l" -ge 3 ] && [ $((_a - _b)) -ge 0 ] && [ $((_a - _b)) -le "$1" ]
+}
 ( while espera 5; do
 	ahora=$(segundos)
 	for p in $(xp_abierta); do
@@ -629,7 +647,7 @@ FONDO="$FONDO $!"
 MEMINFO=${ROCOLA_MEMINFO:-/proc/meminfo}
 VG_CADA=${ROCOLA_VIGILA_CADA:-5}
 VG_AVISO=${ROCOLA_MEM_AVISO:-800}; VG_ALTA=${ROCOLA_MEM_ALTA:-500}; VG_CRITICA=${ROCOLA_MEM_CRITICA:-300}; VG_BORDE=${ROCOLA_MEM_BORDE:-200}
-VG_CUELGUE=${ROCOLA_CUELGUE:-90}; VG_CUELGUE_ARRANQUE=${ROCOLA_CUELGUE_ARRANQUE:-240}
+VG_CUELGUE=${ROCOLA_CUELGUE:-90}; VG_CUELGUE_ARRANQUE=${ROCOLA_CUELGUE_ARRANQUE:-240}; VG_PARADA=${ROCOLA_CUELGUE_PARADA:-60}
 # (la 59, sistema-3; las variables, solo para las pruebas: VG_MATA=true es un «kill» que no mata)
 VG_PEGADO=${ROCOLA_CUELGUE_PEGADO:-60}; VG_MATA=${ROCOLA_VG_MATA:-kill}; VG_REINICIOS=${ROCOLA_REINICIOS:-/rocola/datos/rocola_reinicios_cuelgue}
 VG_ENTRE=${ROCOLA_REABRE_ENTRE:-600}; VG_ENTRE_BORDE=${ROCOLA_REABRE_BORDE_ENTRE:-120}; VG_CRITICA_TOPE=${ROCOLA_CRITICA_TOPE:-600}
@@ -678,6 +696,24 @@ vg_nivel() {
 		[ "$_np" -gt "$NV" ] && NV=$_np
 	fi
 	return 0
+}
+# (la 59, 24-12-2026) UN SISTEMA EN PRUEBA QUE SE QUEDA PARADO AL ABRIR vuelve antes al anterior: se esperaban 240 s por cada corte (dos por encendido y dos
+# encendidos: unos 19 minutos). Una rocola sana y lenta (el primer arranque, un disco grande, la biblioteca entera) TRABAJA: gasta procesador, lee del
+# disco o su hilo principal despierta. Parada quiere decir TODO esto durante VG_PARADA s seguidos, sin haber latido nunca: el hilo principal no desperto
+# ni una vez (sus cambios de contexto no se mueven), NINGUN hilo espera al disco (estado D: recorrer carpetas de un disco frio casi no gasta procesador ni
+# cuenta como leido), y el programa entero gasto menos del 8 % de un nucleo y leyo menos de 64 KB por vuelta. Con cualquier cosa que se mueva la cuenta empieza otra vez y quedan los 240 s de siempre. Solo con \rocola-os\probando y sin
+# confirmar; solo lee /proc, con builtins. Deja en PARADA los segundos que lleva asi.
+vg_parada() {
+	[ -f "$PROBANDO" ] && [ ! -f "$RUN/rocola-confirmado" ] || return 1
+	_s=; { read -r _s < "/proc/$XP/stat"; } 2>/dev/null; [ -n "$_s" ] || return 1
+	_s=${_s##*) }; set -- $_s; _qe=$1; _qc=$((${12} + ${13}))
+	_qv=; { while read -r _k _v _; do case $_k in *voluntary_ctxt_switches:) _qv=$_qv.$_v ;; esac; done < "/proc/$XP/task/$XP/status"; } 2>/dev/null
+	_ql=; { while read -r _k _v _; do [ "$_k" = rchar: ] && { _ql=$_v; break; }; done < "/proc/$XP/io"; } 2>/dev/null
+	[ -n "$_qv" ] && [ -n "$_ql" ] || return 1
+	for _k in "/proc/$XP/task/"[0-9]*/stat; do _s=; { read -r _s < "$_k"; } 2>/dev/null; case "${_s##*) }" in D*) _qe=D; break ;; esac; done
+	if [ "$Q_PID" != "$XP" ] || [ "$_qv" != "$Q_V" ] || [ "$_qe" = D ] || [ $((_qc - Q_C)) -gt $(((AHORA - Q_T) * 8)) ] || [ $((_ql - Q_L)) -gt 65536 ]; then Q_DESDE=$AHORA; fi
+	Q_PID=$XP; Q_V=$_qv; Q_C=$_qc; Q_L=$_ql; Q_T=$AHORA; PARADA=$((AHORA - Q_DESDE))
+	[ "$PARADA" -ge "$VG_PARADA" ]
 }
 vg_nombre() { case $1 in 0) NOMBRE=normal ;; 1) NOMBRE=aviso ;; 2) NOMBRE=alta ;; 3) NOMBRE=critica ;; *) NOMBRE=borde ;; esac; }
 vg_mem() { MEMTXT="$((MA / 1024)) MB libres de $((MT / 1024)) MB, rocola-xp $((RSS / 1024)) MB"; ANONTXT=", de ellos $((${RSSANON:-0} / 1024)) MB anonima"   # (53, K12: lo anonimo es lo que de verdad crece)
@@ -839,14 +875,14 @@ vigila() {
 	# (53, K3) QUE EL VIGILANTE NO MUERA EN SILENCIO: `while sleep` salia del bucle si sleep fallaba (sin memoria, fork o exec fallido). Ahora se
 	# reintenta con otro sleep y, si tambien falla, con read -t sobre una tuberia que nadie escribe (un builtin de ash: sin proceso nuevo; la
 	# tuberia se arma aqui, al empezar, con la memoria sana) y se apunta que fallo (hasta 3 veces)
-	CG_PID=; CG_INI=; CG_T=0; CG_YA=
+	CG_PID=; CG_INI=; CG_T=0; CG_YA=; Q_PID=; Q_V=; Q_C=0; Q_L=0; Q_T=0; Q_DESDE=0
 	_sf=0; _ff=$RUN/rocola-vigilante.fifo; rm -f "$_ff"; { mkfifo "$_ff" && exec 7<>"$_ff"; } 2>/dev/null; rm -f "$_ff"
 	while :; do
 		espera "$VG_CADA" 2>/dev/null || sleep 1 2>/dev/null || { _sf=$((_sf + 1)); [ "$_sf" -le 3 ] && apunta "el vigilante: sleep fallo (¿sin memoria?); se sigue vigilando"; read -r -t "$VG_CADA" _x <&7 2>/dev/null; true; }
 		vg_ahora
 		# (el vigilante estuvo parado -rocola-sonido para el lanzador mientras suena su prueba- o la maquina entera: lo que no se vio no se
 		# juzga, los relojes de los cuelgues empiezan otra vez)
-		[ $((AHORA - T_PREV)) -gt $((VG_CADA * 4 + 10)) ] && { T_LAT=$AHORA; T_PID=$AHORA; CG_T=$AHORA; }
+		[ $((AHORA - T_PREV)) -gt $((VG_CADA * 4 + 10)) ] && { T_LAT=$AHORA; T_PID=$AHORA; CG_T=$AHORA; Q_PID=; }
 		T_PREV=$AHORA
 		MA=; [ "$MT" -gt 0 ] && { while read -r _k _v _; do [ "$_k" = MemAvailable: ] && { MA=$_v; break; }; done < "$MEMINFO"; } 2>/dev/null
 		# (la 55, B23) la presion: «some avg10=N.NN ...» y «full avg10=N.NN ...»; se queda la parte entera (con read: sin procesos)
@@ -872,6 +908,11 @@ vigila() {
 				SIN_LATIDO=$((SIN_LATIDO + 1))
 				vg_corta "abierta hace $((AHORA - T_PID)) s y no empezo a latir"
 				[ "$SIN_LATIDO" -ge 2 ] && { ARR_OFF=1; apunta "dos aperturas seguidas sin empezar a latir: en este encendido ya no se corta por eso (si deja de latir despues de empezar, si)"; }
+				continue
+			elif [ -z "$ARR_OFF" ] && [ "$_lp" = 0 ] && vg_parada; then   # (la 59: solo un sistema en prueba)
+				SIN_LATIDO=$((SIN_LATIDO + 1)); Q_PID=
+				vg_corta "abierta hace $((AHORA - T_PID)) s, no empezo a latir y lleva $PARADA s sin hacer nada"
+				[ "$SIN_LATIDO" -ge 2 ] && ARR_OFF=1
 				continue
 			fi
 		else PID_VISTO=; XP=; fi
@@ -959,10 +1000,13 @@ sale_del_seguro() {   # (una rocola que aguanto SEGURO_MIN s y se cerro sin caer
 # cola; el bucle de arriba la cierra igual si el archivo lo dejo otro y ella sigue abierta). El lanzador ya la espera (esta funcion se llama justo
 # cuando rocola-xp acaba, y antes de abrirla otra vez): apunta el motivo y reinicia el equipo SIN rocola-xp abierta, asi el apagado del sistema no
 # le manda SIGTERM (que es el boton de encendido y BORRA el estado).
+# (la 59) $1: el codigo con que se cerro (nada si no habia ninguna abierta): cerrada en orden y sana, un sistema en prueba no cuenta este arranque
 reinicia_equipo_pedido() {
 	[ -f "$RUN/rocola-reinicia-equipo-ya" ] || return 0
 	por=$(head -n 1 "$RUN/rocola-reinicia-equipo-ya" 2>/dev/null); rm -f "$RUN/rocola-reinicia-equipo-ya"
-	apunta_fondo "Reinicio del equipo pedido por la rocola (${por:-sin motivo})"; apaga_o reiniciar reboot; sleep 60
+	apunta_fondo "Reinicio del equipo pedido por la rocola (${por:-sin motivo})"
+	[ "$1" = 0 ] && [ -f "$PROBANDO" ] && xp_sana 30 && prueba_cuenta -1
+	apaga_o reiniciar reboot; sleep 60
 }
 # LA TEMPERATURA DEL PROCESADOR (la 55, B24, 15-12-2026): rocola-xp la lee de /sys/class/hwmon (RocolaOs.Temperatura.cs) del sensor «k10temp».
 # El modulo viene en el sistema y udev suele cargarlo solo; si no esta cargado, se carga una vez aqui. Si falla (otro procesador), nada.
@@ -1040,7 +1084,7 @@ while :; do
 	r=$?
 	rm -f "$XPPID"
 	duro=$(( $(segundos) - t0 ))
-	reinicia_equipo_pedido
+	reinicia_equipo_pedido "$r"
 	if [ -f "$EN_CONSOLA" ]; then sale_del_seguro; apunta "La rocola se cerro para la consola de mantenimiento"; seguidas=0; continue; fi   # (no es una caida)
 	# (7-12-2026, version 53) CORTADA POR EL VIGILANTE PORQUE SE COLGO (arriba, ya apuntado con el motivo): no es una caida (no cuenta para
 	# «seguidas»); se vuelve a abrir en E1 s. Si se cuelga 3 veces en 30 minutos, la siguiente apertura va sin Rocola OS (el arranque seguro
