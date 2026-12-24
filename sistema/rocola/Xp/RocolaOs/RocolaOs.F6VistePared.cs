@@ -54,11 +54,11 @@ namespace Rocola
             double sube = letras.Height > 0 && y0 < letras.Bottom + 30f * k ? (y0 - letras.Bottom) / k + 6 : 1e9;
             // y del segundo en adelante, el titulo del disco de arriba llega hasta el marco: la orilla va debajo de sus letras, dentro del vidrio (de camino a otro
             // renglon se va soltando poco a poco: no brinca)
-            float cx = (x0 + x1) * .5f;
             for (int i = 0; i < gridN; i++)
             {
-                if (cx < gridBuf[i].X || cx > gridBuf[i].X + gridBuf[i].W || gridBuf[i].A < .1f) continue;
-                double d = (gridBuf[i].Y + gridBuf[i].H - y0) / k - 4, s = d <= TituloEntra ? -d : (d - TituloEntra) * 2 - TituloEntra; if (s < sube) sube = s;
+                if (x1 < gridBuf[i].X || x0 > gridBuf[i].X + gridBuf[i].W) continue;   // (alguno de los de arriba: tambien al ir de una columna a otra)
+                double d = (gridBuf[i].Y + gridBuf[i].H - y0) / k - 4, s = d <= TituloEntra ? -d : (d - TituloEntra) * 2 - TituloEntra; if (s >= 30) continue;
+                s += (30 - s) * (1 - Math.Max(0f, Math.Min(1f, gridBuf[i].A))); if (s < sube) sube = s;
             }
             RocolaOsF6.marcoBaja = 0;     // (lo pone quien la baje: Pon o Tira)
             RocolaOsF6Ropa.Pon(RocolaOsF6.marco, x0, y0, x1 - x0, y1 - y0, 13f * k, WallOpacity, RocolaOsF6Ropa.Todo, sube);
