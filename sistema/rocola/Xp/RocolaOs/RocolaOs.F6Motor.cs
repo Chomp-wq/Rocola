@@ -23,7 +23,7 @@ namespace Rocola
         internal double hora, y0, ca, viento, golpe;   // la hora (0 a 24), la raya del horizonte (la de este cuadro, tambien mientras se mueve), la calma (1 = suelto), el viento (0 = nada) y el golpe del bajo (0 a 1)
         internal bool suena, quieta, lista;      // hay cancion; la portada del escaparate esta quieta; se ve «Lo mas pedido»
         internal bool hayElegida; internal double elegidaX, elegidaY, elegidaL;   // el centro y el lado del disco elegido en la pared
-        internal double ambR, ambG, ambB, noche, ta, ll;   // la luz del cielo: color de la sombra, cuanta noche, que tan NUBLADO (Luz.Tapado; no es el atardecer) y cuanta lluvia
+        internal double ambR, ambG, ambB, noche, ta, ll, dia;   // la luz del cielo: color de la sombra, cuanta noche, que tan NUBLADO (Luz.Tapado; no es el atardecer), cuanta lluvia y cuanto dia (Luz.Dia)
         // LO DE LA ROCOLA DE VERDAD. En 0 (sin poner) vale lo de la maqueta
         internal double alto, k;                 // el alto de la pantalla en puntos de cuentas (0 = 1024) y cuantos pixeles mide un punto (0 = 1; solo para escoger malla o rectangulo)
         internal double rayaPared, rayaSuena;    // donde queda la raya cuando ya no se mueve: en la pared (y la atraccion) y en «ahora suena». Las dos, siempre (0 = la y0 de la primera vez que se vio)
@@ -47,7 +47,7 @@ namespace Rocola
         internal const int fijo = 0, vela = 1, foco = 2;
 
         // ---------- el estado, con los nombres de la maqueta
-        internal static double t, hora = 12, ca = 1, viento, golpe, y0 = 912, e = 1, al = 1, pie, lis, qui, cuota = 1;
+        internal static double t, hora = 12, dia, ca = 1, viento, golpe, y0 = 912, e = 1, al = 1, pie, lis, qui, cuota = 1;
         internal static int modo; internal static bool suena, sinF;
         internal static readonly double[] b = new double[16];          // las 8 bandas de la musica (lo que pasa de 8 vale 0)
         internal static double[] portada;                              // [centro x, centro y, lado, quieta] o null
@@ -124,7 +124,7 @@ namespace Rocola
         // «cual» es un numero propio de esa cosa (0, 1, 2... dentro de su fecha). Con la velocidad fija da t * vel
         internal static double Reloj(int cual, double vel)
         {
-            if (DeTajo) return t * vel;
+            if (DeTajo || RelojDeTajo) return t * vel;
             bool nuevo; int i = Guardado(3, cual, out nuevo); double d = t - suT[i];
             if (nuevo || d < 0 || d > 5) suV[i] = t * vel; else suV[i] += d * vel;
             suT[i] = t; return suV[i];
@@ -159,12 +159,13 @@ namespace Rocola
         // ---------- ANTES DE CADA CUADRO
         internal static void Cuadro(double ahora, in RocolaOsF6Estado o, ReadOnlySpan<double> bandas)
         {
-            Limpia(); Ga = luzK = 1; t = ahora; modo = o.modo; hora = o.hora; y0 = o.y0; ca = o.ca; viento = o.viento; golpe = o.golpe; suena = o.suena; H = o.alto > 0 ? o.alto : 1024; costoV = o.k > 0 ? COSTO_V / (o.k * o.k) : COSTO_V;
+            Limpia(); Ga = luzK = 1; t = ahora; modo = o.modo; hora = o.hora; dia = o.dia; y0 = o.y0; ca = o.ca; viento = o.viento; golpe = o.golpe; suena = o.suena; H = o.alto > 0 ? o.alto : 1024; costoV = o.k > 0 ? COSTO_V / (o.k * o.k) : COSTO_V;
             for (int i = 0; i < 8; i++) b[i] = i < bandas.Length ? bandas[i] : 0;
             if (Fecha == null) return;
-            Tine(o); bool empieza = desde < 0; if (empieza) desde = t;
+            Tine(o); bool empieza = desde < 0 || t < desde; if (empieza) desde = t;
             double pasado = Math.Max(0, t - (lt == 0 ? t : lt));
             lis = Lim(lis + (o.lista ? 1 : -1) * pasado / .5); qui = Lim(qui + (o.quieta ? .55 : -3) * pasado); lt = t;
+            musica = empieza || DeTajo || RelojDeTajo ? (suena ? 1 : 0) : Lim(musica + (suena ? 1 : -1) * pasado / .5);
             al = Sv((t - desde) / .9); Relojes(pasado, empieza); Cambia(o, pasado, empieza);
             // la portada y los textos de esta pantalla (se guardan por pantalla: la que se va conserva los suyos)
             double[] p = portadaDe[modo]; hayPortadaDe[modo] = true;
@@ -194,7 +195,9 @@ namespace Rocola
         // ---------- LOS RELOJES QUE SE SUMAN: lo que cae y lo que sube va a la velocidad de la calma, y el viento lo empuja. Si se multiplicaran por el reloj (como en la
         // maqueta, donde no cambian) todo saltaria de lugar cada vez que alguien toca un boton
         internal static double tCalma, tViento;
+        internal static double musica;                 // 0 sin cancion y 1 con cancion, y tarda medio segundo en pasar: para un LUGAR que en la maqueta cambia de tajo con D.suena
         internal static bool DeTajo;                   // SOLO PRUEBAS: como la maqueta, sin mezclar pantallas y con reloj por velocidad
+        internal static bool RelojDeTajo;              // SOLO PRUEBAS: nada mas Reloj como la maqueta (con «suave» la musica entra y sale, y una velocidad que cambia no puede dar lo mismo)
         private const int HN = 128; private static readonly double[] hT = new double[HN], hC = new double[HN], hV = new double[HN]; private static int hN, hI; private static double cIni, vIni;   // los relojes de los ultimos 12 segundos, cada decima, y con que calma y que viento empezaron
         private static double Calma { get { return .45 + .55 * ca; } }
         private static void Relojes(double pasado, bool empieza)
@@ -323,7 +326,7 @@ namespace Rocola
         // «ahora suena» y onda la forma. Devuelve false si la fecha no la cambia (se pinta la de siempre)
         internal static bool Avance(double a, double b, double w, double k, uint c, bool gr, ReadOnlySpan<double> onda)
         {
-            if (Fecha == null) return false;
+            if (Fecha == null || onda.Length == 0) return false;
             uint[] o = Fecha.onda; RocolaOsF6Cabeza z = Fecha.cabeza; if (o == null && z == null) return false;
             int n = (int)Math.Floor(w / 6); double h = gr ? 21 : 15; Ga = 1;
             for (int i = 0; i < n; i++) { double u = (double)i / n, v = onda[(int)Math.Floor(u * onda.Length)] * h + 2; if (u < k) Rayita(a + i * 6, b - v / 2, 3.7, v, o != null ? o[i / 3 % o.Length] : c, 1); else Rayita(a + i * 6, b - v / 2, 3.7, v, 0xD6E2FF, .27); }
