@@ -230,7 +230,7 @@ namespace Rocola
         // de paso las busquedas salen mas rapido (comparar dos iguales se resuelve por referencia).
         // No internar rutas para toda la sesion: al retirar una biblioteca, sus textos deben
         // poder recogerse si ninguna tabla los necesita. El indice solo guarda referencias debiles.
-        private sealed class PoolRutas
+        private sealed partial class PoolRutas   // ROCOLA OS g2768: (XP) private sealed class PoolRutas — (la 60) en partes: buscar una ruta por su trozo, sin crear la cadena (RocolaOs.TablasMemoria.cs)
         {
             private sealed class Entrada : WeakReference
             {

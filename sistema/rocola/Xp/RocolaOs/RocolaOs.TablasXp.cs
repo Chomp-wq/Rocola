@@ -54,7 +54,7 @@ namespace Rocola
             {
                 string v;
                 if (porTexto.TryGetValue(s, out v)) return v;
-                v = Pool(s.ToString()); vistas.Add(v);
+                v = RocolaOsRutaDeTrozo(s); vistas.Add(v);
                 return v;
             }
         }
