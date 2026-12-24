@@ -69,10 +69,14 @@ IGNORA = [p for p in os.environ.get("TRAZAS_IGNORA", "").split(",") if p]   # (y
 ignorados = collections.Counter()   # (A o B, "tick" o "encargo") -> cuantos se quitaron
 
 
+# (la 60, 24-12-2026) el vigia de la pantalla de XP le da un toque a la pantalla cada 25 ms (el unico encargo de MedidasBitacora.cs); con Rocola
+# OS ya no (RocolaOs.VigiaLigero.cs): al quitar lo de Rocola OS se quitan tambien, de las dos trazas, esos toques
 def ignorado(que):
     # un reloj o un encargo (perdido o no) cuyo nombre empieza por uno de los prefijos de --ignora
     p = que.split(" ", 2)
-    return len(p) >= 2 and p[0] in ("tick", "encargo", "encargo-perdido") and any(p[1].startswith(x) for x in IGNORA)
+    if len(p) < 2 or p[0] not in ("tick", "encargo", "encargo-perdido"):
+        return False
+    return any(p[1].startswith(x) for x in IGNORA) or (p[1].startswith("MedidasBitacora.cs:") and any(x.startswith("RocolaOs") for x in IGNORA))
 
 
 def lee(ruta, cual=None):
