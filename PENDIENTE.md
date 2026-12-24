@@ -155,56 +155,27 @@ El dueno: «Busca mejoras en todo el programa, de rendimiento y funcionalidad, t
 
 ## 3. Pruebas que quedaron sin rehacer o fallando
 
-Rehacerlas para el sonido de ahora (la cadena vieja ya no existe; ver `sistema/rocola/Xp/CADENA_NUEVA.md`, «Fase 2: lo hecho»):
+**Al 24-12-2026:**
+- Sin aclarar: `pared-generos` `relleno404` (la pared vuelve a armar la letra solo cuando algo le pide su lista, y en reposo nadie la pide: 48 portadas bajadas y 1 disco del catálogo en la A). Decidir si la escena mueve una flecha o si la pared se arma sola en reposo; solo pasa si las portadas bajan una por una.
+- Sin correr con todo junto: baterías `buscador2`, `salida-nueva`, `huecos`, `guarda-usb`, `datos-contenida`; `cadena-nueva/mp3.sh`; `celular59` spotify, apaga y enlazar; el resto de `unica` (equipo y actualizaciones), de `letras`, `archivos` y `lista-una`. Las baterías enteras en NativeAOT.
+- Órdenes que no acaban en 90 s y no se corrieron: infinito-caida, infinito-noche, d60-let, mp3, red y salida. `ordenes.sh` no le da su archivo a `cn-calculo` (Pruebas/RocolaOs/cielo-nuevo/maqueta.json) y su renglón sale vacío, que parece «sin fallas».
+- `convierte` «atiempo» falla con la máquina llena: correrla sola.
+- `telefono59-nuevo` pierde de 4 a 15 comprobaciones de la fila con la máquina llena: sus canciones duran 25 s y se acaban a media prueba. Con canciones de 100 s salen todas menos «repetir 1», que espera a que acabe una (y esa sale con las de 25). Arreglar los datos de la prueba: largas para la fila, corta para «repetir 1».
 
-- **Comparan contra la cadena de XP y fallan por diseno:** ~~`spotify-xp` escenas `nivela` y `speq`; `noche-video`; `sustitucion`; `volumen`; `salida-audio`~~ (actualizadas/retiradas el 29-11-2026; corridas en Linux el 2-12-2026: abajo); quedan las escenas de `nivel0` contra la copia congelada (aef2211) y los guiones de la rocola de XP en `Pruebas/Windows` (requieren Linux y `/root/rocola-trabajo/referencia-xp`).
-- **`cielo`, 9 de 61 fallan, ninguna por el borrado:**
-  - ~~el calendario de diciembre en `sol_y_calendario.py`~~ (corregido el 29-11-2026: `{d:02d}` para diciembre 1-9; corrido el 2-12-2026);
-  - ~~«APAGADO = XP (mio-claves0)» y «DE NOCHE = XP»~~ (causa hallada el 29-11-2026: `aurora_vibra=1` de fabrica desde `90a3da56`; corregido en `cielo/prueba.sh` apagando `aurora_vibra=0` en `mio-claves0` y `noche`; falta correr en Linux);
-  - 5 escenas necesitan `/root/rocola-trabajo/maquetas/datos-base`, que no existe en una maquina nueva: rehacer esos datos o la prueba.
-- ~~**`salida-nueva` parte `salud`:** depende del tiempo (con la maquina cargada la ganancia se fija por la estimacion antes de que llegue la medida). Hacerla determinista.~~ (hecha determinista el 29-11-2026 con `espera-medida` en `salida-nueva/prueba.sh`; falta correr en Linux).
-- **El respaldo de la salida nueva** (plughw/default con remuestreo de ALSA cuando la tarjeta no acepta 44,1 kHz por hw:) no esta probado de punta a punta: el plugin de prueba `lazo` no deja convertir frecuencias. Probarlo con otra tarjeta falsa o en el A4.
-- **Comprobar que las pruebas nuevas fallan con el codigo de antes** en las mejoras P3/P6/P9/P10 (copias, 44,1 kHz al entrar, noche pareja, espera): no se llego a correr contra a9de345.
-- Correr las baterias en **NativeAOT** donde solo se corrieron en JIT (andamio, cadena-vieja).
-- `Pruebas/RocolaOs/pantalla`: los dos «NO» son del entorno (BusyBox de QEMU y la referencia con trazas); en una maquina con ellos deben pasar.
+**De antes:**
+- `nivel0` (va con la referencia congelada, aef2211), `apagones` y `cadena-vieja` (piden otros argumentos).
+- El respaldo de la salida nueva (plughw, cuando la tarjeta no acepta 44,1 kHz) no está probado de punta a punta.
+- 5 escenas de `cielo` piden `/root/rocola-trabajo/maquetas/datos-base`, que no existe en una máquina nueva.
+- `letra-cielo` necesita `BASE=` y `AOTMIO=aot:CARPETA`.
+- `pantalla`: dos comprobaciones piden el BusyBox de QEMU y la referencia con trazas.
+- `cielo-vidrio` y `rapido-spotify` no tienen `prueba.sh`.
+- El detalle de lo corrido y corregido entre el 29-11 y el 2-12-2026 está en `git log -p PENDIENTE.md`.
 
-### Corrido en Linux el 30-11 y 1-12-2026 (programa final, 4 nucleos)
-
-- **Sin fallos:** cadena-nueva 125, billar-nuevo 109, salida-nueva 135, salida-audio 29, huecos 65, volumen 16, noche-video 9, archivos 101, atraccion-semana 22, cielo-fiestas 152. Pruebas nuevas: `--prueba-cadena-nueva hashcadena|fft|sumapar` (el sonido da lo mismo que antes de las mejoras de rendimiento), `--prueba-cielo-huella` (las mallas del clima), `cielo-vidrio/fabrica.sh` (lo de fabrica del vidrio y la luna), `sistema/rocola/Pruebas/Lanzador/prueba-discos-memoria.sh` (la memoria de `rocola-discos`, con `busybox ash`).
-- **`sustitucion`: REHECHA el 2-12-2026 (abajo). `convierte` (3 mal): REHACER LA PRUEBA.** Lo de antes: `sustitucion` (10 mal) y `convierte` (3 mal). Sus escenas `isrc`, `titulo`, `sinsesion` y `seguida` (y en `convierte` lo de `rocola_volumen.txt` y «sin ROCOLA_OS no hay bitacora») esperan mensajes y archivos de la cadena vieja borrada el 28-11-2026 (el 29-11 solo se pusieron al dia `nivelmp3` y `sombra`, en Windows y sin correr). De paso, mirar en `isrc` por que la cancion sustituida vuelve a salir «sin medir» la segunda vez (no hay `rocola_medida_nueva.txt` en esa escena): puede ser de la escena (canciones de menos de 30 s, repaso sin tiempo) o que la medida de la sustituida no se guarde.
-- **`cielo`:** 5 fallos del entorno (faltan `/root/rocola-trabajo/maquetas/datos-base` y el binario NativeAOT de `reloj`) y `medio` (compara dos capturas con nubes que derivan: 8 niveles frente a 6 de holgura; repetir con la maquina sin carga o subir la holgura).
-- **`aurora-vibra` entera con el programa del 1-12-2026 (buscador nuevo incluido): 33 bien, 0 mal.**
-- **`aurora-vibra` «APAGADO = XP (aurora_vibra=0, cielo vivo encendido)»: RESUELTO (1-12-2026).** No era la carga de la maquina: fallaba siempre con los mismos numeros porque desde la revision grafica del 30-11-2026 el filo de las pastillas de vidrio solo se dibuja donde XP pinta la pastilla, y la rama de antes (sistema-47) lo dibujaba en mas sitios. Con el vidrio apagado en los dos programas las cintas son IGUALES (comprobado); la escena lleva ahora `vidrio=0` en las dos corridas.
-- **`letra-cielo`:** necesita `BASE=` (cualquier programa de antes: desde el 2-12-2026 la base corre tambien con `letra_cielo=0`; antes pedia uno de ANTES de la letra y con sistema-47, que ya la tiene, fallaba siempre) para sus dos comparaciones «APAGADO = antes» y NativeAOT (`AOTMIO=aot:CARPETA`) para `reloj`.
-- **`pared-generos` `relleno404`** depende del tiempo (2, 4 o 5 discos frente a 5): 99 bien y 1 mal, igual con sistema-47.
-- ~~**`asistente` `xp-sinllave`**~~ (1-12-2026: no era «un repintado de mas»: con 4 nucleos el vidrio va encendido de fabrica y el globo de la ayuda se hornea de vidrio; la escena que compara con XP corre ahora con `ROCOLA_EQUIPO_HOLGADO=0`: los 12 globos iguales. Con sistema-47, 32 de 32.)
-- `cielo-vidrio` y `rapido-spotify` no tienen `prueba.sh` (solo ayudas); `cadena-vieja` (la fase 1 del borrado: el respaldo de la salida y los datos viejos a la papelera) se llama con tres argumentos (`PROG XP W`).
-- Las baterias completas NO se han corrido en NativeAOT (solo las huellas y `fabrica.sh`).
-
-### Corrido el 2-12-2026 con todo junto (programa final, JIT, 4 nucleos; cada fallo mirado)
-
-Con todo lo del 2-12-2026 dentro (codigo muerto, Spotify, mejoras, el seguro de la salida y el freno con la red lenta). Tres tandas: la primera con la maquina cargada (los agentes aun trabajaban) y las otras dos con ella libre, una bateria tras otra. La primera tanda (lo del sonido, los archivos, el andamio, la imagen y lo demas que no es de Spotify ni del buscador) corrio con el programa de antes del diario de Spotify, del buscador mas ligero y de los dos arreglos del final, que no tocan lo que esas baterias miran; `salida-nueva`, `cadena-nueva`, `salida-audio`, `volumen` y `noche-video` se repitieron despues con el seguro de la salida ya puesto.
-
-- **Sin fallos:** `salida-nueva` 154 (con la escena nueva `atascada`), `cadena-nueva` 160, `mp3.sh` 100, `fondo.sh` 35, `billar-nuevo` 118, `huecos` 66, `salida-audio` 29, `volumen` 16, `noche-video` 9, `archivos` 101, `andamio` 101, `atraccion-semana` 36, `vida` 48, `spotify-apagado` 12, `imagen` 65, `cielo-vidrio` 28, `buscador2/prueba.sh` 219, `buscador2/sugerencias.sh` 32, `asistente` 29, `letras` 100, y `Pruebas/Lanzador` (los seis casos nuevos) 38. `pantalla` 63 bien y 2 que no se pueden correr aqui (el BusyBox de QEMU y la referencia con trazas).
-- **Con cada funcion apagada, la pantalla es la del programa de antes** (`BASE=` el de antes de las mejoras): `cielo` (`ganchos apagado noche medio`) 15, `cielo-fiestas apagado` 5, `aurora-vibra` (`ganchos apagado`) 7, `letra-cielo apagado` 5. Las escenas de `cielo` que piden `/root/rocola-trabajo/maquetas/datos-base` siguen sin poder correrse en esta maquina.
-- **`spotify-xp`: 328 bien y 44 mal antes de poner al dia sus escenas; las 44 eran de la prueba.** `saltos.py` y la medida del chasquido leian lo sonado como 16 bits (va en S32_LE); `adelantoxp`, `adelantoreloj`, `adelantosilencio` y `mezcla` pedian con los botones una cancion de XP de 3,24 s que ya no existe en los datos de partida (`datoscorta` pone delante un disco con dos cortas); `repetida` y `repetidad` apuntaban a la carpeta, la duracion y el sitio en la pared de antes; `noche` usaba un molde de carpetas de dos niveles y un id de 50 s para una cancion de 75; `diag` contaba el resumen del cierre (N8). Puestas al dia: esas escenas, 165 comprobaciones bien y 0 mal.
-- **`sustitucion`: 167 bien y 13 mal; 3 eran del programa (el freno con la red lenta: arreglado) y 10 de escenas que esperaban la cadena vieja.** Rehechas: `isrc` y `titulo` miran el renglon de la cadena nueva, `seguida` corre con la medida de canciones encendida, `sinsesion` cuenta desde que se pide la cancion, y la escena nueva `medida` comprueba la medida de la sustituida. Con el arreglo: `redlenta mudo nx fallo3 frena` 34 y 0; `isrc titulo sinsesion seguida medida redlenta` 43 y 0.
-- **`catalogo`: 360 bien y 3 mal, los tres de los tiempos de dos escenas** (`hojea` volvia a mirar la pagina a los 4 s de un 503 y desde C4 dos 5xx seguidos frenan la API 15 s; `discolargo` apretaba REGRESAR antes de que el disco abriera): ajustadas, 10 y 0.
-- **`unica`: 145 bien y 1 mal** (la escena `spotifytexto` esperaba «14 bien» de la orden, que ahora tiene 15): corregida.
-- **`pared-generos`: 119 bien y 2 mal.** `paginascaliente` pedia que la eleccion quedara en el ultimo disco; desde P4 (la letra no se rearma por portadas nuevas mientras alguien elige) el disco elegido es otro que SI sigue en la lista nueva y la eleccion lo sigue (pagina 6, disco 111; igual con el programa de antes de las mejoras, y pagina 9 con el de antes de los paquetes de Spotify): la comprobacion acepta ahora las dos cosas (lo que no puede pasar es volver a la pagina 0). `relleno404` sigue dependiendo del tiempo (2 discos frente a 5), como el 1-12-2026.
-- **OJO, LA TARJETA DE LAS PRUEBAS:** `Pruebas/Windows/alsa/reloj.c` se tragaba un corte (XRUN) visto dentro de `poll` y la rocola de la escena se quedaba muda: de ahi salian muchos «0.00 s» con la maquina cargada. Arreglada el 2-12-2026; **hay que borrar las `libasound_module_pcm_reloj.so` viejas** de las carpetas de trabajo (cada bateria la compila si no la encuentra).
-- **OJO, LAS LISTAS DE FUNCIONES:** con `ROCOLA_OS=lista` solo van las nombradas y las del sonido que van «siempre» (`cadena_nueva`, `salida_nueva`); `medida_nueva`, `copias` y `huecos_mide` NO. Una escena que dependa de la medida de canciones debe nombrarla (por eso `isrc` daba «sin medir» la segunda vez y `seguida` sustituia el vals).
-- **Sin rehacer todavia:** `convierte` (3 mal, lo de `rocola_volumen.txt` y «sin ROCOLA_OS no hay bitacora»), `nivel0` (va con la referencia congelada), `apagones` y `cadena-vieja` (piden otros argumentos), y las baterias enteras en NativeAOT (se corrieron las ordenes y las huellas).
-
-### Comparado con la compilacion de sistema-47 el 1-12-2026 (misma maquina, JIT; cada fallo mirado)
-
-Ninguna diferencia es del programa: lo que falla, falla igual con sistema-47 (pruebas viejas) o era de la prueba y ya esta corregido.
-
-- **`spotify-xp`:** 278 bien y 49 mal con el programa nuevo; 282 y 45 con sistema-47. Las cuatro escenas que diferian (`apagado`, `fabrica`, `mezcla`, `noche`), repetidas solas: 62 bien y 29 mal LAS DOS, los mismos renglones (lo de la corrida entera era la carga de la maquina). `fabrica` ya no pide que `rocola_os.txt` no exista (la marca `vidrio_luna_encendidos`). **REHECHAS el 2-12-2026 (abajo). Lo que fallaba** (igual con sistema-47): `noche` con sus partes `probar`, `probar50`, `madrugada`, `yanoche` (miden la bajada de una cancion de XP con mensajes de la cadena vieja y pulsan «Probar» contando Tab en la ventana de Ctrl+F3, que cambio el 28-11 y va a desaparecer: rehacerla sobre la ventana unica; el modo noche de la cadena nueva lo cubren `cadena-nueva` `noche`, `nochepareja` y `noche2`), `mezcla` (3), `adelantoxp` (4), `adelantoreloj` (2), `repetida` (6), `arranque`, `frecuencia`, `dos`.
-- **`catalogo`:** 267 bien y 6 mal. `cargando` era del tiempo (repetida sola, bien). `inactivo` y `sinanidar` (5 mal, igual con sistema-47) comparaban dos capturas de la misma pared con el cielo moviendose detras: corren con el cielo quieto (`cieloquieto`): 10 de 10 las dos.
-- **`sustitucion`** 133 bien y 13 mal y **`convierte`** 54 y 3 con sistema-47 (136 y 10, 54 y 3 con el nuevo): las pruebas por rehacer de arriba. **`andamio`** 101, **`letras`** 88 e **`imagen`** 72 sin fallos con los dos (andamio 101 tambien con la ventana unica dentro).
-- **`nivel0`:** 52 bien y 2 mal, los dos por lo mismo: su comprobacion de `Codigo/` usaba la base fc7b667; corregida el 1-12-2026 con la base nueva, 2789bd0 (falta volver a correrla: va con las pruebas de la ventana de XP).
-- `apagones` y `cadena-vieja` no se corrieron (piden otros argumentos; ver arriba).
+**Ojo al probar:**
+- Borrar las `libasound_module_pcm_reloj.so` viejas de las carpetas de trabajo (cada batería la compila si falta).
+- Con `ROCOLA_OS=lista` hay que nombrar `medida_nueva`, `copias` y `huecos_mide`.
+- `pared-generos` pide datos de partida con «Los Ejemplos/Disco Uno»; `guardado-lleno/prueba.sh`, datos que quepan en 2,6 MB (sin `DATOS0` usa los suyos).
+- `--prueba-buscador2` pide su carpeta (`Pruebas/RocolaOs/buscador2`): sin ella no corre nada y parece que pasó.
 
 ## 4. Sonido: lo que falta o se dejo para despues
 
@@ -266,16 +237,19 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 - Primero se mide todo junto (p50, p95, p99, máximo, por escena) contra la 58; después se buscan mejoras por zonas: dibujo y tarjeta, cielo, memoria, hilos, sonido, disco, celular, sistema.
 - Revisar antes `HISTORIA.md` y lo ya descartado por medida, para no repetir.
 - **De los dos barridos del 23-12-2026** (los demás detalles se resolvieron ese mismo día: HISTORIA (13e)) quedan solo los que piden el equipo del bar o una compilación completa:
-  - Limpieza de memoria: por qué las completas paran todo (91 a 347 ms) y si conviene nice 10 en vez de 19 en los hilos de fondo. Leer en la bitácora del bar «memoria del equipo ocupada X de Y MB» y comparar una noche con `nice_fondo=10`, mirando los cuadros.
-  - Abrir un disco: medido el 24-12-2026 contra la 58, tarda un cuadro más (18 → 37 ms aquí), aunque el peor cuadro de todo el recorrido bajó de 64 a 40 ms. Repartir ese trabajo entre cuadros.
+  - Memoria: las pausas «de 91 a 347 ms» eran de la prueba (cgroups), no del bar (HISTORIA, 24-12-2026). Con la 59 puesta, leer en la bitácora «limpieza grande n.», «de las grandes (N), M con todo parado», «el motor tardo» y «armar la cancion tardo». Quedan las de las limpiezas chicas con la biblioteca grande (20 a 60 ms, picos de 83 a 202 en el primer minuto y medio, medidos con la máquina cargada; el colchón del sonido es de 300 ms). Falta repetir sin cgroups la corrida de 100 min con la biblioteca chica.
+  - Memoria: la 59 usa unos 44 MB más que la 58, sin causa encontrada. No urge: sobran más de 1 100 MB en la prueba.
+  - `--prueba-cn-motor` en NativeAOT: el cielo pide 48 bytes cada 120 cuadros (con dotnet, 0). No se nota; ver de dónde salen.
+  - Armar la primera canción de la sesión: 30 a 40 ms (los filtros del modo billar).
+  - Cielo nuevo: la primera vez que se prende un programa nuevo queda un cuadro largo (30 a 50 ms aquí) por cada programa que falte, cuando alguien se detiene 3 s o más.
   - Tarjeta de video: la copia final de pantalla entera, después de leer la medida real del bar.
   - Núcleo: `CONFIG_HIGH_RES_TIMERS`, `NO_HZ_IDLE` y `PRINTK_TIME` faltan de verdad; piden una compilación completa. En esa misma, el freno de guiones mal escritos de `rapida.sh`.
 - **Ideas que decide el dueño:** «Los Bukis» también por la B; un botón «Ya vamos a cerrar»; dedicatorias desde el celular; la lista de «Lo que buscaron y no hubo»; sugerir «No me acuerdo quién canta» cuando el buscador no encuentra nada.
 
 ## 10. Lo que quedó de la 59 para después de la fiesta (23-12-2026)
 - **Canciones que entran bajitas (`pico_real`, apagado):** ya no pasa el techo con «Golpes sueltos». Falta mandarle los tres pares al dueño para que decida. Solo ayuda a unas pocas (9 de 124 suben más de 1,5 dB).
-- **Cielo nuevo:** una manchita gris azulada de unos 6 puntos en alguna nube grande de día (tres arreglos probados, los tres se veían peor).
-- **Raros, sin arreglo hoy:** apagar o reiniciar DESDE EL CELULAR en los primeros 2 minutos de un sistema recién instalado cuenta como arranque fallido (a la tercera vuelve al anterior); con los datos llenos se puede perder lo puesto en el último minuto antes de que se suelte lo apartado.
-- **Mirar en el bar:** las líneas [cielo] «medida» y «la guardia» de la bitácora; las flechas con la placa de botones; recuperar por su id un disco de Spotify abierto en el celular después de reabrir la rocola.
+- **Cielo nuevo:** queda alrededor del 17 % de los pedacitos sueltos de nube, casi todos muy chicos; solo si se notan en el bar. El sol de la mañana y la tarde ahora es crema y no rosa: si al dueño no le gusta, se quita solo el commit 78334aa3.
+- **Así por diseño:** tres cortes de luz seguidos antes de los 2 minutos sí vuelven al sistema anterior (un corte no se distingue de una máquina congelada). Un sistema nuevo que se cuelgue gastando procesador, o atorado en la gráfica, tarda unos 19 minutos en volver; el que se queda parado, unos 6 o 7.
+- **Mirar en el bar:** las líneas [cielo] «medida» y «la guardia» de la bitácora; las flechas con la placa de botones; recuperar un disco o un artista de Spotify abierto en el celular después de reabrir la rocola (aquí pasó con la API de mentira); al poner la 59, que se confirme a los 2 minutos y que no salga «no empezo a latir y lleva … s sin hacer nada»; al pasar de «Nuevo» a «Anterior», cuánto se queda quieto el cielo (aquí unos 3 s con la máquina cargada; si allá pasa de 3, las nubes entrarían tarde).
 - **Esperan respuesta del dueño:** en la fiesta, si él llena la fila, si las canciones libres de los invitados van al final (como está) o intercaladas con las suyas; si el cielo clásico de la 58 va como tercer estilo; si se quitan los interruptores de lo que ya aprobó, dejando uno por grupo.
 - **Para después de Navidad:** la letra a tiempo con IA (no lista, y su licencia no está clara) y «Medir mi local».
