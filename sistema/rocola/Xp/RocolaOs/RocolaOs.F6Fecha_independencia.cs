@@ -88,9 +88,9 @@ namespace Rocola
                 D.Cuelga(I.farol, k == 1 ? W - 57 : 57, 27, 1, new() { h = 128 * e, ay = .037, hilo = 0, fase = k * 2, amp = .05, gira = 1.2 }); double Y = 27 + 66 * e, al = D.Late(D.vela, k * 3); D.Luz(k == 1 ? W - 57 : 57, Y, 38 * e, C(255, 180, 84), .85 * al);
             }
             // la campana: se mece desde su eje; el badajo pega en cada vuelta
-            D.Sp(I.herraje, W / 2, 2, new() { h = 66 * e, ay = .40 }); double g = .018 * Math.Sin(D.t * 1.2) + (um < 4.6 ? .58 * Math.Exp(-um * .95) * Math.Sin(um * 6.4) : 0);
+            double li = D.lisAlza * D.lis; D.Sp(I.herraje, W / 2, 2 - li, new() { h = 66 * e, ay = .40 }); double g = .018 * Math.Sin(D.t * 1.2) + (um < 4.6 ? .58 * Math.Exp(-um * .95) * Math.Sin(um * 6.4) : 0);
             for (int i = 0; i < 4; i++) { double v = um - .24 - i * .49; if (v > 0 && v < .95) D.Sp(I.aro, W / 2, 110 * e, new() { h = (86 + 180 * v) * e, al = .80 * Math.Pow(1 - v / .95, 1.5) * Math.Exp(-i * .45), suma = true, crudo = true }); }
-            D.Sp(I.campana, W / 2, 27 * e, new() { h = 166 * e, ay = .137, giro = g }); if (um < 3) D.Luz(W / 2 + g * 150, 120 * e, 70 * e, C(255, 214, 130), .5 * Math.Exp(-um * 1.2));
+            D.Sp(I.campana, W / 2, 27 * e - li, new() { h = 166 * e, ay = .137, giro = g }); if (um < 3) D.Luz(W / 2 + g * 150, 120 * e, 70 * e, C(255, 214, 130), .5 * Math.Exp(-um * 1.2));
             // el papel que suelta la guirnalda al cambiar la cancion
             if (uc < 3) for (int i = 0; i < 48; i++) { double q = D.Az(i + D.Veces(D.cambia) * 9), v = uc - .35 * D.Az(i * 7.7); if (v <= 0) continue; double X = D.Az(i * 3.1 + D.Veces(D.cambia)) * W + 22 * Math.Sin(v * 3 + i), Y = 70 + v * (120 + 170 * q); D.Vuelta(CO[i % 3], 4, v * (1.2 + q) + q, X, Y, new() { h = 20 + 15 * q, al = D.Lim((3 - uc) / .8) * D.Z(X, Y), giro = v * 3 * (q - .5) + i }); }
         }
