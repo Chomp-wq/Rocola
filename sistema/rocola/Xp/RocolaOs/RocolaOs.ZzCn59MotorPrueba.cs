@@ -119,6 +119,13 @@ namespace Rocola
             return s / n / 255;
         }
 
+        private static ulong HuellaDelFondo()
+        {
+            byte[] p = new byte[W * H * 4]; GL.BindFramebuffer(GL.FRAMEBUFFER, fondo);
+            fixed (byte* q = p) GL.ReadPixels(0, 0, W, H, GL.RGBA, GL.UNSIGNED_BYTE, q);
+            ulong s = 14695981039346656037; foreach (byte v in p) s = (s ^ v) * 1099511628211; return s;
+        }
+
         // cuantas cosas de la tarjeta hay vivas (texturas, programas, imagenes y listas): para ver que al cambiar y al soltar no queda nada de mas
         [System.Runtime.InteropServices.DllImport("libGLESv2.so.2")] private static extern byte glIsTexture(uint t);
         [System.Runtime.InteropServices.DllImport("libGLESv2.so.2")] private static extern byte glIsProgram(uint t);
@@ -200,6 +207,21 @@ namespace Rocola
                 Ve(Vivas() == sinNada, "y se suelta todo");
                 r.Restart();
             }
+            // (la 60) adelantados mientras se leen las tablas del arranque: despues ningun cuadro compila, el cielo entra antes y se ve igual, punto por punto
+            {
+                int[] entra = new int[2], compilan = new int[2]; ulong[] huella = new ulong[2];   // (Vueltas a cero: los rayos se pintan una vuelta si y otra no)
+                for (int con = 0; con < 2; con++)
+                {
+                    RocolaOsCnMotor.Vueltas = 0; int van = 0; if (con == 1) { while (RocolaOsCnMotor.Adelanta(1)) van++; Ve(RocolaOsCnMotor.Completo && GlMas.GetError() == 0, "adelantar compila los " + RocolaOsCnMotor.Programas + " programas (en " + (van + 1) + " pasos)"); }
+                    int i = 0; for (; i < 600 && !RocolaOsCnMotor.Lista; i++) { Cuadro(1); if (RocolaOsCnMotor.Compilo) compilan[con]++; }
+                    entra[con] = i;
+                    for (int k = 0; k < 400; k++) { Cuadro(1); if (RocolaOsCnMotor.Compilo) compilan[con]++; if (k == 60 || k == 399) huella[con] = huella[con] * 31 + HuellaDelFondo(); }
+                    Cuadro(-1);
+                }
+                Ve(compilan[1] == 0 && compilan[0] > 0 && entra[1] < entra[0], "adelantados, ningun cuadro compila (sin adelantar, " + compilan[0] + ") y el cielo entra en el " + entra[1] + " (antes, en el " + entra[0] + ")");
+                Ve(huella[0] == huella[1], "y se ve igual, punto por punto (" + huella[0].ToString("x16") + " / " + huella[1].ToString("x16") + ")");
+                r.Restart();
+            }
             // (24-12-2026) los que faltan no se compilan mientras alguien toca los botones (caian al mover la eleccion o al abrir un disco): con una pausa, si; y si
             // nadie para nunca, a los cinco minutos tambien (aqui, al minuto)
             {
@@ -267,7 +289,7 @@ namespace Rocola
             // sin memoria por cuadro
             Pon(0, 1);
             for (int i = 0; i < 40; i++) Cuadro(1);
-            long pedido = long.MaxValue;   // (dos tandas y vale la menor: algo que se arma una sola vez -48 bytes en NativeAOT- no es memoria por cuadro)
+            long pedido = long.MaxValue;   // (dos tandas y vale la menor: algo que se arma una sola vez no es memoria por cuadro)
             for (int v = 0; v < 2; v++)
             {
                 long antes = GC.GetAllocatedBytesForCurrentThread();

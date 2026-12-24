@@ -65,7 +65,16 @@ namespace Rocola
     public partial class Form1
     {
         // lo que llaman los ganchos g1060-g1068 de Codigo/Form1.cs
-        private static void RocolaOsArranquePaso(string paso) { RocolaOsArranque.Paso(paso); if (paso == "mostrarse") RocolaOsConfigLeida = true; }
+        private static void RocolaOsArranquePaso(string paso)
+        {
+            RocolaOsArranque.Paso(paso);
+            if (paso != "mostrarse") return;
+            RocolaOsConfigLeida = true;
+#if ROCOLA_GPU
+            Form1 r = RocolaOs.LaRocola;   // (la 60) mientras se leen las tablas, los programas del cielo nuevo (RocolaOs.Cn59Adelanta.cs)
+            if (r != null) try { r.RocolaOsAdelantaElCielo(); } catch (Exception ex) { RocolaOs.Falla("cielo nuevo", "adelantar sus programas (se compilan despues)", ex); }
+#endif
+        }
         // (14-12-2026, la 55) «mostrarse» (g1061, Codigo/Form1.cs) va en OnShown DESPUES de LoadConfigPrefs: desde aqui rocola_config.txt ya esta leido y guardarlo
         // (SaveConfigPrefs) no lo pisa con los valores de fabrica. Antes de esto (RocolaOs.Arranca, g21) la configuracion de XP AUN NO SE HA LEIDO.
         internal static volatile bool RocolaOsConfigLeida;
