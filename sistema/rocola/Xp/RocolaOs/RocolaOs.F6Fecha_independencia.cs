@@ -143,7 +143,7 @@ namespace Rocola
             for (int i = 0; i < 5; i++)
             {
                 double x = RHX[i], H = RHH[i] * e, b = y0 + 2 - D.pie * e; D.Sp(I.palo, x, b, new() { h = H, ay = 1 });
-                D.Sp(I.rehilete, x, b - H * .97, new() { h = (52 + 8 * (i % 2 != 0 ? 0 : 1)) * e, giro = (i % 2 != 0 ? -1 : 1) * (D.t * (.9 + .7 * D.viento) + .35 * D.golpe + VA(uc - i * .12 < 0 ? 99 : uc - i * .12, 2.8, 3)) });
+                D.Sp(I.rehilete, x, b - H * .97, new() { h = (52 + 8 * (i % 2 != 0 ? 0 : 1)) * e, giro = (i % 2 != 0 ? -1 : 1) * (D.Reloj(i, .9 + .7 * D.viento) + .35 * D.golpe + VA(uc - i * .12 < 0 ? 99 : uc - i * .12, 2.8, 3)) });
             }
             // las ruedas del castillo
             for (int i = 0; i < 2; i++)
