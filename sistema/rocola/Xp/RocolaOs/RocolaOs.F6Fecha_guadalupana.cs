@@ -14,7 +14,7 @@ namespace Rocola
         {
             nombre = "Día de Guadalupe"; dias = "12 de diciembre"; pie = 11; aurora = new[] { C(58, 112, 226), C(255, 204, 104), C(244, 92, 140), C(92, 206, 214) };
             // moldura de oro con rosas encima; abajo cuelga el manto con sus estrellas; una rosa con roleos de oro en las esquinas
-            arriba = new RocolaOsF6Viste { img = I.moldura, alto = 31, sube = .72, en = En(buscar: .58, panel: .50, lista: .80, cubo: 1.08) };
+            arriba = new RocolaOsF6Viste { img = I.moldura, alto = 31, sube = .72, en = En(buscar: .58, panel: .50, lista: .80, cubo: 1.08) }; suOrilla = true;
             abajo = new RocolaOsF6Viste { img = I.mantilla, alto = 34, sube = .10, en = En(buscar: .50, letras: .50, lista: .70, panel: .46, cubo: 1.10) };
             esquina = new RocolaOsF6Viste { img = I.esquina, tam = 86, al = .78, en = En(lista: .62, panel: .50, buscar: .56) };
             gorro = new RocolaOsF6Gorro { img = I.gorro, alto = .62, dy = .50, giro = .04 };

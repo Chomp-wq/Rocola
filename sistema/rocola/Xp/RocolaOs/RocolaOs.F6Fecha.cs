@@ -79,6 +79,7 @@ namespace Rocola
         internal RocolaOsF6Viste arriba, abajo, esquina;
         internal RocolaOsF6Gorro gorro;
         internal RocolaOsF6Cabeza cabeza;
+        internal bool suOrilla;                                  // la orilla de la barra la pinta ella en AlVestir (y no «arriba»)
 
         // antes de cada cuadro, con el estado ya puesto: aqui va lo que en la maqueta cambia segun la pantalla (get pie(), get barra())
         internal virtual void Ajusta() { }

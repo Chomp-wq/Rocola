@@ -34,7 +34,7 @@ namespace Rocola
                     float y = Height - uiBotH;
                     // en el buscador el renglon de los botones queda pegado a la barra: ahi la orilla casi no se sale (baja en un cuarto de segundo)
                     RocolaOsF6Viste ori = RocolaOsF6.Fecha.arriba; f6BusBaja = Math.Max(0f, Math.Min(1f, f6BusBaja + (sceneMode == 2 ? 4f : -4f) * (float)RocolaOsCielo.Escena.Dt));
-                    double sale = ori == null || f6BusBaja <= 0f ? 1e9 : RocolaOsF6.Mez(Math.Max(6.5, ori.alto * ori.en[RocolaOsF6.barra] * .36), 6.5, f6BusBaja);
+                    double sale = ori == null || f6BusBaja <= 0f ? 1e9 : RocolaOsF6.Mez(RocolaOsF6.Fecha.suOrilla ? 16 : Math.Max(6.5, ori.alto * ori.en[RocolaOsF6.barra] * .36), 6.5, f6BusBaja);
                     RocolaOsF6Ropa.Pon(RocolaOsF6.barra, -20f, y, Width + 40f * k, uiBotH + 20f, 0f, al, RocolaOsF6Ropa.Todo, sale);
                     if (fo != null && fo.RocolaOsF6Franja(out a, out b))
                     {
@@ -58,8 +58,8 @@ namespace Rocola
             }
             catch (Exception ex) { RocolaOsF6Vista.Falla("vestir la franja", ex); }
         }
-        private static bool RocolaOsF6VisteFranja { get { RocolaOsF6Viste a = RocolaOsF6.Fecha.arriba, e = RocolaOsF6.Fecha.esquina; return a != null && a.en[RocolaOsF6.barra] != 0 || e != null && e.en[RocolaOsF6.barra] != 0; } }
-        private static bool RocolaOsF6BarraVestida { get { return RocolaOsF6Ropa.Hay && RocolaOsF6.Fecha.arriba != null && RocolaOsF6.Fecha.arriba.en[RocolaOsF6.barra] != 0; } }
+        private static bool RocolaOsF6VisteFranja { get { RocolaOsF6Viste a = RocolaOsF6.Fecha.arriba, e = RocolaOsF6.Fecha.esquina; return RocolaOsF6.Fecha.suOrilla || a != null && a.en[RocolaOsF6.barra] != 0 || e != null && e.en[RocolaOsF6.barra] != 0; } }
+        private static bool RocolaOsF6BarraVestida { get { return RocolaOsF6Ropa.Hay && (RocolaOsF6.Fecha.suOrilla || RocolaOsF6.Fecha.arriba != null && RocolaOsF6.Fecha.arriba.en[RocolaOsF6.barra] != 0); } }
         // «En cola» y «Creditos» son vidrio: con la nieve y la escarcha de la barra detras no se leian igual. Debajo de cada una, su fondo oscuro
         private void RocolaOsF6Fondos(Rectangle a, Rectangle b, float al)
         {

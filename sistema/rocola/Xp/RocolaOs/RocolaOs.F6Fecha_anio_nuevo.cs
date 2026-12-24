@@ -16,7 +16,7 @@ namespace Rocola
             pie = 10; nombre = "Año Nuevo"; dias = "31 de diciembre y 1 de enero"; aurora = new[] { C(255, 202, 92), C(70, 120, 255), C(250, 240, 214), C(150, 110, 255) };
             // LO QUE YA EXISTE: diamantina que se junta encima de las barras y portadas, cortinilla de tiras metalicas abajo, abanicos de oro en las esquinas y
             // burbujas de sidra que suben por dentro de los vidrios; por la barra de la cancion avanza una copa
-            arriba = new RocolaOsF6Viste { img = I.brillacap, alto = 34, sube = .70, en = En(buscar: .64, panel: .54, lista: .74, cubo: 1.12) };
+            arriba = new RocolaOsF6Viste { img = I.brillacap, alto = 34, sube = .70, en = En(buscar: .64, panel: .54, lista: .74, cubo: 1.12) }; suOrilla = true;
             abajo = new RocolaOsF6Viste { img = I.flecometal, alto = 44, sube = .08, en = En(buscar: .44, letras: .40, lista: .58, panel: .40, cubo: .92) };
             esquina = new RocolaOsF6Viste { img = I.esquina, tam = 92, al = .72, en = En(lista: .62, panel: .50, buscar: .50) };
             gorro = new RocolaOsF6Gorro { img = I.gorro, alto = 1.02, dy = .60, giro = .16, dx = .06 };

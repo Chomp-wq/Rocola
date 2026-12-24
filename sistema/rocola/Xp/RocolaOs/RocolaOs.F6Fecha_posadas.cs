@@ -13,7 +13,7 @@ namespace Rocola
         {
             nombre = "Posadas"; dias = "16 al 23 de diciembre"; pie = 10; aurora = new[] { C(240, 34, 126), C(255, 170, 40), C(18, 181, 189), C(122, 47, 192) };
             // un brazo de pinata encima de cada barra y portada, flecos de papel de china abajo, papel picado en las esquinas del vidrio
-            arriba = new RocolaOsF6Viste { img = I.flecocap, alto = 25, sube = .62, en = En(buscar: .70, panel: .60, lista: .72, cubo: 1.16) };
+            arriba = new RocolaOsF6Viste { img = I.flecocap, alto = 25, sube = .62, en = En(buscar: .70, panel: .60, lista: .72, cubo: 1.16) }; suOrilla = true;
             abajo = new RocolaOsF6Viste { img = I.flecos, alto = 30, sube = .06, en = En(buscar: .50, letras: .56, boton: .46, lista: .6, panel: .44, cubo: .95) };
             esquina = new RocolaOsF6Viste { img = I.esquina, tam = 84, al = .42, en = En(barra: .9, lista: .8, panel: .50, buscar: .50) };
             gorro = new RocolaOsF6Gorro { img = I.gorro, alto = .86, dy = .52, giro = .06 };

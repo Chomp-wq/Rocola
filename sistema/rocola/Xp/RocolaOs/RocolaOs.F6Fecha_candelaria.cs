@@ -29,7 +29,7 @@ namespace Rocola
         internal F6Fecha_candelaria()
         {
             pie = 11; nombre = "Día de la Candelaria"; dias = "2 de febrero"; aurora = new[] { C(255, 150, 58), C(222, 58, 52), C(255, 206, 128), C(255, 240, 214) };
-            arriba = new RocolaOsF6Viste { img = I.ceracap, alto = 52, sube = .75, en = En(buscar: .45, panel: .45, lista: .66, cubo: 1.12) };
+            arriba = new RocolaOsF6Viste { img = I.ceracap, alto = 52, sube = .75, en = En(buscar: .45, panel: .45, lista: .66, cubo: 1.12) }; suOrilla = true;
             abajo = new RocolaOsF6Viste { img = I.ceragotas, alto = 30, sube = .12, en = En(buscar: .48, letras: .40, boton: .5, lista: .66, panel: .50, cubo: 1.15) };
             esquina = new RocolaOsF6Viste { img = I.esquina, tam = 92, ax = .16, ay = .16, en = En(lista: .9, panel: .8, buscar: .72), cuales = ESQ0 };
             gorro = new RocolaOsF6Gorro { img = I.gorro, alto = 1.3, dy = .45 };

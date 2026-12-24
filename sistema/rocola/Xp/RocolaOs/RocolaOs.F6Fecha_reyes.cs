@@ -16,7 +16,7 @@ namespace Rocola
             pie = 12; nombre = "Día de Reyes"; dias = "6 de enero"; aurora = new[] { C(168, 96, 255), C(255, 200, 96), C(236, 84, 132), C(96, 150, 255) };
             // LO QUE YA EXISTE: las barras, botones y portadas se vuelven coronas: arriba una cresteria de oro con piedras, perlas y terciopelo; abajo cuelga
             // filigrana de oro con gotas de piedra; roleos con su rubi en las esquinas; por la barra de la cancion camina un camello
-            arriba = new RocolaOsF6Viste { img = I.coronacap, alto = 38, sube = .80, en = En(buscar: .51, panel: .37, lista: .64, cubo: 1.0) };
+            arriba = new RocolaOsF6Viste { img = I.coronacap, alto = 38, sube = .80, en = En(buscar: .51, panel: .37, lista: .64, cubo: 1.0) }; suOrilla = true;
             abajo = new RocolaOsF6Viste { img = I.filigrana, alto = 52, sube = .06, en = En(buscar: .28, letras: .34, lista: .40, panel: .26, cubo: .70) };
             esquina = new RocolaOsF6Viste { img = I.esquina, tam = 92, al = .86, en = En(lista: .60, panel: .48, buscar: .50) };
             gorro = new RocolaOsF6Gorro { img = I.gorro, alto = .66, dy = .56, giro = .05 };
