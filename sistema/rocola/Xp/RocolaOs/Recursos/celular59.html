@@ -473,7 +473,7 @@ function resultado(x){
   const off=+x.apagada,ok=S.puestas[x.ref];
   return `<div class="ca${off?' off':''}" data-k="r${esc(x.ref)}"><div class="ro">${po(url(x.pv,'',0,x.tapa),52)}<div class="e"><b class="n2">${esc(x.titulo)}</b><div class="d">${+x.spotify?`<span style="color:#1ed760;display:flex;flex:none" title="De Spotify">${ic('spo')}</span>`:''}<span>${esc(x.artista)}${x.disco?' · '+esc(x.disco):''}</span></div></div><button type="button" class="as" data-a="pt" data-ref="${esc(x.ref)}" aria-label="Más opciones de ${esc(x.titulo)}">${ic('mas')}</button><button type="button" class="ma${ok?' ok':''}" data-a="poner" data-ref="${esc(x.ref)}" aria-label="Poner ${esc(x.titulo)}"${off?' disabled':''}><b>${ic(ok?'ok':'mm')}</b></button></div></div>`}
 const discoR=d=>`<button type="button" class="ca" data-k="d${esc(d.clave)}" data-a="disco" data-c="${esc(d.clave)}"><span class="ro">${po(url('','',0,d.tapa),54)}<span class="e" style="display:block"><b class="n2">${esc(d.disco)}</b><span class="d">${+d.spotify?ic('spo'):''}<span>${esc(d.artista)}${d.anio?' · '+esc(d.anio):''}${d.canciones?' · '+d.canciones+(d.canciones==1?' canción':' canciones'):''}</span></span></span><span class="fl">›</span></span></button>`;
-const artR=a=>`<button type="button" class="ca" data-k="ar${esc(a.clave)}" data-a="artista" data-c="${esc(a.clave)}"><span class="ro">${po(url('','',0,a.tapa),54,'',true)}<span class="e" style="display:block"><b class="n2">${esc(a.artista)}</b><span class="d">${+a.spotify?ic('spo'):''}<span>${a.discos?a.discos+(a.discos==1?' disco':' discos'):''}${a.canciones?' · '+a.canciones+(a.canciones==1?' canción':' canciones'):''}</span></span></span><span class="fl">›</span></span></button>`;
+const artR=a=>`<button type="button" class="ca" data-k="ar${esc(a.clave)}" data-a="artista" data-c="${esc(a.clave)}" data-n="${esc(a.artista)}"><span class="ro">${po(url('','',0,a.tapa),54,'',true)}<span class="e" style="display:block"><b class="n2">${esc(a.artista)}</b><span class="d">${+a.spotify?ic('spo'):''}<span>${a.discos?a.discos+(a.discos==1?' disco':' discos'):''}${a.canciones?' · '+a.canciones+(a.canciones==1?' canción':' canciones'):''}</span></span></span><span class="fl">›</span></span></button>`;
 V.buscar=()=>{
   const p=P(),sp=p&&p.spotify;
   let h=`<div class="caja" data-k="caja"><div class="f" style="gap:6px"><button type="button" class="red sf" data-a="atras" aria-label="Regresar" style="margin-left:-8px">${ic('atr')}</button><label class="e">${ic('bus')}<input id="q" type="search" value="${esc(S.q)}" placeholder="Canción, artista o disco" aria-label="Buscar" autocomplete="off" autocorrect="off" enterkeyhint="search" maxlength="60"><button type="button" class="red sf" data-a="borra" aria-label="Borrar lo escrito">${ic('x')}</button></label></div></div>`;
@@ -533,7 +533,7 @@ function hallado(ref){
 async function otraRef(v,clave,ref,x){
   const lis=d=>(d&&(v=='disco'?d.canciones:d.mejores))||[],aqui=()=>vista()==v&&nodoVista().x.clave===clave,an=lis(D[v]),igual=(a,b)=>a&&b&&a.titulo===b.titulo&&a.artista===b.artista;
   for(let i=0;i<8;i++){
-    const j=await trae('api/c59/'+v,{clave:clave});
+    const j=await trae('api/c59/'+v,claveY(v,clave));
     if(!j){avisa(SINRESP);return null}
     if(j._mal){if(j._mal==404)avisa(esc(j._e||'Ese disco ya no está.'));return null}   /* (los demas ya los dijo trae; recien reabierta: «está leyendo la música») */
     const nu=lis(j),h=[nu[an.findIndex(y=>y.ref==ref)]].concat(nu).find(y=>igual(y,x));
@@ -866,8 +866,10 @@ async function esconde(id,disco,titulo){
   if(vista()=='escondidas')escCarga()}
 
 /* un disco o un artista; los de Spotify llegan despues: se le vuelve a preguntar a la rocola */
+/* (n: como se llama el artista: si la rocola se reabrio, con eso lo vuelve a buscar) */
+const claveY=(v,clave)=>{const x=nodoVista().x||{};return v=='artista'&&x.clave===clave&&x.n?{clave:clave,n:x.n}:{clave:clave}};
 async function cargaDe(cual,clave,i){
-  const j=await trae('api/c59/'+cual,{clave:clave});if(!j)return;
+  const j=await trae('api/c59/'+cual,claveY(cual,clave));if(!j)return;
   const aqui=()=>vista()==cual&&nodoVista().x.clave===clave;
   if(i&&!aqui())return;
   if(j._mal&&D[cual]&&D[cual]._c===clave&&!+D[cual].buscando)return;   /* (el mismo, abierto otra vez y ya completo: se ve lo de antes y se vuelve a pedir, para que la rocola aun conozca sus canciones al tocarlas) */
@@ -1002,7 +1004,7 @@ const A={
   borra:()=>{const q=$('#q');q.value='';escrito('');q.focus()},
   rec:el=>{const v=el.dataset.v,q=$('#q');q.value=v;S.q=v;S.r=null;busca(0)},
   disco:el=>ve('disco',{clave:el.dataset.c}),
-  artista:el=>ve('artista',{clave:el.dataset.c}),
+  artista:el=>ve('artista',{clave:el.dataset.c,n:el.dataset.n}),
   'pon-disco':async el=>{const c=nodoVista().x.clave;vibra();const j=await manda('api/c59/pon-disco',{clave:c,revuelto:el.dataset.v});if(!j)return;
     if(j.entraron==null){avisa('<b>El disco ya quedó en la fila</b>');return}   /* (cel-2) quedo justo antes de reabrirse la rocola */
     const ids=j.ids||[];avisa(`<b>Entraron ${j.entraron}</b>${j.fuera?' ('+j.fuera+' ya no cupieron)':''}${j.min?'<br>Empieza en unos '+j.min+' min':''}`,ids.length?'Deshacer':'',()=>manda('api/c59/quita-varias',{ids:ids.join(',')}))},

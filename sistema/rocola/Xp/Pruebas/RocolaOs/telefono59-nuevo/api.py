@@ -482,6 +482,10 @@ def escena_lenta():
     if not r.arranca(): return
     s, j, _ = toque('api/pedir/poner', 'm1', id=ref); time.sleep(1.5)
     si('se cayo a media orden: no se repite a ciegas, y lo dice (%s «%s»)' % (s, j.get('error')), s == 409 and 'reabri' in (j.get('error') or '') and veces('puso «02 Sat') == 0)
+    si('... y como lo guardado es de antes de esa orden, dice que no quedo (24-12-2026)', 'no quedó' in (j.get('error') or ''), j.get('error'))
+    s, j, _ = toque('api/pedir/poner', 'm1', id=ref, sabe=1); si('lo mismo si solo pregunta (%s)' % s, s == 409 and 'no quedó' in (j.get('error') or ''), j.get('error'))
+    s, j, _ = toque('api/pedir/poner', 'm2', id=espera(lambda: locales('Satélites'), 40) and locales('Satélites')[0]['ref']); time.sleep(1)
+    si('... y repetirla (otro toque) la pone una vez (%s)' % s, s == 200 and veces('puso «02 Sat') == 1, j.get('error'))
     t = open(os.path.join(r.run, 'rocola-c59-toques'), encoding='utf-8').read() if os.path.exists(os.path.join(r.run, 'rocola-c59-toques')) else ''
     si('lo apuntado en /run no lleva la llave, el telefono ni la cancion (%d renglones)' % t.count('\n'), t != '' and KD not in t and hashlib.sha256(KD.encode()).hexdigest() not in t.lower() and 'Dueño' not in t and ref not in t)
     r.cierra()
@@ -589,6 +593,7 @@ def escena_spotify():
         def art():
             v.clear(); v.update(get('api/c59/artista', clave=sa[0]['clave'])); return v.get('buscando') == 0
         si('abrir un artista de Spotify', espera(art, 40) and 'mejores' in v and 'discos' in v, v)
+    a0 = dict(v) if sa else {}
     if sd:   # (cel-3) la rocola se reabre con el disco de Spotify abierto en el celular: se recupera por su id, aunque tampoco quede en su memoria de disco
         v0 = dict(get('api/c59/disco', clave=sd[0]['clave'])); r.cierra(signal.SIGUSR1)
         for raiz, _, fs in os.walk(r.d):
@@ -596,6 +601,16 @@ def escena_spotify():
                 if sd[0]['clave'][3:] in f: os.remove(os.path.join(raiz, f))
         if not r.arranca(): return
         espera(lambda: get('api/estado').get('pedir', {}).get('spotify', {}).get('ok'), 30)
+        if sa:   # (24-12-2026) y con un ARTISTA de Spotify abierto: la pagina manda como se llama (n) y se busca otra vez por su nombre
+            cl = sa[0]['clave']; s, p = pide('GET', 'api/c59/artista', clave=cl)
+            si('tras reabrir, el artista sin su nombre (la pagina de antes) sigue diciendo que ya no esta (%s)' % s, s == 404)
+            def artn():
+                v.clear(); v.update(get('api/c59/artista', clave=cl, n=sa[0]['artista'])); return v.get('buscando') == 0
+            si('... y con su nombre se recupera: las mismas canciones y discos (%d y %d)' % (len(a0.get('mejores', [])), len(a0.get('discos', []))), espera(artn, 40) and [x['titulo'] for x in v['mejores']] == [x['titulo'] for x in a0['mejores']]
+               and [x['clave'] for x in v['discos']] == [x['clave'] for x in a0['discos']] and v['artista'] == a0['artista'], (v, a0))
+            if v.get('mejores'):
+                s, p = pide('POST', 'api/pedir/poner', id=v['mejores'][-1]['ref']); si('... y una de sus canciones se pone (%s «%s»)' % (s, p.get('error')), s == 200)
+            si('una clave de artista que no es un id, o un nombre vacio, no valen', pide('GET', 'api/c59/artista', clave='sa.../x', n='x')[0] == 404 and pide('GET', 'api/c59/artista', clave='sa.nadie', n=' ')[0] == 404)
         si('tras reabrir, el disco de Spotify abierto se recupera por su id (%d canciones)' % len(v0.get('canciones', [])), espera(abre, 40) and [x['titulo'] for x in v['canciones']] == [x['titulo'] for x in v0['canciones']], (sd[0]['clave'], v))
         if v.get('canciones'):
             s, p = pide('POST', 'api/pedir/poner', id=v['canciones'][0]['ref'])   # (la ultima del disco es la ultima de la fila: esa no se puede repetir)

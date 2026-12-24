@@ -311,9 +311,11 @@ namespace Rocola
             List<C59Cancion> mejores = new List<C59Cancion>(); StringBuilder discos = new StringBuilder(); bool buscando = false; int nd = 0;
             if (clave.StartsWith("sa.", StringComparison.Ordinal))
             {
-                C59Sp<RocolaOsSpotifyCatalogoArtista> g; if (!c59SpArtistas.TryGetValue(clave.Substring(3), out g)) return p.No(404, "Ese artista ya no está. Busca otra vez.");
-                RocolaOsSpotifyCatalogoArtista ar = g.Dato;
-                nombre = ar.Nombre;
+                // (24-12-2026) la rocola se reabrio con el artista abierto en el celular: la pagina dice como se llama (n) y se busca otra vez por su nombre
+                C59Sp<RocolaOsSpotifyCatalogoArtista> g; string idAr = clave.Substring(3), comoSeLlama = p.Dato("n").Trim();
+                if (c59SpArtistas.TryGetValue(idAr, out g)) nombre = g.Dato.Nombre;
+                else if (C59IdSp(idAr) && comoSeLlama.Length >= 1 && comoSeLlama.Length <= 120) nombre = comoSeLlama;
+                else return p.No(404, "Ese artista ya no está. Busca otra vez.");
                 string estado, aviso, norm = MotorBusqueda.Normaliza(nombre ?? "");
                 RocolaOsSpotifyCatalogoBusqueda b = TfSpBusca(tel, nombre, norm, false, out estado, out aviso);
                 buscando = estado == "buscando";

@@ -334,8 +334,11 @@ namespace Rocola
         private static readonly Dictionary<string, Corrida> corridas = new Dictionary<string, Corrida>(StringComparer.Ordinal);   // las que no han acabado
         private static bool DeUnaVez(string clave)   // (las que la pagina manda con numero de toque: conTq de celular59.html)
         {
-            string[] p = clave.Split('\n'); string o = p.Length > 1 ? p[1] : "";
-            switch (o)
+            string[] p = clave.Split('\n'); return EsDeLaFila(p.Length > 1 ? p[1] : "");
+        }
+        internal static bool EsDeLaFila(string orden)   // (todo lo que hacen queda en rocola_estado.txt)
+        {
+            switch (orden)
             {
                 case "api/pedir/poner": case "api/pedir/saltar": case "api/pedir/regresar": case "api/pedir/mover": case "api/pedir/quitar": case "api/pedir/deshacer":
                 case "api/c59/pon-disco": case "api/c59/siguiente": case "api/c59/quita-varias": return true;

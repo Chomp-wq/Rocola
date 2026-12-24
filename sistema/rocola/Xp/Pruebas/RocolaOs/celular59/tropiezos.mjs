@@ -52,7 +52,8 @@ const aviso = p => p.locator('#av').textContent().then(t => t.replace(/\s+/g, ' 
 async function hasta(p, re, seg = 12) { let t = ''; for (let i = 0; i < seg * 5; i++) { t = await aviso(p); if (re.test(t)) return t; await espera(200); } return t; }
 const abreDisco = async p => { await toca(p, '#v [data-a="poner-ir"]'); await p.fill('#q', 'algo'); await p.waitForSelector('[data-a="tipo"][data-v="discos"]'); await toca(p, '[data-a="tipo"][data-v="discos"]'); await p.waitForSelector('[data-a="disco"]'); await toca(p, '[data-a="disco"]'); await p.waitForSelector('#v [data-a="poner"]'); };
 const pistas = (pre, n = 6, de = 0) => ({ disco: 'Uno', artista: 'Otro', canciones: Array.from({ length: n }, (_, i) => ({ ref: pre + (i + de), titulo: 'Pista ' + (i + de), artista: 'Otro', seg: 200 })) });
-for (const [nombre, fin, quiero] of [['acaba bien', con({ id: 7, lugar: 3, min: 5 }), /Va en el lugar 3/], ['se reabre a la mitad', no(409, 'La rocola se reabrió mientras lo hacía. Mira si ya quedó antes de repetir.'), /se reabrió mientras lo hacía/]]) {
+for (const [nombre, fin, quiero] of [['acaba bien', con({ id: 7, lugar: 3, min: 5 }), /Va en el lugar 3/], ['se reabre a la mitad', no(409, 'La rocola se reabrió mientras lo hacía. Mira si ya quedó antes de repetir.'), /se reabrió mientras lo hacía/],
+  ['se reabre antes de hacerla y lo guardado lo dice', no(409, 'La rocola se reabrió antes de hacerlo y no quedó. Puedes repetirlo.'), /no quedó. Puedes repetirlo/]]) {
   const p = await pagina(); let manda = 0, sabe = 0; const tqs = new Set();
   await p.route('**/api/c59/disco*', r => r.fulfill({ json: pistas('v') }));
   await p.route('**/api/pedir/poner*', r => { const q = new URL(r.request().url()).searchParams; tqs.add(q.get('tq'));
@@ -84,6 +85,14 @@ for (const [nombre, otra, quiero, ped, marca] of [['se vuelve a pedir solo y la 
 { const p = await pagina(); await p.route('**/api/pedir/poner*', r => r.fulfill(no(404, 'Esa búsqueda ya caducó. Busca otra vez.')));
   await toca(p, '#v [data-a="poner-ir"]'); await p.fill('#q', 'algo'); await p.waitForSelector('#v [data-a="poner"]'); await toca(p, '#v [data-a="poner"]'); const t = await hasta(p, /caducó/, 4);
   ok(/Esa búsqueda ya caducó/.test(t), 'en la busqueda, lo de siempre: ' + t.slice(0, 60)); await p.context().close(); }
+/* (24-12-2026) un artista abierto y la rocola reabierta: la pagina manda su nombre (n) y con el la rocola lo vuelve a buscar */
+{ const p = await pagina(); let olvido = false; const ns = [], ids = [];
+  await p.route('**/api/c59/artista*', r => { const q = new URL(r.request().url()).searchParams; ns.push(q.get('n') || ''); return olvido && !q.get('n') ? r.fulfill(no(404, 'Ese artista ya no está. Busca otra vez.')) : r.fulfill(con({ artista: q.get('n'), mejores: pistas(olvido ? 'n' : 'v').canciones, discos: [], buscando: 0 })); });
+  await p.route('**/api/pedir/poner*', r => { const id = new URL(r.request().url()).searchParams.get('id'); ids.push(id); return r.fulfill(olvido && id[0] == 'v' ? no(404, 'Esa búsqueda ya caducó. Busca otra vez.') : con({ id: 9, lugar: 4, min: 5 })); });
+  await toca(p, '#v [data-a="poner-ir"]'); await p.fill('#q', 'algo'); await p.waitForSelector('[data-a="tipo"][data-v="artistas"]'); await toca(p, '[data-a="tipo"][data-v="artistas"]'); await p.waitForSelector('#v [data-a="artista"]');
+  const nombre = await p.locator('#v [data-a="artista"] b').first().textContent(); await toca(p, '#v [data-a="artista"]'); await p.waitForSelector('#v [data-a="poner"]'); olvido = true;
+  await toca(p, '#v [data-a="poner"][data-ref="v2"]'); const t = await hasta(p, /Va en el lugar 4|ya no está/, 6);
+  ok(/Va en el lugar 4/.test(t) && ns.length >= 2 && ns.every(x => x == nombre) && ids.join() == 'v2,n2', `un artista abierto y la rocola reabierta: se vuelve a pedir por su nombre («${ns.join('», «')}») y la cancion entra (${ids}): ${t.slice(0, 50)}`); await p.context().close(); }
 { const p = await pagina(); let listo = 0; await p.route('**/api/dueno/listo*', r => { listo++; return r.fulfill(con({})); });
   const va = async v => { await toca(p, '#nav [data-v="mas"]'); await toca(p, `#v [data-a="ve"][data-v="${v}"]`); await espera(700); };
   await va('revisar'); await toca(p, '#nav [data-v="inicio"]'); await espera(500); const sin = listo;

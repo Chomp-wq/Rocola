@@ -93,6 +93,12 @@ namespace Rocola
             si("reabierta: el disco que ya quedo no entra otra vez (codigo " + cod + ")", hizo == 2 && cod == 200 && tE == null);
             RocolaOsC59Repetida.Una(pr, "api/pedir/saltar", "R2", ah + 3000, amedias, out cod, out m9, out d9);
             si("reabierta a la mitad de «Saltar»: no se repite y lo dice (" + cod + " «" + m9 + "»)", hizo == 2 && cod == 409 && m9 == RocolaOsC59Repetida.AMedias);
+            // (24-12-2026) si lo guardado es de antes de que empezara, no quedo y se dice; con cualquier duda, lo de siempre
+            const string poner = "api/pedir/poner";
+            si("a media orden: solo se dice «no quedó» si lo guardado es de antes, se sabe de cuando es y la orden es de la fila",
+                RocolaOsC59Repetida.SeSabeQueNo(100, 50, poner) && RocolaOsC59Repetida.SeSabeQueNo(100, 50, "api/c59/pon-disco") && RocolaOsC59Repetida.SeSabeQueNo(100, 50, "api/pedir/saltar")
+                && !RocolaOsC59Repetida.SeSabeQueNo(100, 150, poner) && !RocolaOsC59Repetida.SeSabeQueNo(100, 100, poner) && !RocolaOsC59Repetida.SeSabeQueNo(0, 50, poner)
+                && !RocolaOsC59Repetida.SeSabeQueNo(100, 0, poner) && !RocolaOsC59Repetida.SeSabeQueNo(100, -1, poner) && !RocolaOsC59Repetida.SeSabeQueNo(100, 50, "api/c59/aleatorio") && !RocolaOsC59Repetida.SeSabeQueNo(100, 50, "api/volumen"));
             RocolaOsC59Repetida.Una(pr, "api/c59/pon-disco", "R1", ah + RocolaOsC59Repetida.Dura + 5000, entera, out cod, out m9, out d9);
             RocolaOsC59Repetida.Una(pr, "api/pedir/saltar", "nunca", ah, entera, out cC, out m9, out d9, true);
             RocolaOsC59Repetida.Una(pr, "api/pedir/saltar", null, ah, entera, out int cS, out m9, out d9, true);

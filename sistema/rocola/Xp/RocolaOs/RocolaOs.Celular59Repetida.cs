@@ -6,6 +6,10 @@
 // (dos discos, dos saltos). Ahora el hilo de la pantalla apunta en /run (memoria, no toca el disco: rocola-c59-toques) «E» ANTES de hacer la orden y
 // «H» al acabarla. Al reabrir se leen: una «H» contesta que ya quedo, y una «E» sin «H» (se cerro a la mitad: no se sabe hasta donde llego) NO se
 // repite: dice la verdad y que se mire. Un renglon: letra, huella del toque, cuando (ms desde que prendio el equipo), codigo y motivo.
+// (24-12-2026) Y SI SE PUEDE SABER, SE DICE. La «E» lleva ademas la hora en que empezo. Las ordenes de la fila (poner, un disco, quitar, mover, saltar...)
+// viven en rocola_estado.txt, que dice de cuando es: si lo que se encontro guardado al reabrir es de ANTES de la orden, no quedo nada de ella y se
+// contesta «no quedo, puedes repetirlo». Si es de despues pudo quedar entera o a medias: se queda lo de arriba. (Sin saberlo de cierto -aun no se habia
+// restaurado lo de antes, u otra orden que no es de la fila-, tambien lo de arriba.)
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -17,7 +21,7 @@ namespace Rocola
 {
     internal sealed class RocolaOsC59Toque
     {
-        internal string K; internal long Desde; internal bool Empezo, Listo, DeAntes; internal int Codigo; internal string Cuerpo, Mal;
+        internal string K; internal long Desde, Hora; internal bool Empezo, Listo, DeAntes; internal int Codigo; internal string Cuerpo, Mal;
         internal void Empieza() { RocolaOsC59Repetida.Empezo(this); }
         internal void Acaba(int codigo, string mal, string cuerpo) { RocolaOsC59Repetida.Acabo(this, codigo, mal, cuerpo); }
     }
@@ -25,7 +29,8 @@ namespace Rocola
     internal static class RocolaOsC59Repetida
     {
         internal const int Dura = 60000, EsperaMs = 10000;   // (la pagina espera 12 s)
-        internal const string AMedias = "La rocola se reabrió mientras lo hacía. Mira si ya quedó antes de repetir.", NoSeSabe = "No se sabe si quedó. Mira la rocola antes de repetir.";
+        internal const string AMedias = "La rocola se reabrió mientras lo hacía. Mira si ya quedó antes de repetir.", NoSeSabe = "No se sabe si quedó. Mira la rocola antes de repetir.",
+            NoQuedo = "La rocola se reabrió antes de hacerlo y no quedó. Puedes repetirlo.";
         private static readonly Dictionary<string, RocolaOsC59Toque> hechas = new Dictionary<string, RocolaOsC59Toque>(StringComparer.Ordinal);
         private static string Archivo { get { return RocolaOs.Run("rocola-c59-toques"); } }
         private static bool leido, falloDicho; private static int renglones;
@@ -55,7 +60,7 @@ namespace Rocola
                 }
                 else
                 {
-                    if (e.DeAntes && !e.Listo) { codigo = 409; mal = AMedias; return null; }
+                    if (e.DeAntes && !e.Listo) { codigo = 409; mal = SeSabeQueNo(e.Hora, Form1.RocolaOsEstadoDe, ruta) ? NoQuedo : AMedias; return null; }
                     // la primera aun va en camino
                     long hasta = Environment.TickCount64 + EsperaMs, falta;
                     while (!e.Listo && (falta = hasta - Environment.TickCount64) > 0) Monitor.Wait(hechas, (int)falta);
@@ -80,8 +85,11 @@ namespace Rocola
         // en el hilo de la pantalla, justo antes de hacerla
         internal static void Empezo(RocolaOsC59Toque e)
         {
-            lock (hechas) { if (e.Empezo || e.Listo) return; e.Empezo = true; Apunta('E', e); }   // (Listo: la repetida que se junto cuando la primera ya acababa; una «E» despues de su «H» diria que quedo a medias)
+            Form1 f = RocolaOs.LaRocola; long hora = f != null && f.RocolaOsEstadoRestaurado ? DateTime.Now.Ticks : 0;   // (0: lo de antes aun no se restaura y se sigue guardando con su hora vieja: no se sabria)
+            lock (hechas) { if (e.Empezo || e.Listo) return; e.Empezo = true; e.Hora = hora; Apunta('E', e); }   // (Listo: la repetida que se junto cuando la primera ya acababa; una «E» despues de su «H» diria que quedo a medias)
         }
+        // lo guardado que encontro esta rocola al abrir (de) es de antes de que empezara (hora) esa orden de la fila: no quedo
+        internal static bool SeSabeQueNo(long hora, long de, string ruta) { return hora > 0 && de > 0 && de < hora && RocolaOsTelefonoMando.EsDeLaFila(ruta); }
         // en el hilo de la pantalla, al acabarla (haya o no quien espere la respuesta)
         internal static void Acabo(RocolaOsC59Toque e, int codigo, string mal, string cuerpo)
         {
@@ -110,7 +118,7 @@ namespace Rocola
         private static string Renglon(char que, RocolaOsC59Toque e)
         {
             return que + "\t" + e.K + "\t" + e.Desde.ToString(CultureInfo.InvariantCulture) + "\t" + (que == 'H' ? e.Codigo : 0).ToString(CultureInfo.InvariantCulture) + "\t"
-                + (que == 'H' ? (e.Mal ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ') : "") + "\n";
+                + (que == 'H' ? (e.Mal ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ') : e.Hora.ToString(CultureInfo.InvariantCulture)) + "\n";
         }
         private static void Apunta(char que, RocolaOsC59Toque e)
         {
@@ -140,7 +148,8 @@ namespace Rocola
                     if (c.Length != 5 || (c[0] != "E" && c[0] != "H") || c[1].Length != 24 || !long.TryParse(c[2], NumberStyles.None, CultureInfo.InvariantCulture, out d) || !int.TryParse(c[3], NumberStyles.None, CultureInfo.InvariantCulture, out cod)) continue;
                     if (ahora - d >= Dura || d > ahora + Dura) { hechas.Remove(c[1]); continue; }   // (viejo, o de otro arranque del equipo)
                     if (cod == 429) { hechas.Remove(c[1]); continue; }
-                    hechas[c[1]] = new RocolaOsC59Toque { K = c[1], Desde = d, Empezo = true, DeAntes = true, Listo = c[0] == "H", Codigo = cod, Mal = c[4].Length > 0 ? c[4] : null };
+                    long hora; bool h = c[0] == "H"; if (h || !long.TryParse(c[4], NumberStyles.None, CultureInfo.InvariantCulture, out hora)) hora = 0;
+                    hechas[c[1]] = new RocolaOsC59Toque { K = c[1], Desde = d, Hora = hora, Empezo = true, DeAntes = true, Listo = h, Codigo = cod, Mal = h && c[4].Length > 0 ? c[4] : null };
                 }
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "leer los toques de /run", ex); }

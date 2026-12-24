@@ -1,4 +1,4 @@
-// EL ESTADO VIVO (rocola_estado.txt: creditos, lo que suena y la fila), TRES CUIDADOS DE LA 59 (23 y 24-12-2026):
+// EL ESTADO VIVO (rocola_estado.txt: creditos, lo que suena y la fila), CUATRO CUIDADOS DE LA 59 (23 y 24-12-2026):
 //  1. CORTADO A LA MITAD. Un archivo que perdio su final (un disco malo) y conserva su encabezado se leia tal cual: la fila de 4 quedaba en 1 y el
 //     renglon partido volvia como un credito. Ahora lleva un renglon «con_fin=1» al principio y otro «fin=1» al final; si falta el del final, se lee la
 //     copia (.bak: lo de un momento antes). Un archivo de antes (la 58) no trae ninguno de los dos y se lee como siempre; un programa de antes se salta
@@ -8,6 +8,8 @@
 //  3. LOS DATOS LLENOS. El lanzador aparta 16 MB (/rocola/datos/.reserva) y los suelta en su vuelta de cada minuto: lo puesto en ese minuto no quedaba
 //     guardado y un corte de luz se lo llevaba. Ahora el que se topa con «no hay sitio» al guardar los creditos y la fila los suelta EN ESE MOMENTO y
 //     lo guarda otra vez ahi mismo (el lanzador los vuelve a apartar cuando sobra sitio).
+//  4. ¿QUEDO LA ORDEN DEL CELULAR? Al abrir se recuerda de cuando es lo guardado: si es de ANTES de una orden que quedo a la mitad, esa orden no quedo
+//     (RocolaOs.Celular59Repetida.cs).
 // Los ganchos: g2601 a g2604 y g2710 (Codigo/Form1.Datos.cs). Sin ROCOLA_OS, lo de XP.
 using System;
 using System.Collections.Generic;
@@ -66,8 +68,24 @@ namespace Rocola
             catch (Exception e2) { RocolaOs.Falla(RocolaOsVida.Nombre, "soltar lo apartado con los datos llenos", e2); return false; }
         }
 
+        // de cuando era lo guardado al abrir (los «ticks» de su renglon ts=): 0 si aun no se lee, -1 si no habia nada o no lo dice
+        private static long rocolaOsEstadoDe;
+        internal static long RocolaOsEstadoDe { get { return System.Threading.Interlocked.Read(ref rocolaOsEstadoDe); } }
+        internal bool RocolaOsEstadoRestaurado { get { return stateRestored; } }
+
         // g2601 y g2602: lo guardado, como LeeLineasSeguro; si esta cortado, la copia (si esta entera y es de la misma noche)
         private static string[] RocolaOsEstadoLee(string ruta)
+        {
+            string[] l = RocolaOsEstadoLeeEntero(ruta);
+            if (RocolaOsEstadoDe == 0)   // (la primera vez: antes de que esta rocola guarde nada)
+            {
+                long t = -1, v;
+                if (l != null) foreach (string s in l) if (s.StartsWith("ts=", StringComparison.Ordinal)) { if (long.TryParse(s.Substring(3), NumberStyles.None, CultureInfo.InvariantCulture, out v) && v > 0) t = v; break; }
+                System.Threading.Interlocked.CompareExchange(ref rocolaOsEstadoDe, t, 0);
+            }
+            return l;
+        }
+        private static string[] RocolaOsEstadoLeeEntero(string ruta)
         {
             string[] l = LeeLineasSeguro(ruta);
             try
