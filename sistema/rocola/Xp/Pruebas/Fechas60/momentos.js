@@ -18,8 +18,10 @@ function pinta(m,t,x){const p=[],k=frac(t/38);
  else if(m==='disco'){p.push(['viste','lista',546,234,706,x.suena?673:560,28],['viste','lente',554,311+71*(Math.floor(t)%8),690,71,18]);barraAbajo(p,k)}
  else if(m==='buscador')p.push(['gorro',1060+20*Math.sin(t*.3),320,40,t*1.7,0],...(x.suena?[['viste','panel',12,174,622,660,26],['viste','panel',645,174,622,660,26]]:[['viste','panel',12,174,622,320,26]]),['viste','buscar',30,26,1221,71,22],['viste','pastilla',30,120,154,34,17],['viste','pastilla',193,120,154,34,17],['viste','pastilla',356,120,154,34,17],['viste','barra',-20,916,1320,140,0],['viste','pastilla',916,931,197,34,17],['viste','pastilla',1124,931,142,34,17]);
  if(m!=='disco'&&m!=='buscador')p.push(['delante']);return p}
-function* escenas(){
- let cual=0;const cuadro=(m,t,x)=>{const L=LUCES[x.luz||0],s=x.sel||0;return {t,pasa:x.pasa||[],o:{hora:L[0],y0:Y0[m],ca:x.ca==null?CA[m]:x.ca,lz:{amb:L[1],noche:L[2],ta:L[3],ll:L[4]},viento:L[5],golpe:x.suena?golpe(t):0,b:[0,1,2,3,4,5,6,7].map(i=>x.suena?banda(i,t):0),suena:!!x.suena,quieta:!!x.quieta,lista:m==='atraccion'&&!!x.lista,modo:m,elegida:m==='normal'?[...celda(s),200]:null},pinta:pinta(m,t,x)}};
+// suave (ROCOLA_SUAVE=1): para comparar el motor como corre en la rocola, con relojes que se van sumando: la calma en 1 y un solo viento, y sin cambiar de pantalla ni entrar
+// la lista (la maqueta lo hace de tajo y la rocola no: eso lo mira «fechas60 brinca»)
+function* escenas(suave){
+ let cual=0;const cuadro=(m,t,x)=>{const L=LUCES[x.luz||0],s=x.sel||0;if(suave)x.ca=1;return {t,pasa:x.pasa||[],o:{hora:L[0],y0:Y0[m],ca:x.ca==null?CA[m]:x.ca,lz:{amb:L[1],noche:L[2],ta:L[3],ll:L[4]},viento:suave?.4:L[5],golpe:x.suena?golpe(t):0,b:[0,1,2,3,4,5,6,7].map(i=>x.suena?banda(i,t):0),suena:!!x.suena,quieta:!!x.quieta,lista:m==='atraccion'&&!!x.lista,modo:m,elegida:m==='normal'?[...celda(s),200]:null},pinta:pinta(m,t,x)}};
  const quieta=t=>{const q=frac(t/6)*6;return q>1.1&&q<5.7};
  for(const m of ['atraccion','extendido','normal','disco','buscador','ayuda']){
   // 1. entra, y pasan todas las horas y climas, con musica y sin ella
@@ -30,6 +32,7 @@ function* escenas(){
   {const nombre=m+': sucesos encimados',l=[];let t=4000.25+cual*7;const P={18:['moneda'],27:['moneda'],50:['elige'],57:['cambia'],66:['elige','mueve'],75:['moneda','cambia'],76:['moneda']};for(let i=0;i<150;i++,t+=DT)l.push(cuadro(m,t,{suena:i%60<40,luz:3,quieta:quieta(t),sel:i<66?7:8,pasa:P[i]||[]}));yield {nombre,l}}
   // 4. la rocola lleva dias prendida, y un tropiezo de mas de medio segundo
   {const nombre=m+': dias prendida, con tropiezos',l=[];let t=3*86400+.37;for(let i=0;i<40;i++,t+=i%13===12?.8:i%7===3?DT*3:DT)l.push(cuadro(m,t,{suena:true,quieta:true,sel:11,pasa:i===20?['cambia']:[]}));yield {nombre,l}}}
+ if(suave)return;
  // 5. la lista «Lo mas pedido» entra y sale, con sucesos a media lista
  {const nombre='atraccion: la lista entra y sale',l=[];let t=600;const P={20:['moneda'],35:['elige'],40:['elige'],70:['cambia'],75:['moneda'],108:['elige'],125:['elige']};   // con la lista a mas de la mitad, pedir una cancion no cuenta
   for(let i=0;i<170;i++,t+=DT){const li=i>30&&i<105;l.push(cuadro('atraccion',t,{suena:i>60,luz:i>85?5:0,quieta:!li&&quieta(t),lista:li,pasa:P[i]||[]}))}yield {nombre,l}}
