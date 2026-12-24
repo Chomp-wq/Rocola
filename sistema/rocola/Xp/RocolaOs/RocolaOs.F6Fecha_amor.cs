@@ -84,7 +84,7 @@ namespace Rocola
             D.Cae(new() { s = PETALO, cuadros = 6, n = 15, tam = (15, 30), vel = 30, gira = .35, mece = 34, sem = 3 });
             if (D.modo != D.normal) for (int i = 0; i < 2; i++)
             {
-                double H = D.y0 - 190, v = D.Mod(D.t * (11 + 3 * i) + (i != 0 ? .62 : .30) * H, H), k = v / H, h = (i != 0 ? 84 : 72) * (1 - .25 * k) * Math.Max(.85, D.e), x = (i != 0 ? D.W - 30 : 30) + 7 * Math.Sin(D.t * .45 + i * 2.3), y = D.y0 - 90 - v;
+                double H = D.Raya - 190, v = D.Mod(D.t * (11 + 3 * i) + (i != 0 ? .62 : .30) * H, H), k = v / H, h = (i != 0 ? 84 : 72) * (1 - .25 * k) * Math.Max(.85, D.e), x = (i != 0 ? D.W - 30 : 30) + 7 * Math.Sin(D.t * .45 + i * 2.3), y = D.y0 - 90 - k * (D.y0 - 190);   // se cuenta hasta la raya quieta: la que se mueve solo lo estira
                 D.Sp(I.globocor, x, y, new() { h = h, al = D.Lim(k * 9) * D.Lim((1 - k) * 12), giro = .07 * Math.Sin(D.t * .7 + i) });
             }
             D.Chispas(new() { n = 4, c = CHISPA, r = 15 });
