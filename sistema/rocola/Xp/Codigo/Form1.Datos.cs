@@ -77,7 +77,7 @@ namespace Rocola
             StartupData data = new StartupData();
             for (int table = 0; table < Math.Min(9, load.Paths.Length); table++)
             {
-                if (load.Cancelled) return null;
+                if (load.Cancelled) return null; if (RocolaOsTablaXp(load, table, data)) continue;   // ROCOLA OS g2760: (XP) if (load.Cancelled) return null; — (la 60) las cuatro tablas grandes, sin basura (RocolaOs.TablasXp.cs); lo que no se pueda asi, como siempre
                 try
                 {
                     if (table == 7)

@@ -59,8 +59,9 @@ namespace Rocola
                         int i = ini;
                         while (i < n)
                         {
-                            char c = b[i];
-                            if (c != '\n' && c != '\r') { i++; continue; }
+                            int q = new ReadOnlySpan<char>(b, i, n - i).IndexOfAny('\n', '\r');   // (la 60: de un golpe, no letra por letra)
+                            if (q < 0) { i = n; break; }
+                            i += q; char c = b[i];
                             if (c == '\r' && i + 1 >= n && !fin) break;   // (un «\r» al final del trozo: falta ver si le sigue un «\n»)
                             alRenglon(new ReadOnlySpan<char>(b, ini, i - ini)); hubo = true;
                             if (c == '\r' && i + 1 < n && b[i + 1] == '\n') i++;
