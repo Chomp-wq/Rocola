@@ -53,8 +53,20 @@ namespace Rocola
             }
             return mal;
         }
+        // D.Reloj: con la velocidad fija da t * vel; si cambia, nunca avanza en un cuadro mas que la velocidad de ese cuadro; y cada numero lleva su cuenta
+        private static bool RelojBien(RocolaOsF6Fecha f, RocolaOsF6Hoja h)
+        {
+            D.DeTajo = false; D.Apuntando = false; D.PonFecha(f, h); double antes = 0; bool bien = true;
+            for (int i = 0; i < 3000; i++)
+            {
+                double t = 90000.7 + i / 60.0, v = 1 + Math.Sin(i * .05); D.Cuadro(t, new RocolaOsF6Estado { modo = D.normal, y0 = PARED, ca = 1, ambR = .1, ambG = .1, ambB = .3 }, bandas);
+                double fijo = D.Reloj(900, .7), r = D.Reloj(901, v); bien &= Math.Abs(fijo - t * .7) < 1e-6 && D.Reloj(901, v) == r && (i == 0 || Math.Abs(r - antes - v / 60) < 1e-6); antes = r;
+            }
+            return bien;
+        }
         private static int Brinca(string k, RocolaOsF6Fecha f, RocolaOsF6Hoja h, int cuantas)
         {
+            if (!RelojBien(f, h)) { Console.WriteLine("BRINCA " + k + ": D.Reloj no lleva bien la cuenta"); return 1; }
             long n, mal = Recorre(f, h, false, cuantas, out n), tajo = Recorre(f, h, true, 0, out _);
             Console.WriteLine((mal == 0 ? "SIN BRINCOS " : "BRINCA ") + k + ": " + mal + " de " + n + " imagenes en 2280 cuadros (de tajo, como la maqueta, serian " + tajo + (tajo == 0 && n > 0 ? ": ESTA PRUEBA NO SIRVE" : "") + ")");
             return mal == 0 && (tajo > 0 || n == 0) ? 0 : 1;

@@ -31,7 +31,7 @@ namespace Rocola
             double L = (q.OX - ax * q.FW) * s, U = (q.OY - ay * q.FH) * s, w = q.W * s, h = q.H * s, g = Or(o.giro, 0), mx = (L + w / 2) * sx, my = U + h / 2, c = 1, z = 0;
             if (g != 0) (z, c) = Math.SinCos(g);
             double ca_ = Math.Abs(c), za = Math.Abs(z), aw = w * Math.Abs(sx), bw = aw * ca_ + h * za, bh = aw * za + h * ca_, cx = a + mx * c - my * z, cy = b + mx * z + my * c;
-            if (Fuera(cx - bw / 2, cy - bh / 2, bw, bh)) return;
+            if (Fuera(cx - bw / 2, cy - bh / 2, bw, bh) || !(w * h * Math.Abs(sx * sy) > 1e-6)) return;     // (de canto no se ve)
             // la matriz: gira, aplasta a lo ancho y, si se pide, aplasta a lo alto de la pantalla
             double m0 = c * sx, m1 = z * sx, m2 = -z, m3 = c;
             if (sy != 1) { double k = sy - 1, p0 = 1 + k * z * z, p1 = k * z * c, p3 = 1 + k * c * c, n0 = m0 * p0 + m2 * p1, n1 = m1 * p0 + m3 * p1; m2 = m0 * p1 + m2 * p3; m3 = m1 * p1 + m3 * p3; m0 = n0; m1 = n1; }
@@ -103,6 +103,7 @@ namespace Rocola
         // repite en espejo, asi nunca se ve la union
         internal static void Tira(int n, double a, double b, double w, double h, double fuerza = 1)
         {
+            if (!(h > .3)) return;     // (casi sin alto no se ve, y sus pedazos serian miles)
             ref readonly RocolaOsF6Imagen q = ref ima[n]; const double f = .12;
             double s = h / q.H, ew = Math.Min(q.W * f * s, w * .5), mw = q.W * (1 - 2 * f) * s, L = w - 2 * ew, A = Lim(fuerza * al); if (A <= .01 || w < 4) return;
             bool una = L < mw * .6; double Q = L / mw, fl = Math.Floor(Q), cl = Math.Ceiling(Q); int N = una ? 1 : (int)Math.Max(1, Q > 1 && fl >= 1 && Q / fl < cl / Q ? fl : cl);
@@ -198,13 +199,13 @@ namespace Rocola
         internal static void Pon(int n, double x, double alto) { Pon(n, x, alto, nada); }
         internal static void Pon(int n, double x, double alto, in RocolaOsF6O o)
         {
-            if (nFila >= fila.Length) return;
+            if (nFila >= fila.Length) { Perdidos++; return; }
             ref Puesto p = ref fila[nFila++]; p.n = n; p.x = x; p.h = alto; p.o = o; p.l0 = p.l1 = nLuces;
         }
         // una luz de lo ultimo que se puso: (dx, dy) de 0 a 1 de su cuadro, radio, color, fuerza y como late (fijo, vela, foco)
         internal static void Foco(double dx, double dy, double r, uint c, double fuerza, int quien)
         {
-            if (nFila == 0 || nLuces >= luces.Length) return;
+            if (nFila == 0 || nLuces >= luces.Length) { Perdidos++; return; }
             ref LuzDe l = ref luces[nLuces++]; l.dx = dx; l.dy = dy; l.r = r; l.c = c; l.f = fuerza; l.quien = quien; fila[nFila - 1].l1 = nLuces;
         }
         private static readonly double[] enPared = { 14, 222, 430, 638, 846, 1054, 1266 };

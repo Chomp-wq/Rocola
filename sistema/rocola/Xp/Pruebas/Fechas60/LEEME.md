@@ -32,6 +32,7 @@ Si de verdad es el motor, dilo con el renglón de la diferencia.
 | `arriba(D){..}` `vuela(D)` `abajo(D)` `delante(D)` `elegido(D,a,b,m)` `alVestir(D,t,a,b,w,h,r)` | `internal override void Arriba() {..}` `Vuela()` `Abajo()` `Delante()` `Elegido(double a, double b, double m)` `AlVestir(int t, double a, double b, double w, double h, double r)` |
 | `this.piso(D)`, `const f=(D,x)=>..`, `DECO.F.bandera.paloma(..)` | un método privado de tu clase (`static` si no usa sus variables) |
 | al final, `{const f=DECO.F.x,ab=f.abajo;f.abajo=D=>{..ab.call(f,D)..}}` | `Abajo()` con lo de afuera, que llama a `Piso()` con lo de adentro (como en Navidad) |
+| `D.lz.dia` | `D.dia` |
 | `D.t D.e D.al D.y0 D.pie D.lis D.qui D.ca D.viento D.golpe D.suena D.hora D.cuota D.sinF` | igual, con el mismo nombre. `D.e`, `D.pie` y `D.al` se pueden cambiar y regresar, como en la maqueta |
 | `D.b[i]\|\|0`, `const b=D.b` | `D.b[i]` (son 16 lugares; de 8 en adelante, cero), `double[] b = D.b` |
 | `D.portada` `D.cu` | igual; pueden ser `null`. `D.portada[3]` (quieta) es 1 o 0: `D.portada[3] != 0` |
@@ -73,6 +74,9 @@ Si de verdad es el motor, dilo con el renglón de la diferencia.
   mismo con `D.suena` o una banda dentro del paréntesis. Se pasa a `D.Reloj(cual, algo)`: da lo mismo en el comparador y en la rocola se va sumando. `cual` es un número
   tuyo, uno por cosa (`0`, `1 + i`...). Donde sale: anio_nuevo (`D.t*(.16+(D.suena?.10:0))`), bandera, independencia y revolucion (`..*D.viento`), nino
   (`D.suena?7+5*D.b[6]:3`) y primavera (`x*v*(1+D.viento*.4)` es `D.Reloj(cual, v * (1 + D.viento * .4))`).
+- **Una vuelta que se cuenta con `D.y0`** (`D.mod(v*D.t, D.y0-..)`, lo que sube o baja por su cuenta): la raya se mueve al abrir «ahora suena» y todo cambiaría de lugar.
+  La vuelta se cuenta con `D.Raya` (la raya quieta de esa pantalla) y `D.y0` solo estira lo que sale: `k = D.Mod(.., D.Raya) / D.Raya`, `y = D.y0 * k`. Casi todo el que lo hace
+  puede usar `Cae` o `Sube`, que ya lo traen.
 - **Nada de memoria por cuadro**: ni `new` de clases o arreglos, ni textos, ni LINQ, ni `Func`/lambdas que usen variables de afuera. Las listas, `private static readonly`.
   Sí se vale: `new() {..}` de opciones (no pide memoria), tuplas, y funciones locales llamadas directo. Una tabla chica adentro: `ReadOnlySpan<double> R = [1, 2, 3];`.
 - **`crudo`**: la hoja trae aparte las imágenes que se pintan crudas. Si el comparador dice «la hoja no la trae cruda», el `crudo` de tu C# no es el de la maqueta.
@@ -95,7 +99,8 @@ DIFERENCIA 1 en navidad
 - El último número de «cuadro completo» es la `h`: aquí la maqueta puso 62 y el C# 62.2.
 - «otra imagen», «otra clase de dibujo», «falta» o «sobra»: algo se pinta de más o de menos, o en otro orden, desde ahí. El renglón «el de antes, igual» dice hasta dónde iba bien.
 - «sucesos» dice qué pasó antes: si solo falla después de `elige`, es lo de elegir.
-- Si solo falla la corrida `(suave)`, algo se multiplica por el reloj y cambia: mira `D.Reloj` arriba.
+- Si solo falla la corrida `(suave)`, algo usa `D.tViento`, `D.tCalma` o `D.Raya` con otra cuenta que la de la maqueta (lo de `D.Reloj` ahí no se compara: lo mira `brinca`).
+- Si todavía te faltan funciones, las primeras diferencias son todas de «en C# falta»: la cuenta del final dice si además hay de otra clase.
 - Solo se enseñan las primeras 3 (`CUANTAS=10 ./prueba.sh ..` para más) y al final la cuenta por imagen. Arregla la primera y vuelve a correr.
 - Se perdonan 0,05 puntos de lugar y 0,004 de transparencia. Nada más.
 
@@ -114,7 +119,7 @@ Para quien engancha (`RocolaOsF6Estado` y `RocolaOs.F6Motor.cs`):
 - Todo va en puntos de cuentas: 1280 de ancho, `alto` = Height / k (en 0, 1024) y `k` = Width / 1280.
 - `y0` es la raya de este cuadro, también mientras sube o baja; `rayaPared` y `rayaSuena`, donde queda quieta. Dar **siempre las dos**: lo que cae cuenta su recorrido con ellas.
 - `reposo` = `Escena.Reposo`. De ahí sale la mezcla entre la pared y «ahora suena». Las demás pantallas se mezclan solas en 0,35 s, también al ir al disco y al buscador.
-- `ta` es lo **nublado** (`Luz.Tapado`).
+- `ta` es lo **nublado** (`Luz.Tapado`) y `dia`, `Luz.Dia` (sin él, el humo del Día del Padre sale de día como de noche).
 - `hayPortada` con `portadaX/Y/L`, y `zonas` con `nZonas` (de cinco en cinco): lo de verdad. Sin ponerlos, lo de la maqueta. Se copian: el arreglo se puede reusar.
 - `Pasa(suceso)` va **después** de `Cuadro` y antes de `Tras`.
 - `Tras()` y `Arriba()` pintan ya las dos pantallas con su peso. `Delante()` pinta la de `modo`, con lo que lleva de entrada; `DelanteDe(pantalla)` pinta la que se le diga, también
@@ -132,7 +137,10 @@ ADORNOS=carpeta_de_la_maqueta NODE_PATH=$(npm root -g) node foto.js navidad CARP
 ```
 
 La guirnalda (`Ondea`) y las orillas (`Tira`) van en una sola malla continua; la maqueta las pega en rebanadas encimadas .4 y .7 puntos. Por eso ahí la foto cambia:
-menos de un punto en reposo y hasta unos cinco cuando la guirnalda se sacude (la maqueta deja escalones entre rebanadas y aquí no). Es lo único que se hizo distinto a propósito: el comparador revisa las cuentas de las rebanadas, no esa malla.
+menos de un punto en reposo y hasta unos cinco cuando la guirnalda se sacude (la maqueta deja escalones entre rebanadas y aquí no). Es lo único que se hizo distinto a propósito.
+
+`compara` revisa las dos cosas en cada dibujo: lo que el motor apunta contra la maqueta, y que los vértices que se mandan a la tarjeta (`Vertices.cs`) caigan donde eso dice, con su
+color y sin tomar ni un punto de la imagen vecina. En la malla de la guirnalda pide que pase por la mitad de cada rebanada, a menos de 0,2 puntos.
 
 ## Rehacer las hojas
 
