@@ -172,8 +172,9 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  // una sombra suave de dia detras de las letras sin vidrio: la ficha de la atraccion (uAc.r > 0) o el renglon de arriba de la pared (uAc.r < 0)
  vec2 ls=(uv-vec2(.64,.57))*vec2(3.3,4.2);c*=1.-max(uAc.r,0.)*.34*exp(-dot(ls,ls)*dot(ls,ls))-max(-uAc.r,0.)*.40*smoothstep(.85,.96,uv.y);
 #if defined(SOL)&&!defined(CERRADA)
- // el disco del sol, al final: las bajas del fondo (la pared, mientras alguien elige) no lo dejan gris
- c=mix(c,max(c,cd*vec3(1.,.95,.78)),sd*(1.-nf));
+ // el disco del sol, al final: las bajas del fondo (la pared, mientras alguien elige) no lo dejan gris. Crema a toda hora: sin el tope de azul y el poco
+ // de verde, a media manana y a media tarde (con el fondo casi blanco) solo le subia el rojo y salia ROSA
+ c=mix(c,max(min(c*vec3(1.,1.035,1.),vec3(1.,1.,.81)),cd*vec3(1.,.95,.78)),sd*(1.-nf));
 #endif
  c+=(hz(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1.);}
 ";
