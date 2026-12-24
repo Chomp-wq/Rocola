@@ -51,7 +51,7 @@ namespace Rocola
                 int n = ex ? 13 : 9; double H = ex ? 300 : 92, Y1 = b + H + 6;
                 for (int i = 0; i < n; i++)
                 {
-                    double s = i * 3.7 + 1, v = (ex ? 34 : 15) * (.6 + .8 * D.Az(s)) * (1 + (D.suena ? .9 * D.b[i % 8] : 0) * .3), u = D.Mod(D.Az(s + 2) + D.t * v / H, 1), X = (ex ? BUR_EX : BUR)[i] + 5 * Math.Sin(D.t * 1.4 + s);
+                    double s = i * 3.7 + 1, v = (ex ? 34 : 15) * (.6 + .8 * D.Az(s)) * (1 + (D.suena ? .9 * D.b[i % 8] : 0) * .3), u = D.Mod(D.Az(s + 2) + D.Reloj(i, v / H), 1), X = (ex ? BUR_EX : BUR)[i] + 5 * Math.Sin(D.t * 1.4 + s);
                     D.Sp(I.burbuja, X, Y1 - u * (H - 12), new() { h = (ex ? 11 : 9) + 7 * D.Az(s + 4), al = .55 * D.Lim(u * 6) * D.Lim((1 - u) * 4) });
                 }
                 if (!ex)
@@ -107,7 +107,7 @@ namespace Rocola
         {
             bool at = D.modo == D.atraccion; double by = at ? 132 : 98, m = D.golpe;
             // las luces de la esfera caminan por el cielo, como en el salon
-            int n = at ? 14 : (D.modo == D.extendido ? 12 : 6); double ue = D.Hace(D.elige), uz = Math.Min(ue - .7, D.Hace(D.cambia) - 1), fl = uz > 0 && uz < 2.4 ? Math.Sin(D.PI * uz / 2.4) : 0, G = D.t * (.16 + (D.suena ? .10 : 0)) + (uz > 0 ? 1.1 * D.Sv(uz / 2.4) : 0);
+            int n = at ? 14 : (D.modo == D.extendido ? 12 : 6); double ue = D.Hace(D.elige), uz = Math.Min(ue - .7, D.Hace(D.cambia) - 1), fl = uz > 0 && uz < 2.4 ? Math.Sin(D.PI * uz / 2.4) : 0, G = D.Reloj(20, .16 + (D.suena ? .10 : 0)) + (uz > 0 ? 1.1 * D.Sv(uz / 2.4) : 0);
             for (int i = 0; i < n; i++)
             {
                 double a = i * 2.399 + G * (i % 2 != 0 ? 1 : .8), f = .34 + .66 * ((i * .618) % 1), X = 640 + Math.Cos(a) * 760 * f, Y = by + 20 + (.5 + .5 * Math.Sin(a)) * 620 * f, k = D.Z(X, Y) * (D.suena ? .28 + .80 * D.b[i % 8] : .40) * (.7 + .6 * m) * (1 + 1.6 * fl);
