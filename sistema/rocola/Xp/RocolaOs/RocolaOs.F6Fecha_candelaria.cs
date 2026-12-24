@@ -61,9 +61,11 @@ namespace Rocola
         }
         private static void Vapor(double x, double y, double h, int i, double al)
         {
-            for (int k = 0; k < (D.e < 1 ? 1 : 2); k++)
+            // el segundo humito es solo del tamano entero; en la rocola el tamano cambia poco a poco y el entra y sale igual (de tajo, como la maqueta, de golpe)
+            double dos = D.DeTajo ? (D.e < 1 ? 0 : 1) : D.Lim((D.e - .74) / .26);
+            for (int k = 0; k < (dos > 0 ? 2 : 1); k++)
             {
-                double u = D.Mod(D.t * .16 + k * .5 + i * .37, 1), a = Math.Sin(D.PI * u) * al;
+                double u = D.Mod(D.t * .16 + k * .5 + i * .37, 1), a = Math.Sin(D.PI * u) * al * (k == 0 ? 1 : dos);
                 D.Sp(VAPOR[(i + k) % 2], x + (6 * Math.Sin(D.t * .6 + i + k * 2) + 22 * D.Racha(x) * u) * D.e, y - h * .42 * u, new() { h = h * (.75 + .5 * u), ay = 1, al = a, sx = 1 + .6 * u, voltea = k == 1 });
             }
         }
@@ -104,7 +106,7 @@ namespace Rocola
         {
             if (D.modo != D.normal) for (int i = 0; i < 4; i++)
             {
-                int de = i % 2; double H = D.y0 - 150, v = D.Mod(D.t * (9 + 2 * i) + GLOBO_V[i] * H, H), k = v / H, h = GLOBO_H[i] * (1 - .35 * k), x = (de != 0 ? D.W - 30 : 30) + 9 * Math.Sin(D.t * .45 + i * 2.3), y = D.y0 - 40 - v, al = D.Lim(k * 9) * D.Lim((1 - k) * 15);
+                int de = i % 2; double H = D.Raya - 150, v = D.Mod(D.t * (9 + 2 * i) + GLOBO_V[i] * H, H), k = v / H, h = GLOBO_H[i] * (1 - .35 * k), x = (de != 0 ? D.W - 30 : 30) + 9 * Math.Sin(D.t * .45 + i * 2.3), y = D.y0 - 40 - k * (D.y0 - 150), al = D.Lim(k * 9) * D.Lim((1 - k) * 15);
                 D.Luz(x, y + h * .22, h * .60, C(255, 140, 56), .62 * al); D.Sp(I.globo, x, y, new() { h = h, al = al, giro = .05 * Math.Sin(D.t * .6 + i), crudo = true });
             }
             D.Chispas(new() { n = 4, c = CHISPA, r = 15 });
