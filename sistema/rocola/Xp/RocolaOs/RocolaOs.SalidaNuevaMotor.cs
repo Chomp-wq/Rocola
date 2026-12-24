@@ -362,6 +362,7 @@ namespace Rocola
             int rampa = v0 == objetivo ? 0 : Math.Min(n, Tasa / 100);
             int recortes = 0, sobre = 0; double pico = PicoMax;
             float techo = tal ? float.MaxValue : TechoLineal, antes = 0f;
+            if (rampa > 0 || !VolumenDeGolpe(mezcla, n * 2, objetivo, techo, ref antes, ref pico))   // (la 60) sin rampa y sin nada raro, de una vez (RocolaOs.SalidaNuevaVectores.cs)
             for (int c = 0; c < n; c++)
             {
                 float g = c < rampa ? v0 + (objetivo - v0) * (c + 1) / rampa : objetivo;
@@ -421,13 +422,13 @@ namespace Rocola
             sobreTechoUltima = ahora;
         }
         // LA UNICA CUANTIZACION: a 24 bits (o 16) con tramado TPDF de un escalon (el silencio exacto, entre canciones y al abrir, sale en 0 de verdad)
-        private static void Cuantiza(int n)
+        private static void Cuantiza(int n) { Cuantiza(mezcla, bytes, n * 2, pcm.Formato, ref azar); }   // (de tanda en tanda: RocolaOs.SalidaNuevaVectores.cs)
+        private static void CuantizaDeUna(float[] mezcla, byte[] bytes, int desde, int total, int f, ref uint azar)
         {
-            int f = pcm.Formato, total = n * 2;
             uint s = azar;
             if (f == SalidaNuevaPcm.S16_LE)
             {
-                for (int i = 0; i < total; i++)
+                for (int i = desde; i < total; i++)
                 {
                     if (mezcla[i] == 0f) { bytes[i * 2] = 0; bytes[i * 2 + 1] = 0; continue; }   // (el silencio exacto, sin tramar: ceros de verdad)
                     double t = Tpdf(ref s);
@@ -439,7 +440,7 @@ namespace Rocola
             else
             {
                 bool tres = f == SalidaNuevaPcm.S24_3LE;
-                for (int i = 0; i < total; i++)
+                for (int i = desde; i < total; i++)
                 {
                     double t = mezcla[i] == 0f ? 0.0 : Tpdf(ref s);   // (el silencio exacto, sin tramar: ceros de verdad)
                     int v = (int)Math.Round(mezcla[i] * 8388607.0 + t);
