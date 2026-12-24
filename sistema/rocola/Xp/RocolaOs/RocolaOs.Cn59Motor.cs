@@ -44,10 +44,10 @@ namespace Rocola
         }
         private const int Normales = 8, NVariantes = Normales + 2;   // (las dos ultimas, la noche cerrada sin agua y con ella)
         private static readonly Prog[] progN = new Prog[3], progC = new Prog[NVariantes];
-        private static Prog progG, progE, progEstira, progRayo, progLuna, progGr, progSola;
+        private static Prog progG, progE, progEstira, progRayo, progLuna, progGr, progSola, progLetras;
         private static int compilados;                 // cuantos van (uno por cuadro)
         private static bool sinCerrada;                // los de la noche cerrada no compilan aqui: no se vuelve a probar
-        internal const int Programas = 3 + NVariantes + 7;
+        internal const int Programas = 3 + NVariantes + 8;
         private static uint vboGr;
         private static int nGrandes;
         private static uint texF, texD, texM, texRz, texVL, vboE, texGr, fboGr;
@@ -119,8 +119,8 @@ namespace Rocola
             SueltaImagenes(); Borra(ref texVieja); arrancado = false;
             for (int i = 0; i < 3; i++) if (progN[i] != null) { GlMas.DeleteProgram(progN[i].P); progN[i] = null; }
             for (int i = 0; i < NVariantes; i++) if (progC[i] != null) { GlMas.DeleteProgram(progC[i].P); progC[i] = null; }
-            foreach (Prog p in new[] { progG, progE, progEstira, progRayo, progLuna, progGr, progSola }) if (p != null) GlMas.DeleteProgram(p.P);
-            progG = progE = progEstira = progRayo = progLuna = progGr = progSola = null; compilados = 0;
+            foreach (Prog p in new[] { progG, progE, progEstira, progRayo, progLuna, progGr, progSola, progLetras }) if (p != null) GlMas.DeleteProgram(p.P);
+            progG = progE = progEstira = progRayo = progLuna = progGr = progSola = progLetras = null; compilados = 0;
             Borra(ref texF); Borra(ref texD); Borra(ref texM); Borra(ref texRz); Borra(ref texVL); Borra(ref texGr); BorraF(ref fboGr);
             for (int i = 0; i < 4; i++) { Borra(ref texB[i]); verB[i] = 0; }
             if (vboE != 0) { uint b = vboE; GlMas.DeleteBuffers(1, &b); vboE = 0; }
@@ -168,7 +168,7 @@ namespace Rocola
         {
             if (i < 3) return progN[i] != null;
             if (i < 3 + NVariantes) return progC[i - 3] != null || sinCerrada && i >= 3 + Normales;
-            switch (i - 3 - NVariantes) { case 0: return progG != null; case 1: return progE != null; case 2: return progEstira != null; case 3: return progRayo != null; case 5: return progGr != null; case 6: return progSola != null; default: return progLuna != null; }
+            switch (i - 3 - NVariantes) { case 0: return progG != null; case 1: return progE != null; case 2: return progEstira != null; case 3: return progRayo != null; case 5: return progGr != null; case 6: return progSola != null; case 7: return progLetras != null; default: return progLuna != null; }
         }
         // el que hace falta para ensenar el cielo (-1: ya estan); luego los demas
         private static int Urgente(int nivel, int v)
@@ -206,6 +206,7 @@ namespace Rocola
                 case 3: p = progRayo = Enlaza("relampago", RocolaOsCnGlsl.VsPantalla, RocolaOsCnGlsl.FsRayo); break;
                 case 5: p = progGr = Enlaza("grandes", RocolaOsCnGlsl.VsGrandes, RocolaOsCnGlsl.FsGrandes); break;
                 case 6: p = progSola = Enlaza("estirar sola", RocolaOsCnGlsl.VsPantalla, RocolaOsCnGlsl.FsEstiraSola); break;
+                case 7: p = progLetras = Enlaza("estirar con letras", RocolaOsCnGlsl.VsPantalla, RocolaOsCnGlsl.FsEstiraLetras); break;
                 default: p = progLuna = Enlaza("luna", RocolaOsCnGlsl.VsPantalla, RocolaOsCnGlsl.FsLuna); break;
             }
             if (p == null && i >= 3 + Normales && i < 3 + NVariantes) { sinCerrada = true; return; }   // (los de la noche cerrada solo ahorran: sin ellos, el de siempre)
@@ -564,6 +565,20 @@ namespace Rocola
             return true;
         }
 
+        private static void Estira(Prog p, in Dado d, float mx, float my, float k, float dyDe, float dyA)
+        {
+            GL.UseProgram(p.P); GL.Uniform2f(p.U("m"), mx, my); GL.Uniform1f(p.U("uK"), k); GL.Uniform2f(p.U("uDy"), dyDe, dyA);
+            if (!ReferenceEquals(p, progSola)) GL.Uniform1f(p.U("uBase"), d.Base);
+        }
+        // (la 60) las franjas de renglones del estirado (0 arriba): [0, alto) y [bajo, H) con el programa completo (ahi se asoma la orilla de una de las dos
+        // vueltas, con dos renglones de sobra), [alto, corte) sin letras sin vidrio debajo y [corte, bajo) con ellas
+        internal static void Franjas(int H, float baseY, float dyDe, float dyA, out int alto, out int corte, out int bajo)
+        {
+            float mas = Math.Max(0f, Math.Max(dyDe, dyA)), menos = Math.Min(0f, Math.Min(dyDe, dyA));
+            alto = menos < 0f ? Math.Max(0, Math.Min(H, (int)Math.Ceiling(-menos * H) + 2)) : 0;
+            bajo = mas > 0f ? Math.Max(alto, Math.Min(H, (int)Math.Floor(H * (1f - mas)) - 2)) : H;
+            corte = Math.Max(alto, Math.Min(bajo, baseY < -.5f ? H : (int)(H * (1f - baseY - .035f)) - 2));
+        }
         private static void Pantalla(in Dado d, uint de, uint a, float k, float horDe, float horA, float entra)
         {
             RocolaOsCnCuadro c = RocolaOsCn.Cuadro;
@@ -572,24 +587,24 @@ namespace Rocola
             float mx = 2f / d.W, my = 2f / d.H;
             // el cielo estirado, opaco, con los huecos de las portadas
             Ata(0, GL.TEXTURE_2D, de); Ata(1, GL.TEXTURE_2D, a);
-            // (sin orillas a la vista, todo lo que queda arriba de las letras sin vidrio va con el programa corto; 'corte', el primer renglon que no)
-            int corte = progSola == null || c.Horizonte != horDe || c.Horizonte != horA ? 0 : d.Base < -.5f ? d.H : Math.Max(0, Math.Min(d.H, (int)(d.H * (1f - d.Base - .035f)) - 2));
-            GL.UseProgram(progEstira.P); GL.Uniform2f(progEstira.U("m"), mx, my); GL.Uniform1f(progEstira.U("uK"), k); GL.Uniform1f(progEstira.U("uBase"), d.Base);
-            GL.Uniform2f(progEstira.U("uDy"), c.Horizonte - horDe, c.Horizonte - horA);
+            // (la 60) en franjas, cada una con el programa mas corto que da los mismos puntos: el completo, solo donde se asoma una orilla (el horizonte movido)
+            float dyDe = c.Horizonte - horDe, dyA = c.Horizonte - horA; int alto1, corte, bajo;
+            if (progSola != null && progLetras != null) Franjas(d.H, d.Base, dyDe, dyA, out alto1, out corte, out bajo); else { alto1 = corte = bajo = 0; }
             fixed (Tarjeta.Vtx* p = d.Trozos)
             {
                 GL.VertexAttribPointer(0, 2, GL.FLOAT, 0, sizeof(Tarjeta.Vtx), (IntPtr)p);
                 if (d.Vertices > 0)
                 {
-                    if (corte > 0)
+                    GL.Enable(GL.SCISSOR_TEST);
+                    if (alto1 > 0 || bajo < d.H)
                     {
-                        GL.Enable(GL.SCISSOR_TEST);
-                        if (corte < d.H) { GL.Scissor(0, corte, d.W, d.H - corte); GL.DrawArrays(GL.TRIANGLES, 0, d.Vertices); }
-                        GL.UseProgram(progSola.P); GL.Uniform2f(progSola.U("m"), mx, my); GL.Uniform1f(progSola.U("uK"), k);
-                        GL.Scissor(0, 0, d.W, corte); GL.DrawArrays(GL.TRIANGLES, 0, d.Vertices);
-                        GL.Disable(GL.SCISSOR_TEST);
+                        Estira(progEstira, d, mx, my, k, dyDe, dyA);
+                        if (alto1 > 0) { GL.Scissor(0, 0, d.W, alto1); GL.DrawArrays(GL.TRIANGLES, 0, d.Vertices); }
+                        if (bajo < d.H) { GL.Scissor(0, bajo, d.W, d.H - bajo); GL.DrawArrays(GL.TRIANGLES, 0, d.Vertices); }
                     }
-                    else GL.DrawArrays(GL.TRIANGLES, 0, d.Vertices);
+                    if (bajo > corte) { Estira(progLetras, d, mx, my, k, dyDe, dyA); GL.Scissor(0, corte, d.W, bajo - corte); GL.DrawArrays(GL.TRIANGLES, 0, d.Vertices); }
+                    if (corte > alto1) { Estira(progSola, d, mx, my, k, dyDe, dyA); GL.Scissor(0, alto1, d.W, corte - alto1); GL.DrawArrays(GL.TRIANGLES, 0, d.Vertices); }
+                    GL.Disable(GL.SCISSOR_TEST);
                 }
             }
             float* q = stackalloc float[12];
