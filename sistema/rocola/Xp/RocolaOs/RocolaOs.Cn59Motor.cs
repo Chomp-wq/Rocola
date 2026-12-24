@@ -17,7 +17,7 @@ using Rocola.Pantalla;
 
 namespace Rocola
 {
-    internal static unsafe class RocolaOsCnMotor
+    internal static unsafe partial class RocolaOsCnMotor
     {
         // lo que le da el panel en cada cuadro
         internal struct Dado
@@ -449,6 +449,17 @@ namespace Rocola
             GL.Disable(GL.SCISSOR_TEST);
         }
 
+        // la tarjeta puede? (una vez)
+        private static bool Sirve()
+        {
+            if (probado) return !noPuede;
+            probado = true;
+            string v = GL.Texto(GL.VERSION);   // «OpenGL ES 3.1 Mesa ...»
+            int i = v.IndexOf("ES ", StringComparison.Ordinal);
+            if (i < 0 || v.Length < i + 4 || v[i + 3] < '3') { Falla("OpenGL «" + v + "», hace falta ES 3.0"); return false; }
+            return true;
+        }
+
         // ------------------------------------------------------------ EL CUADRO
         // Devuelve true si pinto el cielo en el fondo (si no, sigue el de antes). quiere: el nivel (0 ligero, 1 medio, 2 alto); pinta: si ya toca ensenarlo
         internal static bool Cuadro(in Dado d, int quiere, bool pinta)
@@ -456,13 +467,7 @@ namespace Rocola
             if (noPuede) return false;
             FranjasNube = FranjasC = 0; Compilo = false;
             if (quiere < 0) { Suelta(); return false; }   // (la medida dijo «el de antes»: se suelta todo)
-            if (!probado)
-            {
-                probado = true;
-                string v = GL.Texto(GL.VERSION);   // «OpenGL ES 3.1 Mesa ...»
-                int i = v.IndexOf("ES ", StringComparison.Ordinal);
-                if (i < 0 || v.Length < i + 4 || v[i + 3] < '3') { Falla("OpenGL «" + v + "», hace falta ES 3.0"); return false; }
-            }
+            if (!Sirve()) return false;
             if (!arrancado)
             {
                 CompilaUno(3 + NVariantes + 2);   // (el de estirar: con el se ensena el degradado)

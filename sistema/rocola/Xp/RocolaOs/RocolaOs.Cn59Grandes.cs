@@ -70,6 +70,7 @@ namespace Rocola
         internal static float CorteG = 3.2f, CorteM = 4.5f;   // la magnitud de corte de ahora (con paso suave)
         private static float metaG = 3.2f, metaM = 4.5f;
         private static float[] vista = new float[0];
+        private static readonly Comparison<float> DeMenosAMas = (p, q) => p.CompareTo(q);   // (la 60: Array.Sort sin comparacion crea una, 48 bytes, cada vez en NativeAOT)
         private static double espera;
         private static bool primera = true;
         internal static void Olvida() { primera = true; espera = 0; }
@@ -105,7 +106,7 @@ namespace Rocola
                 int n = ALaVista(e, giro, cam, vista);
                 if (n > 0)
                 {
-                    Array.Sort(vista, 0, n);
+                    new Span<float>(vista, 0, n).Sort(DeMenosAMas);
                     metaG = n > Grandes ? vista[Grandes] : Limite;
                     metaM = n > Grandes + Medianas ? vista[Grandes + Medianas] : Limite;
                 }

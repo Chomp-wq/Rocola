@@ -144,6 +144,8 @@ namespace Rocola
             }
             return false;
         }
+        // (la 60) n empieza con la frase f y un espacio, sin juntarlos en otra cadena (al leer cada artista de una letra se preguntaba por todas las frases: 14 MB por letra)
+        internal static bool Empieza(string n, string f) { return n.Length > f.Length && n[f.Length] == ' ' && n.StartsWith(f, StringComparison.Ordinal); }
         // un NOMBRE DE ARTISTA entero (ver PalabrasArtista): sus marcas
         private static void BuscaArtista(string artista, StringBuilder marcas)
         {
@@ -156,7 +158,7 @@ namespace Rocola
                 foreach (string f in m.Value)
                 {
                     if (n == f) { marcas.Append(m.Key); break; }
-                    if (n.StartsWith(f + " ", StringComparison.Ordinal))
+                    if (Empieza(n, f))
                     {
                         bool todo = true;
                         foreach (string w in n.Substring(f.Length + 1).Split(' ')) if (!Relleno.Contains(w)) { todo = false; break; }
@@ -165,7 +167,7 @@ namespace Rocola
                 }
             }
             if (!Tiene(marcas, 'i'))
-                foreach (string b in MarcasInfantiles) if (n == b || n.StartsWith(b + " ", StringComparison.Ordinal)) { marcas.Append('i'); break; }
+                foreach (string b in MarcasInfantiles) if (n == b || Empieza(n, b)) { marcas.Append('i'); break; }
         }
 
         // LAS MARCAS de un disco del catalogo por lo que se sabe sin la columna del archivo: las palabras de su nombre, las del nombre de su

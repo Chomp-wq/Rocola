@@ -235,7 +235,7 @@ namespace Rocola
         {
             internal Track Pista; internal Album Disco; internal int Orden;
         }
-        private Dictionary<string, List<OrigenTop>> origenesTop;
+        private RocolaOsOrigenes origenesTop;   // ROCOLA OS g2761: (XP) private Dictionary<string, List<OrigenTop>> origenesTop; — (la 60) cuatro arreglos en lugar de tres objetos por cancion (RocolaOs.OrigenesTop.cs)
         private List<Album> albumsDelIndiceTop;
         private static Dictionary<string, List<OrigenTop>> IndiceTop(List<Album> lista)
         {

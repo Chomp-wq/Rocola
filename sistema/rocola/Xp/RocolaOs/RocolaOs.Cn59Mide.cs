@@ -100,6 +100,16 @@ namespace Rocola
             return Regla.Nivel();
         }
 
+        // (al prender, antes del primer cuadro) lo mismo con lo que se guardo para una pantalla de w x h, sin tocar la medida
+        internal static int NivelGuardado(int w, int h)
+        {
+            Modo();
+            if (RocolaOsCn.NivelPedido > 0) return RocolaOsCn.NivelPedido - 1;
+            if (modo == "nunca") return Alto;
+            RocolaOsCnRegla r = new RocolaOsCnRegla(); r.Lee(RocolaOs.Ajuste(Clave), w + "x" + h, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            return r.Nivel();
+        }
+
         // ------------------------------------------------------------ el reloj de cada cuadro
         [StructLayout(LayoutKind.Sequential)] private struct Tiempo { internal long S, Ns; }
         [DllImport("libc", EntryPoint = "clock_gettime")] private static extern int Reloj(int cual, out Tiempo t);

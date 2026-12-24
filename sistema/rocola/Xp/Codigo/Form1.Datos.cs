@@ -77,7 +77,7 @@ namespace Rocola
             StartupData data = new StartupData();
             for (int table = 0; table < Math.Min(9, load.Paths.Length); table++)
             {
-                if (load.Cancelled) return null;
+                if (load.Cancelled) return null; if (RocolaOsTablaXp(load, table, data)) continue;   // ROCOLA OS g2760: (XP) if (load.Cancelled) return null; — (la 60) las cuatro tablas grandes, sin basura (RocolaOs.TablasXp.cs); lo que no se pueda asi, como siempre
                 try
                 {
                     if (table == 7)
@@ -2255,13 +2255,13 @@ namespace Rocola
 
             // 1) recolectar todas las canciones pedidas que EXISTEN en la biblioteca, con su disco de origen
             List<TopEntry> all = new List<TopEntry>();
-            Dictionary<string, List<OrigenTop>> indice = object.ReferenceEquals(albumsDelIndiceTop, albums) ? origenesTop : null;
-            if (indice == null) indice = IndiceTop(albums);   // respaldo para bibliotecas armadas sin el escaner
+            RocolaOsOrigenes indice = object.ReferenceEquals(albumsDelIndiceTop, albums) ? origenesTop : null;   // ROCOLA OS g2763: (XP) Dictionary<string, List<OrigenTop>> indice = object.ReferenceEquals(albumsDelIndiceTop, albums) ? origenesTop : null; — (la 60; RocolaOs.OrigenesTop.cs)
+            if (indice == null) indice = new RocolaOsOrigenes(albums);   // respaldo para bibliotecas armadas sin el escaner   // ROCOLA OS g2764: (XP) if (indice == null) indice = IndiceTop(albums);   // respaldo para bibliotecas armadas sin el escaner — (la 60; RocolaOs.OrigenesTop.cs)
             List<OrigenTop> elegidos = new List<OrigenTop>();
             foreach (KeyValuePair<string, int> cuenta in songCounts)
             {
-                List<OrigenTop> origen;
-                if (indice.TryGetValue(cuenta.Key, out origen)) elegidos.AddRange(origen);
+                indice.Agrega(cuenta.Key, elegidos);   // ROCOLA OS g2765: (XP) List<OrigenTop> origen; — (la 60; RocolaOs.OrigenesTop.cs)
+                // ROCOLA OS g2766: (XP) if (indice.TryGetValue(cuenta.Key, out origen)) elegidos.AddRange(origen); — (la 60) lo hace el renglon de arriba
             }
             elegidos.Sort(delegate(OrigenTop a, OrigenTop b) { return a.Orden.CompareTo(b.Orden); });
             for (int i = 0; i < elegidos.Count; i++)

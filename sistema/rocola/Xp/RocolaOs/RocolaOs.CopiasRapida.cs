@@ -206,9 +206,9 @@ namespace Rocola
         private static Rec LeeRec(BinaryReader br, FlujoFnv h, RocolaOsVistas vistas)
         {
             Rec r = new Rec();
-            r.Ruta = RocolaOsRutas.De(br.ReadString());
+            r.Ruta = RocolaOsRutas.De(RocolaOsTablaRapida.LeeLetras(br));   // (la 60: sin cadenas de paso, como la medida y las fichas)
             if (r.Ruta.Length == 0) return null;
-            r.Base = CadRapida(br.ReadString(), vistas); r.Marcas = CadRapida(br.ReadString(), vistas); r.Artista = CadRapida(br.ReadString(), vistas); r.Isrc = CadRapida(br.ReadString(), vistas);
+            r.Base = CadRapida(RocolaOsTablaRapida.LeeLetras(br), vistas); r.Marcas = CadRapida(RocolaOsTablaRapida.LeeLetras(br), vistas); r.Artista = CadRapida(RocolaOsTablaRapida.LeeLetras(br), vistas); r.Isrc = CadRapida(RocolaOsTablaRapida.LeeLetras(br), vistas);
             r.Largo = br.ReadInt64(); r.Creada = br.ReadInt64(); r.Escrita = br.ReadInt64();
             r.Hz = br.ReadInt32(); r.Kbps = br.ReadInt32(); r.Vbr = br.ReadBoolean();
             int nf = br.ReadInt32();
@@ -218,7 +218,7 @@ namespace Rocola
             return r;
         }
         // (como RocolaOsTexto.Cad: «» y «-» sin reservar nada; con 'vistas', la copia compartida de la tabla, como RocolaOsVistas.De al leer el texto)
-        private static string CadRapida(string s, RocolaOsVistas vistas) { return s.Length == 0 ? "" : s == "-" ? "-" : vistas != null ? vistas.De(s.AsSpan()) : s; }
+        private static string CadRapida(ReadOnlySpan<char> s, RocolaOsVistas vistas) { return s.Length == 0 ? "" : s.Length == 1 && s[0] == '-' ? "-" : vistas != null ? vistas.De(s) : new string(s); }
 
         // ---------------------------------------------------------------- huellas
         private const ulong FnvBase = 14695981039346656037UL, FnvPrimo = 1099511628211UL;

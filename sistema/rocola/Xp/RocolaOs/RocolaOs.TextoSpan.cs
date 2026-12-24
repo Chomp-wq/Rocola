@@ -16,6 +16,17 @@ namespace Rocola
 
     internal static class RocolaOsTexto
     {
+        // (la 60) UN StringBuilder PRESTADO por hilo, vacio, para armar un texto corto y sacarlo enseguida con ToString: los normalizadores (del buscador, de las
+        // marcas de un titulo, FormaD) corren cientos de miles de veces al arrancar y al encender el infinito, y cada una pedia el suyo y su arreglo de letras.
+        // Quien lo usa no llama a otro que lo use hasta haber sacado su texto.
+        [ThreadStatic] private static StringBuilder prestado;
+        internal static StringBuilder Prestado(int letras)
+        {
+            if (letras > 1024) return new StringBuilder(letras);
+            StringBuilder b = prestado ?? (prestado = new StringBuilder(1024));
+            if (b.Capacity > 8192) b = prestado = new StringBuilder(1024);
+            return b.Clear();
+        }
         // LEE UN ARCHIVO DE TEXTO RENGLON A RENGLON (los mismos renglones que File.ReadAllLines: se corta en «\n», «\r» o «\r\n» y el ultimo
         // sin terminador cuenta). Con la regla de Form1.LeeLineasSeguro: si el archivo no existe, no se pudo abrir o quedo vacio, el .bak.
         // Devuelve false si no hubo ningun renglon en ninguno de los dos (como LeeLineasSeguro devolviendo null). Un fallo de lectura a
@@ -59,8 +70,9 @@ namespace Rocola
                         int i = ini;
                         while (i < n)
                         {
-                            char c = b[i];
-                            if (c != '\n' && c != '\r') { i++; continue; }
+                            int q = new ReadOnlySpan<char>(b, i, n - i).IndexOfAny('\n', '\r');   // (la 60: de un golpe, no letra por letra)
+                            if (q < 0) { i = n; break; }
+                            i += q; char c = b[i];
                             if (c == '\r' && i + 1 >= n && !fin) break;   // (un «\r» al final del trozo: falta ver si le sigue un «\n»)
                             alRenglon(new ReadOnlySpan<char>(b, ini, i - ini)); hubo = true;
                             if (c == '\r' && i + 1 < n && b[i + 1] == '\n') i++;

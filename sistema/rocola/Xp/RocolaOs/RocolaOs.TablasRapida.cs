@@ -198,7 +198,7 @@ namespace Rocola
         // las letras de una cadena que escribio BinaryWriter.Write(string) (su largo en bytes con 7 bits por byte y el UTF-8), en un bufer que se reusa
         [ThreadStatic] private static byte[] bytesCad;
         [ThreadStatic] private static char[] letrasCad;
-        private static ReadOnlySpan<char> LeeLetras(BinaryReader br)
+        internal static ReadOnlySpan<char> LeeLetras(BinaryReader br)
         {
             int largo = br.Read7BitEncodedInt();
             if (largo < 0 || largo > 1 << 20) throw new InvalidDataException();
@@ -213,7 +213,7 @@ namespace Rocola
             byte t = br.ReadByte();
             if (t == 0) return null;
             if (t != 1) throw new InvalidDataException();
-            return RocolaOsRutas.De(br.ReadString());
+            return RocolaOsRutas.De(LeeLetras(br));
         }
         internal static void Floats(BinaryWriter w, float[] a)
         {

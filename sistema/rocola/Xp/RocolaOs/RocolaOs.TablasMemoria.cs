@@ -24,12 +24,32 @@ namespace Rocola
     {
         // la ruta de la biblioteca (Form1.Biblioteca.cs: Pool, rutasCompartidas): una cadena con el mismo texto, la que ya este si alguien la tiene
         internal static string RocolaOsRutaCompartida(string s) { return Pool(s); }
+        internal static string RocolaOsRutaDeTrozo(ReadOnlySpan<char> s) { return rutasCompartidas.Comparte(s); }
+        private sealed partial class PoolRutas
+        {
+            // (la 60) LA RUTA DE UN RENGLON, buscada por su trozo: si ya esta, la misma cadena que daria Comparte(string) sin crear otra (cada tabla creaba al arrancar
+            // unos 24 MB de rutas que morian ahi mismo, porque las tenia la tabla de antes); si no esta, se crea y se guarda como siempre. El numero de dispersion
+            // de un trozo es el de su cadena (string.GetHashCode).
+            internal string Comparte(ReadOnlySpan<char> s)
+            {
+                if (s.Length == 0) return "";
+                uint hash = unchecked((uint)string.GetHashCode(s));
+                hash ^= hash >> 16; hash = unchecked(hash * 0x7feb352dU); hash ^= hash >> 15;   // (como Comparte)
+                lock (candado)
+                    for (Entrada e = cubetas[(int)(hash & (uint)(cubetas.Length - 1))]; e != null; e = e.Siguiente)
+                    {
+                        string viva = e.Target as string;
+                        if (viva != null && s.SequenceEqual(viva)) return viva;
+                    }
+                return Comparte(s.ToString());
+            }
+        }
     }
 
     internal static class RocolaOsRutas
     {
         // la ruta de un renglon, compartida con la biblioteca y las demas tablas (vacia: «», como ToString de un trozo vacio)
-        internal static string De(ReadOnlySpan<char> s) { return s.Length == 0 ? "" : Form1.RocolaOsRutaCompartida(s.ToString()); }
+        internal static string De(ReadOnlySpan<char> s) { return Form1.RocolaOsRutaDeTrozo(s); }
         internal static string De(string s) { return string.IsNullOrEmpty(s) ? s : Form1.RocolaOsRutaCompartida(s); }
     }
 

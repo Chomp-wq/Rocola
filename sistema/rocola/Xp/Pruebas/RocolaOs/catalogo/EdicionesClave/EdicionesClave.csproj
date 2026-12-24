@@ -12,5 +12,6 @@
     <Compile Include="../../../../RocolaOs/RocolaOs.SpotifyEdiciones.cs" />
     <Compile Include="../../../../Codigo/MotorBusqueda.cs" />
     <Compile Include="../../../../Plataforma/UnicodeXp.cs" />
+    <Compile Include="../../../../RocolaOs/RocolaOs.TextoSpan.cs" />
   </ItemGroup>
 </Project>

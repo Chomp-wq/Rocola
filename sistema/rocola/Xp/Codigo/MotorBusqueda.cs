@@ -45,7 +45,7 @@ namespace Rocola
                 try { decomposed = UnicodeXp.FormaD(decomposed); }   // EN LINUX: Normalize(FormD) (Plataforma/UnicodeXp.cs)
                 catch (ArgumentException) { } // Una etiqueta con un surrogate roto no debe tumbar la busqueda.
             }
-            StringBuilder result = new StringBuilder(decomposed.Length);
+            StringBuilder result = RocolaOsTexto.Prestado(decomposed.Length);   // ROCOLA OS g2767: (XP) StringBuilder result = new StringBuilder(decomposed.Length); — (la 60) el de este hilo, prestado: corre cientos de miles de veces al arrancar (RocolaOs.TextoSpan.cs)
             bool space = false;
             for (int i = 0; i < decomposed.Length; i++)
             {

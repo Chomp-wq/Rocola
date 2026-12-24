@@ -78,6 +78,28 @@ namespace Rocola
             internal double PArtista;             // (de paso, al elegir)
         }
         private sealed class InfGusto { internal string Titulo = "", Artista = "", ArtKey = "", TitKey = ""; internal int Seg; internal float Intens = -1, Bpm; }
+        // (la 60) lo que dice del genero el nombre de una carpeta y de su disco: lo mismo para todas sus canciones (se mira una vez, al pedirlo)
+        private sealed class InfCarpeta
+        {
+            internal readonly string Ruta, Disco; private string genero, nombres; private int clase = -1;
+            internal InfCarpeta(string ruta, string disco) { Ruta = ruta; Disco = disco; }
+            internal string Genero   // «»: nada
+            {
+                get
+                {
+                    if (genero != null) return genero;
+                    string arriba = Path.GetDirectoryName(Ruta), r = "";
+                    foreach (string texto in new[] { Disco, Path.GetFileName(Ruta), Path.GetFileName(arriba ?? "") })
+                    {   // («Disco de Oro» no es musica disco: esa palabra del nombre no cuenta)
+                        string g = EnNombre(texto);
+                        if (g.Length > 0 && g != "Disco") { r = g; break; }
+                    }
+                    return genero = r;
+                }
+            }
+            internal string Nombres { get { return nombres ?? (nombres = Ruta.Replace('/', ' ').Replace('\\', ' ') + " " + Disco); } }
+            internal int Clase { get { if (clase < 0) clase = RocolaOsInfTiene(Nombres, RocolaOsInfPalabrasDuro) ? 1 : RocolaOsInfTiene(Nombres, RocolaOsInfPalabrasTropical) ? 2 : 0; return clase; } }   // 1 regional, 2 tropical, 0 no lo dice
+        }
         private sealed class InfIndice
         {
             internal readonly Dictionary<string, InfArtista> Artistas = new Dictionary<string, InfArtista>(StringComparer.Ordinal);
@@ -94,6 +116,7 @@ namespace Rocola
             internal Dictionary<string, string> GenCancion, GenDisco, GenArtista;
             internal readonly HashSet<Track> Repartidas = new HashSet<Track>();   // las de un recopilatorio que ya son de su artista
             internal readonly HashSet<string> EtiquetasLeidas = new HashSet<string>(StringComparer.Ordinal);
+            internal InfCarpeta Carpeta;   // (la 60) lo que dicen los nombres del ultimo disco preguntado: sus canciones van seguidas
         }
         // lo que la pantalla le pasa al cerebro (una foto: el cerebro corre en su hilo)
         private sealed class InfPedido
@@ -422,20 +445,14 @@ namespace Rocola
             if (et == null && ruta != null && ix.GenCancion != null && ix.GenCancion.TryGetValue(ruta, out g) && g.Length > 0 && g != "Otros") et = g;
             if (et == null && carpeta != null && ix.GenDisco != null && ix.GenDisco.TryGetValue(carpeta, out g) && g.Length > 0 && g != "Otros") et = g;
             if (et == null && !string.IsNullOrEmpty(artistaDisco) && ix.GenArtista != null && ix.GenArtista.TryGetValue(artistaDisco, out g) && g.Length > 0 && g != "Otros") et = g;
-            if (et == null && carpeta != null)
-            {   // («Disco de Oro» no es musica disco: esa palabra del nombre no cuenta)
-                string arriba = Path.GetDirectoryName(carpeta);
-                foreach (string texto in new[] { disco, Path.GetFileName(carpeta), Path.GetFileName(arriba ?? "") })
-                {
-                    g = EnNombre(texto);
-                    if (g.Length > 0 && g != "Disco") { et = g; break; }
-                }
-            }
-            if (et == "Regional" && crudo.Length == 0 && carpeta != null)
+            if (carpeta == null) return et;
+            InfCarpeta c = ix.Carpeta;
+            if (c == null || c.Ruta != carpeta || c.Disco != disco) ix.Carpeta = c = new InfCarpeta(carpeta, disco);
+            if (et == null && c.Genero.Length > 0) et = c.Genero;
+            if (et == "Regional" && crudo.Length == 0)
             {   // XP junta cumbia y banda en «Regional»: el nombre de la carpeta dice cual de las dos
-                string nombres = carpeta.Replace('/', ' ').Replace('\\', ' ') + " " + disco;
-                if (RocolaOsInfTiene(nombres, RocolaOsInfPalabrasDuro)) crudo = nombres;
-                else if (RocolaOsInfTiene(nombres, RocolaOsInfPalabrasTropical)) { crudo = "cumbia"; et = "Tropical"; }
+                if (c.Clase == 1) crudo = c.Nombres;
+                else if (c.Clase == 2) { crudo = "cumbia"; et = "Tropical"; }
             }
             return et;
         }
