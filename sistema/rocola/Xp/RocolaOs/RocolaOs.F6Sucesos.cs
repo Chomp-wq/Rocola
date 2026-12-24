@@ -12,11 +12,14 @@ namespace Rocola
 {
     public partial class Form1
     {
-        private bool f6Visto; private long f6Monedas; private object f6Pedido, f6Suena, f6Pagina; private int f6Elegida = -1; private double f6Desde = -1;
+        private bool f6Visto; private long f6Monedas; private object f6Pedido, f6Suena, f6Pagina; private int f6Elegida = -1; private double f6Desde = -1, f6Ultima;
         internal void RocolaOsF6Mira(double ahora)
         {
             if (f6Desde < 0) f6Desde = ahora;
-            if (!f6Visto || ahora - f6Desde < 3)   // (al abrir se recupera lo que sonaba y la cola: no son sucesos)
+            // al abrir se recupera lo que sonaba y la cola: no son sucesos. Y si hace mas de un segundo que no se miraba (un video, las fechas apagadas, un dia sin fiesta o una
+            // hoja abriendose), lo de en medio ya paso: solo de base (al volver salia el festejo de una moneda o de una cancion de hacia rato)
+            bool hueco = ahora - f6Ultima > 1; f6Ultima = ahora;
+            if (!f6Visto || hueco || ahora - f6Desde < 3)
             { f6Visto = true; f6Monedas = statsCoins; f6Pedido = ultimoPedido; f6Suena = nowPlaying; F6Pared(); return; }
             long mas = statsCoins - f6Monedas; f6Monedas = statsCoins;
             if (mas > 0 && mas <= 20) RocolaOsF6.Pasa(RocolaOsF6.moneda);
