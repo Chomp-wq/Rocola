@@ -230,6 +230,11 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
   - El dueno (22-12-2026): «Sí, hazme la maqueta para la 60», «Si queda para la 59 mejor que entre en la 59», «Haz que sea lo más preciso posible, revisa como está hecho el AKINATOR de verdad, ve si hay alguna base de datos gratuita». Maqueta jugable hecha (172 artistas). APROBADA el 22-12-2026: «No me acuerdo quién canta» y 8 portadas («Sí, prográmalo con las 8 portadas»). Se agrega: mas datos por artista, aprender de cada partida (contando) y la cancion mas conocida junto a cada portada.
   - Fuentes con permiso para un negocio: Wikidata, lo principal de MusicBrainz, las copias de Discogs y ListenBrainz (CC0). No: Last.fm, generos y etiquetas de MusicBrainz (no comerciales), ni el servicio de Akinator.
 
+## 8c. PAUSAR Y SEGUIR EN EL MODO FIESTA (pedido el 24-12-2026, en plena fiesta; para la siguiente a la 62)
+- El dueño: «Para la siguiente version, agrega poder pausar y despausar canciones en el modo fiesta.»
+- Solo con el modo fiesta encendido. La canción sigue donde iba, sea MP3 o Spotify; nadie pierde crédito ni fila; lo que se pida en pausa espera en la fila. Si se acaba la fiesta, se quita la pausa sola.
+- Falta que el dueño escoja en la maqueta: dónde va el botón, si el encargado también puede y qué pasa si se olvida.
+
 ## 9. Rendimiento: la búsqueda del 24-12-2026 está HECHA (la 61); lo que queda
 Piso: 30 cuadros por segundo en la peor escena; la meta es 60. Lo hecho y lo descartado por medida, en `HISTORIA.md` (24-12-2026, «MAS RENDIMIENTO DE CPU Y GPU»).
 - **Medir en el A4, tras instalarla:** cuadros por segundo en «ahora suena», disco y noche despejada; en la bitácora, «[arranque] ms de cada paso» (`espera_tablas`), «[cielo] mientras se leian las tablas se compilaron N de los 21 programas», «limpieza grande n.», «el motor tardo» y «armar la cancion tardo»; Spotify con Soloist de verdad (que reconecte y tome una llave nueva). `--prueba-son60 piezas CANCION.mp3` da las cifras del sonido.
