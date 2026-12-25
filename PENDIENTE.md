@@ -241,7 +241,7 @@ Piso: 30 cuadros por segundo en la peor escena; la meta es 60. Lo hecho y lo des
 - **Ideas que decide el dueño:** «Los Bukis» también por la B; un botón «Ya vamos a cerrar»; dedicatorias desde el celular; la lista de «Lo que buscaron y no hubo»; sugerir «No me acuerdo quién canta» cuando el buscador no encuentra nada.
 
 ## 9b. Fallas chicas halladas el 24-12-2026 probando la 61 (ya estaban en la 60; para la siguiente)
-- Los dos créditos que se perdían y el infinito que se quedaba callado: arreglados en la rama `j62` (la versión siguiente a la 61), sin publicar ni probar en el A4. En el bar: contar en la bitácora cuántas veces sale «callada y Spotify no contesto a tiempo».
+- Los dos créditos que se perdían y el infinito que se quedaba callado: arreglados en la 62, sin probar en el A4. En el bar: contar en la bitácora cuántas veces sale «callada y Spotify no contesto a tiempo».
 - **Soloist congelado:** 16 a 20 s callada antes de rendirse (`NoEmpiezaMs`); bajarlo solo tras medir con el Spotify de verdad.
 - Con el modo billar APAGADO, un valor NaN se quedaría pegado en el ecualizador (solo metido a mano).
 
