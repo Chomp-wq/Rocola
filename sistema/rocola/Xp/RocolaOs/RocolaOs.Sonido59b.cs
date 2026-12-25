@@ -53,6 +53,8 @@ namespace Rocola
         private bool enHueco;
         private int sube, cola;          // cuadros ya subidos (+1; 0 = no sube) y ya puestos de la cola que baja
         private float ultL, ultR;
+        private bool pega;               // (la pausa del modo fiesta) lo que viene se pega a lo ultimo entregado, sin hueco: se cruzan en 5 ms
+        internal void Pega() { if (!enHueco) { enHueco = true; pega = true; cola = int.MaxValue / 2; } }
         // d: la lectura entera (dos canales), con ceros desde el cuadro n; n: los cuadros que llegaron
         internal void Pasa(Span<float> d, int n, int hz)
         {
@@ -64,7 +66,8 @@ namespace Rocola
                 {
                     float g = sube / (float)(r + 1);
                     d[i * 2] *= g; d[i * 2 + 1] *= g;
-                    if (++sube > r) sube = 0;
+                    if (pega) { d[i * 2] += ultL * (1f - g); d[i * 2 + 1] += ultR * (1f - g); }
+                    if (++sube > r) { sube = 0; pega = false; }
                 }
             }
             if (n >= cuadros) { if (n > 0) { ultL = d[n * 2 - 2]; ultR = d[n * 2 - 1]; } return; }

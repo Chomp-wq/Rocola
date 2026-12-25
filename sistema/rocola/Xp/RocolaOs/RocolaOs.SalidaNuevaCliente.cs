@@ -443,7 +443,7 @@ namespace Rocola
         internal int Toma(float[] mezcla, int n, long tarjeta, bool tirar)
         {
             if (pausada) return 0;
-            bool quiere = deCancion && RocolaOsPausaFiesta.Quiere;
+            bool quiere = deCancion && RocolaOsPausaFiesta.Calla;
             if (quiere && pausaNivel <= 0f)
             {   // en pausa: no se toma nada (la cancion se queda donde iba); la que ya cerraron se tira para que salga del motor
                 lock (cerrojo) { hambreDesde = -1; if (cerrada) { tomados = puestos; dentro = 0; } }

@@ -229,7 +229,7 @@ namespace Rocola
                         a.SaltaA(an);
                         anclaVista = Volatile.Read(ref p.AnclaCorregida); anclaUsada = an;   // (la 59, punto 7: antes de leer la posicion del ancla)
                         inicioCancion = an - (long)Math.Round(Volatile.Read(ref p.AnclaPosMs) / 1000.0 * FrecuenciaAnillo(a));
-                        saltado = true; tmpN = 0; fase = 0; conv = null; fifoN = 0;
+                        saltado = true; tmpN = 0; fase = 0; conv = null; fifoN = 0; if (Interlocked.Read(ref cuadrosSonido) > 0) hueco.Pega();
                         sonidoAlAnclar = Interlocked.Read(ref cuadrosSonido);
                         letraBase = Volatile.Read(ref p.AnclaPosMs) / 1000.0 - sonidoAlAnclar / (double)hz;
                     }

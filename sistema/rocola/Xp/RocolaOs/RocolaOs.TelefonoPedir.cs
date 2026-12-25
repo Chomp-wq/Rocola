@@ -202,6 +202,7 @@ namespace Rocola
         // ¿la que suena esta por acabar? (ni se mueve, ni se quita lo que viene detras: el adelanto de Spotify y el relevo ya estan en marcha)
         private bool TfPorAcabar()
         {
+            if (RocolaOsPausaFiesta.Quiere) return false;   // (en pausa no llega el final: la fila se puede mover; si el relevo ya entro, TfSueltaRelevo)
             try { IAudioSource r = nowPlaying != null && !nowPlaying.IsVideo ? reader : null; if (r == null) return false; double q = (r.TotalTime - r.CurrentTime).TotalSeconds; return q >= 0 && q <= 4; } catch { return false; }
         }
 
@@ -647,7 +648,7 @@ namespace Rocola
             PlayItem c = nowPlaying;
             string titulo = c != null ? TfTitulo(c) : "";
             bool devuelve = TfSaltaDevuelve(c, reader);
-            RocolaOsPausaQuita("«" + nombre + "» salta");
+            RocolaOsPausaQuita("«" + nombre + "» salta"); RocolaOsPausaFiesta.EsperaDatos(false);
             PlayNext();   // lo mismo que el boton SALTAR (PlayNext guarda el estado)
             if (devuelve) RocolaOsDevuelvePagada();
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» salto «" + titulo + "»" + (devuelve ? ": era de un cliente y no llevaba la mitad: el credito volvio a la rocola" : "") + "; creditos " + credits);
@@ -683,7 +684,7 @@ namespace Rocola
             TfDe(p, true).NoDevuelve = true;   // (si falla al abrirse no se devuelve nada: no se cobro)
             queue.Insert(0, p);
             RefrescaCola();
-            RocolaOsPausaQuita("«" + nombre + "» regresa");
+            RocolaOsPausaQuita("«" + nombre + "» regresa"); RocolaOsPausaFiesta.EsperaDatos(false);
             PlayNext();
             tfAnterior = null;
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» regreso a «" + TfTitulo(p) + "» (desde el principio, sin cobrar" + (c != null ? "; «" + TfTitulo(c) + "» vuelve al principio de la fila" : "") + ")");

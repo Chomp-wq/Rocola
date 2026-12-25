@@ -80,6 +80,20 @@ namespace Rocola
             SalidaNuevaCliente otra = new SalidaNuevaCliente("video", f, bloque, 6);
             si("lo que no es la musica no se pausa", toma(otra, new List<float>(), 10) == 10 * bloque);
             RocolaOsPausaFiesta.Pon(false);
+            // AL SEGUIR UNA DE SPOTIFY: la salida espera a que vuelva a dar sonido (con tope), y lo nuevo se cruza con lo ultimo entregado
+            RocolaOsPausaFiesta.Pon(true); si("en pausa la salida calla", RocolaOsPausaFiesta.Calla);
+            RocolaOsPausaFiesta.Pon(false); si("siguiendo un MP3 no espera nada", !RocolaOsPausaFiesta.Calla);
+            long t0 = Environment.TickCount64; RocolaOsPausaFiesta.EsperaDatos(true);
+            si("esperando a Soloist sigue callada", RocolaOsPausaFiesta.Calla);
+            while (RocolaOsPausaFiesta.Calla && Environment.TickCount64 - t0 < 4000) System.Threading.Thread.Sleep(20);
+            si("pero nunca se queda muda: a los " + (Environment.TickCount64 - t0) + " ms sigue sola", !RocolaOsPausaFiesta.Calla && Environment.TickCount64 - t0 < 2500);
+            RocolaOsPausaFiesta.EsperaDatos(true); RocolaOsPausaFiesta.EsperaDatos(false); si("con sonido (o al saltar) deja de esperar al momento", !RocolaOsPausaFiesta.Calla);
+            RocolaOsHuecoSuave h = new RocolaOsHuecoSuave();
+            float[] a1 = new float[1024], a2 = new float[1024];
+            for (int i = 0; i < a1.Length; i++) { a1[i] = 0.5f; a2[i] = -0.5f; }
+            h.Pasa(a1, 512, hz); h.Pega(); h.Pasa(a2, 512, hz);
+            double m = Math.Abs(a2[0] - a1[1022]); for (int i = 2; i < a2.Length; i += 2) m = Math.Max(m, Math.Abs(a2[i] - a2[i - 2]));
+            si("lo de antes y lo de despues se cruzan en 5 ms, sin golpe ni hueco (salto maximo " + m.ToString("0.0000") + ")", m < 0.01 && a2[1022] == -0.5f);
             Console.WriteLine(mal == 0 ? "TODO BIEN" : "FALLAN " + mal);
             return mal == 0 ? 0 : 1;
         }

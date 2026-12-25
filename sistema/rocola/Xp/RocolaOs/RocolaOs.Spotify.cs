@@ -125,7 +125,7 @@ namespace Rocola
         // (la pausa del modo fiesta, RocolaOs.FiestaPausa.cs; solo el hilo de Spotify) sonaba al pausar; desde cuando espera a su «play»; y el
         // camino de la cortada va prestado (su oportunidad vuelve)
         internal bool PausaSono, PorPausa;
-        internal long SigueDesdeMs;
+        internal long SigueDesdeMs, SigueEscrito;
         // (24-11-2026, revision de mejoras) Soloist se estaba reiniciando (fase del vigilante «esperando» o «arrancando») al cortarse: la
         // ventana de seguir es de 60 s y no de 15 (y la seguridad de la fuente, a la par); la regla de devolver el credito no cambia
         internal volatile bool ContinuaLarga;
@@ -1734,6 +1734,7 @@ namespace Rocola
             {
                 int f = Volatile.Read(ref p.Fase);
                 if (Volatile.Read(ref p.Motivo) != 0 || f == RocolaOsSpotifyPeticion.Acabada) continue;
+                if (f == RocolaOsSpotifyPeticion.Nueva && RocolaOsPausaFiesta.Quiere && EsLaSuya(p, st)) { PausaNuestra(); return; }   // (pedida justo antes de la pausa: es nuestra, solo se calla)
                 if (f == RocolaOsSpotifyPeticion.Nueva && !RocolaOsPausaFiesta.Quiere) permitido = true;   // (va a mandar play enseguida)
                 // mandada: la suya, o lo que ya tocaba Soloist cuando se le mando play (aun no cambia: hasta 8 s). Antes valia CUALQUIER cosa
                 // durante 8 s (revision: lo que pusiera un celular en ese rato sonaba como el principio de la pedida)

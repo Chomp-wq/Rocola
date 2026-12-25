@@ -44,10 +44,51 @@ def silencios(r, base, pend):
         res.append(((ini - fin) / rate, antes, despues))
     return res
 
+# LOS 3 s QUE SIGUEN A CADA «seguir»: la cancion avanza pareja (sin brincos de mas de 0,1 s) y sin huecos mudos de mas de 50 ms. Lo que Soloist tira
+# al pausar se oia un segundo DESPUES de seguir: mirar solo la orilla del silencio no lo ve.
+def tirones(r, base, pend):
+    reg = open(r.dir + '/registro.txt').read()
+    rate, ch, fmt = [int(x) for x in re.findall(r'rate=(\d+) ch=(\d+) fmt=(\d+)', reg)[-1]]
+    tipo, esc = {2: (np.int16, 32768.0), 10: (np.int32, 2147483648.0), 14: (np.float32, 1.0)}[fmt]
+    x = np.fromfile(r.dir + '/sonado.raw', tipo)
+    x = x[:len(x) // ch * ch].reshape(-1, ch)[:, 0].astype(np.float64) / esc
+    W, H, N = rate // 25, rate // 100, 1 << 14
+    n = max(0, (len(x) - W) // H)
+    pos = np.full(n, np.nan); win = np.hanning(W)
+    for i in range(n):
+        v = x[i * H:i * H + W]
+        if np.sqrt((v * v).mean()) < 0.003: continue
+        e = np.abs(np.fft.rfft(v * win, N)); k = int(e[5:].argmax()) + 5
+        a, b, c = np.log(e[k - 1:k + 2] + 1e-20); k += 0.5 * (a - c) / (a - 2 * b + c)
+        pos[i] = (k * rate / N - base) / pend
+    mudo = np.isnan(pos)
+    res, vistas, i = [], 0, 0
+    while i < n:
+        if not mudo[i]: i += 1; continue
+        j = i
+        while j < n and mudo[j]: j += 1
+        if (j - i) >= 60 and i > 0 and j < n:          # una pausa (0,6 s o mas): se mira lo que sigue
+            a, z = j + 30, min(n, j + 300)
+            k = a
+            while k < z and not all(mudo[k:k + 60]): k += 1      # (hasta la siguiente pausa)
+            if k < z: z = k - 40                                 # (sin la bajada de la pausa que sigue)
+            if z - a > 50:
+                vistas += 1
+                off = pos[a:z] - np.arange(a, z) * H / rate
+                hueco, seguido = 0, 0
+                for m in mudo[a:z]:
+                    seguido = seguido + 1 if m else 0; hueco = max(hueco, seguido)
+                # (mediana de 70 ms: el cruce de 5 ms entre lo de antes y lo del seek desvia una o dos ventanas; un brinco de verdad se queda)
+                liso = [np.median(v[~np.isnan(v)]) for v in (off[max(0, k - 3):k + 4] for k in range(len(off))) if (~np.isnan(v)).any()]
+                brinco = float(max(liso) - min(liso))
+                if hueco > 5 or brinco > 0.1: res.append((round(j * H / rate, 2), hueco * 10, round(brinco, 2)))
+        i = j
+    return vistas, res
+
 def escena_mp3():
     print('== mp3 (pausar y seguir; moneda, pedir, boton SALTAR, saltar y regresar del celular, fin de la fiesta)')
     r = A.Rocola('mp3', ajustes=fiesta_puesta())
-    if not r.arranca('26:67,52:16'): return
+    if not r.arranca('26:67,52:16,52.25:16'): return   # (SALTAR dos veces seguidas: el segundo toque no salta la pagada)
     t0 = time.time()
     s, j = pausa(1)
     A.si('sin nada sonando: pausar contesta que no (409)', s == 409, (s, j))
@@ -66,6 +107,7 @@ def escena_mp3():
     rv = A.get('api/c59/revisa?que=nosuena')
     A.si('«¿Que le pasa?» dice que esta en pausa', 'en pausa' in str(rv), rv)
     time.sleep(12)
+    A.si('el celular ensena el mismo segundo que al pausar', pos() == p0, (p0, pos()))
     A.si('15 s despues (los vigias, a los 10 s) sigue igual: misma cancion, mismo sitio, sigue en pausa', titulo() == 'Largo' and abs(pos() - p0) <= 1 and en_pausa() == 1 and fiesta().get('pausa', {}).get('desde_seg', 0) >= 12, (titulo(), p0, pos(), fiesta()))
     A.si('el boton SALTAR (a los 52 s) solo quita la pausa: la misma, creditos iguales', A.espera(lambda: en_pausa() == 0, max(5, 62 - (time.time() - t0))) and titulo() == 'Largo' and cola() == 1 and A.creditos() == cr + 4, (titulo(), cola(), A.creditos()))
     time.sleep(3)
@@ -97,6 +139,9 @@ def escena_orillas():
     pausa(1); p0 = pos()
     time.sleep(6)
     A.si('pausa a %d s de 34: no pasa a la siguiente' % p0, titulo() == 'Corto' and cola() == 1 and en_pausa() == 1, (titulo(), pos(), cola()))
+    q = A.estado()['pedir']['cola']
+    s, j = A.pide('POST', 'api/pedir/mover?k=%s&a=0' % q[0]['k'])
+    A.si('en pausa y por acabar, la fila se puede mover', s == 200, (s, j.get('error')))
     pausa(0)
     A.si('sigue: acaba y entra la otra sola', A.espera(lambda: titulo() == 'Largo' and pos() >= 1, 25), (titulo(), pos()))
     A.pon('Corto'); time.sleep(1)
@@ -125,7 +170,7 @@ def escena_spotify():
     B = 'http://127.0.0.1:%d' % puerto
     r.extra = {'ROCOLA_SPOTIFY_API': B + '/v1', 'ROCOLA_SPOTIFY_CUENTAS': B, 'ROCOLA_CATALOGO_URL': B + '/catalogo', 'ROCOLA_PORTADAS_CATALOGO': B, 'ROCOLA_SOLOIST_DATOS': so,
                'ROCOLA_SOLOIST_BIN': os.path.join(G, '..', 'spotify-xp', 'vigilante-falso.sh'), 'SOLOIST_FALSO_BIN': falso, 'SOLOIST_FALSO_LOG': r.dir + '/falso.txt',
-               'VIGILANTE_FALSO_LOG': r.dir + '/vigilante.txt', 'SOLOIST_FALSO_BARRIDO': '1', 'SOLOIST_FALSO_PAUSA_VACIA': '1', 'SOLOIST_FALSO_SEG': '100'}
+               'VIGILANTE_FALSO_LOG': r.dir + '/vigilante.txt', 'SOLOIST_FALSO_BARRIDO': '1', 'SOLOIST_FALSO_PAUSA_VACIA': '1', 'SOLOIST_FALSO_COLCHON_MS': os.environ.get('COL', '250'), 'SOLOIST_FALSO_SEG': '100'}
     if not r.arranca(): return
     def bita(): return ''.join(open(f, encoding='utf-8', errors='replace').read() for f in glob.glob(r.d + '/rocola_os_bitacora*.txt'))
     j = {}
@@ -141,6 +186,7 @@ def escena_spotify():
         A.si('pausa de %g s: sigue la misma desde %g' % (seg, p), ok and titulo() == cual and A.creditos() == cr, (p, pos(), titulo(), A.creditos()))
         time.sleep(1)
     toca(1); toca(8)
+    time.sleep(2)   # (que las rapidas no caigan en los 3 s que se miran de la anterior)
     for v in (1, 0, 1, 0): pausa(v)
     time.sleep(4)
     A.si('dos muy rapidas: sigue la misma', titulo() == cual and en_pausa() == 0, (titulo(), pos()))
@@ -161,6 +207,8 @@ def escena_spotify():
     sil = [s for s in silencios(r, 200, 50) if s[0] > 0.6]
     for d, a, b in sil: print('      silencio de %5.2f s: iba en %6.2f y sigue en %6.2f (%+.2f s)' % (d, a, b, b - a))
     A.si('en la tarjeta: cada pausa sigue donde iba (menos de 0,5 s)', len(sil) >= 4 and all(abs(b - a) <= 0.5 for _, a, b in sil), sil)
+    vistas, mal = tirones(r, 200, 50)
+    A.si('y en los 3 s que siguen a cada una, ni hueco mudo (ms) ni brinco (s): %d miradas' % vistas, vistas >= 3 and not mal, mal)
     f = open(r.dir + '/falso.txt', errors='replace').read()
     A.si('a Soloist se le pidio pause y play', 'pause' in f and '"play"' in f, f[-600:])
     pausa(1); time.sleep(1); A.pide('POST', 'api/pedir/saltar')
