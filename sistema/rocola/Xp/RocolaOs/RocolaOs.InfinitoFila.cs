@@ -705,17 +705,17 @@ namespace Rocola
             InfPedido ped = rocolaOsInfPensandoPed; InfIndice ix = rocolaOsInfIx;
             if (ped == null || ped == rocolaOsInfTuyaPed) return rocolaOsInfTuya;
             rocolaOsInfTuyaPed = ped; rocolaOsInfTuya = false;
-            bool antes = ped.SpotifyOk; int n = ped.UltimosArtistas.Count;
+            bool antes = ped.SpotifyOk, nav = ped.TocaNavidad; int n = ped.UltimosArtistas.Count;
             ped.SpotifyOk = false;
             foreach (string a in ped.SonadosArt) if (!ped.UltimosArtistas.Contains(a)) ped.UltimosArtistas.Add(a);
             Random azar = new Random();
             for (int i = 0; i < 20; i++)
             {
                 InfEleccion e = RocolaOsInfElige(ix, ped, azar, rocolaOsInfNoEstan);
-                if (e.Pieza == null || e.Pieza.Ruta == null) break;
+                if (e.Pieza == null || e.Pieza.Ruta == null || ped.Recientes.Contains(e.Pieza.Clave) || ped.Recientes.Contains(e.Pieza.Ruta)) break;
                 if (!RocolaOsInfLeeEtiqueta(ix, e.Pieza)) { rocolaOsInfTuya = true; break; }
             }
-            ped.SpotifyOk = antes; ped.UltimosArtistas.RemoveRange(n, ped.UltimosArtistas.Count - n);
+            ped.SpotifyOk = antes; ped.TocaNavidad = nav; ped.UltimosArtistas.RemoveRange(n, ped.UltimosArtistas.Count - n);
             return rocolaOsInfTuya;
         }
         // (la 59) hay otro pedido esperando y lo que se piensa ya no vale (cambio lo puesto): se suelta, para no hacer esperar a la rocola callada

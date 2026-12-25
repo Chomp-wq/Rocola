@@ -1662,7 +1662,7 @@ namespace Rocola
                 // (2-12-2026, N5) si el encargo no se pudo hacer (la rocola ya sin ventana: un cierre, un reinicio por SIGUSR1) el credito NO se pierde en
                 // silencio: queda pendiente y lo devuelven el latido de la pantalla o el cierre (RocolaOsSpotifyDevuelvePendientes), una sola vez
                 // (la 59, ERRORES-59 punto 24) lo que puso un telefono ya no llega aqui con Devolver: su fuente va con SinDevolver (RocolaOsTfMarcaLector)
-                if (!RocolaOs.Encarga("spotify-devuelve", delegate { Form1 r = RocolaOs.LaRocola; if (r != null) r.RocolaOsSpotifyDevuelve(); }))
+                if (!RocolaOs.Encarga("spotify-devuelve", delegate { Form1 r = RocolaOs.LaRocola; if (r != null) { r.RocolaOsSpotifyYaDevuelta(p.Uri); r.RocolaOsSpotifyDevuelve(); } }))
                 {
                     int pend = Interlocked.Increment(ref devolucionesPendientes);
                     Apunta("el credito de " + p.Uri + " no se pudo devolver al momento (la rocola no esta lista): queda pendiente (" + pend.ToString(CultureInfo.InvariantCulture) + "); lo devuelve el latido o el cierre");

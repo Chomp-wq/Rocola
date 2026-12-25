@@ -99,6 +99,14 @@ namespace Rocola
                 si("al saltar la que se retomaba, la siguiente empieza desde el principio", f.reanudarEn == 0);
                 PlayItem sp = TfCancion("spotify:track:abcDEF123"); f.nowPlaying = sp;
                 si("una de Spotify pagada que aun se abre: se devuelve", f.TfSaltaDevuelve(sp, null));
+                RocolaOsSpotify.Pistas[sp.Song.Path] = new RocolaOsSpotifyPista { DuracionMs = 200000 };
+                Func<double, bool> esperaSp = d => { f.reintentoCancion = sp.Song; f.reintentoDesde = d; bool r = f.TfSaltaDevuelve(sp, null); f.reintentoCancion = null; f.reintentoDesde = 0; return r; };
+                si("una de Spotify que espera a la tarjeta: antes de su mitad se devuelve, despues no", esperaSp(20) && !esperaSp(120));
+                f.RocolaOsSpotifyYaDevuelta("spotify:track:otra");
+                si("... la devolucion de otra cancion no le quita la suya", esperaSp(20));
+                f.RocolaOsSpotifyYaDevuelta(sp.Song.Path);
+                si("... y si su fuente ya devolvio el credito, saltar no lo devuelve otra vez", !esperaSp(20) && !esperaSp(0));
+                RocolaOsSpotifyPista quita; RocolaOsSpotify.Pistas.TryRemove(sp.Song.Path, out quita);
                 f.nowPlaying = deTel; bool t1 = f.TfSaltaDevuelve(deTel, null);
                 f.nowPlaying = noDev; bool t2 = f.TfSaltaDevuelve(noDev, null);
                 si("la del telefono y la que no devuelve, abriendose: no", !t1 && !t2);

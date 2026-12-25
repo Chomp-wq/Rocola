@@ -22,7 +22,18 @@ namespace Rocola
         {
             if (!ReferenceEquals(c, nowPlaying) || ReferenceEquals(c, rocolaOsDevueltaDe) || videoOn) return false;
             double desde = reintentoCancion != null ? reintentoDesde : reanudarEn;
-            return !(desde > 0) || desde < SegundosDe(c.Song.Path) / 2;
+            if (!(desde > 0)) return true;
+            double dura = SegundosDe(c.Song.Path); RocolaOsSpotifyPista sp;   // (las de Spotify no estan en las tablas de duraciones de XP: la dice su ficha)
+            if (!(dura > 0) && RocolaOsSpotify.Pistas.TryGetValue(c.Song.Path, out sp) && sp != null) dura = sp.DuracionMs / 1000.0;
+            return desde < dura / 2;
+        }
+
+        // la fuente de Spotify ya devolvio el credito de esa cancion: si a la vez se cayo la tarjeta y la cancion se quedo esperandola (sin lector),
+        // «Saltar» no lo devuelve otra vez
+        internal void RocolaOsSpotifyYaDevuelta(string uri)
+        {
+            PlayItem n = nowPlaying;
+            if (reader == null && n != null && n.Song != null && uri != null && string.Equals(n.Song.Path, uri, StringComparison.Ordinal)) rocolaOsDevueltaDe = n;
         }
 
         private bool RocolaOsCasiSinSonar()
