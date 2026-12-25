@@ -2307,10 +2307,10 @@ namespace Rocola
                 {
                     // "01 - X - Y": quitar el numero de pista y reanalizar -> artista X, titulo Y.
                     string fa2, ft2;
-                    if (SplitArtist(ft, out fa2, out ft2) && !AllDigits(fa2)) { t.Artist = fa2; t.Title = ft2; }
+                    if (SplitArtist(ft, out fa2, out ft2) && !AllDigits(fa2)) { if (RocolaOsSoloInvitado(ft2)) t.Title = fa + " - " + fa2 + " " + ft2; else { t.Artist = fa2; t.Title = ft2; } }   // ROCOLA OS g2803: (XP) if (SplitArtist(ft, out fa2, out ft2) && !AllDigits(fa2)) { t.Artist = fa2; t.Title = ft2; } — lo de la derecha es solo «(Feat. X)»: no es el titulo (RocolaOs/RocolaOs.NombreInvitado.cs)
                     else t.Title = name;   // "01 - Titulo": igual que siempre
                 }
-                else if (split) { t.Artist = fa; t.Title = ft; }
+                else if (split) { if (RocolaOsSoloInvitado(ft)) t.Title = fa + " " + ft; else { t.Artist = fa; t.Title = ft; } }   // ROCOLA OS g2804: (XP) else if (split) { t.Artist = fa; t.Title = ft; } — igual, sin numero de pista
                 else { t.Title = name; }
                 if (string.IsNullOrEmpty(t.Artist))
                 {
