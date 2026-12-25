@@ -20,12 +20,14 @@ await p.evaluate(() => { const e = document.querySelector('[data-k=nuevo]'); if 
 const cajas = await p.evaluate(() => [...document.querySelectorAll('.con button, [data-k=ponb]')].map(x => { const r = x.getBoundingClientRect(); return [x.dataset.a, r.left, r.right, r.width, r.height, r.top, r.bottom] }));
 si('Regresar, Pausar en el centro y Saltar; «Poner una canción» abajo a lo ancho; nada encimado y de 44 o mas', cajas.map(x => x[0]).join() == 'regresar,pausa,saltar,poner-ir' && Math.abs((cajas[1][1] + cajas[1][2]) / 2 - 180) < 6
   && cajas[0][2] <= cajas[1][1] && cajas[1][2] <= cajas[2][1] && cajas[3][5] >= cajas[1][6] && cajas[3][3] > 300 && cajas.every(x => x[3] >= 44 && x[4] >= 44 && x[1] >= 8 && x[2] <= 352), cajas);
-await foto('sonando');
+await foto('sonando'); await p.waitForTimeout(1800);
+const aSeg = t => { const x = t.split(':'); return +x[0] * 60 + +x[1] };
+await p.evaluate(() => { const l = () => (document.querySelector('[data-tp]') || {}).textContent || ''; document.addEventListener('click', () => { if (window.__vio) return; window.__vio = [l()]; setInterval(() => { const t = l(); if (t != __vio[__vio.length - 1]) __vio.push(t) }, 50) }, true) });
 await p.locator(B).tap();
 si('un toque: la rocola queda en pausa', await hasta(async () => +(await srv()).fiesta.pausa.on == 1));
 si('... la portada dice «En pausa» y el boton «Seguir»', await hasta(async () => /En pausa/.test(await txt('.enp')) && /Seguir/.test(await txt(B))), [await txt('.enp'), await txt(B)]);
-await p.waitForTimeout(3000); const t1 = await txt('[data-tp]'); await foto('en-pausa'); await p.waitForTimeout(3000); const t2 = await txt('[data-tp]');
-si('el segundo no camina en pausa', t1 == t2 && t1 != '', [t1, t2]);
+await p.waitForTimeout(3000); await foto('en-pausa'); await p.waitForTimeout(3000); const visto = await p.evaluate(() => __vio.slice());
+si('el segundo no camina en pausa ni se regresa al tocar (a lo mas, el que iba a cambiar)', visto.length <= 2 && visto[1] !== '' && (visto.length < 2 || aSeg(visto[1]) - aSeg(visto[0]) == 1), visto);
 await p.locator('[data-a="tab"][data-v="fila"]').first().tap();
 si('la tira de abajo, en otra vista, dice «En pausa»', await hasta(async () => /En pausa/.test(await txt('#mini'))), await txt('#mini')); await foto('en-pausa-fila');
 await p.locator('#nav [data-v="inicio"]').tap(); await p.waitForSelector(B);

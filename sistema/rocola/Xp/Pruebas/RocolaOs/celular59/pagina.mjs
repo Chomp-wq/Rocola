@@ -75,6 +75,9 @@ async function desliza(p, x0, y0, x1, y1, pasos = 12) {
 }
 const caja = (p, sel, n = 0) => p.locator(sel).nth(n).boundingBox();
 
+// PARTE=vistas,rep,botones,resto (una o varias; sin ella, todo): para correrlas a la vez en puertos distintos
+const va = x => !process.env.PARTE || process.env.PARTE.split(',').includes(x);
+if (va('vistas')) {
 // ---------------------------------------------------------------- todas las vistas, en los tres tamanos
 for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
   const p = await abre(w, h);
@@ -106,6 +109,69 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
   await cierra(p);
 }
 
+}
+if (va('rep')) {
+// ---------------------------------------------------------------- el reproductor grande (25-12-2026): se abre con la barra de abajo o la portada; letra, fila y poner
+const pie = v => `#v .r3 [data-v="${v}"]`, tapaRep = p => p.evaluate(() => document.querySelector('.rh') ? [...document.querySelectorAll('.r3 .s')].map(e => e.dataset.v).join() || 'tapa' : 'cerrado');
+for (const [w, h] of [[390, 844], [360, 640], [320, 568], [844, 390], [568, 320]]) {
+  const p = await abre(w, h, R => { R.c59.fiesta.on = 1; });
+  await toca(p, '#v .tapa'); await espera(400); ok(await vistaDe(p) == 'rep' && await tapaRep(p) == 'fila', 'tocar la portada abre el reproductor en la fila'); ok(!(await p.locator('#nav').isVisible()) && !(await p.locator('#mini').isVisible()), 'el reproductor ocupa toda la pantalla');
+  const cabe = async n => { const r = await p.evaluate(() => { const v = document.querySelector('#v'), l = [...v.children].map(e => { const b = e.getBoundingClientRect(); return [e.className, b.left, b.top, b.right, b.bottom] }), m = []; const H = innerHeight;
+      l.forEach((a, i) => { if (a[4] > H + 1 || a[2] < -1) m.push('se sale: ' + a); l.slice(i + 1).forEach(b => { if (a[1] < b[3] - 1 && b[1] < a[3] - 1 && a[2] < b[4] - 1 && b[2] < a[4] - 1) m.push('se encima: ' + a + ' con ' + b); }); });
+      const rl = document.querySelector('#rl'); if (rl && rl.clientHeight < 100) m.push('la lista mide ' + rl.clientHeight); if (v.scrollHeight > v.clientHeight + 1) m.push('la pagina se desplaza'); return m; }); ok(!r.length, `reproductor ${n} (${w}x${h}): ` + r.slice(0, 3).join(' ; ')); };
+  await revisa(p, 'rep-fila'); await cabe('fila');
+  await toca(p, pie('letra')); await p.waitForSelector('#rl .ver.s', { timeout: 6000 }).catch(() => {}); await espera(900); ok(await tapaRep(p) == 'letra', 'la letra');
+  ok(await p.evaluate(() => { const s = document.querySelector('#rl .ver.s'), l = document.querySelector('#rl'); if (!s) return false; const a = s.getBoundingClientRect(), b = l.getBoundingClientRect(); return a.top >= b.top - 2 && a.top < b.bottom - 20; }), `la linea que va se ve sin esperar (${w}x${h})`); await revisa(p, 'rep-letra'); await cabe('letra');
+  await toca(p, pie('letra')); await espera(300); ok(await tapaRep(p) == 'tapa' && await p.locator('#v [data-bar="vol"]').count() == 1, 'tocar otra vez la letra ensena la portada grande y el volumen'); await revisa(p, 'rep-tapa'); await cabe('tapa');
+  await toca(p, pie('fila')); ok(await tapaRep(p) == 'fila', 'y de ahi a la fila');
+  nada(); await toca(p, '#v [data-a="pausa"]'); await mandado(p, /c59\/pausa\?on=1/, 'en la fiesta, el del centro pausa'); await espera(250); ok(/En pausa/.test(await p.locator('.rh').textContent()) && await p.locator('[aria-label="Seguir"]').count() == 1, 'y dice que esta en pausa'); await revisa(p, 'rep-pausa'); await cabe('en pausa');
+  await espera(700); await toca(p, '#v [data-a="pausa"]'); await mandado(p, /c59\/pausa\?on=0/, 'otro toque: sigue');
+  await toca(p, pie('poner')); ok(await vistaDe(p) == 'buscar', 'el de la derecha es para poner mas'); await atras(p); ok(await vistaDe(p) == 'rep' && await tapaRep(p) == 'fila', 'regresar del buscador vuelve al reproductor');
+  await toca(p, '[data-a="opc-fila"][data-i="1"]'); ok(await hojaDe(p) == 'opc-fila', 'las opciones de una cancion'); await atras(p); ok(await vistaDe(p) == 'rep', 'cerrar la hoja no cierra el reproductor'); await espera(400);
+  await toca(p, '[data-a="rep-baja"]'); await espera(600); ok(await vistaDe(p) == 'inicio' && await p.evaluate(() => !document.querySelector('#v').style.transform), 'la flecha lo cierra');
+  await cierra(p);
+}
+{
+  const p = await abre(390, 844, R => { for (let i = 0; i < 14; i++) R.cola.push({ k: 200 + i, t: 'Cancion ' + i, a: 'Grupo', de: 'telefono', pv: '', cv: '', por: 'celular' }); });
+  // la barra de abajo, desde otra pestana; y el regresar del telefono
+  await toca(p, '#nav [data-v="fila"]'); await toca(p, '#mini [data-a="rep"]'); await espera(400); ok(await tapaRep(p) == 'fila', 'la barra de abajo lo abre'); await atras(p); ok(await vistaDe(p) == 'fila', 'el regresar del telefono lo cierra y deja donde estaba');
+  await toca(p, '#nav [data-v="inicio"]'); await toca(p, '#v [data-k="avb"]'); await espera(400); ok(await tapaRep(p) == 'fila', 'la barra de avance de Inicio tambien'); await atras(p);
+  await toca(p, '#v [aria-label="Letra"]'); await espera(400); ok(await tapaRep(p) == 'letra', 'el boton de letra de Inicio lo abre en la letra');
+  // del buscador, la barra regresa al mismo reproductor (no encima otro)
+  await toca(p, pie('poner')); await p.locator('#mini [data-a="rep"]').click(); await espera(500); ok(await tapaRep(p) == 'fila', 'del buscador, la barra regresa al reproductor'); await atras(p); ok(await vistaDe(p) == 'inicio', 'y de ahi un solo regresar llega a Inicio');
+  await toca(p, '#v .tapa'); await espera(400);
+  // jalar hacia abajo: poco no lo cierra, mucho si
+  { const b = await caja(p, '.rh'); await desliza(p, b.x + 150, b.y + 20, b.x + 150, b.y + 70); await espera(300); ok(await vistaDe(p) == 'rep' && await p.evaluate(() => !document.querySelector('#v').style.transform), 'jalarlo poquito no lo cierra');
+    await desliza(p, b.x + 150, b.y + 20, b.x + 150, b.y + 260); await espera(700); ok(await vistaDe(p) == 'inicio', 'jalarlo hacia abajo lo cierra'); await toca(p, '#v .tapa'); await espera(400); }
+  const t = () => p.locator('#lista .n2').allTextContents(), rl = () => p.evaluate(() => document.querySelector('#rl').scrollTop);
+  // arrastrar: las demas se hacen a un lado y cae donde se ve (los renglones no miden todos lo mismo)
+  for (const [de, a_] of [[3, 1], [1, 5], [5, 0]]) {
+    await espera(400); const an = await t(), a = await caja(p, '#lista .asa', de), b = await caja(p, '#lista .asa', a_), k = R.cola[de].k; nada();
+    await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: punto(a.x + 22, a.y + 22) });
+    for (let i = 1; i <= 10; i++) { await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: punto(a.x + 22, a.y + 22 + (b.y - a.y) * i / 10) }); await espera(16); }
+    await espera(250); const ve = await p.evaluate(() => [...document.querySelectorAll('#lista .ca')].map(e => [e.getBoundingClientRect().top, e.querySelector('.n2').textContent]).sort((x, y) => x[0] - y[0]).map(x => x[1]));
+    if (FOTOS && de == 1) await p.screenshot({ path: FOTOS + '/rep-arrastra.png' });
+    await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await mandado(p, new RegExp('pedir/mover\\?k=' + k + '&a=' + a_ + '(&|$)'), `arrastrar de ${de} a ${a_}`);
+    const q = an.slice(); q.splice(a_, 0, q.splice(de, 1)[0]); ok(ve.join('|') == q.join('|'), 'mientras se arrastra se ve donde va a caer: ' + ve.slice(0, 6)); ok((await t()).join('|') == q.join('|'), 'y ahi cae');
+    ok(await p.evaluate(() => ![...document.querySelectorAll('#lista .ca')].some(e => e.style.transform)), 'nada queda corrido'); }
+  // el dedo quieto en la orilla: la fila sigue rodando y la primera llega hasta abajo
+  { await p.evaluate(() => { document.querySelector('#rl').scrollTop = 0; }); await espera(300); const a = await caja(p, '#lista .asa', 0), b = await caja(p, '#rl'), k = R.cola[0].k, n = R.cola.length; nada();
+    await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: punto(a.x + 22, a.y + 22) }); for (let i = 1; i <= 8; i++) { await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: punto(a.x + 22, a.y + 22 + (b.y + b.height - 6 - a.y - 22) * i / 8) }); await espera(16); }
+    await espera(2600); const y = await rl(); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); ok(y > 300, 'con el dedo quieto en la orilla la fila rueda: ' + y); await mandado(p, new RegExp('pedir/mover\\?k=' + k + '&a=' + (n - 1) + '(&|$)'), 'y la primera llega al ultimo lugar'); }
+  // deslizar para quitar y deshacer, dentro del reproductor
+  { await espera(500); await p.evaluate(() => { document.querySelector('#rl').scrollTop = 0; }); await espera(200); const n = await p.locator('#lista .ca').count(), a = await caja(p, '#lista .ca', 1); nada(); await desliza(p, 270, a.y + 33, 60, a.y + 38); await mandado(p, /pedir\/quitar\?k=/, 'deslizar para quitar, en el reproductor'); await toca(p, '#av button'); await mandado(p, /pedir\/deshacer/, 'deshacer'); await espera(300); ok(await p.locator('#lista .ca').count() == n, 'vuelve'); }
+  // sin fiesta, Pausar esta apagado y dice por que; con ella, manda la pausa
+  nada(); await p.locator('#v [data-a="pausa"]').click({ force: true }); await espera(200); ok(!R.ordenes.length && /solo se puede en el modo fiesta/.test(await p.locator('#av').textContent()), 'sin fiesta, Pausar dice por que');
+  await toca(p, '#av button'); ok(await hojaDe(p) == 'fiesta', 'y lleva al modo fiesta'); await atras(p); await espera(400);
+  // nada suena y la fila vacia
+  R.suena = null; R.cola = []; R.c59.inf.on = 0; await espera(3000); ok(/No suena nada/.test(await p.locator('.rh').textContent()) && /La fila está vacía/.test(await p.locator('#rl').textContent()), 'sin musica: lo dice'); await revisa(p, 'rep-vacio');
+  await cierra(p);
+}
+// el encargado no lo tiene
+{ const p = await abre(390, 844, R => { R.rol = 'encargado'; }); ok(await p.locator('[data-a="rep"]').count() == 0, 'el encargado no tiene el reproductor'); await cierra(p); }
+
+}
+if (va('botones')) {
 // ---------------------------------------------------------------- cada boton manda lo suyo
 {
   const p = await abre(390, 844);
@@ -231,6 +297,8 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
   await cierra(p);
 }
 
+}
+if (va('resto')) {
 // ---------------------------------------------------------------- regresar entre pestanas
 {
   const p = await abre(390, 844);
@@ -342,5 +410,6 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
   await cierra(p);
 }
 await nav.close(); srv.close(); srv.closeAllConnections();
+}
 console.log(`pagina: ${bien} bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);

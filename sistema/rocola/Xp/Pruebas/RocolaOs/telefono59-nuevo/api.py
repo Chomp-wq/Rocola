@@ -367,7 +367,7 @@ def escena_rocola():
     si('a los 4 s el pitido ya paro (se puede pedir otra vez)', s == 200, (s, j.get('error')))
     time.sleep(4)
     n = get('api/c59/nuevo')
-    si('nuevo: renglones', len(n.get('renglones', [])) >= 5, n)
+    si('nuevo: renglones', len(n.get('renglones', [])) >= 3, n)
     s, j = pide('POST', 'api/c59/visto')
     si('visto: nuevo pasa a 0', s == 200 and j['c59']['nuevo'] == 0, j.get('c59', {}).get('nuevo'))
     pon('Tono de Cuarenta')

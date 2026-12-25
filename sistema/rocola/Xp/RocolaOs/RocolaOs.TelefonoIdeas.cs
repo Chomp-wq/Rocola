@@ -227,6 +227,7 @@ namespace Rocola
                 try { if (n.IsVideo) n.TituloArtista(out titulo, out artista); else if (n.Song != null) { titulo = n.Song.Title ?? ""; artista = RocolaOsD59bArtista(n, n.Song.Artist ?? ""); } } catch { }
                 double pos = -1, dur = -1;
                 try { IAudioSource r = n.IsVideo ? null : reader; if (r != null) { pos = r.CurrentTime.TotalSeconds; dur = r.TotalTime.TotalSeconds; } } catch { }
+                if (RocolaOsPausaFiesta.Quiere && rocolaOsPausaPos >= 0 && pos >= 0) pos = rocolaOsPausaPos;   // (el mismo numero que «c59»: en pausa no camina)
                 s.Append("{\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(TelTitulo(n, titulo)))).Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(artista)))
                     .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(n))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(n)))
                     .Append(",\"pos\":").Append(((int)Math.Max(-1, pos)).ToString(CultureInfo.InvariantCulture)).Append(",\"dur\":").Append(((int)Math.Max(-1, dur)).ToString(CultureInfo.InvariantCulture)).Append('}');

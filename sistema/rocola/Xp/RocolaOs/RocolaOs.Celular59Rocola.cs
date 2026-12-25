@@ -163,14 +163,14 @@ namespace Rocola
             c59Enterados = new Dictionary<string, long>(StringComparer.Ordinal);
             foreach (string l in C59Lee(C59Vistos))
             {
-                if (l == "nuevo59") { c59NuevoVisto = true; continue; }
+                if (l == "nuevo63") { c59NuevoVisto = true; continue; }
                 int i = l.IndexOf('|'); long t;
                 if (i > 0 && long.TryParse(l.Substring(i + 1), NumberStyles.None, CultureInfo.InvariantCulture, out t)) c59Enterados[l.Substring(0, i)] = t;
             }
         }
         private void C59VistosGuarda()
         {
-            StringBuilder s = new StringBuilder(c59NuevoVisto ? "nuevo59\n" : "");
+            StringBuilder s = new StringBuilder(c59NuevoVisto ? "nuevo63\n" : "");
             foreach (KeyValuePair<string, long> e in c59Enterados) if (DateTime.Now.Ticks - e.Value < TimeSpan.FromHours(12).Ticks) s.Append(e.Key).Append('|').Append(e.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
             C59Escribe(C59Vistos, s.ToString());
         }
@@ -236,15 +236,11 @@ namespace Rocola
             C59VistosLee(); c59NuevoVisto = true; C59VistosGuarda();
             return "\"ok\":1," + RocolaOsTelefonoCuerpo();
         }
-        private static readonly string[] C59Lineas =
+        private static readonly string[] C59Lineas =   // (las de esta version; al cambiarlas se cambia tambien «nuevo63», para que el aviso vuelva a salir)
         {
-            "Busca canciones, discos y artistas, y mira la letra de la que suena.",
-            "Pon un disco entero de una vez.",
-            "Aleatorio y repetir para lo que pones desde el teléfono. Lo que se paga con monedas no se mueve.",
-            "Apaga o reinicia la rocola desde aquí.",
-            "«Lo que moviste»: mira tus cambios y regrésalos.",
-            "«Algo no anda»: la rocola se revisa y te dice qué pasa.",
-            "Los números de la noche, claros.",
+            "Toca lo que suena —la barra de abajo o la portada— y se abre el reproductor: la fila, la letra y poner más.",
+            "Al arrastrar una canción, las demás se hacen a un lado y ves dónde va a caer.",
+            "En el modo fiesta ya puedes pausar y seguir.",
         };
         private string C59Nuevo(RocolaOsC59Pide p)
         {

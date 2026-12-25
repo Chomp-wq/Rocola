@@ -13,7 +13,8 @@ namespace Rocola
 {
     internal static class RocolaOsC59Pagina
     {
-        private const string Banderas = "/*BANDERAS*/{sem:1,rev:1,esc:1};", Corte = "\n<!--ENLAZA\n";
+        private const string Banderas = "/*BANDERAS*/{sem:1,rev:1,esc:1,rep:1};", Corte = "\n<!--ENLAZA\n";
+        internal const string Reproductor = "celular_reproductor";   // (25-12-2026) el reproductor grande del celular; con 0, la barra de abajo lleva a Inicio y la letra se abre sola, como en la 62
         private static string principal, enlaza, cabeza;
         private static readonly object candado = new object();
 
@@ -41,7 +42,7 @@ namespace Rocola
         {
             Lee();
             if (principal.Length == 0) return null;
-            return principal.Replace(Banderas, "{sem:" + (RocolaOsDueno.Semana ? "1" : "0") + ",rev:" + (RocolaOsDueno.RevisaTel ? "1" : "0") + ",esc:" + (RocolaOsDueno.EsconderTel ? "1" : "0") + "};");
+            return principal.Replace(Banderas, "{sem:" + (RocolaOsDueno.Semana ? "1" : "0") + ",rev:" + (RocolaOsDueno.RevisaTel ? "1" : "0") + ",esc:" + (RocolaOsDueno.EsconderTel ? "1" : "0") + ",rep:" + (RocolaOs.Encendida(Reproductor) ? "1" : "0") + "};");
         }
 
         // la de enlazar (la del QR). jsProvisional: la llave provisional ya entre comillas y limpia

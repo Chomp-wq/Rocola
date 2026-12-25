@@ -78,6 +78,7 @@ namespace Rocola
         internal static void Apunta()
         {
             RocolaOs.Registra(new RocolaOsFuncion { Nombre = Clave, DeFabrica = true, Que = "el celular nuevo (la 59): la pagina con Inicio, La fila, Ajustes y Mas; 0 = la pagina de antes" });
+            RocolaOs.Registra(new RocolaOsFuncion { Nombre = RocolaOsC59Pagina.Reproductor, DeFabrica = true, Que = "en el celular, tocar lo que suena abre el reproductor grande: la fila, la letra y poner mas (como en Apple Music)" });
         }
     }
 }

@@ -19,7 +19,7 @@ export function nuevaRocola() {
     cola: titulos.map(([t, a, por]) => ({ k: ++k, t, a, de: por == 'celular' ? 'telefono' : 'cliente', pv: 'p' + k, cv: '', por })),
     suena: { t: 'Lamento boliviano', a: 'Los Enanitos Verdes', de: 'cliente', pv: 'p1', cv: '' },
     pos: 83, dur: 221, vol: { pct: 70, db: -10, mudo: false }, noche: { on: true, desde: 46, textoDesde: '23:00', pct: 80, min: 40, max: 100, prueba: 0 },
-    c59: { aleatorio: 0, repetir: 0, nuevo: 1, cambios: 2, version: 59, respaldo: 'Hace 3 días', silencio: { on: 0, texto: '' }, avisos: [{ id: 'd1', tono: 'ojo', texto: 'Queda poco espacio en el disco', mas: 'Quedan 2 GB.', boton: 'Ver la papelera', ruta: 'api/c59/visto' }], fiesta: { on: 0, hasta: '8:00 AM', libre: 0, lista: [{ ok: 1, texto: 'Hay internet' }, { ok: 0, texto: 'El volumen está bajo', boton: 'Arreglar', ruta: 'api/reabrir' }] }, inf: { on: 1, animo: 0, porque: 'Lamento boliviano', cinco: [1, 2, 3, 4, 5].map(i => ({ id: 'i' + i, titulo: 'Infinita ' + i, artista: 'Banda ' + i, porque: 'mismo género', spotify: i % 2, tapa: 'pi' + i })) }, ab: { on: 1, lado: 'ahora', que: 'Mejor claridad' } },
+    c59: { aleatorio: 0, repetir: 0, nuevo: 1, cambios: 2, version: 59, respaldo: 'Hace 3 días', silencio: { on: 0, texto: '' }, avisos: [{ id: 'd1', tono: 'ojo', texto: 'Queda poco espacio en el disco', mas: 'Quedan 2 GB.', boton: 'Ver la papelera', ruta: 'api/c59/visto' }], fiesta: { on: 0, hasta: '8:00 AM', libre: 0, puede: 1, pausa: { on: 0, desde_seg: 0 }, lista: [{ ok: 1, texto: 'Hay internet' }, { ok: 0, texto: 'El volumen está bajo', boton: 'Arreglar', ruta: 'api/reabrir' }] }, inf: { on: 1, animo: 0, porque: 'Lamento boliviano', cinco: [1, 2, 3, 4, 5].map(i => ({ id: 'i' + i, titulo: 'Infinita ' + i, artista: 'Banda ' + i, porque: 'mismo género', spotify: i % 2, tapa: 'pi' + i })) }, ab: { on: 1, lado: 'ahora', que: 'Mejor claridad' } },
     anuncio: { on: false, texto: '2x1 hasta las 9', dias: 31, desde: 1080, hasta: 1260, max: 60, sale: false }, mon: { on: false }, algo: null,
     sistema: { resumen: 'Sistema 59', texto: 'Estás al día.', fase: 'quieto', fraccion: -1, detalle: '', motivo: '', trabaja: false, lista: false, puedeMirar: true, programa: '', progAviso: '', progLista: false, noReabre: '', reabreTexto: 'Calla unos segundos.', puedeBajar: false, noReinicia: '', reiniciaTexto: 'Reinicia la rocola.' },
     bitacora: { fase: '', texto: '', nombre: '' }, diagnostico: { fase: '', texto: '' },
@@ -117,7 +117,8 @@ export function servidor(R) {
     if (r == 'api/pedir/infinito') { if (q.on != null) c.inf.on = +q.on; if (q.animo != null) c.inf.animo = +q.animo; return E(); }
     if (r == 'api/c59/aleatorio') { c.aleatorio = +q.on; return ok({}); }
     if (r == 'api/c59/repetir') { c.repetir = +q.modo; return ok({}); }
-    if (r == 'api/c59/fiesta') { c.fiesta.on = +q.on; c.fiesta.libre = +q.libre; return ok({}); }
+    if (r == 'api/c59/fiesta') { c.fiesta.on = +q.on; c.fiesta.libre = +q.libre; c.fiesta.pausa.on = 0; return ok({}); }
+    if (r == 'api/c59/pausa') { c.fiesta.pausa = { on: +q.on, desde_seg: 0 }; return ok({}); }
     if (r == 'api/c59/visto') { c.nuevo = 0; return ok({}); }
     if (r == 'api/c59/enterado') { c.avisos = c.avisos.filter(a => a.id != q.id); return ok({}); }
     if (r == 'api/c59/ab') { c.ab.lado = q.lado; return ok({}); }
