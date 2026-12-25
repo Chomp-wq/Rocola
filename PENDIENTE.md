@@ -232,7 +232,6 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 
 ## 9. Rendimiento: la búsqueda del 24-12-2026 está HECHA (la 61); lo que queda
 Piso: 30 cuadros por segundo en la peor escena; la meta es 60. Lo hecho y lo descartado por medida, en `HISTORIA.md` (24-12-2026, «MAS RENDIMIENTO DE CPU Y GPU»).
-- **La corrida de 4 horas** de la 61 contra la 60 (que la memoria se aplane): se lanzó el 24-12 a las 22:23 UTC y la versión se publicó antes de que acabara, por decisión del dueño. Falta apuntar el resultado.
 - **Medir en el A4, tras instalarla:** cuadros por segundo en «ahora suena», disco y noche despejada; en la bitácora, «[arranque] ms de cada paso» (`espera_tablas`), «[cielo] mientras se leian las tablas se compilaron N de los 21 programas», «limpieza grande n.», «el motor tardo» y «armar la cancion tardo»; Spotify con Soloist de verdad (que reconecte y tome una llave nueva). `--prueba-son60 piezas CANCION.mp3` da las cifras del sonido.
 - **La copia final de la pantalla entera** (1,05 ms calculados): lo más grande que queda en la tarjeta. Pintar directo en la imagen del monitor pide el equipo del bar delante y una clave para apagarlo: un error deja la pantalla en negro.
 - **Para el próximo sistema COMPLETO:** `CONFIG_HIGH_RES_TIMERS`, `NO_HZ_IDLE` y `PRINTK_TIME`; el freno de guiones mal escritos de `rapida.sh`; y el parche de Mesa r600 (`r600_shader_precompile_key` no coincide con la del primer dibujo y cada programa se compila dos veces).
