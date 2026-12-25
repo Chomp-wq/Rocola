@@ -88,11 +88,13 @@ namespace Rocola
             // donde va la que suena (la letra la sigue tambien el encargado, que no ve las ideas del dueno)
             double va = -1, todo = -1;
             try { if (nowPlaying != null && reader != null) { va = reader.CurrentTime.TotalSeconds; todo = reader.TotalTime.TotalSeconds; } } catch { }
-            if (RocolaOsPausaFiesta.Quiere && rocolaOsPausaPos >= 0 && va >= 0) va = rocolaOsPausaPos;   // (en pausa el numero no camina)
+            bool espera = RocolaOsPausaEspera();   // (al seguir, Spotify tarda unos segundos en volver a sonar)
+            if ((RocolaOsPausaFiesta.Quiere || espera) && rocolaOsPausaPos >= 0 && va >= 0) va = rocolaOsPausaPos;   // (en pausa el numero no camina)
             if (todo > 0 && va >= 0) b.Append("\"pos\":").Append(va.ToString("0.0", CultureInfo.InvariantCulture)).Append(",\"dur\":").Append(TelN((long)Math.Round(todo))).Append(',');
             // lo que SE OYE (con esto va la letra, como la de la pantalla): «pos» es lo ya leido, mas de un segundo adelante
-            double oye = -1; try { if (va >= 0 && !videoOn && !nowPlaying.IsVideo) oye = RocolaOsLetraPos(); } catch { }
+            double oye = -1; try { if (va >= 0 && todo > 0 && !videoOn && !nowPlaying.IsVideo) oye = RocolaOsLetraPos(); } catch { }
             if (oye >= 0) b.Append("\"oye\":").Append(oye.ToString("0.00", CultureInfo.InvariantCulture)).Append(',');
+            if (espera) b.Append("\"espera\":1,");
             if (RocolaOsPausaFiesta.Quiere) b.Append("\"quieta\":1,");   // (el encargado no ve la fiesta: sin esto no sabe que esta en pausa)
             if (encargado) return;
             b.Append("\"aleatorio\":").Append(c59Aleatorio).Append(",\"repetir\":").Append(c59Repetir).Append(",\"rep1\":").Append(C59HayPagada() ? 0 : 1).Append(',');   // (rep1: si se puede repetir solo la que suena)

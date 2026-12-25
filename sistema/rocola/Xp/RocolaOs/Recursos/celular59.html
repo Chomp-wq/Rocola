@@ -126,6 +126,7 @@ input[type=file]::file-selector-button{min-height:44px;border:0;border-radius:12
 .rp #cielo i{display:none}
 .rb{flex:none}.rb>div{margin-top:8px!important}.rc{flex:none;gap:0!important;justify-content:space-evenly!important;align-items:center!important;margin:6px 0 8px!important}.rc button{min-width:72px!important;min-height:72px;justify-content:center}.rc button:not(.gd) b{background:none;width:64px;height:64px}.rc button:not(.gd) svg{width:38px;height:38px}.rc .gd b{width:72px;height:72px}.rc .gd svg{width:36px;height:36px}
 .r3{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.r3 button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px;font-weight:650;color:var(--mu);min-height:58px;position:relative}.r3 b{width:52px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center}.r3 svg{width:25px;height:25px}.r3 .s{color:var(--tx)}.r3 .s b{background:rgba(255,255,255,.2)}.r3 em{position:absolute;top:1px;left:calc(50% + 15px);min-width:20px;height:20px;border-radius:99px;background:var(--li);color:#fff;font:700 13px/20px system-ui,sans-serif;text-align:center;padding:0 5px}
+.sinred.ini #av,.sinred.hj #av{top:calc(48px + env(safe-area-inset-top))}/* (debajo de la franja roja de «Sin conexion») */
 .rp:not(.hj) #av{bottom:var(--ab,200px)}/* encima del avance: arriba tapaba la flecha de cerrar */
 @media (max-width:350px),(orientation:landscape) and (max-width:600px){.rm .mo{gap:4px;font-size:13px}.rm .mo svg{width:16px;height:16px}.rt h2{font-size:17px}.rt .pq{font-size:14px}}@media (orientation:landscape) and (max-width:600px){.rt .pq{font-size:13px}}
 .rp .vol{margin-bottom:6px}
@@ -173,18 +174,19 @@ const pausa=()=>{const f=C().fiesta;return !f||!+f.on||!f.pausa?null:+f.pausa.on
 /* en la fiesta el centro es Pausar SIEMPRE (apagado si no suena nada): que «Poner» no brinque de lugar entre canciones */
 const fiestaPausa=()=>{const f=C().fiesta;return !!(f&&+f.on&&f.pausa)};
 const quieta=()=>{const p=pausa();return p!=null?p:+C().quieta};   /* (al encargado no le llega la fiesta: solo «quieta») */
+const clavada=()=>quieta()||+C().espera;   /* y al seguir, mientras Spotify vuelve a dar sonido (unos segundos): el segundo tampoco camina */
 const pausaHace=()=>{const m=Math.floor(((+C().fiesta.pausa.desde_seg||0)+Math.max(0,(Date.now()-EAt)/1000))/60);return m<1?'hace un momento':m<60?'hace '+m+' min':'hace '+Math.floor(m/60)+' h'};
 /* al pausar o seguir, el segundo se queda en el que se ve y sigue desde ahi: ni se regresa ni brinca mientras la rocola contesta */
 const fijaTiempo=(t=tiempo(),o=oye())=>{const f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,c=C();if(t){if(t.pos!=null){if(f&&f.pos>=0)f.pos=t.pos;if(c.pos>=0)c.pos=t.pos}else c.resta=t.resta}if(c.oye!=null)c.oye=o;co.p=co.o=0;EAt=Date.now()};
 /* la rocola y el telefono no cuentan igual por unas decimas: lo que sobra o falta se quita poco a poco, y el segundo ni brinca ni se regresa */
 const co={p:0,o:0,en:0};
-const resto=v=>{const d=Math.max(0,Math.abs(v)-(Date.now()-co.en)/3000);return v<0?-d:d};
+const resto=v=>{const d=Math.max(0,Math.abs(v)-Math.max(0,Date.now()-co.en)/3000);return v<0?-d:d};
 /* lo que SE OYE (con ella va la letra): la rocola lee la cancion mas de un segundo antes de que suene, y el segundo de la barra es el de lo leido */
-const oye=()=>{const o=C().oye;if(o!=null)return Math.max(0,o+(quieta()?0:Math.max(0,(Date.now()-EAt)/1000))+resto(co.o));const t=tiempo();return t&&t.pos!=null?t.pos:null};
+const oye=()=>{const o=C().oye;if(o!=null)return Math.max(0,o+(clavada()?0:Math.max(0,(Date.now()-EAt)/1000))+resto(co.o));const t=tiempo();return t&&t.pos!=null?t.pos:null};
 const nCola=()=>{const p=P();return p?p.cola.length+(p.mas||0):(E&&typeof E.cola=='number'?E.cola:cola().length)};
 function tiempo(){
   if(!suena())return null;
-  const f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,d=(quieta()?0:Math.max(0,(Date.now()-EAt)/1000))+resto(co.p);   /* (en pausa el segundo no camina) */
+  const f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,d=(clavada()?0:Math.max(0,(Date.now()-EAt)/1000))+resto(co.p);   /* (en pausa el segundo no camina) */
   if(f&&f.dur>0&&f.pos>=0)return{pos:Math.max(0,Math.min(f.dur,f.pos+d)),dur:f.dur};
   if(C().dur>0&&C().pos>=0)return{pos:Math.max(0,Math.min(C().dur,C().pos+d)),dur:C().dur};
   if(C().resta!=null)return{resta:Math.max(0,C().resta-d)};
@@ -225,7 +227,7 @@ function estado(j){
   const s=suena(),k=s?s.t+'|'+s.a:'';
   if(k!==cancionAnt){cancionAnt=k;D.letra=null}
   else{const t=tiempo(),dp=ta&&t&&ta.pos!=null&&t.pos!=null?ta.pos-t.pos:0,o=oye(),d_o=oa!=null&&o!=null?oa-o:0,cp=Math.abs(dp)<2.5,cq=Math.abs(d_o)<1;
-    if(quieta()){if(dp&&cp)fijaTiempo(ta,cq?oa:o)}else{co.en=Date.now();if(cp)co.p=dp;if(cq)co.o=d_o}}
+    if(clavada()){if(dp&&cp)fijaTiempo(ta,cq?oa:o)}else{co.en=Date.now();if(cp)co.p=dp;if(cq)co.o=d_o}}
   pinta()}
 async function lee(){
   if(document.hidden||leyendo||fuera)return;leyendo=true;
@@ -251,15 +253,15 @@ async function manda(ruta,q,ya,callado){
   if(ya&&E){ya();pinta()}
   seq++;vuelo++;
   const unaVez=conTq.test(ruta);if(unaVez)q=Object.assign({},q,{tq:Date.now().toString(36)+'-'+(++nTq)});
-  let r=await pide(ruta,'POST',q);
-  if(!r&&unaVez&&!fuera){await new Promise(f=>setTimeout(f,1500));r=await pide(ruta,'POST',q)}
-  if(r&&r.j.sigue&&unaVez)r=await comoAcabo(ruta,q,r);
+  let r=await pide(ruta,'POST',q),otra=false;
+  if(!r&&unaVez&&!fuera){otra=true;await new Promise(f=>setTimeout(f,1500));r=await pide(ruta,'POST',q)}
+  if(r&&r.j.sigue&&unaVez){otra=true;r=await comoAcabo(ruta,q,r)}
   vuelo--;seq++;
   if(!r){if(!fuera)avisa(SINRESP);$('#tel').classList.add('sinred');lee();return null}
   if(callado&&r.st==callado){lee();return{_mal:r.st}}
   if(r.st!=200||r.j.error){avisa(esc(r.j.error||'No se pudo.'));lee();return null}
   if(/^api\/dueno\/(?!listo|revisar)/.test(ruta))D.relee=true;   /* (cel-6) al salir de la seccion, la biblioteca se vuelve a leer */
-  if(!vuelo)estado(r.j);return r.j}
+  if(!vuelo){if(otra)lee();else estado(r.j)}return r.j}   /* (otra: lo que contesta a un toque repetido es el estado de cuando se hizo; se pide el de ahora) */
 async function trae(ruta,q){
   const r=await pide(ruta,'GET',q);
   if(!r)return null;
@@ -285,10 +287,12 @@ const nodoVista=()=>{for(let i=dep;i>=0;i--)if(pila[i]&&pila[i].v)return pila[i]
 const vista=()=>nodoVista().v;
 const hojaAct=()=>actual().h||null;
 function guarda(){const a=actual(),l=$('#rl');if(!a.h){a.y=$('#v').scrollTop;if(l&&a.v=='rep'&&a.x.m=='fila')a.ry=l.scrollTop}}
-/* D.repEn: al abrir o cerrar el reproductor los botones cambian de sitio debajo del dedo (el segundo de un doble toque en la barra caia en Pausar) */
-const cambiaRep=()=>{D.cerro=D.repEn=Date.now()};
+/* al abrir o cerrar el reproductor los botones cambian de sitio debajo del dedo (el segundo de un doble toque en la barra caia en Pausar). D.repVe: desde
+   cuando se VE lo nuevo; se compara con la hora en que cayo el dedo, no con la de atenderlo (un telefono atorado atiende tarde) */
+const cambiaRep=()=>{D.cerro=performance.now();D.repVe=Infinity;requestAnimationFrame(()=>requestAnimationFrame(()=>{D.repVe=performance.now()}));setTimeout(()=>{if(D.repVe==Infinity)D.repVe=performance.now()},900)};
 function entra(nodo){
   if(arrastre)suelta(true);
+  if(D.bajando){clearTimeout(D.bajando);D.bajando=0;$('#v').style.cssText=''}   /* (una hoja que sale sola mientras bajaba: se queda abierto) */
   if(nodo.v&&(nodo.v=='rep'||vista()=='rep'))cambiaRep();
   guarda();dep++;pila.length=dep;pila[dep]=nodo;history.pushState({n:dep},'');
   anima=nodo.v=='rep'?'su':nodo.v?'en':'';if(nodo.h)$('#tel').classList.add('nueva');alEntrar();pintaYa()}
@@ -301,14 +305,14 @@ const ve=(v,x)=>{if(hojaAct())cambia({v:v,x:x,y:0});else entra({v:v,x:x,y:0})};
 const hoja=(h,x)=>{if(hojaAct())cambia({h:h,x:x});else entra({h:h,x:x})};
 const atras=()=>{if(dep>0)history.back()};
 /* D.cerro: la hoja se quita un instante despues (history.back); el segundo toque no cae en lo que habia detras */
-function cierraHoja(){if(hojaAct()){D.cerro=Date.now();history.back()}}
+function cierraHoja(){if(hojaAct()){D.cerro=performance.now();history.back()}}
 function pestana(v){
   if(v=='inicio'){if(dep>0)history.go(-dep);else{$('#v').scrollTop=0}return}
   const va=()=>{if(dep==0)entra({v:v,y:0});else{pila[1]={v:v,y:0};anima='fu';alEntrar();pintaYa()}};
   if(dep>1){pend=va;history.go(1-dep)}else if(dep==1&&pila[1].h){pend=va;history.go(-1)}else va()}
 addEventListener('popstate',e=>{
   if(arrastre)suelta(true);
-  if(hojaAct())D.cerro=Date.now();
+  if(hojaAct())D.cerro=performance.now();
   if(D.bajando){clearTimeout(D.bajando);D.bajando=0}   /* (el regresar del telefono mientras bajaba: no se regresa dos veces) */
   const n=e.state&&e.state.n||0,antes=nodoVista();
   dep=Math.min(n,pila.length-1);
@@ -382,7 +386,8 @@ function pintaYa(){
   if(v=='rep')tel.style.setProperty('--ab',el.clientHeight-$('.rb').offsetTop+6+'px');
   reloj();
   if(veLetra())letraSigue()}
-addEventListener('resize',()=>{if(vista()!='rep'&&!veLetra())return;enLetra=-1;D.dedo=0;pinta()});
+let ancho=innerWidth;
+addEventListener('resize',()=>{const gira=innerWidth!=ancho;ancho=innerWidth;if(vista()!='rep'&&!veLetra())return;if(gira){enLetra=-1;D.dedo=0}pinta()});   /* (al girar, la letra vuelve a su renglon; si solo cambia el alto, no se le quita al dedo) */
 const TABDE={letra:'inicio',rep:'inicio',buscar:'inicio',disco:'inicio',artista:'inicio',pasa:'inicio',sec:'ajustes',papelera:'ajustes',diario:'mas',semana:'mas',cambios:'mas',revisar:'mas',escondidas:'mas',anuncios:'mas',pantalla:'mas',subir:'mas',recorrido:'mas',perfiles:'mas',bitacora:'mas',diagnostico:'mas',reabrir:'mas',actualizar:'mas',encargados:'mas'};
 function cieloPinta(v){
   const g=v=='inicio'||v=='letra'||v=='rep',s=g&&E?suena():null,u=s?url(s.pv,s.cv,1):'';
@@ -452,7 +457,7 @@ V.inicio=()=>{
   h+=abre&&s?`<div data-k="avb"${abre} style="cursor:pointer;margin-bottom:-6px;padding-bottom:6px">${barraCancion(s)}</div>`:barraCancion(s);
   if(porque)h+=`<div class="f" data-k="porque" style="gap:8px;margin:8px 0 4px;flex-wrap:wrap"><span class="e pq" style="font-size:14px;line-height:1.25;min-width:120px">∞ ${inf.antes?esc(inf.antes)+'<br><b style="color:var(--tx)">«'+esc(porque)+'»</b>':'<b style="color:var(--tx)">'+esc(porque)+'</b>'}</span><button type="button" class="pil" data-a="mas-asi">${gi('ok','ve_')}Más así</button><button type="button" class="pil" data-a="hoja" data-v="estano">${gi('x','ro_')}Esta no</button></div>`;
   if(p){
-    const pf_=fiestaPausa();if(!pf_)D.ponCentro=1;else if(D.ponCentro){D.ponCentro=0;D.pauSale=Date.now()}
+    const pf_=fiestaPausa();if(!pf_)D.ponCentro=1;else if(D.ponCentro){D.ponCentro=0;D.pauSale=performance.now()}
     h+=`<div class="con" data-k="con"><button type="button" data-k="reg" data-a="regresar"${p.regresa?'':' class="off" aria-disabled="true"'}><b>${ic('reg')}</b>Regresar</button>${pf_?`<button type="button" data-k="pau" data-a="pausa" class="gd${pa==null?' off':''}"${pa==null?' aria-disabled="true"':''}><b>${ic(pa?'seg':'pau')}</b>${pa?'Seguir':'Pausar'}</button>`:`<button type="button" class="gd" data-k="pon" data-a="poner-ir"><b>${ic('mm')}</b>Poner</button>`}<button type="button" data-k="sal" data-a="saltar"${p.salta?'':' class="off" aria-disabled="true"'}><b>${ic('sal')}</b>Saltar</button></div>`;
     if(pf_)h+=`<button type="button" class="bt" data-k="ponb" data-a="poner-ir" style="margin:0 0 10px">${ic('mm')}Poner una canción</button>`;
     h+=tresHtml();
@@ -959,7 +964,7 @@ async function cargaDe(cual,clave,i){
   if(+j.buscando&&i<8)setTimeout(()=>{if(aqui())cargaDe(cual,clave,i+1)},1500)}
 const CARGA={
   rep:x=>{if(x.m=='letra'&&!D.letra)cargaLetra()},
-  letra:()=>{D.letra=null;cargaLetra()},
+  letra:()=>{D.letra=null;D.dedo=0;cargaLetra()},
   ajustes:()=>{ajIdx()},
   sec:()=>{D.aj=null;D.grab='';ajCarga(true)},
   papelera:()=>{D.pap=null;papCarga()},
@@ -1038,7 +1043,7 @@ const A={
   rep:el=>{const m=el.dataset.v=='letra'?'letra':'fila',an=pila[dep-1];if(!BAN.rep||!E.c59)return m=='letra'?ve('letra'):pestana('inicio');if(vista()=='rep')return;D.dedo=0;
     if(!hojaAct()&&an&&an.v=='rep'){an.x.m=m;return atras()}   /* (se vino de el: se regresa, no se abre otro encima) */
     ve('rep',{m:m})},
-  'rep-ve':el=>{const n=nodoVista(),v=el.dataset.v,ya=Date.now();if(n.v!='rep'||D.veUl==v&&ya-D.veEn<500)return;D.veUl=v;D.veEn=ya;guarda();n.x.m=n.x.m==v?'tapa':v;enLetra=-1;D.dedo=0;alEntrar();pintaYa();rueda0()},
+  'rep-ve':el=>{const n=nodoVista(),v=el.dataset.v,ya=D.clicEn;if(n.v!='rep'||D.veUl==v&&ya-D.veEn<500)return;D.veUl=v;D.veEn=ya;guarda();n.x.m=n.x.m==v?'tapa':v;enLetra=-1;D.dedo=0;alEntrar();pintaYa();rueda0()},
   'rep-baja':()=>repBaja(),
   'poner-ir':()=>{if(vista()!='buscar')ve('buscar');const q=$('#q');if(q&&!S.q)q.focus({preventScroll:true})},
   saltar:()=>{const p=P();if(!p)return;if(!p.salta){avisa(esc(p.motivoSalta||'Ahora no se puede saltar.'));return}vibra();manda('api/pedir/saltar')},
@@ -1069,7 +1074,7 @@ const A={
   'inf-quita':el=>manda('api/c59/inf/quita',{id:el.dataset.id}),
   empieza:el=>{cierraHoja();manda('api/c59/inf/empieza',{ambiente:el.dataset.v}).then(j=>{if(j)avisa('El infinito cambió de rumbo')})},
   /* (dos toques seguidos no pausan y siguen; ni el que iba a «Poner» cuando el centro acaba de cambiar) */
-  pausa:()=>{const f=C().fiesta,ya=Date.now();if(ya-(D.pauEn||0)<700||ya-(D.pauSale||0)<900)return;if(!fiestaPausa())return avisa('Pausar solo se puede en el modo fiesta.','Modo fiesta',()=>hoja('fiesta'));if(pausa()==null)return avisa('No hay nada sonando que pausar.');vibra();D.pauEn=ya;const on=+f.pausa.on?0:1;manda('api/c59/pausa',{on:on},()=>{const x=C().fiesta;fijaTiempo();if(x&&x.pausa)x.pausa={on:on,desde_seg:0}})},
+  pausa:()=>{const f=C().fiesta,ya=D.clicEn;if(ya-D.pauEn<700||performance.now()-D.pauSale<900)return;if(!fiestaPausa())return avisa('Pausar solo se puede en el modo fiesta.','Modo fiesta',()=>hoja('fiesta'));if(pausa()==null)return avisa('No hay nada sonando que pausar.');vibra();D.pauEn=ya;const on=+f.pausa.on?0:1;manda('api/c59/pausa',{on:on},()=>{const x=C().fiesta;fijaTiempo();if(x&&x.pausa)x.pausa={on:on,desde_seg:0}})},
   libre:()=>{const f=C().fiesta||{};D.libre=(D.libre!=null?D.libre:+f.libre)?0:1;if(+f.on)manda('api/c59/fiesta',{on:1,libre:D.libre});pinta()},
   fiesta:()=>{const f=C().fiesta||{},on=+f.on?0:1,lb=D.libre!=null?D.libre:+f.libre;cierraHoja();manda('api/c59/fiesta',{on:on,libre:lb})},
   ab:el=>{const l=el.dataset.v;manda('api/c59/ab',{lado:l},()=>{C().ab.lado=l})},
@@ -1156,12 +1161,15 @@ function rutaBoton(r){
 document.addEventListener('click',e=>{
   if(e.target.id=='som'){cierraHoja();return}
   const el=e.target.closest&&e.target.closest('[data-a]');
-  if(!el||el.disabled||D.bajando||D.arrastro&&Date.now()-D.arrastro<120)return;
-  const da=el.dataset.a,ahora=Date.now();
+  if(!el||el.disabled||D.bajando||D.arrastro&&performance.now()-D.arrastro<120)return;
+  const da=el.dataset.a;
   /* el segundo toque de un doble toque no salta dos canciones ni pone dos veces (solo estas tres: repetir o el infinito si admiten toques seguidos),
      y justo al cerrarse una hoja no cae en lo que habia detras */
-  if(ahora-(D.cerro||0)<350||/^(pausa|saltar|regresar)$/.test(da)&&ahora-(D.repEn||0)<600)return;
-  if(/^(saltar|poner|pon-disco)$/.test(da)){const cl=da+'|'+(el.dataset.ref||el.dataset.v||'');if(cl==D.ulToque&&ahora-D.ulEn<1500)return;D.ulToque=cl;D.ulEn=ahora}
+  if(performance.now()-D.cerro<350)return;   /* (no con la hora del telefono: si la corrigen hacia atras, la pagina se quedaba sorda) */
+  const en=e.timeStamp,cerca=D.toq&&Math.hypot(e.clientX-D.toq.x,e.clientY-D.toq.y)<40;
+  if(e.detail&&en-D.repVe<(cerca?600:200))return;
+  D.toq={x:e.clientX,y:e.clientY};D.clicEn=en;
+  if(/^(saltar|poner|pon-disco)$/.test(da)){const cl=da+'|'+(el.dataset.ref||el.dataset.v||'');if(cl==D.ulToque&&en-D.ulEn<1500)return;D.ulToque=cl;D.ulEn=en}
   const f=A[da];if(f&&(E||da=='atras'))f(el)});
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id=='q')escrito(t.value);
@@ -1186,11 +1194,11 @@ function quita(i){
     if(d&&d.hay)avisa('Quitada: '+esc(d.t),'Deshacer',()=>manda('api/pedir/deshacer'),d.seg*1000)})}
 document.addEventListener('pointerdown',e=>{
   D.dedo=Date.now();
-  if(arrastre&&e.isPrimary)suelta(true);   /* (un dedo nuevo y solo: el de antes ya no esta) */
+  if(arrastre&&e.isPrimary){suelta(true);D.arrastro=0}   /* (un dedo nuevo y solo: el de antes ya no esta) */
   if(e.button>0||!E||arrastre)return;
   const br=e.target.closest('[data-bar]');
   const rh=vista()=='rep'&&!hojaAct()&&e.target.closest('.rh,.rg');
-  if(rh){arrastre={baja:1,y:e.clientY,dy:0,id:e.pointerId,t0:Date.now()};return}
+  if(rh){arrastre={baja:1,y:e.clientY,dy:0,id:e.pointerId,v:0,vy:0,vt:e.timeStamp};return}
   if(br){arrastre={br:br,id:e.pointerId};try{br.setPointerCapture(e.pointerId)}catch(x){}barraPon(e);return}
   const ca=e.target.closest('#lista .ca');if(!ca||!P())return;
   const asa=!!e.target.closest('.asa');
@@ -1218,7 +1226,8 @@ function barraPon(e){
 document.addEventListener('pointermove',e=>{
   const a=arrastre;if(!a||e.pointerId!=a.id)return;
   if(a.br){barraPon(e);return}
-  if(a.baja){a.dy=Math.max(0,e.clientY-a.y);if(a.dy>8)a.va=true;if(a.va)$('#v').style.transform=`translateY(${a.dy}px)`;return}   /* jalar el reproductor hacia abajo lo cierra */
+  if(a.baja){a.dy=Math.max(0,e.clientY-a.y);if(a.dy>8)a.va=true;if(a.va)$('#v').style.transform=`translateY(${a.dy}px)`;
+    const dt=e.timeStamp-a.vt;if(dt>=40){a.v=(a.dy-a.vy)/dt;a.vt=e.timeStamp;a.vy=a.dy}return}   /* jalar el reproductor hacia abajo lo cierra */
   a.dx=e.clientX-a.x;a.dy=e.clientY-a.y;
   if(a.asa){
     a.cy=e.clientY;a.movio=1;llevaPon(a);return}
@@ -1231,11 +1240,11 @@ function caeEn(ks,de,d){
   for(let j=d-1;n<0&&j>=0;j--)if(v.includes(o[j]))n=v.indexOf(o[j])+1;
   for(let j=d;n<0&&j<o.length;j++)n=v.indexOf(o[j]);
   return n<0?lugarDe(k):n}
-function suelta(cancelado){
+function suelta(cancelado,e){
   const a=arrastre;if(!a)return;arrastre=null;
-  if(a.br){if(a.br.dataset.bar=='aj'&&a.val){const d=a.br.dataset;ajPon(d.t,d.f,a.val.n,a.val.v)}pinta();return}
-  if(a.va)D.arrastro=Date.now();
-  if(a.baja){if(a.va&&!cancelado&&(a.dy>90||a.dy>30&&a.dy/(Date.now()-a.t0)>.5))repBaja();else $('#v').style.transform='';pinta();return}
+  if(a.br){if(a.br.dataset.bar=='aj'&&a.val){const d=a.br.dataset;if(!cancelado)ajPon(d.t,d.f,a.val.n,a.val.v);else if(vista()=='sec')ajCarga(true)}pinta();return}
+  if(a.va)D.arrastro=performance.now();
+  if(a.baja){const v=e&&e.timeStamp-a.vt<100?a.v:0;if(a.va&&!cancelado&&(a.dy>90?v>-.2:a.dy>30&&v>.3))repBaja();else $('#v').style.transform='';pinta();return}
   caja().classList.remove('mu');if(a.asa)a.ls.forEach(x=>{x.style.transform=''});
   a.ca.classList.remove('ag','mv');a.ca.style.transform='';const ro=a.ca.querySelector('.ro');if(ro)ro.style.transform='';
   if(!cancelado&&P()){
@@ -1245,14 +1254,14 @@ function suelta(cancelado){
     else if(i<0&&(a.asa?a.movio:a.dx<-110)){const s=suena();avisa(s&&s.t==a.t?'Esa ya empezó a sonar.':'Esa ya no está en la fila.')}}
   pinta()}
 /* (solo el dedo que lo lleva: otro que se levanta no lo suelta) */
-document.addEventListener('pointerup',e=>{if(arrastre&&e.pointerId==arrastre.id)suelta(false)});
+document.addEventListener('pointerup',e=>{if(arrastre&&e.pointerId==arrastre.id)suelta(false,e)});
 document.addEventListener('pointercancel',e=>{if(arrastre&&e.pointerId==arrastre.id)suelta(true)});
 document.addEventListener('contextmenu',e=>{if(arrastre)e.preventDefault()});
 
 /* ---------------------------------------------------------------- los relojes */
 /* al acabar la cancion (o mientras la que sigue se abre) se pregunta cada segundo, no cada 2,5: el nombre nuevo sale antes. Con tope, por si no llega */
 function prisa(){
-  const t=tiempo(),q=suena()&&!quieta()&&(!t||!t.dur||t.pos>=t.dur-.2);
+  const t=tiempo(),q=suena()&&!quieta()&&(+C().espera||!t||!t.dur||t.pos>=t.dur-.2);
   if(!q){D.prisa=0;return}
   D.prisa=(D.prisa||0)+1;if(D.prisa<20&&D.prisa%2==0&&!vuelo)lee()}
 function latido(){

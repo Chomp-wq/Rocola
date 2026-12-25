@@ -155,12 +155,12 @@ def escena_orillas():
     A.si('apagon en pausa: vuelve SIN pausa, la misma fila y los mismos creditos', A.espera(lambda: titulo() == 'Corto' and pos() >= 1, 40) and en_pausa() == 0 and (titulo(), cola(), A.creditos()) == antes and A.creditos() == cr, (antes, titulo(), cola(), A.creditos(), fiesta()))
     r.cierra()
 
-def escena_spotify():
-    print('== spotify (Soloist FALSO que al pausar tira lo que no se habia leido)')
+# vacia: si al pausar Soloist tira lo que no se habia leido (como el de verdad, hasta donde se sabe) o se lo queda (25-12-2026: asi se esperaban los dos)
+def con_spotify(nombre, vacia, mas):
     api, falso = os.environ.get('API', '/tmp/g1tel-api'), os.environ.get('FALSO', '/tmp/g1tel-falso')
     if not (os.path.exists(api + '/api-falsa.dll') and os.path.exists(falso + '/soloist-falso.dll')):
-        A.si('estan la API falsa y el Soloist falso compilados', False, (api, falso)); return
-    r = A.Rocola('spotify', ajustes=fiesta_puesta('spotify=1\r\n'))
+        A.si('estan la API falsa y el Soloist falso compilados', False, (api, falso)); return None, None, None
+    r = A.Rocola(nombre, ajustes=fiesta_puesta('spotify=1\r\n'))
     with open(os.path.join(r.d, 'rocola_spotify_api.txt'), 'w') as f: f.write('client_id=id-de-prueba\nclient_secret=secreto-de-prueba\n')
     os.chmod(os.path.join(r.d, 'rocola_spotify_api.txt'), 0o600)
     puerto = A.PUERTO + 9; od = os.path.join(r.dir, 'api'); so = os.path.join(r.dir, 'soloist'); os.makedirs(od); os.makedirs(so)
@@ -168,9 +168,31 @@ def escena_spotify():
     atexit.register(ap.kill)
     A.espera(lambda: os.path.exists(od + '/listo'), 20)
     B = 'http://127.0.0.1:%d' % puerto
-    r.extra = {'ROCOLA_SPOTIFY_API': B + '/v1', 'ROCOLA_SPOTIFY_CUENTAS': B, 'ROCOLA_CATALOGO_URL': B + '/catalogo', 'ROCOLA_PORTADAS_CATALOGO': B, 'ROCOLA_SOLOIST_DATOS': so,
+    r.extra = dict({'ROCOLA_SPOTIFY_API': B + '/v1', 'ROCOLA_SPOTIFY_CUENTAS': B, 'ROCOLA_CATALOGO_URL': B + '/catalogo', 'ROCOLA_PORTADAS_CATALOGO': B, 'ROCOLA_SOLOIST_DATOS': so,
                'ROCOLA_SOLOIST_BIN': os.path.join(G, '..', 'spotify-xp', 'vigilante-falso.sh'), 'SOLOIST_FALSO_BIN': falso, 'SOLOIST_FALSO_LOG': r.dir + '/falso.txt',
-               'VIGILANTE_FALSO_LOG': r.dir + '/vigilante.txt', 'SOLOIST_FALSO_BARRIDO': '1', 'SOLOIST_FALSO_PAUSA_VACIA': '1', 'SOLOIST_FALSO_COLCHON_MS': os.environ.get('COL', '250'), 'SOLOIST_FALSO_SEG': '100'}
+               'VIGILANTE_FALSO_LOG': r.dir + '/vigilante.txt', 'SOLOIST_FALSO_BARRIDO': '1', 'SOLOIST_FALSO_PAUSA_VACIA': vacia, 'SOLOIST_FALSO_COLCHON_MS': os.environ.get('COL', '250'), 'SOLOIST_FALSO_SEG': '100'}, **mas)
+    return r, ap, so
+
+# LA MUSICA DE LA CASA (la que se pone desde la app de Spotify): al quitar la pausa sigue la misma, no se queda callada
+def escena_casa(vacia='1'):
+    print('== casa (musica desde la app de Spotify; al pausar Soloist %s lo que no se habia leido)' % ('tira' if vacia == '1' else 'se queda con'))
+    r, ap, so = con_spotify('casa' + vacia, vacia, {'SOLOIST_FALSO_GUION': '14:celular:spotify:track:f660d090aa'})
+    if r is None or not r.arranca(): return
+    A.pide('POST', 'api/spotify', on=1)
+    A.si('suena la de la casa', A.espera(lambda: A.estado()['suena'].get('deLaCasa') and pos() >= 3, 50), (titulo(), pos()))
+    cual = titulo()
+    for seg in (3, 9):
+        pausa(1); time.sleep(seg); p = pos(); pausa(0); t0 = time.time()
+        ok = A.espera(lambda: pos() >= p + 2, 14)
+        A.si('pausa de %g s: sigue la misma desde %g (tardo %.1f s)' % (seg, p, time.time() - t0), ok and titulo() == cual and time.time() - t0 < 8, (p, pos(), titulo(), A.estado()['suena']))
+        time.sleep(2)
+    time.sleep(6); A.si('... y a los 8 s ahi va', titulo() == cual and pos() >= p + 7, (p, pos(), titulo()))
+    r.cierra(); ap.kill()
+
+def escena_spotify(vacia='1'):
+    print('== spotify (Soloist FALSO que al pausar %s lo que no se habia leido)' % ('tira' if vacia == '1' else 'se queda con'))
+    r, ap, so = con_spotify('spotify' + vacia, vacia, {})
+    if r is None: return
     if not r.arranca(): return
     def bita(): return ''.join(open(f, encoding='utf-8', errors='replace').read() for f in glob.glob(r.d + '/rocola_os_bitacora*.txt'))
     j = {}
@@ -230,6 +252,6 @@ def escena_spotify():
     r.cierra(); ap.kill()
 
 for e in ESCENAS:
-    {'mp3': escena_mp3, 'orillas': escena_orillas, 'spotify': escena_spotify}[e]()
+    {'mp3': escena_mp3, 'orillas': escena_orillas, 'spotify': escena_spotify, 'spotify0': lambda: escena_spotify('0'), 'casa': escena_casa, 'casa0': lambda: escena_casa('0')}[e]()
 print('BIEN %d  MAL %d' % (A.bien, A.mal))
 sys.exit(1 if A.mal else 0)

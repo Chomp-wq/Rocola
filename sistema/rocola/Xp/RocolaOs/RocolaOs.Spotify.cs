@@ -125,7 +125,7 @@ namespace Rocola
         // (la pausa del modo fiesta, RocolaOs.FiestaPausa.cs; solo el hilo de Spotify) sonaba al pausar; desde cuando espera a su «play»; y el
         // camino de la cortada va prestado (su oportunidad vuelve)
         internal bool PausaSono, PorPausa; internal long SeekSonidoMs, PrincipioDesdeMs;
-        internal long SigueDesdeMs, SigueEscrito;
+        internal long SigueDesdeMs, SigueEscrito; internal bool SigueOtraVez;
         // (24-11-2026, revision de mejoras) Soloist se estaba reiniciando (fase del vigilante «esperando» o «arrancando») al cortarse: la
         // ventana de seguir es de 60 s y no de 15 (y la seguridad de la fuente, a la par); la regla de devolver el credito no cambia
         internal volatile bool ContinuaLarga;

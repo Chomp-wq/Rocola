@@ -93,7 +93,8 @@ namespace Rocola
             double s = -1; try { if (reader != null) s = reader.CurrentTime.TotalSeconds; } catch { }
             RocolaOs.Apunta(RocolaOsFiestaFuncion, (si ? "en pausa" : "sigue") + " (" + quien + ", " + DateTime.Now.ToString("H:mm:ss", CultureInfo.InvariantCulture) + ")"
                 + (nowPlaying != null ? ": «" + TfTitulo(nowPlaying) + "»" + (s >= 0 ? " en el s " + s.ToString("0", CultureInfo.InvariantCulture) : "") : "") + "; creditos " + credits);
-            rocolaOsPausaPos = si && s >= 0 ? s : -1;
+            if (si) rocolaOsPausaPos = s;   // (al seguir se queda: es el que se ensena mientras Spotify vuelve a sonar)
+            else { rocolaOsPausaSigueCual = nowPlaying; rocolaOsPausaSigueDe = RocolaOsPausaSegundo(); }
             vigiaQuietos = 0; vigiaLeido = -1;
             RocolaOsSpotify.PausaFiestaAvisa();
             CambioElPanelDeReposo();
@@ -131,6 +132,17 @@ namespace Rocola
         {   // (en Spotify, lo que de verdad llego: CurrentTime tambien cuenta el silencio de cuando Soloist no vuelve)
             try { RocolaOsFuenteSpotify f = reader as RocolaOsFuenteSpotify; return f != null ? f.SonidoSeg : reader != null ? reader.CurrentTime.TotalSeconds : -1; } catch { return -1; }
         }
+        // AL SEGUIR UNA DE SPOTIFY, ¿aun no vuelve a sonar? (el celular no hace caminar el segundo ni la letra: antes se adelantaban hasta 3 s y se regresaban)
+        private const int PausaSigueTopeMs = 15000;
+        private double rocolaOsPausaSigueDe; private PlayItem rocolaOsPausaSigueCual;
+        private bool RocolaOsPausaEspera()
+        {
+            if (RocolaOsPausaFiesta.Quiere || nowPlaying == null || !ReferenceEquals(nowPlaying, rocolaOsPausaSigueCual)) return false;
+            if (RocolaOsPausaFiesta.Calla) return true;
+            if (Environment.TickCount64 - RocolaOsPausaFiesta.DesdeMs < PausaSigueTopeMs && reader is RocolaOsFuenteSpotify && RocolaOsPausaSegundo() < rocolaOsPausaSigueDe + 0.3) return true;
+            rocolaOsPausaSigueCual = null;   // (ya volvio)
+            return false;
+        }
         private bool RocolaOsPausaAunMuda() { return rocolaOsPausaBotonCual != null && (nowPlaying == null || (ReferenceEquals(nowPlaying, rocolaOsPausaBotonCual) && RocolaOsPausaSegundo() < rocolaOsPausaBotonDe + 0.5)); }
 
         // lo que se agrega al estado de la fiesta (solo lo ve el dueno)
@@ -150,6 +162,7 @@ namespace Rocola
         private const int SigueCuadros = 4410;                                   // 0,1 s ya escrito (con la primera miga quedaba un hueco de 60 ms)
         internal const int SigueFirmeMs = 1500;                                  // y cuanto se esperan sus avisos atrasados (un «paused» de la pausa anterior no es un corte)
         internal const int SigueEsperaMs = 2500;                                 // cuanto tiene Soloist para volver a sonar con su «play»
+        internal const int SigueCasaMs = 10000;                                  // y con la musica de la casa (la de la app de Spotify), que no se puede retomar: se le pide otra vez y se le espera mas
         private static volatile bool pausaFiestaPuesta; private static volatile bool pausaFiestaDatos;
         internal static bool PausaFiestaEnSoloist { get { return pausaFiestaDatos; } }   // (la que suena es de Spotify y Soloist esta en pausa)
         private static long pausaFiestaOtraMs;
@@ -203,8 +216,11 @@ namespace Rocola
                     {   // desde donde se quedo la ROCOLA (la pausa de Soloist tira lo que ya habia escrito): seek ahi y play, y la fuente se re-ancla en lo que llegue
                         int pos = Volatile.Read(ref p.PosicionMs);
                         long e = Anillo.Escrito;
-                        p.SigueDesdeMs = ahora; p.SigueEscrito = e; p.SeekMandadoMs = 0;   // (si no deja este seek, sigue por donde iba: no desde cero)
+                        p.SigueDesdeMs = ahora; p.SigueOtraVez = false; p.SigueEscrito = e; p.SeekMandadoMs = 0;   // (si no deja este seek, sigue por donde iba: no desde cero)
                         Volatile.Write(ref p.AnclaPosMs, pos); Interlocked.Exchange(ref p.Ancla, e);
+                        // (25-12-2026) lo que quedo escrito sin leer se suelta YA: mientras la salida espera nadie lee, y si «pause» no lo tiro Soloist no tiene donde
+                        // escribir (los dos se esperaban 2,5 s, y la musica de la casa se acababa). El ancla de arriba lo iba a tirar de todos modos
+                        if (RocolaOsPausaFiesta.Calla) Anillo.SaltaA(e);
                         Manda(OrdenSeek(pos)); Manda(Orden("play")); Apunta("sigue " + p.Uri + ": seek a " + Seg(pos) + " s y play");
                     }
                     else PausaFiestaRetoma(p, ahora, st.Ws && st.Sesion ? "Soloist inactivo o con otra cosa" : "Soloist sin sesion o caido");
@@ -223,7 +239,15 @@ namespace Rocola
             bool da = Anillo.Escrito - p.SigueEscrito >= SigueCuadros;
             if (da) RocolaOsPausaFiesta.EsperaDatos(false);
             if (st.Ws && st.Sesion && da && ahora - p.SigueDesdeMs >= SigueFirmeMs && (st.Status == "playing" || st.Status == "buffering") && EsLaSuya(p, st)) { p.SigueDesdeMs = 0; p.UltimoEscritoMs = ahora; return false; }
-            if (ahora - p.SigueDesdeMs > SigueEsperaMs) PausaFiestaRetoma(p, ahora, "no volvio a sonar con su play");
+            if (ahora - p.SigueDesdeMs > SigueEsperaMs)
+            {   // (25-12-2026) la de la casa se acababa aqui y el bar se quedaba callado
+                if (p.DeLaCasa && !da && st.Ws && st.Sesion && EsLaSuya(p, st) && ahora - p.SigueDesdeMs < SigueCasaMs)
+                {
+                    if (!p.SigueOtraVez) { p.SigueOtraVez = true; Manda(Orden("play")); Apunta("la musica de la casa no volvio a sonar con su play: se le pide otra vez"); }
+                    return true;
+                }
+                PausaFiestaRetoma(p, ahora, "no volvio a sonar con su play");
+            }
             return true;
         }
         // EL CAMINO DE LA CORTADA (activate, play y seek a donde iba), prestado: al volver a sonar su oportunidad sigue siendo suya (PorPausa)
