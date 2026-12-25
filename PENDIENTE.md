@@ -241,6 +241,13 @@ Piso: 30 cuadros por segundo en la peor escena; la meta es 60. Lo hecho y lo des
 - **Lo decide el dueño, porque se notaría:** que el celular pregunte menos seguido con la página abierta; que la biblioteca se vuelva a leer menos veces tras un cambio; la aurora en menos cuadros (solo si faltara fuerza).
 - **Ideas que decide el dueño:** «Los Bukis» también por la B; un botón «Ya vamos a cerrar»; dedicatorias desde el celular; la lista de «Lo que buscaron y no hubo»; sugerir «No me acuerdo quién canta» cuando el buscador no encuentra nada.
 
+## 9b. Fallas chicas halladas el 24-12-2026 probando la 61 (ya estaban en la 60; para la siguiente)
+- **Dos «saltar» casi a la vez desde dos celulares** (0 a 40 ms): el segundo cae en una canción que apenas se abre y su crédito no vuelve (`TfSaltaDevuelve`, `r == null`). Cuidado: si el archivo ya falló, el crédito ya se devolvió.
+- **Un MP3 cortado a 1 KB** termina en 0,1 s, no devuelve el crédito ni queda como dañado.
+- **El infinito callado hasta 18 s** si se salta una recién empezada y Spotify contesta lento o que no la tiene (`InfinitoFila.cs`): con la rocola callada, el latido no encarga otra mientras «piensa».
+- **Soloist congelado:** 16 a 20 s callada antes de rendirse (`NoEmpiezaMs`); bajarlo solo tras medir con el Spotify de verdad.
+- Con el modo billar APAGADO, un valor NaN se quedaría pegado en el ecualizador (solo metido a mano).
+
 ## 10. Lo que quedó de la 59 para después de la fiesta (23-12-2026)
 - **Canciones que entran bajitas (`pico_real`, apagado):** ya no pasa el techo con «Golpes sueltos». Falta mandarle los tres pares al dueño para que decida. Solo ayuda a unas pocas (9 de 124 suben más de 1,5 dB).
 - **Cielo nuevo:** queda alrededor del 17 % de los pedacitos sueltos de nube, casi todos muy chicos; solo si se notan en el bar. El sol de la mañana y la tarde ahora es crema y no rosa: si al dueño no le gusta, se quita solo el commit 78334aa3.
