@@ -230,14 +230,10 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
   - El dueno (22-12-2026): «Sí, hazme la maqueta para la 60», «Si queda para la 59 mejor que entre en la 59», «Haz que sea lo más preciso posible, revisa como está hecho el AKINATOR de verdad, ve si hay alguna base de datos gratuita». Maqueta jugable hecha (172 artistas). APROBADA el 22-12-2026: «No me acuerdo quién canta» y 8 portadas («Sí, prográmalo con las 8 portadas»). Se agrega: mas datos por artista, aprender de cada partida (contando) y la cancion mas conocida junto a cada portada.
   - Fuentes con permiso para un negocio: Wikidata, lo principal de MusicBrainz, las copias de Discogs y ListenBrainz (CC0). No: Last.fm, generos y etiquetas de MusicBrainz (no comerciales), ni el servicio de Akinator.
 
-## 8c. PAUSAR Y SEGUIR EN EL MODO FIESTA (pedido el 24-12-2026, en plena fiesta; para la siguiente a la 62)
-- El dueño: «Para la siguiente version, agrega poder pausar y despausar canciones en el modo fiesta.»
-- Solo con el modo fiesta encendido. La canción sigue donde iba, sea MP3 o Spotify; nadie pierde crédito ni fila; lo que se pida en pausa espera en la fila. Si se acaba la fiesta, se quita la pausa sola.
-- Falta que el dueño escoja en la maqueta: dónde va el botón, si el encargado también puede y qué pasa si se olvida.
-## 8d. «REPETIR» NO SE PUEDE APAGAR EN LA FIESTA (falla de la 59 a la 62, vista por el dueño el 24-12-2026)
-- «Lo prendí por accidente y ya no puedo apagarlo.» Con «Repetir la lista» puesto y canciones LIBRES de invitados esperando, el botón pide pasar a «Repetir 1», la rocola contesta «Hay canciones pagadas en la fila: van primero» y se queda igual. La página solo mira `por=='moneda'` y las libres (y las regresadas) llegan como `nada`; la rocola sí las cuenta (`C59HayPagada`).
-- Arreglo para la siguiente: que la rocola, si le piden «Repetir 1» con canciones de clientes o invitados esperando, lo APAGUE en vez de negarse; la página, igual. Prueba con libres, regresadas y pagadas.
-- Repetido aquí con el programa de la 62. Mientras: dos toques muy rápidos (7 de 20 veces) o esperar a que no quede ninguna de invitado (ahí sí se apaga con dos toques).
+## 8c. LA SIGUIENTE A LA 62 (rama `j63`, sin publicar): pausa de la fiesta, «Repetir», la nieve y el invitado como título
+- Hecho y probado aquí (HISTORIA, 25-12-2026). Falta que el dueño escoja dónde va el botón de Pausar: junto a «Poner» (así está) o en el centro; si el encargado también puede pausar (hoy no); y si quiere el letrerito en «Sigue sonando» cuando el infinito aún no escoge («Las escoge cuando empiece la última de la fila»).
+- En el bar: pausar una de Spotify de verdad 1 s, 10 s y 10 minutos, y seguir; pausar en el último segundo; oír si hay chasquido.
+- Sin arreglar (de antes): al volver la tarjeta USB con una de Spotify puede oírse un cuarto de segundo del principio; una rocola abierta al instante de un cierre forzado se conectó una vez al Soloist viejo y calló 30 s (no se repitió).
 
 ## 9. Rendimiento: la búsqueda del 24-12-2026 está HECHA (la 61); lo que queda
 Piso: 30 cuadros por segundo en la peor escena; la meta es 60. Lo hecho y lo descartado por medida, en `HISTORIA.md` (24-12-2026, «MAS RENDIMIENTO DE CPU Y GPU»).
