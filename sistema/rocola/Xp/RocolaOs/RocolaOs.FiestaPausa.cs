@@ -24,7 +24,7 @@ namespace Rocola
         internal static volatile bool Quiere;
         // AL SEGUIR UNA DE SPOTIFY la salida espera a que Soloist vuelva a dar sonido (como mucho EsperaDatosMs: nunca se queda muda): si no, lo primero
         // que pide la cadena sale vacio y ese hueco se oye un segundo despues
-        internal const int EsperaDatosMs = 1500;
+        internal const int EsperaDatosMs = RocolaOsSpotify.SigueEsperaMs;   // (lo mismo que se le da a Soloist antes de retomar: que no suelte lo guardado y vuelva a callar)
         private static long esperaDatosHasta;
         internal static void EsperaDatos(bool si) { Interlocked.Exchange(ref esperaDatosHasta, si ? Environment.TickCount64 + EsperaDatosMs : 0); }
         internal static bool Calla { get { if (Quiere) return true; long h = Interlocked.Read(ref esperaDatosHasta); return h != 0 && Environment.TickCount64 < h; } }
@@ -117,12 +117,18 @@ namespace Rocola
         private long rocolaOsPausaBotonHasta;   // (el segundo toque de quien no oyo nada todavia, o un rebote, no salta la pagada)
         private bool RocolaOsPausaBoton()
         {
-            if (Environment.TickCount64 < rocolaOsPausaBotonHasta) return true;
-            if (!RocolaOsPausaRevisa()) return false;
-            rocolaOsPausaBotonHasta = Environment.TickCount64 + PausaBotonMs;
+            long ahora = Environment.TickCount64;
+            if (!RocolaOsPausaRevisa()) return ahora < rocolaOsPausaBotonHasta || (ahora < rocolaOsPausaBotonHasta + PausaBotonMudaMs && RocolaOsPausaAunMuda());
+            rocolaOsPausaBotonHasta = ahora + PausaBotonMs; rocolaOsPausaBotonDe = RocolaOsPausaSegundo(); rocolaOsPausaBotonCual = nowPlaying;
             RocolaOsPausaQuita("el boton SALTAR");
             return true;
         }
+        // si Spotify tarda en volver (sin sesion, retomando), pasados los 1,5 s se sigue ignorando hasta 6 s MIENTRAS sea la misma y no haya avanzado 0,5 s:
+        // quien aprieta otra vez porque no oye nada no pierde la pagada
+        private const int PausaBotonMudaMs = 4500;
+        private double rocolaOsPausaBotonDe; private PlayItem rocolaOsPausaBotonCual;
+        private double RocolaOsPausaSegundo() { try { return reader != null ? reader.CurrentTime.TotalSeconds : -1; } catch { return -1; } }
+        private bool RocolaOsPausaAunMuda() { return rocolaOsPausaBotonCual != null && ReferenceEquals(nowPlaying, rocolaOsPausaBotonCual) && RocolaOsPausaSegundo() < rocolaOsPausaBotonDe + 0.5; }
 
         // lo que se agrega al estado de la fiesta (solo lo ve el dueno)
         private void RocolaOsPausaEstado(StringBuilder b)
@@ -154,7 +160,7 @@ namespace Rocola
             bool quiere = RocolaOsPausaFiesta.Quiere;
             if (quiere && !pausaFiestaPuesta && ahora - RocolaOsPausaFiesta.DesdeMs >= PausaEsperaMs)
             {
-                pausaFiestaPuesta = true;
+                pausaFiestaPuesta = true; pausaFiestaOtraMs = ahora;   // (Soloist tarda en decir «paused»: sin esto le llegaba el «pause» dos veces)
                 for (int i = 0; i < vivas.Count; i++)
                 {
                     RocolaOsSpotifyPeticion p = vivas[i];
@@ -227,6 +233,18 @@ namespace Rocola
             p.Continuada = true; p.ContinuaMotivo = RocolaOsSpotifyPeticion.Parada; p.ContinuaDesdeMs = ahora; p.ContinuaMandada = false; p.ContinuaLarga = SoloistReiniciandose;
             Apunta("tras la pausa, " + p.Uri + " se retoma desde el s " + Seg(Volatile.Read(ref p.PosicionMs)) + " (" + porque + ")");
             MandaSeguir(p, ahora);
+        }
+        // al retomar tras la pausa va «play» (desde el s 0) y luego «seek»: lo primero que escribe Soloist puede ser el principio de la cancion. Se
+        // tira lo que escriba en sus primeros PrincipioMs (o se espera, como mucho 2,5 s, a que empiece). false: ya puede sonar
+        private const int PrincipioMs = 300;
+        private static bool PausaFiestaPrincipio(RocolaOsSpotifyPeticion p, long ahora)
+        {
+            if (!p.PorPausa || p.SeekMandadoMs == 0 || p.SeekSonidoMs < 0) return false;   // (no viene de una pausa; Soloist no dejo el seek; ya esta)
+            long e = Anillo.Escrito;
+            if (p.SeekSonidoMs == 0 && e > Interlocked.Read(ref p.EscritoAlPedir)) p.SeekSonidoMs = ahora;
+            if (p.SeekSonidoMs == 0 ? ahora - p.SeekMandadoMs < SigueEsperaMs : ahora - p.SeekSonidoMs < PrincipioMs) return true;
+            p.SeekSonidoMs = -1; Interlocked.Exchange(ref p.EscritoAlPedir, e);
+            return false;
         }
     }
 }

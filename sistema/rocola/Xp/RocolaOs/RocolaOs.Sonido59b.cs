@@ -59,6 +59,7 @@ namespace Rocola
         internal void Pasa(Span<float> d, int n, int hz)
         {
             int cuadros = d.Length / 2, r = Math.Max(1, hz / 200);
+            if (pega && n == 0 && enHueco) { pega = false; cola = 0; }   // (no habia nada que pegar: lo ultimo baja en 5 ms, como en cualquier hueco)
             if (n > 0 && enHueco) { enHueco = false; sube = 1; }
             if (sube > 0)
             {

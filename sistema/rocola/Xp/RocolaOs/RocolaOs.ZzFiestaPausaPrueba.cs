@@ -86,7 +86,7 @@ namespace Rocola
             long t0 = Environment.TickCount64; RocolaOsPausaFiesta.EsperaDatos(true);
             si("esperando a Soloist sigue callada", RocolaOsPausaFiesta.Calla);
             while (RocolaOsPausaFiesta.Calla && Environment.TickCount64 - t0 < 4000) System.Threading.Thread.Sleep(20);
-            si("pero nunca se queda muda: a los " + (Environment.TickCount64 - t0) + " ms sigue sola", !RocolaOsPausaFiesta.Calla && Environment.TickCount64 - t0 < 2500);
+            si("pero nunca se queda muda: a los " + (Environment.TickCount64 - t0) + " ms sigue sola", !RocolaOsPausaFiesta.Calla && Environment.TickCount64 - t0 < 3500);
             RocolaOsPausaFiesta.EsperaDatos(true); RocolaOsPausaFiesta.EsperaDatos(false); si("con sonido (o al saltar) deja de esperar al momento", !RocolaOsPausaFiesta.Calla);
             RocolaOsHuecoSuave h = new RocolaOsHuecoSuave();
             float[] a1 = new float[1024], a2 = new float[1024];
@@ -94,6 +94,14 @@ namespace Rocola
             h.Pasa(a1, 512, hz); h.Pega(); h.Pasa(a2, 512, hz);
             double m = Math.Abs(a2[0] - a1[1022]); for (int i = 2; i < a2.Length; i += 2) m = Math.Max(m, Math.Abs(a2[i] - a2[i - 2]));
             si("lo de antes y lo de despues se cruzan en 5 ms, sin golpe ni hueco (salto maximo " + m.ToString("0.0000") + ")", m < 0.01 && a2[1022] == -0.5f);
+            // si tras la pausa la primera lectura llega vacia (Soloist tarda), lo ultimo baja en 5 ms: nada de cortarlo de golpe
+            h = new RocolaOsHuecoSuave();
+            for (int i = 0; i < a1.Length; i++) { a1[i] = 0.5f; a2[i] = 0f; }
+            h.Pasa(a1, 512, hz); h.Pega(); h.Pasa(a2, 0, hz);
+            m = Math.Abs(a2[0] - a1[1022]); for (int i = 2; i < a2.Length; i += 2) m = Math.Max(m, Math.Abs(a2[i] - a2[i - 2]));
+            for (int i = 0; i < a1.Length; i++) a1[i] = 0.5f;
+            h.Pasa(a1, 512, hz); double m2 = Math.Abs(a1[0] - a2[1022]); for (int i = 2; i < a1.Length; i += 2) m2 = Math.Max(m2, Math.Abs(a1[i] - a1[i - 2]));
+            si("pegar y que no llegue nada: baja en 5 ms y lo que vuelve sube en 5 ms (salto maximo " + Math.Max(m, m2).ToString("0.0000") + ")", Math.Max(m, m2) < 0.01 && a2[1022] == 0f && a1[1022] == 0.5f);
             Console.WriteLine(mal == 0 ? "TODO BIEN" : "FALLAN " + mal);
             return mal == 0 ? 0 : 1;
         }
