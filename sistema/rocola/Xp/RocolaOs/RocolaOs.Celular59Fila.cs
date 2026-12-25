@@ -88,7 +88,7 @@ namespace Rocola
             double va = -1, todo = -1;
             try { if (nowPlaying != null && reader != null) { va = reader.CurrentTime.TotalSeconds; todo = reader.TotalTime.TotalSeconds; } } catch { }
             if (RocolaOsPausaFiesta.Quiere && rocolaOsPausaPos >= 0 && va >= 0) va = rocolaOsPausaPos;   // (en pausa el numero no camina)
-            if (todo > 0 && va >= 0) b.Append("\"pos\":").Append(TelN((long)Math.Round(va))).Append(",\"dur\":").Append(TelN((long)Math.Round(todo))).Append(',');
+            if (todo > 0 && va >= 0) b.Append("\"pos\":").Append(va.ToString("0.0", CultureInfo.InvariantCulture)).Append(",\"dur\":").Append(TelN((long)Math.Round(todo))).Append(',');
             if (RocolaOsPausaFiesta.Quiere) b.Append("\"quieta\":1,");   // (el encargado no ve la fiesta: sin esto no sabe que esta en pausa)
             if (encargado) return;
             b.Append("\"aleatorio\":").Append(c59Aleatorio).Append(",\"repetir\":").Append(c59Repetir).Append(",\"rep1\":").Append(C59HayPagada() ? 0 : 1).Append(',');   // (rep1: si se puede repetir solo la que suena)

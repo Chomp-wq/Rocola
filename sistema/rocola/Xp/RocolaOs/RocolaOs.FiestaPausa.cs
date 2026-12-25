@@ -48,7 +48,7 @@ namespace Rocola
         internal const string RocolaOsPausaLetrero = "EN PAUSA";   // (la maqueta la vera el dueno: el texto, solo aqui)
         internal const string RocolaOsPausaLetreroXp = "E N   P A U S A";   // (el mismo, para el reposo de antes: letra separada como «A H O R A   S U E N A»)
         private const int PausaBotonMs = 1500;
-        private int rocolaOsPausaPos = -1;         // el segundo que ensena el celular: el de cuando se pauso
+        private double rocolaOsPausaPos = -1;         // el segundo que ensena el celular: el de cuando se pauso
         private const bool RocolaOsPausaEncargado = false;         // (si el dueno la quiere para el encargado: true)
 
 #pragma warning disable CA2255
@@ -93,7 +93,7 @@ namespace Rocola
             double s = -1; try { if (reader != null) s = reader.CurrentTime.TotalSeconds; } catch { }
             RocolaOs.Apunta(RocolaOsFiestaFuncion, (si ? "en pausa" : "sigue") + " (" + quien + ", " + DateTime.Now.ToString("H:mm:ss", CultureInfo.InvariantCulture) + ")"
                 + (nowPlaying != null ? ": «" + TfTitulo(nowPlaying) + "»" + (s >= 0 ? " en el s " + s.ToString("0", CultureInfo.InvariantCulture) : "") : "") + "; creditos " + credits);
-            rocolaOsPausaPos = si && s >= 0 ? (int)Math.Round(s) : -1;
+            rocolaOsPausaPos = si && s >= 0 ? s : -1;
             vigiaQuietos = 0; vigiaLeido = -1;
             RocolaOsSpotify.PausaFiestaAvisa();
             CambioElPanelDeReposo();

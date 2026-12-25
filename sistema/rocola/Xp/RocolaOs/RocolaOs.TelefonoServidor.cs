@@ -79,7 +79,13 @@ namespace Rocola
         private static volatile string cuerpoEnc = "";
         // (la 55, T2) el estado reducido de un encargado (sin diario, avisos, perfiles, sistema ni nada del dueno)
         internal static string CuerpoParaEncargado() { CuerpoFresco(true); return cuerpoEnc.Length > 0 ? cuerpoEnc : "\"suena\":{\"hay\":false,\"titulo\":\"\",\"artista\":\"\",\"deLaCasa\":false},\"cola\":0,\"creditos\":0"; }
-        internal static string CuerpoDeEstado(RocolaOsTelefonoEnlazado tel, bool porS) { return RocolaOsTelSeguro.DelTelefono(tel, porS) + (tel.Encargado ? CuerpoParaEncargado() : CuerpoFresco(false)); }
+        internal static string CuerpoDeEstado(RocolaOsTelefonoEnlazado tel, bool porS)
+        {
+            string c = tel.Encargado ? CuerpoParaEncargado() : CuerpoFresco(false);
+            // (25-12-2026) «hace»: los ms que tiene de armada la foto. El segundo y la letra del celular iban hasta un segundo y medio atrasados, y al pausar brincaban
+            long hace = Environment.TickCount64 - (tel.Encargado ? Interlocked.Read(ref cuerpoEncMs) : Interlocked.Read(ref cuerpoMs));
+            return RocolaOsTelSeguro.DelTelefono(tel, porS) + (RocolaOsC59.Activa && hace > 0 && hace < 60000 ? "\"hace\":" + hace.ToString(CultureInfo.InvariantCulture) + "," : "") + c;
+        }
         private static string CuerpoFresco(bool encargado)
         {
             long ahora = Environment.TickCount64;

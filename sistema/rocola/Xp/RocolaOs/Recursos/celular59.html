@@ -211,7 +211,7 @@ async function pide(ruta,metodo,q){
   conexion(true);return{st:r.status,j:j||{}}}
 function estado(j){
   if(!j||!j.suena)return;
-  E=j;EAt=Date.now();
+  E=j;EAt=Date.now()-(+j.hace||0);
   const s=suena(),k=s?s.t+'|'+s.a:'';
   if(k!==cancionAnt){cancionAnt=k;D.letra=null}
   pinta()}
@@ -502,7 +502,7 @@ V.fila=()=>{
    Abajo: la letra, la fila (en el centro) y poner mas canciones. Tocar otra vez la que esta puesta ensena la portada grande y el volumen. Se cierra con la flecha, con el
    regresar del telefono o jalandolo hacia abajo ---- */
 V.rep=x=>{
-  const c=C(),p=P(),s=suena(),m=x.m,q=cola(),n=nCola(),min=minutos(),pa=pausa(),vivo=!!s,sub=pa?'En pausa · '+pausaHace():s?esc(s.a):'Pon una canción cuando quieras.';
+  const c=C(),p=P(),s=suena(),m=x.m,q=cola(),n=nCola(),min=minutos(),pa=pausa(),sub=pa?'En pausa · '+pausaHace():s?esc(s.a):'Pon una canción cuando quieras.';
   const tit=g=>`<div class="e"><div class="${g?'tit':'n2'}"${g?'':' style="font-size:18px"'}>${s?esc(s.t):'No suena nada'}</div><div class="pq${g?'':' ell'}"${g?' style="font-size:17px"':''}>${sub}</div></div>`;
   let h=`<div class="rh" data-k="rh">${m=='tapa'?'<div class="e"></div>':poS(s,60)+tit(0)}<button type="button" class="red" data-a="rep-baja" aria-label="Cerrar">${ic('cae')}</button></div>`;
   if(m=='tapa')h+=`<div class="rm" data-k="rm-tapa"><div class="rg${pa?' qu':''}">${poS(s,0,'',1)}</div><div class="f" style="flex:none;margin-top:14px">${tit(1)}</div></div>`;
