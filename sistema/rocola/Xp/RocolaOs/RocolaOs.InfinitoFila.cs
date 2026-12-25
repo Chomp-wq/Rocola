@@ -693,8 +693,30 @@ namespace Rocola
             {
                 long desde = Volatile.Read(ref rocolaOsInfCalladaMs), pienso = rocolaOsInfPensandoMs;
                 return desde != 0 && pienso != 0 && Environment.TickCount64 - Math.Max(desde, pienso) >= RocolaOsInfSpotifyCalladaMs
-                    && rocolaOsInfIx != null && rocolaOsInfIx.ConMusica.Count > 0 && !RocolaOsInfHayLista();
+                    && rocolaOsInfIx != null && rocolaOsInfIx.ConMusica.Count > 0 && !RocolaOsInfHayLista() && RocolaOsInfHayDeLaTuya();
             }
+        }
+        // ¿la tuya tiene algo que poner en este pedido? Si no (solo corridos, banda de ahora o todo recien sonado) a Spotify no se le quita el tiempo: se
+        // tiraba su busqueda, no habia nada y se empezaba otra vez, con mas silencio que esperandola. Se mira una vez por pedido y solo si ya apura
+        private InfPedido rocolaOsInfPensandoPed, rocolaOsInfTuyaPed;   // (hilo del cerebro)
+        private bool rocolaOsInfTuya;
+        private bool RocolaOsInfHayDeLaTuya()
+        {
+            InfPedido ped = rocolaOsInfPensandoPed; InfIndice ix = rocolaOsInfIx;
+            if (ped == null || ped == rocolaOsInfTuyaPed) return rocolaOsInfTuya;
+            rocolaOsInfTuyaPed = ped; rocolaOsInfTuya = false;
+            bool antes = ped.SpotifyOk; int n = ped.UltimosArtistas.Count;
+            ped.SpotifyOk = false;
+            foreach (string a in ped.SonadosArt) if (!ped.UltimosArtistas.Contains(a)) ped.UltimosArtistas.Add(a);
+            Random azar = new Random();
+            for (int i = 0; i < 20; i++)
+            {
+                InfEleccion e = RocolaOsInfElige(ix, ped, azar, rocolaOsInfNoEstan);
+                if (e.Pieza == null || e.Pieza.Ruta == null) break;
+                if (!RocolaOsInfLeeEtiqueta(ix, e.Pieza)) { rocolaOsInfTuya = true; break; }
+            }
+            ped.SpotifyOk = antes; ped.UltimosArtistas.RemoveRange(n, ped.UltimosArtistas.Count - n);
+            return rocolaOsInfTuya;
         }
         // (la 59) hay otro pedido esperando y lo que se piensa ya no vale (cambio lo puesto): se suelta, para no hacer esperar a la rocola callada
         private bool RocolaOsInfSuelta { get { InfPedido p = Volatile.Read(ref rocolaOsInfPedido); return p != null && p.Vez != rocolaOsInfVezPensando; } }
@@ -738,7 +760,7 @@ namespace Rocola
                     if (ped.Items != null || rocolaOsInfIx == null) rocolaOsInfIx = RocolaOsInfConstruye(ped);
                     InfIndice ix = rocolaOsInfIx;
                     InfEleccion e = null;
-                    rocolaOsInfPensandoMs = Environment.TickCount64;
+                    rocolaOsInfPensandoMs = Environment.TickCount64; rocolaOsInfPensandoPed = ped;
                     RocolaOsInfResuelvePrimera(ped);
                     bool falta; lock (rocolaOsInfCerrojo) falta = rocolaOsInfPensadas.Count < RocolaOsInfPensadasMax;
                     if (!falta && !RocolaOsInfUrge) { lock (rocolaOsInfCerrojo) rocolaOsInfPensando = false; continue; }
@@ -774,7 +796,7 @@ namespace Rocola
                         if (e.Pieza == null) break;
                         // (tu musica sin genero: se lee su etiqueta; si resulta banda, karaoke o navidena, se elige otra vez)
                         if (RocolaOsInfLeeEtiqueta(ix, e.Pieza)) { e = null; continue; }
-                        if (!e.Pieza.PorResolver || ped.Extra) break;   // (las de atras se buscan cuando les toque)
+                        if (!e.Pieza.PorResolver || (ped.Extra && !RocolaOsInfUrge)) break;   // (las de atras se buscan cuando les toque)
                         if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza, ped), rocolaOsInfNoEstan, ped)) break;
                         // (la 59, barrido 2) Spotify contesta pero no la tiene: con la rocola callada (o a la cuarta) ya no se busca mas en este pedido y va la mejor de lo
                         // que ya se tiene. Antes se gastaban las 8 vueltas buscando (22 s) y salia «no se encontro que poner» con tu musica ahi
@@ -807,7 +829,7 @@ namespace Rocola
                     else rocolaOsInfFalloDicho = "";
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsInfFuncion, "elegir la siguiente", ex); lock (rocolaOsInfCerrojo) rocolaOsInfPensando = false; }
-                finally { rocolaOsInfPensandoMs = 0; }
+                finally { rocolaOsInfPensandoMs = 0; rocolaOsInfPensandoPed = null; rocolaOsInfTuyaPed = null; }
             }
         }
         private void RocolaOsInfPonRepuesto(InfIndice ix, InfPedido ped, Random rnd, InfEleccion e)
@@ -826,13 +848,13 @@ namespace Rocola
         // (infinito-3) la primera de las pensadas, sin su cancion de Spotify: se busca ahora (sin llave o sin respuesta sale de la lista, sin tacharla)
         private void RocolaOsInfResuelvePrimera(InfPedido ped)
         {
-            for (int i = 0; i < RocolaOsInfPensadasMax && !rocolaOsInfParar; i++)
+            for (int i = 0; i < RocolaOsInfPensadasMax && !rocolaOsInfParar && !RocolaOsInfSuelta; i++)
             {
                 InfEleccion e; lock (rocolaOsInfCerrojo) e = rocolaOsInfPensadas.Count > 0 ? rocolaOsInfPensadas[0] : null;
                 if (e == null || !e.Pieza.PorResolver) return;
                 if (RocolaOsInfSinTiempo) return;
                 if (RocolaOsInfTrasBuscar(e.Pieza, RocolaOsInfResuelve(e.Pieza, ped), rocolaOsInfNoEstan, ped)) return;
-                if (RocolaOsInfSinTiempo) return;   // (no dio tiempo: se queda en la lista y se busca cuando ya suene algo)
+                if (RocolaOsInfSinTiempo || RocolaOsInfSuelta) return;   // (no dio tiempo: se queda en la lista y se busca cuando ya suene algo)
                 lock (rocolaOsInfCerrojo) rocolaOsInfPensadas.Remove(e);
             }
         }
@@ -884,7 +906,7 @@ namespace Rocola
                 if (rocolaOsInfParar || RocolaOsInfSuelta || RocolaOsInfSinTiempo) return false;
                 Thread.Sleep(100);
             }
-            return !RocolaOsInfSinTiempo;
+            return !RocolaOsInfSinTiempo && !RocolaOsInfSuelta;
         }
         // lo mismo sin esperar la pausa de 3 s entre una y otra (la llave, el freno, la red y el cupo de la hora)
         private bool RocolaOsInfHayCupo(int reserva)
