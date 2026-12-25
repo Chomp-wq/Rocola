@@ -35,6 +35,20 @@ const seg = p.locator('#hoja button', { hasText: 'Seguir' }), hubo = await hasta
 si('«¿Que le pasa?» → «No suena» dice que esta en pausa y ofrece seguir', hubo, (await txt('#hoja')).slice(0, 300)); await foto('que-le-pasa');
 if (hubo) { await seg.first().tap(); si('... y ese boton la pone a seguir', await hasta(async () => +(await srv()).fiesta.pausa.on == 0)) }
 await p.goto(U); await p.waitForSelector(B); await p.locator(B).tap(); await hasta(async () => +(await srv()).fiesta.pausa.on == 1);
+// EL ENCARGADO (no ve la fiesta): su reloj quieto, dice «En pausa» y la letra va al renglon aunque se abra ya en pausa
+if (process.env.U_ENC) {
+  const e = await (await b.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true })).newPage();
+  e.on('pageerror', x => errores.push(x.message));
+  await e.goto(process.env.U_ENC); await e.waitForSelector('[data-k=now]');
+  const tarjeta = async () => e.locator('[data-k=now]').innerText();
+  si('el encargado: su tarjeta dice «En pausa»', await hasta(async () => /En pausa/.test(await tarjeta())), await tarjeta());
+  const r = []; for (let i = 0; i < 6; i++) { r.push(await e.locator('[data-k=now] [data-tp]').first().innerText().catch(() => '')); await e.waitForTimeout(1000) }
+  si('... y su reloj no camina', r[0] != '' && r.every(x => x == r[0]), r);
+  await e.locator('[data-a="ve"][data-v="letra"]').tap(); await e.waitForTimeout(6000);
+  const l = await e.evaluate(() => { const x = document.querySelector('#letra .ver.s'); return { hay: document.querySelectorAll('#letra .ver').length, y: x ? Math.round(x.getBoundingClientRect().top) : null, t: document.querySelector('#v').innerText.slice(0, 120) } });
+  si('... la letra dice «En pausa»' + (l.y == null ? ' (esta cancion no trae renglon marcado)' : ' y el renglon de ahora se ve'), /En pausa/.test(l.t) && (l.y == null || (l.y > 0 && l.y < 700)), l);
+  if (FOTOS) await e.screenshot({ path: FOTOS + '/encargado-letra.png' });
+}
 await pide('api/c59/fiesta?on=0');
 si('al acabar la fiesta se quita la pausa y el boton se va', await hasta(async () => !(await hay()) && !(await p.locator('.enp').count()), 9000));
 si('sin errores en la pagina', !errores.length, errores);

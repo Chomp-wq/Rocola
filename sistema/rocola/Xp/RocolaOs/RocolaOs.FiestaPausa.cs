@@ -127,8 +127,11 @@ namespace Rocola
         // quien aprieta otra vez porque no oye nada no pierde la pagada
         private const int PausaBotonMudaMs = 4500;
         private double rocolaOsPausaBotonDe; private PlayItem rocolaOsPausaBotonCual;
-        private double RocolaOsPausaSegundo() { try { return reader != null ? reader.CurrentTime.TotalSeconds : -1; } catch { return -1; } }
-        private bool RocolaOsPausaAunMuda() { return rocolaOsPausaBotonCual != null && ReferenceEquals(nowPlaying, rocolaOsPausaBotonCual) && RocolaOsPausaSegundo() < rocolaOsPausaBotonDe + 0.5; }
+        private double RocolaOsPausaSegundo()
+        {   // (en Spotify, lo que de verdad llego: CurrentTime tambien cuenta el silencio de cuando Soloist no vuelve)
+            try { RocolaOsFuenteSpotify f = reader as RocolaOsFuenteSpotify; return f != null ? f.SonidoSeg : reader != null ? reader.CurrentTime.TotalSeconds : -1; } catch { return -1; }
+        }
+        private bool RocolaOsPausaAunMuda() { return rocolaOsPausaBotonCual != null && (nowPlaying == null || (ReferenceEquals(nowPlaying, rocolaOsPausaBotonCual) && RocolaOsPausaSegundo() < rocolaOsPausaBotonDe + 0.5)); }
 
         // lo que se agrega al estado de la fiesta (solo lo ve el dueno)
         private void RocolaOsPausaEstado(StringBuilder b)
@@ -212,6 +215,7 @@ namespace Rocola
         private static bool PausaFiestaRetiene(RocolaOsSpotifyPeticion p, long ahora)
         {
             if (RocolaOsPausaFiesta.Quiere || pausaFiestaPuesta) return true;
+            if (p.PorPausa && Volatile.Read(ref p.Fase) == RocolaOsSpotifyPeticion.Suena && ahora - p.ContinuaDesdeMs >= ContinuaGraciaMs) { p.PorPausa = false; p.Continuada = false; }   // (volvio de la pausa: aunque Soloist no avise nada mas)
             if (p.SigueDesdeMs == 0) return false;
             RocolaOsSpotifyEstado st = Estado;
             if (Volatile.Read(ref p.Motivo) != 0 || Volatile.Read(ref p.Fase) != RocolaOsSpotifyPeticion.Suena) { p.SigueDesdeMs = 0; RocolaOsPausaFiesta.EsperaDatos(false); return false; }
@@ -240,9 +244,10 @@ namespace Rocola
         private static bool PausaFiestaPrincipio(RocolaOsSpotifyPeticion p, long ahora)
         {
             if (!p.PorPausa || p.SeekMandadoMs == 0 || p.SeekSonidoMs < 0) return false;   // (no viene de una pausa; Soloist no dejo el seek; ya esta)
+            if (p.PrincipioDesdeMs == 0) p.PrincipioDesdeMs = ahora;   // (desde que Soloist dice que toca)
             long e = Anillo.Escrito;
             if (p.SeekSonidoMs == 0 && e > Interlocked.Read(ref p.EscritoAlPedir)) p.SeekSonidoMs = ahora;
-            if (p.SeekSonidoMs == 0 ? ahora - p.SeekMandadoMs < SigueEsperaMs : ahora - p.SeekSonidoMs < PrincipioMs) return true;
+            if (p.SeekSonidoMs == 0 ? ahora - p.PrincipioDesdeMs < SigueEsperaMs : ahora - p.SeekSonidoMs < PrincipioMs) return true;
             p.SeekSonidoMs = -1; Interlocked.Exchange(ref p.EscritoAlPedir, e);
             return false;
         }

@@ -15,6 +15,7 @@ namespace Rocola
             if (i == 1) { int c = s.IndexOf(s[0] == '(' ? ')' : ']'); if (c > 0 && c < s.Length - 1) return false; }   // «(feat. X) Titulo» si trae titulo
             while (i < s.Length && s[i] == ' ') i++;
             if (i >= s.Length || (s[i] | 32) != 'f') return false;   // (casi todas acaban aqui: son mas de cien mil)
+            if (s.IndexOf(" - ", StringComparison.Ordinal) >= 0) return false;   // («Ft X - Tema»: trae la cancion detras; la izquierda es el artista)
             foreach (string p in RocolaOsInvitadoAntes) if (string.Compare(s, i, p, 0, p.Length, StringComparison.OrdinalIgnoreCase) == 0) return s.Length > i + p.Length;
             return false;
         }
@@ -46,6 +47,9 @@ namespace Rocola
             si("Otro Artista - (feat. Alguien) Otro Titulo", "Otro Artista", "(feat. Alguien) Otro Titulo");
             si("Otro Artista - Feather", "Otro Artista", "Feather");
             si("Otro Artista - Feat", "Otro Artista", "Feat");
+            // con la cancion detras del invitado, el artista es el de la izquierda (como en la 62)
+            si("Daddy Yankee - Ft Snow - Con Calma", "Daddy Yankee", "Ft Snow - Con Calma");
+            si("Pitbull - feat. Chris Brown - Fun", "Pitbull", "feat. Chris Brown - Fun");
             Console.WriteLine(mal == 0 ? "TODO BIEN" : mal + " MAL"); return mal == 0 ? 0 : 1;
         }
     }

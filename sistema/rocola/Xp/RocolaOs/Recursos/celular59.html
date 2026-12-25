@@ -113,7 +113,7 @@ input[type=file]::file-selector-button{min-height:44px;border:0;border-radius:12
 .hj #som,.hj #hoja{display:block}.hj.nueva #hoja{animation:sube .26s ease}#hoja:before{content:"";display:block;width:40px;height:5px;border-radius:9px;background:var(--bd);margin:0 auto 12px}
 #hoja h1{font-size:26px;overflow-wrap:anywhere}
 @media (min-width:700px) and (min-height:700px){body{align-items:center}#tel{height:min(100%,900px);border-radius:36px;box-shadow:0 0 0 9px #14172e,0 30px 80px rgba(0,0,0,.6)}}
-@media (orientation:landscape) and (max-height:500px){#tel{max-width:none}#v{padding-left:max(16px,env(safe-area-inset-left),calc(50% - 300px));padding-right:max(16px,env(safe-area-inset-right),calc(50% - 300px))}.po.gra{width:min(36vh,160px)}.po.gra.chi,.enp{width:120px}#mini,#av,#hoja{left:max(10px,calc(50% - 300px));right:max(10px,calc(50% - 300px))}}
+@media (orientation:landscape) and (max-height:500px){#tel{max-width:none}#v{padding-left:max(16px,env(safe-area-inset-left),calc(50% - 300px));padding-right:max(16px,env(safe-area-inset-right),calc(50% - 300px))}.po.gra{width:min(36vh,160px)}.po.gra.chi,.enp{width:120px}.enp span{font-size:12px!important}#mini,#av,#hoja{left:max(10px,calc(50% - 300px));right:max(10px,calc(50% - 300px))}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id="tel"><div id="cielo"></div><div id="sin" role="status">Sin conexión con la rocola. Reintentando…</div><div id="v"></div><div id="mini"></div><nav id="nav"></nav><div id="av" role="status"></div><div id="som"></div><div id="hoja" role="dialog" aria-modal="true"></div></div>
@@ -152,11 +152,12 @@ function cola(){
   const f=E&&E.ideas&&E.ideas.fila;return f?f.sigue.map((q,i)=>({k:null,t:q.t,a:q.a,de:q.de,cv:q.cv,i:i,x:c[i]||null})):[]}
 /* la pausa del modo fiesta: null si no se puede, 0 sonando, 1 en pausa */
 const pausa=()=>{const f=C().fiesta;return !f||!+f.on||!f.pausa?null:+f.pausa.on?1:+f.puede?0:null};
+const quieta=()=>{const p=pausa();return p!=null?p:+C().quieta};   /* (al encargado no le llega la fiesta: solo «quieta») */
 const pausaHace=()=>{const m=Math.floor(((+C().fiesta.pausa.desde_seg||0)+Math.max(0,(Date.now()-EAt)/1000))/60);return m<1?'hace un momento':m<60?'hace '+m+' min':'hace '+Math.floor(m/60)+' h'};
 const nCola=()=>{const p=P();return p?p.cola.length+(p.mas||0):(E&&typeof E.cola=='number'?E.cola:cola().length)};
 function tiempo(){
   if(!suena())return null;
-  const f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,d=pausa()?0:Math.max(0,(Date.now()-EAt)/1000);   /* (en pausa el segundo no camina) */
+  const f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,d=quieta()?0:Math.max(0,(Date.now()-EAt)/1000);   /* (en pausa el segundo no camina) */
   if(f&&f.dur>0&&f.pos>=0)return{pos:Math.min(f.dur,f.pos+d),dur:f.dur};
   if(C().dur>0&&C().pos>=0)return{pos:Math.min(C().dur,C().pos+d),dur:C().dur};
   if(C().resta!=null)return{resta:Math.max(0,C().resta-d)};
@@ -423,7 +424,7 @@ V.letra=()=>{
   else if(!L||L.estado=='buscando')cuerpo=vacio('Buscando la letra…');
   else if(L.estado!='si'||!L.renglones||!L.renglones.length)cuerpo=vacio('Esta canción no tiene letra.');
   else cuerpo=L.renglones.map((r,i)=>`<p class="ver" data-i="${i}">${esc(r[1])||'♪'}</p>`).join('')+'<div style="height:40vh"></div>';
-  return `<div class="f" data-k="c" style="gap:12px;min-height:62px">${volver}${poS(s,50)}<div class="e"><b class="ell" style="display:block;font-size:17px">${s?esc(s.t):'No suena nada'}</b><span class="pq ell" style="display:block">${s?esc(s.a):''}</span></div></div><div id="letra" data-k="l" data-fijo="${esc(s?s.t:'')}|${L?L.estado:''}|${L&&L.renglones?L.renglones.length:0}" class="${L&&(!+L.sincronizada||!(tiempo()&&tiempo().pos!=null))?'plana':''}" style="padding-top:22px">${cuerpo}</div>`};
+  return `<div class="f" data-k="c" style="gap:12px;min-height:62px">${volver}${poS(s,50)}<div class="e"><b class="ell" style="display:block;font-size:17px">${s?esc(s.t):'No suena nada'}</b><span class="pq ell" style="display:block">${quieta()?'En pausa':s?esc(s.a):''}</span></div></div><div id="letra" data-k="l" data-fijo="${esc(s?s.t:'')}|${L?L.estado:''}|${L&&L.renglones?L.renglones.length:0}" class="${L&&(!+L.sincronizada||!(tiempo()&&tiempo().pos!=null))?'plana':''}" style="padding-top:22px">${cuerpo}</div>`};
 function letraSigue(){
   const L=D.letra;if(!L||!+L.sincronizada||!L.renglones)return;
   const t=tiempo();if(!t||t.pos==null)return;
@@ -433,7 +434,7 @@ function letraSigue(){
   if(enLetra==i&&(i<0||ya))return;
   if(ya)ya.classList.remove('s');
   const p=ps[i];enLetra=i;if(!p)return;p.classList.add('s');
-  if(Date.now()-(D.dedo||0)>4000){const el=$('#v');el.scrollTo({top:p.offsetTop-el.clientHeight*.3,behavior:'smooth'})}}
+  if(quieta()||Date.now()-(D.dedo||0)>4000){const el=$('#v');el.scrollTo({top:p.offsetTop-el.clientHeight*.3,behavior:'smooth'})}}
 async function cargaLetra(){
   if(!suena()||D.letraOcup)return;D.letraOcup=true;D.letraEn=Date.now();
   const k=cancionAnt,j=await trae('api/c59/letra');D.letraOcup=false;
@@ -463,7 +464,7 @@ V.fila=()=>{
 V.encargado=()=>{
   const s=suena(),p=P(),q=cola();
   let h=`<div class="f cab" data-k="c"><h1 class="sube_" style="font-size:24px">Hola, ${esc(E.nombre||'')}</h1></div>${ayudaHtml()}${enlazarAviso()}`;
-  h+=`<div class="f" data-k="now" style="gap:14px;background:var(--t1);border-radius:20px;padding:13px;margin-top:8px">${poS(s,84)}<div class="e"><div class="tit" style="font-size:19px">${s?esc(s.t):'No suena nada'}</div><div class="pq">${s?esc(s.a):''}</div>${barraCancion(s)}</div></div>`;
+  h+=`<div class="f" data-k="now" style="gap:14px;background:var(--t1);border-radius:20px;padding:13px;margin-top:8px">${poS(s,84)}<div class="e"><div class="tit" style="font-size:19px">${s?esc(s.t):'No suena nada'}</div><div class="pq">${quieta()?'En pausa':s?esc(s.a):''}</div>${barraCancion(s)}</div></div>`;
   if(s&&E.c59)h+=`<button type="button" class="bt s" data-k="letra" data-a="ve" data-v="letra">${ic('let')}Letra</button>`;
   if(p)h+=`<div class="dos" data-k="rs"><button type="button" class="bt s${p.regresa?'':' off'}" data-a="regresar">${ic('reg')}Regresar</button><button type="button" class="bt s${p.salta?'':' off'}" data-a="saltar">Saltar${ic('sal')}</button></div><button type="button" class="bt" data-k="pon" data-a="poner-ir" style="min-height:62px;font-size:19px">${ic('mm')}Poner una canción</button>`;
   h+=`<h2 data-k="h">La fila</h2>${q.length?`<div data-k="lista" id="lista">${q.map(x=>renglon(x,false)).join('')}</div>`:vacio('La fila está vacía.')}${p&&p.mas>0?`<p class="pq">y ${p.mas} más…</p>`:''}`;

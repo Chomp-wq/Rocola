@@ -215,6 +215,18 @@ def escena_spotify():
     pausa(1); time.sleep(1); A.pide('POST', 'api/pedir/saltar')
     A.si('saltar en pausa: la otra de Spotify suena', A.espera(lambda: titulo() != cual and pos() >= 3, 30) and en_pausa() == 0 and A.creditos() == cr, (titulo(), pos(), A.creditos()))
     A.si('nada se devolvio ni se dio por cortada', 'devuelv' not in bita().lower() and 'oportunidad' not in bita().lower(), [l for l in bita().splitlines() if 'devuelv' in l.lower()][:4])
+    # TRAS UNA PAUSA CON SOLOIST CAIDO, la cancion no se queda sin su «una oportunidad»: un corte callado despues se intenta seguir
+    def soloist(sen):
+        for c in glob.glob('/proc/[0-9]*/cmdline'):
+            try: l = open(c, 'rb').read().split(b'\0')
+            except OSError: continue
+            if any(b'soloist-falso.dll' in x for x in l) and so.encode() in l: os.kill(int(c.split('/')[2]), sen)
+    otra = titulo(); pausa(1); time.sleep(1); soloist(signal.SIGKILL); time.sleep(6); pausa(0)
+    p = pos(); A.si('Soloist caido otra vez en pausa: vuelve', A.espera(lambda: pos() >= p + 3, 30) and titulo() == otra, (p, pos(), titulo()))
+    log = lambda: open(r.d + '/rocola_spotify.txt', encoding='utf-8', errors='replace').read()   # (lo de Soloist va en su propio diario)
+    time.sleep(8); n0 = len(log()); soloist(signal.SIGSTOP); time.sleep(8); soloist(signal.SIGCONT); time.sleep(3)
+    nuevo = log()[n0:]
+    A.si('... y un corte callado despues se intenta seguir (no «ya no se intenta»)', 'se intenta seguir desde ahi' in nuevo and 'ya no se intenta' not in nuevo and titulo() == otra and A.creditos() == cr, (titulo(), nuevo[-900:]))
     r.cierra(); ap.kill()
 
 for e in ESCENAS:

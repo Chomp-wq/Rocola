@@ -124,7 +124,7 @@ namespace Rocola
         internal bool Continuada, ContinuaMandada;
         // (la pausa del modo fiesta, RocolaOs.FiestaPausa.cs; solo el hilo de Spotify) sonaba al pausar; desde cuando espera a su «play»; y el
         // camino de la cortada va prestado (su oportunidad vuelve)
-        internal bool PausaSono, PorPausa; internal long SeekSonidoMs;
+        internal bool PausaSono, PorPausa; internal long SeekSonidoMs, PrincipioDesdeMs;
         internal long SigueDesdeMs, SigueEscrito;
         // (24-11-2026, revision de mejoras) Soloist se estaba reiniciando (fase del vigilante «esperando» o «arrancando») al cortarse: la
         // ventana de seguir es de 60 s y no de 15 (y la seguridad de la fuente, a la par); la regla de devolver el credito no cambia
@@ -1316,7 +1316,7 @@ namespace Rocola
                 // (22-11-2026) la cancion VACIA (Soloist cargando o cambiando) no es otra: ni contamina, ni la acaba, ni la pausa
                 bool vacia = string.IsNullOrEmpty(st.ItemUri);
                 if (f == RocolaOsSpotifyPeticion.Mandada && !suya && !vacia && (st.Status == "playing" || st.Status == "buffering")) p.Contaminada = true;
-                if (f == RocolaOsSpotifyPeticion.Mandada && suya && (!p.Continuada || p.ContinuaMandada) && !PausaFiestaPrincipio(p, ahora) && (st.Status == "playing" || st.Status == "buffering"))
+                if (f == RocolaOsSpotifyPeticion.Mandada && suya && (!p.Continuada || p.ContinuaMandada) && (st.Status == "playing" || st.Status == "buffering") && !PausaFiestaPrincipio(p, ahora))
                 {
                     p.UltimoEscrito = -1; p.UltimoEscritoMs = ahora;
                     // si en la espera Soloist toco otra cosa, esta empieza donde va el anillo AHORA (lo de antes no se oye); si no, desde el play
@@ -1391,7 +1391,7 @@ namespace Rocola
             int pos = Volatile.Read(ref p.PosicionMs);
             if (!MandaPlay(p.Uri)) return;
             Manda(OrdenSeek(pos));
-            p.AnclaPendienteMs = pos; p.SeekMandadoMs = Math.Max(1, ahora); p.SeekSonidoMs = 0;
+            p.AnclaPendienteMs = pos; p.SeekMandadoMs = Math.Max(1, ahora); p.SeekSonidoMs = 0; p.PrincipioDesdeMs = 0;
             p.ContinuaMandada = true;
             Volatile.Write(ref p.MandadaMs, ahora);
             Apunta("sigue " + p.Uri + ": activate, play y seek a " + Seg(pos) + " s");
