@@ -82,7 +82,9 @@ Este archivo dice SOLO lo que hoy vale: reglas, decisiones del dueño en vigor y
 - Diseño: moderno, como Apple Music pero no tan simple, con elementos de la rocola; SOLO morados, azules y negros (nada de rosa ni ámbar); todo lo que se toca mide 44 px o más; el gesto de regresar del teléfono cierra lo abierto y no saca de la página; nada que estorbe.
 - El ENCARGADO: pone canciones, mueve la fila, salta, regresa y «Algo pasó». NO volumen, ni noche, ni ajustes, ni infinito (403 en todo lo demás, comprobado en el servidor).
 - No van en el teléfono: dejar todo de fábrica, enlazar o quitar teléfonos (sí agregar un encargado con QR), el gestor de archivos completo, medir el equipo, el diagnóstico completo, guardar en la USB, lo más pedido, y el interruptor de música desde la app de Spotify.
-- Pedido y pendiente: apagar y reiniciar la rocola, aleatorio y repetir (`planes-59/`, fuera del repositorio).
+- EL REPRODUCTOR GRANDE (25-12-2026, con una captura de Apple Music: «Haz que al tocar la barra de reproducción se abra este modo extendido como en apple music, y desde ahí sería más facil manipular la cola de reproducción y ver la letra… que el del centro sea la cola, y en la derecha para poner más canciones»; `celular_reproductor`, encendido): se abre con la barra de abajo o tocando la portada, el título o el avance de Inicio. Abajo: Letra, La fila (centro) y Poner (derecha); el que está puesto, tocado otra vez, enseña la portada grande y el volumen. Los dobles toques no hacen nada, y ningún aviso tapa sus botones. El encargado no lo tiene.
+- PAUSAR (`fiesta_pausa`): solo en el modo fiesta y solo desde el teléfono del dueño; en Inicio va EN EL CENTRO y «Poner» abajo a lo ancho.
+- La letra del celular va con lo que SE OYE (`oye` en el estado), no con lo leído (`pos`, más de un segundo adelante). La foto del estado dice su edad (`hace`).
 
 ## 10. Ajustes, sistema y datos
 - Ctrl+F3 es la ÚNICA ventana de ajustes (`RocolaOs.Unica*.cs`); el teléfono se arma de las mismas filas (misma función, claves y límites). Ctrl+F4 ya no existe.
