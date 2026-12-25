@@ -50,7 +50,7 @@ span.pil{min-height:32px}
 .av{height:5px;border-radius:9px;background:var(--t2);overflow:hidden}.av i{display:block;height:100%;width:100%;background:var(--ga);border-radius:9px;transform-origin:0 50%;transform:scaleX(0)}
 .tr{display:flex;justify-content:space-between;font-size:13px;color:var(--mu);margin-top:5px}
 .con{display:flex;justify-content:center;align-items:flex-end;gap:34px;margin:8px 0 12px}.con button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:650;color:var(--mu);min-width:56px}
-.con b{width:56px;height:56px;border-radius:50%;background:var(--t2);display:flex;align-items:center;justify-content:center;color:var(--tx)}.con .gd b{width:70px;height:70px;background:var(--g);color:#fff;box-shadow:0 8px 26px rgba(100,90,255,.45)}.con svg{width:26px;height:26px}.con .gd svg{width:32px;height:32px}.con button:active b{transform:scale(.93)}.con.cua{gap:20px}.con.cua .on b{background:var(--g);color:#fff}
+.con b{width:56px;height:56px;border-radius:50%;background:var(--t2);display:flex;align-items:center;justify-content:center;color:var(--tx)}.con .gd b{width:70px;height:70px;background:var(--g);color:#fff;box-shadow:0 8px 26px rgba(100,90,255,.45)}.con svg{width:26px;height:26px}.con .gd svg{width:32px;height:32px}.con button:active b{transform:scale(.93)}
 .tres{display:flex;gap:8px}.mo{flex:1;min-height:44px;border-radius:14px;background:var(--t2);display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:700;color:var(--mu)}.mo svg{width:19px;height:19px;flex:none}.mo.s{background:var(--g);color:#fff;box-shadow:0 0 22px rgba(124,92,255,.4)}
 .seg{display:flex;background:var(--t2);border-radius:14px;padding:3px;gap:3px;flex-wrap:wrap}.seg button{flex:1 0 auto;min-height:44px;border-radius:11px;text-align:center;font-size:14px;font-weight:650;color:var(--mu);padding:0 6px}.seg[data-k=pes] button{flex:1 0 auto}.seg button.s{background:var(--g);color:#fff}
 .vol{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center}.vol>button{width:44px;height:44px;border-radius:50%;background:var(--t2);display:flex;align-items:center;justify-content:center;font-size:24px}
@@ -152,6 +152,8 @@ function cola(){
   const f=E&&E.ideas&&E.ideas.fila;return f?f.sigue.map((q,i)=>({k:null,t:q.t,a:q.a,de:q.de,cv:q.cv,i:i,x:c[i]||null})):[]}
 /* la pausa del modo fiesta: null si no se puede, 0 sonando, 1 en pausa */
 const pausa=()=>{const f=C().fiesta;return !f||!+f.on||!f.pausa?null:+f.pausa.on?1:+f.puede?0:null};
+/* en la fiesta el centro es Pausar SIEMPRE (apagado si no suena nada): que «Poner» no brinque de lugar entre canciones */
+const fiestaPausa=()=>{const f=C().fiesta;return !!(f&&+f.on&&f.pausa)};
 const quieta=()=>{const p=pausa();return p!=null?p:+C().quieta};   /* (al encargado no le llega la fiesta: solo «quieta») */
 const pausaHace=()=>{const m=Math.floor(((+C().fiesta.pausa.desde_seg||0)+Math.max(0,(Date.now()-EAt)/1000))/60);return m<1?'hace un momento':m<60?'hace '+m+' min':'hace '+Math.floor(m/60)+' h'};
 const nCola=()=>{const p=P();return p?p.cola.length+(p.mas||0):(E&&typeof E.cola=='number'?E.cola:cola().length)};
@@ -396,7 +398,9 @@ V.inicio=()=>{
   h+=barraCancion(s);
   if(porque)h+=`<div class="f" data-k="porque" style="gap:8px;margin:8px 0 4px;flex-wrap:wrap"><span class="e pq" style="font-size:14px;line-height:1.25;min-width:120px">∞ ${inf.antes?esc(inf.antes)+'<br><b style="color:var(--tx)">«'+esc(porque)+'»</b>':'<b style="color:var(--tx)">'+esc(porque)+'</b>'}</span><button type="button" class="pil" data-a="mas-asi">${gi('ok','ve_')}Más así</button><button type="button" class="pil" data-a="hoja" data-v="estano">${gi('x','ro_')}Esta no</button></div>`;
   if(p){
-    h+=`<div class="con${pa!=null?' cua':''}" data-k="con"><button type="button" data-a="regresar"${p.regresa?'':' class="off" aria-disabled="true"'}><b>${ic('reg')}</b>Regresar</button>${pa!=null?`<button type="button" data-k="pau" data-a="pausa"${pa?' class="on"':''}><b>${ic(pa?'seg':'pau')}</b>${pa?'Seguir':'Pausar'}</button>`:''}<button type="button" class="gd" data-k="pon" data-a="poner-ir"><b>${ic('mm')}</b>Poner</button><button type="button" data-a="saltar"${p.salta?'':' class="off" aria-disabled="true"'}><b>${ic('sal')}</b>Saltar</button></div>`;
+    const pf_=fiestaPausa();if(!pf_)D.ponCentro=1;else if(D.ponCentro){D.ponCentro=0;D.pauSale=Date.now()}
+    h+=`<div class="con" data-k="con"><button type="button" data-k="reg" data-a="regresar"${p.regresa?'':' class="off" aria-disabled="true"'}><b>${ic('reg')}</b>Regresar</button>${pf_?`<button type="button" data-k="pau" data-a="pausa" class="gd${pa==null?' off':''}"${pa==null?' aria-disabled="true"':''}><b>${ic(pa?'seg':'pau')}</b>${pa?'Seguir':'Pausar'}</button>`:`<button type="button" class="gd" data-k="pon" data-a="poner-ir"><b>${ic('mm')}</b>Poner</button>`}<button type="button" data-k="sal" data-a="saltar"${p.salta?'':' class="off" aria-disabled="true"'}><b>${ic('sal')}</b>Saltar</button></div>`;
+    if(pf_)h+=`<button type="button" class="bt" data-k="ponb" data-a="poner-ir" style="margin:0 0 10px">${ic('mm')}Poner una canción</button>`;
     let m='';
     if(c.aleatorio!=null)m+=`<button type="button" class="mo${+c.aleatorio?' s':''}" data-a="aleatorio" aria-pressed="${!!+c.aleatorio}">${ic('ale')}Aleatorio</button>`;
     if(c.repetir!=null)m+=`<button type="button" class="mo${+c.repetir?' s':''}" data-a="repetir" aria-pressed="${!!+c.repetir}">${ic('rep')}${c.repetir==2?'Repetir 1':'Repetir'}</button>`;
@@ -985,8 +989,8 @@ const A={
   sube:el=>manda('api/c59/inf/sube',{id:el.dataset.id}).then(j=>{if(j)avisa('<b>Subió a la fila</b>')}),
   'inf-quita':el=>manda('api/c59/inf/quita',{id:el.dataset.id}),
   empieza:el=>{cierraHoja();manda('api/c59/inf/empieza',{ambiente:el.dataset.v}).then(j=>{if(j)avisa('El infinito cambió de rumbo')})},
-  /* (dos toques seguidos no pausan y siguen) */
-  pausa:()=>{const f=C().fiesta,ya=Date.now();if(pausa()==null||ya-(D.pauEn||0)<700)return;D.pauEn=ya;const on=+f.pausa.on?0:1;manda('api/c59/pausa',{on:on},()=>{const x=C().fiesta;if(x&&x.pausa)x.pausa={on:on,desde_seg:0}})},
+  /* (dos toques seguidos no pausan y siguen; ni el que iba a «Poner» cuando el centro acaba de cambiar) */
+  pausa:()=>{const f=C().fiesta,ya=Date.now();if(ya-(D.pauEn||0)<700||ya-(D.pauSale||0)<900)return;if(pausa()==null)return avisa('No hay nada sonando que pausar.');vibra();D.pauEn=ya;const on=+f.pausa.on?0:1;manda('api/c59/pausa',{on:on},()=>{const x=C().fiesta;if(x&&x.pausa)x.pausa={on:on,desde_seg:0}})},
   libre:()=>{const f=C().fiesta||{};D.libre=(D.libre!=null?D.libre:+f.libre)?0:1;if(+f.on)manda('api/c59/fiesta',{on:1,libre:D.libre});pinta()},
   fiesta:()=>{const f=C().fiesta||{},on=+f.on?0:1,lb=D.libre!=null?D.libre:+f.libre;cierraHoja();manda('api/c59/fiesta',{on:on,libre:lb})},
   ab:el=>{const l=el.dataset.v;manda('api/c59/ab',{lado:l},()=>{C().ab.lado=l})},

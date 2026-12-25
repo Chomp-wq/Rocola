@@ -231,7 +231,7 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
   - Fuentes con permiso para un negocio: Wikidata, lo principal de MusicBrainz, las copias de Discogs y ListenBrainz (CC0). No: Last.fm, generos y etiquetas de MusicBrainz (no comerciales), ni el servicio de Akinator.
 
 ## 8c. LA SIGUIENTE A LA 62 (rama `j63`, sin publicar): pausa de la fiesta, «Repetir», la nieve y el invitado como título
-- Hecho y probado aquí (HISTORIA, 25-12-2026). Falta que el dueño escoja dónde va el botón de Pausar: junto a «Poner» (así está) o en el centro; si el encargado también puede pausar (hoy no); y si quiere el letrerito en «Sigue sonando» cuando el infinito aún no escoge («Las escoge cuando empiece la última de la fila»).
+- Hecho y probado aquí (HISTORIA, 25-12-2026). El botón va en el centro (lo escogió el dueño). Falta su permiso para publicarla, y que diga si el encargado también puede pausar (hoy no); y si quiere el letrerito en «Sigue sonando» cuando el infinito aún no escoge («Las escoge cuando empiece la última de la fila»).
 - En el bar: pausar una de Spotify de verdad 1 s, 10 s y 10 minutos, y seguir; pausar en el último segundo; oír si hay chasquido.
 - Sin arreglar (de antes): al volver la tarjeta USB con una de Spotify puede oírse un cuarto de segundo del principio; una rocola abierta al instante de un cierre forzado se conectó una vez al Soloist viejo y calló 30 s (no se repitió).
 

@@ -11,11 +11,15 @@ const B = '#v [data-a="pausa"]', hay = async () => await p.locator(B).count() > 
 const txt = async q => (await p.locator(q).count()) ? await p.locator(q).first().innerText() : '';
 await p.goto(U); await p.waitForSelector('.con');
 si('sin fiesta no hay boton de pausa', !(await hay()));
+await p.evaluate(() => { const o = new MutationObserver(() => { const e = document.querySelector('#v [data-a="pausa"]'); if (e) { o.disconnect(); window.__toco = 1; e.click() } }); o.observe(document.querySelector('#v'), { childList: true, subtree: true }) });
 await pide('api/c59/fiesta?on=1&libre=1');
 si('con la fiesta sale «Pausar»', await hasta(async () => await hay() && /Pausar/.test(await txt(B)), 9000), await txt('.con'));
+await p.waitForTimeout(1500);
+si('el toque que iba a «Poner» justo cuando el centro cambia no pausa', await p.evaluate(() => window.__toco) == 1 && +(await srv()).fiesta.pausa.on == 0);
 await p.evaluate(() => { const e = document.querySelector('[data-k=nuevo]'); if (e) e.remove() });
-const cajas = await p.evaluate(() => [...document.querySelectorAll('.con button')].map(x => { const r = x.getBoundingClientRect(); return [r.left, r.right, r.width, r.height] }));
-si('los cuatro botones caben a 360 puntos, sin encimarse y de 44 o mas', cajas.length == 4 && cajas[0][0] >= 8 && cajas[3][1] <= 352 && cajas.every((x, i) => x[2] >= 44 && x[3] >= 44 && (!i || x[0] >= cajas[i - 1][1])), cajas);
+const cajas = await p.evaluate(() => [...document.querySelectorAll('.con button, [data-k=ponb]')].map(x => { const r = x.getBoundingClientRect(); return [x.dataset.a, r.left, r.right, r.width, r.height, r.top, r.bottom] }));
+si('Regresar, Pausar en el centro y Saltar; «Poner una canción» abajo a lo ancho; nada encimado y de 44 o mas', cajas.map(x => x[0]).join() == 'regresar,pausa,saltar,poner-ir' && Math.abs((cajas[1][1] + cajas[1][2]) / 2 - 180) < 6
+  && cajas[0][2] <= cajas[1][1] && cajas[1][2] <= cajas[2][1] && cajas[3][5] >= cajas[1][6] && cajas[3][3] > 300 && cajas.every(x => x[3] >= 44 && x[4] >= 44 && x[1] >= 8 && x[2] <= 352), cajas);
 await foto('sonando');
 await p.locator(B).tap();
 si('un toque: la rocola queda en pausa', await hasta(async () => +(await srv()).fiesta.pausa.on == 1));
@@ -50,6 +54,10 @@ if (process.env.U_ENC) {
   if (FOTOS) await e.screenshot({ path: FOTOS + '/encargado-letra.png' });
 }
 await pide('api/c59/fiesta?on=0');
-si('al acabar la fiesta se quita la pausa y el boton se va', await hasta(async () => !(await hay()) && !(await p.locator('.enp').count()), 9000));
+si('al acabar la fiesta se quita la pausa, el boton se va y «Poner» vuelve al centro', await hasta(async () => !(await hay()) && !(await p.locator('.enp').count()) && await p.locator('.con [data-a="poner-ir"]').count() == 1 && !(await p.locator('[data-k=ponb]').count()), 9000));
+await pide('api/c59/fiesta?on=1&libre=1');
+await p.route('**/api/estado*', async r => { const x = await r.fetch(), j = await x.json(); if (j.c59 && j.c59.fiesta) { j.c59.fiesta.puede = 0 } await r.fulfill({ response: x, json: j }) });
+si('en la fiesta, entre canciones, «Pausar» se queda en su lugar apagado', await hasta(async () => await p.locator(B + '.off').count() == 1 && await p.locator('[data-k=ponb]').count() == 1, 9000)); await p.waitForTimeout(1000);
+await p.locator(B).tap({ force: true }); await p.waitForTimeout(700); si('... y tocarlo solo avisa', /nada sonando/.test(await txt('#av')) && +(await srv()).fiesta.pausa.on == 0, await txt('#av')); await foto('entre-canciones');
 si('sin errores en la pagina', !errores.length, errores);
 await b.close(); console.log(bien + ' bien, ' + mal + ' mal'); process.exit(mal ? 1 : 0);
