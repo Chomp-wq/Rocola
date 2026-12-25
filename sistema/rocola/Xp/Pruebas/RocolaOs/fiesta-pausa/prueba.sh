@@ -11,6 +11,7 @@ export ESCENAS="${*:-mp3 orillas spotify}"
 export W=${W:-/tmp/rocola-fiesta-pausa} D0=${D0:-/tmp/rocola-infinito/datos0} PUERTO=${PUERTO:-21900}
 export PATH=$PATH:/root/.dotnet
 export RX="dotnet $(cd "$prog" && pwd)/rocola-xp.dll"
+[ -f "$prog/rocola-xp.dll" ] || export RX="$(cd "$prog" && pwd)/rocola-xp"   # (la carpeta de NativeAOT)
 # (un Soloist falso viejo no hace el barrido: la prueba media un tono fijo y daba 2 MAL falsos)
 case " $ESCENAS " in *" spotify "*) python3 -c 'import sys; sys.exit("SOLOIST_FALSO_BARRIDO".encode("utf-16-le") not in open(sys.argv[1] + "/soloist-falso.dll", "rb").read())' "${FALSO:-/tmp/g1tel-falso}" || { echo "MAL   FALSO=${FALSO:-} no hace el barrido: compilar Pruebas/RocolaOs/spotify-xp/SoloistFalso y ponerlo en FALSO="; exit 1; };; esac
 rm -rf "$W"; mkdir -p "$W/alsa"
