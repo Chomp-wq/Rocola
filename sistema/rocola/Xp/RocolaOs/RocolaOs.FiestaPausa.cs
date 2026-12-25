@@ -138,6 +138,7 @@ namespace Rocola
     internal static partial class RocolaOsSpotify
     {
         internal const int PausaEsperaMs = RocolaOsPausaFiesta.RampaMs + 500;   // primero baja el sonido de la rocola; despues, Soloist
+        private const int SigueCuadros = 4410;                                   // 0,1 s ya escrito (con la primera miga quedaba un hueco de 60 ms)
         internal const int SigueFirmeMs = 1500;                                  // y cuanto se esperan sus avisos atrasados (un «paused» de la pausa anterior no es un corte)
         internal const int SigueEsperaMs = 2500;                                 // cuanto tiene Soloist para volver a sonar con su «play»
         private static volatile bool pausaFiestaPuesta; private static volatile bool pausaFiestaDatos;
@@ -209,7 +210,7 @@ namespace Rocola
             RocolaOsSpotifyEstado st = Estado;
             if (Volatile.Read(ref p.Motivo) != 0 || Volatile.Read(ref p.Fase) != RocolaOsSpotifyPeticion.Suena) { p.SigueDesdeMs = 0; RocolaOsPausaFiesta.EsperaDatos(false); return false; }
             // (que de verdad de sonido: el «playing» puede ser el de antes de la pausa)
-            bool da = Anillo.Escrito > p.SigueEscrito;
+            bool da = Anillo.Escrito - p.SigueEscrito >= SigueCuadros;
             if (da) RocolaOsPausaFiesta.EsperaDatos(false);
             if (st.Ws && st.Sesion && da && ahora - p.SigueDesdeMs >= SigueFirmeMs && (st.Status == "playing" || st.Status == "buffering") && EsLaSuya(p, st)) { p.SigueDesdeMs = 0; p.UltimoEscritoMs = ahora; return false; }
             if (ahora - p.SigueDesdeMs > SigueEsperaMs) PausaFiestaRetoma(p, ahora, "no volvio a sonar con su play");

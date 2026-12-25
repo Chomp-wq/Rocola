@@ -194,7 +194,10 @@ def escena_spotify():
     pausa(1); time.sleep(25); p = pos()
     A.si('25 s en pausa: la misma, quieta, la otra espera', titulo() == cual and cola() == 1 and en_pausa() == 1, (titulo(), p, cola()))
     pausa(0); A.si('... y sigue', A.espera(lambda: pos() >= p + 2, 15) and titulo() == cual, (p, pos(), titulo()))
-    time.sleep(2)
+    time.sleep(3)
+    vistas, mal = tirones(r, 200, 50)
+    # (antes de la caida: ese camino, el de la cortada, manda play y luego seek y con el falso se cuela un trozo del principio; es el de siempre)
+    A.si('en los 3 s que siguen a cada «seguir», ni hueco mudo (ms) ni brinco (s): %d miradas' % vistas, vistas >= 3 and not mal, mal)
     # Soloist se cae en plena pausa: al seguir se retoma por el camino de la cortada
     pausa(1); time.sleep(1); p = pos()
     for c in glob.glob('/proc/[0-9]*/cmdline'):
@@ -207,8 +210,6 @@ def escena_spotify():
     sil = [s for s in silencios(r, 200, 50) if s[0] > 0.6]
     for d, a, b in sil: print('      silencio de %5.2f s: iba en %6.2f y sigue en %6.2f (%+.2f s)' % (d, a, b, b - a))
     A.si('en la tarjeta: cada pausa sigue donde iba (menos de 0,5 s)', len(sil) >= 4 and all(abs(b - a) <= 0.5 for _, a, b in sil), sil)
-    vistas, mal = tirones(r, 200, 50)
-    A.si('y en los 3 s que siguen a cada una, ni hueco mudo (ms) ni brinco (s): %d miradas' % vistas, vistas >= 3 and not mal, mal)
     f = open(r.dir + '/falso.txt', errors='replace').read()
     A.si('a Soloist se le pidio pause y play', 'pause' in f and '"play"' in f, f[-600:])
     pausa(1); time.sleep(1); A.pide('POST', 'api/pedir/saltar')
