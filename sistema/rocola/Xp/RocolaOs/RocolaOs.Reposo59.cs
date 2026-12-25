@@ -39,6 +39,7 @@ namespace Rocola
         // de cuatro a doce: dos columnas (tres si son mas de ocho), con el mismo reparto a lo alto
         internal static void Celda(int w, int h, int n, int i, out float x, out float y, out float ancho, out float alto)
         {
+            n = Math.Min(n, 12);   // (25-12-2026, foto del dueno con 30 en la fila) se pintan doce: con las 30 las cuentas daban diez renglones y la nieve caia encima de los nombres
             int split = (int)(w * .52f), cols = n > 8 ? 3 : 2, filas = (n + cols - 1) / cols;
             float a = Arriba(w, h), sitio = Abajo(h) - a, s = Escala(h) / 1.25f, hueco = filas > 2 ? 8f : 12f * s;
             ancho = (float)Math.Floor((w - split - 24 - (cols - 1) * 10f) / cols);

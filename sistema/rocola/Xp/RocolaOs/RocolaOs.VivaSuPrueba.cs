@@ -59,6 +59,12 @@ namespace Rocola
                     if (n <= 3) { float y0, alto, hueco; RocolaOsRep59.Fila(t[0], t[1], n, out y0, out alto, out hueco); cabe = y0 >= ar - .5f && y0 + alto * n + hueco * (n - 1) <= ab + 1f; }
                     Ve(cabe && x > t[0] * .52f && y >= ar - 1f && lado >= 12 && y + lado <= ab + 1f, "la fila de " + n + " cabe entre el letrero y la barra a " + t[0] + " (portada 1: " + x + "," + y + "," + lado + "; de " + ar + " a " + ab + ")");
                 }
+            // (25-12-2026) con mas de doce en la fila se pintan doce: la nieve de las tarjetas y el relevo van en las mismas cajas
+            foreach (int n in new[] { 13, 30, 110 }) for (int i = 0; i < 12; i++)
+            {
+                float x, y, w1, h1, x2, y2, w2, h2; RocolaOsRep59.Celda(1280, 330, n, i, out x, out y, out w1, out h1); RocolaOsRep59.Celda(1280, 330, 12, i, out x2, out y2, out w2, out h2);
+                Ve(x == x2 && y == y2 && w1 == w2 && h1 == h2, "con " + n + " en la fila la tarjeta " + (i + 1) + " va donde se pinta");
+            }
             Console.WriteLine("viva-vsu: " + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
         }
