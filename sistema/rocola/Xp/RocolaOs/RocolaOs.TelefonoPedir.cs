@@ -654,7 +654,7 @@ namespace Rocola
         }
 
         // si saltar desde el telefono devuelve el credito de lo que suena: solo el de un cliente (no lo que puso un telefono, lo que no devuelve -regresar, el
-        // infinito- ni la de la casa: esa no se cobro y su fuente aun puede no saberlo si no empezo a leerse). Una MP3, antes de su mitad; una de Spotify, lo
+        // infinito- ni la de la casa: esa no se cobro y su fuente aun puede no saberlo si no empezo a leerse). Una que aun se esta abriendo, si; una MP3, antes de su mitad; una de Spotify, lo
         // que diga su fuente (SaltoDevuelve: antes de su mitad o sin haber sonado, y toma el final de una vez para no devolver dos veces)
         private bool TfSaltaDevuelve(PlayItem c, IAudioSource r)
         {
@@ -662,8 +662,8 @@ namespace Rocola
             if (c == null || c.IsVideo || c.Song == null || (m != null && (m.Tel || m.NoDevuelve)) || RocolaOsCasaReg.Es(c)) return false;
             try
             {
+                if (r == null) return RocolaOsAbriendose(c);   // (aun se esta abriendo: nada sono; si ya fallo, su credito ya volvio. MP3 y Spotify)
                 if (TfEsSpotify(c)) { RocolaOsFuenteSpotify f = r as RocolaOsFuenteSpotify; return f != null && f.SaltoDevuelve(); }
-                if (r == null) return false;
                 double tot = r.TotalTime.TotalSeconds, pos = r.CurrentTime.TotalSeconds;
                 return tot > 0 && pos >= 0 && pos < tot / 2;
             }

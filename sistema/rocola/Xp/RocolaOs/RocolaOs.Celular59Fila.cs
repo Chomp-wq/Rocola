@@ -275,6 +275,7 @@ namespace Rocola
         private void RocolaOsC59Acabo()
         {
             if (RocolaOsSpEsperaAcabo()) return;   // (D1: la de Spotify que no empezo vuelve a la fila; no se «repite»)
+            if (RocolaOsCasiSinSonar()) return;   // (la pagada que casi no sono devuelve su credito: RocolaOs/RocolaOs.Creditos62.cs)
             if (!RocolaOsC59.Activa || c59Repetir == 0) return;
             try
             {

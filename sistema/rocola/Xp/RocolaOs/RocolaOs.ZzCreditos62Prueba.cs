@@ -1,0 +1,96 @@
+// LA ORDEN DE PRUEBA DE LOS DOS CREDITOS DE RocolaOs.Creditos62.cs (sin pantalla ni tarjeta; MP3 de mentira hechos aqui mismo):
+//   ROCOLA_OS=1 ROCOLA_DATOS=CARPETA ROCOLA_RUN=CARPETA2 ROCOLA_PANTALLA=fuera:64x64 rocola-xp --prueba-creditos62
+// Una Form1 sin construir (como RocolaOs.ZzTelefono59Prueba.cs). Usa solo lo que ya habia antes del arreglo: sin el, sale MAL.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+
+namespace Rocola
+{
+    internal static class RocolaOsCreditos62Prueba
+    {
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void Registra() { RocolaOsOrdenes.Si("--prueba-creditos62", a => Form1.RocolaOsPruebaCreditos62()); }
+    }
+
+    public partial class Form1
+    {
+        internal static int RocolaOsPruebaCreditos62()
+        {
+            int bien = 0, mal = 0;
+            Action<string, bool> si = (que, ok) => { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) bien++; else mal++; };
+            si("Rocola OS encendido (hay que correr con ROCOLA_OS=1)", RocolaOs.Activo);
+            si("ROCOLA_DATOS puesto (carpeta de prueba, no la de verdad)", !CarpetaDatos.StartsWith("/rocola", StringComparison.Ordinal));
+            if (mal > 0) { Console.WriteLine(bien + " bien y " + mal + " mal"); return 1; }
+            string carpeta = Path.Combine(Path.GetTempPath(), "rocola-cr62-" + Environment.ProcessId);
+            Directory.CreateDirectory(carpeta);
+            object casaAntes = RocolaOsCasaReg.Item;
+            try
+            {
+                RocolaOsDiarioNoche.CarpetaPrueba = carpeta;
+                const BindingFlags Priv = BindingFlags.NonPublic | BindingFlags.Instance;
+                Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+                typeof(Form1).GetField("queue", Priv).SetValue(f, new List<PlayItem>());
+                typeof(Form1).GetField("danadas", Priv).SetValue(f, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+
+                // cuadros MPEG1 capa III de 128 kbps y 44,1 kHz en silencio (417 bytes, 26 ms): 2 cuadros = 0,05 s (~1 KB); 115 = 3 s; 40 = 1,04 s
+                Func<string, int, PlayItem> mp3 = (nombre, cuadros) =>
+                {
+                    byte[] b = new byte[417 * cuadros];
+                    for (int i = 0; i < cuadros; i++) { b[417 * i] = 0xFF; b[417 * i + 1] = 0xFB; b[417 * i + 2] = 0x90; b[417 * i + 3] = 0x00; }
+                    string ruta = Path.Combine(carpeta, nombre + ".mp3"); File.WriteAllBytes(ruta, b);
+                    return TfCancion(ruta);
+                };
+                // suena entera y acaba sola (lo que hacen g1950 y g1951 antes de pasar a la siguiente); devuelve los creditos que volvieron
+                Func<PlayItem, int> acaba = it =>
+                {
+                    using (IAudioSource s = new FileAudioSource(it.Song.Path))
+                    {
+                        float[] buf = new float[4096]; while (s.Read(buf, 0, buf.Length) > 0) { }
+                        f.nowPlaying = it; f.reader = s; f.credits = 0;
+                        f.RocolaOsC59Acabo();
+                        f.reader = null; f.nowPlaying = null;
+                        return f.credits;
+                    }
+                };
+
+                PlayItem cortada = mp3("cortada", 2);
+                si("una pagada de 1 KB que acaba sola: vuelve su credito", acaba(cortada) == 1);
+                si("... y queda como danada (no se vuelve a cobrar)", f.EstaDanada(cortada.Song.Path));
+                PlayItem intro = mp3("intro", 115);
+                si("una intro de verdad de 3 s que suena entera se cobra", acaba(intro) == 0 && !f.EstaDanada(intro.Song.Path));
+                PlayItem deTel = mp3("telefono", 2); f.TfDe(deTel, true).Tel = true;
+                PlayItem noDev = mp3("infinito", 2); f.TfDe(noDev, true).NoDevuelve = true;
+                PlayItem casa = mp3("casa", 2); RocolaOsCasaReg.Item = casa;
+                si("la de la casa cortada no devuelve", acaba(casa) == 0);
+                RocolaOsCasaReg.Item = casaAntes;
+                si("la del telefono y la del infinito (no devuelven) cortadas no devuelven", acaba(deTel) == 0 && acaba(noDev) == 0);
+
+                // ---------------- «Saltar» desde el telefono mientras el archivo se abre (sin lector)
+                PlayItem abre = mp3("abre", 115), otra = mp3("otra", 115);
+                f.nowPlaying = abre;
+                si("saltar una pagada que aun se esta abriendo: se devuelve", f.TfSaltaDevuelve(abre, null));
+                si("... no la que no es la que suena", !f.TfSaltaDevuelve(otra, null));
+                f.reanudarEn = 100; bool retoma = f.TfSaltaDevuelve(abre, null); f.reanudarEn = 0;
+                f.reintentoCancion = abre.Song; bool espera = f.TfSaltaDevuelve(abre, null); f.reintentoCancion = null;
+                si("... ni la que se esta retomando o espera a la tarjeta (ya habia sonado)", !retoma && !espera);
+                PlayItem sp = TfCancion("spotify:track:abcDEF123"); f.nowPlaying = sp;
+                si("una de Spotify pagada que aun se abre: se devuelve", f.TfSaltaDevuelve(sp, null));
+                f.nowPlaying = deTel; bool t1 = f.TfSaltaDevuelve(deTel, null);
+                f.nowPlaying = noDev; bool t2 = f.TfSaltaDevuelve(noDev, null);
+                si("la del telefono y la que no devuelve, abriendose: no", !t1 && !t2);
+                f.nowPlaying = abre; f.credits = 0;
+                f.RefundCredit();   // lo que hace XP cuando el archivo falla (AudioStartFailed), antes de pasar a la siguiente
+                si("si el archivo ya fallo (su credito ya volvio), saltar no devuelve otra vez", f.credits == 1 && !f.TfSaltaDevuelve(abre, null));
+            }
+            catch (Exception ex) { si("sin excepciones: " + ex, false); }
+            finally { RocolaOsCasaReg.Item = casaAntes; RocolaOsDiarioNoche.CarpetaPrueba = null; try { Directory.Delete(carpeta, true); } catch { } }
+            Console.WriteLine(bien + " bien y " + mal + " mal");
+            return mal == 0 ? 0 : 1;
+        }
+    }
+}
