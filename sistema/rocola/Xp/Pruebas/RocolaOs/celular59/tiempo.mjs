@@ -7,7 +7,8 @@ const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 3
 const espera = ms => p.waitForTimeout(ms), est = async () => { const a = Date.now(), r = await (await fetch(U + '/api/estado')).json(); r._t = (a + Date.now()) / 2 - (r.hace || 0); return r };
 await p.route('**/api/c59/letra*', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ref: 'x', titulo: 'x', sincronizada: 1, estado: 'si', renglones: Array.from({ length: 900 }, (_, i) => [i, 's' + i]) }) }));
 await fetch(U + '/api/c59/fiesta?on=1&libre=1', { method: 'POST' });
-await p.goto(U); await p.waitForSelector('.con'); await p.locator('.tapa').tap(); await p.waitForSelector('.r3'); await p.locator('.r3 [data-v=letra]').tap(); await p.waitForSelector('#letra .ver.s', { timeout: 9000 }); await espera(2500);
+await p.goto(U); await p.waitForSelector('.con'); await p.locator('.tapa').tap(); await p.waitForSelector('.r3'); await espera(700); await p.locator('.r3 [data-v=letra]').tap();   // (justo al abrirse, el reproductor no hace caso: los dobles toques)
+ await p.waitForSelector('#letra .ver.s', { timeout: 9000 }); await espera(2500);
 // cada cambio del renglon y del segundo, con su hora
 await p.evaluate(() => { window.S = { l: [], s: [], n: [] }; let a = -9, z = '', n = ''; setInterval(() => { const l = document.querySelector('#letra .ver.s'), t = document.querySelector('.rb [data-tp]')?.textContent || '', q = document.querySelector('.rh .n2')?.textContent || ''; if (l && +l.dataset.i != a) { a = +l.dataset.i; S.l.push([Date.now(), a]) } if (t != z) { z = t; if (t) { const [m, s] = t.split(':'); S.s.push([Date.now(), m * 60 + +s]) } } if (q != n) { n = q; S.n.push([Date.now(), q]) } }, 10) });
 const saca = () => p.evaluate(() => { const x = S; const y = JSON.parse(JSON.stringify(x)); x.l.length = x.s.length = x.n.length = 0; return y });
