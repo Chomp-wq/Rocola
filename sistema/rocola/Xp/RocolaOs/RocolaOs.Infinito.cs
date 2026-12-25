@@ -127,6 +127,7 @@ namespace Rocola
             internal readonly Dictionary<string, int> VecesNoche = new Dictionary<string, int>(StringComparer.Ordinal);   // cuantas veces salio cada artista hoy
             internal readonly HashSet<string> MuyRecientes = new HashSet<string>(StringComparer.Ordinal);   // lo mismo de las 2 ultimas y de la fila (lo que ni con poca musica se repite)
             internal readonly List<string> UltimosArtistas = new List<string>();
+            internal readonly List<string> SonadosArt = new List<string>();   // los de las 3 ultimas que SI sonaron (sin contar las pensadas)
             internal bool SpotifyOk, TocaNavidad, Diciembre;
             internal bool NavidadForzada;                                 // (las 12 de Nochebuena: la navidena que mas pegue, sin importar cuanto)
             internal readonly HashSet<string> Prohibidos = new HashSet<string>(StringComparer.Ordinal);   // «Esta no»: claves de cancion y de artista (nunca se perdonan)
