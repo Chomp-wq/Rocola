@@ -32,6 +32,10 @@ def escena_libres():
     f = A.fila(); n = len(f)
     A.si('creditos 0 y las libres no son de «moneda» ni devuelven', A.creditos() == 0 and all(x['por'] == 'nada' for x in f), (A.creditos(), f))
     A.si('los renglones de la fila en el estado vivo van con «N»', A.espera(lambda: open(os.path.join(r.d, 'rocola_estado.txt')).read().count('cola=N|') == n, 10), open(os.path.join(r.d, 'rocola_estado.txt')).read())
+    # (24-12-2026, en la fiesta del dueno: «Lo prendi por accidente y ya no puedo apagarlo») «Repetir» se apaga aunque esperen canciones libres
+    A.si('repetir la lista con libres esperando: rep1 0', A.pide('POST', 'api/c59/repetir', modo=1)[0] == 200 and A.c59().get('repetir') == 1 and A.c59().get('rep1') == 0, A.c59().get('rep1'))
+    s, j = A.pide('POST', 'api/c59/repetir', modo=2)
+    A.si('... y el siguiente toque lo APAGA (200, repetir 0)', s == 200 and j.get('c59', {}).get('repetir') == 0 and A.c59().get('repetir') == 0, (s, j.get('error'), A.c59().get('repetir')))
     A.si('no cuentan en lo mas pedido (sin rocola_estadisticas con pedidas)', 'cancion libre' in r.bitacora())
     A.pide('POST', 'api/pedir/saltar'); time.sleep(1.5)
     A.si('saltar una libre no regala credito', A.creditos() == 0, A.creditos())

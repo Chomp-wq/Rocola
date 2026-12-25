@@ -90,7 +90,7 @@ namespace Rocola
             if (RocolaOsPausaFiesta.Quiere && rocolaOsPausaPos >= 0 && va >= 0) va = rocolaOsPausaPos;   // (en pausa el numero no camina)
             if (todo > 0 && va >= 0) b.Append("\"pos\":").Append(TelN((long)Math.Round(va))).Append(",\"dur\":").Append(TelN((long)Math.Round(todo))).Append(',');
             if (encargado) return;
-            b.Append("\"aleatorio\":").Append(c59Aleatorio).Append(",\"repetir\":").Append(c59Repetir).Append(',');
+            b.Append("\"aleatorio\":").Append(c59Aleatorio).Append(",\"repetir\":").Append(c59Repetir).Append(",\"rep1\":").Append(C59HayPagada() ? 0 : 1).Append(',');   // (rep1: si se puede repetir solo la que suena)
         }
 
         // lo que la respuesta de «poner» agrega (nada con la clave apagada)
@@ -253,7 +253,9 @@ namespace Rocola
             string m = p.Dato("modo");
             if (m != "0" && m != "1" && m != "2") return p.No(400, "Falta qué repetir.");
             int quiere = m[0] - '0';
-            if (quiere == 2 && C59HayPagada()) return p.No(409, "Hay canciones pagadas en la fila: van primero.");
+            // (24-12-2026, en la fiesta del dueno) con canciones de clientes o invitados esperando no hay «la que suena»: se APAGA. Antes contestaba que no y el
+            // boton del celular (lista -> la que suena -> apagado) se quedaba atorado en «lista»
+            if (quiere == 2 && C59HayPagada()) quiere = 0;
             c59Repetir = quiere; C59ModosGuarda(); SaveState();   // (va tambien con la fila: un corte de luz no apaga «Repetir la lista» ni la revive ya apagada)
             if (quiere == 2 && C59Repite()) RocolaOsTfSueltaRelevo();
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + p.Nombre + "»: repetir " + (quiere == 0 ? "apagado" : quiere == 1 ? "la lista" : "la que suena"));
