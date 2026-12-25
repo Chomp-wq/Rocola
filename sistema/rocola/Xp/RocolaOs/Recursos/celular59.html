@@ -48,7 +48,7 @@ span.pil{min-height:32px}
 .po.gra.chi{width:min(56vw,212px,30vh)}.tapa{display:grid}.tapa>*{grid-area:1/1}.enp{margin:6px auto 0;width:min(56vw,212px,30vh);aspect-ratio:1;border-radius:18px;background:rgba(6,8,26,.66);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative}.enp svg{width:26%;height:26%}.enp b{font-size:20px}
 .tit{font-size:23px;line-height:1.15;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
 .av{height:5px;border-radius:9px;background:var(--t2);overflow:hidden}.av i{display:block;height:100%;width:100%;background:var(--ga);border-radius:9px;transform-origin:0 50%;transform:scaleX(0)}
-.tr{display:flex;justify-content:space-between;font-size:13px;color:var(--mu);margin-top:5px}
+.tr{display:flex;justify-content:space-between;font-size:13px;line-height:20px;min-height:20px;color:var(--mu);margin-top:5px}
 .con{display:flex;justify-content:center;align-items:flex-end;gap:34px;margin:8px 0 12px}.con button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:650;color:var(--mu);min-width:56px}
 .con b{width:56px;height:56px;border-radius:50%;background:var(--t2);display:flex;align-items:center;justify-content:center;color:var(--tx)}.con .gd b{width:70px;height:70px;background:var(--g);color:#fff;box-shadow:0 8px 26px rgba(100,90,255,.45)}.con svg{width:26px;height:26px}.con .gd svg{width:32px;height:32px}.con button:active b{transform:scale(.93)}
 .tres{display:flex;gap:8px}.mo{flex:1;min-height:44px;border-radius:14px;background:var(--t2);display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:700;color:var(--mu)}.mo svg{width:19px;height:19px;flex:none}.mo.s{background:var(--g);color:#fff;box-shadow:0 0 22px rgba(124,92,255,.4)}
@@ -105,7 +105,7 @@ input[type=file]::file-selector-button{min-height:44px;border:0;border-radius:12
 #nav{position:absolute;left:0;right:0;bottom:0;padding:5px 0 max(8px,env(safe-area-inset-bottom));background:var(--nav);border-top:1px solid var(--bd);display:grid;grid-template-columns:repeat(4,1fr);z-index:7}#nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:650;color:var(--mu);height:52px;justify-content:center;position:relative;text-align:center}#nav svg{width:25px;height:25px}#nav .s{color:var(--am)}#nav em{position:absolute;top:2px;left:calc(50% + 8px);min-width:20px;height:20px;border-radius:99px;background:var(--li);color:#fff;font:700 13px/20px system-ui,sans-serif;text-align:center;padding:0 5px}
 #av{position:absolute;left:10px;right:10px;bottom:calc(138px + env(safe-area-inset-bottom));z-index:19;background:#f3f4ff;color:#11163a;border-radius:17px;padding:10px 10px 10px 15px;display:none;align-items:center;gap:10px;font-size:15px;box-shadow:0 12px 34px rgba(0,0,0,.5)}#av.s{display:flex;animation:sube .25s ease}#av button{background:var(--g);color:#fff;border-radius:12px;min-height:44px;max-width:45%;padding:2px 13px;font-weight:700;font-size:14px;flex:none;line-height:1.15;text-align:center}
 .hj #av{bottom:auto;top:max(10px,env(safe-area-inset-top))}
-.sinbarra #av{bottom:calc(14px + env(safe-area-inset-bottom))}
+.sinbarra:not(.hj) #av{bottom:calc(14px + env(safe-area-inset-bottom))}
 .ini #av{bottom:auto;top:max(10px,env(safe-area-inset-top))}/* en Inicio, arriba: abajo tapaba el volumen y Aleatorio, Repetir e Infinito */
 @keyframes sube{from{transform:translateY(40px);opacity:0}}
 #som{position:absolute;inset:0;background:rgba(2,3,12,.66);z-index:10;display:none}
@@ -118,15 +118,18 @@ input[type=file]::file-selector-button{min-height:44px;border:0;border-radius:12
 .rp #v{display:flex;flex-direction:column;overflow:hidden;padding:max(4px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 #v.su{animation:su .26s cubic-bezier(.2,.8,.3,1)}@keyframes su{from{transform:translateY(100%)}}
 .rh{display:flex;align-items:center;gap:13px;position:relative;padding:18px 0 0;touch-action:none;flex:none;min-height:62px}.rh:before{content:"";position:absolute;top:5px;left:50%;margin-left:-20px;width:40px;height:5px;border-radius:9px;background:rgba(255,255,255,.3)}
-.rm{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin-top:12px}.rm .tres{flex:none}.rt{flex:none;margin:12px 0 0;gap:8px}.rt h2{margin:0;font-size:19px;white-space:nowrap;flex:none}.rt .pq{flex:1;text-align:right}@media (max-width:350px){.rt h2{font-size:17px}.rt .pq{font-size:14px}}
+.rm{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin-top:12px}.rm .tres{flex:none}.rt{flex:none;margin:12px 0 0;gap:8px}.rt h2{margin:0;font-size:19px;white-space:nowrap;flex:none}.rt .pq{flex:1;text-align:right;white-space:nowrap}
 .rl{flex:1 1 0;min-height:0;position:relative;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:0 -20px;padding:8px 20px 34px;-webkit-mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 34px),transparent)}
 .rl #lista .ca{transition:none}.rl.mu #lista .ca:not(.ag){transition:transform .16s}
-.rg{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;container-type:size}.rg .po{width:min(100cqw,100cqh);height:auto;aspect-ratio:1;border-radius:20px;box-shadow:0 0 0 1px rgba(255,255,255,.13),0 20px 50px rgba(0,0,0,.6)}.rg.qu .po{opacity:.45}.rm .tit{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rg{flex:1 1 0;min-height:0;touch-action:none;display:flex;align-items:center;justify-content:center;container-type:size}.rg .po{width:min(100cqw,100cqh);height:auto;aspect-ratio:1;border-radius:20px;box-shadow:0 0 0 1px rgba(255,255,255,.13),0 20px 50px rgba(0,0,0,.6)}.rg.qu .po{opacity:.45}.rm .tit,.rm .tit+.pq{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;position:relative;z-index:1}.rm .tit+.pq{-webkit-line-clamp:2}[data-k=tit]{position:relative;z-index:1}/* (la sombra de la portada no cae sobre el titulo) */
+.pz{display:flex;flex-wrap:wrap;height:21px;line-height:21px;overflow:hidden}.pz span{white-space:pre}/* «En pausa · hace 1 h»: si no cabe entero, solo «En pausa» */
+.rp #cielo i{display:none}
 .rb{flex:none}.rb>div{margin-top:8px!important}.rc{flex:none;gap:0!important;justify-content:space-evenly!important;align-items:center!important;margin:6px 0 8px!important}.rc button{min-width:72px!important;min-height:72px;justify-content:center}.rc button:not(.gd) b{background:none;width:64px;height:64px}.rc button:not(.gd) svg{width:38px;height:38px}.rc .gd b{width:72px;height:72px}.rc .gd svg{width:36px;height:36px}
 .r3{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.r3 button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px;font-weight:650;color:var(--mu);min-height:58px;position:relative}.r3 b{width:52px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center}.r3 svg{width:25px;height:25px}.r3 .s{color:var(--tx)}.r3 .s b{background:rgba(255,255,255,.2)}.r3 em{position:absolute;top:1px;left:calc(50% + 15px);min-width:20px;height:20px;border-radius:99px;background:var(--li);color:#fff;font:700 13px/20px system-ui,sans-serif;text-align:center;padding:0 5px}
-.rp #av{bottom:auto;top:max(10px,env(safe-area-inset-top))}
-@media (max-height:640px){.rp .rm{margin-top:8px}.rc button{min-height:60px}.rc .gd b{width:60px;height:60px}.rc button:not(.gd) b{width:56px;height:56px}.rt{margin-top:8px}}
-@media (orientation:landscape) and (max-height:500px){.rp #v{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto 1fr auto auto;column-gap:26px;align-items:start}.rp #v>*{grid-column:1}.rp #v>.rm{grid-column:2;grid-row:1/6;align-self:stretch;margin-top:10px}.rp .rc{align-self:center}.rh{padding-top:14px}}
+.rp:not(.hj) #av{bottom:var(--ab,200px)}/* encima del avance: arriba tapaba la flecha de cerrar */
+@media (max-width:350px),(orientation:landscape) and (max-width:600px){.rm .mo{gap:4px;font-size:13px}.rm .mo svg{width:16px;height:16px}.rt h2{font-size:17px}.rt .pq{font-size:14px}}
+@media (max-height:640px){.rm .tit{-webkit-line-clamp:2}.rp .rm{margin-top:8px}.rc button{min-height:60px}.rc .gd b{width:60px;height:60px}.rc button:not(.gd) b{width:56px;height:56px}.rt{margin-top:8px}}
+@media (orientation:landscape) and (max-height:500px){.rp #v{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto 1fr auto auto;column-gap:26px;align-items:start}.rp #v>*{grid-column:1}.rp #v>.rm{grid-column:2;grid-row:1/6;align-self:stretch;margin-top:10px}.rp .rc{align-self:center}.rh{padding-top:14px}.rp:not(.hj) #av{left:auto;right:max(14px,env(safe-area-inset-right));width:calc(52% - 20px);bottom:max(14px,env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id="tel"><div id="cielo"></div><div id="sin" role="status">Sin conexión con la rocola. Reintentando…</div><div id="v"></div><div id="mini"></div><nav id="nav"></nav><div id="av" role="status"></div><div id="som"></div><div id="hoja" role="dialog" aria-modal="true"></div></div>
@@ -171,13 +174,18 @@ const fiestaPausa=()=>{const f=C().fiesta;return !!(f&&+f.on&&f.pausa)};
 const quieta=()=>{const p=pausa();return p!=null?p:+C().quieta};   /* (al encargado no le llega la fiesta: solo «quieta») */
 const pausaHace=()=>{const m=Math.floor(((+C().fiesta.pausa.desde_seg||0)+Math.max(0,(Date.now()-EAt)/1000))/60);return m<1?'hace un momento':m<60?'hace '+m+' min':'hace '+Math.floor(m/60)+' h'};
 /* al pausar o seguir, el segundo se queda en el que se ve y sigue desde ahi: ni se regresa ni brinca mientras la rocola contesta */
-const fijaTiempo=()=>{const t=tiempo(),f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,c=C();if(t){if(t.pos!=null){if(f&&f.pos>=0)f.pos=t.pos;if(c.pos>=0)c.pos=t.pos}else c.resta=t.resta}EAt=Date.now()};
+const fijaTiempo=(t=tiempo(),o=oye())=>{const f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,c=C();if(t){if(t.pos!=null){if(f&&f.pos>=0)f.pos=t.pos;if(c.pos>=0)c.pos=t.pos}else c.resta=t.resta}if(c.oye!=null)c.oye=o;co.p=co.o=0;EAt=Date.now()};
+/* la rocola y el telefono no cuentan igual por unas decimas: lo que sobra o falta se quita poco a poco, y el segundo ni brinca ni se regresa */
+const co={p:0,o:0,en:0};
+const resto=v=>{const d=Math.max(0,Math.abs(v)-(Date.now()-co.en)/3000);return v<0?-d:d};
+/* lo que SE OYE (con ella va la letra): la rocola lee la cancion mas de un segundo antes de que suene, y el segundo de la barra es el de lo leido */
+const oye=()=>{const o=C().oye;if(o!=null)return Math.max(0,o+(quieta()?0:Math.max(0,(Date.now()-EAt)/1000))+resto(co.o));const t=tiempo();return t&&t.pos!=null?t.pos:null};
 const nCola=()=>{const p=P();return p?p.cola.length+(p.mas||0):(E&&typeof E.cola=='number'?E.cola:cola().length)};
 function tiempo(){
   if(!suena())return null;
-  const f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,d=quieta()?0:Math.max(0,(Date.now()-EAt)/1000);   /* (en pausa el segundo no camina) */
-  if(f&&f.dur>0&&f.pos>=0)return{pos:Math.min(f.dur,f.pos+d),dur:f.dur};
-  if(C().dur>0&&C().pos>=0)return{pos:Math.min(C().dur,C().pos+d),dur:C().dur};
+  const f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,d=(quieta()?0:Math.max(0,(Date.now()-EAt)/1000))+resto(co.p);   /* (en pausa el segundo no camina) */
+  if(f&&f.dur>0&&f.pos>=0)return{pos:Math.max(0,Math.min(f.dur,f.pos+d)),dur:f.dur};
+  if(C().dur>0&&C().pos>=0)return{pos:Math.max(0,Math.min(C().dur,C().pos+d)),dur:C().dur};
   if(C().resta!=null)return{resta:Math.max(0,C().resta-d)};
   return null}
 const credito=()=>{const p=P();return p?p.creditos:(E&&E.creditos)||0};
@@ -211,9 +219,12 @@ async function pide(ruta,metodo,q){
   conexion(true);return{st:r.status,j:j||{}}}
 function estado(j){
   if(!j||!j.suena)return;
-  E=j;EAt=Date.now()-(+j.hace||0);
+  const ta=E&&tiempo(),oa=E&&oye();
+  E=j;co.p=co.o=0;EAt=Date.now()-(+j.hace||0);
   const s=suena(),k=s?s.t+'|'+s.a:'';
   if(k!==cancionAnt){cancionAnt=k;D.letra=null}
+  else{const t=tiempo(),dp=ta&&t&&ta.pos!=null&&t.pos!=null?ta.pos-t.pos:0,o=oye(),d_o=oa!=null&&o!=null?oa-o:0,cp=Math.abs(dp)<2.5,cq=Math.abs(d_o)<1;
+    if(quieta()){if(dp&&cp)fijaTiempo(ta,cq?oa:o)}else{co.en=Date.now();if(cp)co.p=dp;if(cq)co.o=d_o}}
   pinta()}
 async function lee(){
   if(document.hidden||leyendo||fuera)return;leyendo=true;
@@ -254,7 +265,7 @@ async function trae(ruta,q){
   if(r.st!=200||r.j.error){if(r.st!=404)avisa(esc(r.j.error||'No se pudo.'));return{_mal:r.st,_e:r.j.error}}
   return r.j}
 function quitado(){
-  if(fuera)return;fuera=true;pila=[{v:'quitado'}];dep=0;avisaNo();pintaYa()}
+  if(fuera)return;if(arrastre)suelta(true);fuera=true;pila=[{v:'quitado'}];dep=0;avisaNo();pintaYa()}
 
 /* ---------------------------------------------------------------- avisos pasajeros */
 let avT=0,avF=null;
@@ -272,15 +283,19 @@ const actual=()=>pila[dep]||pila[0];
 const nodoVista=()=>{for(let i=dep;i>=0;i--)if(pila[i]&&pila[i].v)return pila[i];return pila[0]};
 const vista=()=>nodoVista().v;
 const hojaAct=()=>actual().h||null;
-function guarda(){if(!actual().h)actual().y=$('#v').scrollTop}
+function guarda(){const a=actual(),l=$('#rl');if(!a.h){a.y=$('#v').scrollTop;if(l&&a.v=='rep'&&a.x.m=='fila')a.ry=l.scrollTop}}
+/* D.repEn: al abrir o cerrar el reproductor los botones cambian de sitio debajo del dedo (el segundo de un doble toque en la barra caia en Pausar) */
+const cambiaRep=()=>{D.cerro=D.repEn=Date.now()};
 function entra(nodo){
+  if(arrastre)suelta(true);
+  if(nodo.v&&(nodo.v=='rep'||vista()=='rep'))cambiaRep();
   guarda();dep++;pila.length=dep;pila[dep]=nodo;history.pushState({n:dep},'');
   anima=nodo.v=='rep'?'su':nodo.v?'en':'';if(nodo.h)$('#tel').classList.add('nueva');alEntrar();pintaYa()}
 function cambia(nodo){
   if(dep==0){entra(nodo);return}
   pila[dep]=nodo;anima=nodo.v?'en':'';alEntrar();pintaYa()}
 /* el reproductor se va hacia abajo y luego se regresa en el historial, como con el gesto del telefono */
-function repBaja(){if(vista()!='rep'||hojaAct()||D.bajando)return;D.bajando=1;const el=$('#v');el.style.transition='transform .18s ease-in';el.style.transform='translateY(100%)';setTimeout(()=>{D.bajando=0;atras()},170)}
+function repBaja(){if(vista()!='rep'||hojaAct()||D.bajando)return;const el=$('#v');el.style.transition='transform .18s ease-in';el.style.transform='translateY(100%)';D.bajando=setTimeout(()=>{D.bajando=0;atras()},170)}
 const ve=(v,x)=>{if(hojaAct())cambia({v:v,x:x,y:0});else entra({v:v,x:x,y:0})};
 const hoja=(h,x)=>{if(hojaAct())cambia({h:h,x:x});else entra({h:h,x:x})};
 const atras=()=>{if(dep>0)history.back()};
@@ -291,10 +306,13 @@ function pestana(v){
   const va=()=>{if(dep==0)entra({v:v,y:0});else{pila[1]={v:v,y:0};anima='fu';alEntrar();pintaYa()}};
   if(dep>1){pend=va;history.go(1-dep)}else if(dep==1&&pila[1].h){pend=va;history.go(-1)}else va()}
 addEventListener('popstate',e=>{
+  if(arrastre)suelta(true);
   if(hojaAct())D.cerro=Date.now();
+  if(D.bajando){clearTimeout(D.bajando);D.bajando=0}   /* (el regresar del telefono mientras bajaba: no se regresa dos veces) */
   const n=e.state&&e.state.n||0,antes=nodoVista();
   dep=Math.min(n,pila.length-1);
   const cambio=nodoVista()!==antes;
+  if(cambio&&(antes.v=='rep'||vista()=='rep')){cambiaRep();if(vista()=='rep')D.dedo=0}   /* (la letra vuelve a su renglon) */
   if(cambio&&antes.v=='sec'&&antes.x.h)pide('api/ajustes/sal','POST',{s:antes.x.s,h:antes.x.h});
   anima=cambio?'fu':'';
   if(pend){const f=pend;pend=null;f();return}
@@ -330,6 +348,8 @@ let arrastre=null,enLetra=0,pintada=null;
 const caja=()=>$('#rl')||$('#v');
 const modoRep=()=>{const n=nodoVista();return n.v=='rep'?n.x.m:''};
 const veLetra=()=>vista()=='letra'||modoRep()=='letra';
+/* la fila del reproductor se queda donde estaba al volver de poner una cancion o de la letra */
+const rueda0=()=>{if(modoRep()=='fila'&&nodoVista().ry)$('#rl').scrollTop=nodoVista().ry};
 function pinta(){if(arrastre)return;pintaYa()}
 function pintaYa(){
   const n=nodoVista();let v=n.v;
@@ -340,7 +360,7 @@ function pintaYa(){
   const clave=v+'|'+(n.x&&(n.x.clave||n.x.s)||'');
   if(n!==pintada||el.dataset.v!==clave){
     const otra=el.dataset.v!==clave||n!==pintada;el.dataset.v=clave;pintada=n;
-    if(otra){el.innerHTML=html;el.className='';el.style.cssText='';if(anima){void el.offsetWidth;el.className=anima}el.scrollTop=n.y||0;enLetra=-1}
+    if(otra){el.innerHTML=html;el.className='';el.style.cssText='';if(anima){void el.offsetWidth;el.className=anima}el.scrollTop=n.y||0;enLetra=-1;rueda0()}
   }else pon(el,html);
   anima='';
   const enc_=esEnc(),sin=enc_||v=='quitado'||v=='carga'||v=='rep'||!E;
@@ -352,14 +372,16 @@ function pintaYa(){
   if(!sin){const nc=nCola();pon($('#nav'),[['inicio','casa','Inicio'],['fila','fila','La fila'],['ajustes','aj','Ajustes'],['mas','mas','Más']].map(t=>`<button type="button" data-a="tab" data-v="${t[0]}" class="${tb==t[0]?'s':''}"${tb==t[0]?' aria-current="page"':''}>${ic(t[1])}${t[2]}${t[0]=='fila'&&nc?`<em class="num">${nc}</em>`:''}</button>`).join(''))}
   const s=E&&v!='quitado'&&suena(),mi=!sin&&v!='inicio'&&v!='letra'&&s;
   $('#mini').style.display=mi?'':'none';
-  if(mi){const p=P();pon($('#mini'),`${poS(s,42)}<button type="button" class="e" data-a="rep" style="align-self:stretch" aria-label="Abrir el reproductor"><b class="ell" style="display:block;font-size:15px">${esc(s.t)}</b><span class="ch ell" style="display:block">${pausa()?'En pausa':esc(s.a)}</span></button>${p?`<button type="button" class="ma" data-a="saltar" aria-label="Saltar"${p.salta?'':' disabled'}>${ic('sal')}</button><button type="button" class="ma" data-a="poner-ir" aria-label="Poner una canción">${ic('mm')}</button>`:''}<div class="av"><i data-av></i></div>`)}
+  if(mi){const p=P();pon($('#mini'),`${poS(s,42)}<button type="button" class="e" data-a="rep" style="align-self:stretch" aria-label="${BAN.rep?'Abrir el reproductor':'Ver lo que suena'}"><b class="ell" style="display:block;font-size:15px">${esc(s.t)}</b><span class="ch ell" style="display:block">${pausa()?'En pausa':esc(s.a)}</span></button>${p?`<button type="button" class="ma" data-a="saltar" aria-label="Saltar"${p.salta?'':' disabled'}>${ic('sal')}</button><button type="button" class="ma" data-a="poner-ir" aria-label="Poner una canción">${ic('mm')}</button>`:''}<div class="av"><i data-av></i></div>`)}
   const h=fuera?null:hojaAct(),hj=$('#hoja');
   if(h&&H[h]&&E){const cl=h+'|'+dep;
     if(hj.dataset.h!==cl){hj.dataset.h=cl;hj.innerHTML=H[h](actual().x);hj.scrollTop=0}else pon(hj,H[h](actual().x));
     tel.classList.add('hj')}
   else{tel.classList.remove('hj','nueva');hj.dataset.h=''}
+  if(v=='rep')tel.style.setProperty('--ab',el.clientHeight-$('.rb').offsetTop+6+'px');
   reloj();
   if(veLetra())letraSigue()}
+addEventListener('resize',()=>{if(vista()!='rep'&&!veLetra())return;enLetra=-1;D.dedo=0;pinta()});
 const TABDE={letra:'inicio',rep:'inicio',buscar:'inicio',disco:'inicio',artista:'inicio',pasa:'inicio',sec:'ajustes',papelera:'ajustes',diario:'mas',semana:'mas',cambios:'mas',revisar:'mas',escondidas:'mas',anuncios:'mas',pantalla:'mas',subir:'mas',recorrido:'mas',perfiles:'mas',bitacora:'mas',diagnostico:'mas',reabrir:'mas',actualizar:'mas',encargados:'mas'};
 function cieloPinta(v){
   const g=v=='inicio'||v=='letra'||v=='rep',s=g&&E?suena():null,u=s?url(s.pv,s.cv,1):'';
@@ -400,7 +422,7 @@ function ayudaHtml(){
   if(!D.ayuda)return'';const i=D.iphone;
   const pasos=i?['En Safari, toca el botón de compartir (el cuadrito con la flecha hacia arriba).','Baja y elige «Añadir a pantalla de inicio».','Toca «Añadir», arriba a la derecha. Hazlo desde Safari.']:['Toca los tres puntos de Chrome, arriba a la derecha.','Elige «Añadir a pantalla de inicio» (en tu Xiaomi puede decir «Agregar a la pantalla principal»).','Toca «Añadir». Si el teléfono pide permiso para atajos, di que sí.'];
   return `<div class="t" id="ayuda" data-k="ayuda" style="padding:12px 14px"><div class="f"><b class="e">Para tenerla como aplicación</b><button type="button" class="red sf" data-a="ayuda-no" aria-label="Cerrar la ayuda">${ic('x')}</button></div><div class="seg"><button type="button" data-a="ayuda-so" data-v="0" class="${i?'':'s'}">Android</button><button type="button" data-a="ayuda-so" data-v="1" class="${i?'s':''}">iPhone</button></div>${pasos.map((t,k)=>`<div class="r" style="min-height:44px"><span class="ic num" style="background:var(--g);font-weight:750">${k+1}</span><span class="e">${t}</span></div>`).join('')}</div>`}
-const barraCancion=s=>`<div data-k="av" style="margin-top:11px">${s?`${(tiempo()||{}).dur?'<div class="av"><i data-av data-fijo="av"></i></div>':''}<div class="tr num"><span data-tp data-fijo="t"></span><span data-tz data-fijo="tz"></span></div>`:''}</div>`;
+const barraCancion=s=>`<div data-k="av" style="margin-top:11px">${s?`${E.c59||(tiempo()||{}).dur?'<div class="av"><i data-av data-fijo="av"></i></div>':''}<div class="tr num"><span data-tp data-fijo="t"></span><span data-tz data-fijo="tz"></span></div>`:''}</div>`;
 
 /* ---------------------------------------------------------------- las vistas */
 const V={};
@@ -460,14 +482,14 @@ V.letra=()=>{
   return `<div class="f" data-k="c" style="gap:12px;min-height:62px">${volver}${poS(s,50)}<div class="e"><b class="ell" style="display:block;font-size:17px">${s?esc(s.t):'No suena nada'}</b><span class="pq ell" style="display:block">${quieta()?'En pausa':s?esc(s.a):''}</span></div></div>`+letraHtml(s)};
 function letraSigue(){
   const L=D.letra;if(!L||!+L.sincronizada||!L.renglones)return;
-  const t=tiempo();if(!t||t.pos==null)return;
-  let i=-1;for(let k=0;k<L.renglones.length;k++){if(L.renglones[k][0]<=t.pos+.35)i=k;else break}
+  const o=oye();if(o==null)return;
+  let i=-1;for(let k=0;k<L.renglones.length;k++){if(L.renglones[k][0]<=o+.35)i=k;else break}
   const ps=document.querySelectorAll('#letra .ver');if(!ps.length)return;
   const ya=document.querySelector('#letra .ver.s');
   if(enLetra==i&&(i<0||ya))return;
   if(ya)ya.classList.remove('s');
-  const p=ps[i];enLetra=i;if(!p)return;p.classList.add('s');
-  if(quieta()||Date.now()-(D.dedo||0)>4000){const el=caja();el.scrollTo({top:p.offsetTop-el.clientHeight*.3,behavior:'smooth'})}}
+  const p=ps[i],de=enLetra;enLetra=i;if(!p)return;p.classList.add('s');
+  if(quieta()||Date.now()-(D.dedo||0)>4000){const el=caja();el.scrollTo({top:p.offsetTop-el.clientHeight*.3,behavior:de<0?'auto':'smooth'})}}
 async function cargaLetra(){
   if(!suena()||D.letraOcup)return;D.letraOcup=true;D.letraEn=Date.now();
   const k=cancionAnt,j=await trae('api/c59/letra');D.letraOcup=false;
@@ -487,7 +509,7 @@ function filaHtml(p,q){let h='';
   return h}
 /* lo que va a poner el infinito cuando se acabe la fila */
 function infHtml(inf,p){let h='';
-  if(inf&&+inf.on&&inf.cinco){h+=`<div class="f" data-k="inf" style="margin-top:24px"><h2 class="e" style="margin:0;display:flex;gap:9px;align-items:center">${gi('inf','am_')}Sigue sonando</h2><span class="pq">${ANIMOS[inf.animo]||''}</span></div><div class="f" data-k="infb" style="gap:8px;margin:8px 0 2px"><button type="button" class="pil" data-a="otras">Otras 5</button><button type="button" class="pil" data-a="hoja" data-v="empieza">Cambiar de rumbo</button></div><div data-k="cinco">${inf.cinco.map(x=>`<div class="ca" data-k="f${esc(x.id)}"><div class="ro">${po(url('','',0,x.tapa),50)}<div class="e"><b class="n2">${esc(x.titulo)}</b><div class="d">${+x.spotify?ic('spo'):''}<span>${esc(x.artista)}${x.porque?' · '+esc(x.porque):''}</span></div></div><button type="button" class="ma" data-a="sube" data-id="${esc(x.id)}" aria-label="Subir a la fila"><b>${ic('arr')}</b></button><button type="button" class="as" data-a="inf-quita" data-id="${esc(x.id)}" aria-label="Que no suene">${ic('x')}</button></div></div>`).join('')}</div>`}
+  if(inf&&+inf.on&&inf.cinco){h+=`<div class="f" data-k="inf" style="margin-top:24px"><h2 class="e" style="margin:0;display:flex;gap:9px;align-items:center">${gi('inf','am_')}Sigue sonando</h2><span class="pq">${ANIMOS[inf.animo]||''}</span></div><div class="f" data-k="infb" style="gap:8px;margin:8px 0 2px"><button type="button" class="pil" data-a="otras">Otras 5</button><button type="button" class="pil" data-a="hoja" data-v="empieza">Cambiar de rumbo</button></div><div data-k="cinco">${inf.cinco.map(x=>`<div class="ca" data-k="f${esc(x.id)}"><div class="ro">${po(url('','',0,x.tapa),50)}<div class="e"><b class="n2">${esc(x.titulo)}</b><div class="d">${+x.spotify?ic('spo'):''}<span>${esc(x.artista)}${x.porque?' · '+esc(x.porque):''}</span></div></div><button type="button" class="ma" data-a="sube" data-id="${esc(x.id)}" aria-label="Subir a la fila"><b>${ic('arr')}</b></button><button type="button" class="as" data-a="inf-quita" data-id="${esc(x.id)}" aria-label="Que no suene">${ic('x')}</button></div></div>`).join('')||`<p class="pq" style="margin:10px 0">${nCola()?'Las escoge cuando empiece la última de la fila.':'Escogiendo lo que sigue…'}</p>`}</div>`}
   else if(p&&p.inf&&+p.inf.on&&p.inf.sigue)h+=`<p class="pq" data-k="desp" style="border:1px dashed var(--bd);border-radius:14px;padding:12px">∞ Después: ${esc(p.inf.sigue)}</p>`;
   return h}
 V.fila=()=>{
@@ -502,8 +524,8 @@ V.fila=()=>{
    Abajo: la letra, la fila (en el centro) y poner mas canciones. Tocar otra vez la que esta puesta ensena la portada grande y el volumen. Se cierra con la flecha, con el
    regresar del telefono o jalandolo hacia abajo ---- */
 V.rep=x=>{
-  const c=C(),p=P(),s=suena(),m=x.m,q=cola(),n=nCola(),min=minutos(),pa=pausa(),sub=pa?'En pausa · '+pausaHace():s?esc(s.a):'Pon una canción cuando quieras.';
-  const tit=g=>`<div class="e"><div class="${g?'tit':'n2'}"${g?'':' style="font-size:18px"'}>${s?esc(s.t):'No suena nada'}</div><div class="pq${g?'':' ell'}"${g?' style="font-size:17px"':''}>${sub}</div></div>`;
+  const c=C(),p=P(),s=suena(),m=x.m,q=cola(),n=nCola(),min=minutos(),pa=pausa(),sub=pa?'<span>En pausa</span><span> · '+pausaHace()+'</span>':s?esc(s.a):'Pon una canción cuando quieras.';
+  const tit=g=>`<div class="e"><div class="${g?'tit':'n2'}"${g?'':' style="font-size:18px"'}>${s?esc(s.t):'No suena nada'}</div><div class="pq${g?'':pa?' pz':' ell'}"${g?' style="font-size:17px"':''}>${sub}</div></div>`;
   let h=`<div class="rh" data-k="rh">${m=='tapa'?'<div class="e"></div>':poS(s,60)+tit(0)}<button type="button" class="red" data-a="rep-baja" aria-label="Cerrar">${ic('cae')}</button></div>`;
   if(m=='tapa')h+=`<div class="rm" data-k="rm-tapa"><div class="rg${pa?' qu':''}">${poS(s,0,'',1)}</div><div class="f" style="flex:none;margin-top:14px">${tit(1)}</div></div>`;
   else if(m=='letra')h+=`<div class="rm" data-k="rm-letra"><div class="rl" id="rl">${letraHtml(s)}</div></div>`;
@@ -1015,7 +1037,7 @@ const A={
   rep:el=>{const m=el.dataset.v=='letra'?'letra':'fila',an=pila[dep-1];if(!BAN.rep||!E.c59)return m=='letra'?ve('letra'):pestana('inicio');if(vista()=='rep')return;D.dedo=0;
     if(!hojaAct()&&an&&an.v=='rep'){an.x.m=m;return atras()}   /* (se vino de el: se regresa, no se abre otro encima) */
     ve('rep',{m:m})},
-  'rep-ve':el=>{const n=nodoVista(),v=el.dataset.v;if(n.v!='rep')return;n.x.m=n.x.m==v?'tapa':v;enLetra=-1;D.dedo=0;alEntrar();pintaYa()},
+  'rep-ve':el=>{const n=nodoVista(),v=el.dataset.v,ya=Date.now();if(n.v!='rep'||D.veUl==v&&ya-D.veEn<500)return;D.veUl=v;D.veEn=ya;guarda();n.x.m=n.x.m==v?'tapa':v;enLetra=-1;D.dedo=0;alEntrar();pintaYa();rueda0()},
   'rep-baja':()=>repBaja(),
   'poner-ir':()=>{if(vista()!='buscar')ve('buscar');const q=$('#q');if(q&&!S.q)q.focus({preventScroll:true})},
   saltar:()=>{const p=P();if(!p)return;if(!p.salta){avisa(esc(p.motivoSalta||'Ahora no se puede saltar.'));return}vibra();manda('api/pedir/saltar')},
@@ -1133,11 +1155,11 @@ function rutaBoton(r){
 document.addEventListener('click',e=>{
   if(e.target.id=='som'){cierraHoja();return}
   const el=e.target.closest&&e.target.closest('[data-a]');
-  if(!el||el.disabled||D.arrastro&&Date.now()-D.arrastro<120)return;
+  if(!el||el.disabled||D.bajando||D.arrastro&&Date.now()-D.arrastro<120)return;
   const da=el.dataset.a,ahora=Date.now();
   /* el segundo toque de un doble toque no salta dos canciones ni pone dos veces (solo estas tres: repetir o el infinito si admiten toques seguidos),
      y justo al cerrarse una hoja no cae en lo que habia detras */
-  if(ahora-(D.cerro||0)<350)return;
+  if(ahora-(D.cerro||0)<350||/^(pausa|saltar|regresar)$/.test(da)&&ahora-(D.repEn||0)<600)return;
   if(/^(saltar|poner|pon-disco)$/.test(da)){const cl=da+'|'+(el.dataset.ref||el.dataset.v||'');if(cl==D.ulToque&&ahora-D.ulEn<1500)return;D.ulToque=cl;D.ulEn=ahora}
   const f=A[da];if(f&&(E||da=='atras'))f(el)});
 document.addEventListener('input',e=>{const t=e.target;
@@ -1163,15 +1185,16 @@ function quita(i){
     if(d&&d.hay)avisa('Quitada: '+esc(d.t),'Deshacer',()=>manda('api/pedir/deshacer'),d.seg*1000)})}
 document.addEventListener('pointerdown',e=>{
   D.dedo=Date.now();
+  if(arrastre&&e.isPrimary)suelta(true);   /* (un dedo nuevo y solo: el de antes ya no esta) */
   if(e.button>0||!E||arrastre)return;
   const br=e.target.closest('[data-bar]');
-  const rh=vista()=='rep'&&!hojaAct()&&e.target.closest('.rh');
-  if(rh){arrastre={baja:1,y:e.clientY,dy:0,id:e.pointerId};return}
+  const rh=vista()=='rep'&&!hojaAct()&&e.target.closest('.rh,.rg');
+  if(rh){arrastre={baja:1,y:e.clientY,dy:0,id:e.pointerId,t0:Date.now()};return}
   if(br){arrastre={br:br,id:e.pointerId};try{br.setPointerCapture(e.pointerId)}catch(x){}barraPon(e);return}
   const ca=e.target.closest('#lista .ca');if(!ca||!P())return;
   const asa=!!e.target.closest('.asa');
   if(!asa&&!ca.dataset.quita)return;
-  arrastre={ca:ca,asa:asa,x:e.clientX,y:e.clientY,i:+ca.dataset.i,ks:P().cola.map(q=>q.k),dx:0,dy:0,s0:caja().scrollTop,id:e.pointerId,va:asa,cy:e.clientY,alto:ca.offsetHeight||67,ls:Array.from(ca.parentNode.children),d:+ca.dataset.i};
+  arrastre={ca:ca,asa:asa,x:e.clientX,y:e.clientY,i:+ca.dataset.i,ks:P().cola.map(q=>q.k),t:(P().cola[+ca.dataset.i]||{}).t,dx:0,dy:0,s0:caja().scrollTop,id:e.pointerId,va:asa,cy:e.clientY,alto:ca.offsetHeight||67,ls:Array.from(ca.parentNode.children),d:+ca.dataset.i};
   if(asa){try{ca.setPointerCapture(e.pointerId)}catch(x){}ca.classList.add('ag');caja().classList.add('mu');e.preventDefault();requestAnimationFrame(rueda)}});
 /* la que se lleva va con el dedo (sin salirse de la fila) y las demas le hacen lugar: se ve donde va a caer */
 function llevaPon(a){
@@ -1201,26 +1224,39 @@ document.addEventListener('pointermove',e=>{
   if(!a.va){if(Math.abs(a.dy)>12&&Math.abs(a.dy)>Math.abs(a.dx)){arrastre=null;pinta();return}
     if(a.dx<-12&&Math.abs(a.dx)>Math.abs(a.dy)*1.4){a.va=true;a.ca.classList.add('mv');try{a.ca.setPointerCapture(e.pointerId)}catch(x){}}else return}
   a.ca.querySelector('.ro').style.transform=`translateX(${Math.max(-170,Math.min(0,a.dx))}px)`});
+/* la fila pudo cambiar mientras se llevaba: cae debajo de la que se le veia arriba (la mas cercana que siga), o encima de la de abajo */
+function caeEn(ks,de,d){
+  const o=ks.slice(),k=o.splice(de,1)[0],v=P().cola.map(q=>q.k).filter(x=>x!==k);let n=-1;
+  for(let j=d-1;n<0&&j>=0;j--)if(v.includes(o[j]))n=v.indexOf(o[j])+1;
+  for(let j=d;n<0&&j<o.length;j++)n=v.indexOf(o[j]);
+  return n<0?lugarDe(k):n}
 function suelta(cancelado){
   const a=arrastre;if(!a)return;arrastre=null;
   if(a.br){if(a.br.dataset.bar=='aj'&&a.val){const d=a.br.dataset;ajPon(d.t,d.f,a.val.n,a.val.v)}pinta();return}
   if(a.va)D.arrastro=Date.now();
-  if(a.baja){if(a.va&&!cancelado&&a.dy>90)repBaja();else $('#v').style.transform='';pinta();return}
+  if(a.baja){if(a.va&&!cancelado&&(a.dy>90||a.dy>30&&a.dy/(Date.now()-a.t0)>.5))repBaja();else $('#v').style.transform='';pinta();return}
   caja().classList.remove('mu');if(a.asa)a.ls.forEach(x=>{x.style.transform=''});
   a.ca.classList.remove('ag','mv');a.ca.style.transform='';const ro=a.ca.querySelector('.ro');if(ro)ro.style.transform='';
   if(!cancelado&&P()){
     const i=lugarDe(a.ks[a.i]);
-    if(i>=0&&a.asa){const d=Math.max(0,Math.min(a.ks.length-1,a.d));if(d!=a.i){let n=lugarDe(a.ks[d]);if(n<0)n=Math.min(d,P().cola.length-1);if(n!=i){mueve(i,n);return}}}
-    else if(i>=0&&a.va&&a.dx<-110){quita(i);return}}
+    if(i>=0&&a.asa){const d=Math.max(0,Math.min(a.ks.length-1,a.d));if(d!=a.i){const n=caeEn(a.ks,a.i,d);if(n!=i){mueve(i,n);return}}}
+    else if(i>=0&&a.va&&a.dx<-110){quita(i);return}
+    else if(i<0&&(a.asa?a.movio:a.dx<-110)){const s=suena();avisa(s&&s.t==a.t?'Esa ya empezó a sonar.':'Esa ya no está en la fila.')}}
   pinta()}
-document.addEventListener('pointerup',()=>suelta(false));
-document.addEventListener('pointercancel',()=>suelta(true));
+/* (solo el dedo que lo lleva: otro que se levanta no lo suelta) */
+document.addEventListener('pointerup',e=>{if(arrastre&&e.pointerId==arrastre.id)suelta(false)});
+document.addEventListener('pointercancel',e=>{if(arrastre&&e.pointerId==arrastre.id)suelta(true)});
 document.addEventListener('contextmenu',e=>{if(arrastre)e.preventDefault()});
 
 /* ---------------------------------------------------------------- los relojes */
+/* al acabar la cancion (o mientras la que sigue se abre) se pregunta cada segundo, no cada 2,5: el nombre nuevo sale antes. Con tope, por si no llega */
+function prisa(){
+  const t=tiempo(),q=suena()&&!quieta()&&(!t||!t.dur||t.pos>=t.dur-.2);
+  if(!q){D.prisa=0;return}
+  D.prisa=(D.prisa||0)+1;if(D.prisa<20&&D.prisa%2==0&&!vuelo)lee()}
 function latido(){
   if(document.hidden||fuera||!E)return;
-  reloj();
+  reloj();prisa();
   const v=vista();
   if(veLetra()){const L=D.letra;if(!L||L.estado=='buscando'){if(Date.now()-(D.letraEn||0)>3000)cargaLetra()}else letraSigue()}
   if(D.qr){if(Date.now()>D.qr.hasta){D.qr=null;D.qrMal='El QR caducó. Pide otro si hace falta.';pinta()}else if(v=='encargados'){pinta();qrDibuja()}}

@@ -33,16 +33,17 @@ namespace Rocola
         private static long avisoAparatoMs = long.MinValue / 2;
         private static volatile TcpListener oyente; private static readonly object candado = new object(); private static Thread hilo; private static volatile bool parar;
         private static string errorAbrir; private static long proximoIntento; private static bool avisoError;
-        private static volatile string cuerpo = "";
-        // (la 53, Q6) cuando se armo la foto, y cuando fue la ultima vez que una pagina la pidio: sin pagina abierta (casi siempre) la foto se rehace cada 30 s, no cada segundo
-        private static long cuerpoMs, cuerpoEncMs;
+        // LA FOTO DEL ESTADO: el texto, cuando se armo y que sonaba, juntos (25-12-2026: leidos por separado, la edad podia ser la de otra foto)
+        private sealed class Foto { internal string T = ""; internal long Ms; internal object Suena; }
+        private static volatile Foto foto = new Foto(), fotoEnc = new Foto();
+        // (la 53, Q6) sin pagina abierta (casi siempre) la foto se rehace cada 30 s, no cada segundo
         internal const long SinMirarMs = 30000, FrescaMs = 1500;
         internal static long Armadas;   // (pruebas) cuantas veces se armo la foto
         private static int enCurso;
         internal static long Atendidas;      // (pruebas) peticiones que llegaron de una red valida
         internal static bool Escuchando { get { return oyente != null; } }
         internal static string Error { get { return errorAbrir; } }
-        internal static string Cuerpo { get { return cuerpo; } }
+        internal static string Cuerpo { get { return foto.T; } }
 
         // el latido (1 s, hilo de la pantalla): abre o cierra el puerto segun haga falta, hace la foto del estado y mueve lo de la bitacora y el diagnostico
         internal static void Late(Form1 f)
@@ -56,7 +57,7 @@ namespace Rocola
                 {
                     long ahora = Environment.TickCount64;
                     // (la 59) con una pagina mirando ya no se arma cada segundo: la arma la peticion que la pide (CuerpoFresco), solo la de su papel
-                    if (cuerpo.Length == 0 || ahora - Interlocked.Read(ref cuerpoMs) >= SinMirarMs) Refresca(f);
+                    if (foto.T.Length == 0 || ahora - foto.Ms >= SinMirarMs) Refresca(f);
                 }
                 RocolaOsTelefonoMas.Late(f);
                 RocolaOsC59.Late(f);   // (la 59) el celular nuevo
@@ -70,36 +71,39 @@ namespace Rocola
         }
         private static void Arma(Form1 f, bool encargado)
         {
-            if (encargado) { cuerpoEnc = (RocolaOsTelSeguro.RolesActiva || RocolaOsTelefono.HayCon('e')) ? f.RocolaOsTelefonoCuerpoEncargado() : ""; Interlocked.Exchange(ref cuerpoEncMs, Environment.TickCount64); if (cuerpoEnc.Length == 0) return; }
-            else { cuerpo = f.RocolaOsTelefonoCuerpo(); Interlocked.Exchange(ref cuerpoMs, Environment.TickCount64); }
+            object suena = f.RocolaOsSuenaYa;
+            string t = !encargado ? f.RocolaOsTelefonoCuerpo() : (RocolaOsTelSeguro.RolesActiva || RocolaOsTelefono.HayCon('e')) ? f.RocolaOsTelefonoCuerpoEncargado() : "";
+            Foto q = new Foto { T = t, Ms = Environment.TickCount64, Suena = suena };
+            if (encargado) { fotoEnc = q; if (t.Length == 0) return; } else foto = q;
             Interlocked.Increment(ref Armadas);
         }
         // (la 53, Q6) la pagina pregunta por el estado: se anota que alguien mira y, si la foto es vieja (nadie miraba), se arma ahora, en el hilo de la pantalla, y se espera
         // un momento: la primera respuesta sale igual de fresca que antes
-        private static volatile string cuerpoEnc = "";
         // (la 55, T2) el estado reducido de un encargado (sin diario, avisos, perfiles, sistema ni nada del dueno)
-        internal static string CuerpoParaEncargado() { CuerpoFresco(true); return cuerpoEnc.Length > 0 ? cuerpoEnc : "\"suena\":{\"hay\":false,\"titulo\":\"\",\"artista\":\"\",\"deLaCasa\":false},\"cola\":0,\"creditos\":0"; }
-        internal static string CuerpoDeEstado(RocolaOsTelefonoEnlazado tel, bool porS)
+        internal static string CuerpoParaEncargado() { return DelEncargado(FotoFresca(true)); }
+        private static string DelEncargado(Foto q) { return q.T.Length > 0 ? q.T : "\"suena\":{\"hay\":false,\"titulo\":\"\",\"artista\":\"\",\"deLaCasa\":false},\"cola\":0,\"creditos\":0"; }
+        internal static string CuerpoDeEstado(RocolaOsTelefonoEnlazado tel, bool porS) { return RocolaOsTelSeguro.DelTelefono(tel, porS) + ConHace(tel.Encargado); }
+        // (25-12-2026) «hace»: los ms que tiene de armada la foto. El segundo y la letra del celular iban hasta un segundo y medio atrasados, y al pausar brincaban
+        private static string ConHace(bool encargado)
         {
-            string c = tel.Encargado ? CuerpoParaEncargado() : CuerpoFresco(false);
-            // (25-12-2026) «hace»: los ms que tiene de armada la foto. El segundo y la letra del celular iban hasta un segundo y medio atrasados, y al pausar brincaban
-            long hace = Environment.TickCount64 - (tel.Encargado ? Interlocked.Read(ref cuerpoEncMs) : Interlocked.Read(ref cuerpoMs));
-            return RocolaOsTelSeguro.DelTelefono(tel, porS) + (RocolaOsC59.Activa && hace > 0 && hace < 60000 ? "\"hace\":" + hace.ToString(CultureInfo.InvariantCulture) + "," : "") + c;
+            Foto q = FotoFresca(encargado);
+            long hace = Environment.TickCount64 - q.Ms;
+            return (RocolaOsC59.Activa && q.T.Length > 0 && hace > 0 && hace < 60000 ? "\"hace\":" + hace.ToString(CultureInfo.InvariantCulture) + "," : "") + (encargado ? DelEncargado(q) : q.T);
         }
-        private static string CuerpoFresco(bool encargado)
+        private static Foto FotoFresca(bool encargado)
         {
-            long ahora = Environment.TickCount64;
-            if (ahora - Interlocked.Read(ref encargado ? ref cuerpoEncMs : ref cuerpoMs) < FrescaMs && (encargado ? cuerpoEnc : cuerpo).Length > 0) return encargado ? cuerpoEnc : cuerpo;
+            Foto q = encargado ? fotoEnc : foto; Form1 f = RocolaOs.LaRocola;
+            // (la que se tomo con otra cancion sonando ya no sirve: el nombre nuevo salia hasta 1,5 s tarde)
+            if (Environment.TickCount64 - q.Ms < FrescaMs && q.T.Length > 0 && (f == null || !RocolaOsC59.Activa || ReferenceEquals(q.Suena, f.RocolaOsSuenaYa))) return q;
             try
             {
                 using (ManualResetEventSlim listo = new ManualResetEventSlim(false))
                 {
-                    Form1 f = RocolaOs.LaRocola;
                     if (f != null && RocolaOs.Encarga(RocolaOsTelefono.Nombre + ":estado", delegate { try { Arma(f, encargado); } catch { } finally { try { listo.Set(); } catch (ObjectDisposedException) { } } })) listo.Wait(1500);   // (si la pantalla tarda mas de 1,5 s, el evento ya se tiro: no es un fallo)
                 }
             }
             catch { }
-            return encargado ? cuerpoEnc : cuerpo;
+            return encargado ? fotoEnc : foto;
         }
 
         private static void Abre()
@@ -484,7 +488,7 @@ namespace Rocola
             string tq = null; if (RocolaOsC59.Activa) p.Q.TryGetValue("tq", out tq);   // (la 59) el numero del toque: la misma orden repetida no se hace dos veces
             string c = RocolaOsC59Repetida.Una(tel.Hash, resto, tq, Environment.TickCount64,
                 (RocolaOsC59Toque toque, out int co, out string ma, out Action de) => RocolaOsTelefonoMando.Ejecuta(nombre, resto, p.Q, out co, out ma, out de, true, toque), out codigo, out mal, out despues, p.Q.ContainsKey("sabe"));
-            if (c == null && codigo == 200) c = "\"yahecha\":1," + (tel.Encargado ? CuerpoParaEncargado() : CuerpoFresco(false));   // (cel-2) quedo hecha antes de reabrirse la rocola: el estado de ahora
+            if (c == null && codigo == 200) c = "\"yahecha\":1," + ConHace(tel.Encargado);   // (cel-2) quedo hecha antes de reabrirse la rocola: el estado de ahora
             if (c == null) { bool sigue = codigo == RocolaOsTelefonoMando.Sigue; Envia(ns, sigue ? 503 : codigo, "application/json; charset=utf-8", Bytes("{\"error\":" + Q(mal ?? "") + (sigue ? ",\"sigue\":1}" : "}"))); return; }   // (cel-1) sigue: ya empezo; la pagina pregunta como acabo
             Envia(ns, 200, "application/json; charset=utf-8", Json(nombre, RocolaOsTelSeguro.DelTelefono(tel, porS) + c));
         }

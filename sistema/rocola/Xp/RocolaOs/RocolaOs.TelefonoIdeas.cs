@@ -230,7 +230,7 @@ namespace Rocola
                 if (RocolaOsPausaFiesta.Quiere && rocolaOsPausaPos >= 0 && pos >= 0) pos = rocolaOsPausaPos;   // (el mismo numero que «c59»: en pausa no camina)
                 s.Append("{\"t\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(TelTitulo(n, titulo)))).Append(",\"a\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(artista)))
                     .Append(",\"de\":").Append(RocolaOsTelefonoServidor.Q(TfDeQuien(n))).Append(",\"cv\":").Append(RocolaOsTelefonoServidor.Q(IdeasPortada(n)))
-                    .Append(",\"pos\":").Append(Math.Max(-1, pos).ToString("0.0", CultureInfo.InvariantCulture)).Append(",\"dur\":").Append(((int)Math.Max(-1, dur)).ToString(CultureInfo.InvariantCulture)).Append('}');
+                    .Append(",\"pos\":").Append((RocolaOsC59.Activa ? Math.Max(-1, pos).ToString("0.0", CultureInfo.InvariantCulture) : ((int)Math.Max(-1, pos)).ToString(CultureInfo.InvariantCulture))).Append(",\"dur\":").Append(((int)Math.Max(-1, dur)).ToString(CultureInfo.InvariantCulture)).Append('}');
             }
             s.Append(",\"sigue\":[");
             int hay = queue.Count, mostrar = Math.Min(hay, 8);

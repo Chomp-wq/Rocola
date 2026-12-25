@@ -69,6 +69,7 @@ namespace Rocola
         private bool C59DeTelefono(PlayItem it) { TfMarca m = TfDe(it, false); return it != null && !it.IsVideo && it.Song != null && m != null && m.Tel; }
         private bool C59HayPagada() { foreach (PlayItem q in queue) if (C59Pagada(q)) return true; return false; }
 
+        internal object RocolaOsSuenaYa { get { return System.Threading.Volatile.Read(ref nowPlaying); } }   // (el servidor del celular: ¿sigue sonando la de la foto?)
         private void C59FilaEstado(StringBuilder b, bool encargado)
         {
             C59ModosLee();   // (tras una reapertura la primera foto sale antes del primer latido)
@@ -89,6 +90,9 @@ namespace Rocola
             try { if (nowPlaying != null && reader != null) { va = reader.CurrentTime.TotalSeconds; todo = reader.TotalTime.TotalSeconds; } } catch { }
             if (RocolaOsPausaFiesta.Quiere && rocolaOsPausaPos >= 0 && va >= 0) va = rocolaOsPausaPos;   // (en pausa el numero no camina)
             if (todo > 0 && va >= 0) b.Append("\"pos\":").Append(va.ToString("0.0", CultureInfo.InvariantCulture)).Append(",\"dur\":").Append(TelN((long)Math.Round(todo))).Append(',');
+            // lo que SE OYE (con esto va la letra, como la de la pantalla): «pos» es lo ya leido, mas de un segundo adelante
+            double oye = -1; try { if (va >= 0 && !videoOn && !nowPlaying.IsVideo) oye = RocolaOsLetraPos(); } catch { }
+            if (oye >= 0) b.Append("\"oye\":").Append(oye.ToString("0.00", CultureInfo.InvariantCulture)).Append(',');
             if (RocolaOsPausaFiesta.Quiere) b.Append("\"quieta\":1,");   // (el encargado no ve la fiesta: sin esto no sabe que esta en pausa)
             if (encargado) return;
             b.Append("\"aleatorio\":").Append(c59Aleatorio).Append(",\"repetir\":").Append(c59Repetir).Append(",\"rep1\":").Append(C59HayPagada() ? 0 : 1).Append(',');   // (rep1: si se puede repetir solo la que suena)

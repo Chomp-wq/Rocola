@@ -138,7 +138,7 @@ for (const [w, h] of [[390, 844], [360, 640], [320, 568], [844, 390], [568, 320]
   await toca(p, '#nav [data-v="inicio"]'); await toca(p, '#v [data-k="avb"]'); await espera(400); ok(await tapaRep(p) == 'fila', 'la barra de avance de Inicio tambien'); await atras(p);
   await toca(p, '#v [aria-label="Letra"]'); await espera(400); ok(await tapaRep(p) == 'letra', 'el boton de letra de Inicio lo abre en la letra');
   // del buscador, la barra regresa al mismo reproductor (no encima otro)
-  await toca(p, pie('poner')); await p.locator('#mini [data-a="rep"]').click(); await espera(500); ok(await tapaRep(p) == 'fila', 'del buscador, la barra regresa al reproductor'); await atras(p); ok(await vistaDe(p) == 'inicio', 'y de ahi un solo regresar llega a Inicio');
+  await toca(p, pie('poner')); await espera(400); await p.locator('#mini [data-a="rep"]').click(); await espera(500); ok(await tapaRep(p) == 'fila', 'del buscador, la barra regresa al reproductor'); await atras(p); ok(await vistaDe(p) == 'inicio', 'y de ahi un solo regresar llega a Inicio');
   await toca(p, '#v .tapa'); await espera(400);
   // jalar hacia abajo: poco no lo cierra, mucho si
   { const b = await caja(p, '.rh'); await desliza(p, b.x + 150, b.y + 20, b.x + 150, b.y + 70); await espera(300); ok(await vistaDe(p) == 'rep' && await p.evaluate(() => !document.querySelector('#v').style.transform), 'jalarlo poquito no lo cierra');
