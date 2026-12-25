@@ -513,7 +513,7 @@ namespace Rocola
 
         private void CancelaReintentoSalida()
         {
-            reintentoCancion = null;
+            reintentoCancion = null; if (RocolaOs.Activo) reanudarEn = 0;   // ROCOLA OS g2780: (XP) reintentoCancion = null; — al saltar (o fallar) la que se estaba retomando, la siguiente empezaba donde iba aquella
             if (reintentoSalida != null) reintentoSalida.Stop();
             vigiaQuietos = 0; vigiaLeido = -1;
         }

@@ -36,6 +36,9 @@ namespace Rocola
                 Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
                 typeof(Form1).GetField("queue", Priv).SetValue(f, new List<PlayItem>());
                 typeof(Form1).GetField("danadas", Priv).SetValue(f, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+                Dictionary<string, float> duran = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+                typeof(Form1).GetField("durCache", Priv).SetValue(f, duran);
+                typeof(Form1).GetField("durFast", Priv).SetValue(f, new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase));
 
                 // cuadros MPEG1 capa III de 128 kbps y 44,1 kHz en silencio (417 bytes, 26 ms): 2 cuadros = 0,05 s (~1 KB); 115 = 3 s; 40 = 1,04 s
                 Func<string, int, PlayItem> mp3 = (nombre, cuadros) =>
@@ -61,6 +64,15 @@ namespace Rocola
                 PlayItem cortada = mp3("cortada", 2);
                 si("una pagada de 1 KB que acaba sola: vuelve su credito", acaba(cortada) == 1);
                 si("... y queda como danada (no se vuelve a cobrar)", f.EstaDanada(cortada.Song.Path));
+                PlayItem mudo = mp3("final-mudo", 115);
+                using (IAudioSource s = new FuenteSinSilencios(new FileAudioSource(mudo.Song.Path), new PlanSilencios { Fin = 44100 / 2 }))
+                {
+                    float[] buf = new float[4096]; while (s.Read(buf, 0, buf.Length) > 0) { }
+                    f.nowPlaying = mudo; f.reader = s; f.credits = 0;
+                    f.RocolaOsC59Acabo();
+                    f.reader = null; f.nowPlaying = null;
+                    si("con el final mudo saltado y casi sin sonar: vuelve el credito pero no queda como danada", f.credits == 1 && !f.EstaDanada(mudo.Song.Path));
+                }
                 PlayItem intro = mp3("intro", 115);
                 si("una intro de verdad de 3 s que suena entera se cobra", acaba(intro) == 0 && !f.EstaDanada(intro.Song.Path));
                 PlayItem deTel = mp3("telefono", 2); f.TfDe(deTel, true).Tel = true;
@@ -75,9 +87,16 @@ namespace Rocola
                 f.nowPlaying = abre;
                 si("saltar una pagada que aun se esta abriendo: se devuelve", f.TfSaltaDevuelve(abre, null));
                 si("... no la que no es la que suena", !f.TfSaltaDevuelve(otra, null));
-                f.reanudarEn = 100; bool retoma = f.TfSaltaDevuelve(abre, null); f.reanudarEn = 0;
-                f.reintentoCancion = abre.Song; bool espera = f.TfSaltaDevuelve(abre, null); f.reintentoCancion = null;
-                si("... ni la que se esta retomando o espera a la tarjeta (ya habia sonado)", !retoma && !espera);
+                // esperando a la tarjeta o retomando: la regla de la mitad (dura 3 s)
+                Func<double, bool> espera = d => { f.reintentoCancion = abre.Song; f.reintentoDesde = d; bool r = f.TfSaltaDevuelve(abre, null); f.reintentoCancion = null; f.reintentoDesde = 0; return r; };
+                Func<double, bool> retoma = d => { f.reanudarEn = d; bool r = f.TfSaltaDevuelve(abre, null); f.reanudarEn = 0; return r; };
+                si("espera a la tarjeta sin haber sonado nada: se devuelve", espera(0));
+                si("sin saber cuanto dura y ya habia sonado: no", !espera(1) && !retoma(1));
+                duran[abre.Song.Path] = 3f;
+                si("espera o se retoma antes de su mitad: se devuelve", espera(1) && retoma(1));
+                si("... despues de su mitad: no", !espera(2) && !retoma(2));
+                f.reanudarEn = 2; f.CancelaReintentoSalida();
+                si("al saltar la que se retomaba, la siguiente empieza desde el principio", f.reanudarEn == 0);
                 PlayItem sp = TfCancion("spotify:track:abcDEF123"); f.nowPlaying = sp;
                 si("una de Spotify pagada que aun se abre: se devuelve", f.TfSaltaDevuelve(sp, null));
                 f.nowPlaying = deTel; bool t1 = f.TfSaltaDevuelve(deTel, null);
