@@ -45,12 +45,12 @@ span.pil{min-height:32px}
 .po img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}.po img.ok{opacity:1}
 .po.red_{border-radius:50%}
 .po.gra{margin:6px auto 0;width:min(70vw,268px,38vh);height:auto;aspect-ratio:1;border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.13),0 20px 50px rgba(0,0,0,.6)}
-.po.gra.chi{width:min(56vw,212px,30vh)}
+.po.gra.chi{width:min(56vw,212px,30vh)}.tapa{display:grid}.tapa>*{grid-area:1/1}.enp{margin:6px auto 0;width:min(56vw,212px,30vh);aspect-ratio:1;border-radius:18px;background:rgba(6,8,26,.66);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative}.enp svg{width:26%;height:26%}.enp b{font-size:20px}
 .tit{font-size:23px;line-height:1.15;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
 .av{height:5px;border-radius:9px;background:var(--t2);overflow:hidden}.av i{display:block;height:100%;width:100%;background:var(--ga);border-radius:9px;transform-origin:0 50%;transform:scaleX(0)}
 .tr{display:flex;justify-content:space-between;font-size:13px;color:var(--mu);margin-top:5px}
 .con{display:flex;justify-content:center;align-items:flex-end;gap:34px;margin:8px 0 12px}.con button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:650;color:var(--mu);min-width:56px}
-.con b{width:56px;height:56px;border-radius:50%;background:var(--t2);display:flex;align-items:center;justify-content:center;color:var(--tx)}.con .gd b{width:70px;height:70px;background:var(--g);color:#fff;box-shadow:0 8px 26px rgba(100,90,255,.45)}.con svg{width:26px;height:26px}.con .gd svg{width:32px;height:32px}.con button:active b{transform:scale(.93)}
+.con b{width:56px;height:56px;border-radius:50%;background:var(--t2);display:flex;align-items:center;justify-content:center;color:var(--tx)}.con .gd b{width:70px;height:70px;background:var(--g);color:#fff;box-shadow:0 8px 26px rgba(100,90,255,.45)}.con svg{width:26px;height:26px}.con .gd svg{width:32px;height:32px}.con button:active b{transform:scale(.93)}.con.cua{gap:20px}.con.cua .on b{background:var(--g);color:#fff}
 .tres{display:flex;gap:8px}.mo{flex:1;min-height:44px;border-radius:14px;background:var(--t2);display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:700;color:var(--mu)}.mo svg{width:19px;height:19px;flex:none}.mo.s{background:var(--g);color:#fff;box-shadow:0 0 22px rgba(124,92,255,.4)}
 .seg{display:flex;background:var(--t2);border-radius:14px;padding:3px;gap:3px;flex-wrap:wrap}.seg button{flex:1 0 auto;min-height:44px;border-radius:11px;text-align:center;font-size:14px;font-weight:650;color:var(--mu);padding:0 6px}.seg[data-k=pes] button{flex:1 0 auto}.seg button.s{background:var(--g);color:#fff}
 .vol{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center}.vol>button{width:44px;height:44px;border-radius:50%;background:var(--t2);display:flex;align-items:center;justify-content:center;font-size:24px}
@@ -113,7 +113,7 @@ input[type=file]::file-selector-button{min-height:44px;border:0;border-radius:12
 .hj #som,.hj #hoja{display:block}.hj.nueva #hoja{animation:sube .26s ease}#hoja:before{content:"";display:block;width:40px;height:5px;border-radius:9px;background:var(--bd);margin:0 auto 12px}
 #hoja h1{font-size:26px;overflow-wrap:anywhere}
 @media (min-width:700px) and (min-height:700px){body{align-items:center}#tel{height:min(100%,900px);border-radius:36px;box-shadow:0 0 0 9px #14172e,0 30px 80px rgba(0,0,0,.6)}}
-@media (orientation:landscape) and (max-height:500px){#tel{max-width:none}#v{padding-left:max(16px,env(safe-area-inset-left),calc(50% - 300px));padding-right:max(16px,env(safe-area-inset-right),calc(50% - 300px))}.po.gra{width:min(36vh,160px)}.po.gra.chi{width:120px}#mini,#av,#hoja{left:max(10px,calc(50% - 300px));right:max(10px,calc(50% - 300px))}}
+@media (orientation:landscape) and (max-height:500px){#tel{max-width:none}#v{padding-left:max(16px,env(safe-area-inset-left),calc(50% - 300px));padding-right:max(16px,env(safe-area-inset-right),calc(50% - 300px))}.po.gra{width:min(36vh,160px)}.po.gra.chi,.enp{width:120px}#mini,#av,#hoja{left:max(10px,calc(50% - 300px));right:max(10px,calc(50% - 300px))}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id="tel"><div id="cielo"></div><div id="sin" role="status">Sin conexión con la rocola. Reintentando…</div><div id="v"></div><div id="mini"></div><nav id="nav"></nav><div id="av" role="status"></div><div id="som"></div><div id="hoja" role="dialog" aria-modal="true"></div></div>
@@ -125,7 +125,7 @@ var BAN=/*BANDERAS*/{sem:1,rev:1,esc:1};
 const $=s=>document.querySelector(s);
 const B=location.pathname.slice(-1)=='/'?location.pathname:location.pathname+'/';
 const I={casa:'<path d="M3 11l9-8 9 8M5.5 9.5V20h5v-6h3v6h5V9.5"/>',fila:'<path d="M4 6h16M4 12h16M4 18h10"/>',aj:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',mas:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
-reg:'<path d="M19 5v14L9 12z" fill="currentColor"/><path d="M5.5 5v14"/>',sal:'<path d="M5 5v14l10-7z" fill="currentColor"/><path d="M18.5 5v14"/>',mm:'<path d="M12 5v14M5 12h14"/>',ale:'<path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.7 0 3-1.2 4-2.7M13 9.5C14 8 15.5 7 17.5 7H21M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5"/>',rep:'<path d="M4 11V9.5A3.5 3.5 0 017.5 6H20M17 3l3 3-3 3M20 13v1.5a3.5 3.5 0 01-3.5 3.5H4M7 21l-3-3 3-3"/>',inf:'<path d="M7.5 8.5a3.5 3.5 0 100 7c3.5 0 5.5-7 9-7a3.5 3.5 0 110 7c-3.5 0-5.5-7-9-7z"/>',
+reg:'<path d="M19 5v14L9 12z" fill="currentColor"/><path d="M5.5 5v14"/>',sal:'<path d="M5 5v14l10-7z" fill="currentColor"/><path d="M18.5 5v14"/>',mm:'<path d="M12 5v14M5 12h14"/>',pau:'<path d="M8 5.5v13M16 5.5v13" stroke-width="4"/>',seg:'<path d="M8.5 5.5v13l10-6.5z" fill="currentColor"/>',ale:'<path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.7 0 3-1.2 4-2.7M13 9.5C14 8 15.5 7 17.5 7H21M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5"/>',rep:'<path d="M4 11V9.5A3.5 3.5 0 017.5 6H20M17 3l3 3-3 3M20 13v1.5a3.5 3.5 0 01-3.5 3.5H4M7 21l-3-3 3-3"/>',inf:'<path d="M7.5 8.5a3.5 3.5 0 100 7c3.5 0 5.5-7 9-7a3.5 3.5 0 110 7c-3.5 0-5.5-7-9-7z"/>',
 let:'<path d="M4 6h16v11H9l-4 3.5V17H4zM8 10h8M8 13.3h5"/>',ban:'<path d="M6 21V4h11l-2 4 2 4H6"/>',bus:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',atr:'<path d="M15 5l-7 7 7 7"/>',tri:'<path d="M5 8h14M5 12h14M5 16h14"/>',bas:'<path d="M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13"/>',mon:'<circle cx="12" cy="12" r="8"/><path d="M12 8v8"/>',cel:'<rect x="7.5" y="3" width="9" height="18" rx="2"/>',arr:'<path d="M12 19V5M6 11l6-6 6 6"/>',aba:'<path d="M12 5v14M6 13l6 6 6-6"/>',ojo:'<path d="M3 3l18 18M10 6.2A9 9 0 0121 12a13 13 0 01-2.5 3M6.3 7.5A13 13 0 003 12c2 3.8 5.2 6 9 6 1.3 0 2.5-.2 3.6-.7"/>',
 nota:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',boc:'<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3.2"/><path d="M12 7v.01"/>',bil:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10.5" r="3"/>',spo:'<circle cx="12" cy="12" r="8.5"/><path d="M8 10c3-.8 6-.5 8.5 1M8.5 13c2.3-.6 4.7-.3 6.5.8M9 15.7c1.8-.4 3.5-.2 5 .6"/>',lun:'<path d="M19.5 14.5A8 8 0 119.5 4.5a6.5 6.5 0 0010 10z"/>',pan:'<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6"/>',equ:'<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/>',act:'<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>',arc:'<path d="M3 7h7l2 2.5h9V19H3z"/>',dia:'<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/>',sem:'<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>',sub:'<path d="M12 16V5M7 9l5-5 5 5M4 19h16"/>',meg:'<path d="M4 10v4h4l8 4V6l-8 4zM19 9.5a4 4 0 010 5"/>',ama:'<path d="M12 3v8M7 6a8 8 0 1010 0"/>',ree:'<path d="M20 12a8 8 0 11-2.5-5.8M20 3v4.5h-4.5"/>',per:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5"/>',fie:'<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>',ayu:'<path d="M9 9a3 3 0 115 2.2c-1.2.9-2 1.5-2 3M12 18v.01"/><circle cx="12" cy="12" r="9.5"/>',vue:'<path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10"/>'};
 const ic=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
@@ -150,10 +150,13 @@ function cola(){
   const p=P(),c=C().fila||[];
   if(p)return p.cola.map((q,i)=>({k:q.k,t:q.t,a:q.a,de:q.de,pv:q.pv,cv:q.cv,i:i,x:c[i]||null}));
   const f=E&&E.ideas&&E.ideas.fila;return f?f.sigue.map((q,i)=>({k:null,t:q.t,a:q.a,de:q.de,cv:q.cv,i:i,x:c[i]||null})):[]}
+/* la pausa del modo fiesta: null si no se puede, 0 sonando, 1 en pausa */
+const pausa=()=>{const f=C().fiesta;return !f||!+f.on||!f.pausa?null:+f.pausa.on?1:+f.puede?0:null};
+const pausaHace=()=>{const m=Math.floor(((+C().fiesta.pausa.desde_seg||0)+Math.max(0,(Date.now()-EAt)/1000))/60);return m<1?'hace un momento':m<60?'hace '+m+' min':'hace '+Math.floor(m/60)+' h'};
 const nCola=()=>{const p=P();return p?p.cola.length+(p.mas||0):(E&&typeof E.cola=='number'?E.cola:cola().length)};
 function tiempo(){
   if(!suena())return null;
-  const f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,d=Math.max(0,(Date.now()-EAt)/1000);
+  const f=E.ideas&&E.ideas.fila&&E.ideas.fila.suena,d=pausa()?0:Math.max(0,(Date.now()-EAt)/1000);   /* (en pausa el segundo no camina) */
   if(f&&f.dur>0&&f.pos>=0)return{pos:Math.min(f.dur,f.pos+d),dur:f.dur};
   if(C().dur>0&&C().pos>=0)return{pos:Math.min(C().dur,C().pos+d),dur:C().dur};
   if(C().resta!=null)return{resta:Math.max(0,C().resta-d)};
@@ -324,7 +327,7 @@ function pintaYa(){
   if(!sin){const nc=nCola();pon($('#nav'),[['inicio','casa','Inicio'],['fila','fila','La fila'],['ajustes','aj','Ajustes'],['mas','mas','Más']].map(t=>`<button type="button" data-a="tab" data-v="${t[0]}" class="${tb==t[0]?'s':''}"${tb==t[0]?' aria-current="page"':''}>${ic(t[1])}${t[2]}${t[0]=='fila'&&nc?`<em class="num">${nc}</em>`:''}</button>`).join(''))}
   const s=E&&v!='quitado'&&suena(),mi=!sin&&v!='inicio'&&v!='letra'&&s;
   $('#mini').style.display=mi?'':'none';
-  if(mi){const p=P();pon($('#mini'),`${poS(s,42)}<button type="button" class="e" data-a="tab" data-v="inicio" style="align-self:stretch" aria-label="Ver lo que suena"><b class="ell" style="display:block;font-size:15px">${esc(s.t)}</b><span class="ch ell" style="display:block">${esc(s.a)}</span></button>${p?`<button type="button" class="ma" data-a="saltar" aria-label="Saltar"${p.salta?'':' disabled'}>${ic('sal')}</button><button type="button" class="ma" data-a="poner-ir" aria-label="Poner una canción">${ic('mm')}</button>`:''}<div class="av"><i data-av></i></div>`)}
+  if(mi){const p=P();pon($('#mini'),`${poS(s,42)}<button type="button" class="e" data-a="tab" data-v="inicio" style="align-self:stretch" aria-label="Ver lo que suena"><b class="ell" style="display:block;font-size:15px">${esc(s.t)}</b><span class="ch ell" style="display:block">${pausa()?'En pausa':esc(s.a)}</span></button>${p?`<button type="button" class="ma" data-a="saltar" aria-label="Saltar"${p.salta?'':' disabled'}>${ic('sal')}</button><button type="button" class="ma" data-a="poner-ir" aria-label="Poner una canción">${ic('mm')}</button>`:''}<div class="av"><i data-av></i></div>`)}
   const h=fuera?null:hojaAct(),hj=$('#hoja');
   if(h&&H[h]&&E){const cl=h+'|'+dep;
     if(hj.dataset.h!==cl){hj.dataset.h=cl;hj.innerHTML=H[h](actual().x);hj.scrollTop=0}else pon(hj,H[h](actual().x));
@@ -386,12 +389,13 @@ V.inicio=()=>{
   h+=ayudaHtml()+avisosHtml()+silencioHtml();
   if(+c.nuevo)h+=`<button type="button" class="ban ojo" data-k="nuevo" data-a="nuevo">${gi('fie','am_')}<b class="e">Lo nuevo de esta versión</b><span class="fl">›</span></button>`;
   if(fi&&+fi.on)h+=`<div class="ban" data-k="fie" style="background:var(--g);color:#fff">${gi('fie')}<span class="e"><b>Modo fiesta${fi.hasta?' · hasta las '+esc(fi.hasta):''}</b></span><button type="button" class="pil" data-a="hoja" data-v="fiesta">Ver</button></div>`;
-  h+=`<div data-k="tapa">${poS(s,0,'gra'+(porque||(fi&&+fi.on)?' chi':''),1)}</div>`;
+  const pa=pausa();
+  h+=`<div data-k="tapa" class="tapa">${poS(s,0,'gra'+(porque||(fi&&+fi.on)?' chi':''),1)}${pa?`<div class="enp" data-k="enp" role="status">${ic('pau')}<b>En pausa</b><span class="num" style="font-size:14px">${pausaHace()}</span></div>`:''}</div>`;
   h+=`<div class="f" data-k="tit" style="margin-top:14px;gap:10px"><div class="e"><div class="tit">${s?esc(s.t):'No suena nada'}</div><div class="pq" style="font-size:17px">${s?esc(s.a):'Pon una canción cuando quieras.'}</div>${s?`<div class="ch">${esc(DEQ[s.de]||DEQ.cliente)}</div>`:''}</div>${s&&E.c59?`<button type="button" class="red" data-a="ve" data-v="letra" aria-label="Letra">${ic('let')}</button>`:''}</div>`;
   h+=barraCancion(s);
   if(porque)h+=`<div class="f" data-k="porque" style="gap:8px;margin:8px 0 4px;flex-wrap:wrap"><span class="e pq" style="font-size:14px;line-height:1.25;min-width:120px">∞ ${inf.antes?esc(inf.antes)+'<br><b style="color:var(--tx)">«'+esc(porque)+'»</b>':'<b style="color:var(--tx)">'+esc(porque)+'</b>'}</span><button type="button" class="pil" data-a="mas-asi">${gi('ok','ve_')}Más así</button><button type="button" class="pil" data-a="hoja" data-v="estano">${gi('x','ro_')}Esta no</button></div>`;
   if(p){
-    h+=`<div class="con" data-k="con"><button type="button" data-a="regresar"${p.regresa?'':' class="off" aria-disabled="true"'}><b>${ic('reg')}</b>Regresar</button><button type="button" class="gd" data-a="poner-ir"><b>${ic('mm')}</b>Poner</button><button type="button" data-a="saltar"${p.salta?'':' class="off" aria-disabled="true"'}><b>${ic('sal')}</b>Saltar</button></div>`;
+    h+=`<div class="con${pa!=null?' cua':''}" data-k="con"><button type="button" data-a="regresar"${p.regresa?'':' class="off" aria-disabled="true"'}><b>${ic('reg')}</b>Regresar</button>${pa!=null?`<button type="button" data-k="pau" data-a="pausa"${pa?' class="on"':''}><b>${ic(pa?'seg':'pau')}</b>${pa?'Seguir':'Pausar'}</button>`:''}<button type="button" class="gd" data-k="pon" data-a="poner-ir"><b>${ic('mm')}</b>Poner</button><button type="button" data-a="saltar"${p.salta?'':' class="off" aria-disabled="true"'}><b>${ic('sal')}</b>Saltar</button></div>`;
     let m='';
     if(c.aleatorio!=null)m+=`<button type="button" class="mo${+c.aleatorio?' s':''}" data-a="aleatorio" aria-pressed="${!!+c.aleatorio}">${ic('ale')}Aleatorio</button>`;
     if(c.repetir!=null)m+=`<button type="button" class="mo${+c.repetir?' s':''}" data-a="repetir" aria-pressed="${!!+c.repetir}">${ic('rep')}${c.repetir==2?'Repetir 1':'Repetir'}</button>`;
@@ -980,6 +984,8 @@ const A={
   sube:el=>manda('api/c59/inf/sube',{id:el.dataset.id}).then(j=>{if(j)avisa('<b>Subió a la fila</b>')}),
   'inf-quita':el=>manda('api/c59/inf/quita',{id:el.dataset.id}),
   empieza:el=>{cierraHoja();manda('api/c59/inf/empieza',{ambiente:el.dataset.v}).then(j=>{if(j)avisa('El infinito cambió de rumbo')})},
+  /* (dos toques seguidos no pausan y siguen) */
+  pausa:()=>{const f=C().fiesta,ya=Date.now();if(pausa()==null||ya-(D.pauEn||0)<700)return;D.pauEn=ya;const on=+f.pausa.on?0:1;manda('api/c59/pausa',{on:on},()=>{const x=C().fiesta;if(x&&x.pausa)x.pausa={on:on,desde_seg:0}})},
   libre:()=>{const f=C().fiesta||{};D.libre=(D.libre!=null?D.libre:+f.libre)?0:1;if(+f.on)manda('api/c59/fiesta',{on:1,libre:D.libre});pinta()},
   fiesta:()=>{const f=C().fiesta||{},on=+f.on?0:1,lb=D.libre!=null?D.libre:+f.libre;cierraHoja();manda('api/c59/fiesta',{on:on,libre:lb})},
   ab:el=>{const l=el.dataset.v;manda('api/c59/ab',{lado:l},()=>{C().ab.lado=l})},
