@@ -234,6 +234,10 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 - El dueño: «Para la siguiente version, agrega poder pausar y despausar canciones en el modo fiesta.»
 - Solo con el modo fiesta encendido. La canción sigue donde iba, sea MP3 o Spotify; nadie pierde crédito ni fila; lo que se pida en pausa espera en la fila. Si se acaba la fiesta, se quita la pausa sola.
 - Falta que el dueño escoja en la maqueta: dónde va el botón, si el encargado también puede y qué pasa si se olvida.
+## 8d. «REPETIR» NO SE PUEDE APAGAR EN LA FIESTA (falla de la 59 a la 62, vista por el dueño el 24-12-2026)
+- «Lo prendí por accidente y ya no puedo apagarlo.» Con «Repetir la lista» puesto y canciones LIBRES de invitados esperando, el botón pide pasar a «Repetir 1», la rocola contesta «Hay canciones pagadas en la fila: van primero» y se queda igual. La página solo mira `por=='moneda'` y las libres (y las regresadas) llegan como `nada`; la rocola sí las cuenta (`C59HayPagada`).
+- Arreglo para la siguiente: que la rocola, si le piden «Repetir 1» con canciones de clientes o invitados esperando, lo APAGUE en vez de negarse; la página, igual. Prueba con libres, regresadas y pagadas.
+- Repetido aquí con el programa de la 62. Mientras: dos toques muy rápidos (7 de 20 veces) o esperar a que no quede ninguna de invitado (ahí sí se apaga con dos toques).
 
 ## 9. Rendimiento: la búsqueda del 24-12-2026 está HECHA (la 61); lo que queda
 Piso: 30 cuadros por segundo en la peor escena; la meta es 60. Lo hecho y lo descartado por medida, en `HISTORIA.md` (24-12-2026, «MAS RENDIMIENTO DE CPU Y GPU»).
