@@ -70,6 +70,7 @@ namespace Rocola
             private long inicioCancion = -1;    // el cuadro del anillo donde empieza (EscritoAlPedir)
             private long silencioAntes;         // cuadros de silencio antes del primer sonido (para TotalTime)
             private long ultimoSonidoMs;
+            private int pausaVista = RocolaOsPausaFiesta.Veces; private long pausaGraciaMs;   // (la pausa del modo fiesta)
             private long huecoCuadros, subdesbAlSonar;   // (24-11-2026) diagnostico: silencio entregado tras el primer sonido, y los subdesbordes del anillo desde entonces
             private void MideDiagnostico(RocolaOsSpotifyPeticion q)
             {
@@ -202,6 +203,12 @@ namespace Rocola
                     if (cerrada) { Suelta(); acabada = true; return 0; }
                     RocolaOsSpotify.Pide(p);
                 }
+                // LA PAUSA DEL MODO FIESTA: los relojes no corren en ella, y el vaciado que deja la pausa de Soloist no es «empezo otra cosa»
+                if (RocolaOsPausaFiesta.Veces != pausaVista || RocolaOsPausaFiesta.Quiere)
+                {
+                    pausaVista = RocolaOsPausaFiesta.Veces; pausaGraciaMs = ahora + 6000;
+                    ultimoSonidoMs = ahora; if (Interlocked.Read(ref cuadrosSonido) == 0) inicioMs = ahora;
+                }
                 int pedidos = d.Length / 2;
                 int n = 0;
                 // NADA SE OYE HASTA QUE SOLOIST DICE QUE TOCA ESTA (fase «Suena», la pone el hilo de Spotify): lo que llegue antes al anillo se
@@ -249,7 +256,7 @@ namespace Rocola
                     }
                     long leidoDespues; bool vaciado;
                     // un vaciado a media cancion (ya sonando) es que Soloist empezo otra cosa (un celular, un salto): ahi acaba, sin oirla
-                    bool yaSuena = Interlocked.Read(ref cuadrosSonido) - sonidoAlAnclar > hz / 2;
+                    bool yaSuena = Interlocked.Read(ref cuadrosSonido) - sonidoAlAnclar > hz / 2 && ahora >= pausaGraciaMs;
                     n = TomaConvertida(a, d, pedidos, hasta, yaSuena, out leidoDespues, out vaciado);
                     if (vaciado && yaSuena) { RocolaOsSpotify.Apunta("vaciado a media cancion en " + uri + ": acaba ahi"); return Acaba(d, 0, RocolaOsSpotifyPeticion.OtraCancion); }
                     if (recortaSilencio) { n = RecortaSilencioInicial(a, d, n, pedidos, hasta, yaSuena, ref leidoDespues); if (recortados > 0) ultimoSonidoMs = ahora; }

@@ -156,11 +156,15 @@ namespace Rocola
         internal bool CanalesAvisados;
         internal long CuadrosRellenados, Tramos;   // cuantas veces se saco la media ventana (para la hoja)
         private long hambreDesde = -1;             // (la salud) el cuadro de la tarjeta desde el que el motor relleno con ceros; -1: no
+        private readonly bool deCancion;           // la de la musica: la que el modo fiesta puede pausar (RocolaOs.FiestaPausa.cs)
+        private float pausaNivel = 1f;             // 1 suena, 0 en pausa; solo el hilo del motor
+        private const int PausaRampa = Tasa * RocolaOsPausaFiesta.RampaMs / 1000;
         internal long Cortes;                      // los cortes de esta fuente
 
         internal SalidaNuevaCliente(string nombre, WaveFormat f, int cuadrosBloque, int bloques)
         {
             Nombre = nombre; Formato = f;
+            deCancion = nombre == "cancion"; if (deCancion && RocolaOsPausaFiesta.Quiere) pausaNivel = 0f;
             TasaIn = f.SampleRate; CanalesIn = Math.Max(1, (int)f.Channels); BytesPorCuadroIn = Math.Max(1, (int)f.BlockAlign);
             tipo = TipoDe(f);
             if (tipo == 0) throw new ErrorAlsa(-ErrorAlsa.EINVAL, "salida_nueva: formato " + f.Encoding + " de " + f.BitsPerSample + " bits", true);
@@ -439,6 +443,12 @@ namespace Rocola
         internal int Toma(float[] mezcla, int n, long tarjeta, bool tirar)
         {
             if (pausada) return 0;
+            bool quiere = deCancion && RocolaOsPausaFiesta.Quiere;
+            if (quiere && pausaNivel <= 0f)
+            {   // en pausa: no se toma nada (la cancion se queda donde iba); la que ya cerraron se tira para que salga del motor
+                lock (cerrojo) { hambreDesde = -1; if (cerrada) { tomados = puestos; dentro = 0; } }
+                return 0;
+            }
             lock (cerrojo)
             {
                 long hay = puestos - tomados;
@@ -455,15 +465,17 @@ namespace Rocola
                     agoto = true;
                 }
                 int toma = (int)Math.Min(hay, n);
+                if (quiere) toma = Math.Min(toma, (int)Math.Ceiling(pausaNivel * PausaRampa));   // (lo que queda de la bajada, y ni un cuadro mas)
+                bool enRampa = quiere || pausaNivel < 1f;
                 // LA SALUD: volvio a llegar algo despues de un hueco a media cancion: un corte (lo que duro, en cuadros de la tarjeta)
-                if (tirar) hambreDesde = -1;
+                if (tirar || quiere) hambreDesde = -1;
                 else if (hambreDesde >= 0 && toma > 0 && !agoto)
                 {
                     long hueco = tarjeta - hambreDesde;
                     hambreDesde = -1;
                     if (hueco > 0) { Cortes++; SalidaNueva.CorteDeFuente(Nombre, hueco); }
                 }
-                if (!tirar && toma < n && tomados + toma > 0 && !cerrada && !Termina && hambreDesde < 0) hambreDesde = tarjeta + Math.Max(0, toma);
+                if (!tirar && !quiere && toma < n && tomados + toma > 0 && !cerrada && !Termina && hambreDesde < 0) hambreDesde = tarjeta + Math.Max(0, toma);
                 if (toma <= 0) return 0;
                 float g0 = GananciaActual, g1 = Ganancia;
                 if (tirar) g0 = g1 = 0f;
@@ -471,7 +483,7 @@ namespace Rocola
                 // el video que acabo: lo ultimo (5 ms) se apaga
                 long quedanDespues = hay - toma;
                 int apaga = Termina && quedanDespues < Tasa * 5 / 1000 ? (int)Math.Min(toma, Tasa * 5 / 1000 - quedanDespues) : 0;
-                if (rampa == 0 && apaga == 0)
+                if (rampa == 0 && apaga == 0 && !enRampa)
                 {   // (la 60) lo de siempre: seguido, en un trozo o dos (la vuelta del anillo), de cuatro en cuatro (RocolaOs.SalidaNuevaVectores.cs)
                     int i0 = (int)(tomados % capacidad), n1 = Math.Min(toma, capacidad - i0);
                     SalidaNueva.SumaCon(mezcla, 0, anillo, i0 * 2, n1 * 2, g1); SalidaNueva.SumaCon(mezcla, n1 * 2, anillo, 0, (toma - n1) * 2, g1);
@@ -485,11 +497,17 @@ namespace Rocola
                         long falta = (toma - c) + quedanDespues;   // los que quedan hasta el final, con este
                         g *= (float)(0.5 - 0.5 * Math.Cos(Math.PI * Math.Min(1.0, falta / (Tasa * 0.005))));
                     }
+                    if (enRampa)
+                    {
+                        float x = Math.Min(1f, Math.Max(0f, pausaNivel + (quiere ? -(c + 1f) : c + 1f) / PausaRampa));
+                        g *= (float)(0.5 - 0.5 * Math.Cos(Math.PI * x));
+                    }
                     int i = (int)((tomados + c) % capacidad) * 2;
                     mezcla[c * 2] += anillo[i] * g;
                     mezcla[c * 2 + 1] += anillo[i + 1] * g;
                 }
                 if (!tirar) GananciaActual = g1;
+                if (enRampa) { pausaNivel = Math.Min(1f, Math.Max(0f, pausaNivel + (quiere ? -toma : toma) / (float)PausaRampa)); if (quiere && pausaNivel < 0.5f / PausaRampa) pausaNivel = 0f; }
                 // la marca
                 marcaTarjeta[marcaSig] = tarjeta; marcaAntes[marcaSig] = tomados; marcaCuantos[marcaSig] = toma;
                 marcaSig = (marcaSig + 1) % Marcas; if (marcaN < Marcas) marcaN++;

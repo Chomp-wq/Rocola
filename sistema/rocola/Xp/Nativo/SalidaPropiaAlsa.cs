@@ -23,7 +23,7 @@ namespace Rocola
         // momento), como mucho 100 ms (la espera de XP) y al menos 1 ms
         private int EsperaMs(bool[] escrito)
         {
-            if (estado != PlaybackState.Playing) return 100;
+            if (estado != PlaybackState.Playing || RocolaOsPausaFiesta.Quiere) return 100;   // (la pausa del modo fiesta: nada se consume, sin despertar de mas)
             long ya, primero = long.MaxValue;
             try { ya = Sonado(); } catch { return 1; }   // (el hilo vera el fallo enseguida, al pedirlo otra vez)
             for (int i = 0; i < escrito.Length; i++) if (escrito[i] && finDe[i] > ya && finDe[i] < primero) primero = finDe[i];

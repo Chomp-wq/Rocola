@@ -386,7 +386,7 @@ namespace Rocola
         private static string RocolaOsCargandoSigReposo()
         {
             Form1 f = RocolaOs.LaRocola;
-            return RocolaOsRep59.Firma(f) + (f != null && f.RocolaOsCargandoSale ? (f.RocolaOsPreparandoSale ? "P" : "C") + RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora()).ToString() : "");
+            return (RocolaOsPausaFiesta.Quiere ? "|pausa|" : "") + RocolaOsRep59.Firma(f) + (f != null && f.RocolaOsCargandoSale ? (f.RocolaOsPreparandoSale ? "P" : "C") + RocolaOsSpotifyCargando.Cuadro(RocolaOsSpDisp.Ahora()).ToString() : "");
         }
     }
 }

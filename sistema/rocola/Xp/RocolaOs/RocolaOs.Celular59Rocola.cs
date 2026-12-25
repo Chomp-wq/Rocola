@@ -369,7 +369,9 @@ namespace Rocola
                     s.Pon(vol >= 30, "El volumen va en " + vol + " %");
                     s.Pon(tarjeta, tarjeta ? "La tarjeta de sonido contesta" : "La tarjeta de sonido no contesta");
                     s.Pon(nowPlaying != null, nowPlaying != null ? "Está sonando «" + TfTitulo(nowPlaying) + "»" : "No está sonando ninguna canción");
+                    if (RocolaOsPausaFiesta.Quiere) s.Pon(false, "La rocola está en pausa (modo fiesta)");
                     if (SalidaNueva.Mudo) { final = "Está en silencio: quítalo."; boton = "Quitar el silencio"; ruta = "api/mudo?on=0"; }
+                    else if (RocolaOsPausaFiesta.Quiere) { final = "Está en pausa: ponla a seguir."; boton = "Seguir"; ruta = "api/c59/pausa?on=0"; }
                     else if (!tarjeta) { final = "La tarjeta de sonido no contesta: revisa su cable y reabre la rocola."; if (reabrir) { boton = "Reabrir ahora"; ruta = "api/reabrir"; } }
                     else if (vol < 30) final = "El volumen está muy bajo: súbelo.";
                     else

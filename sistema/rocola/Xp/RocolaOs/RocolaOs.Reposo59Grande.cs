@@ -54,7 +54,7 @@ namespace Rocola
             float px = RocolaOsRep59.LetreroPx(w, h), y = RocolaOsRep59.LetreroY(w, h);
             FormatoTexto una = new FormatoTexto(); una.Horizontal = Alinea.Centro; una.Vertical = Alinea.Centro; una.Banderas = BanderasTexto.SinPartir;
             using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(small.Familia, px, true))
-                TextoGdiPlus.Escribe(g, "AHORA SUENA", f, ajuste, color, new RectangleF(cover.X - 30f, y - px, cover.Width + 60f, px * 2f), una, false, false);
+                TextoGdiPlus.Escribe(g, RocolaOsPausaFiesta.Quiere ? RocolaOsPausaLetrero : "AHORA SUENA", f, ajuste, color, new RectangleF(cover.X - 30f, y - px, cover.Width + 60f, px * 2f), una, false, false);
             rep59RotuloFin = cover.Right + 20; rep59RotuloY = y;
             return true;
         }

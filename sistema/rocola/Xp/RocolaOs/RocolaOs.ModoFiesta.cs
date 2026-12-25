@@ -101,6 +101,7 @@ namespace Rocola
             if ((RocolaOs.Ajuste(RocolaOsFiestaClaveHasta) ?? "").Length == 0) return;
             RocolaOs.PonAjuste(RocolaOsFiestaClaveHasta, "");
             RocolaOs.Apunta(RocolaOsFiestaFuncion, "se acabo la fiesta: " + porque + "; todo vuelve a como estaba; creditos " + credits + ", en la fila " + queue.Count);
+            RocolaOsPausaQuita("se acabo la fiesta");
             RocolaOsInfAnimoCambio();
             RocolaOsFiestaRepinta();
         }
@@ -123,6 +124,7 @@ namespace Rocola
             bool va = RocolaOsFiestaVa, libre = RocolaOsFiestaLibreVa;
             if (va != rocolaOsFiestaPintada || libre != rocolaOsFiestaPintadaLibre) { rocolaOsFiestaPintada = va; rocolaOsFiestaPintadaLibre = libre; RocolaOsFiestaRepinta(); }
             RocolaOsDoceLatido();
+            RocolaOsPausaRevisa();
         }
 
         // ---------------------------------------------------------------- al amanecer
@@ -250,7 +252,9 @@ namespace Rocola
             b.Append("\"fiesta\":{\"on\":").Append(va ? 1 : 0).Append(",\"hasta\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsFiestaHora(va ? RocolaOsFiestaHastaCuando : RocolaOsFiestaHastaDe(DateTime.Now))))
                 .Append(",\"libre\":").Append(RocolaOs.AjusteSiNo(RocolaOsFiestaClaveLibre) ? 1 : 0).Append(",\"lista\":[");
             RocolaOsFiestaLista(b);
-            b.Append("]},");
+            b.Append(']');
+            RocolaOsPausaEstado(b);
+            b.Append("},");
         }
         private static string RocolaOsFiestaHora(DateTime t)
         {

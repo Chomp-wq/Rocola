@@ -85,6 +85,8 @@ static unsafe class SoloistFalso
     static int genPlay;                // (SOLOIST_FALSO_LENTO: cada play o celular nuevo cancela el play lento de antes)
     static int carreraHecha;           // (SOLOIST_FALSO_CELULAR_TRAS_PLAY: una vez)
     static int volumen = 100;
+    // (la pausa del modo fiesta) SOLOIST_FALSO_BARRIDO=1: el tono sube 50 Hz por segundo desde 200: en lo que suena se lee por donde iba
+    static readonly bool Barrido = Environment.GetEnvironmentVariable("SOLOIST_FALSO_BARRIDO") == "1";
     static long posCuadros;            // dentro de la cancion
     static long durCuadros;
     static double hz = 440;
@@ -209,7 +211,7 @@ static unsafe class SoloistFalso
                 {
                     double t = (posCuadros + i) / (double)Rate;
                     double amp = envolvente == 0 ? ampBase : 0.125 * Math.Pow(10, (Envolvente(envolvente, t) + 12) / 20);
-                    float s = (float)(amp * Math.Sin(2 * Math.PI * hz * t) + (ruido != null ? ruido.Siguiente() : 0.0));
+                    float s = (float)(amp * Math.Sin(2 * Math.PI * (Barrido ? 200 * t + 25 * t * t : hz * t)) + (ruido != null ? ruido.Siguiente() : 0.0));
                     if (t < SilencioInicial) s = 0f;                  // (27-11-2026) SOLOIST_FALSO_SILENCIO: ceros digitales al principio
                     else if (t < IntroSuave) s *= 0.04f;              // (27-11-2026) SOLOIST_FALSO_INTRO_SUAVE: un principio a -40 dBFS (musica, no silencio)
                     buf[i * 2] = s; buf[i * 2 + 1] = s;

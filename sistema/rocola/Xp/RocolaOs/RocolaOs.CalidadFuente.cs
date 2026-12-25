@@ -35,6 +35,7 @@ namespace Rocola
             private readonly RocolaOsCalidad.Forma forma;   // la de tu MP3 (null si la forma ya se decidio)
             internal const int AtascoMs = 5000;
             private int estado;
+            private int pausaVista = RocolaOsPausaFiesta.Veces;
             private long t0 = -1, sonidoAntes, sinLlegar;   // sinLlegar: cuadros entregados en silencio desde lo ultimo que llego (ya sonando)
             private volatile bool abandona;
             private int resultado;                      // (1: ya se mando el resultado)
@@ -86,6 +87,7 @@ namespace Rocola
                 }
                 long ahora = Environment.TickCount64;
                 if (t0 < 0) Volatile.Write(ref t0, ahora);
+                if (RocolaOsPausaFiesta.Quiere || pausaVista != RocolaOsPausaFiesta.Veces) { pausaVista = RocolaOsPausaFiesta.Veces; Volatile.Write(ref t0, ahora); }   // (la pausa del modo fiesta no cuenta en sus 6 s)
                 int r = sp.Read(buf, off, count);
                 long s = sp.CuadrosSonido;
                 int nuevos = (int)Math.Max(0, Math.Min(r / 2, s - sonidoAntes));

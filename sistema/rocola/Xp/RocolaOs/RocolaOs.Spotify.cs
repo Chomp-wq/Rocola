@@ -122,6 +122,10 @@ namespace Rocola
         internal int CasaPosMs;                    // (revision 51, S2b) donde iba la de la casa al tomarla (la barra de lo que suena)
         internal int PosicionMs;
         internal bool Continuada, ContinuaMandada;
+        // (la pausa del modo fiesta, RocolaOs.FiestaPausa.cs; solo el hilo de Spotify) sonaba al pausar; desde cuando espera a su «play»; y el
+        // camino de la cortada va prestado (su oportunidad vuelve)
+        internal bool PausaSono, PorPausa;
+        internal long SigueDesdeMs;
         // (24-11-2026, revision de mejoras) Soloist se estaba reiniciando (fase del vigilante «esperando» o «arrancando») al cortarse: la
         // ventana de seguir es de 60 s y no de 15 (y la seguridad de la fuente, a la par); la regla de devolver el credito no cambia
         internal volatile bool ContinuaLarga;
@@ -1333,7 +1337,9 @@ namespace Rocola
                     f = RocolaOsSpotifyPeticion.Suena;
                 }
                 if (f != RocolaOsSpotifyPeticion.Suena || Volatile.Read(ref p.Motivo) != 0) continue;
+                if (RocolaOsPausaFiesta.Quiere || pausaFiestaPuesta || p.SigueDesdeMs != 0) continue;   // (la pausa del modo fiesta no es un corte)
                 if (p.Continuada && ahora - p.ContinuaDesdeMs < ContinuaGraciaMs) continue;   // (recien seguida: Soloist aun se acomoda)
+                if (p.PorPausa) { p.PorPausa = false; p.Continuada = false; }   // (volvio de la pausa: su unica oportunidad sigue siendo suya)
                 // (2-12-2026, N1) sin sesion: por Corta, como el WebSocket caido o la bocina inactiva. Un Soloist que se reinicia o reconecta en menos de
                 // 10 s manda primero «auth_state» con logged_in:false (o un playback_state) y antes la daba por acabada al instante, sin intentar seguirla;
                 // Corta decide sola: con menos de 10 s sonados, adelantada sin adoptar o cerca del final acaba (Termina) y si no se intenta seguir
@@ -1456,7 +1462,7 @@ namespace Rocola
         internal const int UltimoIntentoMs = 9000;   // (22-11-2026) el ultimo play, antes de los 15 s de NoEmpiezaMs
         private static void Peticiones(long ahora)
         {
-            if (Interlocked.Exchange(ref adelantoDesdeXp, 0) == 1)
+            if (!RocolaOsPausaFiesta.Quiere && Interlocked.Exchange(ref adelantoDesdeXp, 0) == 1)
             {   // (rapido-spotify) solo si no hay ninguna de Spotify viva (ni sonando ni por rematar: una sustitucion invisible, por ejemplo)
                 RocolaOsSpotifyPeticion act = Actual;
                 if (act == null || act.Rematada) Adelanta(null);
@@ -1478,12 +1484,14 @@ namespace Rocola
             }
             RocolaOsSpotifyEstado st = Estado;
             if (st.Ws && st.Sesion) fueraDesdeMs = 0; else if (fueraDesdeMs == 0) fueraDesdeMs = ahora;
+            PausaFiestaVuelta(ahora);
             bool fuera = fueraDesdeMs != 0 && ahora - fueraDesdeMs > FueraMs;
             for (int i = 0; i < vivas.Count; i++)
             {
                 RocolaOsSpotifyPeticion p = vivas[i];
                 int f = Volatile.Read(ref p.Fase);
                 if (f == RocolaOsSpotifyPeticion.Acabada) { Remata(p); vivas.RemoveAt(i); i--; continue; }
+                if (PausaFiestaRetiene(p, ahora)) continue;
                 // (rapido-spotify) UNA ADELANTADA QUE NADIE TOMO: se acabo antes (un celular, Soloist fuera...) o XP no la abrio en 30 s. Se deja; si
                 // Soloist aun la toca, en pausa (nadie la oye ni la pago esta peticion: el credito sigue en la cola de XP)
                 if (p.Adelantada && !p.Adoptada && (Volatile.Read(ref p.Motivo) != 0 || ahora - Volatile.Read(ref p.MandadaMs) > AdelantoMaxMs))
@@ -1682,6 +1690,7 @@ namespace Rocola
         private static bool Adelanta(RocolaOsSpotifyPeticion acabada)
         {
             Siguiente sg = Volatile.Read(ref siguiente);
+            if (RocolaOsPausaFiesta.Quiere) return false;   // (en pausa no se pide nada a Soloist)
             RocolaOsSpotifyEstado st = Estado;
             if (sg == null || (acabada != null && sg.Uri == acabada.Uri) || !st.Ws || !st.Sesion || Volatile.Read(ref adelantada) != null || parar || CerrandoLaRocola) return false;
             if (AdelantoApagado) return false;
@@ -1725,7 +1734,7 @@ namespace Rocola
             {
                 int f = Volatile.Read(ref p.Fase);
                 if (Volatile.Read(ref p.Motivo) != 0 || f == RocolaOsSpotifyPeticion.Acabada) continue;
-                if (f == RocolaOsSpotifyPeticion.Nueva) permitido = true;   // (va a mandar play enseguida)
+                if (f == RocolaOsSpotifyPeticion.Nueva && !RocolaOsPausaFiesta.Quiere) permitido = true;   // (va a mandar play enseguida)
                 // mandada: la suya, o lo que ya tocaba Soloist cuando se le mando play (aun no cambia: hasta 8 s). Antes valia CUALQUIER cosa
                 // durante 8 s (revision: lo que pusiera un celular en ese rato sonaba como el principio de la pedida)
                 else if (f == RocolaOsSpotifyPeticion.Mandada && (EsLaSuya(p, st) || (st.ItemUri == p.ItemAlPedir && ahora - Volatile.Read(ref p.MandadaMs) < 8000))) permitido = true;

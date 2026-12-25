@@ -534,7 +534,7 @@ namespace Rocola
         private bool SalidaMuda()
         {
             IAudioSource r = reader; IWavePlayer o = output;
-            if (r == null || o == null || audioOpeningForMeasurement || videoOn) { vigiaQuietos = 0; vigiaLeido = -1; return false; }
+            if (r == null || o == null || audioOpeningForMeasurement || videoOn || RocolaOsPausaRevisa()) { vigiaQuietos = 0; vigiaLeido = -1; return false; }   // ROCOLA OS g2800: (XP) if (r == null || o == null || audioOpeningForMeasurement || videoOn) { vigiaQuietos = 0; vigiaLeido = -1; return false; } — en la pausa del modo fiesta la cancion esta quieta a proposito: el vigia de la salida muda no actua (RocolaOs/RocolaOs.FiestaPausa.cs)
             double p;
             try { p = r.CurrentTime.TotalSeconds; } catch { return false; }
             if (p != vigiaLeido) { vigiaLeido = p; vigiaQuietos = 0; return false; }

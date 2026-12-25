@@ -647,6 +647,7 @@ namespace Rocola
             PlayItem c = nowPlaying;
             string titulo = c != null ? TfTitulo(c) : "";
             bool devuelve = TfSaltaDevuelve(c, reader);
+            RocolaOsPausaQuita("«" + nombre + "» salta");
             PlayNext();   // lo mismo que el boton SALTAR (PlayNext guarda el estado)
             if (devuelve) RocolaOsDevuelvePagada();
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» salto «" + titulo + "»" + (devuelve ? ": era de un cliente y no llevaba la mitad: el credito volvio a la rocola" : "") + "; creditos " + credits);
@@ -682,6 +683,7 @@ namespace Rocola
             TfDe(p, true).NoDevuelve = true;   // (si falla al abrirse no se devuelve nada: no se cobro)
             queue.Insert(0, p);
             RefrescaCola();
+            RocolaOsPausaQuita("«" + nombre + "» regresa");
             PlayNext();
             tfAnterior = null;
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» regreso a «" + TfTitulo(p) + "» (desde el principio, sin cobrar" + (c != null ? "; «" + TfTitulo(c) + "» vuelve al principio de la fila" : "") + ")");

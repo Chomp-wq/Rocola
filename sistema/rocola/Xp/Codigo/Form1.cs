@@ -1985,7 +1985,7 @@ namespace Rocola
 #if ROCOLA_GPU
                 InterrumpeComboAsistente(false);
 #endif
-                SkipSong();   // si el video estaba en pantalla completa, StopVideoPlayback ya sale de ella
+                if (!RocolaOsPausaBoton()) SkipSong();   // si el video estaba en pantalla completa, StopVideoPlayback ya sale de ella   // ROCOLA OS g2802: (XP) SkipSong();   // si el video estaba en pantalla completa, StopVideoPlayback ya sale de ella — en pausa, el boton SALTAR solo la quita: sigue la misma (RocolaOs/RocolaOs.FiestaPausa.cs); sin pausa, SkipSong como siempre
                 return true;
             }
 
@@ -2366,7 +2366,7 @@ namespace Rocola
             int nowT = Environment.TickCount;
             ConsumeLevels(nowT);
             RevisaRelevo(nowT);   // la siguiente entro sin pausa y ya se oye: la pantalla se entera (Form1.SinPausa.cs)
-            if (nowPlaying == null) { rmsLo = rmsMid = rmsHi = 0f; for (int b = 0; b < SpecBands; b++) specNow[b] = 0f; }
+            if (nowPlaying == null || RocolaOsPausaSinNivel) { rmsLo = rmsMid = rmsHi = 0f; for (int b = 0; b < SpecBands; b++) specNow[b] = 0f; }   // ROCOLA OS g2801: (XP) if (nowPlaying == null) { rmsLo = rmsMid = rmsHi = 0f; for (int b = 0; b < SpecBands; b++) specNow[b] = 0f; } — en pausa no hay sonido: la aurora y la estrella se calman (RocolaOs/RocolaOs.FiestaPausa.cs)
 #if ROCOLA_GPU
             // Con un VIDEO en pantalla el audio sale del reproductor de Windows y NO pasa por la cadena, asi que no
             // llegan bandas nuevas: sin esto el fondo se quedaria CONGELADO con la forma de la ultima cancion durante
