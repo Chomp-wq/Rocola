@@ -54,6 +54,30 @@
     <Compile Include="../Consola/Pantalla/Kms.cs" Link="Plataforma/Enlazados/Kms.cs" />
     <Compile Include="../Motor/Botones.cs" Link="Plataforma/Enlazados/Botones.cs" />
   </ItemGroup>
+  <!-- (la 64) LA IA DE LA LETRA: el programa en Rust `rocola-letra` (Letra/) se compila y va DENTRO de rocola-xp como recurso («rocola-letra»;
+       RocolaOs.LetraIa.cs lo saca a /run). Sin Letra/ o sin cargo se compila sin el, con un aviso (ROCOLA_SIN_LETRA=1: ni se intenta y sin aviso);
+       PUBLICAR para el A4 sin el es un error, para que no salga nunca sin querer. -->
+  <PropertyGroup>
+    <RocolaLetraBin>$(MSBuildProjectDirectory)/obj/letra/release/rocola-letra</RocolaLetraBin>
+  </PropertyGroup>
+  <Target Name="RocolaLetra" BeforeTargets="AssignTargetPaths" Condition="'$(ROCOLA_SIN_LETRA)' != '1' And '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <RocolaLetraFalta />
+      <RocolaLetraFalta Condition="!Exists('$(MSBuildProjectDirectory)/Letra/Cargo.toml')">falta la carpeta Letra/</RocolaLetraFalta>
+    </PropertyGroup>
+    <Exec Condition="'$(RocolaLetraFalta)' == ''" Command="cargo --version" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low" IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ExitCode" PropertyName="RocolaCargoSale" />
+    </Exec>
+    <PropertyGroup>
+      <RocolaLetraFalta Condition="'$(RocolaLetraFalta)' == '' And '$(RocolaCargoSale)' != '0'">no hay cargo (Rust)</RocolaLetraFalta>
+    </PropertyGroup>
+    <Error Condition="'$(RocolaLetraFalta)' != '' And '$(_IsPublishing)' == 'true' And '$(RocolaPerfil)' == 'a4'" Text="rocola-letra (la IA de la letra): $(RocolaLetraFalta). No se publica para el A4 sin ella (ROCOLA_SIN_LETRA=1 si de verdad se quiere sin ella)." />
+    <Warning Condition="'$(RocolaLetraFalta)' != ''" Text="rocola-letra (la IA de la letra): $(RocolaLetraFalta); se compila sin ella (ROCOLA_SIN_LETRA=1 quita este aviso)." />
+    <Exec Condition="'$(RocolaLetraFalta)' == ''" Command="cargo build --release --locked --target-dir ../obj/letra" WorkingDirectory="$(MSBuildProjectDirectory)/Letra" IgnoreStandardErrorWarningFormat="true" />
+    <ItemGroup Condition="'$(RocolaLetraFalta)' == ''">
+      <EmbeddedResource Include="$(RocolaLetraBin)" LogicalName="rocola-letra" Type="Non-Resx" WithCulture="false" />
+    </ItemGroup>
+  </Target>
   <!-- (1-12-2026) los mapas de la luna real (RocolaOs.CieloLunaReal.cs), embebidos: se leen con GetManifestResourceStream (tambien con NativeAOT) -->
   <ItemGroup>
     <EmbeddedResource Include="RocolaOs/Recursos/nube-cirro.png" LogicalName="nube-cirro.png" />
