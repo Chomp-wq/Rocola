@@ -36,7 +36,7 @@ namespace Rocola
         private static string programa;          // el que se abre (ya sacado)
         private static int version = -1;         // lo que dice --version
         private static int fallasSeguidas;
-        internal static int Hechas, NoSeguras, Fallas, Abiertos;   // (rocola-vivo y la prueba)
+        internal static int Hechas, NoSeguras, Fallas;   // (rocola-vivo y la prueba)
         private static readonly object cerrojo = new object();
         private static Process abierto;          // el que corre ahora (para cerrarlo al salir)
 
@@ -218,7 +218,6 @@ namespace Rocola
                 StringBuilder err = new StringBuilder();
                 x.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (err) if (err.Length < 300) err.Append(e.Data).Append(' '); };
                 x.Start();
-                Abiertos++;
                 lock (cerrojo) { abierto = x; if (cerrado) Mata(x); }
                 x.BeginErrorReadLine();
                 Process suyo = x;
@@ -478,7 +477,7 @@ namespace Rocola
         // (la prueba) como recien abierta
         internal static void Olvida()
         {
-            imposible = rendida = cerrado = false; programa = null; version = -1; fallasSeguidas = 0; Hechas = NoSeguras = Fallas = Abiertos = 0;
+            imposible = rendida = cerrado = false; programa = null; version = -1; fallasSeguidas = 0; Hechas = NoSeguras = Fallas = 0;
         }
         internal static bool Rendida { get { return rendida; } }
     }

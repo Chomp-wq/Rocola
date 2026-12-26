@@ -386,12 +386,8 @@ namespace Rocola
             ulong huella = t.Huella;
             string claveIa = ClaveDe(t.Ruta, huella, RocolaOsLetraIa.Algoritmo);
             if (claveIa == null) return;
-            HechaIa hi; Hecha h;
-            lock (cerrojo)
-            {
-                hi = EnMemoriaIa(t.Ruta, huella);
-                h = Busca(t.Ruta, huella);   // (lo de siempre ya medido, de base para los versos que la IA no de)
-            }
+            HechaIa hi;
+            lock (cerrojo) hi = EnMemoriaIa(t.Ruta, huella);
             if (hi == null)
             {
                 string g = RocolaOsLetraAlineaTabla.Lee(claveIa);
@@ -408,7 +404,8 @@ namespace Rocola
             midiendo = t.Ruta;
             RocolaOsLetraIa.Respuesta r = RocolaOsLetraIa.Mide(t.Mp3, l, t.Siguiente && t.Ruta != rutaAhora ? 60 : 100, () => Sigue(t), delegate
             {   // (la siguiente empezo a sonar con la IA a medias: mientras, la de siempre)
-                if (siempre || rutaAhora != t.Ruta || RocolaOsLetraSuena.Actual == null || RocolaOsLetraSuena.Actual.Ruta != t.Ruta) return;
+                RocolaOsLetra puesta = RocolaOsLetraSuena.Actual;
+                if (siempre || rutaAhora != t.Ruta || puesta == null || puesta.Ruta != t.Ruta) return;
                 siempre = true; DeSiempre(t, l, Stopwatch.GetTimestamp()); midiendo = t.Ruta;
             });
             if (r != null)

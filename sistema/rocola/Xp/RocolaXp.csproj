@@ -65,7 +65,7 @@
       <RocolaLetraFalta />
       <RocolaLetraFalta Condition="!Exists('$(MSBuildProjectDirectory)/Letra/Cargo.toml')">falta la carpeta Letra/</RocolaLetraFalta>
     </PropertyGroup>
-    <Exec Condition="'$(RocolaLetraFalta)' == ''" Command="cargo --version" ContinueOnError="true" StandardOutputImportance="low" StandardErrorImportance="low" IgnoreStandardErrorWarningFormat="true">
+    <Exec Condition="'$(RocolaLetraFalta)' == ''" Command="cargo --version" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low" IgnoreStandardErrorWarningFormat="true">
       <Output TaskParameter="ExitCode" PropertyName="RocolaCargoSale" />
     </Exec>
     <PropertyGroup>
