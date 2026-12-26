@@ -102,10 +102,10 @@ despues = []
 fin = time.time() + 70
 while time.time() < fin:
     q = estado(); s = q.get('suena') or {}
-    if s.get('de') == 'infinito' and (not despues or despues[-1] != s.get('a')): despues.append(s.get('a'))
+    if s.get('de') == 'infinito' and (not despues or despues[-1][1] != s.get('t')): despues.append((s.get('a'), s.get('t')))   # (canciones, no artistas: con esta musica tan corta pueden tocar tres seguidas del mismo)
     if len(despues) >= 3: break
     time.sleep(1)
-si('despues del salto sigue sola y sin ese artista: ' + str(despues), len(despues) >= 2 and saltada not in despues)
+si('despues del salto sigue sola y sin ese artista: ' + str(despues), len(despues) >= 2 and saltada not in [a for a, t in despues])
 # (infinito-3) saltar 5 seguidas: cuanto tarda en sonar la siguiente (hay pensadas de antes)
 huecos = []
 for i in range(5):
