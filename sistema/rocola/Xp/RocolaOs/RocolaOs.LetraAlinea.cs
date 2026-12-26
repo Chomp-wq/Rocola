@@ -185,6 +185,7 @@ namespace Rocola
                 lock (cerrojo) { pedidaIa = false; pedidaIntentada = v.Original != null; }   // (con la de LRCLIB, se vuelve a pedir la de siempre)
                 return v;
             }
+            if (pedidaIa && !RocolaOsLetraIa.Pedida) pedidaIa = false;   // (apagada con la IA aun trabajando: al volver a encenderla se pide otra vez)
             if (!l.DeIa && RocolaOsLetraIa.Va)
             {   // (la 64: encendida la IA con la cancion ya sonando)
                 bool pide; lock (cerrojo) pide = !pedidaIa && ReferenceEquals(pedidaLetra, l.Original ?? l);
