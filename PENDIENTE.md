@@ -236,7 +236,7 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 - Sin arreglar (de antes): al volver la tarjeta USB con una de Spotify puede oírse un cuarto de segundo del principio; una rocola abierta al instante de un cierre forzado se conectó una vez al Soloist viejo y calló 30 s (no se repitió).
 
 ## 8d. LA 64 (rama `j64`, sin publicar)
-- **La IA de la letra** (`letra_ia`, ENCENDIDA de fábrica: el dueño oyó la muestra el 26-12-2026 y dijo que sí): ya está junta en `j64` y el repaso de medidas le cede el paso. Falta lo que halle el revisor (`j64-rev`), medir los cuadros con la IA trabajando y las baterías completas.
+- **La IA de la letra** (`letra_ia`, ENCENDIDA de fábrica: el dueño oyó la muestra el 26-12-2026 y dijo que sí): ya está junta en `j64` y el repaso de medidas le cede el paso. Revisada y probada con todo junto (ver `HISTORIA.md`); falta que el dueño diga si se publica, y verla en el A4: la bitácora dice cuánto tarda cada una (`[letra_ia]`).
 - HECHO, con poca ganancia: medir las canciones con menos procesador (4 a 8 % las sanas, 16 a 30 % las rotas; misma medida).
 - HECHO: la bitácora dice cada hora cuánto procesador se usó (el equipo, la rocola y sus hilos que más gastan).
 - HECHO: `[Latencia de audio]` ya no llena el registro de errores con el aviso falso de unos 300 ms.
