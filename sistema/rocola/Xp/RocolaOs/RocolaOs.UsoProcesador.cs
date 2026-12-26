@@ -104,7 +104,7 @@ namespace Rocola
             try { hs = Directory.GetDirectories("/proc/self/task"); } catch { yield break; }
             foreach (string h in hs) yield return new KeyValuePair<string, string>(h, Proc(h + "/stat"));
         }
-        private static void FotoDelUso()
+        internal static void FotoDelUso()
         {
             lock (uso)
             {
@@ -178,6 +178,12 @@ namespace Rocola
             es(SalidaNueva.MargenFalsoCon("sube el margen de 750 a 1000 ms (atasco de 303 ms)", 300) && SalidaNueva.MargenFalsoCon("baja el margen de 1000 a 750 ms (30 s de musica sin atascos)", 300), "el atasco de un colchon y la bajada no se apuntan");
             es(!SalidaNueva.MargenFalsoCon("sube el margen de 750 a 1000 ms (atasco de 812 ms)", 300) && !SalidaNueva.MargenFalsoCon("sube el margen de 750 a 1000 ms (fallo o corte de la salida)", 300)
                 && !SalidaNueva.MargenFalsoCon("sube el margen de 750 a 1000 ms (atasco de 301 ms); baja el margen de 1000 a 750 ms (30 s de musica sin atascos); sube el margen de 750 a 1000 ms (atasco de 900 ms)", 300), "un atasco largo o un fallo si");
+            // lo que pide al recolector una foto de cada 30 s (con File.ReadAllText eran ~14 KB por hilo; asi, unos 5)
+            SalidaNueva.FotoDelUso();
+            long b0 = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 10; i++) SalidaNueva.FotoDelUso();
+            long porFoto = (GC.GetAllocatedBytesForCurrentThread() - b0) / 10; int hilos = Directory.GetDirectories("/proc/self/task").Length;
+            es(porFoto < 4096 + 6144L * hilos, "una foto pide poca memoria: " + porFoto + " bytes con " + hilos + " hilos");
             Console.WriteLine((mal == 0 ? "TODO BIEN" : "HAY FALLOS") + ": " + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
         }
