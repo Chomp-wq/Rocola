@@ -37,6 +37,9 @@ namespace Rocola
         private static int version = -1;         // lo que dice --version
         private static int fallasSeguidas;
         internal static int Hechas, NoSeguras, Fallas;   // (rocola-vivo y la prueba)
+        // LA IA ESTA TRABAJANDO: el repaso de medidas no empieza otra cancion (RocolaOs.MedidaTabla.cs): en el bar son 2 nucleos y los dos trabajos a la vez los
+        // llenarian; el repaso puede esperar, la letra de la que va a sonar no
+        internal static volatile bool Trabajando;
         private static readonly object cerrojo = new object();
         private static Process abierto;          // el que corre ahora (para cerrarlo al salir)
 
@@ -214,7 +217,7 @@ namespace Rocola
                     cab.Append(ini.ToString("0.000", CultureInfo.InvariantCulture)).Append(' ').Append(fin.ToString("0.000", CultureInfo.InvariantCulture)).Append('\t')
                        .Append(Palabras(l.Versos[i])).Append('\n');
                 }
-                x = Nuevo(programa, "--mide");
+                x = Nuevo(programa, "--mide"); Trabajando = true;
                 StringBuilder err = new StringBuilder();
                 x.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (err) if (err.Length < 300) err.Append(e.Data).Append(' '); };
                 x.Start();
@@ -293,6 +296,7 @@ namespace Rocola
             catch (Exception ex) { if (dejado || cerrado) return null; fallo = ex.Message; }
             finally
             {
+                Trabajando = false;
                 if (x != null)
                 {
                     Mata(x);

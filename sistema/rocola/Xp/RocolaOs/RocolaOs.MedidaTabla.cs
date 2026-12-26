@@ -457,6 +457,7 @@ namespace Rocola
             {
                 if (cual >= Permitidos) { hayFondo.WaitOne(1000); continue; }   // (los demas, solo con la rocola callada o, el segundo, con 4 nucleos o mas)
                 if (!cola.IsEmpty) { Thread.Sleep(200); continue; }   // (la cola va primero)
+                if (RocolaOsLetraIa.Trabajando) { Thread.Sleep(500); continue; }   // (la 64: y la IA de la letra, unos segundos por cancion)
                 if (RocolaOsMedidaRapida.Pausada) { RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); continue; }   // (la 55, MR: y la medida rapida antes)
                 Pedido p = null;
                 // (U2) «medir solo con la rocola callada»: el repaso no toma canciones mientras suene algo o alguien elija (la cola no: la mide su hilo); filtrar la
