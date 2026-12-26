@@ -366,6 +366,7 @@ namespace Rocola
         {
             PlayItem n = nowPlaying;
             string ruta = n != null && !n.IsVideo && n.Song != null ? n.Song.Path : null;
+            int lv = RocolaOsLetraSuena.Cambios;   // (antes de leerla: si cambia en medio, el telefono la pide otra vez)
             RocolaOsLetra l = ruta == null ? null : RocolaOsLetraSuena.Actual;
             if (l != null && l.Ruta != ruta) l = null;
             string estado = l != null ? "si" : ruta != null && RocolaOsLetraBuscando(ruta) ? "buscando" : "no";
@@ -376,7 +377,7 @@ namespace Rocola
                 for (int i = 0; i < l.Versos.Length; i++)
                     s.Append(i > 0 ? "," : "").Append('[').Append((l.Sincronizada && l.Tiempos != null && i < l.Tiempos.Length ? l.Tiempos[i] : 0).ToString("0.##", CultureInfo.InvariantCulture))
                         .Append(',').Append(C59Q(l.Versos[i])).Append(']');
-            s.Append("],\"estado\":\"").Append(estado).Append('"');
+            s.Append("],\"estado\":\"").Append(estado).Append("\",\"lv\":").Append(lv.ToString(CultureInfo.InvariantCulture));
             return s.ToString();
         }
     }

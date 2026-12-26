@@ -95,6 +95,27 @@ namespace Rocola
             for (int k = 0; k < a.N; k++) if (a.Verso[k] != b.Verso[k]) return false;
             return true;
         }
+        // (la 64) la letra cambio de tiempos a media cancion y la columna ya no tiene las mismas cosas (salen o se van tramos sin voz): donde queda cada una
+        // de 'a' en 'b'. Los versos, por su numero; -1: la que se fue (unos puntos)
+        internal static int[] Mapa(RocolaOsLetraItems a, RocolaOsLetraItems b)
+        {
+            int[] m = new int[a.N];
+            int j = 0, antes = -1;
+            for (int k = 0; k < a.N; k++)
+            {
+                m[k] = -1;
+                if (a.Verso[k] < 0)
+                {   // (unos puntos: los que esten justo despues del mismo verso)
+                    int q = antes + 1;
+                    if (q < b.N && b.Verso[q] < 0) m[k] = q;
+                    continue;
+                }
+                while (j < b.N && b.Verso[j] != a.Verso[k]) j++;
+                if (j >= b.N) { j = 0; continue; }
+                m[k] = antes = j;
+            }
+            return m;
+        }
         // LA COSA DE AHORA: la ultima que ya empezo (-1 antes de la primera)
         internal static int Actual(RocolaOsLetraItems it, double pos)
         {
@@ -553,6 +574,7 @@ namespace Rocola
             {
                 RocolaOsLetraItems ni = RocolaOsLetraModelo.Arma(l, r.RocolaOsLetraTotal());
                 if (RocolaOsLetraModelo.MismaForma(ni, letraIt)) { letraIt = ni; letraDe = l; letraCajas = null; }
+                else if (ni.Sinc && letraIt.Sinc && ni.N > 0) { LetraAcomoda(ni); letraDe = l; }   // (la 64: sin soltar lo horneado; antes la columna parpadeaba)
             }
             if (!ReferenceEquals(letraEstrellas, stars) || letraAncho != Width || letraAlto != Height || !ReferenceEquals(letraDe, l) || letraK != RocolaOsFv2.LetraK)
             {
@@ -677,6 +699,29 @@ namespace Rocola
                 LetraEstrellaPrepara(dt, hayCur, letraCurY, hayCur ? letraRen[kc + 1].Length * gLh : 0f, hayCur ? letraAn[kc + 1] : 0f, letraAlfa);
             }
             LetraAnota(ms, letraPos, cur, letraCurY, letraMov);   // (la posicion que se oye, sin el adelanto)
+        }
+        // (la 64) la columna con otras cosas: los versos ya horneados, sus sitios y su velocidad pasan a su lugar nuevo; nada se suelta ni se vuelve a hornear
+        private void LetraAcomoda(RocolaOsLetraItems ni)
+        {
+            int[] m = RocolaOsLetraModelo.Mapa(letraIt, ni);
+            int nn = ni.N + 2;
+            string[][] ren = new string[nn][]; float[] y = new float[nn], vel = new float[nn], an = new float[nn]; bool[] ok = new bool[nn];
+            for (int k = 0; k < letraIt.N; k++)
+                if (m[k] >= 0) { int a = k + 1, b = m[k] + 1; ren[b] = letraRen[a]; y[b] = letraY[a]; vel[b] = letraVel[a]; an[b] = letraAn[a]; ok[b] = letraOk[a]; }
+            List<KeyValuePair<int, RocolaOsLetraLinea>> lineas = new List<KeyValuePair<int, RocolaOsLetraLinea>>(letraLineas);
+            letraLineas.Clear();
+            foreach (KeyValuePair<int, RocolaOsLetraLinea> kv in lineas)
+                if (kv.Key >= 0 && kv.Key < m.Length && m[kv.Key] >= 0) letraLineas[m[kv.Key]] = kv.Value;
+                else kv.Value.Suelta();
+            letraCurNew = LetraPasa(m, letraCurNew); letraCurOld = LetraPasa(m, letraCurOld);
+            letraRen = ren; letraY = y; letraVel = vel; letraAn = an; letraOk = ok; letraIt = ni; letraCajas = null; letraN = 0;
+        }
+        // la cosa de ahora en la columna nueva: la misma, o el ultimo verso de antes de ella que sigue
+        private static int LetraPasa(int[] m, int k)
+        {
+            if (k == int.MinValue) return k;
+            for (int i = Math.Min(k, m.Length - 1); i >= 0; i--) if (m[i] >= 0) return m[i];
+            return -1;
         }
         private bool LetraTienePuntos() { if (letraIt == null) return false; for (int k = 0; k < letraIt.N; k++) if (letraIt.Verso[k] < 0) return true; return false; }
         private RocolaOsLetraLinea LetraLinea(int k)

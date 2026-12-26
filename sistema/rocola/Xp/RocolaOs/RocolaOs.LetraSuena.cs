@@ -43,6 +43,7 @@ namespace Rocola
         // sale (null en una sin alinear). Se pone una sola vez, antes de publicarla (RocolaOs.LetraAlinea.cs)
         internal RocolaOsLetra Original;
         internal bool DeIa;   // (la 64: los tiempos son de la IA; RocolaOs.LetraIa.cs)
+        internal RocolaOsLetra Entera;   // (la 64: en una mezcla a media cancion, la de la IA sola: al volver a empezar la cancion se pone esta)
         internal double Ritmo = -1;   // (la 59: segundos por silaba de la cancion, se calcula una vez; RocolaOs.LetraPalabras.cs)
         internal RocolaOsLetra(string ruta, string proveedor, bool sincronizada, double[] tiempos, string[] versos)
         { Ruta = ruta; Proveedor = proveedor; Sincronizada = sincronizada; Tiempos = tiempos; Versos = versos; }
@@ -107,7 +108,7 @@ namespace Rocola
         {
             lock (cerrojo)
             {
-                pendiente = p; Volatile.Write(ref pidiendo, p.Ruta); Volatile.Write(ref posAhora, 0); Volatile.Write(ref buscaDesde, Math.Max(1, Environment.TickCount64));
+                pendiente = p; Volatile.Write(ref pidiendo, p.Ruta); Volatile.Write(ref posAhora, 0); Volatile.Write(ref posCuando, 0); Volatile.Write(ref buscaDesde, Math.Max(1, Environment.TickCount64));
                 RocolaOsLetra l;
                 Volatile.Write(ref actual, cache.TryGetValue(p.Ruta, out l) ? (p.Sustituida ? l : RocolaOsLetraAlinea.EnMemoria(l)) : null);   // (la 55: la alineada si ya se tiene; apagado, la misma)
                 if (hilo == null) hilo = RocolaOs.Hilo("letra_cielo", Bucle);
@@ -121,13 +122,29 @@ namespace Rocola
         }
         // el verso de la posicion de lo que suena (cada latido)
         private static double posAhora;   // (la 59: por donde va lo que suena, para no cambiar de letra a media cancion)
-        internal static double PosVista { get { return Volatile.Read(ref posAhora); } }   // (la 64)
+        // (la 64) por donde va AHORA: lo visto en el ultimo latido (es de hace hasta 1 s) mas lo que paso desde entonces. Con lo viejo, la letra de la IA podia
+        // entrar contando el verso de antes y regresar uno que ya se cantaba
+        private static long posCuando;
+        internal static double PosVista
+        {
+            get
+            {
+                double p = Volatile.Read(ref posAhora); long c = Volatile.Read(ref posCuando);
+                return c == 0 ? p : p + Math.Min(1.5, Math.Max(0, Environment.TickCount64 - c) / 1000.0);
+            }
+        }
+        // (la 64, el celular) sube cada vez que la letra de lo que suena cambia: el telefono la vuelve a pedir
+        private static RocolaOsLetra contada; private static int cambios;
+        internal static int Cambios { get { lock (cerrojo) { if (!ReferenceEquals(actual, contada)) { contada = actual; cambios++; } return cambios; } } }
         internal static void PonEnMemoria(string ruta, RocolaOsLetra l) { lock (cerrojo) { if (!cache.ContainsKey(ruta)) orden.Enqueue(ruta); cache[ruta] = l; } }   // (las pruebas)
         internal static void Mira(string ruta, double pos)
         {
-            if (Volatile.Read(ref pidiendo) == ruta) Volatile.Write(ref posAhora, pos);
+            bool empezoOtraVez = false;
+            if (Volatile.Read(ref pidiendo) == ruta) { empezoOtraVez = pos < Volatile.Read(ref posAhora) - 3; Volatile.Write(ref posAhora, pos); Volatile.Write(ref posCuando, Environment.TickCount64); }
             RocolaOsLetra l = Actual;
             if (l == null || l.Ruta != ruta) { if (Verso != null) Volatile.Write(ref verso, null); return; }
+            // (la 64) la misma otra vez (repetir, regresar): la mezcla traia los versos de antes del cambio con los tiempos viejos
+            if (empezoOtraVez && l.Entera != null) lock (cerrojo) { if (ReferenceEquals(actual, l)) { Volatile.Write(ref actual, l.Entera); l = actual; } }
             // (la 55) la letra alineada con la voz: apagado el interruptor, vuelve la de LRCLIB al momento; encendido con la cancion ya sonando, se pide
             RocolaOsLetra la = RocolaOsLetraAlinea.Revisa(l);
             if (!ReferenceEquals(la, l)) { lock (cerrojo) { if (ReferenceEquals(Volatile.Read(ref actual), l)) Volatile.Write(ref actual, la); } l = Actual; if (l == null || l.Ruta != ruta) return; }

@@ -493,7 +493,7 @@ namespace Rocola
                 if (i > i0 && pals[i] != null && pals[i].Ini[0] < tt[i]) pals[i] = Movidas(pals[i], tt[i] - pals[i].Ini[0]);
             }
             RocolaOsLetra r = new RocolaOsLetra(ia.Ruta, ia.Proveedor, true, tt, ia.Versos);
-            r.Palabras = pals; r.Original = ia.Original; r.DeIa = true;
+            r.Palabras = pals; r.Original = ia.Original; r.DeIa = true; r.Entera = ia;
             return r;
         }
 

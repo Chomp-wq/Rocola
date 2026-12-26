@@ -482,7 +482,7 @@ function letraHtml(s){
   else if(!L||L.estado=='buscando')cuerpo=vacio('Buscando la letra…');
   else if(L.estado!='si'||!L.renglones||!L.renglones.length)cuerpo=vacio('Esta canción no tiene letra.');
   else cuerpo=L.renglones.map((r,i)=>`<p class="ver" data-i="${i}">${esc(r[1])||'♪'}</p>`).join('')+'<div style="height:40vh"></div>';
-  return `<div id="letra" data-k="l" data-fijo="${esc(s?s.t:'')}|${L?L.estado:''}|${L&&L.renglones?L.renglones.length:0}" class="${L&&(!+L.sincronizada||!(tiempo()&&tiempo().pos!=null))?'plana':''}" style="padding-top:22px">${cuerpo}</div>`}
+  return `<div id="letra" data-k="l" data-fijo="${esc(s?s.t:'')}|${L?L.estado:''}|${L&&L.renglones?L.renglones.length:0}|${L?L.lv:''}" class="${L&&(!+L.sincronizada||!(tiempo()&&tiempo().pos!=null))?'plana':''}" style="padding-top:22px">${cuerpo}</div>`}
 V.letra=()=>{
   const s=suena();
   return `<div class="f" data-k="c" style="gap:12px;min-height:62px">${volver}${poS(s,50)}<div class="e"><b class="ell" style="display:block;font-size:17px">${s?esc(s.t):'No suena nada'}</b><span class="pq ell" style="display:block">${quieta()?'En pausa':s?esc(s.a):''}</span></div></div>`+letraHtml(s)};
@@ -500,6 +500,7 @@ async function cargaLetra(){
   if(!suena()||D.letraOcup)return;D.letraOcup=true;D.letraEn=Date.now();
   const k=cancionAnt,j=await trae('api/c59/letra');D.letraOcup=false;
   if(k!==cancionAnt||!j)return;
+  if(j._mal&&D.letra&&D.letra.estado=='si')return;   /* (al volver a pedirla fallo la red: se queda la que se ve) */
   D.letra=j._mal?{estado:'no'}:j;enLetra=-1;if(veLetra())pinta()}
 
 /* ---- la fila ---- */
@@ -1268,7 +1269,8 @@ function latido(){
   if(document.hidden||fuera||!E)return;
   reloj();prisa();
   const v=vista();
-  if(veLetra()){const L=D.letra;if(!L||L.estado=='buscando'){if(Date.now()-(D.letraEn||0)>3000)cargaLetra()}else letraSigue()}
+  if(veLetra()){const L=D.letra;if(!L||L.estado=='buscando'){if(Date.now()-(D.letraEn||0)>3000)cargaLetra()}else{if(C().lv!=null&&L.lv!=null&&L.lv!=C().lv&&Date.now()-(D.letraEn||0)>2000)cargaLetra();   /* (la rocola cambio la letra: alineada, con la IA u otra mejor) */
+  letraSigue()}}
   if(D.qr){if(Date.now()>D.qr.hasta){D.qr=null;D.qrMal='El QR caducó. Pide otro si hace falta.';pinta()}else if(v=='encargados'){pinta();qrDibuja()}}
   const m=E.mon;
   if(m&&m.on){if(!D.monFin||D.monTi!=m.titulo+m.texto){D.monFin=Date.now()+m.seg*1000;D.monTi=m.titulo+m.texto;D.monVisto=false}
