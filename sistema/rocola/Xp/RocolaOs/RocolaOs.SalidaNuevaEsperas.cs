@@ -84,6 +84,7 @@ namespace Rocola
         {
             if (nucleoHora == null) nucleoHora = CuentasDelNucleoYa();
             Volatile.Write(ref esperasFoto, FotoDeEsperas());
+            FotoDelUso();   // (la 64) cuanto procesador se usa: RocolaOs.UsoProcesador.cs
         }
         // despues de apuntar un hueco del motor: en otro hilo, quien estaba esperando
         private static void ApuntaEsperas()
@@ -104,6 +105,7 @@ namespace Rocola
             {
                 long[] a = nucleoHora, c = CuentasDelNucleoYa();
                 nucleoHora = c;
+                ApuntaUso();
                 avisos.Enqueue("cada hora: la limpieza de memoria lleva " + (long)GC.GetTotalPauseDuration().TotalMilliseconds + " ms de pausas en la sesion; hueco mayor del motor "
                     + HuecoMaxMs + " ms (" + HuecoMaxGcMs + " de limpieza); el nucleo en esa hora: " + (a != null ? RestaDelNucleo(a, c) : "primera cuenta"));
             });

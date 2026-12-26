@@ -61,7 +61,7 @@ namespace Rocola
                 },
                 Arranca = f => ArrancaFuncion(f),
                 Latido = f => LatidoFuncion(f),
-                Vivo = (f, sb) => Renglones(sb),
+                Vivo = (f, sb) => { Renglones(sb); sb.Append(System.Threading.Volatile.Read(ref usoVivo)); },
                 AlCambiar = (f, clave) => { if (clave == ClaveVolumen || clave == ClaveMudo) PonVolumen(RocolaOs.AjusteEntero(ClaveVolumen), RocolaOs.AjusteSiNo(ClaveMudo)); },
                 ParaAlCerrar = r => SalidaNueva.Para(),
             });

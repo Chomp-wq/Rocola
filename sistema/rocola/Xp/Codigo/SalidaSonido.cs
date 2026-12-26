@@ -220,7 +220,7 @@ namespace Rocola
             PerfilLatenciaAudio p = perfilLatencia;
             if (p == null || !p.HayCambios) return;
             string c = p.TomaCambios();
-            if (c != null) ApuntaCajaNegra("[Latencia de audio] " + c);
+            if (c != null && !SalidaNueva.MargenFalso(c)) ApuntaCajaNegra("[Latencia de audio] " + c);   // ROCOLA OS g2810: (XP) if (c != null) ApuntaCajaNegra("[Latencia de audio] " + c); — con la salida nueva, el «atasco» de un colchon al empezar cada cancion no es un error (RocolaOs.UsoProcesador.cs)
         }
         private void ApuntaCajaNegra(string linea)
         {
