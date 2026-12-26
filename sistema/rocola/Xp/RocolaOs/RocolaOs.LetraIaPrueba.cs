@@ -228,6 +228,34 @@ namespace Rocola
             Si("sin FMA: no se abre y se queda la de siempre", Veces().Length == 0 && !Actual.DeIa && Actual.Original != null);
             Environment.SetEnvironmentVariable("ROCOLA_LETRA_IA_CPUINFO", null);
 
+            // 12b. a media cancion y despues la misma otra vez; el celular se entera; la posicion no es la de hace un segundo
+            Limpia(true); Modo("tarda"); m = Copia(); Suena(m);
+            Espera(() => Actual != null && Actual.Original != null, 60);
+            RocolaOsLetraSuena.Mira(m, 30);
+            int cambios = RocolaOsLetraSuena.Cambios;
+            Thread.Sleep(600);
+            double vista = RocolaOsLetraSuena.PosVista;
+            Si("la posicion que ve la IA cuenta lo pasado desde el ultimo latido (" + vista.ToString("0.00", CultureInfo.InvariantCulture) + " s, visto 30)", vista > 30.55 && vista < 31.6);
+            bool llego = Espera(() => Actual != null && Actual.DeIa, 60); Quieto();
+            RocolaOsLetra mezcla = Actual;
+            Si("a media cancion: mezcla, con la de la IA entera a la mano, y el celular se entera (cambios " + cambios + " -> " + RocolaOsLetraSuena.Cambios + ")",
+                llego && mezcla.Entera != null && !Iguales(mezcla, mezcla.Entera) && RocolaOsLetraSuena.Cambios > cambios);
+            RocolaOsLetraSuena.Mira(m, 31);
+            bool sigueIgual = ReferenceEquals(Actual, mezcla);
+            RocolaOsLetraSuena.Mira(m, 0.2);
+            Si("la misma otra vez (repetir): la de la IA entera desde el primer verso", llego && sigueIgual && ReferenceEquals(Actual, mezcla.Entera));
+
+            // 12c. la tabla con un renglon a medias (apagon): el que sigue no se pega a el
+            Limpia(true);
+            string ta = RocolaOsLetraAlineaTabla.Ruta, ka = "/a.mp3\t1\t2\t3\t31", kb = "/b.mp3\t1\t2\t3\t31";
+            RocolaOsLetraAlineaTabla.Pon(ka, "N|uno");
+            File.AppendAllText(ta, "/c.mp3\t1\t2\t3\t31\tS|0|80|100,2");
+            RocolaOsLetraAlineaTabla.Olvida();
+            RocolaOsLetraAlineaTabla.Pon(kb, "N|dos");
+            RocolaOsLetraAlineaTabla.Olvida();
+            Si("renglon a medias: se quita; los demas se leen", RocolaOsLetraAlineaTabla.Lee(ka) == "N|uno" && RocolaOsLetraAlineaTabla.Lee(kb) == "N|dos"
+                && RocolaOsLetraAlineaTabla.Lee("/c.mp3\t1\t2\t3\t31") == null && RocolaOsLetraAlineaTabla.Renglones == 2);
+
             // 13. cerrar la rocola a la mitad (la ultima: el hilo ya no vuelve)
             Limpia(true); Modo("nunca"); m = Copia(); Suena(m);
             Espera(() => Veces().Length == 1 && Vivo(Veces()[0]), 40);
@@ -280,6 +308,12 @@ namespace Rocola
                 Ok + "0 1 0.9 10.5 11 12\n" };
             int no = 0; foreach (string s in malas) { var y = RocolaOsLetraIa.Lee(s, l, con, 30); if (y != null && !y.Segura && y.Texto.StartsWith("N|", StringComparison.Ordinal)) no++; }
             Si("lo que no cuadra es «no segura» (" + no + " de " + malas.Length + ")", no == malas.Length);
+            // la columna con otras cosas (los tiempos nuevos ponen o quitan tramos sin voz): cada verso horneado sabe a donde pasa
+            var c1 = RocolaOsLetraModelo.Arma(new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 10.0, 14, 16, 30 }, new[] { "uno", "dos", "", "tres" }), 40);
+            var c2 = RocolaOsLetraModelo.Arma(new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 2.0, 9, 27, 30 }, new[] { "uno", "dos", "", "tres" }), 40);
+            int[] mapa = RocolaOsLetraModelo.Mapa(c1, c2);
+            Si("otra forma: [" + string.Join(",", c1.Verso) + "] a [" + string.Join(",", c2.Verso) + "] = [" + string.Join(",", mapa) + "]",
+                !RocolaOsLetraModelo.MismaForma(c1, c2) && string.Join(",", mapa) == "-1,0,1,-1,2");
             Si("basura: ni se entiende", RocolaOsLetraIa.Lee("hola\n", l, con, 30) == null && RocolaOsLetraIa.Lee("OK usa=1\n", l, con, 30) == null);
         }
 

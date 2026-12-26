@@ -584,6 +584,7 @@ namespace Rocola
                     byte[] lin = Utf8.GetBytes((nuevo ? "# rocola_letra_alineada.txt: la letra alineada con la voz (RocolaOs.LetraAlinea.cs). Solo numeros.\n" : "")
                         + clave + "\t" + valor.Replace('\n', ' ') + "\n");
                     long donde;
+                    if (!nuevo) SinColaRota(ruta);
                     using (FileStream f = new FileStream(ruta, FileMode.Append, FileAccess.Write, FileShare.Read, 4096))
                     {
                         donde = f.Position + (nuevo ? Utf8.GetByteCount("# rocola_letra_alineada.txt: la letra alineada con la voz (RocolaOs.LetraAlinea.cs). Solo numeros.\n") : 0);
@@ -594,6 +595,21 @@ namespace Rocola
                     if (renglones > Tope + Holgura) Recorta();
                 }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsLetraAlinea.Nombre, "guardar en rocola_letra_alineada.txt", ex); }
+            }
+        }
+        // (la 64) UN RENGLON A MEDIAS al final (apagon al escribir): se quita antes de anadir. Pegado al que sigue, su cancion se quedaba con un valor
+        // revuelto para siempre (ni IA ni la de siempre)
+        private static void SinColaRota(string ruta)
+        {
+            using (FileStream f = new FileStream(ruta, FileMode.Open, FileAccess.ReadWrite, FileShare.Read, 1))
+            {
+                long n = f.Length;
+                if (n == 0) return;
+                f.Seek(n - 1, SeekOrigin.Begin);
+                if (f.ReadByte() == '\n') return;
+                long p = n - 1;
+                while (p > 0) { f.Seek(p - 1, SeekOrigin.Begin); if (f.ReadByte() == '\n') break; p--; }
+                f.SetLength(p);
             }
         }
         // (con el cerrojo) LOS 3 000 MAS NUEVOS, uno por clave (el ultimo)

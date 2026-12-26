@@ -94,6 +94,7 @@ namespace Rocola
             // lo que SE OYE (con esto va la letra, como la de la pantalla): «pos» es lo ya leido, mas de un segundo adelante
             double oye = -1; try { if (va >= 0 && todo > 0 && !videoOn && !nowPlaying.IsVideo) oye = RocolaOsLetraPos(); } catch { }
             if (oye >= 0) b.Append("\"oye\":").Append(oye.ToString("0.00", CultureInfo.InvariantCulture)).Append(',');
+            b.Append("\"lv\":").Append(TelN(RocolaOsLetraSuena.Cambios)).Append(',');   // (la 64: la letra cambio: el telefono la vuelve a pedir)
             if (espera) b.Append("\"espera\":1,");
             if (RocolaOsPausaFiesta.Quiere) b.Append("\"quieta\":1,");   // (el encargado no ve la fiesta: sin esto no sabe que esta en pausa)
             if (encargado) return;
