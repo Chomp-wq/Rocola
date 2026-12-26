@@ -1,7 +1,7 @@
 // LA LETRA A TIEMPO CON IA (la 64, 26-12-2026; decision del dueno: usar la IA de licencia MIT que ya se probo fuera). La IA es un programa aparte,
 // `rocola-letra` (en Rust: sistema/rocola/Xp/Letra/), que va DENTRO de rocola-xp como recurso: se saca una vez por arranque a la carpeta de RUN (RAM) y
 // se abre como PROCESO APARTE (asi su memoria y sus fallos no tocan a la rocola). No lee ni escribe archivos: recibe la letra y el sonido por la entrada
-// y contesta donde empieza cada palabra. Con la clave `letra_ia` (APAGADA de fabrica; necesita «Alinear la letra con la voz») apagada no se hace nada.
+// y contesta donde empieza cada palabra. Con la clave `letra_ia` (encendida de fabrica; necesita «Alinear la letra con la voz») apagada no se hace nada.
 //
 // EL PROTOCOLO
 //   rocola-letra --version   «rocola-letra N» (N sube cuando cambian los resultados: va en la tabla como algoritmo «3N»)

@@ -20,7 +20,7 @@
 // Apagado: ni se mide, ni se adelanta, ni se lee la tabla: todo como antes (la letra de LRCLIB tal cual). La letra ya alineada de lo que suena
 // vuelve a la de LRCLIB al momento.
 //
-// CON IA (la 64, clave `letra_ia`, apagada de fabrica; RocolaOs.LetraIa.cs): en este mismo hilo. LO QUE SUENA sin nada guardado: primero la de siempre
+// CON IA (la 64, clave `letra_ia`, ENCENDIDA de fabrica por decision del dueno, 26-12-2026; RocolaOs.LetraIa.cs): en este mismo hilo. LO QUE SUENA sin nada guardado: primero la de siempre
 // (rapida) y se pone; despues la IA, que la cambia desde el verso siguiente. LA SIGUIENTE: la IA directo y, si no es segura, la de siempre. Lo de la IA
 // va a la misma tabla con el algoritmo «3» y la version de rocola-letra (tambien los «no»). Apagada, todo como arriba.
 using System;

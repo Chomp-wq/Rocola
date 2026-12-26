@@ -86,7 +86,7 @@ namespace Rocola
             Environment.SetEnvironmentVariable("ROCOLA_LETRA_IA_PROGRAMA", mentira);
 
             Contestaciones();
-            Si("la clave letra_ia viene apagada de fabrica", !RocolaOsUnicaFabrica());
+            Si("la clave letra_ia viene encendida de fabrica", RocolaOsUnicaFabrica());
 
             // 1. apagada: igual que antes
             Limpia(true); RocolaOs.PonAjuste("letra_ia", "0"); Modo("bien0");

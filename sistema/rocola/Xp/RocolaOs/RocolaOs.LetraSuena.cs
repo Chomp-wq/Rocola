@@ -817,7 +817,7 @@ namespace Rocola
                     RocolaOsClave.SiNo("letra_palabras", true, true, "la letra del cielo se enciende palabra por palabra mientras se dice (1) o el verso entero (0)"),
                     // (la 55, encargo L) la letra alineada con la voz y el pequeno adelanto (RocolaOs.LetraAlinea.cs): apagada, ni se mide ni se adelanta
                     RocolaOsClave.SiNo(RocolaOsLetraAlinea.Clave, true, true, "la letra de LRCLIB se alinea con la voz de la cancion y cada verso se ilumina un poco antes (1) o tal cual viene (0)"),
-                    RocolaOsClave.SiNo(RocolaOsLetraIa.Clave, false, true, "con letra_alinea, una IA que va dentro de la rocola pone cada palabra de tus MP3 en su momento (1) o solo la alineacion de siempre (0)"),
+                    RocolaOsClave.SiNo(RocolaOsLetraIa.Clave, true, true, "con letra_alinea, una IA que va dentro de la rocola pone cada palabra de tus MP3 en su momento (1) o solo la alineacion de siempre (0)"),
                     RocolaOsClave.Entero(RocolaOsLetraAlinea.ClaveAdelanto, 150, 0, RocolaOsLetraAlinea.AdelantoMaxMs, true, "cuanto antes de su tiempo se ilumina cada verso con la letra alineada (ms)"),
                 },
                 Latido = f => f.RocolaOsLetraLatido(),
