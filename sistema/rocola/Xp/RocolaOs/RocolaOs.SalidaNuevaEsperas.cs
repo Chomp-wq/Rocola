@@ -44,7 +44,22 @@ namespace Rocola
             for (int i = 0; i < ahora.Length; i++) sb.Append(i > 0 ? ", " : "").Append(Math.Max(0, ahora[i] - antes[i])).Append(' ').Append(NombresNucleo[i]);
             return sb.ToString();
         }
-        private static string Proc(string r) { try { return File.ReadAllText(r); } catch { return null; } }
+        // (la 64) sin File.ReadAllText: pedia ~15 KB por archivo, y aqui se lee el de cada hilo cada 30 s (lo mismo que la 59 quito de la mirada de la limpieza).
+        // Basta con los primeros 16 KB: los «stat» son de un renglon, el «cpu » de /proc/stat es el primero y vmstat cabe entero.
+        private static string Proc(string r)
+        {
+            try
+            {
+                using (Microsoft.Win32.SafeHandles.SafeFileHandle h = File.OpenHandle(r))
+                {
+                    Span<byte> b = stackalloc byte[16384];
+                    int n = 0, k;
+                    while (n < b.Length && (k = RandomAccess.Read(h, b.Slice(n), n)) > 0) n += k;
+                    return Encoding.UTF8.GetString(b.Slice(0, n));
+                }
+            }
+            catch { return null; }
+        }
         private static long[] CuentasDelNucleoYa() { return CuentasDelNucleo(Proc("/proc/vmstat"), Proc("/proc/pressure/memory")); }
 
         private static Dictionary<string, long> FotoDeEsperas()
