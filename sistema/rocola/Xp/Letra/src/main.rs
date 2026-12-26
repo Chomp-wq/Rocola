@@ -19,11 +19,17 @@ use vx::{F4, F8, Vx};
 /// sube cuando cambian los resultados
 const ALGORITMO: u32 = 1;
 
-/// lo que se le pide a un verso para usarlo, y a la cancion
-const FR_CANCION: f64 = -2.8;
-const FR_VERSO: f64 = -5.0;
-const GANA: f64 = 0.0;
-const PARTE_GANADA: f64 = 0.5;
+// La letra que no es: cada verso se compara, en su sitio, contra otros pedazos de la misma letra (cancion::oye). Con la letra de
+// otra cancion casi ningun verso les gana; con la buena, la mayoria. Umbrales escogidos con pruebas/canciones.py.
+/// parte de los versos que tienen que ganarles a sus rivales para tocar la cancion
+const PARTE_GANADA: f64 = 0.32;
+/// y que la red oiga algo (mediana de «fr»; 0: clarisimo); una letra muy corta no da para comparar y se le pide mas
+const FR_CANCION: f64 = -4.5;
+const FR_CORTA: f64 = -2.8;
+const VERSOS_CORTA: usize = 6;
+/// un verso suelto no se toca si casi no se oye o si otro pedazo de la letra se oye bastante mejor en su sitio
+const FR_VERSO: f64 = -6.0;
+const GANA_VERSO: f64 = -0.75;
 const CON_MARGEN: f64 = 5.0;
 
 extern "C" {
@@ -111,16 +117,19 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], s: &mut Sale) {
     let (mut lp, mut voz): (Vec<f32>, Vec<f32>) = (Vec::new(), Vec::new());
     #[cfg(feature = "pruebas")]
     if let Some(f) = de_prueba("ROCOLA_LETRA_LP_LEE") {
-        lp = std::fs::read(f).unwrap().chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
-        voz = vec![0.0; audio.len() / 2];
+        let lee = |f: &str| std::fs::read(f).map(|b| b.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect::<Vec<f32>>());
+        lp = lee(&f).unwrap();
+        voz = lee(&format!("{f}.voz")).unwrap_or_else(|_| vec![0.0; audio.len() / 2]);
     }
     if lp.is_empty() {
+        #[allow(unused_mut)]
         let mut ancho4 = angosto();
         #[cfg(feature = "pruebas")]
         if let Some(a) = de_prueba("ROCOLA_LETRA_ANCHO") { ancho4 = a == "4"; }
         (lp, voz) = unsafe { if ancho4 { redes4(audio, v) } else { redes8(audio, v) } };
         #[cfg(feature = "pruebas")]
         if let Some(f) = de_prueba("ROCOLA_LETRA_LP_GUARDA") {
+            std::fs::write(format!("{f}.voz"), voz.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
             std::fs::write(f, lp.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
         }
     }
@@ -134,8 +143,8 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], s: &mut Sale) {
     frs.sort_by(|a, b| a.total_cmp(b));
     let n = frs.len();
     let mediana = (frs[(n - 1) / 2] + frs[n / 2]) * 0.5;
-    let ganados = o.iter().flatten().filter(|x| x.gana > GANA).count() as f64 / n as f64;
-    s.porque = if mediana < FR_CANCION { "no-se-oye" } else if ganados < PARTE_GANADA { "letra-no-coincide" } else { "bien" };
+    let ganados = o.iter().flatten().filter(|x| x.gana > 0.0).count() as f64 / n as f64;
+    s.porque = if mediana < if n < VERSOS_CORTA { FR_CORTA } else { FR_CANCION } { "no-se-oye" } else if ganados < PARTE_GANADA { "letra-no-coincide" } else { "bien" };
     s.usa = s.porque == "bien";
     #[cfg(feature = "pruebas")]
     if de_prueba("ROCOLA_LETRA_DATOS").is_some() {
@@ -147,7 +156,7 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], s: &mut Sale) {
     }
     for (i, x) in o.iter().enumerate() {
         let (est, fin_est) = cancion::estimado(&v[i]);
-        let usa = s.usa && x.as_ref().is_some_and(|x| x.fr >= FR_VERSO && x.gana > GANA);
+        let usa = s.usa && x.as_ref().is_some_and(|x| x.fr >= FR_VERSO && x.gana >= GANA_VERSO);
         s.u[i] = usa;
         if let Some(x) = x { s.seg[i] = x.fr.exp().clamp(0.0, 1.0); }
         match x {

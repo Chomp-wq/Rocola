@@ -3,7 +3,8 @@
 import collections, os, re, subprocess, sys
 f = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'target', 'release', 'rocola-letra')
 solo = re.compile(r'^(vpbroadcast|vbroadcasti128|vpermd|vpermps|vpermq|vpermpd|vgather|vpgather|vinserti128|vextracti128|vperm2i128|vpblendd|vpsllv|vpsrlv|vpsrav|vpmaskmov)')
-bmi = re.compile(r'^(andn|bextr|blsi|blsr|blsmsk|bzhi|mulx|pdep|pext|rorx|sarx|shlx|shrx|tzcnt|lzcnt|vfmadd[a-z]{2}(ps|pd) .*%.*,%.*,%.*,%|blcfill|blci|blcic|blcmsk|blcs|blsfill|blsic|t1mskc|tzmsk)$')
+# tzcnt no cuenta: es «rep bsf», que en cualquier procesador sin BMI1 hace bsf (y el A4 tiene BMI1)
+bmi = re.compile(r'^(andn|bextr|blsi|blsr|blsmsk|bzhi|mulx|pdep|pext|rorx|sarx|shlx|shrx|lzcnt|vfmadd[a-z]{2}(ps|pd) .*%.*,%.*,%.*,%|blcfill|blci|blcic|blcmsk|blcs|blsfill|blsic|t1mskc|tzmsk)$')
 mal, total, ymm, fma = collections.Counter(), 0, 0, 0
 p = subprocess.Popen(['objdump', '-d', '--no-show-raw-insn', f], stdout=subprocess.PIPE, text=True)
 for l in p.stdout:

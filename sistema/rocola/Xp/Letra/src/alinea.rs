@@ -14,8 +14,8 @@ pub struct Camino {
     pub puntos: f64,
 }
 
-/// Alinea `seq` entre los segundos `de` y `hasta`. Cada ancla castiga empezar lejos de su tiempo.
-pub fn viterbi(lp: &[f32], seq: &[usize], de: f64, hasta: f64, anclas: &[Ancla]) -> Option<Camino> {
+/// Alinea `seq` entre los segundos `de` y `hasta`. Cada ancla castiga empezar a mas de `d0` segundos de su tiempo.
+pub fn viterbi(lp: &[f32], seq: &[usize], de: f64, hasta: f64, anclas: &[Ancla], d0: f64) -> Option<Camino> {
     let tl = lp.len() / NC;
     let a = ((de / RES) as i64).max(0) as usize;
     let z = tl.min(((hasta / RES) as i64 + 1).max(0) as usize);
@@ -29,8 +29,7 @@ pub fn viterbi(lp: &[f32], seq: &[usize], de: f64, hasta: f64, anclas: &[Ancla])
     let mut ancla = vec![None; ns];
     for x in anclas { ancla[x.j] = Some(x.t); }
     const K: f64 = 8.0;
-    const D0: f64 = 0.4;
-    let cas = |j: usize, u: usize| ancla[j].map_or(0.0, |t| -K * (((a + u) as f64 * RES - t).abs() - D0).max(0.0));
+    let cas = |j: usize, u: usize| ancla[j].map_or(0.0, |t| -K * (((a + u) as f64 * RES - t).abs() - d0).max(0.0));
     let mut v = vec![INF; s_];
     let mut nv = vec![0f64; s_];
     let mut opt = vec![0u8; tm * s_];

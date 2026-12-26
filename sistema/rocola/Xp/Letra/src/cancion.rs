@@ -53,6 +53,10 @@ pub fn estimado(v: &Verso) -> (Vec<f64>, f64) {
     (pe.iter().map(|q| { let r = t; t += dur * q / tot; r }).collect(), v.ini + dur)
 }
 
+/// holgura de cada verso respecto de su hora: al alinear, y (mas justa) al buscar el desfase de toda la letra
+const D0: f64 = 0.4;
+const D0_DESFASE: f64 = 0.1;
+
 /// cuanto se puede correr toda la letra
 pub const DESFASE_MAX: f64 = 4.0;
 
@@ -64,7 +68,7 @@ pub fn desfase(lp: &[f32], v: &[Verso]) -> f64 {
         for (x, s) in v.iter().zip(&seqs) {
             if s.is_empty() { continue; }
             let t = x.ini + d;
-            let p = alinea::viterbi(lp, s, t - 1.0, x.fin + d + 0.6, &[Ancla { j: 0, t }]).map_or(-8.0, |c| (c.puntos / s.len() as f64).max(-8.0));
+            let p = alinea::viterbi(lp, s, t - 1.0, x.fin + d + 0.6, &[Ancla { j: 0, t }], D0_DESFASE).map_or(-8.0, |c| (c.puntos / s.len() as f64).max(-8.0));
             suma += p;
         }
         suma
@@ -72,7 +76,10 @@ pub fn desfase(lp: &[f32], v: &[Verso]) -> f64 {
     let cero = prueba(0.0);
     let mut todos: Vec<(f64, f64)> = (-(DESFASE_MAX * 10.0) as i32..=(DESFASE_MAX * 10.0) as i32).map(|k| (k as f64 / 10.0, 0.0)).collect();
     for x in todos.iter_mut() { x.1 = if x.0 == 0.0 { cero } else { prueba(x.0) }; }
-    let (d, p) = todos.iter().cloned().fold((0.0, cero), |m, x| if x.1 > m.1 { x } else { m });
+    let p = todos.iter().fold(cero, |m, x| m.max(x.1));
+    // de los que casi empatan con el mejor, el del medio
+    let casi: Vec<f64> = todos.iter().filter(|x| p - x.1 <= 0.002 * p.abs()).map(|x| x.0).collect();
+    let d = casi.get(casi.len() / 2).copied().unwrap_or(0.0);
     // solo se mueve la letra si gana con claridad (por verso)
     let n = seqs.iter().filter(|s| !s.is_empty()).count().max(1) as f64;
     if (p - cero) / n < 0.03 { 0.0 } else { d }
@@ -111,7 +118,7 @@ pub fn oye(lp: &[f32], v: &[Verso], i: usize, todo: &[usize], donde: usize) -> O
         seq.extend(s);
     }
     if propia.is_empty() { return None; }
-    let c = alinea::viterbi(lp, &seq, v[i0].ini - 0.6, v[i1].fin + 0.6, &anclas)?;
+    let c = alinea::viterbi(lp, &seq, v[i0].ini - 0.6, v[i1].fin + 0.6, &anclas, D0)?;
     let mut t = vec![f64::NAN; v[i].palabras.len()];
     let mut fr = 0.0;
     for &(k, a, z) in &mias {
@@ -123,7 +130,7 @@ pub fn oye(lp: &[f32], v: &[Verso], i: usize, todo: &[usize], donde: usize) -> O
     // los rivales: otros pedazos de la letra, del mismo largo, sin pegarlos a ninguna hora
     let (largo, m) = (propia.len(), todo.len());
     let (de, hasta) = (v[i].ini - 0.3, v[i].fin + 0.3);
-    let mide = |s: &[usize]| alinea::viterbi(lp, s, de, hasta, &[]).map(|c| c.puntos / s.len() as f64);
+    let mide = |s: &[usize]| alinea::viterbi(lp, s, de, hasta, &[], D0).map(|c| c.puntos / s.len() as f64);
     let mio = mide(&propia).unwrap_or(-9.0);
     let mut mejor = f64::MIN;
     if m >= 2 * largo {
