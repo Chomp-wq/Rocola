@@ -1075,7 +1075,7 @@ const A={
   empieza:el=>{cierraHoja();manda('api/c59/inf/empieza',{ambiente:el.dataset.v}).then(j=>{if(j)avisa('El infinito cambió de rumbo')})},
   /* (dos toques seguidos no pausan y siguen; ni el que iba a «Poner» cuando el centro acaba de cambiar) */
   pausa:()=>{const f=C().fiesta,ya=D.clicEn;if(ya-D.pauEn<700||performance.now()-D.pauSale<900)return;if(!fiestaPausa())return avisa('Pausar solo se puede en el modo fiesta.','Modo fiesta',()=>hoja('fiesta'));if(pausa()==null)return avisa('No hay nada sonando que pausar.');vibra();D.pauEn=ya;const on=+f.pausa.on?0:1;manda('api/c59/pausa',{on:on},()=>{const x=C().fiesta;fijaTiempo();if(x&&x.pausa)x.pausa={on:on,desde_seg:0}})},
-  libre:()=>{const f=C().fiesta||{};D.libre=(D.libre!=null?D.libre:+f.libre)?0:1;if(+f.on)manda('api/c59/fiesta',{on:1,libre:D.libre});pinta()},
+  libre:()=>{const f=C().fiesta||{};D.libre=(D.libre!=null?D.libre:+f.libre)?0:1;if(+f.on)manda('api/c59/fiesta',{on:1,libre:D.libre,sigue:1});pinta()},
   fiesta:()=>{const f=C().fiesta||{},on=+f.on?0:1,lb=D.libre!=null?D.libre:+f.libre;cierraHoja();manda('api/c59/fiesta',{on:on,libre:lb})},
   ab:el=>{const l=el.dataset.v;manda('api/c59/ab',{lado:l},()=>{C().ab.lado=l})},
   'ab-queda':()=>manda('api/c59/ab-queda',{lado:C().ab.lado}).then(j=>{if(j){avisa('Listo');ajCarga(true)}}),

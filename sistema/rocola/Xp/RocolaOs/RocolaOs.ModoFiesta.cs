@@ -240,6 +240,8 @@ namespace Rocola
             if (!RocolaOs.Encendida(RocolaOsFiestaFuncion)) return p.No(404, "El modo fiesta está apagado en esta rocola.");
             string on = p.Dato("on"), libre = p.Dato("libre");
             if (on != "0" && on != "1") return p.No(400, "Falta empezar o terminar.");
+            // («sigue»: solo cambia las canciones libres de la que hay; un telefono que desperto con la hoja vieja no empieza otra fiesta)
+            if (on == "1" && p.Dato("sigue") == "1" && !RocolaOsFiestaVa) return "\"ok\":1," + RocolaOsTelefonoCuerpo();
             if (on == "1") RocolaOsFiestaEmpieza(p.Nombre, libre.Length > 0 ? libre == "1" : RocolaOs.AjusteSiNo(RocolaOsFiestaClaveLibre));
             else RocolaOsFiestaTermina("«" + p.Nombre + "» la termino");
             RocolaOsInfLatido();

@@ -54,7 +54,11 @@ def escena_libres():
     A.si('empezar desde el celular, sin canciones libres: hasta las 8:00 AM', s == 200 and fiesta().get('on') == 1 and fiesta().get('libre') == 0 and fiesta().get('hasta') == '8:00 AM' and A.creditos() == 8, fiesta())
     lista = fiesta().get('lista', [])
     A.si('«¿Lista?»: de 5 a 6 renglones (internet, Spotify, volumen, horas, reloj)', 5 <= len(lista) <= 6 and any('internet' in x['texto'] for x in lista) and any('reloj' in x['texto'] for x in lista), lista)
+    s, j = A.pide('POST', 'api/c59/fiesta', on=1, libre=1, sigue=1)
+    A.si('«canciones libres» con la fiesta puesta: solo cambia eso', s == 200 and fiesta().get('on') == 1 and fiesta().get('libre') == 1, fiesta())
     A.pide('POST', 'api/c59/fiesta', on=0)
+    s, j = A.pide('POST', 'api/c59/fiesta', on=1, libre=0, sigue=1)
+    A.si('«canciones libres» de una hoja vieja, con la fiesta ya acabada: no empieza otra', s == 200 and fiesta().get('on') == 0, fiesta())
     r.cierra()
 
 def escena_llena():
