@@ -163,6 +163,15 @@ namespace Rocola
                 Si(modo + " en la siguiente: entonces la de siempre", EnTabla(s, "31") == 1 && EnTabla(s, "2") == 1);
             }
 
+            // 8b. la que tumbo el programa no se vuelve a intentar, y las demas si
+            Limpia(true); Modo("muere"); m = Copia(); Suena(m);
+            bool una = Espera(() => RocolaOsLetraIa.Fallas == 1, 40); Quieto();
+            Modo("bien0"); RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(null); Thread.Sleep(200);
+            Suena(m); Espera(() => Actual != null && Actual.Original != null, 60); Thread.Sleep(800); Quieto();
+            Si("la que tumbo el programa vuelve a sonar: no se abre otra vez", una && Veces().Length == 1 && RocolaOsLetraIa.Fallas == 1 && Actual != null && !Actual.DeIa);
+            m = Copia(); Suena(m);
+            Si("y otra cancion si se hace", Espera(() => Actual != null && Actual.DeIa, 60) && Quieto() && Veces().Length == 2);
+
             // 9. muere a medias, no contesta, basura: fallas; a la tercera seguida no se intenta mas
             Limpia(true); Environment.SetEnvironmentVariable("ROCOLA_LETRA_IA_TOPE_S", "4");
             int n = 0;
@@ -175,6 +184,7 @@ namespace Rocola
             }
             Modo("bien"); m = Copia(); Suena(m);
             Espera(() => Actual != null && Actual.Original != null, 60); Thread.Sleep(500); Quieto();
+            Si("la memoria que pide: 450 una de 4 minutos (se queda en el piso de 500) y 850 una de 20", RocolaOsLetraIa.MinimaDe(240) == 450 && RocolaOsLetraIa.MinimaDe(5000) == 850);
             Si("3 fallas seguidas: ya no se abre mas", RocolaOsLetraIa.Rendida && Veces().Length == 3 && !Actual.DeIa);
             Environment.SetEnvironmentVariable("ROCOLA_LETRA_IA_TOPE_S", null);
 

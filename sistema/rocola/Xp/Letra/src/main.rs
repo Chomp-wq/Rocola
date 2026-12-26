@@ -36,12 +36,16 @@ extern "C" {
     fn setpriority(que: i32, quien: u32, prio: i32) -> i32;
     fn prctl(op: i32, a: u64, b: u64, c: u64, d: u64) -> i32;
     fn syscall(n: i64, a: i64, b: i64, c: i64) -> i64;
+    fn setrlimit(cual: i32, tope: *const [u64; 2]) -> i32;
 }
+const MEMORIA_MAX: u64 = 768 << 20;
 fn modesto() {
     unsafe {
         setpriority(0, 0, 19);
         syscall(251, 1, 0, 3 << 13); // ioprio_set: disco solo cuando nadie lo quiere
         prctl(1, 9, 0, 0, 0); // PR_SET_PDEATHSIG = SIGKILL
+        // RLIMIT_AS: si algo pidiera memoria sin fin se cierra este programa, no la rocola (20 minutos de cancion usan 471 MB)
+        setrlimit(9, &[MEMORIA_MAX, MEMORIA_MAX]);
     }
 }
 /// la memoria que mas llego a ocupar (getrusage no sirve: hereda la de quien abrio el programa)

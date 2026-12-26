@@ -36,6 +36,9 @@ namespace Rocola
         private static string programa;          // el que se abre (ya sacado)
         private static int version = -1;         // lo que dice --version
         private static int fallasSeguidas;
+        // LAS QUE YA FALLARON (hasta reabrir): una cancion que tumba el programa o pasa del tope no se vuelve a intentar cada vez que suena, ni apaga la IA
+        // para las demas (solo en el hilo «letra_alinea»)
+        private static readonly HashSet<string> malas = new HashSet<string>(StringComparer.Ordinal);
         internal static int Hechas, NoSeguras, Fallas;   // (rocola-vivo y la prueba)
         // LA IA ESTA TRABAJANDO: el repaso de medidas no empieza otra cancion (RocolaOs.MedidaTabla.cs): en el bar son 2 nucleos y los dos trabajos a la vez los
         // llenarian; el repaso puede esperar, la letra de la que va a sonar no
@@ -194,9 +197,10 @@ namespace Rocola
         // otra cosa en este hilo. null: se dejo (no hace falta, se cierra) o fallo (ya apuntado). uso: el tope de por ciento de un nucleo
         internal static Respuesta Mide(string mp3, RocolaOsLetra l, int uso, Func<bool> sigue, Action entre)
         {
-            if (cerrado || !Prepara()) return null;
+            if (cerrado || malas.Contains(mp3) || !Prepara()) return null;
             double libre = MemoriaLibreMb();
-            int minima = EntornoN("ROCOLA_LETRA_IA_MEM_MB", MemoriaMinMb);
+            // (una larga pide mas: medido, unos 22 MB por minuto; que a la rocola le queden siempre 300)
+            int minima = Math.Max(EntornoN("ROCOLA_LETRA_IA_MEM_MB", MemoriaMinMb), MinimaDe(l.Tiempos.Length > 0 ? l.Tiempos[l.Tiempos.Length - 1] : 0));
             if (libre >= 0 && libre < minima) { Apunta(Path.GetFileName(mp3) + ": sin memoria de sobra (" + libre.ToString("0", CultureInfo.InvariantCulture) + " MB libres): no se abre"); return null; }
             List<int> con = new List<int>();
             for (int i = 0; i < l.Versos.Length; i++) if (RocolaOsLetraPalabras.Tokens(l.Versos[i]).Length > 0) con.Add(i);
@@ -313,9 +317,12 @@ namespace Rocola
                 if (mono != null) ArrayPool<float>.Shared.Return(mono);
                 if (sale != null) ArrayPool<byte>.Shared.Return(sale);
             }
-            Falla(Path.GetFileName(mp3) + ": " + fallo);
+            malas.Add(mp3);
+            Falla(Path.GetFileName(mp3) + ": " + fallo + " (no se vuelve a intentar con esta hasta reabrir)");
             return null;
         }
+        // LA MEMORIA LIBRE QUE PIDE UNA CANCION: 350 MB mas 25 por cada minuto hasta su ultimo verso (con el tope de 20 minutos)
+        internal static int MinimaDe(double ultimoVerso) { return 350 + (int)(25 * Math.Min(ultimoVerso, RocolaOsVozCurva.MaxSegundos) / 60); }
 
         // el verso como lo parte el dibujo (por espacios): otro blanco dentro de una palabra (tabulador, espacio duro) no puede partirla alla
         internal static string Palabras(string verso)
@@ -493,7 +500,7 @@ namespace Rocola
         // (la prueba) como recien abierta
         internal static void Olvida()
         {
-            imposible = rendida = cerrado = false; programa = null; version = -1; fallasSeguidas = 0; Hechas = NoSeguras = Fallas = 0;
+            imposible = rendida = cerrado = false; programa = null; version = -1; fallasSeguidas = 0; malas.Clear(); Hechas = NoSeguras = Fallas = 0;
         }
         internal static bool Rendida { get { return rendida; } }
     }
