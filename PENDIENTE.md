@@ -237,7 +237,7 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 
 ## 8d. LA 64 (rama `j64`, sin publicar)
 - **La IA de la letra** (`letra_ia`, ENCENDIDA de fábrica: el dueño oyó la muestra el 26-12-2026 y dijo que sí): ya está junta en `j64` y el repaso de medidas le cede el paso. Falta lo que halle el revisor (`j64-rev`), medir los cuadros con la IA trabajando y las baterías completas.
-- **Medir las canciones más rápido:** en el A4 el repaso usa cerca de un núcleo de los dos (calculado: 882 por hora, 4,1 s cada una) y le quedan unas 115 horas. Ver primero en qué se va (descomprimir el MP3 o las cuentas); lo que salga debe dar la MISMA medida.
+- HECHO, con poca ganancia: medir las canciones con menos procesador (4 a 8 % las sanas, 16 a 30 % las rotas; misma medida).
 - HECHO: la bitácora dice cada hora cuánto procesador se usó (el equipo, la rocola y sus hilos que más gastan).
 - HECHO: `[Latencia de audio]` ya no llena el registro de errores con el aviso falso de unos 300 ms.
 
