@@ -79,6 +79,7 @@ namespace Rocola
             if (!real && a.Length < 4) { Console.WriteLine("uso: --prueba-letra-ia CANCION.mp3 LETRA.lrc MENTIRA.py CARPETA"); return 2; }
             mp3 = a[real ? 1 : 0]; lrc = a[real ? 2 : 1];
             RocolaOs.PonAjuste("letra_cielo", "1"); RocolaOs.PonAjuste("letra_alinea", "1"); RocolaOs.PonAjuste("letra_ia", "1");
+            if (real && a.Length > 3) return Muestra(a[3]);
             if (real) return Real();
             string mentira = a[2]; mentiraDir = a[3];
             Environment.SetEnvironmentVariable("ROCOLA_MENTIRA_DIR", mentiraDir);
@@ -253,6 +254,33 @@ namespace Rocola
         }
 
         // CON EL PROGRAMA DE VERDAD que va dentro de rocola-xp
+        // «real CANCION LETRA SALIDA.json»: lo que se veria hoy (la de siempre) y con la IA, palabra por palabra (para ensenarlo o medirlo fuera)
+        private static int Muestra(string salida)
+        {
+            System.Text.StringBuilder sb = new System.Text.StringBuilder("{");
+            foreach (string clave in new[] { "0", "1" })
+            {
+                Limpia(true); RocolaOs.PonAjuste("letra_ia", clave);
+                string m = Copia(); Suena(m);
+                Espera(() => Tabla().Contains(m, StringComparison.Ordinal) && (clave == "0" || Tabla().Contains("\t31\t", StringComparison.Ordinal)), 120); Quieto();
+                RocolaOsLetra l = Actual ?? Letra(m);
+                sb.Append(clave == "0" ? "\"hoy\":[" : "],\"ia\":[");
+                bool primero = true;
+                for (int i = 0; i < l.Versos.Length; i++)
+                {
+                    string[] pal; double[] x, y; bool suyos = RocolaOsLetraPalabras.TiemposDe(l, i, 0, out pal, out x, out y);
+                    if (pal.Length == 0) continue;
+                    if (!primero) sb.Append(','); primero = false;
+                    sb.Append("{\"suyos\":").Append(suyos ? 1 : 0).Append(",\"p\":[");
+                    for (int q = 0; q < pal.Length; q++) sb.Append(q > 0 ? "," : "").Append("[\"").Append(pal[q].Replace("\\", "").Replace("\"", "'")).Append("\",")
+                        .Append(x[q].ToString("0.000", CultureInfo.InvariantCulture)).Append(',').Append(y[q].ToString("0.000", CultureInfo.InvariantCulture)).Append(']');
+                    sb.Append("]}");
+                }
+                Console.WriteLine((clave == "0" ? "hoy: " : "con la IA: ") + (l.DeIa ? "la de la IA" : l.Original != null ? "alineada como siempre" : "como venia"));
+            }
+            File.WriteAllText(salida, sb.Append("]}").ToString());
+            return 0;
+        }
         private static int Real()
         {
             string d = RocolaOs.Run("rocola-xp");
