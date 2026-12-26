@@ -1,0 +1,3 @@
+# Para el A4 del bar (AMD Piledriver): AVX y FMA3, sin AVX2. Cargo lee este archivo solo si se compila DESDE esta carpeta.
+[build]
+rustflags = ["-C", "target-cpu=x86-64-v2", "-C", "target-feature=+avx,+fma"]

@@ -1,0 +1,231 @@
+// rocola-letra: pone la hora a cada palabra de la letra oyendo la cancion (todo dentro del ejecutable; no lee ni escribe archivos).
+mod alinea;
+mod cancion;
+mod entrada;
+mod fft;
+mod gemm;
+mod pesos;
+mod red;
+mod sonidos;
+mod texto;
+mod uso;
+mod vx;
+
+use alinea::RES;
+use cancion::{Oido, Verso};
+use std::io::Write;
+use vx::{F4, F8, Vx};
+
+/// sube cuando cambian los resultados
+const ALGORITMO: u32 = 1;
+
+/// lo que se le pide a un verso para usarlo, y a la cancion
+const FR_CANCION: f64 = -2.8;
+const FR_VERSO: f64 = -5.0;
+const GANA: f64 = 0.0;
+const PARTE_GANADA: f64 = 0.5;
+const CON_MARGEN: f64 = 5.0;
+
+extern "C" {
+    fn setpriority(que: i32, quien: u32, prio: i32) -> i32;
+    fn prctl(op: i32, a: u64, b: u64, c: u64, d: u64) -> i32;
+    fn syscall(n: i64, a: i64, b: i64, c: i64) -> i64;
+}
+fn modesto() {
+    unsafe {
+        setpriority(0, 0, 19);
+        syscall(251, 1, 0, 3 << 13); // ioprio_set: disco solo cuando nadie lo quiere
+        prctl(1, 9, 0, 0, 0); // PR_SET_PDEATHSIG = SIGKILL
+    }
+}
+/// la memoria que mas llego a ocupar (getrusage no sirve: hereda la de quien abrio el programa)
+fn memoria_mb() -> u64 {
+    std::fs::read_to_string("/proc/self/status").unwrap_or_default().lines().find(|l| l.starts_with("VmHWM")).and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok()).unwrap_or(0) / 1024
+}
+
+struct Sale { usa: bool, porque: &'static str, idioma: texto::Idioma, desfase: f64, t: Vec<Vec<f64>>, fin: Vec<f64>, u: Vec<bool>, seg: Vec<f64> }
+
+#[cfg(feature = "pruebas")]
+fn de_prueba(n: &str) -> Option<String> { std::env::var(n).ok() }
+
+/// Las dos redes: de la cancion (mono, 44 100) a las probabilidades de cada sonido, y la voz separada (22 050)
+unsafe fn redes<V: Vx>(x: Vec<f32>, v: &[Verso]) -> (Vec<f32>, Vec<f32>) {
+    // solo donde hay letra, con margen para correrla
+    let todo = cfg!(feature = "pruebas") && std::env::var("ROCOLA_LETRA_TODO").is_ok();
+    let hace = |s: f64| todo || v.iter().any(|q| s >= q.ini - CON_MARGEN && s <= q.fin + CON_MARGEN);
+    let tt = x.len() / red::HOP + 1;
+    let quiere: Vec<bool> = (0..tt).map(|t| hace(t as f64 * red::HOP as f64 / 44100.0)).collect();
+    let voz = {
+        let p = pesos::Pesos::abre(pesos::VOZ);
+        let r = red::Voz::new::<V>(&p);
+        drop(p);
+        r.voz::<V>(&x, &quiere)
+    };
+    drop(x);
+    let p = pesos::Pesos::abre(pesos::LETRA);
+    let r = red::Letra::new::<V>(&p);
+    drop(p);
+    let (lp, _) = r.corre::<V>(&voz, |t| hace(t as f64 * RES));
+    (lp, voz)
+}
+#[target_feature(enable = "avx")]
+unsafe fn redes8(x: Vec<f32>, v: &[Verso]) -> (Vec<f32>, Vec<f32>) { redes::<F8>(x, v) }
+#[target_feature(enable = "avx")]
+unsafe fn redes4(x: Vec<f32>, v: &[Verso]) -> (Vec<f32>, Vec<f32>) { redes::<F4>(x, v) }
+
+/// en Piledriver (el A4, familia 15h) 256 bits no rinden mas que 128
+fn angosto() -> bool {
+    #[allow(unused_unsafe)]
+    unsafe {
+        let v = std::arch::x86_64::__cpuid(0);
+        let f = std::arch::x86_64::__cpuid(1).eax;
+        v.ebx == 0x6874_7541 && ((f >> 8) & 15) + ((f >> 20) & 255) == 0x15
+    }
+}
+
+fn trabaja(p: entrada::Pedido) -> String {
+    let n = p.versos.len();
+    let palabras: Vec<Vec<String>> = p.versos.iter().map(|v| texto::palabras(&v.texto)).collect();
+    let (idioma, cada) = texto::idiomas(&palabras);
+    let mut v: Vec<Verso> = p.versos.iter().zip(palabras).zip(cada).map(|((v, w), i)| Verso::nuevo(v.ini, v.fin, w, i)).collect();
+    cancion::arregla(&mut v);
+    let mut s = Sale { usa: false, porque: "bien", idioma, desfase: 0.0, t: Vec::new(), fin: Vec::new(), u: vec![false; n], seg: vec![0.0; n] };
+    for q in &v {
+        let (t, f) = cancion::estimado(q);
+        s.t.push(t);
+        s.fin.push(f);
+    }
+    let cantados = v.iter().filter(|q| q.sonidos.iter().any(|s| !s.is_empty())).count();
+    let audio = p.audio;
+    let fuerza = (audio.iter().map(|&x| (x * x) as f64).sum::<f64>() / audio.len().max(1) as f64).sqrt();
+    if p.larga { s.porque = "demasiado-larga"; }
+    else if cantados == 0 { s.porque = "sin-letra"; }
+    else if idioma == texto::Idioma::Otro { s.porque = "otro-idioma"; }
+    else if audio.len() < 44100 || fuerza < 0.001 { s.porque = "sin-sonido"; }
+    else { oye_todo(audio, &v, &mut s); }
+    escribe(&s, &v, cantados)
+}
+
+fn oye_todo(audio: Vec<f32>, v: &[Verso], s: &mut Sale) {
+    #[allow(unused_mut)]
+    let (mut lp, mut voz): (Vec<f32>, Vec<f32>) = (Vec::new(), Vec::new());
+    #[cfg(feature = "pruebas")]
+    if let Some(f) = de_prueba("ROCOLA_LETRA_LP_LEE") {
+        lp = std::fs::read(f).unwrap().chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+        voz = vec![0.0; audio.len() / 2];
+    }
+    if lp.is_empty() {
+        let mut ancho4 = angosto();
+        #[cfg(feature = "pruebas")]
+        if let Some(a) = de_prueba("ROCOLA_LETRA_ANCHO") { ancho4 = a == "4"; }
+        (lp, voz) = unsafe { if ancho4 { redes4(audio, v) } else { redes8(audio, v) } };
+        #[cfg(feature = "pruebas")]
+        if let Some(f) = de_prueba("ROCOLA_LETRA_LP_GUARDA") {
+            std::fs::write(f, lp.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+        }
+    }
+    s.desfase = cancion::desfase(&lp, v);
+    let movidos: Vec<Verso> = v.iter().map(|q| Verso { ini: q.ini + s.desfase, fin: q.fin + s.desfase, palabras: q.palabras.clone(), sonidos: q.sonidos.clone(), silabas: q.silabas.clone() }).collect();
+    let v: &[Verso] = &movidos;
+    let (todo, donde) = cancion::seguida(v);
+    let o: Vec<Option<Oido>> = (0..v.len()).map(|i| cancion::oye(&lp, v, i, &todo, donde[i])).collect();
+    let cantado = |i: usize| v[i].sonidos.iter().any(|s| !s.is_empty());
+    let mut frs: Vec<f64> = (0..v.len()).filter(|&i| cantado(i)).map(|i| o[i].as_ref().map_or(-9.0, |x| x.fr)).collect();
+    frs.sort_by(|a, b| a.total_cmp(b));
+    let n = frs.len();
+    let mediana = (frs[(n - 1) / 2] + frs[n / 2]) * 0.5;
+    let ganados = o.iter().flatten().filter(|x| x.gana > GANA).count() as f64 / n as f64;
+    s.porque = if mediana < FR_CANCION { "no-se-oye" } else if ganados < PARTE_GANADA { "letra-no-coincide" } else { "bien" };
+    s.usa = s.porque == "bien";
+    #[cfg(feature = "pruebas")]
+    if de_prueba("ROCOLA_LETRA_DATOS").is_some() {
+        for (i, x) in o.iter().enumerate() {
+            if let Some(x) = x {
+                eprintln!("DATO {i} {:.4} {:.4} {} {}", x.fr, x.gana, v[i].sonidos.iter().map(|p| p.len()).sum::<usize>(), x.t.iter().map(|t| format!("{t:.3}")).collect::<Vec<_>>().join(","));
+            }
+        }
+    }
+    for (i, x) in o.iter().enumerate() {
+        let (est, fin_est) = cancion::estimado(&v[i]);
+        let usa = s.usa && x.as_ref().is_some_and(|x| x.fr >= FR_VERSO && x.gana > GANA);
+        s.u[i] = usa;
+        if let Some(x) = x { s.seg[i] = x.fr.exp().clamp(0.0, 1.0); }
+        match x {
+            Some(x) if usa => {
+                s.t[i] = x.t.clone();
+                s.fin[i] = x.ultimo as f64 * RES; // se alarga despues, ya sabiendo donde empieza el siguiente
+            }
+            _ => { s.t[i] = est; s.fin[i] = fin_est; }
+        }
+    }
+    let primero = |t: &[f64]| t.iter().cloned().find(|x| x.is_finite());
+    for i in 0..v.len() {
+        if !s.u[i] { continue; }
+        let sig = (i + 1..v.len()).find_map(|k| primero(&s.t[k]));
+        let (a, ultimo) = (primero(&s.t[i]).unwrap_or(v[i].ini), o[i].as_ref().unwrap().ultimo);
+        let tope = sig.map_or(f64::MAX, |x| x);
+        let mut f = cancion::acaba(&voz, a, ultimo, tope);
+        if let Some(x) = sig { if x - f < 0.3 && x > a { f = x; } }
+        s.fin[i] = f;
+    }
+    if s.usa && !s.u.iter().any(|&u| u) { s.usa = false; s.porque = "no-se-oye"; }
+    // si la cancion no se toca, los estimados quedan con los tiempos que llegaron
+    if !s.usa {
+        for (i, q) in v.iter().enumerate() {
+            let (t, f) = cancion::estimado(q);
+            s.t[i] = t.iter().map(|x| x - s.desfase).collect();
+            s.fin[i] = f - s.desfase;
+        }
+        s.desfase = 0.0;
+    }
+}
+
+fn escribe(s: &Sale, v: &[Verso], cantados: usize) -> String {
+    let usados = s.u.iter().filter(|&&u| u).count();
+    let mut seg: Vec<f64> = s.seg.iter().cloned().filter(|&x| x > 0.0).collect();
+    seg.sort_by(|a, b| a.total_cmp(b));
+    let seguridad = if seg.is_empty() { 0.0 } else { seg[seg.len() / 2] };
+    let mut r = format!("OK idioma={} usa={} seguridad={:.3} desfase={:.2} renglones={}/{} cpu={:.2} memoria={} porque={}\n",
+        s.idioma.nombre(), s.usa as u8, seguridad, s.desfase, usados, cantados.max(v.len()), uso::cpu(), memoria_mb(), s.porque);
+    for i in 0..v.len() {
+        // las que no se cantan toman la hora de la que sigue (o de la anterior); y que siempre vayan creciendo
+        let mut t = s.t[i].clone();
+        let fin = s.fin[i];
+        let mut sig = f64::NAN;
+        for x in t.iter_mut().rev() { if x.is_finite() { sig = *x; } else { *x = sig; } }
+        let mut ant = -1.0f64;
+        r += &format!("{i} {} {:.3}", s.u[i] as u8, s.seg[i]);
+        for x in t.iter_mut() {
+            if !x.is_finite() { *x = if ant < 0.0 { v[i].ini } else { ant }; }
+            *x = x.max(0.0).max(ant + 0.01);
+            ant = *x;
+            r += &format!(" {x:.3}");
+        }
+        r += &format!(" {:.3}\n", fin.max(ant + 0.01));
+    }
+    r
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    match a.get(1).map(|s| s.as_str()) {
+        Some("--version") => println!("rocola-letra {ALGORITMO}"),
+        Some("--mide") => {
+            std::panic::set_hook(Box::new(|p| {
+                eprintln!("rocola-letra: fallo interno: {}", p.to_string().replace('\n', " "));
+                std::process::exit(1);
+            }));
+            modesto();
+            uso::fija(100);
+            let r = entrada::lee().map(|p| { uso::fija(p.uso); trabaja(p) });
+            match r {
+                Ok(t) => {
+                    let mut o = std::io::stdout().lock();
+                    if o.write_all(t.as_bytes()).and_then(|_| o.flush()).is_err() { std::process::exit(1); }
+                }
+                Err(e) => { eprintln!("rocola-letra: {e}"); std::process::exit(1); }
+            }
+        }
+        _ => std::process::exit(2),
+    }
+}
