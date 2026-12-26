@@ -42,6 +42,7 @@ namespace Rocola
         // (la 55, encargo L) la letra ALINEADA CON LA VOZ es otra foto con los MISMOS versos y sus tiempos corregidos: esta es la de LRCLIB de la que
         // sale (null en una sin alinear). Se pone una sola vez, antes de publicarla (RocolaOs.LetraAlinea.cs)
         internal RocolaOsLetra Original;
+        internal bool DeIa;   // (la 64: los tiempos son de la IA; RocolaOs.LetraIa.cs)
         internal double Ritmo = -1;   // (la 59: segundos por silaba de la cancion, se calcula una vez; RocolaOs.LetraPalabras.cs)
         internal RocolaOsLetra(string ruta, string proveedor, bool sincronizada, double[] tiempos, string[] versos)
         { Ruta = ruta; Proveedor = proveedor; Sincronizada = sincronizada; Tiempos = tiempos; Versos = versos; }
@@ -120,6 +121,8 @@ namespace Rocola
         }
         // el verso de la posicion de lo que suena (cada latido)
         private static double posAhora;   // (la 59: por donde va lo que suena, para no cambiar de letra a media cancion)
+        internal static double PosVista { get { return Volatile.Read(ref posAhora); } }   // (la 64)
+        internal static void PonEnMemoria(string ruta, RocolaOsLetra l) { lock (cerrojo) { if (!cache.ContainsKey(ruta)) orden.Enqueue(ruta); cache[ruta] = l; } }   // (las pruebas)
         internal static void Mira(string ruta, double pos)
         {
             if (Volatile.Read(ref pidiendo) == ruta) Volatile.Write(ref posAhora, pos);
@@ -813,7 +816,8 @@ namespace Rocola
                     RocolaOsClave.SiNo(RocolaOsLetraSuena.ClaveATiempo, true, true, "la letra va con la voz: en Spotify sin contar la espera ni los cortes de la red, los versos sin tiempos por palabra no se estiran en los solos y se pide la mejor letra (1), o como antes (0)"),
                     RocolaOsClave.SiNo("letra_palabras", true, true, "la letra del cielo se enciende palabra por palabra mientras se dice (1) o el verso entero (0)"),
                     // (la 55, encargo L) la letra alineada con la voz y el pequeno adelanto (RocolaOs.LetraAlinea.cs): apagada, ni se mide ni se adelanta
-                    RocolaOsClave.SiNo(RocolaOsLetraAlinea.Clave, true, true, "la letra de LRCLIB se alinea con la voz de la cancion (sin IA) y cada verso se ilumina un poco antes (1) o tal cual viene (0)"),
+                    RocolaOsClave.SiNo(RocolaOsLetraAlinea.Clave, true, true, "la letra de LRCLIB se alinea con la voz de la cancion y cada verso se ilumina un poco antes (1) o tal cual viene (0)"),
+                    RocolaOsClave.SiNo(RocolaOsLetraIa.Clave, false, true, "con letra_alinea, una IA que va dentro de la rocola pone cada palabra de tus MP3 en su momento (1) o solo la alineacion de siempre (0)"),
                     RocolaOsClave.Entero(RocolaOsLetraAlinea.ClaveAdelanto, 150, 0, RocolaOsLetraAlinea.AdelantoMaxMs, true, "cuanto antes de su tiempo se ilumina cada verso con la letra alineada (ms)"),
                 },
                 Latido = f => f.RocolaOsLetraLatido(),
@@ -823,11 +827,15 @@ namespace Rocola
                     sb.Append("letra_cielo=").Append(l == null ? "ninguna" : (l.Sincronizada ? "sincronizada " : "sin_tiempos ") + (l.Proveedor == "LRCLIB" ? "LRCLIB" : "MP3"))
                       .Append(" verso=").Append(v != null ? v.Indice.ToString(CultureInfo.InvariantCulture) : "-1")
                       .Append(" peticiones=").Append(RocolaOsLetraSuena.Peticiones.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                    if (RocolaOsLetraIa.Pedida)
+                        sb.Append("letra_ia=").Append(RocolaOsLetraIa.Hechas.ToString(CultureInfo.InvariantCulture)).Append('/')
+                          .Append(RocolaOsLetraIa.NoSeguras.ToString(CultureInfo.InvariantCulture)).Append('/').Append(RocolaOsLetraIa.Fallas.ToString(CultureInfo.InvariantCulture)).Append(" (hechas/no seguras/fallas)\n");
                 },
                 ParaAlCerrar = r => { RocolaOsLetraSuena.Para(); RocolaOsLetraAlinea.Para(); },
             });
             RocolaOsOrdenes.Si("--prueba-letra-cielo", RocolaOsLetraSuena.Prueba);
             RocolaOsOrdenes.Si("--prueba-letra-alinea", RocolaOsLetraAlineaPrueba.Corre);
+            RocolaOsOrdenes.ConHilos("--prueba-letra-ia", RocolaOsLetraIaPrueba.Corre);
             RocolaOsOrdenes.Si("--prueba-letra-a-tiempo", RocolaOsLetraATiempoPrueba);
         }
 

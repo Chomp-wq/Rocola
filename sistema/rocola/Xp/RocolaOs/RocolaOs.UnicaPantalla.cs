@@ -123,9 +123,13 @@ namespace Rocola
                     UnicaB.Funcion("La letra de la canción en el cielo", "La que se canta se va llenando de color.", "letra_cielo"),
                     UnicaB.Os("Letra palabra por palabra", "Cada palabra se enciende cuando se dice, como en Apple Music.", "letra_palabras",
                         motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «La letra de la canción en el cielo», arriba.", nuevo: true),
-                    // (la 55, encargo L: RocolaOs.LetraAlinea.cs) la letra de LRCLIB alineada con la voz, sin IA, y cada verso un poco antes
-                    UnicaB.Os("Alinear la letra con la voz", "Cada verso entra con la voz y se enciende un poco antes. Sin IA.", RocolaOsLetraAlinea.Clave,
-                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «La letra de la canción en el cielo», arriba.", nuevo: true)),
+                    // (la 55, encargo L: RocolaOs.LetraAlinea.cs) la letra de LRCLIB alineada con la voz y cada verso un poco antes
+                    UnicaB.Os("Alinear la letra con la voz", "Cada verso entra con la voz y se enciende un poco antes.", RocolaOsLetraAlinea.Clave,
+                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «La letra de la canción en el cielo», arriba.", nuevo: true),
+                    // (la 64: RocolaOs.LetraIa.cs)
+                    UnicaB.Os("Letra a tiempo con IA", "Cada palabra a su momento. Solo en tus MP3; la primera vez tarda un poco.", RocolaOsLetraIa.Clave,
+                        motivo: () => !RocolaOs.AjusteSiNo("letra_cielo") ? "Necesita «La letra de la canción en el cielo», arriba."
+                            : RocolaOs.AjusteSiNo(RocolaOsLetraAlinea.Clave) ? null : "Necesita «Alinear la letra con la voz», arriba.", nuevo: true)),
                 UnicaTarjeta.Nueva("ABAJO, LO QUE SUENA", unicaCAmbar, 1,
                     UnicaB.Xp(f, "Lo que suena, en grande", "El título se desliza si no cabe y dice cuánto falta.", () => f.suenaGrande, v => f.suenaGrande = v, true, "suena_grande"),
                     UnicaB.Xp(f, "Letra para leer de lejos", "Se lee de pie, a dos metros.", () => f.letraLejos, v => f.letraLejos = v, true, "letra_lejos"),
