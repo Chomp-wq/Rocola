@@ -236,10 +236,10 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 - Sin arreglar (de antes): al volver la tarjeta USB con una de Spotify puede oírse un cuarto de segundo del principio; una rocola abierta al instante de un cierre forzado se conectó una vez al Soloist viejo y calló 30 s (no se repitió).
 
 ## 8d. LA 64 (rama `j64`, sin publicar)
-- **La IA de la letra** (`letra_ia`, apagada de fábrica): en marcha en `j64-rs` (el programa en Rust) y `j64-cs` (la rocola). Al juntarlas: que el repaso de medidas le ceda el paso, porque los dos usan el procesador que sobra.
+- **La IA de la letra** (`letra_ia`, ENCENDIDA de fábrica: el dueño oyó la muestra el 26-12-2026 y dijo que sí): ya está junta en `j64` y el repaso de medidas le cede el paso. Falta lo que halle el revisor (`j64-rev`), medir los cuadros con la IA trabajando y las baterías completas.
 - **Medir las canciones más rápido:** en el A4 el repaso usa cerca de un núcleo de los dos (calculado: 882 por hora, 4,1 s cada una) y le quedan unas 115 horas. Ver primero en qué se va (descomprimir el MP3 o las cuentas); lo que salga debe dar la MISMA medida.
-- **Que la bitácora diga cuánto procesador se usó:** cada hora, el equipo, la rocola y sus hilos que más gastan.
-- **`[Latencia de audio]`:** que no llene el registro de errores con el aviso falso de unos 300 ms al empezar cada canción.
+- HECHO: la bitácora dice cada hora cuánto procesador se usó (el equipo, la rocola y sus hilos que más gastan).
+- HECHO: `[Latencia de audio]` ya no llena el registro de errores con el aviso falso de unos 300 ms.
 
 ## 9. Rendimiento: la búsqueda del 24-12-2026 está HECHA (la 61); lo que queda
 Piso: 30 cuadros por segundo en la peor escena; la meta es 60. Lo hecho y lo descartado por medida, en `HISTORIA.md` (24-12-2026, «MAS RENDIMIENTO DE CPU Y GPU»).
