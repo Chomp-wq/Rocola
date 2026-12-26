@@ -46,12 +46,14 @@ pub fn lee() -> Result<Pedido, String> {
     let (tasa, muestras, n, uso) = (num(c[1])?, num(c[2])?, num(c[3])?, num(c[4])?);
     if !(8000..=192000).contains(&tasa) { return Err("tasa fuera de 8000..192000".into()); }
     if n > 2000 { return Err("demasiados renglones".into()); }
-    let mut versos = Vec::new();
+    let (mut versos, mut letras) = (Vec::new(), 0);
     for _ in 0..n {
         let l = renglon(&mut e, 4000)?;
         let (t, texto) = l.split_once('\t').ok_or("renglon sin tabulador")?;
         let t: Vec<f64> = t.split_whitespace().filter_map(|x| x.parse().ok()).filter(|x: &f64| x.is_finite()).collect();
         if t.len() != 2 { return Err("renglon sin sus dos tiempos".into()); }
+        letras += texto.len();
+        if letras > 60_000 { return Err("letra demasiado larga".into()); }
         let ini = t[0].clamp(0.0, 1e5);
         versos.push(Verso { ini, fin: t[1].clamp(0.0, 1e5), texto: texto.to_string() });
     }

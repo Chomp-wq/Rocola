@@ -63,6 +63,10 @@ W = [(5.0, 2.0, 'fin antes del inicio'), (5.0, 2.0, 'fin antes del inicio'), (5.
 forma('tiempos raros', protocolo(tono(12), W), W)
 forma('otro idioma', protocolo(tono(10), [(1, 5, 'je ne sais pas pourquoi tu es parti avec mon coeur'), (5, 9, 'dans la nuit je pense à toi mais tu ne reviens pas')]),
       [(1, 5, 'je ne sais pas pourquoi tu es parti avec mon coeur'), (5, 9, 'dans la nuit je pense à toi mais tu ne reviens pas')], usa='0')
+for texto, idioma in (('CORAZON PARTIDO QUE NO PUEDO OLVIDAR', 'es'), ('(Coro) x2 ♪ 20 de abril', 'es'), ('I wanna know what love is', 'en'),
+                      ('eu não sei porque você foi embora do meu coração', 'otro'), ('ich weiß nicht was soll es bedeuten', 'otro')):
+    rc, cab, R, err = protocolo(tono(2), [(0.5, 1.5, texto)])
+    mira('idioma ' + texto, rc == 0 and cab['idioma'] == idioma and len(R[0][2]) == len(texto.split()), cab and cab['idioma'])
 forma('mas de 20 minutos', protocolo(np.zeros(8000 * 1201), V, tasa=8000), V, usa='0')
 for nombre, e in (('encabezado malo', b'HOLA\n'), ('entrada vacia', b''), ('tasa imposible', b'LETRA1 5 0 0 100\n'),
                   ('letra cortada', b'LETRA1 44100 0 3 100\n1 2\thola\n'), ('renglon sin tabulador', b'LETRA1 44100 0 1 100\nhola\n'),

@@ -1,0 +1,35 @@
+# rocola-letra
+
+Pone la hora a cada palabra de la letra oyendo la cancion. Un solo ejecutable, con los pesos (8 bits) y el diccionario dentro;
+no lee ni escribe archivos. Se abre como proceso aparte; baja su prioridad (nice 19, disco en reposo) y muere con quien lo abrio.
+
+## Compilar (desde ESTA carpeta)
+`cargo build --release` -> `target/release/rocola-letra` (13 MB). `.cargo/config.toml` pide AVX y FMA sin AVX2; cargo solo lo lee
+si se compila desde aqui (si no, `build.rs` para la compilacion). Sin paquetes de fuera.
+
+## Protocolo
+- `rocola-letra --version` -> `rocola-letra N` (N sube cuando cambian los resultados). Sin argumentos: codigo 2.
+- `rocola-letra --mide`, por la entrada: `LETRA1 TASA MUESTRAS RENGLONES USO\n`; RENGLONES de `INI FIN\tVERSO\n`; y el sonido
+  float32 little-endian mono hasta que se cierra la entrada.
+- Salida: `OK idioma=es|en|otro usa=0|1 seguridad=X desfase=S renglones=USADOS/TODOS cpu=S memoria=MB porque=TEXTO` y por renglon
+  `I U SEG T0 .. Tn-1 FIN`. `porque`: bien, sin-letra, sin-sonido, demasiado-larga (mas de 20 min), otro-idioma, no-se-oye,
+  letra-no-coincide. `seguridad` y `SEG`: de 0 a 1.
+- Falla: codigo distinto de 0 y un renglon en el error estandar. Si la entrada calla 2 minutos, sale.
+- Los renglones cuentan en `USADOS/TODOS` por todos los que llegaron.
+
+## Que hace
+1. Lleva el sonido a 44 100 Hz; separa la voz (solo donde hay letra, con 5 s de margen) y saca la probabilidad de cada sonido.
+2. Busca el corrimiento de toda la letra (-4 a +4 s).
+3. Alinea cada verso con sus vecinos y lo compara contra otros pedazos de la misma letra; si casi ninguno gana, no toca la cancion.
+4. El final de cada renglon se alarga mientras la voz siga sonando.
+
+## Pruebas
+- `python3 -I pruebas/corta.py` (sin datos de fuera): protocolo y aguante. Dice BIEN o MAL.
+- `python3 -I pruebas/instrucciones.py`: que no haya AVX2 ni nada que el A4 no tenga.
+- `pruebas/canciones.py`: con JamendoLyrics (no esta aqui; `ROCOLA_JAM`), el acierto. Ver su cabecera.
+- `--features pruebas` deja guardar y leer las probabilidades en archivos; el ejecutable de la rocola se compila SIN eso.
+
+## Rehacer los pesos
+`python3 -I herramientas/arma_pesos.py vocals-b62c91ce.pth checkpoint_Baseline cmudict.dict pesos` (ver LICENCIAS.txt).
+
+No se ha probado en el A4.
