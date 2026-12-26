@@ -296,6 +296,7 @@ namespace Rocola
                 IAudioSource r = reader; if (r == null) return;
                 double tot = r.TotalTime.TotalSeconds, va = r.CurrentTime.TotalSeconds;
                 if (!(tot > 0) || tot - va > Math.Max(10, tot * 0.1)) return;   // (cortada a medias: no se repite)
+                if (va < RocolaOsCasiNadaSeg) return;   // (un archivo cortado que casi no sono: repetido sin fin dejaba la rocola callada, con el infinito esperando)
                 if (c59Repetir == 2 && C59HayPagada()) return;
                 PlayItem c = new PlayItem(); c.IsVideo = false; c.Song = n.Song; c.Disc = n.Disc;
                 TfMarca m = TfDe(c, true); m.Tel = true; m.Quien = TfDe(n, false).Quien;   // (de telefono: nunca devuelve credito)

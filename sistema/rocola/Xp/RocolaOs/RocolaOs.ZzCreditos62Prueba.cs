@@ -82,6 +82,23 @@ namespace Rocola
                 RocolaOsCasaReg.Item = casaAntes;
                 si("la del telefono y la del infinito (no devuelven) cortadas no devuelven", acaba(deTel) == 0 && acaba(noDev) == 0);
 
+                // ---------------- «Repetir» no repite la que casi no sono
+                bool repite = RocolaOs.Encendida("celular_nuevo");
+                Func<PlayItem, int, int> repetida = (it, modo) =>
+                {
+                    List<PlayItem> fila = (List<PlayItem>)typeof(Form1).GetField("queue", Priv).GetValue(f);
+                    fila.Clear(); f.c59ModosLeidos = true; f.c59Repetir = modo; f.TfDe(it, true).Tel = true;
+                    acaba(it);
+                    int n = fila.Count; fila.Clear(); f.c59Repetir = 0;
+                    return n;
+                };
+                if (repite)
+                {
+                    PlayItem rota = mp3("repite-cortada", 2), sana = mp3("repite-sana", 115);
+                    si("repetir: una entera de telefono vuelve a la fila", repetida(sana, 1) == 1 && repetida(sana, 2) == 1);
+                    si("repetir: una cortada que casi no sono no vuelve (se repetia sin fin, callada)", repetida(rota, 1) == 0 && repetida(rota, 2) == 0);
+                }
+
                 // ---------------- «Saltar» desde el telefono mientras el archivo se abre (sin lector)
                 PlayItem abre = mp3("abre", 115), otra = mp3("otra", 115);
                 f.nowPlaying = abre;
