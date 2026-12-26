@@ -195,7 +195,7 @@ namespace Rocola
                 }
                 bool largoTodo = true;
                 for (int c = 0; c < ch; c++) if (tipo[gr, c] == 2) largoTodo = false;
-                if (DeAntes) Recuantiza(gr, ch); else RecuantizaRapido(gr, ch);
+                if (DeAntes) Recuantiza(gr, ch); else RecuantizaRapido(gr, ch, conSintesis || Propio ? 0 : Math.Max(0, PrimeraBanda() - 1));
                 if (largoTodo) CuentaUltima(ch);
                 int isBound = 22;
                 if (intensidad && ch == 2 && largoTodo)
@@ -588,7 +588,9 @@ namespace Rocola
         }
 
         // Recuantiza, sin un salto por linea y con el cuadrado de pot43 ya hecho
-        private unsafe void RecuantizaRapido(int gr, int ch)
+        // (la 64, medir con menos procesador) 'primera': sin sintesis (la revision de la medida) solo se miran las bandas que la busqueda de huecos lee: la
+        // primera sobre 3 kHz y la de debajo; las de mas abajo (las que mas lineas traen) no se suman
+        private unsafe void RecuantizaRapido(int gr, int ch, int primera)
         {
             short[] bl = RocolaOsHuecosTablas.BandasLargas[tasaIdx];
             for (int c = 0; c < ch; c++)
@@ -605,7 +607,7 @@ namespace Rocola
                     int tope = 576;
                     while (tope > 0 && o[tope - 1] == 0) tope--;
                     ultima[c] = tope;
-                    for (int sfb = 0; sfb < 22; sfb++)
+                    for (int sfb = primera; sfb < 22; sfb++)
                     {
                         double e = 0; int n = 0;
                         for (int i = bl[sfb], z = Math.Min((int)bl[sfb + 1], tope); i < z; i++)
@@ -658,15 +660,21 @@ namespace Rocola
             return v != null && double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d) && d >= 0 && d <= 0.5 ? d : 0.1;
         }
         private readonly int[] ultima = new int[2];
+        private int PrimeraBanda()
+        {
+            short[] bl = RocolaOsHuecosTablas.BandasLargas[tasaIdx];
+            double tasa = RocolaOsHuecosTablas.Tasa9[tasaIdx], hzPorLinea = tasa / 2.0 / 576.0, desdeHz = Math.Min(DesdeHz, tasa * 0.25);
+            int desde = 0;
+            while (desde < 21 && bl[desde] * hzPorLinea < desdeHz) desde++;
+            return desde;
+        }
         private readonly int[][] conAlgo = { new int[22], new int[22] };
         private void BuscaHuecos(int ch, bool ms, bool intensidad, int isBound, bool rellena)
         {
             short[] bl = RocolaOsHuecosTablas.BandasLargas[tasaIdx];
             double tasa = RocolaOsHuecosTablas.Tasa9[tasaIdx];
             double hzPorLinea = tasa / 2.0 / 576.0;
-            double desdeHz = Math.Min(DesdeHz, tasa * 0.25);
-            int desde = 0;
-            while (desde < 21 && bl[desde] * hzPorLinea < desdeHz) desde++;
+            int desde = PrimeraBanda();
             double bajo = Math.Pow(10.0, -NivelBajoVecinasDb / 10.0), cuant = 1.0 / 12.0, linea = LineaPaso * LineaPaso;
             for (int c = 0; c < ch; c++)
             {
@@ -686,7 +694,8 @@ namespace Rocola
                 for (int sfb = desde; sfb <= sfbTope && bl[sfb] < fin; sfb++)
                 {
                     int a = bl[sfb], z = Math.Min(bl[sfb + 1], fin), ancho = z - a, n = conAlgo[c][sfb];
-                    if (n <= 0) continue;
+                    // (la 64) sin lineas a cero en la banda no hay nada que rellenar: nadie lee sus tonos (ni eLin, ni bandaTonal)
+                    if (n <= 0 || (n == ancho && !DeAntes)) continue;
                     double eSum = 0;
                     if (DeAntes)
                         for (int i = a; i < z; i++) { int av = v[i]; double el = av == 0 ? 0.0 : (double)pot43[av < 0 ? -av : av] * pot43[av < 0 ? -av : av]; eLin[i] = el; eSum += el; }
