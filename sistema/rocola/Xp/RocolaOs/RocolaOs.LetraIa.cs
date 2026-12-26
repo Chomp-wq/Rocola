@@ -212,7 +212,7 @@ namespace Rocola
                     int i = con[k];
                     double ini = l.Tiempos[i], fin = i + 1 < l.Versos.Length ? l.Tiempos[i + 1] : Math.Max(ini + 1, Math.Min(total > 0 ? total : ini + 10, ini + 10));
                     cab.Append(ini.ToString("0.000", CultureInfo.InvariantCulture)).Append(' ').Append(fin.ToString("0.000", CultureInfo.InvariantCulture)).Append('\t')
-                       .Append(l.Versos[i].Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ')).Append('\n');
+                       .Append(Palabras(l.Versos[i])).Append('\n');
                 }
                 x = Nuevo(programa, "--mide");
                 StringBuilder err = new StringBuilder();
@@ -307,6 +307,14 @@ namespace Rocola
             }
             Falla(Path.GetFileName(mp3) + ": " + fallo);
             return null;
+        }
+
+        // el verso como lo parte el dibujo (por espacios): otro blanco dentro de una palabra (tabulador, espacio duro) no puede partirla alla
+        internal static string Palabras(string verso)
+        {
+            char[] c = string.Join(" ", RocolaOsLetraPalabras.Tokens(verso)).ToCharArray();
+            for (int i = 0; i < c.Length; i++) if (c[i] != ' ' && char.IsWhiteSpace(c[i])) c[i] = '_';
+            return new string(c);
         }
 
         private static double MemoriaLibreMb()

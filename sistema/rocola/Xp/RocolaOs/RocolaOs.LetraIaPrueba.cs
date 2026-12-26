@@ -268,6 +268,12 @@ namespace Rocola
             long t0 = Environment.TickCount64;
             var r = RocolaOsLetraIa.Mide(m, Letra(m), 100, () => true, null);
             Si("mide la cancion y contesta algo que se entiende (" + (Environment.TickCount64 - t0) + " ms): " + (r != null ? (r.Segura ? "segura; " : r.Texto + "; ") + r.Resumen : "nada"), r != null);
+            // y por el camino de la rocola: suena, primero la de siempre y despues la IA
+            string c = Copia(); t0 = Environment.TickCount64; Suena(c);
+            bool de = Espera(() => (Actual != null && Actual.DeIa) || Tabla().Contains(c, StringComparison.Ordinal) && Tabla().Contains("\t31\tN|", StringComparison.Ordinal), 120); Quieto();
+            RocolaOsLetra x = Actual, o = Letra(c);
+            double suma = 0; int n = 0; for (int i = 0; x != null && i < o.Versos.Length; i++) if (o.Versos[i].Length > 0) { suma += x.Tiempos[i] - o.Tiempos[i]; n++; }
+            Si("por la rocola: " + (x != null && x.DeIa ? "la letra de la IA a los " + (Environment.TickCount64 - t0) + " ms; los versos se movieron " + (suma / Math.Max(1, n)).ToString("0.00", CultureInfo.InvariantCulture) + " s de media" : "sin IA (no segura)"), de);
             Console.WriteLine(bien + " bien y " + mal + " mal");
             return mal == 0 ? 0 : 1;
         }
