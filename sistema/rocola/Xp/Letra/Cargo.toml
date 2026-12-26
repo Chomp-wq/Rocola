@@ -1,0 +1,18 @@
+[package]
+name = "rocola-letra"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+
+[features]
+# solo para las pruebas: guarda o lee las probabilidades en archivos (el programa de la rocola no lee ni escribe ninguno)
+pruebas = []
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+[workspace]

@@ -1,0 +1,115 @@
+rocola-letra: lo de fuera que lleva dentro, de donde salio y que se le hizo
+==========================================================================
+El programa (src/) es de la rocola; no usa paquetes de fuera. Dentro del ejecutable van tres archivos de pesos/, que arma
+herramientas/arma_pesos.py (solo numpy) a partir de los originales de abajo.
+
+1) pesos/voz.p8 - separar la voz: Open-Unmix, modelo «umxhq», solo la red de la voz (MIT)
+   Programa de referencia: https://github.com/sigsep/open-unmix-pytorch  (commit fb672c9584997c2b05e148eeaa65b4c23ed4693b)
+   Pesos: https://zenodo.org/records/3370489/files/vocals-b62c91ce.pth  (md5 d918985fad0fedf6d9ce89e279aa7218)
+   La ficha de Zenodo de ese registro dice licencia MIT. Los autores los entrenaron con MUSDB18-HQ.
+   NO se usa «umxl», cuyos pesos son de uso no comercial (CC BY-NC-SA 4.0).
+   Que se le hizo: lotes normalizados fundidos en las matrices; solo las casillas de entrada y salida que se usan (hasta 16 kHz
+   de entrada y 8 kHz de salida); matrices a 8 bits con una escala por fila. El programa de aqui esta escrito de nuevo en Rust.
+
+2) pesos/letra.p8 - oir los sonidos: LyricsAlignment-Multilingual, modelo «Baseline» (MIT)
+   https://github.com/jhuang448/LyricsAlignment-Multilingual  (commit ca1a3923d6c8bf7d20eefa1080f3f104a6173d38)
+   Archivo: checkpoints/checkpoint_Baseline  (md5 d0f7dbea6bf6902d1bfea77d6ecddef4)
+   Los autores lo entrenaron con DALI v2.0.
+   Que se le hizo: solo las partes que se usan de las capas l2 y l3; matrices a 8 bits con una escala por fila; el banco mel
+   se calcula en arma_pesos.py. El programa de aqui esta escrito de nuevo en Rust.
+
+3) pesos/dic.bin - como suena cada palabra en ingles: CMU Pronouncing Dictionary (BSD de 2 clausulas)
+   https://github.com/cmusphinx/cmudict  (commit 74790861f652b15e4ac49015a90074ad62a27690)
+   Archivo: cmudict.dict  (md5 5837aa6e49fd070d482b8ca0525f28ef)
+   Que se le hizo: sin variantes ni comentarios, un byte por sonido, en orden para buscar.
+
+Las reglas de espanol (src/sonidos.rs) se escribieron de cero sobre la ortografia; no se copio nada de espeak.
+Sobre los datos con que se entrenaron: MUSDB18-HQ y DALI se reparten para investigacion. La licencia MIT es la que ponen los
+autores a sus pesos; aqui se dice de que datos salieron para que quede a la vista.
+
+--------------------------------------------------------------------------
+LyricsAlignment-Multilingual - LICENSE
+--------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2022 Jiawen Huang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------
+open-unmix-pytorch (modelo umxhq) - LICENSE
+--------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2019 Inria (Fabian-Robert Stöter, Antoine Liutkus)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------
+CMU Pronouncing Dictionary - LICENSE
+--------------------------------------------------------------------------
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+   The contents of this file are deemed to be source code.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in
+   the documentation and/or other materials provided with the
+   distribution.
+
+This work was supported in part by funding from the Defense Advanced
+Research Projects Agency, the Office of Naval Research and the National
+Science Foundation of the United States of America, and by member
+companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+the contributions of many volunteers to the expansion and improvement of
+this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
