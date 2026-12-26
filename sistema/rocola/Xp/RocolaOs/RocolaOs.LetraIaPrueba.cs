@@ -183,11 +183,31 @@ namespace Rocola
             RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(null);
             Si("cambia la cancion: se mata y no cuenta como falla", Espera(() => !Vivo(Veces()[0]), 3) && Quieto() && RocolaOsLetraIa.Fallas == 0);
 
+            // 10b. diez saltos seguidos con la IA a medias
+            Limpia(true); Modo("tarda");
+            string[] diez = new string[10];
+            for (int i = 0; i < diez.Length; i++) { diez[i] = Copia(); Suena(diez[i]); Espera(() => Veces().Length > i, i % 2 == 0 ? 1.5 : 0.1); }
+            bool laUltima = Espera(() => Actual != null && Actual.Ruta == diez[9] && Actual.DeIa, 90); Quieto();
+            int vivos = 0, deOtras = 0; foreach (string x in Veces()) if (Vivo(x)) vivos++;
+            for (int i = 0; i < 9; i++) deOtras += EnTabla(diez[i], "31");
+            Si("10 saltos seguidos: la ultima con su IA, " + Veces().Length + " procesos y ninguno vivo ni zombi, nada de la IA de las saltadas, sin fallas",
+                laUltima && vivos == 0 && deOtras == 0 && RocolaOsLetraIa.Fallas == 0);
+
+            // 10c. lo que se saca a RUN no cabe: no se queda a medias ocupandola
+            string lleno = Path.Combine(mentiraDir, "lleno"); Directory.CreateDirectory(Path.Combine(lleno, RocolaOsLetraIa.Recurso));   // (una carpeta donde va el programa: el cambio de nombre falla)
+            bool fallo = false; try { fallo = RocolaOsLetraIa.Saca(lleno) == null; } catch { fallo = true; }
+            Si("si sacar el programa falla, no queda la copia a medias", fallo && !File.Exists(Path.Combine(lleno, RocolaOsLetraIa.Recurso + ".t")));
+
             // 11. apagar la clave a la mitad
             Limpia(true); Modo("nunca"); m = Copia(); Suena(m);
             Espera(() => Veces().Length == 1, 40);
             RocolaOs.PonAjuste("letra_ia", "0");
             Si("apagar la clave a la mitad: se mata, sin falla, y queda la de siempre", Espera(() => !Vivo(Veces()[0]), 3) && Quieto() && RocolaOsLetraIa.Fallas == 0 && Actual != null && !Actual.DeIa);
+
+            // 11b. y volver a encenderla en la misma cancion: se vuelve a pedir
+            RocolaOsLetraSuena.Mira(m, 0.1); Thread.Sleep(300); Modo("bien"); RocolaOs.PonAjuste("letra_ia", "1");
+            Si("volver a encenderla en la misma cancion: se pide otra vez y sale la de la IA", Espera(() => { RocolaOsLetraSuena.Mira(m, 0.1); return Actual != null && Actual.DeIa; }, 30));
+            Quieto();
 
             // 12. sin AVX/FMA
             Limpia(true); Modo("bien");

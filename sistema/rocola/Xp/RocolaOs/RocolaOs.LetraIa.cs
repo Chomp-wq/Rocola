@@ -127,10 +127,14 @@ namespace Rocola
                     if (!igual)
                     {
                         r.Position = 0;
-                        using (FileStream f = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None, 1))
-                        { int n; while ((n = r.Read(a, 0, 1 << 16)) > 0) f.Write(a, 0, n); }
-                        File.SetUnixFileMode(t, Modo);
-                        File.Move(t, d, true);
+                        try
+                        {
+                            using (FileStream f = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None, 1))
+                            { int n; while ((n = r.Read(a, 0, 1 << 16)) > 0) f.Write(a, 0, n); }
+                            File.SetUnixFileMode(t, Modo);
+                            File.Move(t, d, true);
+                        }
+                        catch { try { File.Delete(t); } catch { } throw; }   // (con RUN llena, lo copiado a medias no se queda ocupandola)
                     }
                     else File.SetUnixFileMode(d, Modo);
                     return d;
