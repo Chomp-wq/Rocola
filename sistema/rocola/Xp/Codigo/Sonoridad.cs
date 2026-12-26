@@ -397,7 +397,7 @@ namespace Rocola
             {
                 int hasta = i + (porBloque - e); if (hasta > fin) hasta = fin;
                 e += hasta - i;
-                for (; i < hasta; i++)
+                for (i = RocolaOsPicosVectores.Maximo(datos, i, hasta, ref m); i < hasta; i++)   // ROCOLA OS g2836: (XP) for (; i < hasta; i++) — el mayor de cuatro en cuatro (RocolaOs.MedidaVectores.cs); aqui, lo que quede
                 {
                     float v = datos[i]; if (v < 0f) v = -v;
                     if (v > m) m = v;   // un NaN no pasa la comparacion: no cuenta

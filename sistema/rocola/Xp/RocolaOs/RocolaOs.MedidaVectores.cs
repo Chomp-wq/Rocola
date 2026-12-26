@@ -100,4 +100,19 @@ namespace Rocola
             return m;
         }
     }
+
+    // (la 64, medir con menos procesador) EL MAYOR VALOR ABSOLUTO de cada trozo del mapa de silencios (PicosBloques, Codigo/Sonoridad.cs), de cuatro en cuatro. Igual que de
+    // una en una: un NaN no pasa (maxps da su segundo operando, el mayor que ya habia).
+    internal static class RocolaOsPicosVectores
+    {
+        internal static int Maximo(float[] datos, int i, int hasta, ref float mayor)
+        {
+            if (!Sse.IsSupported || hasta - i < 8 || i < 0 || hasta > datos.Length) return i;
+            ref float r = ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(datos);
+            Vector128<float> abs = Vector128.Create(0x7FFFFFFF).AsSingle(), m = Vector128.Create(mayor);
+            for (; i + 4 <= hasta; i += 4) m = Sse.Max(Sse.And(Vector128.LoadUnsafe(ref r, (nuint)i), abs), m);
+            m = Sse.Max(m, Sse.MoveHighToLow(m, m)); mayor = Sse.MaxScalar(m, Sse.Shuffle(m, m, 1)).ToScalar();
+            return i;
+        }
+    }
 }

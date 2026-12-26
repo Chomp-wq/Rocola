@@ -622,7 +622,7 @@ namespace Rocola
             else
             {
                 // LA PRIMERA: lo crudo, la revision de los cuadros y el analisis; con el des-enfasis de su cabecera ya puesto
-                RocolaOsMedidaCruda cr = new RocolaOsMedidaCruda();
+                RocolaOsMedidaCruda cr = new RocolaOsMedidaCruda { PuedeSaltar = true };
                 bool convertida = NoEsMp3Rapido(ruta), mp3 = !convertida && ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase);   // (la 59: de un M4A con nombre .mp3 se mide su copia; sus bytes no son cuadros de MP3)
                 if (mp3) cr.Info = RocolaOsInfoMp3.TomaRecordada(ruta, largo, creada, escrita) ?? RocolaOsInfoMp3.Lee(ruta);
                 RocolaOsFicha provisional = new RocolaOsFicha { Enfasis = cr.Info != null && cr.Info.EsMp3 ? cr.Info.Enfasis : 0 };
@@ -637,7 +637,7 @@ namespace Rocola
                 bool otroZumbido = m.ZumbidoMedido >= 0 && m.ZumbidoMedido != zumbidoHz;
                 if (m.ZumbidoMedido >= 0) zumbidoHz = m.ZumbidoMedido;
                 // ¿otra pasada? con los arreglos de XP (si pide y no se le pusieron), lo de la ficha que cambia lo que sale y el zumbido
-                if (pideXp || otroZumbido || RocolaOsFichaCambia(ficha, cadena, provisional.Arreglos()))
+                if (cr.Saltada || pideXp || otroZumbido || RocolaOsFichaCambia(ficha, cadena, provisional.Arreglos()))
                 {
                     RocolaOsMedidaNueva con = previa ?? m;
                     short[] forma2;   // (la de esta pasada: ya con la tapa de su ficha, como la leerian las copias despues)
@@ -698,9 +698,11 @@ namespace Rocola
                 RocolaOsMedidor med = new RocolaOsMedidor(r.Tasa);
                 float[] b = new float[RocolaOsMideBloque];
                 int n, vueltas = 0;
+                bool puedeSaltar = cruda != null && cruda.PuedeSaltar, solo = false;
                 while ((n = x.Read(b, 0, b.Length)) > 0)
                 {
-                    med.Procesa(b, 0, n);
+                    if (!solo) med.Procesa(b, 0, n);
+                    if (puedeSaltar && !solo && cruda.SegundaSegura()) { x = ent; solo = cruda.Saltada = true; }   // (la 64: RocolaOsMedidaCruda)
                     if ((++vueltas & 15) == 0 && cancela != null && cancela()) return null;
                 }
                 RocolaOsMedidaNueva m = new RocolaOsMedidaNueva();

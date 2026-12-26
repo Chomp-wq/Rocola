@@ -24,6 +24,7 @@
 //                           cortada (el ultimo cuadro no cabe en el archivo) y LA CLAVE DEL CONTENIDO (P11: el largo de la musica y una cuenta de
 //                           todos sus bytes, sin las etiquetas: mover el archivo o cambiarle etiquetas o portada no la cambia; un cuadro roto, si).
 using System;
+using System.Runtime.Intrinsics;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -247,7 +248,7 @@ namespace Rocola
         private readonly double[] acc = new double[FftN / 2 + 1];
         private readonly double[] re = new double[FftN], im = new double[FftN];
         private readonly float[] marco = new float[FftN];
-        private readonly double[] hann = new double[FftN], dbs = new double[FftN / 2 + 1], ord = new double[9];
+        private readonly double[] hann = new double[FftN], q = new double[FftN / 2 + 1];
         private int enMarco; private long hastaMarco; internal long Marcos, HuecosN, HuecosCand;
         // cada marco del espectro, por si cae sobre algo roto (Excluye): donde empieza, su potencia (float) y sus huecos. La potencia (513 floats
         // por marco) va en memoria nativa (RocolaOsMarcos) y se suelta en Excluye: antes eran ~4,6 MB de objetos vivos por cancion
@@ -342,33 +343,66 @@ namespace Rocola
             for (int i = 0; i < FftN; i++) { re[i] = marco[i] * hann[i]; im[i] = 0; }
             RocolaOsFft.Hace(re, im, false);
             int nb = FftN / 2;
-            double mx = -400;
+            double qmx = 0;
             if (marcoP == null) marcoP = new RocolaOsMarcos(nb + 1);
             Span<float> pf = marcoP.Nuevo();
             for (int k = 0; k <= nb; k++)
             {
                 double p = re[k] * re[k] + im[k] * im[k];
                 acc[k] += p; pf[k] = (float)p;
-                double d = 10.0 * Math.Log10(p + 1e-24); dbs[k] = d; if (d > mx) mx = d;
+                double v = p + 1e-24; q[k] = v; if (v > qmx) qmx = v;
             }
             long h0 = HuecosN, c0 = HuecosCand;
             int k0 = (int)Math.Ceiling(HuecoDesdeHz * FftN / tasa), k1 = Math.Min(nb - 5, (int)Math.Floor(HuecoHastaHz * FftN / tasa));
-            for (int k = Math.Max(5, k0); k <= k1; k++)
-            {
-                for (int j = 0; j < 9; j++)
-                {   // (la mediana de 9: insercion, sin llamar a Array.Sort por cada casilla)
-                    double v = dbs[k - 4 + j]; int q = j - 1;
-                    while (q >= 0 && ord[q] > v) { ord[q + 1] = ord[q]; q--; }
-                    ord[q + 1] = v;
-                }
-                double env = ord[4];
-                if (env <= mx - FuerteDb) continue;
-                HuecosCand++;
-                if (dbs[k] < env - HuecoDb) HuecosN++;
-            }
+            CuentaHuecos(Math.Max(5, k0), k1, qmx);
             Marcos++;
             marcoDesde.Add(Muestras - FftN + 1); marcoQuitado.Add(false); marcoH.Add((int)(HuecosN - h0)); marcoC.Add((int)(HuecosCand - c0));
             GC.KeepAlive(this);
+        }
+        // (la 64, medir con menos procesador) LOS HUECOS DE UN MARCO SIN ORDENAR Y SIN LOGARITMOS. La cuenta: con d = 10 log10(potencia), env = la mediana de las
+        // nueve casillas de alrededor; es candidata si env > maximo - 70 dB y hueco si d < env - 20 dB. «La mediana de nueve pasa de T» es «cinco o mas pasan de T», y
+        // en potencias -70 dB es por 1e-7 y 20 dB por 100. Lo que queda a menos de una parte en mil millones del umbral (casi nunca: el redondeo del logaritmo) se
+        // decide con las cuentas de antes, en dB: el resultado es el mismo. (--prueba-medida-menos)
+        private const double Orilla = 1e-9;
+        private void CuentaHuecos(int desde, int hasta, double qmx)
+        {
+            double piso = qmx * 1e-7, pisoSi = piso * (1 + Orilla), pisoNo = piso * (1 - Orilla);
+            double[] v = q;
+            for (int k = desde; k <= hasta; k++)
+            {
+                double x = v[k], alto = x * (100.0 * (1 + Orilla)), bajo = x * (100.0 * (1 - Orilla));
+                int si = 0, no = 0, hsi = 0, hno = 0;
+                if (Vector128.IsHardwareAccelerated)
+                {
+                    ref double r = ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(v);
+                    Vector128<double> a = Vector128.Create(pisoSi), b = Vector128.Create(pisoNo), c = Vector128.Create(alto), d = Vector128.Create(bajo);
+                    Vector128<long> na = Vector128<long>.Zero, nbb = na, nc = na, nd = na;
+                    for (int j = k - 4; j < k + 4; j += 2)
+                    {
+                        Vector128<double> w = Vector128.LoadUnsafe(ref r, (nuint)j);
+                        na -= Vector128.GreaterThan(w, a).AsInt64(); nbb -= Vector128.GreaterThan(w, b).AsInt64();
+                        nc -= Vector128.GreaterThan(w, c).AsInt64(); nd -= Vector128.GreaterThan(w, d).AsInt64();
+                    }
+                    double u = v[k + 4];
+                    si = (int)Vector128.Sum(na) + (u > pisoSi ? 1 : 0); no = (int)Vector128.Sum(nbb) + (u > pisoNo ? 1 : 0);
+                    hsi = (int)Vector128.Sum(nc) + (u > alto ? 1 : 0); hno = (int)Vector128.Sum(nd) + (u > bajo ? 1 : 0);
+                }
+                else
+                    for (int j = k - 4; j <= k + 4; j++) { double u = v[j]; if (u > pisoSi) si++; if (u > pisoNo) no++; if (u > alto) hsi++; if (u > bajo) hno++; }
+                if (si >= 5 && (hsi >= 5 || hno < 5)) { HuecosCand++; if (hsi >= 5) HuecosN++; continue; }
+                if (no < 5) continue;
+                CuentaEnDb(k, qmx);   // (en la orilla: las cuentas de antes)
+            }
+        }
+        private void CuentaEnDb(int k, double qmx)
+        {
+            Span<double> o = stackalloc double[9];
+            for (int j = 0; j < 9; j++) o[j] = 10.0 * Math.Log10(q[k - 4 + j]);
+            o.Sort();
+            double env = o[4];
+            if (env <= 10.0 * Math.Log10(qmx) - FuerteDb) return;
+            HuecosCand++;
+            if (10.0 * Math.Log10(q[k]) < env - HuecoDb) HuecosN++;
         }
 
         // ---- lo medido ----

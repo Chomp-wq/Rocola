@@ -180,6 +180,16 @@ namespace Rocola
         internal RocolaOsInfoMp3 Info;
         internal RocolaOsRevisaMp3 Rev;
         internal RocolaOsAnalisisMp3 Ana;
+        // (la 64, medir con menos procesador) En cuanto la primera pasada ya sabe que habra otra (un cuadro roto, o la descarga cortada: la ficha lleva tapa y
+        // RocolaOsFichaCambia pide la segunda), lo que midan la cadena y el medidor en esta se va a tirar: se deja de calcular y solo se sigue leyendo (la revision,
+        // el analisis y lo crudo, que si valen). PuedeSaltar: solo RocolaOsMideCancion; Saltada: paso (y entonces la segunda se hace siempre).
+        internal bool PuedeSaltar, Saltada;
+        internal bool SegundaSegura()
+        {
+            if (Ana == null || Ana.Muestras <= 0) return false;
+            if (Info != null && Info.EsMp3 && Info.Cortada) return true;
+            return Rev != null && Rev.Cuadros > 0 && Rev.Tramos.Count > 0 && Rev.Tramos[0] < Ana.Muestras;   // (antes del final: Junta no lo quita)
+        }
     }
 
     public partial class Form1
