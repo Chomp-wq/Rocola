@@ -129,7 +129,7 @@ namespace Rocola
     internal sealed class RocolaOsSpotifySemanaDatos
     {
         internal sealed class Meta { internal string Uri, Artista, Titulo; internal int DuracionMs, Explicita; }
-        internal readonly AtraccionSemanaDatos Cuentas = new AtraccionSemanaDatos();
+        internal readonly AtraccionSemanaDatos Cuentas = new AtraccionSemanaDatos { GuardaLoDeAntes = false };
         private readonly Dictionary<string, Meta> metas = new Dictionary<string, Meta>(StringComparer.Ordinal);
         internal const int TopeMetas = 400;
 

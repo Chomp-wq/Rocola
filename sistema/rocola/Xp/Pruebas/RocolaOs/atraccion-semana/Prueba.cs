@@ -91,6 +91,21 @@ static class P
         Ok("el mismo archivo con el reloj SIN creer y «hoy» al dia de verdad (el 2031 es el que sobra): protege solo mientras la hora no sea creible", fut2.Protege("2026-11-23", false) && !fut2.Protege("2026-11-23", true) && fut2.Poda("2026-11-23", true) && !fut2.PorDia.ContainsKey("2031-05-01"));
         Ok("el reloj sin creer y un archivo vacio o sin dias: nada que proteger", !new AtraccionSemanaDatos().Protege(malHoy, false) && new AtraccionSemanaDatos().Efectivo(malHoy, false) == malHoy);
         Ok("Carga con el reloj creible y hoy normal: igual que antes (lo viejo y lo nuevo, mismas cuentas)", new AtraccionSemanaDatos().Carga(semana, "2026-11-23", false) && new AtraccionSemanaDatos().Carga(semana, "2026-11-23", true));
+        // (la 65) UN ANO ENTERO ADELANTADO (365 dias: creible y por debajo de los 400): la semana no se borra
+        AtraccionSemanaDatos an = new AtraccionSemanaDatos(); an.Carga(semana, "2027-11-24"); an.Poda("2027-11-24");
+        an.Cuenta("/m/nueva.mp3", "2027-11-24"); an.Poda("2027-11-24");
+        string[] ta = an.Texto("2027-11-24").Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
+        Ok("un ano adelantado: no cuenta lo viejo, pero sigue guardado (" + ta.Length + " renglones)", an.Suma("2027-11-24").Count == 1 && ta.Length == 1 + 5);
+        AtraccionSemanaDatos vu = new AtraccionSemanaDatos(); vu.Carga(ta, "2026-11-24"); vu.Poda("2026-11-24");
+        Ok("al volver la hora buena la semana sigue ahi (a=6, b=3, c=1) y lo de 2027 se va", vu.Suma("2026-11-24")["/m/a.mp3"] == 6 && vu.Suma("2026-11-24").Count == 3 && !vu.PorDia.ContainsKey("2027-11-24"));
+        AtraccionSemanaDatos se = new AtraccionSemanaDatos(); se.Carga(semana, "2026-11-23");
+        for (int i = 1; i <= 10; i++) { string dia = new DateTime(2026, 11, 23).AddDays(i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); se.Poda(dia); se.Cuenta("/m/d.mp3", dia); }
+        Ok("con la hora buena y dia tras dia, lo viejo se sigue borrando (quedan " + se.PorDia.Count + " dias)", se.PorDia.Count == 7 && !se.PorDia.ContainsKey("2026-11-23"));
+        AtraccionSemanaDatos ce = new AtraccionSemanaDatos(); ce.Carga(semana, "2027-01-10"); ce.Poda("2027-01-10");
+        for (int i = 0; i < 7; i++) { string dia = new DateTime(2027, 1, 10).AddDays(i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); ce.Cuenta("/m/d.mp3", dia); ce.Poda(dia); }
+        Ok("tras cerrar semanas: a los 7 dias con canciones lo de antes del hueco se borra (quedan " + ce.PorDia.Count + " dias)", ce.PorDia.Count == 7 && !ce.PorDia.ContainsKey("2026-11-23"));
+        AtraccionSemanaDatos sp = new AtraccionSemanaDatos { GuardaLoDeAntes = false }; sp.Carga(semana, "2027-11-24"); sp.Poda("2027-11-24");
+        Ok("la de Spotify sigue en sus 7 dias", sp.PorDia.Count == 0);
         Console.WriteLine(mal == 0 ? "TODO BIEN (" + bien + " comprobaciones)" : mal + " MAL de " + (bien + mal));
         return mal == 0 ? 0 : 1;
     }
