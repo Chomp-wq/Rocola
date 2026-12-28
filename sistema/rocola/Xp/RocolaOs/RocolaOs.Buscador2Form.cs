@@ -319,7 +319,7 @@ namespace Rocola
         // g661: lo que queda en lastMatches (null si el motor nuevo no hizo la busqueda)
         private List<SearchItem> RocolaOsBuscador2Aciertos()
         {
-            if (!rocolaOsB2Hizo) { rocolaOsB2Mando = false; return null; }   // (nada escrito: tampoco mando el motor)
+            if (!rocolaOsB2Hizo) { rocolaOsB2Mando = false; rocolaOsF65 = F65Todo; return null; }   // (nada escrito: tampoco mando el motor)
             rocolaOsB2Hizo = false;
             return rocolaOsB2Lista;
         }

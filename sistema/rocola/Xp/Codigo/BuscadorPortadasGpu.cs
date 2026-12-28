@@ -410,7 +410,7 @@ namespace Rocola
             }
             private void MideAtajos(RepartoBusca r)
             {
-                if (atajosMedidosVer == atajosVer && atajosMedidosS == r.S && atajosMedidosW == r.Atajos.Width) return;
+                if (RocolaOsF65Mide(r)) return; if (atajosMedidosVer == atajosVer && atajosMedidosS == r.S && atajosMedidosW == r.Atajos.Width) return;   // ROCOLA OS g2860: (XP) if (atajosMedidosVer == atajosVer && atajosMedidosS == r.S && atajosMedidosW == r.Atajos.Width) return; — (la 65, busca_filtros) los botones de filtro en el sitio de los atajos (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
                 AseguraFuentes(r.S);
                 atajoRects.Clear();
                 int x = r.Atajos.X, pad = Px(14, r.S), hueco = Px(10, r.S);
@@ -709,7 +709,7 @@ namespace Rocola
             internal long FirmaFija()
             {
                 long h = SigBase;
-                h = Mix(h, Width); h = Mix(h, Height);
+                h = Mix(h, Width); h = Mix(h, Height); h = RocolaOsF65Firma(h);   // ROCOLA OS g2863: (XP) h = Mix(h, Width); h = Mix(h, Height); — (la 65, busca_filtros) la imagen quieta sabe si hay botones o atajos (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
                 Color ac = Accent; h = Mix(h, ac.ToArgb()); h = Mix(h, RocolaOsBusVidrioClave());   // ROCOLA OS g2076: (XP) Color ac = Accent; h = Mix(h, ac.ToArgb()); — (la 59, viva_vidrio) la imagen quieta se rehace entera al aparecer o quitarse el fondo de los resultados (RocolaOs/RocolaOs.VivaBuscador59.cs); apagado, mezcla un 0
                 h = Mix(h, atajosVer); if (RocolaOsSugerencias.Activa) h = Mix(h, RocolaOsSugVersion());   // ROCOLA OS g690: (XP) h = Mix(h, atajosVer); — la firma de la imagen quieta lleva la version del panel de sugerencias de debajo del teclado (RocolaOs/RocolaOs.BuscadorSugerencias.cs)
                 return h;
@@ -719,7 +719,7 @@ namespace Rocola
             {
                 long h = SigBase;
                 h = Mix(h, EnChips); h = Mix(h, SelChip); h = Mix(h, resScroll); h = Mix(h, ModoAtajo);
-                h = Mix(h, PortadasVer); h = Mix(h, atajosVer);
+                h = Mix(h, PortadasVer); h = Mix(h, atajosVer); h = RocolaOsF65Firma(h);   // ROCOLA OS g2864: (XP) h = Mix(h, PortadasVer); h = Mix(h, atajosVer); — (la 65, busca_filtros) el filtro puesto y sus cuentas cambian el contenido (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
                 return h;
             }
 
@@ -748,7 +748,7 @@ namespace Rocola
             }
             private void DibujaAtajo(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, int i, bool sel, int dx, int dy)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa
             {
-                if (i < 0 || i >= atajoRects.Count || i >= atajos.Count) return;
+                if (RocolaOsF65Atajo(g, suave, ajuste, copia, filtro, medio, i, sel, dx, dy)) return; if (i < 0 || i >= atajoRects.Count || i >= atajos.Count) return;   // ROCOLA OS g2861: (XP) if (i < 0 || i >= atajoRects.Count || i >= atajos.Count) return; — (la 65, busca_filtros) el boton de filtro (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
                 Rectangle cr = atajoRects[i]; cr.Offset(dx, dy);
                 Color v = Vivo(Accent);
                 if (sel) PegaQuieto(g, suave, copia, filtro, medio, QuietoAtajo, cr, v, RocolaOsD59b.Borde(v));   // EN LINUX: con el estado del lienzo   // ROCOLA OS g2530: (XP) if (sel) PegaQuieto(g, suave, copia, filtro, medio, QuietoAtajo, cr, v, v);   // EN LINUX: con el estado del lienzo — (la 59, dudas_59) el atajo elegido, en blanco
@@ -805,7 +805,7 @@ namespace Rocola
                 }
                 if (cual == PiezaEscrito)
                 {
-                    donde = Rectangle.Inflate(r.Caja, Px(16, s) + 3, Px(16, s) + 3);
+                    donde = Rectangle.Inflate(r.Caja, Px(16, s) + 3, Px(16, s) + 3); if (f65Va) donde = Rectangle.Union(donde, f65Zona);   // ROCOLA OS g2866: (XP) donde = Rectangle.Inflate(r.Caja, Px(16, s) + 3, Px(16, s) + 3); — (la 65, busca_filtros) la imagen de la casilla llega hasta los botones (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
                     return true;
                 }
                 if (cual == 2)
@@ -860,7 +860,7 @@ namespace Rocola
                 else if (cual == PiezaEscrito) { h = Mix(h, Escrito); h = Mix(h, ModoAtajo); h = Mix(h, RocolaOsCuentaFirma()); }   // ROCOLA OS g961: (XP) else if (cual == PiezaEscrito) { h = Mix(h, Escrito); h = Mix(h, ModoAtajo); h = Mix(h, TextoCuenta()); } — el hash del texto de la cuenta (el mismo numero) se recuerda mientras no cambie lo que entra en el: ya no se arma el texto en cada cuadro (RocolaOs/RocolaOs.BuscadorLigero53.cs)
                 else if (cual == 2) { h = Mix(h, FocusResults); h = Mix(h, SelResult); h = Mix(h, VersionCartas()); }
                 else if (cual == PiezaCartas) h = Mix(h, VersionCartas()); else if (cual == 3) h = Mix(h, RocolaOsAnilloCuadro());   // ROCOLA OS g268: (XP) else if (cual == PiezaCartas) h = Mix(h, VersionCartas()); — el anillo se rehace con su cuadro de giro (30 por segundo) (RocolaOs/RocolaOs.BuscadorCargando.cs; de XP, nada)
-                return h;
+                return RocolaOsF65FirmaPieza(cual, h);   // ROCOLA OS g2865: (XP) return h; — (la 65, busca_filtros) las imagenes chicas con el filtro y sus cuentas (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
             }
 
             // ---------------- LA CASILLA DE LO ESCRITO ----------------
@@ -876,7 +876,7 @@ namespace Rocola
             }
             private void DibujaCajaNueva(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, int dx, int dy)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa
             {
-                float s = rep.S;
+                float s = rep.S; RocolaOsF65Fila(g, suave, ajuste, copia, filtro, medio, dx, dy);   // ROCOLA OS g2862: (XP) float s = rep.S; — (la 65, busca_filtros) los botones se hornean con la casilla de lo escrito (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
                 Rectangle qb = rep.Caja; qb.Offset(dx, dy);
                 Color v = Vivo(Accent);
                 PegaQuieto(g, suave, copia, filtro, medio, QuietoCaja, qb, v, v);   // el resplandor, el fondo, el borde y la lupa, horneados (EN LINUX: con el estado del lienzo)
@@ -1147,7 +1147,7 @@ namespace Rocola
             // Sin tarjetas: que hacer, dicho en el sitio de las tarjetas. Esta imagen se dibuja entera en ese caso.
             private void DibujaSinCartas(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, RepartoBusca r, int dx, int dy)   // EN LINUX: el lienzo de Skia y el estado del Graphics que usa
             {
-                string t;
+                string t; if (RocolaOsF65SinCartas(g, ajuste, copia, medio, r, dx, dy)) return;   // ROCOLA OS g2870: (XP) string t; — (la 65, busca_filtros) el filtro puesto sin nada se avisa en palabras (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
                 if (ModoAtajo != null) t = "Todav\u00eda no hay nada aqu\u00ed";
                 else if (string.IsNullOrEmpty(Query)) t = (atajoRects.Count > 0) ? "Escribe para buscar, o elige un atajo de arriba" : "Escribe para buscar";
                 else t = "Sin resultados para \u00ab" + Query + "\u00bb";
@@ -1500,7 +1500,7 @@ namespace Rocola
             private void MoveSelNuevo(int dx, int dy)
             {
                 AseguraReparto(); if (RocolaOsSugMueve(dx, dy)) return;   // ROCOLA OS g692: (XP) AseguraReparto(); — entrar al panel de sugerencias desde ESPACIO/BORRAR, moverse y salir de el
-                int n = CartasTotales();
+                int n = CartasTotales(); if (RocolaOsF65Mueve(dx, dy, n)) return;   // ROCOLA OS g2867: (XP) int n = CartasTotales(); — (la 65, busca_filtros) las flechas en los botones (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
                 if (EnChips)
                 {
                     int na = atajoRects.Count;
@@ -1630,7 +1630,7 @@ namespace Rocola
                 return Math.Min(mejor, n - 1);
             }
             private void PressNuevo()
-            {
+            { if (RocolaOsF65Pone()) return;   // ROCOLA OS g2868: (XP) { — (la 65, busca_filtros) VERDE en un boton baja a las tarjetas, y no pide nada si la lista acaba de cambiar (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
                 if (RocolaOsSugPone()) return; if (EnChips)   // ROCOLA OS g693: (XP) if (EnChips) — PONER en un renglon del panel de sugerencias: escribe el nombre, o pide la mas pedida de la semana
                 {
                     if (SelChip >= 0 && SelChip < atajoRects.Count && OnAtajo != null) OnAtajo(SelChip);
@@ -1657,7 +1657,7 @@ namespace Rocola
                             Invalidate();
                             return;
                         }
-                for (int i = 0; i < atajoRects.Count; i++)
+                if (RocolaOsF65Clic(p)) return; for (int i = 0; i < atajoRects.Count; i++)   // ROCOLA OS g2869: (XP) for (int i = 0; i < atajoRects.Count; i++) — (la 65, busca_filtros) clic en un boton de filtro (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
                     if (atajoRects[i].Contains(p))
                     {
                         EnChips = true; SelChip = i; FocusResults = false;

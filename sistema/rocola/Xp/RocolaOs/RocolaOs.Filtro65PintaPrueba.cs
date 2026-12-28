@@ -1,0 +1,202 @@
+// LA PRUEBA DE LOS FILTROS DEL BUSCADOR (la 65): `rocola-xp --prueba-filtros65` (con ROCOLA_OS=1). Sin la rocola entera: un Form1 sin construir y su buscador,
+// con resultados inventados, a 1280x1024 y 1024x768. Flechas y VERDE, el de cero, lo que vuelve a «Todo», la guarda contra cobrar otra cancion, la clave
+// apagada, los titulos cortados por en medio (que quepan y no partan una letra) y que cada cuadro no pida memoria.
+#if ROCOLA_GPU
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Rocola.Nativo;
+
+namespace Rocola
+{
+    public partial class Form1
+    {
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void RocolaOsRegistraPruebaFiltros65() { RocolaOsOrdenes.Si("--prueba-filtros65", delegate (string[] a) { return SearchOverlay.RocolaOsPruebaFiltros65(); }); }
+
+        private partial class SearchOverlay
+        {
+            private static int f65Bien, f65Mal;
+            private static void F65Si(string que, bool ok) { if (ok) f65Bien++; else f65Mal++; Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); }
+            private static void F65Clave(bool v)
+            {
+                RocolaOs.Encendida(RocolaOsFiltros65.Funcion);   // (que ya este decidida)
+                ((Dictionary<string, bool>)typeof(RocolaOs).GetField("decididas", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null))[RocolaOsFiltros65.Funcion] = v;
+            }
+            private static SearchItem F65It(int kind, string nombre) { return new SearchItem { Kind = kind, Display = nombre }; }
+            private static List<SearchItem> F65Lista(int canciones, int discos, int artistas)
+            {
+                List<SearchItem> l = new List<SearchItem>();
+                for (int i = 0; i < Math.Max(canciones, Math.Max(discos, artistas)); i++)
+                {
+                    if (i < canciones) l.Add(F65It(2, "Cancion " + i));
+                    if (i < discos) l.Add(F65It(1, "Disco " + i));
+                    if (i < artistas) l.Add(F65It(0, "Artista " + i));
+                }
+                return l;
+            }
+            // lo que en la rocola hace el motor: las cuentas de cada tipo y la lista de cada filtro
+            private static void F65Motor(Form1 f, List<SearchItem> l)
+            {
+                f.rocolaOsB2Mando = true;
+                Array.Clear(f.rocolaOsF65Loc, 0, 4); Array.Clear(f.rocolaOsF65Sp, 0, 4);
+                foreach (SearchItem it in l) f.rocolaOsF65Loc[it.Kind == 2 ? F65Canciones : it.Kind == 1 ? F65Discos : F65Artistas]++;
+                f.rocolaOsF65PruebaLista = k => k == F65Todo ? l : l.FindAll(x => x.Kind == RocolaOsF65Kind(k));
+            }
+            private void F65Llega(string consulta, List<SearchItem> l)
+            {
+                Form1 f = RocolaOs.LaRocola;
+                if (consulta != Query) f.rocolaOsF65 = F65Todo;
+                F65Motor(f, l);
+                Query = consulta; Results = l; TotalResultados = l.Count; TotalDe = consulta; DatosVer++;
+                AseguraReparto();
+            }
+
+            internal static int RocolaOsPruebaFiltros65()
+            {
+                Console.WriteLine("--prueba-filtros65");
+                f65Bien = f65Mal = 0;
+                if (!RocolaOs.Activo) { Console.WriteLine("MAL   hace falta ROCOLA_OS=1"); return 1; }
+                Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+                BindingFlags priv = BindingFlags.NonPublic | BindingFlags.Instance;
+                typeof(Form1).GetField("rocolaOsF65Cuenta", priv).SetValue(f, new int[4]);
+                typeof(Form1).GetField("rocolaOsF65Loc", priv).SetValue(f, new int[4]); typeof(Form1).GetField("rocolaOsF65Sp", priv).SetValue(f, new int[4]);
+                typeof(RocolaOs).GetField("rocola", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, f);
+                SearchOverlay so = new SearchOverlay();
+                f.searchOverlay = so; so.nuevo = true;
+                foreach (Size medida in new[] { new Size(1280, 1024), new Size(1024, 768) })
+                {
+                    string m = medida.Width + "x" + medida.Height + " ";
+                    so.SetBounds(0, 0, medida.Width, medida.Height);
+                    F65Clave(true);
+                    so.EnChips = false; so.FocusResults = false; so.SelRow = 1; so.SelResult = 0;
+                    so.F65Llega("", F65Lista(0, 0, 0));
+                    F65Si(m + "sin nada escrito no hay botones", !so.RocolaOsF65Puestos);
+                    so.F65Llega("maria bonita", F65Lista(22, 8, 6));
+                    int[] c = f.rocolaOsF65Cuenta;
+                    F65Si(m + "con resultados salen los cuatro, con sus cuentas " + c[0] + "/" + c[1] + "/" + c[2] + "/" + c[3], so.RocolaOsF65Puestos && c[0] == 36 && c[1] == 22 && c[2] == 8 && c[3] == 6);
+                    bool dentro = true;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        Rectangle r = so.RocolaOsF65Boton(i);
+                        dentro &= r.Left >= 0 && r.Right <= medida.Width && r.Top >= so.rep.Caja.Bottom && r.Height >= 36 && r.Width >= 90;
+                        for (int k = 0; k < i; k++) dentro &= !r.IntersectsWith(so.RocolaOsF65Boton(k));
+                        dentro &= !r.IntersectsWith(so.rep.Resultados);
+                    }
+                    F65Si(m + "los botones caben, no se enciman y no tapan las tarjetas (" + so.RocolaOsF65Boton(0).Width + "x" + so.RocolaOsF65Boton(0).Height + ")", dentro);
+                    // cada texto, con su palomita, cabe en su boton (con la letra grande o con la chica), tambien con cuentas de tres cifras
+                    so.RocolaOsF65Letras(so.rep.S);
+                    bool cabe = true;
+                    for (int i = 0; i < 4; i++)
+                        cabe &= so.Mide(AjusteLetra.Suave, RocolaOsFiltros65.Nombres[i] + " 888", so.f65FnChica) + Px(21, so.rep.S) <= so.RocolaOsF65Boton(i).Width - 8;
+                    F65Si(m + "los textos con tres cifras caben en su boton", cabe);
+
+                    // flechas
+                    so.FocusResults = true; so.SelResult = 1;
+                    so.MoveSelNuevo(0, -1);
+                    F65Si(m + "arriba desde la primera fila de tarjetas: al boton puesto", so.EnChips && so.SelChip == so.RocolaOsF65Primero + F65Todo && !so.FocusResults);
+                    so.MoveSelNuevo(1, 0);
+                    F65Si(m + "derecha: Canciones, y la lista cambia al momento", f.rocolaOsF65 == F65Canciones && so.Results.Count == 22 && so.Results.TrueForAll(x => x.Kind == 2));
+                    so.MoveSelNuevo(1, 0); so.MoveSelNuevo(1, 0); so.MoveSelNuevo(1, 0);
+                    F65Si(m + "derecha hasta el final: Artistas, y ahi se queda", f.rocolaOsF65 == F65Artistas && so.Results.Count == 6 && so.EnChips);
+                    so.MoveSelNuevo(-1, 0);
+                    F65Si(m + "izquierda: Discos", f.rocolaOsF65 == F65Discos && so.Results.Count == 8);
+                    so.MoveSelNuevo(0, 1);
+                    F65Si(m + "abajo: a la primera tarjeta", so.FocusResults && !so.EnChips && so.SelResult == 0);
+                    so.MoveSelNuevo(0, -1);
+                    F65Si(m + "arriba otra vez: al boton puesto (Discos)", so.EnChips && so.SelChip == so.RocolaOsF65Primero + F65Discos);
+                    so.PressNuevo();
+                    F65Si(m + "VERDE en el boton: a la primera tarjeta, sin pedir", so.FocusResults && !so.EnChips && so.SelResult == 0);
+                    F65Si(m + "un VERDE enseguida de cambiar la lista se ignora (no pide)", so.RocolaOsF65Pone());
+                    so.f65Cambio -= RocolaOsFiltros65.GuardaMs + 1;
+                    F65Si(m + "pasado " + RocolaOsFiltros65.GuardaMs + " ms, VERDE ya pide", !so.RocolaOsF65Pone());
+                    so.RocolaOsF65Mira();
+                    so.Results = F65Lista(0, 3, 0); so.DatosVer++; so.RocolaOsF65Mira();
+                    F65Si(m + "si la tarjeta bajo el cursor cambia sola, el VERDE enseguida se ignora", so.RocolaOsF65Pone());
+
+                    // el de cero se salta
+                    so.FocusResults = false; so.EnChips = false;
+                    so.F65Llega("lara", F65Lista(5, 0, 2));
+                    F65Si(m + "otra consulta: vuelve a «Todo»", f.rocolaOsF65 == F65Todo && so.Results.Count == 7);
+                    so.SelRow = 0; so.MoveSelNuevo(0, -1);
+                    F65Si(m + "arriba desde el teclado: al boton puesto", so.EnChips && so.SelChip == so.RocolaOsF65Primero);
+                    so.MoveSelNuevo(1, 0); so.MoveSelNuevo(1, 0);
+                    F65Si(m + "el que tiene cero (Discos) se salta", f.rocolaOsF65 == F65Artistas && so.Results.Count == 2);
+                    // cerrar (la consulta se vacia) y volver a escribir lo mismo
+                    so.EnChips = false; so.F65Llega("", F65Lista(0, 0, 0)); so.F65Llega("lara", F65Lista(5, 0, 2));
+                    F65Si(m + "cerrar y volver a escribir: «Todo»", f.rocolaOsF65 == F65Todo && so.Results.Count == 7);
+                    // el filtro puesto se queda sin nada al llegar la lista nueva
+                    f.RocolaOsF65Pon(F65Canciones);
+                    F65Motor(f, F65Lista(0, 4, 0)); so.Results = f.rocolaOsF65PruebaLista(F65Canciones); so.TotalResultados = 4; so.DatosVer++; so.AseguraReparto();
+                    F65Si(m + "llega lista sin canciones con «Canciones» puesto: los botones siguen (y sale el aviso)", so.RocolaOsF65Puestos && so.Results.Count == 0 && f.rocolaOsF65 == F65Canciones);
+                    so.FocusResults = false; so.SelRow = 0; so.EnChips = false; so.MoveSelNuevo(0, -1); so.PressNuevo();
+                    F65Si(m + "VERDE en el boton sin tarjetas: al teclado", !so.EnChips && !so.FocusResults);
+
+                    // sin pedir memoria por cuadro
+                    so.F65Llega("maria bonita", F65Lista(22, 8, 6));
+                    so.FocusResults = true; so.SelResult = 0;
+                    for (int i = 0; i < 4; i++) F65Cuadro(so);
+                    long antes = GC.GetAllocatedBytesForCurrentThread(); Stopwatch t = Stopwatch.StartNew();
+                    for (int i = 0; i < 2000; i++) F65Cuadro(so);
+                    t.Stop(); long pide = GC.GetAllocatedBytesForCurrentThread() - antes; double us = t.Elapsed.TotalMilliseconds / 2.0;
+                    F65Clave(false);
+                    so.AseguraReparto();
+                    for (int i = 0; i < 4; i++) F65Cuadro(so);
+                    antes = GC.GetAllocatedBytesForCurrentThread(); t = Stopwatch.StartNew();
+                    for (int i = 0; i < 2000; i++) F65Cuadro(so);
+                    t.Stop(); long pide0 = GC.GetAllocatedBytesForCurrentThread() - antes; double us0 = t.Elapsed.TotalMilliseconds / 2.0;
+                    F65Si(m + "las firmas de cada cuadro: " + pide + " bytes en 2000 cuadros (apagada " + pide0 + "), " + us.ToString("0.00") + " us por cuadro (apagada " + us0.ToString("0.00") + ")", pide <= pide0 + 256 && us < us0 + 20);
+                    F65Si(m + "apagada: no hay botones", !so.RocolaOsF65Puestos);
+                    so.FocusResults = true; so.SelResult = 0; so.EnChips = false; so.MoveSelNuevo(0, -1);
+                    F65Si(m + "apagada: arriba desde las tarjetas hace lo de la 64 (no entra a ningun filtro)", f.rocolaOsF65 == F65Todo && !(so.EnChips && so.atajoRects.Count > 0 && so.RocolaOsF65Puestos));
+                    so.f65Cambio = 1e18;
+                    F65Si(m + "apagada: el VERDE no se detiene", !so.RocolaOsF65Pone());
+                    so.f65Cambio = -1e9;
+
+                    // los titulos que se verian iguales al cortarse
+                    F65Clave(true);
+                    so.AseguraReparto(); so.AseguraFuentes(so.rep.S);
+                    string[] largos = {
+                        "Los Mejores Interpretes De Agustin Lara Vol. 1", "Los Mejores Interpretes De Agustin Lara Vol. 2", "Los Mejores Interpretes De Agustin Lara Vol. 12",
+                        "Mujer Divina Homenaje a Agustin Lara En Vivo", "Mujer Divina Homenaje a Agustin Lara Edicion Especial",
+                        "Supercalifragilisticoespialidosisimamente parte uno", "Supercalifragilisticoespialidosisimamente parte dos",
+                        "Canciones para enamorados \uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5 A", "Canciones para enamorados \uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5\uD83C\uDFB5 B",
+                        "Maria Bonita", "Maria Bonita Y Otras" };
+                    List<SearchItem> l = new List<SearchItem>(); foreach (string s in largos) l.Add(F65It(1, s));
+                    so.Results = l; so.TotalResultados = l.Count;
+                    int casos = 0, cortados = 0, fuera = 0, partidos = 0, iguales = 0;
+                    for (int ancho = 90; ancho <= 340; ancho += 3)
+                    {
+                        Dictionary<string, string> visto = new Dictionary<string, string>();
+                        foreach (SearchItem it in l)
+                        {
+                            string tit = it.Display, g = so.RocolaOsF65Gemela(it, tit), a1, a2;
+                            so.RocolaOsDosRenglones(AjusteLetra.Suave, tit, so.fnCaja, ancho, out a1, out a2);
+                            string med = so.RocolaOsF65CorteMedio(AjusteLetra.Suave, so.fnCaja, ancho, tit, g, a1, a2);
+                            casos++;
+                            if (med == null) continue;
+                            cortados++;
+                            if (so.Mide(AjusteLetra.Suave, med, so.fnCaja) > ancho + .5f) { fuera++; if (fuera < 4) Console.WriteLine("      ancho " + ancho + " mide " + so.Mide(AjusteLetra.Suave, med, so.fnCaja) + " «" + med + "» de «" + tit + "» [" + a1 + "|" + a2 + "]"); }
+                            for (int i = 0; i < med.Length; i++)
+                                if (char.IsHighSurrogate(med[i]) ? i + 1 >= med.Length || !char.IsLowSurrogate(med[i + 1]) : char.IsLowSurrogate(med[i]) && (i == 0 || !char.IsHighSurrogate(med[i - 1]))) partidos++;
+                            string ve = (a2.Length > 0 ? a1 + "|" : "") + med, otro;
+                            if (ancho >= 200 && visto.TryGetValue(ve, out otro) && otro != tit) { iguales++; if (iguales < 4) Console.WriteLine("      iguales a " + ancho + ": «" + ve + "» " + tit + " / " + otro); }
+                            visto[ve] = tit;
+                        }
+                    }
+                    F65Si(m + "titulos: " + casos + " casos, " + cortados + " cortados por en medio, " + fuera + " mas anchos que su lugar, " + partidos + " letras partidas, " + iguales + " que aun se ven iguales (desde 200 puntos)", cortados > 0 && fuera == 0 && partidos == 0 && iguales == 0);
+                }
+                Console.WriteLine("--prueba-filtros65: " + f65Bien + " bien, " + f65Mal + " mal");
+                return f65Mal == 0 ? 0 : 1;
+            }
+            // lo que se pregunta en cada cuadro
+            private static void F65Cuadro(SearchOverlay so) { so.FirmaPieza(0); so.FirmaPieza(PiezaEscrito); so.FirmaPieza(2); so.FirmaFija(); }
+        }
+    }
+}
+#endif

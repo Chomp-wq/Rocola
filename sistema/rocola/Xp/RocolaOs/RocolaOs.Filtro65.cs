@@ -50,12 +50,15 @@ namespace Rocola
             }
         }
 
+        private System.Func<int, List<SearchItem>> rocolaOsF65PruebaLista;   // (--prueba-filtros65: la lista de cada filtro, sin motor ni biblioteca)
+
         private void RocolaOsF65Pon(int f)
         {
             if (f < F65Todo || f > F65Artistas || f == rocolaOsF65 || !RocolaOsF65Hay) return;
             rocolaOsF65 = f;
             searchOverlay.SelResult = 0;
-            RecomputeResults(searchOverlay.Query);   // con lo que ya se tiene: lo de Spotify sale de la memoria
+            if (rocolaOsF65PruebaLista != null) searchOverlay.Results = rocolaOsF65PruebaLista(f);
+            else RecomputeResults(searchOverlay.Query);   // con lo que ya se tiene: lo de Spotify sale de la memoria
             searchOverlay.SelResult = 0;
             searchOverlay.DatosVer++;
             searchOverlay.Invalidate();

@@ -1,0 +1,200 @@
+# nombre|pais|otros nombres (;)|MBID (vacio = lo busca baja.py)
+Agustín Lara|MX||8c8837b1-60cc-4bf4-b9bb-71ad2f757841
+Consuelo Velázquez|MX|consuelito velazquez|a2c4674d-35eb-4e86-9100-1da0a2985cb1
+Álvaro Carrillo|MX||9107a004-654b-459c-b6ee-8ef38e1701fc
+Roberto Cantoral|MX||534e6e70-0560-4357-aea6-755e85503446
+Vicente Garrido|MX||1a34b5e9-fdef-4b5a-95a6-4d146238315c
+Gonzalo Curiel|MX||3b0c8262-826a-4887-a470-a08104be94c6
+María Grever|MX||fbd20a33-1e13-4685-a91a-2f02aacdd92b
+Guty Cárdenas|MX||c1b7081b-6425-463e-8c2c-649de5d1e220
+Armando Manzanero|MX|manzanero|3d7f753f-b261-4efc-9785-25c14204c0b1
+Luis Demetrio|MX||fdeba2ef-3ea7-4291-a4b0-9fef85114239
+Alberto Domínguez|MX||1b335dfa-4d88-41d0-9885-fdbbaf83e461
+Gabriel Ruiz|MX||e22a1470-5af9-4bba-8356-0f87748181a3
+Ricardo López Méndez|MX||3ca0c22f-7489-4a64-9587-786b3b5dbeb1
+Mario Ruiz Armengol|MX||556f1e55-dd98-4563-be4b-f020113309af
+Joaquín Pardavé|MX||d476fa00-6fae-4b95-b5d8-74d95cf4e170
+Luis Arcaraz|MX||8a00d1b0-71fc-40cc-80b7-b78dfde948e7
+Ignacio Fernández Esperón|MX|tata nacho|99bade0e-33d0-42bb-9a54-7ce2b023b6ed
+Manuel M. Ponce|MX|manuel ponce|22ee6983-fab6-4ac1-872c-8cd4f6f94a5c
+Alfonso Esparza Oteo|MX||3cb7e978-bb64-4d67-a231-e6bba37410f7
+Miguel Lerdo de Tejada|MX||c411379d-3bea-4387-9ed3-f472fd865220
+Ernesto Cortázar|MX||d64ee3cd-5bdf-4086-8784-66c67c0183aa
+José Sabre Marroquín|MX||61f6dc79-2543-4364-a91f-1db05e720def
+Claudio Estrada|MX||ca5a8bfa-aece-4819-91f3-a08a85d57d0b
+Federico Baena|MX||fcaafe12-ccb5-47e1-86eb-b63acc19aaf7
+José Antonio Zorrilla|MX||8ebce7b1-e1cf-4c02-ae1b-9c523b9c61a3
+Chucho Monge|MX|jesus monge|6d81bbd7-51e4-413d-ba10-6ee4f8db8d30
+Pepe Guízar|MX||aca8a71c-96fa-406e-951d-1ec7f66819a1
+Lorenzo Barcelata|MX||19d37616-a75c-4ec3-babf-f9d08f2b22a7
+Ricardo Palmerín|MX||b9da9513-6264-48ab-ba01-e8d5509f2911
+José Alfredo Jiménez|MX|jose alfredo|c02be87c-adc4-4c34-afb3-900393050727
+Cuco Sánchez|MX||161ff9a7-b629-4dc5-8bd6-57e0c1af32bb
+Tomás Méndez|MX||1f40799c-646d-4dbc-a4f8-af8b0a129297
+Juan Gabriel|MX||bc9b7500-0afc-41ba-a056-b0bc81669702
+Martín Urieta|MX||3b2c6c88-8fa4-4972-97fb-0f16e2609b50
+Joan Sebastian|MX||87c18952-956e-46bf-a4b9-8c13f5a4e3fa
+Homero Aguilar|MX||070976d2-6676-41ed-a437-c88a08a94508
+Rubén Fuentes|MX||cfbff820-f713-482c-afb5-04f0b82a1872
+Manuel Esperón|MX||ea8a2530-fc7b-4754-833c-b2b94cf96621
+Felipe Valdés Leal|MX||d8639eaa-a929-4b44-a1fa-d321379b4d19
+Víctor Cordero|MX||10d7005e-bae4-4932-95a8-fca8ee980fd6
+Juan Záizar|MX||255b6a80-43d9-4042-87c0-958f68564335
+Antonio Aguilar|MX||ba683849-490c-4afb-9c8d-7278b25cbdc1
+Chava Flores|MX|salvador flores|e8fbb83e-0062-48ea-9277-53ca68a57bcc
+Gilberto Parra|MX||966bc151-958c-4e3a-a6db-4faba6822a26
+José Ángel Espinoza|MX|ferrusquilla;jose angel ferrusquilla espinoza|86b41bbd-fc64-4ffd-b0c6-fa437cf5bff7
+Rubén Méndez|MX||2b4c1d2d-3ec8-432e-aab6-11d8f1b6c7ae
+Nicandro Castillo|MX||d75ff439-e91c-4c2c-b654-bd5a7da5ef56
+Severiano Briseño|MX||0d82a644-b066-4ad2-9c3e-5e45285019c9
+Manuel Monterrosas|MX||a6f8d102-4b4b-44e7-8114-614e5a66123c
+Jorge Macías|MX||2d7a5b0e-8b87-474b-9db9-dadc0af96f97
+Ramón Ortega Contreras|MX||e7f13fe3-6f5d-4760-a468-8e5627fff028
+Federico Méndez|MX||52152d10-de8b-4b40-bf37-7f671ebf4d6d
+Jesús Navarrete|MX||84a64318-f8fc-4daf-a53a-713d2ed34d44
+Enrique Guzmán|MX||ed06d990-f010-4bf7-ab7a-aa6660c54e04
+Marco Antonio Solís|MX||006631f4-5214-49ff-a386-a064853d1a1e
+Ana Gabriel|MX||3c6a29ce-5056-4d07-9be5-81393956dd4e
+Kiko Campos|MX||ff4b711d-31f4-478e-af54-4e3b94558fb0
+Luis Gómez Escolar|MX||3f937c63-1033-4084-ab1a-6b4e7f50557e
+José Cantoral|MX||d98750a1-5c21-4be2-a060-0117792bf17c
+Sergio Esquivel|MX||f1fed436-04aa-423c-8a00-8b491063ea0a
+Napoleón|MX|jose maria napoleon|5b5e3d14-fc4b-42a6-8c59-a4f6a6b3fef4
+José José|MX||4f4a0d43-75d4-4c31-8d0d-c48e4c0efbf9
+Lolita de la Colina|MX||0d0f149a-c489-41f5-afbe-6583e7d89986
+Amparo Rubín|MX||0898f8f7-5020-42cc-b39e-2cc4bd33f06b
+Aleks Syntek|MX||2fae3969-96cb-4dea-91c8-9108848de808
+Juan Calderón|MX||ebfc6890-574c-4ddc-a647-a33d40b67ed7
+Fato|MX|enrique guzman yanez|6501e947-6616-4b58-8b96-dfa0228b495a
+Reyli Barba|MX||8fcac380-d9ec-42e1-9f8c-89b6a3da492d
+Leonel García|MX||fa72a07a-2726-4d0b-8b72-90e5746cf533
+Mario Domm|MX||bb173cc1-544a-4c0a-a54e-9a8969d72f52
+Natalia Lafourcade|MX||2ceb4e66-4eaa-4dba-ad3a-30df3b742557
+Teodoro Bello|MX||aef8e5a4-aad9-4121-9ba9-ba0e8dcd2bad
+Paulino Vargas|MX||bae71575-84df-4c84-a0d2-dddc9b167510
+Reynaldo Martínez|MX||92bdede2-da1a-404f-99c5-80bc969aab20
+Ramón Ayala|MX||3625c423-b46d-49ee-a2e5-08e8437575d1
+Jesse Salcedo|MX||a80a802a-b5f3-4586-875e-ff467cd31e7c
+Horacio Palencia|MX||1130da4c-32e8-41d3-8951-ef224590d64b
+Espinoza Paz|MX||3c540922-e986-4f7f-87c9-8fe34ec72bb9
+Luciano Luna|MX||ffe3adbf-e527-4e8e-9193-44bca9758e8b
+Joss Favela|MX||3d40a821-b8b0-4e12-bd8a-61611881f237
+Erika Vidrio|MX||d62b2468-635e-4a53-b5ae-61ced22f70fe
+Salvador Garza|MX||1df4162f-bed7-490e-96f3-65915bf54b4a
+Cornelio Reyna|MX||4ea5c4c2-07e9-4f6d-8a92-7d39c373e0f2
+Rigo Tovar|MX||6e1151b3-74bb-4d3d-9461-5119cf51c164
+Chalino Sánchez|MX||e3205b9f-9e38-4af3-bf48-d8122d6da118
+José Guadalupe Esparza|MX||b1c29c5e-8dc0-4252-b24c-1986db53148a
+Juan Villarreal|MX||f1e7f816-e473-450a-bde7-4d43e93f8da0
+Gerardo Ortiz|MX||fb5b1cdc-007e-49b2-aea0-c7ffa9316120
+Ariel Camacho|MX||16ed1165-da97-4e8f-b9d7-82b851c612f5
+Christian Nodal|MX||7f464f95-2410-4040-a88e-1dbe96f17fcd
+Carlos Rivera|MX||63b7412b-54f1-4568-a6b8-25194699ca96
+Ricardo Arjona|MX||40627299-0979-45ba-8924-2af5fdc36ea8
+Saúl Hernández|MX||b0e59c59-a09b-420e-a6d0-f0e199de2b47
+Rubén Albarrán|MX||09bbfdc7-136f-4fed-a5a0-86e85bef81c7
+Fher Olvera|MX||6e4ade31-1181-4083-aeaa-1a326eda715f
+Álex Lora|MX|alejandro lora|c2fa37dc-27ca-447e-91a4-b847faec75cd
+Rockdrigo González|MX||5425b886-dda2-4db8-93dd-240a7da4442f
+Jaime López|MX||c399037c-026e-4835-ac12-873094ac820e
+Gloria Trevi|MX||f5b33d1b-e8bc-444e-bc5c-490473aa0f50
+Manuel Alejandro|ES||2638a3cb-1715-4980-b09f-cd4c9699c504
+Rafael Pérez Botija|ES||bfdaaa44-4460-408d-bfae-cc52f089dec6
+José Luis Perales|ES||86845ceb-170e-4bc2-9006-cb360867d04b
+Camilo Sesto|ES||138fe36a-0888-40d2-9390-3d9be0d74f07
+Juan Carlos Calderón|ES||be9ae249-c57d-4aac-94e9-89a91e1f6731
+Julio Iglesias|ES||3be4099e-f180-4038-af84-ae18a09eab02
+Joan Manuel Serrat|ES||64e96700-d880-452e-803d-e4d7628b0224
+Joaquín Sabina|ES||a992aada-7108-455d-9747-0b7b6a089e8d
+Miguel Gallardo|ES||f0226ffb-5d61-43f7-b77f-59131f89fba0
+Juan Pardo|ES||edd51705-91c1-4f08-8760-c4ecb4c1699d
+Nino Bravo|ES||2b5e746c-f565-4a29-9fae-ed1d914e9070
+Enrique Bunbury|ES||9047fd95-770f-4a8a-a6e3-3b071a882e4d
+Nacho Cano|ES||cfe9cb9e-7233-49ec-9d2b-28107a3713e0
+José María Cano|ES||40a43dff-13e6-4bcd-ac31-d3e87462060e
+Manolo Díaz|ES||96bb92ac-3a21-4763-8838-4f1fd29f8df9
+Manuel de la Calva|ES||638be35d-4cfd-4bd8-9b70-047b546b59d1
+Ramón Arcusa|ES||fb9f87a5-605b-4086-bfdd-3de96be7fd73
+Alejandro Sanz|ES||9bacf78f-9132-43da-8873-8a9eb49da0e9
+Roberto Carlos|BR||e43f8c07-2d2e-47fd-8279-dc0e9880882c
+Erasmo Carlos|BR||c7c9fa4d-262b-45c1-9477-237849654948
+Leo Dan|AR||9766faa7-8786-4a55-8d7e-a35bb24b9844
+Palito Ortega|AR||f2054773-70d6-47fe-923b-62585ba97fee
+Leonardo Favio|AR||71ca4179-71a4-4b01-a30f-d9597a947ab1
+Sandro|AR||0245e0b6-f6e8-4d7f-93b7-49b83fba5edc
+Roberto Livi|AR||f17fa314-876e-48db-bdf1-007d6971cb09
+Gustavo Cerati|AR||979d01bc-a4da-4c80-8cc1-be40bd35cd5e
+Charly García|AR||dd999ced-1dd4-44b8-ab67-ee5ec23e52b7
+Fito Páez|AR||54bd120a-6bac-4d7c-8b10-ba167bc7e26c
+Andrés Calamaro|AR||5a092e7c-faa9-45d0-88c6-052205804e6c
+Diego Verdaguer|AR||23dbe738-cc98-4a4d-8236-bdf574bf0911
+Álvaro Torres|SV||1f8c82a6-c2de-4c41-a568-4af536f83868
+Franco De Vita|VE||2cbd0554-99bf-4a1b-99bf-d11b3c58a50b
+Ricardo Montaner|AR||9ea7c031-a2d0-4a89-b469-72b51c47417c
+Rudy La Scala|VE||4668b6fb-c0ea-48b5-95b4-83af3e0bbefe
+Rubén Blades|PA||f050673a-dfb3-4200-b057-bf78213de36c
+Tite Curet Alonso|PR|catalino curet alonso|4d818ac8-437e-4042-9ac0-7bc6097c2c5e
+José Barros|CO||e282c675-7861-4405-848c-c4925e0a13ec
+Lucho Bermúdez|CO||81aa035d-9c0e-4080-b956-9dec7ff921b6
+Rafael Escalona|CO||133e7f44-d6f0-4dc9-af4a-eea0a5117893
+Pedro Flores|PR||54ff332c-779b-4f50-a787-2fe79e5600fd
+Rafael Hernández|PR||7f4a2478-31ec-421a-be96-dad394ef5cc8
+Bobby Capó|PR||c5747367-efa4-47e9-82f7-91dedbe7d771
+Sylvia Rexach|PR||4fa08162-b152-430b-a43b-5bfd2fd3f2a7
+Omar Alfanno|PA||a80e8cbe-28f1-4146-9518-2ee7dc1b6460
+Juan Luis Guerra|DO||c3dcad1b-1380-4a94-98d8-3f8272f19df6
+César Portillo de la Luz|CU||013e26fe-695d-4362-b8aa-36284bf6939a
+Ernesto Lecuona|CU||e3d50ece-9931-4ecf-88f1-8fa5295b6829
+José Antonio Méndez|CU||3e668a93-f48b-4896-8e3d-3443151f9769
+Osvaldo Farrés|CU||a8010e51-688c-4f0e-a97f-757696b28e7b
+Isolina Carrillo|CU||7edc3952-f853-4369-9883-589db1f3875f
+Frank Domínguez|CU||2b745bcd-cbd7-4c98-a1a7-daafd716b3c8
+Pedro Junco|CU||cf81ef3e-e6c9-47ac-8d60-1490b133bc1a
+Miguel Matamoros|CU||4409cdcf-6300-4530-874f-23d75f1be63b
+Ñico Saquito|CU||30538842-a3b9-4243-9808-d9b68e5c4783
+Adalberto Álvarez|CU||b6c93e21-f249-4042-a67a-2bb9ddc3c1a0
+Arsenio Rodríguez|CU||63b0ed42-f590-4c24-90d8-b8522f181b21
+Julio Jaramillo|EC||70a11cff-9bed-46a6-9cc2-e6239191bfce
+Chabuca Granda|PE||ad92ec10-7f8b-4f9a-a0a0-c02982722b6c
+Mario Cavagnaro|PE||50ce4545-6af6-4bf8-ba92-0133f653ef31
+Augusto Polo Campos|PE||c4005a94-dc25-4be7-8e49-271cea14fcf5
+Carlos Gardel|AR||bb54817c-6829-4ccc-bc58-030abb85c583
+Alfredo Le Pera|AR||d5b837df-02d7-42ec-8dc1-c193bd46b12e
+Enrique Santos Discépolo|AR||47c43a54-44b1-4b97-9abe-aa87a76b916a
+Violeta Parra|CL||bb92cd9f-0446-42bb-adc7-b6f7c5bea2e3
+Los Ángeles Negros|CL||3febb873-0757-47a2-b9cb-baa2cf0e5b91
+Wilfrido Vargas|DO||2eee971d-9972-474c-897f-f89ed6b18954
+Joe Arroyo|CO||64c69f29-f3f7-4dae-bd1b-84b429be43fe
+Diomedes Díaz|CO||2d860ad7-7451-4f42-9964-6a04d8ee57fb
+Shakira|CO||bf24ca37-25f4-4e34-9aec-460b94364cfc
+Juanes|CO||8b0f05ce-354e-4121-9e0b-8b4732ea844f
+John Lennon|GB||4d5447d7-c61c-4120-ba1b-d7f471d385b9
+Paul McCartney|GB||ba550d0e-adac-4864-b88b-407cab5e76af
+George Harrison|GB||42a8f507-8412-4611-854f-926571049fa0
+Diane Warren|US||68cff6ec-3751-4bd5-9254-f4a77fe7e08f
+Barry Gibb|GB||b02e4ca5-312a-4d2e-b087-30db9d5ec579
+Robin Gibb|GB||71bcb5be-394c-4c04-bb38-35982e8a94d3
+Maurice Gibb|GB||00ef990b-098d-4bf6-897b-708e35638854
+Carole King|US||bf6c29f5-b69f-4842-9031-37f9645d365d
+Elton John|GB||b83bc61f-8451-4a5d-8b8e-7e9ed295e822
+Bernie Taupin|GB||9a0d0b2d-a727-44a6-a172-53766f186834
+Freddie Mercury|GB||022589ac-7177-460d-a178-9976cf70e29f
+Brian May|GB||6d24f102-5c43-453a-8664-4ee092f441cf
+Mick Jagger|GB||b5ffc3aa-b868-4b88-905f-d73d51dbe51c
+Keith Richards|GB||f0ed72a3-ae8f-4cf7-b51d-2696a2330230
+John Fogerty|US||c3649208-0ebe-449b-b1d7-4bd6c560f109
+Stevie Wonder|US||1ee18fb3-18a6-4c7f-8ba0-bc41cdd0462e
+Michael Jackson|US||f27ec8db-af05-4f36-916e-3d57f91ecf5e
+Lionel Richie|US||3cb25fb2-5547-4b05-adec-1a5e37830d46
+Billy Joel|US||64b94289-9474-4d43-8c93-918ccc1920d1
+Phil Collins|GB||401c3991-b76b-499d-8082-9f2df958ef78
+Sting|GB||7944ed53-2a58-4035-9b93-140a71e41c34
+Neil Diamond|US||a42d3fd5-55de-4206-86c3-4fbb5404018f
+Paul Anka|CA||420c6768-0885-415a-bb59-d6a275121125
+Neil Sedaka|US||577d92bd-32ac-48b6-86df-4db6b0b52fbf
+Burt Bacharach|US||2882ffa3-dec9-4055-a842-a950728bcb02
+Barry Manilow|US||7bb60591-46f3-4147-b692-1814a87e832e
+Bryan Adams|CA||4dbf5678-7a31-406a-abbe-232f8ac2cd63
+Jon Bon Jovi|US||5ace9b0c-cc21-4d8f-8e08-a70234439f2a
+David Foster|CA||04456b86-d064-4643-a57f-df9ef42a46d9
+Bob Marley|JM||ed2ac1e9-d51d-4eff-a2c2-85e81abd6360

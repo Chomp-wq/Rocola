@@ -165,6 +165,9 @@ namespace Rocola
                 if (der.Length > 0 && RocolaOsP1024.Chica) { abajo = sub; der = ""; }   // (la 55, EXT4) a 1024x768 la duracion (o «N canciones»), tan chica a la derecha del rotulo, va en el renglon de abajo con el artista: el titulo respira
                 string t1, t2;
                 RocolaOsDosRenglones(ajuste, titulo, fTit, tw, out t1, out t2);
+                // (la 65) dos titulos que se verian iguales al cortarse: el ultimo renglon se corta por en medio (RocolaOs.Filtro65Pinta.cs); si no, tal cual
+                string medio2 = RocolaOsF65CorteMedio(ajuste, fTit, tw, titulo, RocolaOsF65Gemela(it, titulo), t1, t2);
+                if (medio2 != null && t2.Length == 0 && !(sel && Mide(ajuste, t1, fTit) > tw)) t1 = medio2;
                 int hLin = hayMarca ? Math.Max(hTipo, hMarca) : hTipo;
                 int total = hLin + gap + hTit * (t2.Length > 0 ? 2 : 1) + (abajo.Length > 0 ? gap + hSub : 0);
                 int y = cr.Y + Math.Max(Px(5, s), (cr.Height - total) / 2);
@@ -198,7 +201,7 @@ namespace Rocola
                     LineaResaltada(g, suave, ajuste, copia, medio, t1, fTit, Color.White, tx, y + hTit / 2f, tw, qn);
                     y += hTit;
                     if (!(sel && Cinta(g, ajuste, t2, fTit, Color.White, tx, y + hTit / 2f, tw)))
-                        LineaResaltada(g, suave, ajuste, copia, medio, t2, fTit, Color.White, tx, y + hTit / 2f, tw, qn);
+                        LineaResaltada(g, suave, ajuste, copia, medio, medio2 ?? t2, fTit, Color.White, tx, y + hTit / 2f, tw, qn);
                 }
                 y += hTit;
                 if (abajo.Length > 0)
