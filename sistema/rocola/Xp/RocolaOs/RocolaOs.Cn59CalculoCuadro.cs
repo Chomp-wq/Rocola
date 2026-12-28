@@ -75,6 +75,7 @@ namespace Rocola
         }
         private static void Rumbo(double al, double az, float[] o) { o[0] = (float)(Math.Cos(al) * Math.Sin(az)); o[1] = (float)Math.Sin(al); o[2] = (float)(Math.Cos(al) * Math.Cos(az)); }
 
+        private static RocolaOsCnJuego hazDe; private static double hazAlS, hazAlL, hazBruma, hazSol, hazLuna;   // (la 65) de que son T1, T2, TN, TM, med, amb, hor y mL
         // TODO EL CUADRO. s: el juego de bovedas y tablas de ahora. Llena c (menos las bovedas y la musica) y lz
         internal static void Haz(in RocolaOsCnEntrada x, RocolaOsCnJuego s, RocolaOsCnCuadro c, ref RocolaOsCnLuz lz)
         {
@@ -85,24 +86,31 @@ namespace Rocola
             APantalla(c.Sol, sp, cp, cam0, cam1, c.SolXy); APantalla(c.Luna, sp, cp, cam0, cam1, c.LunaXy);
             double gs = a.AlSol / G, gl = a.AlLuna / G;
             double noche = 1 - Su(-15, -4.5, gs), lunaOn = x.SinLuna ? 0 : Su(-1.2, 2, gl);
-            RocolaOsCnAire.LuzEn(s.TT, .6, Math.Sin(Math.Max(a.AlSol, -.018)), T1);
-            RocolaOsCnAire.LuzEn(s.TT, 2.6, Math.Sin(a.AlSol), TN);
-            RocolaOsCnAire.LuzEn(s.TT, .6, Math.Sin(Math.Max(.01, a.AlLuna)), T2);
-            RocolaOsCnAire.LuzEn(s.TT, 2.6, Math.Sin(Math.Max(.02, a.AlLuna)), TM);
             double ta = Su(.45, .95, C.Cu) * (.35 + .65 * C.Es);
-            // los promedios de la boveda: el aire, el cielo de arriba y el horizonte (para la exposicion y la luz)
-            med[0] = med[1] = med[2] = amb[0] = amb[1] = amb[2] = hor[0] = hor[1] = hor[2] = mL[0] = mL[1] = mL[2] = 0;
-            for (int i = 0; i < 9; i++)
+            // (la 65) lo que solo depende de la boveda y de donde estan el sol y la luna, una vez por cada foto del cielo y no por cuadro (54 lecturas de la boveda,
+            // con sus potencias y cosenos): lo que trae una boveda lo deciden sus tres numeros (AlS, AlL y Bruma)
+            if (!ReferenceEquals(s, hazDe) || s.AlS != hazAlS || s.AlL != hazAlL || s.Bruma != hazBruma || a.AlSol != hazSol || a.AlLuna != hazLuna)
             {
-                double e = i < 3 ? .12 : i < 6 ? .35 : .75, z = i % 3 == 0 ? .3 : i % 3 == 1 ? 1.2 : 2.2;
-                Mie(s.SA, s.SB, z, e, a.AlSol, mie_); for (int k = 0; k < 3; k++) med[k] += mie_[k] / 9;
-                Lee(s.SA, z, e + .3, mie_); for (int k = 0; k < 3; k++) amb[k] += mie_[k] / 9;
-                Lee(s.LA, z, e, mie_); for (int k = 0; k < 3; k++) mL[k] += mie_[k] / 9;
-            }
-            for (int i = 0; i < 3; i++)
-            {
-                Mie(s.SA, s.SB, i == 0 ? .5 : i == 1 ? 1.6 : 2.8, .05, a.AlSol, mie_);
-                for (int k = 0; k < 3; k++) hor[k] += mie_[k] / 3;
+                hazDe = null;
+                RocolaOsCnAire.LuzEn(s.TT, .6, Math.Sin(Math.Max(a.AlSol, -.018)), T1);
+                RocolaOsCnAire.LuzEn(s.TT, 2.6, Math.Sin(a.AlSol), TN);
+                RocolaOsCnAire.LuzEn(s.TT, .6, Math.Sin(Math.Max(.01, a.AlLuna)), T2);
+                RocolaOsCnAire.LuzEn(s.TT, 2.6, Math.Sin(Math.Max(.02, a.AlLuna)), TM);
+                // los promedios de la boveda: el aire, el cielo de arriba y el horizonte (para la exposicion y la luz)
+                med[0] = med[1] = med[2] = amb[0] = amb[1] = amb[2] = hor[0] = hor[1] = hor[2] = mL[0] = mL[1] = mL[2] = 0;
+                for (int i = 0; i < 9; i++)
+                {
+                    double e = i < 3 ? .12 : i < 6 ? .35 : .75, z = i % 3 == 0 ? .3 : i % 3 == 1 ? 1.2 : 2.2;
+                    Mie(s.SA, s.SB, z, e, a.AlSol, mie_); for (int k = 0; k < 3; k++) med[k] += mie_[k] / 9;
+                    Lee(s.SA, z, e + .3, mie_); for (int k = 0; k < 3; k++) amb[k] += mie_[k] / 9;
+                    Lee(s.LA, z, e, mie_); for (int k = 0; k < 3; k++) mL[k] += mie_[k] / 9;
+                }
+                for (int i = 0; i < 3; i++)
+                {
+                    Mie(s.SA, s.SB, i == 0 ? .5 : i == 1 ? 1.6 : 2.8, .05, a.AlSol, mie_);
+                    for (int k = 0; k < 3; k++) hor[k] += mie_[k] / 3;
+                }
+                hazAlS = s.AlS; hazAlL = s.AlL; hazBruma = s.Bruma; hazSol = a.AlSol; hazLuna = a.AlLuna; hazDe = s;
             }
             // la exposicion, como la pupila: de dia se cierra, al anochecer se abre hasta un tope
             double kl = .42 * a.Fase * lunaOn * noche * (1 - .6 * Lim(x.Eclipse)), dia = Su(-7, 9, gs), key = Mez(.115, .185, dia) * (1 + .12 * ta);
