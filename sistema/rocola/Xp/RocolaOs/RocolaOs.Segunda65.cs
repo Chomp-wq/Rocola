@@ -106,6 +106,23 @@ namespace Rocola
             return false;
         }
 
+        // (el celular) las canciones y los discos de los dos, delante; lo demas, en su orden
+        private static RocolaOsSpotifyCatalogoBusqueda RocolaOsO65DeLosDosDelante(RocolaOsPlan65 p, RocolaOsSpotifyCatalogoBusqueda b)
+        {
+            if (p.AutorX < 0 && p.AutorY < 0) return b;
+            int autor = p.AutorX >= 0 ? p.AutorX : p.AutorY; string cantante = p.AutorX >= 0 ? p.Y : p.X;
+            Func<string, string, bool> suya = (titulo, de) =>
+            {
+                string a = MotorBusqueda.Normaliza(de ?? "");
+                return (RocolaOsO65Tiene(a, p.X) && RocolaOsO65Tiene(a, p.Y)) || (RocolaOsO65Tiene(a, cantante) && RocolaOsAutores.Escribio(autor, MotorBusqueda.Normaliza(RocolaOsO65Base(titulo ?? ""))));
+            };
+            RocolaOsSpotifyCatalogoBusqueda r = new RocolaOsSpotifyCatalogoBusqueda { Consulta = b.Consulta, Tomada = b.Tomada };
+            r.Canciones.AddRange(b.Canciones.FindAll(c => c != null && suya(c.Titulo, c.Artista))); r.Canciones.AddRange(b.Canciones.FindAll(c => c != null && !suya(c.Titulo, c.Artista)));
+            r.Discos.AddRange(b.Discos.FindAll(d => d != null && suya(d.Nombre, d.Artista))); r.Discos.AddRange(b.Discos.FindAll(d => d != null && !suya(d.Nombre, d.Artista)));
+            r.Artistas.AddRange(b.Artistas);
+            return r;
+        }
+
         // «cantante titulo», o null si no hace falta. b: la PRIMERA respuesta. Se decide una vez por busqueda
         private string RocolaOsO65Segunda(RocolaOsPlan65 p, RocolaOsSpotifyCatalogoBusqueda b)
         {

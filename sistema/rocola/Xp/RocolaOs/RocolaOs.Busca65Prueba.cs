@@ -432,6 +432,21 @@ namespace Rocola
                 si("«maria bonita» con Mijares recien buscado, " + nom + ": su disco en el lugar " + (disco + 1), disco >= 0 && disco < 2);
                 RocolaOsBuscador2.PonCatalogo(null);
             }
+            // Spotify manda las canciones del cantante pero no su disco: el disco se saca de ellas (y no se inventa uno de un recopilatorio ni del sencillo)
+            {
+                RocolaOsPlan65 pl = new RocolaOsPlan65 { Dos = true, X = "agustin lara", Y = "mijares", AutorY = -1 };
+                RocolaOsAutores.EsAutor("agustin lara", out pl.AutorX);
+                Func<string, string, string, string, RocolaOsSpotifyCatalogoCancion> ca = (id, t, de, disco) => new RocolaOsSpotifyCatalogoCancion { Id = id, Uri = "spotify:track:" + id, Titulo = t, Artista = de, Disco = disco, DiscoId = "d" + disco, DiscoUri = "spotify:album:d" + disco };
+                RocolaOsSpotifyCatalogoBusqueda b1 = new RocolaOsSpotifyCatalogoBusqueda();
+                b1.Canciones.Add(ca("1", "Noche De Ronda", "Mijares", "María Bonita")); b1.Canciones.Add(ca("2", "Solamente Una Vez", "Mijares", "Boleros De Oro")); b1.Canciones.Add(ca("3", "Farolito", "Mijares", "Farolito"));
+                b1.Canciones.Add(ca("4", "Granada", "Mijares", "Homenaje")); b1.Canciones.Add(ca("5", "Veracruz", "Mijares", "Homenaje")); b1.Canciones.Add(ca("6", "Rival", "Otro Cantante", "María Bonita Otra"));
+                RocolaOsSpotifyCatalogoBusqueda b2 = RocolaOsO65ConDiscos(pl, b1, b1);
+                List<string> ds = b2.Discos.ConvertAll(d => d.Nombre + "|" + d.Artista);
+                si("el disco se saca de sus canciones: " + string.Join(", ", ds), ds.Count == 2 && ds[0] == "María Bonita|Mijares" && ds[1] == "Homenaje|Mijares" && b1.Discos.Count == 0 && b2.Canciones.Count == 6);
+                b2.Canciones.Insert(0, ca("7", "Soldado Del Amor", "Mijares", "Uno Entre Mil"));
+                RocolaOsSpotifyCatalogoBusqueda b3 = RocolaOsO65DeLosDosDelante(pl, b2);
+                si("en el celular, lo de los dos va delante", b3.Canciones.Count == 7 && b3.Canciones[0].Titulo == "Noche De Ronda" && b3.Canciones[5].Titulo == "Soldado Del Amor" && b3.Discos[0].Nombre == "María Bonita");
+            }
             // Spotify contesta con el cursor ya en las tarjetas: lo tuyo no se mueve y las casillas reservadas se llenan con el orden nuevo
             {
                 P65 g = P65Arma();

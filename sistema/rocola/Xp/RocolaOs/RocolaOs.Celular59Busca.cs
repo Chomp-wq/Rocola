@@ -252,6 +252,13 @@ namespace Rocola
             string estado = "no", aviso = ""; RocolaOsSpotifyCatalogoBusqueda b = null;
             string paraSp = plan != null && plan.ParaSpotify != null ? plan.ParaSpotify : null;   // (dos nombres o «disco ...»: la misma peticion que hace la pantalla)
             if (norm.Length >= 2 && tipo != "musica") b = TfSpBusca(tel, paraSp ?? texto, paraSp ?? norm, p.Q.ContainsKey("otra"), out estado, out aviso);
+            // autor y cantante, y Spotify no trajo nada de los dos: la segunda pregunta, la misma que hace la pantalla («mijares maria bonita»)
+            if (b != null && dos)
+            {
+                string q2 = RocolaOsO65Segunda(plan, b);
+                if (q2 != null) { string e2, a2; if (TfSpBusca(tel, q2, q2, false, out e2, out a2) == null && e2 == "buscando") estado = e2; }
+                b = RocolaOsO65DeLosDosDelante(plan, RocolaOsO65Junta(plan, b));
+            }
             List<C59Cancion> sp = new List<C59Cancion>();
             if (b != null && (tipo == "todo" || tipo == "spotify")) foreach (RocolaOsSpotifyCatalogoCancion c in b.Canciones) if (C59ValeSp(c) && sp.Count < RocolaOsTelefonoPedir.ResultadosSpotify) sp.Add(new C59Cancion { Spotify = C59PistaSp(c) });
             if (mejor && tipo == "todo" && sp.Count > 0 && local.Count > 0)
