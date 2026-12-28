@@ -519,7 +519,7 @@ namespace Rocola
             string q2 = RocolaOsO65Segunda(p, b);
             RocolaOsSpotifyCatalogoBusqueda dos = q2 != null ? RocolaOsO65Ya(q2) : null;
             RocolaOsSpotifyCatalogoBusqueda x = RocolaOsO65Ya(p.X), y = RocolaOsO65Ya(p.Y);
-            if (dos == null && x == null && y == null) return b;
+            if (dos == null && x == null && y == null) return RocolaOsO65ConDiscos(p, b, b);
             RocolaOsSpotifyCatalogoBusqueda r = new RocolaOsSpotifyCatalogoBusqueda { Consulta = b.Consulta, Tomada = b.Tomada };
             HashSet<string> ya = new HashSet<string>(StringComparer.Ordinal);
             foreach (RocolaOsSpotifyCatalogoBusqueda o in new[] { dos, b, y, x })   // (la segunda delante: es la que trae lo de los dos, y los topes son de 10)
@@ -529,6 +529,38 @@ namespace Rocola
                 foreach (RocolaOsSpotifyCatalogoDisco d in o.Discos) if (d != null && ya.Add("d" + d.Id)) r.Discos.Add(d);
                 foreach (RocolaOsSpotifyCatalogoArtista a in o.Artistas) if (a != null && ya.Add("a" + a.Id)) r.Artistas.Add(a);
             }
+            return RocolaOsO65ConDiscos(p, r, b);
+        }
+        // Spotify trae las canciones del cantante escritas por el autor, pero a veces no el disco del que son («mijares noche de ronda» no se parece a «Maria
+        // Bonita»): el disco se saca de las canciones mismas. Solo si esta claro que es SUYO: se llama como otra cancion del autor, o hay dos o mas de el
+        private static RocolaOsSpotifyCatalogoBusqueda RocolaOsO65ConDiscos(RocolaOsPlan65 p, RocolaOsSpotifyCatalogoBusqueda r, RocolaOsSpotifyCatalogoBusqueda original)
+        {
+            if (p.AutorX < 0 && p.AutorY < 0) return r;
+            int autor = p.AutorX >= 0 ? p.AutorX : p.AutorY; string cantante = p.AutorX >= 0 ? p.Y : p.X;
+            HashSet<string> hay = new HashSet<string>(StringComparer.Ordinal);
+            foreach (RocolaOsSpotifyCatalogoDisco d in r.Discos) if (d != null && d.Id != null) hay.Add(d.Id);
+            List<RocolaOsSpotifyCatalogoDisco> nuevos = null;
+            for (int i = 0; i < r.Canciones.Count; i++)
+            {
+                RocolaOsSpotifyCatalogoCancion c = r.Canciones[i];
+                if (c == null || string.IsNullOrEmpty(c.DiscoId) || string.IsNullOrEmpty(c.Disco) || hay.Contains(c.DiscoId) || MotorBusqueda.Normaliza(c.Artista ?? "") != cantante) continue;
+                string titulo = MotorBusqueda.Normaliza(RocolaOsO65Base(c.Titulo ?? "")), disco = MotorBusqueda.Normaliza(RocolaOsO65Base(c.Disco));
+                if (!RocolaOsAutores.Escribio(autor, titulo)) continue;
+                int suyas = 0;
+                foreach (RocolaOsSpotifyCatalogoCancion o in r.Canciones)
+                    if (o != null && o.DiscoId == c.DiscoId && MotorBusqueda.Normaliza(o.Artista ?? "") == cantante && RocolaOsAutores.Escribio(autor, MotorBusqueda.Normaliza(RocolaOsO65Base(o.Titulo ?? "")))) suyas++;
+                if (suyas < 2 && (disco == titulo || !RocolaOsAutores.Escribio(autor, disco))) continue;
+                hay.Add(c.DiscoId);
+                (nuevos ?? (nuevos = new List<RocolaOsSpotifyCatalogoDisco>())).Add(new RocolaOsSpotifyCatalogoDisco { Id = c.DiscoId, Uri = c.DiscoUri ?? ("spotify:album:" + c.DiscoId), Nombre = c.Disco, Artista = c.Artista, PortadaUrl = c.PortadaUrl, Tipo = "album" });
+            }
+            if (nuevos == null) return r;
+            if (ReferenceEquals(r, original))   // (lo guardado en memoria no se toca)
+            {
+                RocolaOsSpotifyCatalogoBusqueda n = new RocolaOsSpotifyCatalogoBusqueda { Consulta = r.Consulta, Tomada = r.Tomada };
+                n.Canciones.AddRange(r.Canciones); n.Discos.AddRange(r.Discos); n.Artistas.AddRange(r.Artistas);
+                r = n;
+            }
+            r.Discos.InsertRange(0, nuevos);
             return r;
         }
         // con dos nombres entra lo que es de alguno de los dos (aunque no tenga las palabras del otro) y nada mas
