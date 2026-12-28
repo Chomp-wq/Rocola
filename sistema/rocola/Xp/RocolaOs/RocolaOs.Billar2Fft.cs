@@ -60,6 +60,8 @@ namespace Rocola
         private readonly double[] zr, zi;   // la compleja de H (trabajo)
         internal int N { get { return t.N; } }
         internal RocolaOsBillar2Fft(int n) { t = Tablas.De(n); zr = new double[t.H]; zi = new double[t.H]; }
+        internal static RocolaOsBillar2Fft DeLaMesa(int n) { return new RocolaOsBillar2Fft(Tablas.De(n)); }   // (la 65) la de un tramo o un estado: al medir de fondo, con los arreglos de la cancion de antes
+        private RocolaOsBillar2Fft(Tablas tt) { t = tt; zr = RocolaOsMesaMedida.D(t.H); zi = RocolaOsMesaMedida.D(t.H); }
 
         // LA COMPLEJA DE H, en su sitio (sin escalar; inversa: con el giro conjugado y dividida entre H)
         private void Compleja(bool inversa) { Compleja(zr, zi, inversa, true); }

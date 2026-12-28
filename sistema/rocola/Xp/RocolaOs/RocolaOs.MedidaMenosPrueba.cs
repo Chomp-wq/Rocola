@@ -26,6 +26,7 @@ namespace Rocola
 
             internal static int Corre(string[] a)
             {
+                if (Environment.GetEnvironmentVariable("ROCOLA_PRUEBA_MESA") == "1") RocolaOsMesaMedida.Abre();   // (la 65) como el hilo del repaso: con los arreglos de la cancion de antes (las mismas lineas)
                 if (a.Length >= 2 && a[0] == "canciones") { for (int i = 1; i < a.Length; i++) { Cancion(a[i], 'A'); Cancion(a[i], 'B'); } return 0; }
                 if (a.Length == 1 && a[0] == "piezas") { Piezas(); return 0; }
                 if (a.Length >= 2 && a[0] == "memoria")

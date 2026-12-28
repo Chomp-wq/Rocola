@@ -58,7 +58,7 @@ namespace Rocola
             for (long q = k - VentanaPico; q <= k + VentanaPico; q++) if (edb[(int)(q % Anillo)] > e) return;
             int n = 0;
             for (long q = k - FondoDesde; q < k - FondoHasta; q++) trabajo[n++] = edb[(int)(q % Anillo)];
-            Array.Sort(trabajo, 0, n);
+            for (int i = 1; i < n; i++) { double v = trabajo[i]; int w = i - 1; while (w >= 0 && trabajo[w] > v) { trabajo[w + 1] = trabajo[w]; w--; } trabajo[w + 1] = v; }   // (la 65: 20 numeros por insercion, sin NaN: el mismo orden; Array.Sort pedia memoria cada vez en NativeAOT, y va en cada milisegundo con pico)
             double fondo = (n & 1) == 1 ? trabajo[n / 2] : 0.5 * (trabajo[n / 2 - 1] + trabajo[n / 2]);
             if (e < fondo + ContrasteDb) return;
             long j = k;

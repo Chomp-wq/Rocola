@@ -107,15 +107,15 @@ namespace Rocola
             D = d; dAct = d; voltear = voltearDerecho && canales == 2; mezclaNoche = d != null && d.Noche != null ? mezcla : null;
             if (pasa) return;
             K = d.K; N = d.N; B = d.B;
-            fft = new RocolaOsBillar2Fft(N);
-            win = new double[N]; re = new double[N / 2 + 1]; im = new double[N / 2 + 1]; pr = new double[N / 2 + 1]; pi = new double[N / 2 + 1];
-            yd = new double[N];
-            if (d.Noche != null) yn = new double[N];
+            fft = RocolaOsBillar2Fft.DeLaMesa(N);   // (la 65, RocolaOs.MedidaMesa65.cs: fuera de la medida de fondo es «new», como siempre)
+            win = RocolaOsMesaMedida.D(N); re = RocolaOsMesaMedida.D(N / 2 + 1); im = RocolaOsMesaMedida.D(N / 2 + 1); pr = RocolaOsMesaMedida.D(N / 2 + 1); pi = RocolaOsMesaMedida.D(N / 2 + 1);
+            yd = RocolaOsMesaMedida.D(N);
+            if (d.Noche != null) yn = RocolaOsMesaMedida.D(N);
             if (d.Bajo != null) { bajo = new RocolaOsBillar2Bajo.Estado(d.Bajo); eBr = new double[d.Bajo.Bandas]; eBi = new double[d.Bajo.Bandas]; }
             if (d.MonoBandas && canales == 2) { monoBandas = new RocolaOsMonoBandas(tasa, N); ws = new double[N]; sre = new double[N / 2 + 1]; sim = new double[N / 2 + 1]; }   // (55, TEA)
-            lee = new float[(B + K) * canales];
-            cola = new float[B * canales];
-            fin = new double[K];
+            lee = RocolaOsMesaMedida.F((B + K) * canales);
+            cola = RocolaOsMesaMedida.F(B * canales);
+            fin = RocolaOsMesaMedida.D(K);
         }
 
         public NAudio.Wave.WaveFormat WaveFormat { get { return src.WaveFormat; } }

@@ -37,8 +37,8 @@ namespace Rocola
         private readonly double b0, b1, b2, a1, a2, r1, r2;
         private double lx1, lx2, ls1, ls2, lt1, lt2, rx1, rx2, rs1, rs2, rt1, rt2;
         private double subE; private long subN, finSub, cuadros; private int indiceSub;
-        private readonly List<double> subE100 = new List<double>(4096);
-        private readonly List<int> subN100 = new List<int>(4096);
+        private readonly List<double> subE100 = RocolaOsMesaMedida.ListaD(4096);   // (la 65, RocolaOs.MedidaMesa65.cs: fuera de la medida de fondo es «new», como siempre)
+        private readonly List<int> subN100 = RocolaOsMesaMedida.ListaI(4096);
         private float pico;                             // de muestra (lineal)
         private float tp;                               // pico real (lineal)
         // el sobremuestreo
@@ -51,15 +51,15 @@ namespace Rocola
         private static readonly float[] hann = CreaHann();
         private readonly int[] miBinBanda;
         private readonly double[] bandas = new double[RocolaOsMedidaNueva.Bandas];
-        private readonly float[] fL = new float[FftN], fR = new float[FftN];
+        private readonly float[] fL = RocolaOsMesaMedida.F(FftN), fR = RocolaOsMesaMedida.F(FftN);
         private int fN; private long hastaFft;
-        private readonly double[] re = new double[FftN], im = new double[FftN];
+        private readonly double[] re = RocolaOsMesaMedida.D(FftN), im = RocolaOsMesaMedida.D(FftN);
         // las sondas del ecualizador del dueno (b0 b1 b2 a1 a2 por banda; la memoria x1 x2 y1 y2 por canal y banda) y su pico
         private readonly double[] sonda = new double[EcualizadorDueno.Bandas * 5], sondaSt = new double[2 * EcualizadorDueno.Bandas * 4];
         private readonly bool[] sondaVale = new bool[EcualizadorDueno.Bandas];
         private readonly double[] sondaPico = new double[EcualizadorDueno.Bandas];
         // el corte de agudos de cada FFT con musica
-        private readonly double[] pw = new double[FftN / 2 + 1];
+        private readonly double[] pw = RocolaOsMesaMedida.D(FftN / 2 + 1);
         private readonly List<float> cortes = new List<float>(1024);
         internal const int CorteMinFft = 20;
         internal long Cuadros { get { return cuadros; } }
@@ -72,7 +72,7 @@ namespace Rocola
             b0 = e1[0]; b1 = e1[1]; b2 = e1[2]; a1 = e1[3]; a2 = e1[4]; r1 = e2[3]; r2 = e2[4];
             finSub = tasa / 10;
             Fases();
-            hL = new float[TpFase - 1 + TpTrozo]; hR = new float[TpFase - 1 + TpTrozo];
+            hL = RocolaOsMesaMedida.F(TpFase - 1 + TpTrozo); hR = RocolaOsMesaMedida.F(TpFase - 1 + TpTrozo);
             miBinBanda = Espectro(tasa);
             for (int b = 0; b < EcualizadorDueno.Bandas; b++) { sondaVale[b] = EcualizadorDueno.Vale(b, tasa); if (sondaVale[b]) RocolaOsSondasEq.Coef(b, tasa, sonda, b * 5); }
         }
@@ -337,7 +337,7 @@ namespace Rocola
         internal static float Acantilado(double[] p, int tasa, int n)
         {
             double binHz = (double)tasa / n; int ny = n / 2;
-            Func<double, int> bin = hz => { int b = (int)(hz / binHz); return b < 1 ? 1 : (b > ny - 1 ? ny - 1 : b); };
+            int bin(double hz) { int b = (int)(hz / binHz); return b < 1 ? 1 : (b > ny - 1 ? ny - 1 : b); }   // (la 65: una funcion local; antes un delegado con su memoria en cada FFT)
             int b4 = bin(4000), b8 = bin(8000), b1 = bin(100);
             if (b8 <= b4 + 4) return 0f;
             double refE = 0; for (int k = b4; k < b8; k++) refE += p[k]; refE /= (b8 - b4);

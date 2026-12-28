@@ -452,10 +452,10 @@ namespace Rocola
         private static void Fondo(int cual)
         {
             if (!RocolaOsMedidaTabla.Cargada) RocolaOsMedidaTabla.Carga();
-            RocolaOsFichas.Carga();
+            RocolaOsFichas.Carga(); RocolaOsMesaMedida.Abre();
             while (!parar)
             {
-                if (cual >= Permitidos) { hayFondo.WaitOne(1000); continue; }   // (los demas, solo con la rocola callada o, el segundo, con 4 nucleos o mas)
+                if (cual >= Permitidos) { RocolaOsMesaMedida.Suelta(); hayFondo.WaitOne(1000); continue; }   // (los demas, solo con la rocola callada o, el segundo, con 4 nucleos o mas)
                 if (!cola.IsEmpty) { Thread.Sleep(200); continue; }   // (la cola va primero)
                 if (RocolaOsLetraIa.Trabajando) { Thread.Sleep(500); continue; }   // (la 64: y la IA de la letra, unos segundos por cancion)
                 if (RocolaOsMedidaRapida.Pausada) { RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); continue; }   // (la 55, MR: y la medida rapida antes)
@@ -470,7 +470,7 @@ namespace Rocola
                     if (porFiltrar != null) FiltraFondo(porFiltrar, gen);
                     lock (cerrojo) { if (!espera && fondoI < fondo.Count) p = fondo[fondoI++]; }
                 }
-                if (p == null) { hayFondo.WaitOne(espera ? 1000 : cual > 0 ? 5000 : 30000); continue; }
+                if (p == null) { RocolaOsMesaMedida.Suelta(); hayFondo.WaitOne(espera ? 1000 : cual > 0 ? 5000 : 30000); continue; }
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 Interlocked.Increment(ref Trabajando);
                 bool hecho;
@@ -681,7 +681,7 @@ namespace Rocola
             forma = null;
             IAudioSource s = RocolaOsAbreParaMedir(ruta, cruda, ficha);
             if (s == null) return null;
-            bool entera = false;
+            bool entera = false, mesa = RocolaOsMesaMedida.Empieza();   // (la 65) los arreglos de la cancion de antes (solo los hilos del repaso: RocolaOs.MedidaMesa65.cs)
             try
             {
                 if (s.WaveFormat.Channels != 2) return null;
@@ -697,7 +697,7 @@ namespace Rocola
                 if (RocolaOsTecnicas.TonoNuevo && RocolaOsMedidaTabla.Sello(ruta, out tl, out tc, out te) && !RocolaOsTonoTabla.Tiene(ruta)) { tono = new RocolaOsTonoAcum(r.Tasa); ent.Tono = tono; }
                 ISampleProvider x = RocolaOsNucleo(r, ent, zumbidoHz);
                 RocolaOsMedidor med = new RocolaOsMedidor(r.Tasa);
-                float[] b = new float[RocolaOsMideBloque];
+                float[] b = RocolaOsMesaMedida.F(RocolaOsMideBloque);
                 int n, vueltas = 0;
                 bool puedeSaltar = cruda != null && cruda.PuedeSaltar, solo = false;
                 while ((n = x.Read(b, 0, b.Length)) > 0)
@@ -719,6 +719,7 @@ namespace Rocola
             {
                 if (!entera && cruda != null && cruda.Ana != null) cruda.Ana.Suelta();   // (cancelada o fallo: ya no habra ficha)
                 try { s.Dispose(); } catch { }
+                if (mesa) RocolaOsMesaMedida.Acaba();
             }
         }
         // LA CADENA SIN LA GANANCIA NI EL EQ DEL DUENO: lo que se mide (la misma de RocolaOsArmaNueva hasta antes del EQ del dueno, sin lo opcional)

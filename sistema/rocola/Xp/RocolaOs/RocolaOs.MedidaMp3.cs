@@ -248,7 +248,9 @@ namespace Rocola
         private readonly double[] acc = new double[FftN / 2 + 1];
         private readonly double[] re = new double[FftN], im = new double[FftN];
         private readonly float[] marco = new float[FftN];
-        private readonly double[] hann = new double[FftN], q = new double[FftN / 2 + 1];
+        private static readonly double[] hann = CreaHann();   // (la 65: siempre es la misma; antes se calculaba por cancion)
+        private static double[] CreaHann() { double[] h = new double[FftN]; for (int i = 0; i < FftN; i++) h[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / FftN); return h; }
+        private readonly double[] q = new double[FftN / 2 + 1];
         private int enMarco; private long hastaMarco; internal long Marcos, HuecosN, HuecosCand;
         // cada marco del espectro, por si cae sobre algo roto (Excluye): donde empieza, su potencia (float) y sus huecos. La potencia (513 floats
         // por marco) va en memoria nativa (RocolaOsMarcos) y se suelta en Excluye: antes eran ~4,6 MB de objetos vivos por cancion
@@ -263,7 +265,6 @@ namespace Rocola
         internal RocolaOsAnalisisMp3(int tasa, int canales)
         {
             this.tasa = Math.Max(8000, tasa); this.canales = Math.Max(1, Math.Min(2, canales));
-            for (int i = 0; i < FftN; i++) hann[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / FftN);
             // paso bajo de Butterworth de 4.o orden a 20 Hz (Q 0,5412 y 1,3066), en doble
             Biquad(SubHz, 0.54119610, sbc, 0); Biquad(SubHz, 1.30656296, sbc, 5);
             preEco = new RocolaOsPreEcoMedidor(this.tasa, this.canales);

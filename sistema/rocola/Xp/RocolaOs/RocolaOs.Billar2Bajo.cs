@@ -309,11 +309,11 @@ namespace Rocola
                 b = banco;
                 int m = b.M;
                 hist = new double[b.Ku / b.D + 4];
-                zr = new double[m]; zi = new double[m]; cruda = new double[m]; ym = new double[m];
-                int kx = Math.Max(b.KP, b.KN) + 1; cr = new double[kx]; ci = new double[kx];
-                yre = new double[m / 2 + 1]; yim = new double[m / 2 + 1];
-                fC = new RocolaOsBillar2Fft(2 * m); fR = new RocolaOsBillar2Fft(m);
-                Ar = new double[b.N / 2 + 1]; Ai = new double[b.N / 2 + 1];
+                zr = RocolaOsMesaMedida.D(m); zi = RocolaOsMesaMedida.D(m); cruda = RocolaOsMesaMedida.D(m); ym = RocolaOsMesaMedida.D(m);   // (la 65, RocolaOs.MedidaMesa65.cs)
+                int kx = Math.Max(b.KP, b.KN) + 1; cr = RocolaOsMesaMedida.D(kx); ci = RocolaOsMesaMedida.D(kx);
+                yre = RocolaOsMesaMedida.D(m / 2 + 1); yim = RocolaOsMesaMedida.D(m / 2 + 1);
+                fC = RocolaOsBillar2Fft.DeLaMesa(2 * m); fR = RocolaOsBillar2Fft.DeLaMesa(m);
+                Ar = RocolaOsMesaMedida.D(b.N / 2 + 1); Ai = RocolaOsMesaMedida.D(b.N / 2 + 1);
             }
             // la pista siguiente del mismo disco sigue con esta: el estado, lo entregado (en los cuadros de la nueva: los de la anterior menos su
             // largo) y la rejilla (la misma, corrida por el largo de la anterior)
