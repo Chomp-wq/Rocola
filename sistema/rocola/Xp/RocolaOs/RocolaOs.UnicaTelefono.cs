@@ -67,6 +67,8 @@ namespace Rocola
             });
         }
 
+        // (la 65) cinco renglones; si por una lectura fallida quedaron mas enlazados (RocolaOsTelefono.Carga), los que haya: que se vean y se puedan quitar
+        internal static int UnicaTelRenglones { get { return Math.Max(RocolaOsTelefono.Maximo, RocolaOsTelefono.Cuantos); } }
         private static bool UnicaTelFunciona { get { return RocolaOs.Activo && RocolaOs.Encendida(RocolaOsTelefono.Nombre); } }
         // 0 verde, 1 ambar, 2 rojo
         private static int UnicaTelLuz()
@@ -133,7 +135,7 @@ namespace Rocola
                     }, () => !UnicaTelFunciona || RocolaOsTelefono.Direccion == null || RocolaOsTelefono.Cuantos >= RocolaOsTelefono.Maximo)),
                     UnicaAviso(() => unicaTelAviso != null && Environment.TickCount64 < unicaTelAvisoHasta ? unicaTelAviso : null)),
                 UnicaTarjeta.Nueva("TELÉFONOS ENLAZADOS", unicaTelColor, 1,
-                    lista55 ? UnicaTel55Lista() : UnicaFilas.Lista(RocolaOsTelefono.Maximo, () =>
+                    lista55 ? UnicaTel55Lista() : UnicaFilas.Lista(UnicaTelRenglones, () =>
                     {
                         List<string[]> l = new List<string[]>();
                         foreach (RocolaOsTelefonoEnlazado t in RocolaOsTelefono.Lista()) l.Add(new[] { t.Nombre, UnicaTelCuando(t.Ultima) });

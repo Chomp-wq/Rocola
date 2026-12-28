@@ -32,7 +32,7 @@ namespace Rocola
             if (mal > 0) return Cierra();
             // esta prueba mira el enlace de siempre (la llave provisional en el URL): T1 y T2 (encendidas de fabrica desde FAB2) las comprueba --prueba-telefono55
             RocolaOs.PonAjuste("telefono_seguro", "0"); RocolaOs.PonAjuste("telefono_roles", "0");
-            Qr(); Llaves(); Redes(); Interruptor(); RedUltima();
+            Qr(); Llaves(); Redes(); Interruptor(); RedUltima(); Seis();
             return Cierra();
         }
         private static int Cierra() { Console.WriteLine(bien + " bien y " + mal + " mal"); return mal == 0 ? 0 : 1; }
@@ -49,6 +49,22 @@ namespace Rocola
             RocolaOsTelefono.AnotaRedUltima("192.168.1.58", d);
             Si("si cambia, se guarda la nueva (y no queda el temporal)", File.ReadAllText(f) == "192.168.1.58\n" && !File.Exists(f + ".n"));
             File.Delete(f);
+        }
+
+        // (la 65) seis enlazados (una lectura fallida puede dejarlos): la lista de Ctrl+F3 los ensena todos para poder quitarlos; con cinco o menos, los cinco renglones de siempre
+        private static void Seis()
+        {
+            string f = RocolaOsTelefono.ArchivoRuta, antes = File.Exists(f) ? File.ReadAllText(f) : "";
+            StringBuilder sb = new StringBuilder();
+            for (int i = 1; i <= 6; i++)
+            {
+                sb.Append(new string((char)('0' + i), 64)).Append("\tTeléfono ").Append(i).Append("\t1\t1\n");
+                if (i != 3 && i != 6) continue;
+                File.WriteAllText(f, sb.ToString()); RocolaOsTelefono.RelecturaParaPrueba();
+                Si("con " + i + " enlazados la lista de Ctrl+F3 tiene " + Form1.UnicaTelRenglones + " renglones", Form1.UnicaTelRenglones == (i == 3 ? 5 : 6));
+            }
+            Si("el sexto se puede quitar (quedan " + (RocolaOsTelefono.Quita(new string('6', 64)) ? RocolaOsTelefono.Cuantos : -1) + ")", RocolaOsTelefono.Cuantos == 5 && Form1.UnicaTelRenglones == 5);
+            File.WriteAllText(f, antes); RocolaOsTelefono.RelecturaParaPrueba();
         }
 
         // ================================================================== el QR
