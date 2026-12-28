@@ -323,7 +323,7 @@ namespace Rocola
         private void RocolaOsVivaSuelta()
         {
             if (vivaPastTex != IntPtr.Zero) { Tarjeta.Suelta(vivaPastTex); vivaPastTex = IntPtr.Zero; }
-            vivaPastVer = vivaPastBw = vivaPastBh = 0; vivaDe[0] = vivaDe[1] = null;
+            vivaPastVer = vivaPastBw = vivaPastBh = 0; vivaDe[0] = vivaDe[1] = null; RocolaOsFichaHaloSuelta();
         }
 
         // g2024: la ficha que entra, por partes (cuatro trozos de la misma imagen en un solo dibujo)
@@ -393,6 +393,6 @@ namespace Rocola
             na = f > .5f ? 1f : 0f; ndy = 0f;
         }
         // g2025: donde se parte la ficha horneada
-        private static void RocolaOsVivaCortes(SKBitmap b, float a, float c, float d) { RocolaOsVivaCu.Cortes.AddOrUpdate(b, new[] { a, c, d }); }
+        private static void RocolaOsVivaCortes(SKBitmap b, float a, float c, float d) { RocolaOsVivaCu.Cortes.AddOrUpdate(b, new[] { a, c, d }); if (RocolaOs.Activo) RocolaOsFichaHalo.Hornea(b); }
     }
 }
