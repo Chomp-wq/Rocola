@@ -251,11 +251,56 @@ namespace Rocola
             return p50[1] <= p50[0] * 1.10 && p95[1] <= p95[0] * 1.10 ? 0 : 1;
         }
 
+        // (la 65, J-3) LAS LISTAS CORTAS POR NUMERO DAN LO MISMO QUE LAS DE ANTES: con una biblioteca de muchas canciones que empatan (los mismos puntos y hasta el
+        // mismo nombre), cada busqueda letra por letra y al azar, con todos los filtros y largos, por las dos vias: todo lo que contesta el motor, campo por campo
+        private static int P65Igual()
+        {
+            string[] a = { "amor", "noche", "corazon", "quiero", "vida", "tu", "mi", "sol", "luna", "cielo", "bonita", "mujer", "eterno", "besos", "adios", "rey", "flor", "dolor" };
+            string[] n = { "lara", "mijares", "gabriel", "durcal", "miguel", "jose", "bukis", "selena", "solis", "ramos" };
+            Random r = new Random(65); P65 p = P65Arma();
+            for (int art = 0; art < 900; art++)
+            {
+                string artista = n[r.Next(n.Length)] + " " + n[r.Next(n.Length)] + (r.Next(3) == 0 ? "" : " " + art);
+                string[] pistas = new string[13]; for (int i = 0; i < pistas.Length; i++) pistas[i] = a[r.Next(a.Length)] + (r.Next(2) == 0 ? "" : " " + a[r.Next(a.Length)]);
+                p.Disco(artista, a[r.Next(a.Length)] + (r.Next(2) == 0 ? "" : " " + art), pistas);
+            }
+            P65Cierra(p);
+            B2Indice ix = p.F.rocolaOsB2Ix; int bien = 0, mal = 0; long tarjetas = 0;
+            List<string> qs = new List<string>();
+            foreach (string q in new[] { "maria bonita", "agustin lara con mijares", "amor eterno", "losbukis", "corazon de mujer", "la noche", "bukis", "tu", "mi vida", "q", "zzz" }) for (int k = 1; k <= q.Length; k++) qs.Add(q.Substring(0, k));
+            for (int i = 0; i < 500; i++) { string q = r.Next(2) == 0 ? a[r.Next(a.Length)] : n[r.Next(n.Length)]; if (r.Next(2) == 0) q += " " + a[r.Next(a.Length)]; if (r.Next(4) == 0) q += " " + n[r.Next(n.Length)]; qs.Add(q.Substring(0, 1 + r.Next(q.Length))); }
+            Func<B2Hit[], string> hits = l => { StringBuilder s = new StringBuilder(); foreach (B2Hit h in l) s.Append(h.It).Append(':').Append(BitConverter.DoubleToInt64Bits(h.Pts)).Append(':').Append(BitConverter.DoubleToInt64Bits(h.Rel)).Append(h.Exacto).Append(h.EnNombre).Append(h.Tipo).Append(h.Faltan).Append(ReferenceEquals(h.Ix, ix)).Append(' '); return s.ToString(); };
+            int[] largos = { 0, 1, 5, 64, 300, 1000 };
+            foreach (string q in qs)
+            {
+                B2Consulta c = RocolaOsBuscador2.Prepara(q); if (c.Vacio) continue;
+                foreach (int k in largos)
+                    for (int tipo = -1; tipo < 3; tipo++)
+                    {
+                        string[] v = new string[2];
+                        for (int j = 0; j < 2; j++)
+                        {
+                            B2Indice.PruebaVieja = j == 0;
+                            B2Analisis x = ix.Busca(c, k, true, tipo);
+                            StringBuilder s = new StringBuilder(); s.Append(x.Total).Append('/').Append(x.Tipo0).Append('/').Append(x.Tipo1).Append('/').Append(x.Tipo2).Append(x.AlgunExacto).Append(x.HayMejor).Append(x.HayArtistaCerca).Append('|');
+                            s.Append(hits(x.Top)).Append('|').Append(hits(x.Artistas)).Append('|').Append(hits(x.Otros)).Append('|').Append(hits(new[] { x.Mejor })).Append(hits(new[] { x.ArtistaCerca })).Append('|');
+                            for (int i = 0; i < x.NTodos; i++) s.Append(x.Todos[i]).Append(',');
+                            v[j] = s.ToString(); if (j == 0) tarjetas += x.Top.Length;
+                        }
+                        if (v[0] == v[1]) bien++; else { mal++; if (mal < 6) Console.WriteLine("MAL «" + q + "» largo " + k + " tipo " + tipo); }
+                    }
+            }
+            B2Indice.PruebaVieja = false;
+            Console.WriteLine("busca65 igual: " + bien + " bien y " + mal + " mal (" + p.Items.Count + " cosas, " + tarjetas + " tarjetas comparadas)");
+            return mal == 0 && bien > 1000 ? 0 : 1;
+        }
+
         internal static int RocolaOsBusca65Probar(string[] args)
         {
             RocolaOsBuscador2.Sincrono = true; RocolaOsBuscador2Apodos.SinArchivo = true; RocolaOsBuscador2.SoloBibliotecaPrueba = false;
             Directory.CreateDirectory(RocolaOs.Run("rocola-xp/spotify/portadas"));
             if (args.Length > 0 && args[0] == "tiempos") return P65Tiempos();
+            if (args.Length > 0 && args[0] == "igual") return P65Igual();
             int bien = 0, mal = 0;
             Action<string, bool> si = (que, ok) => { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) bien++; else mal++; };
             P65 p = P65Biblioteca();

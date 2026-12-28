@@ -478,7 +478,8 @@ namespace Rocola
             // pasadas: la lista de las mejores, las de sugerir, el artista cercano y todas
             int total = 0; bool algunExacto = false;
             B2Hit[] top = new B2Hit[Math.Min(topK, nh)]; int ntop = 0;
-            B2Hit[] arts = new B2Hit[12], otros = new B2Hit[12]; int na = 0, no = 0;
+            B2Hit[] arts = new B2Hit[12], otros = new B2Hit[12]; int na = 0, no = 0, cerca = -1;
+            if (cortoTop.Length < top.Length) cortoTop = new int[Math.Max(64, top.Length)];
             int[] lista = null; if (todos) { if (todosBuf == null || todosBuf.Length < nh) todosBuf = new int[Math.Max(64, nh + nh / 2)]; lista = todosBuf; }
             for (int h = 0; h < nh; h++)
             {
@@ -487,6 +488,16 @@ namespace Rocola
                 if (exacto) algunExacto = true;
                 if (lista != null) lista[total] = hIt[h];
                 total++;
+                if (!PruebaVieja)
+                {   // (la 65, J-3) LAS LISTAS CORTAS POR SU NUMERO: se ordenan numeros (el lugar en hIt) y las tarjetas se arman al final, solo las que
+                    // quedaron. Antes cada una de las miles que casan se armaba entera y se corria por la lista comparando nombres uno por uno
+                    byte tx = Tipo[hIt[h]];
+                    if (tx == 2) r.Tipo2++; else if (tx == 1) r.Tipo1++; else r.Tipo0++;
+                    if (top.Length > 0 && (soloTipo < 0 || tx == soloTipo)) InsertaN(cortoTop, top.Length, ref ntop, h);
+                    if (((hFlag[h] >> 1) & 63) > 0) { if (tx == 0) InsertaN(cortoArts, arts.Length, ref na, h); else InsertaN(cortoOtros, otros.Length, ref no, h); }
+                    if (tx == 0 && hRel[h] >= 0.9 && (cerca < 0 || Mejor(hIt[h], hPts[h], hIt[cerca], hPts[cerca]))) cerca = h;
+                    continue;
+                }
                 B2Hit x = Hit(h);
                 if (x.Tipo == 2) r.Tipo2++; else if (x.Tipo == 1) r.Tipo1++; else r.Tipo0++;
                 if (top.Length > 0 && (soloTipo < 0 || x.Tipo == soloTipo)) Inserta(top, ref ntop, x);
@@ -495,6 +506,13 @@ namespace Rocola
                     if (x.Tipo == 0) Inserta(arts, ref na, x); else Inserta(otros, ref no, x);
                 }
                 if (x.Tipo == 0 && x.Rel >= 0.9 && (!r.HayArtistaCerca || Mejor(x, r.ArtistaCerca))) { r.ArtistaCerca = x; r.HayArtistaCerca = true; }
+            }
+            if (!PruebaVieja)
+            {
+                for (int i = 0; i < ntop; i++) top[i] = Hit(cortoTop[i]);
+                for (int i = 0; i < na; i++) arts[i] = Hit(cortoArts[i]);
+                for (int i = 0; i < no; i++) otros[i] = Hit(cortoOtros[i]);
+                if (cerca >= 0) { r.ArtistaCerca = Hit(cerca); r.HayArtistaCerca = true; }
             }
             r.Total = total; r.AlgunExacto = algunExacto;
             r.Top = ntop == top.Length ? top : Corta(top, ntop);
@@ -530,6 +548,21 @@ namespace Rocola
             if (a.Tipo != b.Tipo) return a.Tipo < b.Tipo;
             if (ReferenceEquals(a.Ix, b.Ix)) return a.Ix.Mejor(a.It, a.Pts, b.It, b.Pts);
             return false;   // (de dos indices: gana el de antes)
+        }
+        // (la 65) la lista corta de numeros: el mismo orden que Inserta (Mejor nunca empata: al final decide el numero de la cosa), buscando el lugar por
+        // mitades (7 comparaciones y no 64: a puntos iguales se comparan los nombres). Bajo el Cerrojo de Busca, como todo lo de aqui
+        internal static bool PruebaVieja;   // (--prueba-busca65 igual: la forma de antes, para compararlas)
+        private int[] cortoTop = new int[64];
+        private readonly int[] cortoArts = new int[12], cortoOtros = new int[12];
+        private void InsertaN(int[] l, int cap, ref int n, int h)
+        {
+            int it = hIt[h]; double pts = hPts[h];
+            if (n == cap) { int u = l[cap - 1]; if (!Mejor(it, pts, hIt[u], hPts[u])) return; }
+            int a = 0, b = n == cap ? cap - 1 : n;
+            int fin = b;
+            while (a < b) { int m = (a + b) >> 1, u = l[m]; if (Mejor(it, pts, hIt[u], hPts[u])) b = m; else a = m + 1; }
+            if (fin > a) Array.Copy(l, a, l, a + 1, fin - a);
+            l[a] = h; if (n < cap) n++;
         }
         // pone x en la lista corta por orden (si cabe o mejora al peor)
         private static void Inserta(B2Hit[] lista, ref int n, B2Hit x)
