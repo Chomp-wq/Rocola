@@ -10,6 +10,11 @@ namespace Rocola
 {
     internal static class RocolaOsF6Ropa
     {
+        // (28-12-2026) el adorno de arriba a la izquierda de una caja no se pinta (0) mientras tenga delante un renglon («Resultados de ...»). Se quita al
+        // momento y vuelve poco a poco, tras 0,3 s sin renglon: al escribir va y viene de una letra a otra y el adorno no parpadea
+        internal static double EsquinaIzq = 1;
+        private static long rotuloVisto = long.MinValue / 2;
+        internal static double Rotulo(bool hay, long ms) { if (hay) rotuloVisto = ms; return hay ? 0 : Math.Max(0, Math.Min(1, (ms - rotuloVisto - 300) / 250.0)); }
         internal const int Arriba = 1, Abajo = 2, Esquinas = 4, Suyo = 8, Todo = 15;   // Suyo: lo que cada fecha pinta por su cuenta en esa caja (AlVestir)
         private const double Libre = 1e9;
         private static readonly int[] dos = { 0, 1 }, cuatro = { 0, 1, 2, 3 };
@@ -57,7 +62,8 @@ namespace Rocola
                 bool barra = tipo == RocolaOsF6.barra; double T = q.tam * q.en[tipo], X = barra ? 0 : a, W = barra ? RocolaOsF6.W : c, z = barra ? 0 : e * .2;   // z: hacia adentro, para que no asome por fuera de la esquina redonda
                 double baja = tipo == RocolaOsF6.lista && sube < Libre ? Math.Max(0, T * RocolaOsF6.Ni(q.ay, 0) - z - sube) : 0;      // con varias paginas, el ramo no tapa la flecha de «ANTERIOR»
                 int[] cu = q.cuales ?? (barra ? dos : cuatro); RocolaOsF6O o = new RocolaOsF6O { h = T, ax = q.ax, ay = q.ay, al = RocolaOsF6.Ni(q.al, 1) };
-                for (int j = 0; j < cu.Length; j++) { bool de = cu[j] % 2 == 1, ab = cu[j] > 1; o.voltea = de; o.sy = ab ? -1 : 1; RocolaOsF6.Sp(q.img, X + (de ? W - z : z), b + (ab ? d - z : z + baja), o); }
+                double al0 = o.al;
+                for (int j = 0; j < cu.Length; j++) { bool de = cu[j] % 2 == 1, ab = cu[j] > 1; o.voltea = de; o.sy = ab ? -1 : 1; o.al = cu[j] == 0 ? al0 * EsquinaIzq : al0; if (o.al > 0) RocolaOsF6.Sp(q.img, X + (de ? W - z : z), b + (ab ? d - z : z + baja), o); }
             }
             if ((partes & Suyo) != 0)
             {   // Año Nuevo, Reyes, la Candelaria, la Guadalupana y las Posadas pintan ellas mismas la orilla de casi todo: con el mismo tope que las demas

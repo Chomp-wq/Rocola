@@ -54,6 +54,9 @@ namespace Rocola
             Dia("posadas", 12, 18, true, "posadas"); Dia("cumple", 12, 10, true, "navidad"); Dia("cumple", 5, 10, true, "madres"); Dia("cumple", 2, 14, false, "amor", "propia");
             Dia("candelaria", 2, 2, false, "carnaval", "candelaria"); Dia("candelaria", 2, 2, false, "candelaria", "carnaval"); Dia("amor", 2, 14, false, "carnaval", "amor"); Dia("carnaval", 2, 16, false, "carnaval");
             Dia("cumple", 2, 16, true, "carnaval"); Dia("guadalupana", 12, 12, false, "guadalupana", "navidad");
+            // el adorno de arriba a la izquierda de los resultados se quita mientras sale «Resultados de ...» y vuelve poco a poco, sin parpadear al escribir
+            double r0 = RocolaOsF6Ropa.Rotulo(true, 1000), r1 = RocolaOsF6Ropa.Rotulo(false, 1016), r2 = RocolaOsF6Ropa.Rotulo(false, 1425), r3 = RocolaOsF6Ropa.Rotulo(false, 1600);
+            Ve(r0 == 0 && r1 == 0 && r2 > 0 && r2 < 1 && r3 == 1, "el adorno de la esquina con el renglon: " + r0 + ", recien quitado " + r1 + ", volviendo " + r2 + " y entero " + r3);
         }
 
         // ---------- LAS HOJAS
