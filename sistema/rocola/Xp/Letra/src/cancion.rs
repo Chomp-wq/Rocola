@@ -35,7 +35,12 @@ pub fn arregla(v: &mut [Verso]) {
     let n = v.len();
     for i in 0..n {
         let s = v[i].total();
-        if i + 1 < n && v[i + 1].ini <= v[i].ini + 0.05 { v[i + 1].ini = v[i].ini + (0.3 * s).clamp(0.3, 6.0); }
+        if i + 1 < n && v[i + 1].ini <= v[i].ini + 0.05 {
+            // los que vienen a la misma hora se reparten lo que hay hasta el que sigue: sin pasarse, que si no empujan a todos los de despues
+            let sig = v[i + 1..].iter().position(|q| q.ini > v[i].ini + 0.05).map(|k| i + 1 + k);
+            let cabe = sig.map_or(6.0, |k| (v[k].ini - v[i].ini) * s.max(1.0) / v[i..k].iter().map(|q| q.total().max(1.0)).sum::<f64>());
+            v[i + 1].ini = v[i].ini + (0.3 * s).clamp(0.3, 6.0).min(cabe.max(0.06));
+        }
         let tope = v[i].ini + 0.8 * s + 4.0;
         let mut f = v[i].fin;
         if f <= v[i].ini + 0.2 { f = v[i].ini + 0.5 * s + 0.5; }

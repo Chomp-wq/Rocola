@@ -256,6 +256,28 @@ namespace Rocola
             Si("renglon a medias: se quita; los demas se leen", RocolaOsLetraAlineaTabla.Lee(ka) == "N|uno" && RocolaOsLetraAlineaTabla.Lee(kb) == "N|dos"
                 && RocolaOsLetraAlineaTabla.Lee("/c.mp3\t1\t2\t3\t31") == null && RocolaOsLetraAlineaTabla.Renglones == 2);
 
+            // 12d. (la 65) lo medido con el programa de antes: se mide UNA vez mas, lo demas de la tabla no se toca, y al volver al de antes sigue lo suyo
+            Limpia(true); Modo("bien"); m = Copia();
+            RocolaOsLetraAlineaTabla.Pon(ka, "N|uno"); Suena(m);
+            Espera(() => EnTabla(m, "31") == 1, 60); Quieto();
+            string antesT = Tabla();
+            void Otra(string version)
+            {
+                RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(null); Thread.Sleep(200); Quieto();
+                RocolaOsLetraAlinea.Olvida(); RocolaOsLetraIa.Olvida(); RocolaOsLetraAlineaTabla.Olvida();
+                File.WriteAllText(Path.Combine(mentiraDir, "version"), version); Modo("tarda"); Suena(m);
+            }
+            Otra("2");
+            bool sale = Espera(() => Actual != null && Actual.Original != null && !Actual.DeIa, 5);
+            bool mide = Espera(() => Actual != null && Actual.DeIa, 60); Quieto(); string nuevaT = Tabla();
+            Si("programa nuevo: la letra sale mientras (la de siempre, sin medirla otra vez), se mide una vez y solo se anade su renglon",
+                sale && mide && Veces().Length == 2 && EnTabla(m, "32") == 1 && EnTabla(m, "2") == 1 && nuevaT.StartsWith(antesT, StringComparison.Ordinal) && nuevaT.Split('\n').Length == antesT.Split('\n').Length + 1);
+            Otra("2");
+            Si("y ya no se vuelve a medir", Espera(() => Actual != null && Actual.DeIa, 5) && Quieto() && Veces().Length == 2 && Tabla() == nuevaT);
+            Otra("1");
+            Si("de vuelta con el de antes: lo suyo, sin medir ni tocar la tabla", Espera(() => Actual != null && Actual.DeIa, 5) && Quieto() && Veces().Length == 2 && Tabla() == nuevaT);
+            File.Delete(Path.Combine(mentiraDir, "version"));
+
             // 13. cerrar la rocola a la mitad (la ultima: el hilo ya no vuelve)
             Limpia(true); Modo("nunca"); m = Copia(); Suena(m);
             Espera(() => Veces().Length == 1 && Vivo(Veces()[0]), 40);
@@ -297,7 +319,23 @@ namespace Rocola
             var x = RocolaOsLetraIa.Aplica(l, null, r.Texto);
             Si("aplicada: 10,5  14,5  (vacio 18,5)  21,5 y sus palabras", x != null && x.DeIa && x.Original == l && x.Tiempos[0] == 10.5 && x.Tiempos[1] == 14.5 && x.Tiempos[2] == 18.5 && x.Tiempos[3] == 21.5 && x.Palabras[0].Fin[1] == 12 && x.Palabras[1] == null);
             var z = RocolaOsLetraIa.Aplica(l, null, "S|0|80|10000,11000,19500;0;21000,22000,23000;");
-            Si("aplicada: el vacio no empieza antes de que acabe lo cantado y el orden se respeta", z != null && z.Tiempos[1] == 14 && z.Tiempos[2] == 19.5 && z.Tiempos[2] <= z.Tiempos[3]);
+            Si("aplicada: el que la IA no dio espera a que acabe lo cantado, el vacio que lo cierra tambien, y el orden se respeta", z != null && z.Tiempos[1] == 19.5 && z.Tiempos[2] == 21 && z.Tiempos[3] == 21);
+            var z2 = RocolaOsLetraIa.Aplica(l, null, "S|0|80|10000,11000,12000;14000,19500;21000,22000,23000;");
+            Si("aplicada: el vacio no empieza antes de que acabe lo cantado", z2 != null && z2.Tiempos[1] == 14 && z2.Tiempos[2] == 19.5 && z2.Tiempos[3] == 21);
+            // (la 65) LOS QUE LA IA NO DIO, entre vecinos que se corrieron otra cosa que la cancion: con ellos; sin cortar al de antes ni taparlo; y en orden
+            var lc = new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 10.0, 14, 18, 22, 26, 30 }, new[] { "uno dos", "tres", "cuatro", "cinco", "", "seis" });
+            string Ts(RocolaOsLetra q) { return q == null ? "nada" : string.Join(" ", Array.ConvertAll(q.Tiempos, t => t.ToString("0.##", CultureInfo.InvariantCulture))); }
+            void Va(string que, string texto, string debe) { string sale = Ts(RocolaOsLetraIa.Aplica(lc, null, texto)); Si(que + ": " + sale, sale == debe); }
+            Va("sin dar entre dos corridos +2 y +4", "S|0|80|10000,11000,12000;16000,17000;0;26000,27000;0;", "10 16 21 26 28 32");
+            Va("de otra version (-3 s): el final tambien se corre", "S|0|80|10000,11000,12000;11000,13000;15000,16000;0;0;", "10 11 15 19 23 27");
+            Va("solo uno se movio: los demas en su hora", "S|0|80|10000,11000,12000;0;20000,21000;0;30000,31000;", "10 14 20 22 26 30");
+            Va("el de antes aun se canta: no se corta", "S|0|80|10000,11000,15500;0;18000,19000;22000,23000;30000,31000;", "10 15.5 18 22 26 30");
+            Va("y no se tapa aunque el de antes se haya ido mas lejos", "S|0|80|15000,16000,17500;0;18000,19000;22000,23000;30000,31000;", "15 17.5 18 22 26 30");
+            Va("todos menos el de en medio, -0,5 de desfase", "S|-500|80|0;0;17500,18000;0;0;", "9.5 13.5 17.5 21.5 25.5 29.5");
+            // a media cancion: el que entra tarde trae sus palabras en su hora
+            var tarde = new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 14.0, 18, 22, 26, 30, 34 }, lc.Versos);
+            var cam = RocolaOsLetraIa.Cambia(tarde, RocolaOsLetraIa.Aplica(lc, null, "S|0|80|10000,11000,12000;13000,17000;17000,20000;22000,23000;30000,31000;"), 14.5);
+            Si("a media cancion, el verso que ya se cantaba sale con sus palabras en su hora", cam.Tiempos[0] == 14 && Math.Abs(cam.Tiempos[1] - 14.01) < 1e-9 && cam.Palabras[1].Ini[0] == 13 && cam.Tiempos[2] == 17);
             string[] malas = {
                 V("0 1 0.9 10.5 11", "1 1 0.9 14.5 15", "2 1 0.9 21.5 22 23"),      // faltan palabras
                 V("0 1 0.9 11 10.5 12", "1 1 0.9 14.5 15", "2 1 0.9 21.5 22 23"),   // hacia atras
@@ -331,7 +369,7 @@ namespace Rocola
             {
                 Limpia(true); RocolaOs.PonAjuste("letra_ia", clave);
                 string m = Copia(); Suena(m);
-                Espera(() => Tabla().Contains(m, StringComparison.Ordinal) && (clave == "0" || Tabla().Contains("\t31\t", StringComparison.Ordinal)), 120); Quieto();
+                Espera(() => Tabla().Contains(m, StringComparison.Ordinal) && (clave == "0" || Tabla().Contains("\t" + RocolaOsLetraIa.Algoritmo + "\t", StringComparison.Ordinal)), 120); Quieto();
                 RocolaOsLetra l = Actual ?? Letra(m);
                 sb.Append(clave == "0" ? "\"hoy\":[" : "],\"ia\":[");
                 bool primero = true;
@@ -367,7 +405,7 @@ namespace Rocola
             Si("mide la cancion y contesta algo que se entiende (" + (Environment.TickCount64 - t0) + " ms): " + (r != null ? (r.Segura ? "segura; " : r.Texto + "; ") + r.Resumen : "nada"), r != null);
             // y por el camino de la rocola: suena, primero la de siempre y despues la IA
             string c = Copia(); t0 = Environment.TickCount64; Suena(c);
-            bool de = Espera(() => (Actual != null && Actual.DeIa) || Tabla().Contains(c, StringComparison.Ordinal) && Tabla().Contains("\t31\tN|", StringComparison.Ordinal), 120); Quieto();
+            bool de = Espera(() => (Actual != null && Actual.DeIa) || Tabla().Contains(c, StringComparison.Ordinal) && Tabla().Contains("\t" + RocolaOsLetraIa.Algoritmo + "\tN|", StringComparison.Ordinal), 120); Quieto();
             RocolaOsLetra x = Actual, o = Letra(c);
             double suma = 0; int n = 0; for (int i = 0; x != null && i < o.Versos.Length; i++) if (o.Versos[i].Length > 0) { suma += x.Tiempos[i] - o.Tiempos[i]; n++; }
             Si("por la rocola: " + (x != null && x.DeIa ? "la letra de la IA a los " + (Environment.TickCount64 - t0) + " ms; los versos se movieron " + (suma / Math.Max(1, n)).ToString("0.00", CultureInfo.InvariantCulture) + " s de media" : "sin IA (no segura)"), de);
