@@ -686,7 +686,7 @@ V.mas=()=>{
   let h=`<h1>Más</h1><h3 style="margin-top:4px">El negocio</h3><div class="dos">${tile('ve','diario','dia','#5a45e0','Diario de la noche')}${BAN.sem?tile('ve','semana','sem','#3d6ae0','La semana'):''}</div>`;
   h+=`<h3>Tu música</h3><div class="dos">${i.subida?tile('ve','subir','sub','#2f8fe8','Subir canciones'):''}${BAN.rev?tile('ve','revisar','bus','#5a45e0','Revisar la música'):''}${BAN.esc?tile('ve','escondidas','ojo','#46508a','Escondidas'):''}${tile('ve','papelera','arc','#3d6ae0','Papelera')}</div>`;
   if(E.anuncio||i.pantalla)h+=`<h3>La pantalla</h3><div class="dos">${E.anuncio?tile('ve','anuncios','meg','#7c5cff','Anuncios del bar'):''}${i.pantalla?tile('ve','pantalla','pan','#3d6ae0','Ver la pantalla'):''}</div>`;
-  h+=`<h3>La rocola</h3><div class="dos">${tile('ve','pasa','ayu','#5a45e0','¿Qué le pasa?')}${c.cambios!=null?tile('ve','cambios','vue','#46508a','Lo que moviste'+(c.cambios?' · '+c.cambios:'')):''}${tile('ve','actualizar','act','#2f8fe8','Actualizar'+(s.puedeBajar||s.lista||s.progLista?'<br><span class="am_ ch">Hay una nueva</span>':''))}${tile('hoja','apagar','ama','#8d2f3c','Apagar o reiniciar')}${tile('ve','reabrir','ree','#46508a','Reabrir la rocola')}${tile('ve','bitacora','dia','#3d56c8','Sacar la bitácora')}${tile('ve','diagnostico','equ','#46508a','Diagnóstico')}${i.recorrido?tile('ve','recorrido','boc','#5b6cff','Recorrido de bocinas'):''}</div>`;
+  h+=`<h3>La rocola</h3><div class="dos">${tile('ve','pasa','ayu','#5a45e0','¿Qué le pasa?')}${c.cambios!=null?tile('ve','cambios','vue','#46508a','Lo que moviste'+(c.cambios?' · '+c.cambios:'')):''}${tile('ve','actualizar','act','#2f8fe8','Actualizar'+(s.puedeBajar||s.lista||s.progLista?'<br><span class="am_ ch">Hay una nueva</span>':''))}${tile('hoja','apagar','ama','#8d2f3c','Apagar o reiniciar')}${c.encender?tile('ve','encender','ama','#5a45e0','Encender desde el celular'):''}${tile('ve','reabrir','ree','#46508a','Reabrir la rocola')}${tile('ve','bitacora','dia','#3d56c8','Sacar la bitácora')}${tile('ve','diagnostico','equ','#46508a','Diagnóstico')}${i.recorrido?tile('ve','recorrido','boc','#5b6cff','Recorrido de bocinas'):''}</div>`;
   if(i.perfiles||t.agrega)h+=`<div class="t" style="margin-top:20px">${i.perfiles?fila_('ve','perfiles','per','#3d6ae0','Perfiles de la noche','Entre semana, fin de semana, evento, limpieza'):''}${t.agrega?fila_('ve','encargados','cel','#46508a','Encargados','Agregar el teléfono de un encargado'):''}</div>`;
   if(c.respaldo)h+=`<p class="pq" style="text-align:center;margin-top:18px">Último respaldo: ${esc(c.respaldo)}</p>`;
   h+=`<p class="ch" style="text-align:center;margin-top:12px">Rocola · sistema ${esc(c.version||E.version||'')}</p>`;
@@ -1004,6 +1004,16 @@ const CARGA={
   encargados:()=>{D.qr=null;D.qrMal=''}
 };
 
+/* (la 65) Encender la rocola desde el celular (Wake on LAN): los pasos y la MAC */
+TABDE.encender='mas';
+CARGA.encender=async()=>{D.enc=null;const j=await trae('api/c59/encender');if(!j)return;D.enc=j;pinta()};
+V.encender=()=>{const d=D.enc,h=cab('Encender desde el celular');
+  if(!d)return h+cargando;if(d._mal)return h+vacio('No se pudo leer.');
+  const paso=(n,t)=>`<div class="r" data-k="p${n}" style="align-items:flex-start"><b class="am_" style="font-size:22px;width:20px;flex:none">${n}</b><span class="e sube_" style="font-size:18px;line-height:1.4">${t}</span></div>`;
+  return h+(d.lista==null?'':`<div class="t" data-k="est"><div class="r"><span class="pto ${d.lista?'l1':'l3'}" style="margin:0;flex:none"></span><span class="e sube_">${d.lista?'Lista: su tarjeta de red se queda escuchando al apagarse':'Su tarjeta de red no quedó escuchando: apágala y préndela una vez'}</span></div></div>`)
+    +`<div class="t" data-k="pas">${paso(1,'Instala en tu celular una app de Wake on LAN, por ejemplo Wolow.')}${paso(2,'Con la rocola prendida y tu celular en el WiFi del bar, agrégala en esa app con esta MAC:'+(d.mac?`<b id="mac" class="num" data-fijo="${esc(d.mac)}" style="display:block;font-size:clamp(15px,7vw,27px);white-space:nowrap;margin-top:8px;user-select:all;-webkit-user-select:all">${esc(d.mac)}</b><button type="button" class="bt s" data-a="copia-mac">Copiar</button>`:'<span class="mot" style="display:block">No pude leerla: revisa el cable de red de la rocola.</span>'))}${paso(3,'Pon el botón de esa app en tu pantalla de inicio.')}${paso(4,'Para encenderla, toca ese botón y espera como un minuto: esta página vuelve a abrir.')}</div>`
+    +`<p data-k="sab">Solo funciona si la apagaste con su botón o desde el celular y sigue enchufada. Si se le corta la corriente, préndela con su botón.</p><p class="ch" data-k="bios">Si no prende: en el BIOS, la opción ErP debe estar en Disabled (así viene de fábrica).</p>`};
+
 /* ---------------------------------------------------------------- las hojas de abajo */
 const H={};
 const titH=(t,sub)=>`<h1>${t}</h1>${sub?`<p class="pq sube_">${sub}</p>`:''}`;
@@ -1035,7 +1045,7 @@ async function sonoMalLee(vez){
 H.revisa=x=>{const r=D.rv;if(!r)return titH('Revisando «'+esc(x.n)+'»','La rocola está revisando…')+cancela;
   return titH('Revisando «'+esc(x.n)+'»')+`<div class="t">${(r.pasos||[]).map(p=>`<div class="r" style="min-height:48px">${+p.ok?gi('ok','ve_'):gi('x','ro_')}<span class="e sube_">${esc(p.texto)}</span></div>`).join('')}</div><p style="font-size:18px;font-weight:650;line-height:1.35">${esc(r.final||'')}</p>${r.boton&&r.ruta?`<button type="button" class="bt" data-a="revisa-boton">${esc(r.boton)}</button>`:''}<button type="button" class="bt s" data-a="cierra">Cerrar</button>`};
 H.apagar=()=>{const q=D.ap||{},s=suena(),n=q.fila!=null?q.fila:nCola(),cr=q.creditos!=null?q.creditos:credito();
-  return titH('¿Apagar o reiniciar?',(s?'Suena «'+esc(q.suena||s.t)+'»':'No suena nada')+', hay '+n+' en la fila y '+cr+(cr==1?' crédito.':' créditos.'))+`<button type="button" class="bt s iz" data-a="reiniciar">${ic('ree')}<span>Reiniciar<small>Vuelve en 2 minutos con todo igual</small></span></button><button type="button" class="bt rr iz" data-a="apagar">${ic('ama')}<span>Apagar<small>Se borran los créditos y la fila, como con su botón. Se vuelve a prender con ese botón.</small></span></button>`+cancela};
+  return titH('¿Apagar o reiniciar?',(s?'Suena «'+esc(q.suena||s.t)+'»':'No suena nada')+', hay '+n+' en la fila y '+cr+(cr==1?' crédito.':' créditos.'))+`<button type="button" class="bt s iz" data-a="reiniciar">${ic('ree')}<span>Reiniciar<small>Vuelve en 2 minutos con todo igual</small></span></button><button type="button" class="bt rr iz" data-a="apagar">${ic('ama')}<span>Apagar<small>Se borran los créditos y la fila, como con su botón. Se vuelve a prender con ese botón.</small></span></button>`+(C().encender?'<p class="ch" data-k="enc" style="text-align:center">Para volver a encenderla desde el celular: Más → Encender desde el celular.</p>':'')+cancela};
 H.estano=()=>titH('Esta no','Se salta ahora. ¿Y después?')+[['cancion','Solo esta canción, nunca más'],['hoy','Nada de este artista por hoy'],['nunca','Nunca este artista en el infinito']].map(x=>`<button type="button" class="bt s" data-a="esta-no" data-v="${x[0]}" style="min-height:58px">${x[1]}</button>`).join('')+cancela;
 H.empieza=()=>titH('¿Con qué empezamos?','El infinito sigue por ahí. Lo que pongas después lo va guiando.')+`<div class="dos">${[['rock','Rock en español'],['ochenta','Los 80 en inglés'],['baladas','Baladas'],['cumbia','Cumbia y salsa'],['pop','Pop de ahora'],['electronica','Electrónica'],['regueton','Reggaetón'],['rancheras','Rancheras de antes']].map(x=>`<button type="button" class="bt s" data-a="empieza" data-v="${x[0]}" style="min-height:62px">${x[1]}</button>`).join('')}</div><button type="button" class="bt s" data-a="empieza" data-v="aqui">Lo que más suena aquí</button>`;
 H.fiesta=()=>{const f=C().fiesta||{},on=+f.on;
@@ -1178,6 +1188,9 @@ function rutaBoton(r){
   if(r.indexOf('api/reabrir')==0)ve('reabrir');
   else if(r.indexOf('api/sistema')==0)ve('actualizar');
   else manda(r).then(j=>{if(j)avisa('Hecho.')})}
+/* (la 65) Copiar la MAC: la página va en http (no hay navigator.clipboard); se selecciona y se copia, y si no se puede se queda seleccionada */
+A['copia-mac']=()=>{const e=$('#mac');if(!e)return;const s=getSelection(),r=document.createRange();r.selectNodeContents(e);s.removeAllRanges();s.addRange(r);let ok=false;try{ok=document.execCommand('copy')}catch(x){}
+  if(ok){s.removeAllRanges();avisa('MAC copiada')}else avisa('No se pudo copiar. La MAC quedó seleccionada: cópiala a mano.')};
 document.addEventListener('click',e=>{
   if(e.target.id=='som'){cierraHoja();return}
   const el=e.target.closest&&e.target.closest('[data-a]');

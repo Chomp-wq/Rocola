@@ -25,6 +25,9 @@ case "$1" in
 		# sistema se actualiza solo (rocola-actualiza; rocola-xp, el programa, llega con el sistema): al minuto de prender y despues cada
 		# hora (y al momento con «Buscar ahora» de Ctrl+F3 -> Actualizaciones, que llama a rocola-actualiza mirar).
 		ethtool -s eth0 wol g 2>/dev/null
+		# (28-12-2026) lo que quedo en la tarjeta («g»: escucha el encendido), para «Encender desde el celular» y la bitacora. De fondo y con tope: un
+		# ethtool que falle o tarde no estorba al arranque (entonces no hay dato y no se dice nada). Solo el renglon «Wake-on:», no «Supports Wake-on:»
+		( r=${ROCOLA_RUN:-/run}; timeout 10 ethtool eth0 2>/dev/null | sed -n 's/^[[:space:]]*Wake-on:[[:space:]]*//p' > "$r/rocola-wol.n" && mv -f "$r/rocola-wol.n" "$r/rocola-wol" ) >/dev/null 2>&1 &
 		# EL DISCO DE LA ROCOLA, QUE NO SE QUEDE «SIN REVISAR» (A4, 7-11-2026: el instalador no pudo escribir). ntfs3 marca el NTFS sucio en
 		# el disco en cuanto crea, agranda o borra un archivo, y solo lo limpia con un sync o al desmontar: un apagon en medio lo deja
 		# marcado, y entonces Windows XP pide revisarlo, el instalador no escribe y el initramfs tiene que montarlo con «force». Cada 15 s,

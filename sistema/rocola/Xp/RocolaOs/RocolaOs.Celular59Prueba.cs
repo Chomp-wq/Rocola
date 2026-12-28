@@ -40,9 +40,18 @@ namespace Rocola
             // ------------------------------------------------------------ a quien le toca cada ruta
             string[] de = { "GET buscar", "GET disco", "GET artista", "GET letra", "POST siguiente" };
             string[] no = { "POST pon-disco", "POST quita-varias", "POST aleatorio", "POST repetir", "GET apagar-que", "POST apagar", "POST reiniciar", "GET cambios",
-                "POST cambio", "GET revisa", "POST pitido", "POST enterado", "POST visto", "GET nuevo", "GET noche-hoy" };
+                "POST cambio", "GET encender", "GET revisa", "POST pitido", "POST enterado", "POST visto", "GET nuevo", "GET noche-hoy" };
             foreach (string r in de) { string[] p = r.Split(' '); si("encargado: " + r + " sí", RocolaOsTelSeguro.LeToca(p[0], "api/c59/" + p[1])); }
             foreach (string r in no) { string[] p = r.Split(' '); si("encargado: " + r + " no", !RocolaOsTelSeguro.LeToca(p[0], "api/c59/" + p[1])); }
+
+            // ------------------------------------------------------------ (la 65) encender la rocola desde el celular: lo que dejo S99rocola en /run/rocola-wol
+            string wol = RocolaOs.Run(RocolaOsEncender.Archivo); Directory.CreateDirectory(Path.GetDirectoryName(wol));
+            Func<string, string> encender = v => { if (v == null) File.Delete(wol); else File.WriteAllText(wol, v); RocolaOsEncender.Olvida(); return RocolaOsEncender.Respuesta("02:00:5e:10:00:01"); };
+            const string laMac = "\"mac\":\"02:00:5E:10:00:01\"";
+            si("encender: con «g» dice lista, con la MAC", encender("g\n") == laMac + ",\"lista\":1" && RocolaOsEncender.Renglon("g") == "la tarjeta de red quedo lista para encender la rocola por la red");
+            si("encender: con «d» dice que no quedó", encender("d\n") == laMac + ",\"lista\":0" && RocolaOsEncender.Renglon("d") == "la tarjeta de red no quedo lista (dijo d)");
+            si("encender: sin archivo, vacío o con basura, no dice nada de la tarjeta", encender(null) == laMac && encender("") == laMac && encender("ethtool: no hay\n") == laMac);
+            RocolaOsEncender.Olvida(); File.Delete(wol);
 
             // ------------------------------------------------------------ la misma orden no se hace dos veces
             int hechas = 0, cod; string m9; Action d9;
