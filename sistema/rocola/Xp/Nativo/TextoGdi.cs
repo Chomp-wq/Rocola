@@ -335,7 +335,8 @@ namespace Rocola.Nativo
                 int w;
                 if (anchos.TryGetValue(cp, out w)) return w;
                 ushort g = Glifo(cp);
-                if (g == 0 && LetraRepuesto.Va) w = (int)Math.Round(LetraRepuesto.Ancho(Sk, cp));   // (la 65) la de repuesto
+                float otra = g == 0 && LetraRepuesto.Va ? LetraRepuesto.Ancho(Sk, cp) : -1f;   // (la 65) la de repuesto
+                if (otra >= 0f) w = (int)Math.Round(otra);
                 else if (hdmx != null && g < hdmxGlifos) w = hdmx[hdmxIni + g];
                 else { float[] a = Sk.GetGlyphWidths(new ushort[] { g }); w = (int)Math.Round(a.Length > 0 ? a[0] : 0f); }
                 if (Negrita) w += 1;

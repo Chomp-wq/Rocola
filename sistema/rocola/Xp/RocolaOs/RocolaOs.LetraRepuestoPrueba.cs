@@ -18,7 +18,7 @@ namespace Rocola
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void Registra() { RocolaOsOrdenes.Si("--prueba-letra-repuesto", Prueba); }
+        internal static void Registra() { RocolaOsOrdenes.ConHilos("--prueba-letra-repuesto", Prueba); }
 
         private static int Prueba(string[] args)
         {
@@ -94,8 +94,42 @@ namespace Rocola
                     using (SKBitmap a = Pinta(larga, gdi, chica, 200)) Si(como + " " + larga.Length + " letras: se recorta dentro de su caja (hasta " + Derecha(a) + " de 200)", Derecha(a) > 100 && Derecha(a) < 199);
                 }
 
+                // (revision) un nombre copiado de una Mac trae el coreano y los acentos del kana en pedazos: sale igual que el junto, y mide igual
+                foreach (bool gdi in new[] { false, true })
+                    foreach (var k in new[] { ("coreano", "\u1107\u1169\u11B7\u1102\u1161\u11AF BTS", "\uBD04\uB0A0 BTS"), ("kana", "\u30AB\u3099\u30CF\u309A \u304B\u3099", "\u30AC\u30D1 \u304C") })
+                        using (SKBitmap a = Pinta(k.Item2, gdi, chica)) using (SKBitmap b = Pinta(k.Item3, gdi, chica))
+                            Si((gdi ? "GDI " : "GDI+ ") + k.Item1 + " en pedazos (de una Mac): sale igual que el junto", Igual(a, b));
+                {
+                    string mac = "\u1107\u1169\u11B7\u1102\u1161\u11AF \u30AB\u3099x\U0001F44D\U0001F3FDy"; int letras, lineas, todas;
+                    TextoGdiPlus.Mide(mac, chica, AjusteLetra.SuaveAjustada, SizeF.Empty, null, out todas, out lineas);
+                    bool cuadra = todas == mac.Length; string junto = LetraNueva.Junta(mac); int[] fin = { 3, 6, 7, 9, 10, 11, 12, 15 };
+                    for (int n = 1; n <= fin.Length; n++) cuadra &= LetraNueva.Sueltas(mac, junto, n) == fin[n - 1];
+                    Si("las letras que caben de un nombre en pedazos se cuentan en el nombre dado (" + junto.Length + " de " + mac.Length + ")", cuadra && junto.Length == 8);
+                    TextoGdiPlus.Mide("Juan\uFEFF", chica, AjusteLetra.SuaveAjustada, SizeF.Empty, null, out letras, out lineas);
+                    using SKBitmap a = Pinta("\uFEFFJuan", false, chica); using SKBitmap b = Pinta("Juan", false, chica);
+                    Si("la marca invisible del principio de un archivo (FEFF) no sale", Igual(a, b) && letras == 5);
+                }
+                // un texto de varios renglones, uno con tabulador o uno en arabe sigue por el camino de antes: igual y sin pedir mas memoria
+                foreach (var k in new[] { ("dos renglones", "La Puerta Negra\nLos Tigres del Norte"), ("con tabulador", "La Puerta\tNegra"), ("arabe", "\u0641\u064A\u0631\u0648\u0632") })
+                {
+                    long[] bytes = new long[2]; SKBitmap[] m = new SKBitmap[2]; float[] an = new float[2];
+                    for (int v = 0; v < 2; v++)
+                    {
+                        Pon(v == 1);
+                        using SKBitmap b = new SKBitmap(420, 90); using SKCanvas c = new SKCanvas(b); using SKPaint p = new SKPaint { Color = SKColors.White };
+                        string[] distintos = Enumerable.Range(0, 200).Select(i => k.Item2 + " " + i).ToArray();
+                        void Una(string t) { TextoGdiPlus.Escribe(c, t, chica, AjusteLetra.SuaveAjustada, p, new RectangleF(0, 0, 420, 90), null); }
+                        for (int i = 0; i < 20; i++) Una(k.Item2 + " 0");
+                        long d = GC.GetAllocatedBytesForCurrentThread(); foreach (string t in distintos) Una(t);
+                        bytes[v] = GC.GetAllocatedBytesForCurrentThread() - d; m[v] = Pinta(k.Item2, true, chica); an[v] = TextoGdiPlus.Mide(k.Item2, chica, AjusteLetra.SuaveAjustada, SizeF.Empty, null).Width;
+                    }
+                    Si(k.Item1 + ": igual y sin pedir mas memoria (" + bytes[1] + " bytes contra " + bytes[0] + ")", Igual(m[0], m[1]) && an[0] == an[1] && bytes[1] <= bytes[0] + 2048);
+                }
+                Pon(true);
+
                 // lo que la letra de siempre trae: igual pixel por pixel, sin pedir mas memoria ni tardar mas
-                string[] normales = { "Los Tigres del Norte - La Puerta Negra", "¿Quieres otra canción? ÁÉÍÓÚÑ ♫ 0123", "José José", "AC/DC & Guns N' Roses" };
+                bool nota = chica.Skia(AjusteLetra.SuaveAjustada).GetGlyph('♫') != 0 && gorda.Skia(AjusteLetra.SuaveAjustada).GetGlyph('♫') != 0;
+                string[] normales = { "Los Tigres del Norte - La Puerta Negra", "¿Quieres otra canción? ÁÉÍÓÚÑ " + (nota ? "♫" : "") + " 0123", "José José", "AC/DC & Guns N' Roses" };
                 bool iguales = true;
                 foreach (bool gdi in new[] { false, true }) foreach (Letra f in new[] { chica, gorda }) foreach (string s in normales)
                 {
@@ -123,7 +157,9 @@ namespace Rocola
                 Pon(true);
                 {
                     using SKBitmap b = new SKBitmap(420, 48); using SKCanvas c = new SKCanvas(b); using SKPaint p = new SKPaint { Color = SKColors.White };
-                    void Una() { TextoGdiPlus.Escribe(c, "방탄소년단 - 봄날", chica, AjusteLetra.SuaveAjustada, p, new RectangleF(0, 0, 420, 40), null); }
+                    foreach (string coreano in new[] { "방탄소년단 - 봄날", "Coraz\u00F3n \u2764\uFE0F \u1107\u1169\u11B7" })
+                    {
+                    void Una() { TextoGdiPlus.Escribe(c, coreano, chica, AjusteLetra.SuaveAjustada, p, new RectangleF(0, 0, 420, 40), null); }
                     for (int i = 0; i < 20; i++) Una();
                     long m = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 1000; i++) Una();
                     long por = (GC.GetAllocatedBytesForCurrentThread() - m) / 1000;
@@ -131,7 +167,30 @@ namespace Rocola
                     for (int i = 0; i < 20; i++) Otra();
                     m = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 1000; i++) Otra();
                     long normal = (GC.GetAllocatedBytesForCurrentThread() - m) / 1000;
-                    Si("un renglon en coreano ya visto: " + por + " bytes por pintada (uno en espanol: " + normal + ")", por <= normal + 64);
+                    Si("un renglon en coreano " + (coreano[0] == 'C' ? "en pedazos y con emoji " : "") + "ya visto: " + por + " bytes por pintada (uno en espanol: " + normal + ")", por <= normal + 64);
+                    }
+                }
+                // cuatro hilos a la vez (la pantalla y los que hacen portadas), desde el principio: ninguno lanza y todos pintan lo mismo
+                {
+                    string[] textos = casos.Select(k => k.s).ToArray(); byte[][] deben = textos.Select(t => { using SKBitmap b = Pinta(t, false, chica); return b.Bytes; }).ToArray();
+                    byte[][] debenGdi = textos.Select(t => { using SKBitmap b = Pinta(t, true, chica); return b.Bytes; }).ToArray();
+                    int raros = 0; string lanzo = null; Pon(true);
+                    System.Threading.Thread[] hilos = Enumerable.Range(0, 4).Select(h => new System.Threading.Thread(() =>
+                    {
+                        try
+                        {
+                            for (int i = 0; i < 300; i++)
+                            {
+                                int k = (i + h * 3) % textos.Length; bool gdi = (i + h) % 2 == 0;
+                                using Letra suya = Letra.EnPuntos("Trebuchet MS", 11f);
+                                using SKBitmap b = Pinta(textos[k], gdi, i % 3 == 0 ? suya : chica);
+                                if (!b.Bytes.AsSpan().SequenceEqual(gdi ? debenGdi[k] : deben[k])) System.Threading.Interlocked.Increment(ref raros);
+                            }
+                        }
+                        catch (Exception e) { lanzo = e.ToString(); }
+                    })).ToArray();
+                    foreach (var h in hilos) h.Start(); foreach (var h in hilos) h.Join();
+                    Si("cuatro hilos a la vez pintan lo mismo (" + raros + " distintos" + (lanzo == null ? "" : "; lanzo " + lanzo) + ")", raros == 0 && lanzo == null);
                 }
                 // lo que tarda la primera vez (abrir las letras y dibujar)
                 Pon(true);
@@ -145,6 +204,8 @@ namespace Rocola
                     Si("una letra sin cirilico lo toma de DejaVu", u != null && u != sk && g != 0);
                     u = LetraRepuesto.De(sk, 0x0628, out g);
                     Si("el arabe se deja como esta", u == sk && g == 0);
+                    using SKFont n8 = new SKFont(t, 20) { Embolden = true }; u = LetraRepuesto.De(n8, 0x1D543, out g);
+                    Si("lo que la DejaVu negrita no trae sale de la normal", u != null && g != 0);
                 }
                 if (args.Length > 0)
                 {

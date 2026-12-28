@@ -73,7 +73,7 @@ namespace Rocola.Nativo
         internal static int Sueltas(string s, string junto, int n)
         {
             if (ReferenceEquals(s, junto) || n >= junto.Length) return ReferenceEquals(s, junto) ? n : s.Length;
-            int i = 0; for (int k = 0; k < n; k++) { while (i < s.Length && LetraRepuesto.Va && LetraRepuesto.Sobra(s, i) > 0) i += LetraRepuesto.Sobra(s, i); i++; if (i < s.Length && s[i - 1] != junto[k]) i++; }
+            int i = 0; for (int k = 0; k < n; k++) { while (i < s.Length && LetraRepuesto.Va && LetraRepuesto.Sobra(s, i) > 0) i += LetraRepuesto.Sobra(s, i); if (i >= s.Length) break; char x = s[i++]; while (i < s.Length && x != junto[k]) { x = LetraRepuesto.Unida(x, s[i++]); if (x == '\0') break; } }
             return Math.Min(i, s.Length);
         }
         // si Figtree tiene TODAS las letras del texto
