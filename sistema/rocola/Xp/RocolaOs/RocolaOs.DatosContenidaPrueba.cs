@@ -91,6 +91,7 @@ namespace Rocola
 
             // ---- 3. las miniaturas: ni se escriben, ni se crea la carpeta, ni se toca el enlace del dueno
             string ntfs = Path.Combine(Path.GetDirectoryName(datos.TrimEnd('/')), "ntfs-falso");
+            if (Directory.Exists(ntfs)) Directory.Delete(ntfs, true);   // (la 65) queda junto a la carpeta de datos: lo que dejo la corrida de antes («fuera») daba un MAL falso
             Directory.CreateDirectory(ntfs);
             string mini = Path.Combine(datos, "rocola_miniaturas");
             bool enlace = false;
@@ -125,6 +126,7 @@ namespace Rocola
             Si("(control) sin lo grande contenido el indice de previas SI se escribe", File.Exists(pack));
             File.WriteAllText(marca, "/dev/sda1\n"); Decide();
             Si("el enlace sigue siendo enlace al final", (File.GetAttributes(mini) & FileAttributes.ReparsePoint) != 0);
+            try { File.Delete(mini); Directory.Delete(ntfs, true); } catch { }   // (y no se deja nada: ese enlace es de la prueba)
 
             // ---- 5. los avisos de Estado
             UnicaLuzPrueba();

@@ -255,9 +255,9 @@ namespace Rocola
             while (lo < hi)
             {
                 int m = (lo + hi) / 2;
-                if (Voraz(pal, m, f, ajuste, sf).Count <= n) hi = m; else lo = m + 1;
+                if (Voraz(pal, m, f, ajuste, sf, n).Count <= n) hi = m; else lo = m + 1;
             }
-            List<string> nuevo = Voraz(pal, hi, f, ajuste, sf);
+            List<string> nuevo = Voraz(pal, hi, f, ajuste, sf, n);
             if (nuevo.Count != n) return;
             for (int i = n - 1; i > 0; i--)
             {   // una palabra sola: se le pasa la ultima del renglon de arriba (si le quedan al menos dos y cabe)
@@ -286,13 +286,15 @@ namespace Rocola
                     r[i + 1] = abajo; r[i] = r[i].Substring(0, c);
                 }
         }
-        private static List<string> Voraz(string[] pal, int ancho, Rocola.Nativo.Letra f, AjusteLetra ajuste, FormatoTexto sf)
+        // 'tope': con uno mas ya se sabe que no caben (Parejo solo mira si pasa), y se deja de medir. (la 65) Sin esto, una letra entera en un solo verso
+        // se media completa una vez por cada ancho que se prueba, en el hilo de la pantalla
+        private static List<string> Voraz(string[] pal, int ancho, Rocola.Nativo.Letra f, AjusteLetra ajuste, FormatoTexto sf, int tope)
         {
             var r = new List<string>(); string lin = "";
             foreach (string p in pal)
             {
                 string cand = lin.Length == 0 ? p : lin + " " + p;
-                if (lin.Length > 0 && TextoGdiPlus.Mide(cand, f, ajuste, SizeF.Empty, sf).Width > ancho) { r.Add(lin); lin = p; }
+                if (lin.Length > 0 && TextoGdiPlus.Mide(cand, f, ajuste, SizeF.Empty, sf).Width > ancho) { r.Add(lin); lin = p; if (r.Count > tope) return r; }
                 else lin = cand;
             }
             if (lin.Length > 0) r.Add(lin);

@@ -67,6 +67,10 @@ namespace Rocola
             string[] var = RocolaOsLetraHornea.Parte(larga, 40f, 400);
             si("Parte: un verso corto cabe en un renglon; uno largo se parte en varios (" + var.Length + ") sin perder palabras y sin cortar ninguna", una.Length == 1 && var.Length >= 2 && var.Length <= 4 && string.Join(" ", var) == larga);
             si("Parte: no pasa de cuatro renglones aunque el verso sea enorme", RocolaOsLetraHornea.Parte(larga + " " + larga + " " + larga, 40f, 300).Length == 4);
+            // (la 65) una letra entera en un solo verso: los tres primeros renglones salen igual que con el verso cortado a 60 palabras, y sin medirla toda
+            string toda = string.Join(" ", System.Linq.Enumerable.Repeat("la musica suena toda la noche en el bar con mi gente", 400)); long t65 = System.Diagnostics.Stopwatch.GetTimestamp();
+            string[] ren65 = RocolaOsLetraHornea.Parte(toda, 40f, 700); double ms65 = System.Diagnostics.Stopwatch.GetElapsedTime(t65).TotalMilliseconds; string[] corto65 = RocolaOsLetraHornea.Parte(toda.Substring(0, 260), 40f, 700);
+            si("Parte: 4 400 palabras en un verso dan cuatro renglones, los tres primeros como siempre (" + ms65.ToString("0") + " ms)", ren65.Length == 4 && ren65[0] == corto65[0] && ren65[1] == corto65[1]);
             Console.WriteLine("   (cambio de verso " + RocolaOsLetraModelo.CambioS.ToString("0.00", CultureInfo.InvariantCulture) + " s)");
             Console.WriteLine("== " + bien + " BIEN, " + mal + " MAL");
             return mal == 0 ? 0 : 1;
