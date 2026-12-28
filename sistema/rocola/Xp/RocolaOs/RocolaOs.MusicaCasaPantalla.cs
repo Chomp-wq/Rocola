@@ -40,7 +40,7 @@ namespace Rocola
             RocolaOsMusicaCasa.Cambio += delegate
             {   // (en el hilo de quien cambia el interruptor: el telefono o la pantalla)
                 RocolaOsSpotify.CasaCambio();
-                RocolaOs.Encarga("casa-cambio", delegate { Form1 r = RocolaOs.LaRocola; if (r != null) r.RocolaOsCasaRepinta(); });
+                RocolaOs.Encarga("casa-cambio", delegate { Form1 r = RocolaOs.LaRocola; if (r != null) { r.RocolaOsC59CasaApagada(); r.RocolaOsCasaRepinta(); } });
             };
             RocolaOsCielo.PonPintor(RocolaOsCieloCapa.AntesDeLaInterfaz, new RocolaOsCasaPintor());
         }

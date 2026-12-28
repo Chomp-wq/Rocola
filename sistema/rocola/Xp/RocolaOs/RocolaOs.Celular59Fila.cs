@@ -274,7 +274,15 @@ namespace Rocola
         // ¿al acabar la que suena va otra vez ella? (g1952: entonces no se arma el relevo sin pausa con la de atras)
         private bool C59Repite() { return RocolaOsC59.Activa && c59Repetir == 2 && C59Repetible(nowPlaying) && !C59HayPagada(); }
         // (la 65) «la que suena» es cualquiera que no sea de un cliente: de telefono, del infinito o de la casa («la lista», solo lo del telefono)
-        private bool C59Repetible(PlayItem it) { return it != null && !it.IsVideo && it.Song != null && !C59Pagada(it); }
+        // (la de la casa, solo mientras la musica desde la app de Spotify este encendida: apagada, seguia repitiendose sin fin)
+        private bool C59Repetible(PlayItem it) { return it != null && !it.IsVideo && it.Song != null && !C59Pagada(it) && (!RocolaOsCasaReg.Es(it) || RocolaOsMusicaCasa.Encendida); }
+        // se apago la musica desde la app: la repeticion se corta ahora, como la que toca la app (esa la corta su hilo: RocolaOsSpotify.CasaVuelta)
+        private void RocolaOsC59CasaApagada()
+        {
+            if (RocolaOsMusicaCasa.Encendida || !RocolaOsCasaReg.Es(nowPlaying) || !RocolaOsTfNoDevuelve(nowPlaying)) return;
+            RocolaOs.Apunta(RocolaOsTelefono.Nombre, "se apago la musica desde la app de Spotify: se corta la repeticion de «" + TfTitulo(nowPlaying) + "» (sin credito)");
+            PlayNext();
+        }
         private PlayItem c59CopiaInf;   // la ultima repeticion de una del infinito (no es otra eleccion suya: RocolaOsInfMiraLoQueSuena)
         private bool RocolaOsC59NoArma() { return C59Repite(); }
         // con repetir encendido y algo que repetir, el infinito espera

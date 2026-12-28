@@ -142,9 +142,11 @@ namespace Rocola
                     cola.Clear(); f.nowPlaying = null;
                     si("repetir la lista: la del infinito no vuelve", tres(inf, 1).Item2 == 0);
                     PlayItem deCasa = mp3("repite-casa", 115); RocolaOsCasaReg.Item = deCasa;
+                    si("repetir: con la musica desde la app apagada, la de la casa no se repite", tres(deCasa, 2).Item2 == 0);
+                    RocolaOsMusicaCasa.Enciende("prueba");
                     r = tres(deCasa, 2);
                     si("repetir: la de la casa vuelve y sigue siendo de la casa (sin credito)", r.Item2 == 3 && RocolaOsCasaReg.Es(r.Item1) && !f.C59Pagada(r.Item1) && f.TfDe(r.Item1, false).NoDevuelve);
-                    RocolaOsCasaReg.Item = casaAntes;
+                    RocolaOsMusicaCasa.Apaga("prueba"); RocolaOsCasaReg.Item = casaAntes;
                     si("repetir: la de un cliente no se repite", tres(mp3("repite-cliente", 115), 2).Item2 == 0);
                     f.c59Repetir = 0;
                 }
