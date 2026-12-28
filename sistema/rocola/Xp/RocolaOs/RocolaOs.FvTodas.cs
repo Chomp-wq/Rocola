@@ -18,7 +18,7 @@ namespace Rocola
         private int rocolaOsF20Abre, rocolaOsF20Tecla;         // Environment.TickCount de cuando salio, y del ultimo boton con el abierto (0 = ninguno)
         private bool rocolaOsF20Sono, rocolaOsF20Leido;        // sonaba en el latido de antes; con estos creditos ya lo leyo alguien
         private bool rocolaOsF20Pend; private DateTime rocolaOsF20PendDesde;   // falta que alguien lo lea: sale con un boton posterior a esa hora
-        private int rocolaOsF20Latido;
+        private int rocolaOsF20Latido, rocolaOsF20Cred;
 
         // en silencio, con creditos y sin nada en la fila (con el infinito nunca queda en silencio; en la fiesta libre los creditos no hacen falta)
         private bool RocolaOsFvTodasToca()
@@ -41,9 +41,11 @@ namespace Rocola
             {
                 if (!asistenteVisible) RocolaOsFvTodasFin(false, "se cerro sin contestar");   // (Ctrl+F3, la despedida...)
                 else if (!toca) RocolaOsFvTodasFin(false, credits <= 0 ? "ya no hay creditos" : "ya suena otra");
+                else if (credits > rocolaOsF20Cred) rocolaOsF20Tecla = ahora == 0 ? 1 : ahora;   // cayo una moneda: hay alguien enfrente
                 else if (rocolaOsF20Tecla != 0) { if (unchecked(ahora - rocolaOsF20Tecla) >= RocolaOsFv.TodasDejaMs) RocolaOsFvTodasFin(true, "lo tuvo enfrente y se fue"); }
                 else if (unchecked(ahora - rocolaOsF20Abre) >= RocolaOsFv.TodasSolaMs) RocolaOsFvTodasFin(false, "nadie toco nada");
             }
+            rocolaOsF20Cred = credits;
             if (rocolaOsF20Sono && toca && !rocolaOsF20Leido) { rocolaOsF20Pend = true; rocolaOsF20PendDesde = DateTime.MinValue; }   // acaba de terminar la ultima
             else if (!toca) rocolaOsF20Pend = false;
             rocolaOsF20Sono = sono;
