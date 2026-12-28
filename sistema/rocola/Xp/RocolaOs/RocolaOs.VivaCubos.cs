@@ -393,6 +393,6 @@ namespace Rocola
             na = f > .5f ? 1f : 0f; ndy = 0f;
         }
         // g2025: donde se parte la ficha horneada
-        private static void RocolaOsVivaCortes(SKBitmap b, float a, float c, float d) { RocolaOsVivaCu.Cortes.AddOrUpdate(b, new[] { a, c, d }); if (RocolaOs.Activo) RocolaOsFichaHalo.Hornea(b); }
+        private static void RocolaOsVivaCortes(SKBitmap b, float a, float c, float d) { RocolaOsVivaCu.Cortes.AddOrUpdate(b, new[] { a, c, d }); }
     }
 }

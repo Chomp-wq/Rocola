@@ -216,9 +216,10 @@ namespace Rocola
 
             // ---- la sombra difuminada de la ficha (con el sol o la luna detras)
             {
-                SkiaSharp.SKBitmap f = HorneaFichaVitrina(new FichaVitrina { Nombre = "Disco de la lluvia", Artista = "Grupo 41", Canciones = 2 }, 500, 1024), h;
-                bool hay = RocolaOsFichaHalo.De.TryGetValue(f, out h), negra = hay, orilla = hay; int junto = 0;
-                if (hay)
+                SkiaSharp.SKBitmap f = HorneaFichaVitrina(new FichaVitrina { Nombre = "Disco de la lluvia", Artista = "Grupo 41", Canciones = 2 }, 500, 1024);
+                RocolaOsFichaHalo.Hornea(HorneaFichaVitrina(new FichaVitrina { Nombre = "Otra ficha con un nombre bastante mas largo que ese", Artista = "Otro", Canciones = 9 }, 700, 1024)).Dispose();   // (las cuentas se guardan de una a otra: no deben ensuciar la que sigue)
+                bool negra = true, orilla = true; int junto = 0;
+                using (SkiaSharp.SKBitmap h = RocolaOsFichaHalo.Hornea(f))
                     for (int y = 0; y < h.Height; y++)
                         for (int x = 0; x < h.Width; x++)
                         {
@@ -228,7 +229,7 @@ namespace Rocola
                             int fx = x * RocolaOsFichaHalo.Paso - RocolaOsFichaHalo.Margen + 2, fy = y * RocolaOsFichaHalo.Paso - RocolaOsFichaHalo.Margen + 2;
                             if (q.Alpha > 40 && fx >= 0 && fy >= 0 && fx < f.Width && fy < f.Height / 8 && f.GetPixel(fx, fy).Alpha == 0) junto++;
                         }
-                Si("la ficha lleva su sombra difuminada: negra, sin orilla y alrededor de las letras del letrero (" + junto + " puntos)", hay && negra && orilla && junto > 30);
+                Si("la ficha lleva su sombra difuminada: negra, sin orilla y alrededor de las letras del letrero (" + junto + " puntos)", negra && orilla && junto > 30);
             }
 
             Console.WriteLine();

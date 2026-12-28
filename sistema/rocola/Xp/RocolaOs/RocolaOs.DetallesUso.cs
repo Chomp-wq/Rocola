@@ -140,17 +140,19 @@ namespace Rocola
             if (n > 0) { RocolaOsFichaHaloPinta(x, y, b, alfa); stars.DrawTexturedBatch(vitTex[s], fichaSombraV, n * 2); }   // (la sombra difuminada va debajo de la orilla)
         }
 
-        // (28-12-2026) La sombra suave: la silueta de las letras difuminada (horneada una vez con la ficha, RocolaOsFichaHalo), en los mismos 9 cuadros alrededor
-        // del astro y con su misma entrada; sin astro detras no llega aqui. El letrero chico y claro, con la orilla sola, no se leia sobre la luna
+        // (28-12-2026) La sombra suave: la silueta de las letras difuminada (RocolaOsFichaHalo, horneada una vez por ficha y solo si le toca un astro detras), en
+        // los mismos 9 cuadros alrededor del astro y con su misma entrada; sin astro detras no llega aqui. El letrero chico y claro, con la orilla sola, no se leia sobre la luna
         private Tarjeta.Vtx[] fichaHaloV; private IntPtr fichaHaloTex; private int fichaHaloBw, fichaHaloBh; private float fichaHaloU, fichaHaloV1; private SkiaSharp.SKBitmap fichaHaloDe;
         private void RocolaOsFichaHaloPinta(float x, float y, SkiaSharp.SKBitmap b, float alfa)
         {
-            SkiaSharp.SKBitmap h;
-            if (!RocolaOsFichaHalo.De.TryGetValue(b, out h)) return;
-            if (fichaHaloTex == IntPtr.Zero || !ReferenceEquals(fichaHaloDe, h)) { fichaHaloTex = Upload(fichaHaloTex, ref fichaHaloBw, ref fichaHaloBh, h, out fichaHaloU, out fichaHaloV1); fichaHaloDe = h; }
+            if (!ReferenceEquals(fichaHaloDe, b))   // (ya en la tarjeta, la imagen no hace falta: se suelta al momento. Si no se pudo subir, no se insiste hasta la ficha que sigue)
+            {
+                fichaHaloDe = b;
+                using (SkiaSharp.SKBitmap h = RocolaOsFichaHalo.Hornea(b)) fichaHaloTex = Upload(fichaHaloTex, ref fichaHaloBw, ref fichaHaloBh, h, out fichaHaloU, out fichaHaloV1);
+            }
             if (fichaHaloTex == IntPtr.Zero) return;
             if (fichaHaloV == null) fichaHaloV = new Tarjeta.Vtx[2 * 9 * 6];
-            float x0 = x - RocolaOsFichaHalo.Margen, y0 = y - RocolaOsFichaHalo.Margen, w = h.Width * RocolaOsFichaHalo.Paso, al = h.Height * RocolaOsFichaHalo.Paso;
+            float x0 = x - RocolaOsFichaHalo.Margen, y0 = y - RocolaOsFichaHalo.Margen, w = fichaHaloBw * RocolaOsFichaHalo.Paso, al = fichaHaloBh * RocolaOsFichaHalo.Paso;
             int n = 0;
             for (int i = 0; i < 2; i++)
             {
@@ -180,17 +182,17 @@ namespace Rocola
     }
 
     // (28-12-2026) La silueta de la ficha, en negro, a un cuarto de tamaño y difuminada (tres pasadas de caja), con margen para que no se vea ninguna orilla.
-    // Se hornea una vez con la ficha (RocolaOsVivaCortes) y pesa unas decenas de KB
+    // Pesa unas decenas de KB; las cuentas se hacen siempre en los mismos dos arreglos (solo el hilo de la pantalla), para no dar trabajo a la limpieza de memoria
     internal static class RocolaOsFichaHalo
     {
         internal const int Paso = 4, Margen = 16;
         private const float Fuerte = 2.4f, Tope = .82f;   // cuanto se cierra la sombra y lo mas oscura que llega a ser
-        internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SkiaSharp.SKBitmap, SkiaSharp.SKBitmap> De = new System.Runtime.CompilerServices.ConditionalWeakTable<SkiaSharp.SKBitmap, SkiaSharp.SKBitmap>();
+        private static float[] a = new float[0], t = a;
 
-        internal static unsafe void Hornea(SkiaSharp.SKBitmap b)
+        internal static unsafe SkiaSharp.SKBitmap Hornea(SkiaSharp.SKBitmap b)
         {
             int w = (b.Width + 2 * Margen + Paso - 1) / Paso, h = (b.Height + 2 * Margen + Paso - 1) / Paso;
-            float[] a = new float[w * h], t = new float[w * h];
+            if (a.Length < w * h) { a = new float[w * h]; t = new float[w * h]; } else Array.Clear(a, 0, w * h);
             byte* p = (byte*)b.GetPixels(); int fila = b.RowBytes;
             for (int y = 0; y < b.Height; y++)
                 for (int x = 0; x < b.Width; x++) a[(y + Margen) / Paso * w + (x + Margen) / Paso] += p[y * fila + x * 4 + 3] / (255f * Paso * Paso);
@@ -204,7 +206,7 @@ namespace Rocola
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++) q[y * fs + x * 4 + 3] = (x == 0 || y == 0 || x == w - 1 || y == h - 1) ? (byte)0 : (byte)(Math.Min(Tope, a[y * w + x] * Fuerte) * 255f + .5f);
             s.NotifyPixelsChanged();
-            De.AddOrUpdate(b, s);
+            return s;
         }
     }
 }
