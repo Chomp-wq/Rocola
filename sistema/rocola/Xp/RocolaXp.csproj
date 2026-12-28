@@ -38,6 +38,10 @@
     <RocolaFecha Condition="'$(RocolaFecha)' == ''">$([System.DateTimeOffset]::UtcNow.ToUnixTimeSeconds())</RocolaFecha>
   </PropertyGroup>
   <ItemGroup><AssemblyMetadata Include="RocolaFecha" Value="$(RocolaFecha)" /></ItemGroup>
+  <!-- (la 65) LOS HILOS PRESTADOS DE .NET NO DAN VUELTAS ESPERANDO: al acabar un encargo, cada uno daba hasta 70 vueltas cediendo el procesador (casi 400 cambios
+       de hilo por segundo con musica) por si llegaba otro. Con 0 se duermen luego luego y Linux los despierta igual. DOTNET_ThreadPool_UnfairSemaphoreSpinLimit
+       lo cambia sin compilar. -->
+  <ItemGroup><RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.UnfairSemaphoreSpinLimit" Value="0" /></ItemGroup>
   <PropertyGroup Condition="'$(RocolaPerfil)' != 'qemu'">
     <IlcInstructionSet>x86-64-v2,avx</IlcInstructionSet>
   </PropertyGroup>
