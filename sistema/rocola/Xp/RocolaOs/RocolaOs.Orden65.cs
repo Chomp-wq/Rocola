@@ -474,11 +474,15 @@ namespace Rocola
             }
         }
 
+        // lo que entendio la ultima busqueda del celular (para sus discos, sus artistas, el orden de los grupos y lo que se le pregunta a Spotify)
+        private RocolaOsPlan65 rocolaOsO65Tel;
+
         // el celular (TfBuscaLocal): el mismo orden
         private void RocolaOsO65Telefono(string texto, B2Indice ix, SearchItem[] items, B2Consulta c, B2Analisis an, List<SearchItem> r)
         {
             if (!RocolaOsBusca65.VaMejor) return;
             RocolaOsPlan65 p = RocolaOsO65Planea(texto, ix, ref c, ref an, true);
+            rocolaOsO65Tel = p;
             List<C65> l = RocolaOsO65Locales(p, ix, items, c, an, -1, null);
             r.Clear();
             for (int i = 0; i < l.Count && i < RocolaOsB2Mostrar; i++) r.Add(l[i].It);

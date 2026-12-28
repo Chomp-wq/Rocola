@@ -240,6 +240,12 @@ namespace Rocola
                         () => RocolaOs.AjusteSiNo(RocolaOsUso.KMenu) ? 1 : 0, k => RocolaOs.PonAjuste(RocolaOsUso.KMenu, k == 1 ? "1" : "0"), fabrica: 1, clave: RocolaOsUso.KMenu),
                     UnicaB.Os("Avisos arriba, sin tapar", "Salen en la esquina, sobre la letra, y duran 5 segundos.", RocolaOsUso.KAvisos, nuevo: true),
                     UnicaB.Os("Detalles al usarla", "Las flechas pasan de página, el rojo sale del buscador y más.", RocolaOsUso.KDetalles, nuevo: true)),
+                // (la 65) los dos interruptores del buscador nuevo (aqui hay lugar: en «Lo que suena» ya no cabian)
+                UnicaTarjeta.Nueva("AL BUSCAR", unicaCLila2, 1,
+                    UnicaB.Funcion("Orden nuevo al buscar", "Primero lo que se llama como lo escrito; con dos nombres, lo de los dos.", RocolaOsBusca65.Mejor,
+                        () => !RocolaOs.AjusteSiNo("buscador2") ? "Necesita el buscador nuevo (buscador2) encendido." : null, nuevo: true),
+                    UnicaB.Funcion("Filtros al buscar", "Botones grandes: Todo, Canciones, Discos y Artistas.", RocolaOsFiltros65.Funcion,
+                        () => !buscadorPortadas ? "Necesita «Buscador con portadas» (en «Lo que suena»)." : null, nuevo: true)),
             };
         }
     }

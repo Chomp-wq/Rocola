@@ -526,6 +526,15 @@ namespace Rocola
                 bool igual = r1.Count == r2.Count; for (int i = 0; igual && i < r1.Count; i++) igual = P65Ficha(r1[i]) == P65Ficha(r2[i]);
                 si("buscar otra vez lo mismo (REGRESAR) da la misma lista aunque cambie lo que suena", igual);
             }
+            // el celular: el orden de los grupos de «Todo» (0 = se llama justo asi, 1 = empieza asi, 2 = lo demas)
+            {
+                si("celular: un disco que se llama justo asi va antes que las canciones que no", C59Grupos(2, 0, 2, -1, false).StartsWith("\"discos\"", StringComparison.Ordinal));
+                si("celular: con cancion y disco iguales, el disco va enseguida de tus canciones", C59Grupos(0, 0, 2, -1, false) == "\"local\",\"discos\",\"spotify\",\"artistas\"");
+                si("celular: lo escrito es un artista: el primero", C59Grupos(2, 2, 0, -1, false).StartsWith("\"artistas\"", StringComparison.Ordinal));
+                si("celular: sin nada igual, el orden de siempre", C59Grupos(2, 2, 2, -1, false) == "\"local\",\"spotify\",\"discos\",\"artistas\"");
+                si("celular: un nombre se compara sin acentos ni mayusculas y sin lo de entre parentesis", C59Casi("María Bonita (En Vivo)", "maria bonita") == 0 && C59Casi("Maria Bonita Y Otras", "maria bonita") == 1 && C59Casi("Farolito", "maria bonita") == 2);
+                si("celular: lo repetido es el mismo nombre del mismo artista", C59Llave("Maria Bonita - Remasterizado", "Mijares") == C59Llave("Maria Bonita", "Mijares") && C59Llave("Exitos", "Various Artists") == C59Llave("Exitos", "Artistas Varios") && C59Llave("Maria Bonita", "Mijares") != C59Llave("Maria Bonita", "Agustin Lara"));
+            }
             RocolaOsBusca65.PruebaMejor = null; RocolaOsBusca65.PruebaFiltros = null;
             if (args.Length > 0) File.WriteAllText(args[0], doc.ToString());
             Console.WriteLine("\n" + casos.Count + " busquedas\nRESULTADO: " + bien + " BIEN, " + mal + " MAL");
