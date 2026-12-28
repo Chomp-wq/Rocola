@@ -78,7 +78,7 @@ namespace Rocola
                 Que = "la cadena de sonido nueva, la unica (la A; con el modo billar, la B); sus ajustes en Ctrl+F3 -> Sonido (agudos, tono parejo, copias), Bocinas (nivel y tope de los picos) y Billar",
                 DeFabrica = true, Siempre = true, Sonido = true,
                 Arranca = f => RocolaOsCadenaVieja.Arranca(),
-                Latido = f => { f.RocolaOsLatidoAprendida(); f.RocolaOsLatidoTresFallas(); f.RocolaOsEqAutoLatido(); },   // (4-12-2026, encargo N) la estimacion de las sin medir ya aprendida antes de que se pida una (RocolaOs.CadenaNuevaEstima.cs); (la 59, punto 26) tras 3 fallas seguidas, seguir con la cola (RocolaOs.TresFallas.cs)
+                Latido = f => { f.RocolaOsLatidoAprendida(); f.RocolaOsLatidoTresFallas(); f.RocolaOsEqAutoLatido(); f.RocolaOsBillar2Latido(); },   // (4-12-2026, encargo N) la estimacion de las sin medir ya aprendida antes de que se pida una (RocolaOs.CadenaNuevaEstima.cs); (la 59, punto 26) tras 3 fallas seguidas, seguir con la cola (RocolaOs.TresFallas.cs)
                 Claves = new RocolaOsClave[]
                 {
                     RocolaOsClave.Entero(RocolaOsCadenasNuevas.ClaveNivel, -18, -30, -6, true, "cadena nueva: la sonoridad a la que va cada cancion (LUFS, BS.1770); desde la siguiente cancion"),

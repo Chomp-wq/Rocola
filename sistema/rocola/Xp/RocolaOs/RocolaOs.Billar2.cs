@@ -125,9 +125,9 @@ namespace Rocola
 
         // EL DISENO DE FONDO (al arrancar y al cambiar un ajuste): asi quien arma la cadena casi siempre lo encuentra hecho
         private static int precalentando;
-        internal static void Precalienta(int tasa)
+        internal static void Precalienta(int tasa, bool cambio = true)
         {
-            RocolaOsVivo.Cambio();   // (la 57) lo que suena lo ve y cambia al momento (RocolaOs.TecnicasVivo.cs)
+            if (cambio) RocolaOsVivo.Cambio();   // (la 57) lo que suena lo ve y cambia al momento (RocolaOs.TecnicasVivo.cs)
             if (Interlocked.Exchange(ref precalentando, 1) == 1) return;
             try
             {
@@ -150,6 +150,18 @@ namespace Rocola
 
     public partial class Form1
     {
+        // (la 65, J-4) EL DISENO DE FONDO TAMBIEN SIN LA CLAVE billar_nuevo (apagada de fabrica: es la de la seccion de Ctrl+F3, y su Arranca no corria): con el modo
+        // billar puesto, la primera cancion de cada encendido lo calculaba en el hilo de la pantalla (y ~3 MB de golpe). El latido lo pide en cuanto la
+        // configuracion esta leida, y otra vez si se pone el modo billar o cambia el corte de noche; hecho, solo compara tres numeros
+        private bool rocolaOsBillar2Pedido; private float rocolaOsBillar2PedidoHz;
+        internal void RocolaOsBillar2Latido()
+        {
+            if (!localAuto || !RocolaOsConfigLeida) return;
+            float hz = NocheCorteHz();
+            if (rocolaOsBillar2Pedido && hz == rocolaOsBillar2PedidoHz) return;
+            rocolaOsBillar2Pedido = true; rocolaOsBillar2PedidoHz = hz;
+            RocolaOsBillar2.Precalienta(44100, false);
+        }
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255

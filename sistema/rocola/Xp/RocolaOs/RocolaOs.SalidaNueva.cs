@@ -70,6 +70,9 @@ namespace Rocola
 
         // AL ARRANCAR (hilo de la pantalla, antes de ensenarse la ventana): el motor (esperando como mucho 2 s a que abra la tarjeta) y los
         // enchufes de Nativo/ y Plataforma/
+        // (la 65, J-5) lo que la pantalla espera a la primera apertura de la tarjeta: abre en 15 a 25 ms; ocupada (otro programa la tiene, EBUSY) el motor lo
+        // intenta 1,5 s, y con 2 000 la rocola se quedaba ese rato sin pintar nada. Pasado esto sigue como sin tarjeta: las canciones esperan a que abra
+        internal const int EsperaAlAbrirMs = 400;
         private static void ArrancaFuncion(Form1 f)
         {
             BuferMs = Math.Max(60, Math.Min(500, RocolaOs.AjusteEntero(ClaveBufer)));
@@ -91,7 +94,7 @@ namespace Rocola
             CalientaTablas();
             ultimoRenglon = Environment.TickCount64;
             RocolaOs.Apunta(NombreFuncion, "arranca (bufer " + BuferMs + " ms, periodo " + PeriodoMs + " ms; volumen del dueno " + VolumenDb + " dB" + (Mudo ? ", en silencio" : "") + ")");
-            bool abrio = Arranca(2000);
+            bool abrio = Arranca(EsperaAlAbrirMs);
             if (!abrio) RocolaOs.Apunta(NombreFuncion, "la tarjeta aun no abre (" + Motivo + "): las canciones esperan a que abra");
             SalidaAlsa.RocolaOsAbre = (fmt, bloque, bloques) => Abre("cancion", fmt, bloque, bloques);
             VolumenTeclas.Desvio = Teclas;
