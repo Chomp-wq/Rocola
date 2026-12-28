@@ -4,7 +4,8 @@
 # En $ROCOLA_MENTIRA_DIR/veces apunta un renglon por cada vez: «PID CABECERA».
 import os, sys, time
 if sys.argv[1:] == ["--version"]:
-    print("rocola-letra 1")
+    v = os.path.join(os.environ["ROCOLA_MENTIRA_DIR"], "version")   # (la 65: un programa mas nuevo; sin el archivo, el 1)
+    print("rocola-letra " + (open(v).read().strip() if os.path.exists(v) else "1"))
     sys.exit(0)
 if sys.argv[1:] != ["--mide"]:
     sys.exit(2)

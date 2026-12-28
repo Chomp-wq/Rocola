@@ -17,20 +17,31 @@ use std::io::Write;
 use vx::{F4, F8, Vx};
 
 /// sube cuando cambian los resultados
-const ALGORITMO: u32 = 1;
+const ALGORITMO: u32 = 2;
 
 // La letra que no es: cada verso se compara, en su sitio, contra otros pedazos de la misma letra (cancion::oye). Con la letra de
 // otra cancion casi ningun verso les gana; con la buena, la mayoria. Umbrales escogidos con pruebas/canciones.py.
 /// parte de los versos que tienen que ganarles a sus rivales para tocar la cancion
 const PARTE_GANADA: f64 = 0.32;
+/// si casi todos los versos dicen el mismo desfase, la letra es la de la cancion aunque gane menos (letras con versos cambiados)
+const ACUERDO: f64 = 0.50;
+const PARTE_CON_ACUERDO: f64 = 0.10;
+const VERSOS_ACUERDO: usize = 12;
+/// y si cada verso dice una cosa, tienen que ganar muchos mas (la unica letra ajena de 1520 que pasaba: 0,15 de acuerdo y 0,43 ganados)
+const SIN_ACUERDO: f64 = 0.20;
+const PARTE_SIN_ACUERDO: f64 = 0.50;
 /// y que la red oiga algo (mediana de «fr»; 0: clarisimo); una letra muy corta no da para comparar y se le pide mas
 const FR_CANCION: f64 = -4.5;
 const FR_CORTA: f64 = -2.8;
 const VERSOS_CORTA: usize = 6;
 /// un verso suelto no se toca si casi no se oye o si otro pedazo de la letra se oye bastante mejor en su sitio
-const FR_VERSO: f64 = -6.0;
-const GANA_VERSO: f64 = -0.75;
+const FR_VERSO: f64 = -8.0;
+const GANA_VERSO: f64 = -3.0;
 const CON_MARGEN: f64 = 5.0;
+/// cuanto mas de acuerdo tienen que quedar los versos para correr cada uno lo suyo y no todos lo mismo
+const MAS_ACUERDO: f64 = 0.10;
+/// ningun verso se mueve mas que el desfase y esto (un poco menos que MoverMaxS de RocolaOs.LetraIa.cs, que si no tira la cancion entera)
+const MOVER_MAX: f64 = 4.9;
 
 extern "C" {
     fn setpriority(que: i32, quien: u32, prio: i32) -> i32;
@@ -98,6 +109,7 @@ fn trabaja(p: entrada::Pedido) -> String {
     let palabras: Vec<Vec<String>> = p.versos.iter().map(|v| texto::palabras(&v.texto)).collect();
     let (idioma, cada) = texto::idiomas(&palabras);
     let mut v: Vec<Verso> = p.versos.iter().zip(palabras).zip(cada).map(|((v, w), i)| Verso::nuevo(v.ini, v.fin, w, i)).collect();
+    let llego: Vec<f64> = p.versos.iter().map(|q| q.ini).collect();
     cancion::arregla(&mut v);
     let mut s = Sale { usa: false, porque: "bien", idioma, desfase: 0.0, t: Vec::new(), fin: Vec::new(), u: vec![false; n], seg: vec![0.0; n] };
     for q in &v {
@@ -112,11 +124,11 @@ fn trabaja(p: entrada::Pedido) -> String {
     else if cantados == 0 { s.porque = "sin-letra"; }
     else if idioma == texto::Idioma::Otro { s.porque = "otro-idioma"; }
     else if audio.len() < 44100 || fuerza < 0.001 { s.porque = "sin-sonido"; }
-    else { oye_todo(audio, &v, &mut s); }
+    else { oye_todo(audio, &v, &llego, &mut s); }
     escribe(&s, &v, cantados)
 }
 
-fn oye_todo(audio: Vec<f32>, v: &[Verso], s: &mut Sale) {
+fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
     #[allow(unused_mut)]
     let (mut lp, mut voz): (Vec<f32>, Vec<f32>) = (Vec::new(), Vec::new());
     #[cfg(feature = "pruebas")]
@@ -137,21 +149,33 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], s: &mut Sale) {
             std::fs::write(f, lp.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
         }
     }
-    s.desfase = cancion::desfase(&lp, v);
-    let movidos: Vec<Verso> = v.iter().map(|q| Verso { ini: q.ini + s.desfase, fin: q.fin + s.desfase, palabras: q.palabras.clone(), sonidos: q.sonidos.clone(), silabas: q.silabas.clone() }).collect();
+    let mx = alinea::maximos(&lp);
+    let origen = v;
+    let (desfase, mut acuerdo) = cancion::desfase(&lp, &mx, v);
+    let mut d = vec![desfase; v.len()];
+    if acuerdo < ACUERDO {
+        // los versos no dicen todos lo mismo: ¿la letra se va corriendo, o es de otra version?
+        let mut c = cancion::camino(&lp, &mx, v);
+        let (mas, ac) = cancion::desfase(&lp, &mx, &cancion::corridos(v, &c));
+        if ac > acuerdo + MAS_ACUERDO { for x in c.iter_mut() { *x += mas; } d = c; acuerdo = ac; }
+    }
+    let movidos = cancion::corridos(v, &d);
+    d.sort_by(|a, b| a.total_cmp(b));
+    s.desfase = d[d.len() / 2];
     let v: &[Verso] = &movidos;
-    let (todo, donde) = cancion::seguida(v);
-    let o: Vec<Option<Oido>> = (0..v.len()).map(|i| cancion::oye(&lp, v, i, &todo, donde[i])).collect();
+    let o: Vec<Option<Oido>> = cancion::oye_todos(&lp, &mx, v);
     let cantado = |i: usize| v[i].sonidos.iter().any(|s| !s.is_empty());
     let mut frs: Vec<f64> = (0..v.len()).filter(|&i| cantado(i)).map(|i| o[i].as_ref().map_or(-9.0, |x| x.fr)).collect();
     frs.sort_by(|a, b| a.total_cmp(b));
     let n = frs.len();
     let mediana = (frs[(n - 1) / 2] + frs[n / 2]) * 0.5;
     let ganados = o.iter().flatten().filter(|x| x.gana > 0.0).count() as f64 / n as f64;
-    s.porque = if mediana < if n < VERSOS_CORTA { FR_CORTA } else { FR_CANCION } { "no-se-oye" } else if ganados < PARTE_GANADA { "letra-no-coincide" } else { "bien" };
+    let parte = if n >= VERSOS_ACUERDO && acuerdo >= ACUERDO { PARTE_CON_ACUERDO } else if n >= VERSOS_CORTA && acuerdo < SIN_ACUERDO { PARTE_SIN_ACUERDO } else { PARTE_GANADA };
+    s.porque = if mediana < if n < VERSOS_CORTA { FR_CORTA } else { FR_CANCION } { "no-se-oye" } else if ganados < parte { "letra-no-coincide" } else { "bien" };
     s.usa = s.porque == "bien";
     #[cfg(feature = "pruebas")]
     if de_prueba("ROCOLA_LETRA_DATOS").is_some() {
+        eprintln!("CANCION {mediana:.3} {ganados:.3} {acuerdo:.3}");
         for (i, x) in o.iter().enumerate() {
             if let Some(x) = x {
                 eprintln!("DATO {i} {:.4} {:.4} {} {}", x.fr, x.gana, v[i].sonidos.iter().map(|p| p.len()).sum::<usize>(), x.t.iter().map(|t| format!("{t:.3}")).collect::<Vec<_>>().join(","));
@@ -172,23 +196,29 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], s: &mut Sale) {
         }
     }
     let primero = |t: &[f64]| t.iter().cloned().find(|x| x.is_finite());
+    // la rocola no acepta un verso que se fue mas lejos que esto (ni que empiece antes que el anterior): ese verso no se da, la cancion si
+    let mut ant = 0.0f64;
+    for i in 0..v.len() {
+        if !s.u[i] { continue; }
+        let a = primero(&s.t[i]).unwrap_or(v[i].ini);
+        if (a - llego[i]).abs() > s.desfase.abs() + MOVER_MAX { s.u[i] = false; (s.t[i], s.fin[i]) = cancion::estimado(&v[i]); continue; }
+        if a < ant { for x in s.t[i].iter_mut().filter(|x| x.is_finite()) { *x = x.max(ant); } }
+        ant = ant.max(a);
+    }
     for i in 0..v.len() {
         if !s.u[i] { continue; }
         let sig = (i + 1..v.len()).find_map(|k| primero(&s.t[k]));
         let (a, ultimo) = (primero(&s.t[i]).unwrap_or(v[i].ini), o[i].as_ref().unwrap().ultimo);
         let tope = sig.map_or(f64::MAX, |x| x);
         let mut f = cancion::acaba(&voz, a, ultimo, tope);
-        if let Some(x) = sig { if x - f < 0.3 && x > a { f = x; } }
+        // (el que sigue, si no se oyo, puede venir con hora de despues del final de la cancion)
+        if let Some(x) = sig { if x - f < 0.3 && x > a { f = x.min(mx.len() as f64 * RES).max(f); } }
         s.fin[i] = f;
     }
     if s.usa && !s.u.iter().any(|&u| u) { s.usa = false; s.porque = "no-se-oye"; }
     // si la cancion no se toca, los estimados quedan con los tiempos que llegaron
     if !s.usa {
-        for (i, q) in v.iter().enumerate() {
-            let (t, f) = cancion::estimado(q);
-            s.t[i] = t.iter().map(|x| x - s.desfase).collect();
-            s.fin[i] = f - s.desfase;
-        }
+        for (i, q) in origen.iter().enumerate() { (s.t[i], s.fin[i]) = cancion::estimado(q); }
         s.desfase = 0.0;
     }
 }
@@ -214,7 +244,7 @@ fn escribe(s: &Sale, v: &[Verso], cantados: usize) -> String {
             ant = *x;
             r += &format!(" {x:.3}");
         }
-        r += &format!(" {:.3}\n", fin.max(ant + 0.01));
+        r += &format!(" {:.3}\n", fin.max(0.0).max(ant + 0.01));
     }
     r
 }
