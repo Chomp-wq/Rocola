@@ -89,6 +89,7 @@ namespace Rocola
             RocolaOsMetar.Estacion e2 = RocolaOsMetar.Estacion.DeTexto(e.Texto());
             Si("rocola_clima_estacion.txt: lo escrito se lee igual", e2 != null && e2.Id == "MMGL" && Math.Abs(e2.Lat - 20.523) < 1e-4 && e2.Buscada == ahora);
             Si("se recuerda una semana: a los 6 dias no se busca otra, a los 8 si", !e.Vieja(ahora.AddDays(6), 20.6, -103.3) && e.Vieja(ahora.AddDays(8), 20.6, -103.3));
+            Si("guardada con la hora adelantada un mes: al corregirse, se busca otra vez; por unas horas, no", e.Vieja(ahora.AddDays(-30), 20.6, -103.3) && !e.Vieja(ahora.AddHours(-6), 20.6, -103.3));
             Si("si el bar se mueve mas de ~1 km (0,02 grados) o la estacion queda a mas de 40 km, se busca otra", e.Vieja(ahora, 20.62, -103.3) && e.Vieja(ahora, 21.2, -103.3) && !e.Vieja(ahora, 20.605, -103.3));
             RocolaOsMetar.Estacion ninguna = new RocolaOsMetar.Estacion { Id = "", BarLat = 20.6, BarLon = -103.3, Buscada = ahora };
             Si("«ninguna cerca» se vuelve a mirar a las 6 h, no antes", !ninguna.Vieja(ahora.AddHours(5), 20.6, -103.3) && ninguna.Vieja(ahora.AddHours(7), 20.6, -103.3));

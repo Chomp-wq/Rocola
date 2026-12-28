@@ -171,11 +171,11 @@ namespace Rocola
         private void C59VistosGuarda()
         {
             StringBuilder s = new StringBuilder(c59NuevoVisto ? "nuevo63\n" : "");
-            foreach (KeyValuePair<string, long> e in c59Enterados) if (DateTime.Now.Ticks - e.Value < TimeSpan.FromHours(12).Ticks) s.Append(e.Key).Append('|').Append(e.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            foreach (KeyValuePair<string, long> e in c59Enterados) if (Math.Abs(DateTime.Now.Ticks - e.Value) < TimeSpan.FromHours(12).Ticks) s.Append(e.Key).Append('|').Append(e.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
             C59Escribe(C59Vistos, s.ToString());
         }
         private bool C59VistoNuevo() { C59VistosLee(); return c59NuevoVisto; }
-        private bool C59Oculto(string id) { C59VistosLee(); long t; return c59Enterados.TryGetValue(id, out t) && DateTime.Now.Ticks - t < TimeSpan.FromHours(12).Ticks; }
+        private bool C59Oculto(string id) { C59VistosLee(); long t; return c59Enterados.TryGetValue(id, out t) && Math.Abs(DateTime.Now.Ticks - t) < TimeSpan.FromHours(12).Ticks; }   // (la 65: Abs) un «Enterado» con la hora adelantada, ya corregida, escondia ese aviso hasta esa fecha
         private long c59VigMs = long.MinValue / 2; private C59Aviso c59VigAviso; private bool c59SinMusica;
         // lo que dejan en /run el lanzador y el arranque (se mira cada 5 s)
         private void C59MiraRun(DateTime ahora)

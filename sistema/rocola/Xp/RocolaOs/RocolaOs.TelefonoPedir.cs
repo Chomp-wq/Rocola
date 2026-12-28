@@ -460,7 +460,7 @@ namespace Rocola
                     if (!q.TryGetValue("id", out v) || v == null) { codigo = 400; mal = "Falta la canción."; return null; }
                     return RocolaOsTfPoner(nombre, v, out codigo, out mal);
                 }
-                case "saltar": return RocolaOsTfSalta(nombre, out codigo, out mal);
+                case "saltar": q.TryGetValue("que", out v); return RocolaOsTfSalta(nombre, v, out codigo, out mal);
                 case "regresar": return RocolaOsTfRegresa(nombre, out codigo, out mal);
                 case "mover":
                 {
@@ -645,9 +645,20 @@ namespace Rocola
         // SALTAR: como el boton de la rocola; una de un cliente saltada antes de su mitad devuelve su credito. (la 59, ERRORES-59 punto 23) Las de Spotify
         // tambien: antes se saltaba su devolucion creyendo que la hacia su nucleo, y el nucleo nunca devuelve una que corta la rocola; ahora la regla
         // la dice su fuente (SaltoDevuelve: la misma de antes de la mitad, y tambien si aun no sonaba nada), y el credito vuelve aqui como el de una MP3
-        private string RocolaOsTfSalta(string nombre, out int codigo, out string mal)
+        // (la 65, D-2) «que»: la cancion que la pagina ensenaba al apretar. Si ya no es la que suena (otro telefono la salto antes, o acabo sola en ese momento) no se
+        // salta la nueva, que nadie quiso quitar: se contesta con el estado de ahora y el telefono la ensena. Sin «que» (una pagina de antes), como siempre
+        internal static bool TfEsOtra(string que, string suena)
+        {
+            return !string.IsNullOrEmpty(que) && !string.IsNullOrEmpty(suena) && que != System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(suena));
+        }
+        private string RocolaOsTfSalta(string nombre, string que, out int codigo, out string mal)
         {
             codigo = 200; mal = null;
+            if (nowPlaying != null && TfEsOtra(que, TfTitulo(nowPlaying)))
+            {
+                RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» quiso saltar «" + RocolaOsVida.Limpia(que.Length > 80 ? que.Substring(0, 80) : que) + "», que ya no suena: no se salta «" + TfTitulo(nowPlaying) + "»");
+                return TfRespuesta("\"resultado\":{\"ok\":true}");
+            }
             string no = TfNoSalta(); if (no != null) { codigo = 409; mal = no; return null; }
             PlayItem c = nowPlaying;
             string titulo = c != null ? TfTitulo(c) : "";

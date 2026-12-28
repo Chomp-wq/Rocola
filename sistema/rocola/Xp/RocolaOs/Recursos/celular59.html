@@ -119,7 +119,7 @@ input[type=file]::file-selector-button{min-height:44px;border:0;border-radius:12
 .rp #v{display:flex;flex-direction:column;overflow:hidden;padding:max(4px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 #v.su{animation:su .26s cubic-bezier(.2,.8,.3,1)}@keyframes su{from{transform:translateY(100%)}}
 .rh{display:flex;align-items:center;gap:13px;position:relative;padding:18px 0 0;touch-action:none;flex:none;min-height:62px}.rh:before{content:"";position:absolute;top:5px;left:50%;margin-left:-20px;width:40px;height:5px;border-radius:9px;background:rgba(255,255,255,.3)}
-.rm{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin-top:12px}.rm .tres{flex:none}.rt{flex:none;margin:12px 0 0;gap:8px}.rt h2{margin:0;font-size:19px;white-space:nowrap;flex:none}.rt .pq{flex:1;text-align:right;white-space:nowrap}
+.rm{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin-top:12px}.rm .tres{flex:none}.rt{flex:none;margin:12px 0 0;gap:0 8px;flex-wrap:wrap}.rt h2{margin:0;font-size:19px;white-space:nowrap;flex:none}.rt .pq{flex:1 0 auto;text-align:right;white-space:nowrap}
 .rl{flex:1 1 0;min-height:0;position:relative;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:0 -20px;padding:8px 20px 34px;-webkit-mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(transparent,#000 12px,#000 calc(100% - 34px),transparent)}
 .rl #lista .ca{transition:none}.rl.mu #lista .ca:not(.ag){transition:transform .16s}
 .rg{flex:1 1 0;min-height:0;touch-action:none;display:flex;align-items:center;justify-content:center;container-type:size}.rg .po{width:min(100cqw,100cqh);height:auto;aspect-ratio:1;border-radius:20px;box-shadow:0 0 0 1px rgba(255,255,255,.13),0 20px 50px rgba(0,0,0,.6)}.rg.qu .po{opacity:.45}.rm .tit,.rm .tit+.pq{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;position:relative;z-index:1}.rm .tit+.pq{-webkit-line-clamp:2}[data-k=tit]{position:relative;z-index:1}/* (la sombra de la portada no cae sobre el titulo) */
@@ -213,11 +213,11 @@ function conexion(ok){
   if(ok){caidos=0;$('#tel').classList.remove('sinred')}else{caidos++;if(caidos>=2)$('#tel').classList.add('sinred')}}
 async function pide(ruta,metodo,q){
   if(fuera)return null;
-  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ruta=='api/estado'?5000:12000);   /* la lectura de cada rato no se queda colgada */
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ruta=='api/estado'?5000:12000);if(ruta=='api/estado')D.acE=ac;   /* la lectura de cada rato no se queda colgada */
   const s=qs(q);let r,j={};
   try{r=await fetch(B+ruta+(s?(ruta.indexOf('?')<0?'?':'&')+s:''),{method:metodo||'GET',cache:'no-store',signal:ac.signal});
-    if(r.status!=401)try{j=await r.json()}catch(e){if(ac.signal.aborted)throw e}}   /* (el reloj sigue hasta tener el cuerpo entero: si se corta a medias, tampoco se queda colgada) */
-  catch(e){clearTimeout(t);conexion(false);if((!metodo||metodo=='GET')&&ruta!='api/estado')D.reintenta=true;return null}
+    if(r.status!=401)try{j=await r.json()}catch(e){if(ac.signal.aborted||r.ok)throw e}}   /* (el reloj sigue hasta tener el cuerpo entero: si se corta a medias, tampoco se queda colgada; y una buena que llega cortada es como si no hubiera llegado: con ella vacia se leia «No encontré nada» o «no tiene letra») */
+  catch(e){clearTimeout(t);if(!D.otraVez||ruta!='api/estado')conexion(false);if((!metodo||metodo=='GET')&&ruta!='api/estado')D.reintenta=true;return null}
   clearTimeout(t);
   if(r.status==401){quitado();return null}
   conexion(true);return{st:r.status,j:j||{}}}
@@ -230,9 +230,13 @@ function estado(j){
   else{const t=tiempo(),dp=ta&&t&&ta.pos!=null&&t.pos!=null?ta.pos-t.pos:0,o=oye(),d_o=oa!=null&&o!=null?oa-o:0,cp=Math.abs(dp)<2.5,cq=Math.abs(d_o)<1;
     if(clavada()){if(dp&&cp)fijaTiempo(ta,cq?oa:o)}else{co.en=Date.now();if(cp)co.p=dp;if(cq)co.o=d_o}}
   pinta()}
-async function lee(){
-  if(document.hidden||leyendo||fuera)return;leyendo=true;
+/* ya: se acaba de desbloquear el telefono, o volvio el WiFi. La lectura que iba en camino casi nunca llega (hasta 7 s ensenando la cancion de antes): se suelta y se pide otra */
+async function lee(ya){
+  if(document.hidden||fuera)return;
+  if(leyendo){if(ya&&D.acE){D.otraVez=1;D.acE.abort()}return}
+  leyendo=true;
   const s=seq,r=await pide('api/estado');leyendo=false;
+  if(D.otraVez){D.otraVez=0;if(!r){lee();return}}
   if(r&&s==seq&&!vuelo)estado(r.j)
   /* volvio la red: la vista abierta que se quedo sin leer se vuelve a pedir */
   if(r&&D.reintenta){D.reintenta=false;if(vista()=='escondidas'){escCarga();if(D.escQ&&!D.halla)escBusca(D.escQ)}   /* (sin borrar lo buscado; lo escrito sin red se busca ya) */
@@ -455,7 +459,7 @@ V.inicio=()=>{
   const abre=BAN.rep&&E.c59&&!esEnc()?' data-a="rep" role="button" tabindex="0" aria-label="Abrir el reproductor"':'';
   h+=`<div data-k="tapa" class="tapa"${abre}>${poS(s,0,'gra'+(porque||(fi&&+fi.on)?' chi':''),1)}${pa?`<div class="enp" data-k="enp" role="status">${ic('pau')}<b>En pausa</b><span class="num" style="font-size:14px">${pausaHace()}</span></div>`:''}</div>`;
   h+=`<div class="f" data-k="tit" style="margin-top:14px;gap:10px"><div class="e"${abre}><div class="tit">${s?esc(s.t):'No suena nada'}</div><div class="pq" style="font-size:17px">${s?esc(s.a):'Pon una canción cuando quieras.'}</div>${s?`<div class="ch">${esc(DEQ[s.de]||DEQ.cliente)}</div>`:''}</div>${s&&E.c59?`<button type="button" class="red" data-a="${abre?'rep':'ve'}" data-v="letra" aria-label="Letra">${ic('let')}</button>`:''}</div>`;
-  h+=abre&&s?`<div data-k="avb"${abre} style="cursor:pointer;margin-bottom:-6px;padding-bottom:6px">${barraCancion(s)}</div>`:barraCancion(s);
+  h+=abre&&s?`<div data-k="avb"${abre} style="cursor:pointer;margin-bottom:-14px;padding-bottom:14px">${barraCancion(s)}</div>`:barraCancion(s);
   if(porque)h+=`<div class="f" data-k="porque" style="gap:8px;margin:8px 0 4px;flex-wrap:wrap"><span class="e pq" style="font-size:14px;line-height:1.25;min-width:120px">∞ ${inf.antes?esc(inf.antes)+'<br><b style="color:var(--tx)">«'+esc(porque)+'»</b>':'<b style="color:var(--tx)">'+esc(porque)+'</b>'}</span><button type="button" class="pil" data-a="mas-asi">${gi('ok','ve_')}Más así</button><button type="button" class="pil" data-a="hoja" data-v="estano">${gi('x','ro_')}Esta no</button></div>`;
   if(p){
     const pf_=fiestaPausa();if(!pf_)D.ponCentro=1;else if(D.ponCentro){D.ponCentro=0;D.pauSale=performance.now()}
@@ -858,7 +862,7 @@ const anDe=A=>({on:A.on,texto:A.texto,dias:A.dias,desde:A.desde,hasta:A.hasta});
 V.anuncios=()=>{const A_=E.anuncio;if(!A_)return cab('Anuncios del bar')+vacio('Los anuncios están apagados en esta rocola.');
   const v=D.an||anDe(A_),t=anLimpia(v.texto).replace(/ $/,'');
   const est=D.an&&v.on!=A_.on?(v.on?'Encendido':'Apagado')+' · sin guardar':A_.on?(A_.sale?'Encendido · sale ahora':'Encendido · '+anResumen(A_).replace(/\.$/,'').toLowerCase()):'Apagado';
-  const hora=(k,l)=>`<div class="f" style="gap:8px;margin:8px 0"><span class="e">${l}</span><button type="button" class="red" data-a="an-hora" data-k2="${k}" data-v="-30" aria-label="${l}: antes">−</button><b class="num" style="min-width:84px;text-align:center;font-size:18px">${hhmm(v[k])}</b><button type="button" class="red" data-a="an-hora" data-k2="${k}" data-v="30" aria-label="${l}: después">+</button></div>`;
+  const hora=(k,l)=>`<div class="f" style="gap:8px;margin:8px 0"><span class="e" style="min-width:min-content">${l}</span><button type="button" class="red" data-a="an-hora" data-k2="${k}" data-v="-30" aria-label="${l}: antes">−</button><b class="num" style="width:84px;min-width:max-content;text-align:center;font-size:18px">${hhmm(v[k])}</b><button type="button" class="red" data-a="an-hora" data-k2="${k}" data-v="30" aria-label="${l}: después">+</button></div>`;
   return cab('Anuncios del bar','Un aviso tuyo en la pantalla de la rocola. Nunca sale mientras alguien está eligiendo.')+`<div class="t" data-k="on" style="padding:8px 14px"><div class="f"><div class="e"><b>Anuncio</b><div class="pq">${esc(est)}</div></div>${sw(v.on,'an-on','Anuncio encendido')}</div></div><div data-k="tx"><h3>Texto</h3><input type="text" id="anTx" class="cam" data-fijo="anTx" value="${esc(v.texto)}" maxlength="120" placeholder="2x1 en cervezas hasta las 9" autocomplete="off" aria-label="Texto del anuncio"></div><p class="ch num" data-k="n" style="text-align:right">${anLetras(t)} de ${A_.max} letras</p><div class="ban" data-k="pv" style="justify-content:center">${gi('meg','am_')}<b class="sube_">${esc(t||'Tu anuncio')}</b></div><h3 data-k="hd">Días</h3><div class="f" data-k="dias" style="gap:3px;margin:0">${DL.map((d,i)=>`<button type="button" class="mo${v.dias&(1<<i)?' s':''}" data-a="an-dia" data-v="${i}" aria-label="${DN[i]}" aria-pressed="${!!(v.dias&(1<<i))}">${d}</button>`).join('')}</div><div class="t" data-k="hs">${hora('desde','Desde las')}${hora('hasta','Hasta las')}<p class="pq">${esc(anResumen(v))}</p></div><button type="button" class="bt" data-k="g" data-a="an-guarda">Guardar</button>`};
 function anCambia(f){const A_=E.anuncio;if(!A_)return;D.an=D.an||anDe(A_);f(D.an);pintaYa()}
 /* perfiles */
@@ -898,6 +902,7 @@ V.pantalla=()=>{const p=E.ideas&&E.ideas.pantalla;
 function pantallaFoto(){
   if(vista()!='pantalla'){clearInterval(pantT);return}
   if(document.hidden)return;const im=$('#pimg');if(!im)return;
+  if(!im.complete&&Date.now()-D.pantEn<12000)return;D.pantEn=Date.now();   /* con el WiFi lento, pedir otra cada 3 s cortaba la que venia: no llegaba ninguna */
   im.onload=()=>{im.style.display='block';D.pantTx='Se renueva cada 3 segundos.';pinta()};
   im.onerror=()=>{im.style.display='none';D.pantTx='';pinta()};
   im.src=B+'api/pantalla.jpg?t='+Date.now()}
@@ -1001,7 +1006,7 @@ const titH=(t,sub)=>`<h1>${t}</h1>${sub?`<p class="pq sube_">${sub}</p>`:''}`;
 const cancela=`<button type="button" class="bt s" data-a="cierra">Cancelar</button>`;
 H.confirma=x=>titH(esc(x.t),esc(x.x))+`<button type="button" class="bt" data-a="confirma-si">${esc(x.si||'Sí')}</button>`+cancela;
 H.campo=x=>titH(esc(x.t),esc(x.x))+(x.err?`<p class="mot">${esc(x.err)}</p>`:'')+`<input type="text" id="campo" class="cam" data-fijo="campo" value="${esc(x.ini)}" aria-label="${esc(x.t)}" autocomplete="off"><button type="button" class="bt" data-a="campo-si">${esc(x.si)}</button>`+cancela;
-H.noche=()=>{const n=E.noche||{};const paso=(a,l,val)=>`<div class="f" style="gap:8px;margin:12px 0"><b class="e">${l}</b><button type="button" class="red" data-a="${a}" data-v="-1" aria-label="${l}: menos">−</button><b class="num" style="min-width:92px;text-align:center;font-size:18px">${val}</b><button type="button" class="red" data-a="${a}" data-v="1" aria-label="${l}: más">+</button></div>`;
+H.noche=()=>{const n=E.noche||{};const paso=(a,l,val)=>`<div class="f" style="gap:8px;margin:12px 0"><b class="e" style="min-width:min-content">${l}</b><button type="button" class="red" data-a="${a}" data-v="-1" aria-label="${l}: menos">−</button><b class="num" style="width:92px;min-width:max-content;text-align:center;font-size:18px">${val}</b><button type="button" class="red" data-a="${a}" data-v="1" aria-label="${l}: más">+</button></div>`;
   return titH('Modo noche','Baja el volumen de noche, por los vecinos.')+`<div class="f"><b class="e">${n.on?'Encendido':'Apagado'}</b>${sw(n.on,'noche','Modo noche')}</div>`+(n.on&&E.c59&&E.c59.fiesta&&+E.c59.fiesta.on?'<p class="pq">No baja mientras dura la fiesta.</p>':'')+paso('n-desde','Empieza a las',esc(picoHoras(n.textoDesde)))+paso('n-pct','Se oye al',(n.pct||0)+' %')+`<button type="button" class="bt s" data-a="n-probar">${n.prueba>0?'Quitar la prueba':'Probar ahora'}</button>${n.prueba>0?'<p class="ch">Se quita sola a los 30 minutos.</p>':''}`};
 H['opc-fila']=x=>{const q=cola()[x.i];if(!q||q.k!=x.k)return titH('Esa canción ya cambió de lugar')+cancela;const n=P().cola.length;
   return `<div class="f" style="gap:12px;margin-bottom:8px">${poS(q,58)}<div class="e"><b class="n2" style="font-size:18px">${esc(q.t)}</b><span class="pq">${esc(q.a)}</span></div></div><div class="t" style="margin:0">${q.i>0?`<button type="button" class="r" data-a="f-sig">${gi('arr','am_')}<b class="e">Que sea la siguiente</b></button><button type="button" class="r" data-a="f-mueve" data-v="-1">${gi('arr','am_')}<b class="e">Subir un lugar</b></button>`:''}${q.i<n-1?`<button type="button" class="r" data-a="f-mueve" data-v="1">${gi('aba','am_')}<b class="e">Bajar un lugar</b></button>`:''}${!esEnc()?`<button type="button" class="r" data-a="f-quita">${gi('bas','ro_')}<b class="e">Quitar de la fila</b></button>`:''}</div>`+cancela};
@@ -1050,14 +1055,14 @@ const A={
   cierra:()=>cierraHoja(),
   tab:el=>pestana(el.dataset.v),
   ve:el=>ve(el.dataset.v),
-  hoja:el=>{const v=el.dataset.v;if(v=='apagar'){D.ap=null;trae('api/c59/apagar-que').then(j=>{if(j&&!j._mal){D.ap=j;pinta()}})}if(v=='algo'){D.algo='';D.smTodas=null;D.smUrl=null;if(!esEnc())trae('api/sonomal').then(j=>{if(j&&j.todas){D.smTodas=j.lista;pinta()}})}if(v=='fiesta')D.libre=null;hoja(v)},
+  hoja:el=>{const v=el.dataset.v;if(v=='apagar'){D.ap=null;trae('api/c59/apagar-que').then(j=>{if(j&&!j._mal){D.ap=j;pinta()}})}if(v=='algo'){D.algo='';D.smTodas=null;D.smUrl=null;if(!esEnc())trae('api/sonomal').then(j=>{if(j&&j.todas){D.smTodas=j.lista;pinta()}})}if(v=='fiesta')D.libre=null;if(v=='estano')D.estaNo=(suena()||{}).t||'';hoja(v)},
   rep:el=>{const m=el.dataset.v=='letra'?'letra':'fila',an=pila[dep-1];if(!BAN.rep||!E.c59)return m=='letra'?ve('letra'):pestana('inicio');if(vista()=='rep')return;D.dedo=0;
     if(!hojaAct()&&an&&an.v=='rep'){an.x.m=m;return atras()}   /* (se vino de el: se regresa, no se abre otro encima) */
     ve('rep',{m:m})},
   'rep-ve':el=>{const n=nodoVista(),v=el.dataset.v,ya=D.clicEn;if(n.v!='rep'||D.veUl==v&&ya-D.veEn<500)return;D.veUl=v;D.veEn=ya;guarda();n.x.m=n.x.m==v?'tapa':v;enLetra=-1;D.dedo=0;alEntrar();pintaYa();rueda0()},
   'rep-baja':()=>repBaja(),
   'poner-ir':()=>{if(vista()!='buscar')ve('buscar');const q=$('#q');if(q&&!S.q)q.focus({preventScroll:true})},
-  saltar:()=>{const p=P();if(!p)return;if(!p.salta){avisa(esc(p.motivoSalta||'Ahora no se puede saltar.'));return}vibra();manda('api/pedir/saltar')},
+  saltar:()=>{const p=P();if(!p)return;if(!p.salta){avisa(esc(p.motivoSalta||'Ahora no se puede saltar.'));return}vibra();const s=suena();manda('api/pedir/saltar',{que:s?s.t:''})},
   regresar:()=>{const p=P();if(!p)return;if(!p.regresa){avisa(esc(p.motivoRegresa||'No hay canción anterior.'));return}vibra();manda('api/pedir/regresar')},
   infinito:()=>{const c=C(),p=P(),on=+(c.inf?c.inf.on:p.inf.on)?0:1;manda('api/pedir/infinito',{on:on},()=>{if(c.inf)c.inf.on=on;if(p.inf)p.inf.on=on})},
   animo:el=>{const n=+el.dataset.v,c=C(),p=P();manda('api/pedir/infinito',{animo:n},()=>{if(c.inf)c.inf.animo=n;if(p.inf)p.inf.animo=n})},
@@ -1078,7 +1083,7 @@ const A={
   'ayuda-no':()=>{D.ayuda=false;pinta()},
   'ayuda-so':el=>{D.iphone=el.dataset.v=='1';pinta()},
   'mas-asi':()=>manda('api/c59/inf/mas-asi').then(j=>{if(j)avisa('<b>Anotado.</b> Vienen más como esta')}),
-  'esta-no':el=>{const q=el.dataset.v;cierraHoja();manda('api/c59/inf/esta-no',{que:q}).then(j=>{if(j)avisa('Listo')})},
+  'esta-no':el=>{const q=el.dataset.v;cierraHoja();manda('api/c59/inf/esta-no',{que:q,cual:D.estaNo||''}).then(j=>{if(j)avisa('Listo')})},
   'nunca-quita':el=>manda('api/c59/inf/nunca-quita',{id:el.dataset.id}),
   otras:()=>manda('api/c59/inf/otras'),
   sube:el=>manda('api/c59/inf/sube',{id:el.dataset.id}).then(j=>{if(j)avisa('<b>Subió a la fila</b>')}),
@@ -1292,8 +1297,8 @@ setInterval(()=>{
   if(document.hidden||fuera)return;vez++;lee();
   if(vista()=='sec'&&!arrastre&&!hojaAct())ajCarga(false);
   if(vista()=='revisar'&&vez%4==0)revCarga()},2500);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)lee()});
-addEventListener('online',()=>lee());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)lee(1)});
+addEventListener('online',()=>lee(1));
 if(/[?&]nuevo=1/.test(location.search)){D.ayuda=true;D.iphone=/iPhone|iPad|iPod/.test(navigator.userAgent);try{history.replaceState(null,'',B)}catch(e){}}
 history.replaceState({n:0},'');
 $('#v').addEventListener('scroll',function(){this.classList.toggle('baja',this.scrollTop>6)},{passive:true});

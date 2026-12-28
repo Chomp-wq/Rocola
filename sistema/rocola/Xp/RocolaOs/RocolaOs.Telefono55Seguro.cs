@@ -186,6 +186,8 @@ function t55hex(b){var s='';for(var i=0;i<b.length;i++)s+=(b[i]<16?'0':'')+b[i].
 var K=t55sha(t55bytes(h)),of=window.fetch?window.fetch.bind(window):null,nums=[],numsT=0,pend=null;
 window.T55H=K;window.T55hmac=t55hmac;window.T55bytes=t55bytes;
 function deNum(p){return p.indexOf('/e/')==0?'/e/api/num':'/s/api/num'}
+function deCero(){if(!document.hidden)pend=null}document.addEventListener('visibilitychange',deCero);window.addEventListener('online',deCero);
+function suelta(q,s){return !s?q:new Promise(function(ok,no){function ya(){no(new Error('abort'))}if(s.aborted)return ya();s.addEventListener('abort',ya);q.then(ok,no)})}
 function pide(u){if(pend)return pend;var ac=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ac)ac.abort()},5000);
  pend=of(u+'?n=16',{cache:'no-store',signal:ac?ac.signal:undefined}).then(function(r){return r.json()}).then(function(j){clearTimeout(t);nums=j&&j.num||[];numsT=Date.now();pend=null},function(e){clearTimeout(t);pend=null;throw e});return pend}
 function num(u){if(nums.length&&Date.now()-numsT<90000)return Promise.resolve(nums.shift());nums=[];return pide(u).then(function(){return nums.shift()||''})}
@@ -193,7 +195,7 @@ function firma(m,p,n){return t55hex(t55hmac(K,t55bytes(m+'\n'+p+'\n'+n)))}
 function nuestra(u){var p;try{p=new URL(u,location.href)}catch(e){return null}if(p.origin!=location.origin)return null;var r=p.pathname+p.search;
  if(p.pathname.indexOf('/s/')!=0&&p.pathname.indexOf('/e/')!=0)return null;if(/^\/[se]\/api\/num$/.test(p.pathname))return null;return r}
 if(of)window.fetch=function(u,o){o=o||{};var s=typeof u=='string'?u:u.url,d=nuestra(s);if(!d)return of(u,o);var m=(o.method||'GET').toUpperCase();
- function va(otra){return num(deNum(d)).then(function(n){var hd={},k;if(o.headers)for(k in o.headers)hd[k]=o.headers[k];hd['X-Rocola-Num']=n;hd['X-Rocola-Firma']=firma(m,d,n);
+ function va(otra){return suelta(num(deNum(d)),o.signal).then(function(n){var hd={},k;if(o.headers)for(k in o.headers)hd[k]=o.headers[k];hd['X-Rocola-Num']=n;hd['X-Rocola-Firma']=firma(m,d,n);
   var o2={};for(k in o)o2[k]=o[k];o2.headers=hd;return of(s,o2)}).then(function(r){if(r.status==428&&!otra){nums=[];return va(true)}return r})}
  return va(false)};
 var xo=XMLHttpRequest.prototype.open,xs=XMLHttpRequest.prototype.send;
@@ -295,7 +297,7 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
                 if (!firmada && p.Metodo == "GET" && RocolaOsTelSeguro.EsDePase(resto))
                 {
                     tel = RocolaOsTelSeguro.PorPase(p.Cookie);
-                    if (tel == null) { RocolaOsTelefono.Fallo(ip, p.Ajena); Json401(ns); return true; }
+                    if (tel == null) { Json401(ns); return true; }   // (la 65) un pase viejo no es una llave falsa y no cuenta como intento: con el telefono bloqueado mas de 10 minutos la pagina pide sus portadas con el de antes (cada una, varias veces) y a las 10 se le cerraba la puerta 60 s a todo. Adivinar un pase no se puede (son al azar y duran 10 minutos)
                 }
                 else
                 {

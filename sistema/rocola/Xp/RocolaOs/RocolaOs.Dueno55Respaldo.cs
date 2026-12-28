@@ -46,6 +46,7 @@ namespace Rocola
             "rocola_videos_nivel.txt", "rocola_spotify_niveles.txt", "rocola_spotify_eq.txt", "rocola_spotify_pares.txt", "rocola_spotify_sin_adelanto.txt",
             "rocola_pared_sin_spotify.txt", "rocola_musica_parte.txt", "rocola_portadas.txt",
             "rocola_juntados.txt", "rocola_escondidas.txt", "rocola_semana_monedas.txt", "rocola_revision.txt",
+            "rocola_anuncio_bar.txt", "rocola_infinito_no.txt", "rocola_infinito_fuera.txt", "rocola_infinito_gustos.txt", "rocola_adivina.txt",   // (la 65: no iban) el anuncio que el dueno escribio, sus «nunca» del infinito y lo aprendido por la adivinanza
         };
         internal static readonly string[] Ajustes =
         {

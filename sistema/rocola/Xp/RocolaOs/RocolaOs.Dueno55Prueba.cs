@@ -71,6 +71,8 @@ namespace Rocola
             File.WriteAllBytes(privado, Txt("semana privada\n")); File.SetUnixFileMode(privado, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             Directory.CreateDirectory(Path.Combine(xp, "spotify")); File.WriteAllBytes(Path.Combine(xp, "spotify", "rocola_stats.txt"), Txt("sesion"));
             Directory.CreateDirectory(Path.Combine(xp, "soloist")); File.WriteAllBytes(Path.Combine(xp, "soloist", "rocola_pedidas.txt"), Txt("x"));
+            string[] delDueno = { "rocola_anuncio_bar.txt", "rocola_infinito_no.txt", "rocola_infinito_fuera.txt", "rocola_infinito_gustos.txt", "rocola_adivina.txt" };   // (la 65) lo que el dueno escribio o escogio despues de la 55
+            foreach (string n in delDueno) File.WriteAllBytes(Path.Combine(xp, n), Txt("de prueba " + n + "\n"));
             string shaPedidas = ShaDe(Path.Combine(xp, "rocola_pedidas.txt")), shaConfig = ShaDe(Path.Combine(xp, "rocola_config.txt"));
             string shaJuntados = ShaDe(Path.Combine(xp, "rocola_juntados.txt")), shaOs = ShaDe(Path.Combine(raiz, "rocola_os.txt"));
 
@@ -95,6 +97,9 @@ namespace Rocola
             string cfgRes = File.Exists(Path.Combine(carpeta, "rocola_config.txt")) ? File.ReadAllText(Path.Combine(carpeta, "rocola_config.txt")) : "(no esta)";
             Si("respaldo: el renglon con la llave se quito de la configuracion (" + h.Quitados + ": " + cfgRes.Replace("\n", "\\n") + ")", h.Quitados == 1 && cfgRes == "volumen=50\nidioma=es\n");
             Si("respaldo: lleva lo de la raiz (rocola_os.txt)", ShaDe(Path.Combine(carpeta, "rocola_os.txt")) == shaOs);
+
+            List<string> faltan = new List<string>(); foreach (string n in delDueno) if (!File.Exists(Path.Combine(carpeta, n))) faltan.Add(n);
+            Si("respaldo: lleva el anuncio del bar, los «nunca» del infinito y lo de la adivinanza (faltan: " + string.Join(", ", faltan) + ")", faltan.Count == 0);
 
             // un respaldo tocado no se trae
             RocolaOsRespaldoUsb.Respaldo r = RocolaOsRespaldoUsb.Comprueba(carpeta);

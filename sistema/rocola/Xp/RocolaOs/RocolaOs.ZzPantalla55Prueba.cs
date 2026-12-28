@@ -197,6 +197,18 @@ namespace Rocola
             leido = RocolaOsPortadaPaquete.LeeIndice(new[] { "# x", "roto", "/m/a\tno-es-mbid", "/m/b\t" + M2 }, out firma2);
             P55Si("renglones rotos o con un MBID roto se brincan", leido.Count == 1 && leido["/m/b"] == M2 && firma2 == "");
 
+            // ---- (la 65) releer la biblioteca: no se quedan en memoria los discos de las de antes
+            RocolaOs.PonAjuste(RocolaOsPantalla55.KPaquete, "1");
+            Form1 fp = (Form1)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+            for (int vez = 0; vez < 3; vez++)
+            {
+                List<KeyValuePair<Album, string>> ls = new List<KeyValuePair<Album, string>>();
+                for (int i = 0; i < 100; i++) ls.Add(new KeyValuePair<Album, string>(new Album { Folder = "/m/" + i, Name = "Disco " + i, Artist = "A" }, "/m/portada" + i + ".jpg"));
+                fp.RocolaOsPpPone(ls);
+            }
+            System.Text.StringBuilder vivo = new System.Text.StringBuilder(); fp.RocolaOsPpVivo(vivo);
+            P55Si("releida 3 veces con 100 discos: guarda los 100 de ahora, no los de antes (" + vivo.ToString().Trim() + ")", vivo.ToString().Contains(" puestas=100"));
+
             Console.WriteLine(p55Mal == 0 ? "TODO BIEN: " + p55Bien + " bien, 0 mal" : "HAY MAL: " + p55Bien + " bien, " + p55Mal + " mal");
             return p55Mal == 0 ? 0 : 1;
         }

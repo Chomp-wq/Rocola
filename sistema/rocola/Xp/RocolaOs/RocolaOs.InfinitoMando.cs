@@ -117,6 +117,8 @@ namespace Rocola
             PlayItem n = nowPlaying;
             InfPieza x;
             if (n == null || !rocolaOsInfMarcas.TryGetValue(n, out x)) return p.No(409, "Ahora no suena una del infinito.");
+            // (la 65, D-3) «cual»: la cancion que sonaba al abrir la hoja. Si acabo mientras se escogia, el «nunca» no le cae a la que empezo
+            if (TfEsOtra(p.Dato("cual"), TfTitulo(n))) return p.No(409, "Esa ya no suena.");
             RocolaOsInfMiraLoQueSuena();   // (apunta la que suena antes de saltarla)
             List<InfNo> l = RocolaOsInfNoLista();
             string clave = que == "cancion" ? x.Clave : x.ArtKey;
@@ -128,7 +130,7 @@ namespace Rocola
             RocolaOsInfTiraPensadas(false); RocolaOsInfQuitaLaElegida();
             RocolaOs.Apunta(RocolaOsInfFuncion, "«" + p.Nombre + "»: esta no (" + que + "): «" + x.Titulo + "» de «" + x.Artista + "»");
             int codigo; string mal;
-            string r = RocolaOsTfSalta(p.Nombre, out codigo, out mal);
+            string r = RocolaOsTfSalta(p.Nombre, null, out codigo, out mal);
             if (r == null) return p.No(codigo, mal);
             RocolaOsInfRechazaNada();
             return C59InfOk();

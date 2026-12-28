@@ -253,8 +253,9 @@ namespace Rocola
             // si hay que volver a buscar: una semana (6 h si no habia ninguna cerca), el bar se movio mas de ~1 km, o la estacion ya queda a mas de 40 km
             internal bool Vieja(DateTime utcAhora, double la, double lo)
             {
+                double d = (utcAhora - Buscada).TotalDays; if (d < -1) return true;   // (la 65, D-5: guardada con la hora adelantada)
                 if (Id.Length == 0) return (utcAhora - Buscada).TotalHours >= 6 || Math.Abs(la - BarLat) > 0.01 || Math.Abs(lo - BarLon) > 0.01;
-                return (utcAhora - Buscada).TotalDays >= 7 || Math.Abs(la - BarLat) > 0.01 || Math.Abs(lo - BarLon) > 0.01 || Km(la, lo, Lat, Lon) > CercaKm;
+                return d >= 7 || Math.Abs(la - BarLat) > 0.01 || Math.Abs(lo - BarLon) > 0.01 || Km(la, lo, Lat, Lon) > CercaKm;
             }
         }
     }

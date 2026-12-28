@@ -51,6 +51,9 @@ namespace Rocola
             RocolaOsC59Repetida.Una("tel", "api/pedir/saltar", null, 2300, pon, out cod, out m9, out d9);
             RocolaOsC59Repetida.Una("tel", "api/pedir/saltar", "t1", 1000 + RocolaOsC59Repetida.Dura, pon, out cod, out m9, out d9);
             si("otro telefono, otra ruta, sin numero o pasados 60 s: se hace", hechas == 5);
+            // (la 65, D-2 y D-3) saltar o «Esta no» para una cancion que ya no es la que suena
+            si("saltar: la misma cancion, o una pagina de antes (sin decir cual), se salta; si ya suena otra, no",
+                !Form1.TfEsOtra("Ánimo & \"X\"", "Ánimo & \"X\"") && !Form1.TfEsOtra(null, "A") && !Form1.TfEsOtra("", "A") && !Form1.TfEsOtra("A", "") && Form1.TfEsOtra("A", "B") && !Form1.TfEsOtra("a\uFFFD", "a\uD83D"));
 
             // ------------------------------------------------------------ (cel-1) la que ya empezo y va lenta (la «pantalla» de mentira tarda 11 s)
             int veces = 0, luego = 0; Func<Action, bool> pantalla = w => { new Thread(() => w()) { IsBackground = true }.Start(); return true; };

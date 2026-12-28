@@ -335,6 +335,7 @@ namespace Rocola
         {
             if (!RocolaOsPantalla55.Paquete) return;
             int puestas = 0;
+            ppPuestas.Clear();   // (la 65) la lista trae todos los de ahora: sin esto se quedaban en memoria los discos (y sus canciones) de cada biblioteca anterior
             RocolaOsFv2Portadas.Carpeta = RutaDatos("rocola_portadas_dibujadas");
             foreach (KeyValuePair<Album, string> p in listas)
             {

@@ -243,7 +243,7 @@ namespace Rocola
     {
         internal readonly double Lat, Lon; internal readonly string Ciudad; internal readonly DateTime Cuando;   // (UTC)
         internal RocolaOsLugar(double lat, double lon, string ciudad, DateTime cuando) { Lat = lat; Lon = lon; Ciudad = ciudad ?? ""; Cuando = cuando; }
-        internal bool Viejo(DateTime utcAhora) { return (utcAhora - Cuando).TotalDays >= 7; }
+        internal bool Viejo(DateTime utcAhora) { double d = (utcAhora - Cuando).TotalDays; return d >= 7 || d < -1; }   // (la 65, D-5: guardado con la hora adelantada, su fecha es del futuro: no valia una semana, valia hasta que llegara ese dia)
         internal string Texto()
         {
             return "# el lugar del bar por internet (una vez por semana); lo escribe rocola-xp\nlat=" + Lat.ToString("0.0000", CultureInfo.InvariantCulture)
@@ -346,7 +346,7 @@ namespace Rocola
             LeeGuardados();
             int espera = Environment.GetEnvironmentVariable("ROCOLA_CLIMA_YA") != null ? 0 : 20;   // que arranque primero lo demas
             for (int s = 0; s < espera * 2 && !paraHilo; s++) { paraEvento.Wait(500); RevisaFechas(); }
-            DateTime proximoClima = DateTime.MinValue, ultimoLugar = DateTime.MinValue;
+            long proximoClima = 0, ultimoLugar = -3600000;   // (la 65, D-5) por el reloj que no se corrige: si la hora estaba adelantada y se arreglaba sola, no se pedia el clima hasta alcanzarla
             double laAntes = double.NaN, loAntes = double.NaN;
             while (!paraHilo)
             {
@@ -357,18 +357,18 @@ namespace Rocola
                     bool cielo = FuncionVa("cielo"), clima = FuncionVa("clima");
                     // el lugar: solo si alguna idea lo usa (el sol y la luna de DN1-DN6, el filo de luz VI5, el clima), con ciudad_bar=0 y sin
                     // ROCOLA_CIUDAD; una vez por semana, como mucho un intento por hora
-                    if ((clima || (cielo && UsaElSol())) && CiudadElegida == 0 && CiudadForzada == null && !CoordenadasDelBar(out _, out _) && (Lugar == null || Lugar.Viejo(ahora)) && (ahora - ultimoLugar).TotalHours >= 1)
+                    if ((clima || (cielo && UsaElSol())) && CiudadElegida == 0 && CiudadForzada == null && !CoordenadasDelBar(out _, out _) && (Lugar == null || Lugar.Viejo(ahora)) && Environment.TickCount64 - ultimoLugar >= 3600000)
                     {
-                        ultimoLugar = ahora;
+                        ultimoLugar = Environment.TickCount64;
                         BuscaLugar();
                     }
                     double la, lo; string n; LugarDelBar(out la, out lo, out n);
                     bool movido = !double.IsNaN(laAntes) && (Math.Abs(la - laAntes) > 0.01 || Math.Abs(lo - loAntes) > 0.01);
-                    if (clima && climaForzado == null && LugarSabido && (ahora >= proximoClima || movido))   // (sin saber el lugar no se pide el clima de la Ciudad de Mexico)
+                    if (clima && climaForzado == null && LugarSabido && (Environment.TickCount64 >= proximoClima || movido))   // (sin saber el lugar no se pide el clima de la Ciudad de Mexico)
                     {
                         if (movido) { climaOm = null; Volatile.Write(ref climaGuardado, null); }   // (30-11-2026, revision) el clima de la ciudad anterior ya no se ensena
                         bool ok = PideClima(la, lo);
-                        proximoClima = DateTime.UtcNow.AddMinutes(ok ? ClimaCadaMin : (ClimaGuardado == null ? 2 : 5));
+                        proximoClima = Environment.TickCount64 + (long)((ok ? ClimaCadaMin : (ClimaGuardado == null ? 2 : 5)) * 60000);
                     }
                     laAntes = la; loAntes = lo;
                 }

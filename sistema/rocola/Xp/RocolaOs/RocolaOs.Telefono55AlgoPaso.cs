@@ -48,9 +48,13 @@ namespace Rocola
              .Append(",\"guardados\":").Append(Guardados().ToString(CultureInfo.InvariantCulture)).Append("},");
         }
 
+        // (la 65, D-a1) la cuenta se guarda: el estado del telefono la pide cada segundo o dos en el hilo de la pantalla y leia la carpeta del disco cada vez. Solo cambia al guardar uno
+        private static string cuentaDe; private static int cuenta, guardadas;
         internal static int Guardados()
         {
-            try { return Directory.Exists(Dir) ? Directory.GetFiles(Dir, "algo-paso-*.txt").Length : 0; } catch { return 0; }
+            string dir = Dir; if (Volatile.Read(ref cuentaDe) == dir) return cuenta;
+            int v = Volatile.Read(ref guardadas);
+            try { cuenta = Directory.Exists(dir) ? Directory.GetFiles(dir, "algo-paso-*.txt").Length : 0; if (v == Volatile.Read(ref guardadas)) Volatile.Write(ref cuentaDe, dir); return cuenta; } catch { return 0; }
         }
 
         // la orden (hilo de la pantalla). cuerpo: lo que el telefono veia (el estado sin el envoltorio). Devuelve el mensaje de error o null; hora: «21:42»
@@ -120,7 +124,7 @@ namespace Rocola
             int tap;
             byte[] todo = RocolaOsGuardaUsb.Redacta(new UTF8Encoding(false).GetBytes(sb.ToString()), RocolaOsGuardaUsb.ValoresSecretos(), out tap);
             RocolaOsTelefonoIdeas.EscribeAtomico(Path.Combine(dir, bas + ".txt"), new UTF8Encoding(false).GetString(todo));
-            Recorta(dir);
+            Recorta(dir); Interlocked.Increment(ref guardadas); Volatile.Write(ref cuentaDe, null);   // (se cuenta otra vez)
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«Algo pasó» guardado: " + bas + ".txt" + (i == 2 && File.Exists(Path.Combine(dir, bas + ".wav")) ? " y su .wav" : "") + (tap > 0 ? " (" + tap + " llave(s) tapadas)" : ""));
         }
 

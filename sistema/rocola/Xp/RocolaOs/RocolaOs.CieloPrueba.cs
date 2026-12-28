@@ -209,6 +209,7 @@ namespace Rocola
                 RocolaOsLugar g2 = RocolaOsLugar.DeTexto(g.Texto());
                 Si("rocola_clima_lugar.txt de ida y vuelta", g2 != null && g2.Ciudad == "Monterrey" && Math.Abs(g2.Lon + 100.3161) < 1e-4 && g2.Cuando == g.Cuando);
                 Si("vale una semana: a los 6 dias no es viejo, a los 7 si", !g.Viejo(ahora.AddDays(6)) && g.Viejo(ahora.AddDays(7)));
+                Si("guardado con la hora adelantada un mes: al corregirse, es viejo; por unas horas, no", g.Viejo(ahora.AddDays(-30)) && !g.Viejo(ahora.AddHours(-6)));
             }
             using (JsonDocument d = JsonDocument.Parse("{\"city\":\"Puebla\",\"latitude\":\"19.04\",\"longitude\":\"-98.20\"}"))
             { RocolaOsLugar g = RocolaOsLugar.DeJson(d.RootElement, ahora); Si("el lugar de get.geojs.io (numeros en texto)", g != null && g.Ciudad == "Puebla" && Math.Abs(g.Lat - 19.04) < 1e-6); }
