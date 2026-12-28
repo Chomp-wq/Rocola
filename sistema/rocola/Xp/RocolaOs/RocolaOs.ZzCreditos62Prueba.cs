@@ -117,6 +117,36 @@ namespace Rocola
                     PlayItem rota = mp3("repite-cortada", 2), sana = mp3("repite-sana", 115);
                     si("repetir: una entera de telefono vuelve a la fila", repetida(sana, 1) == 1 && repetida(sana, 2) == 1);
                     si("repetir: una cortada que casi no sono no vuelve (se repetia sin fin, callada)", repetida(rota, 1) == 0 && repetida(rota, 2) == 0);
+                    // ---------------- (la 65) «la que suena» tambien repite la del infinito y la de la casa
+                    List<PlayItem> cola = (List<PlayItem>)typeof(Form1).GetField("queue", Priv).GetValue(f);
+                    // suena `it` tres veces seguidas; devuelve la ultima copia (null: no volvio) y cuantas veces volvio
+                    Func<PlayItem, int, Tuple<PlayItem, int>> tres = (it, modo) =>
+                    {
+                        f.c59ModosLeidos = true; f.c59Repetir = modo; PlayItem va = it; int veces = 0;
+                        for (int k = 0; k < 3; k++)
+                        {
+                            cola.Clear(); if (acaba(va) != 0 || cola.Count != 1) break;
+                            veces++; va = cola[0];
+                        }
+                        cola.Clear();
+                        return Tuple.Create(veces > 0 ? va : null, veces);
+                    };
+                    PlayItem inf = mp3("repite-inf", 115); f.TfDe(inf, true).NoDevuelve = true; rocolaOsInfMarcas.AddOrUpdate(inf, new InfPieza());
+                    var r = tres(inf, 2);
+                    si("repetir: una del infinito vuelve tres veces seguidas y sigue siendo del infinito (ni de telefono ni pagada)",
+                        r.Item2 == 3 && !ReferenceEquals(r.Item1, inf) && RocolaOsInfEs(r.Item1) && f.TfDe(r.Item1, false).NoDevuelve && !f.TfDe(r.Item1, false).Tel && !f.C59Pagada(r.Item1));
+                    f.c59Repetir = 2; f.nowPlaying = inf;
+                    si("... no arma la que sigue, el infinito espera y la rocola no queda callada para lo de antes", f.RocolaOsC59NoArma() && f.RocolaOsC59Repitiendo() && f.RocolaOsEstadoNoCalla());
+                    cola.Add(cortada);
+                    si("... con una pagada esperando ya no se repite", !f.RocolaOsC59NoArma() && !f.RocolaOsC59Repitiendo());
+                    cola.Clear(); f.nowPlaying = null;
+                    si("repetir la lista: la del infinito no vuelve", tres(inf, 1).Item2 == 0);
+                    PlayItem deCasa = mp3("repite-casa", 115); RocolaOsCasaReg.Item = deCasa;
+                    r = tres(deCasa, 2);
+                    si("repetir: la de la casa vuelve y sigue siendo de la casa (sin credito)", r.Item2 == 3 && RocolaOsCasaReg.Es(r.Item1) && !f.C59Pagada(r.Item1) && f.TfDe(r.Item1, false).NoDevuelve);
+                    RocolaOsCasaReg.Item = casaAntes;
+                    si("repetir: la de un cliente no se repite", tres(mp3("repite-cliente", 115), 2).Item2 == 0);
+                    f.c59Repetir = 0;
                 }
 
                 // ---------------- «Saltar» desde el telefono mientras el archivo se abre (sin lector)

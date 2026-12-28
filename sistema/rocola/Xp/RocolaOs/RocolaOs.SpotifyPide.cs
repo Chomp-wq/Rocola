@@ -149,7 +149,7 @@ namespace Rocola
         private void RocolaOsSpotifyPublicaSiguiente()
         {
             PlayItem it = queue.Count > 0 ? queue[0] : null;
-            if (it != null && RocolaOsSpEsperaBloqueada(it)) it = null;   // (D1: una que espera no se adelanta)
+            if (it != null && (RocolaOsSpEsperaBloqueada(it) || C59Repite())) it = null;   // (D1: una que espera no se adelanta; la 65: ni mientras se repite la que suena)
             RocolaOsCalidad.Pareja par;
             string u = RocolaOsSpotifyUriQueSonara(it, out par);
             if (u == null) { RocolaOsSpotify.PonSiguiente(null); return; }
