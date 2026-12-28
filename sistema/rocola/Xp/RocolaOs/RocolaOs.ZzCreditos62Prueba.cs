@@ -61,6 +61,8 @@ namespace Rocola
                     }
                 };
 
+                Func<PlayItem> sinNada = () => mp3("saltar", 2);
+
                 PlayItem cortada = mp3("cortada", 2);
                 si("una pagada de 1 KB que acaba sola: vuelve su credito", acaba(cortada) == 1);
                 si("... y queda como danada (no se vuelve a cobrar)", f.EstaDanada(cortada.Song.Path));
@@ -81,6 +83,24 @@ namespace Rocola
                 si("la de la casa cortada no devuelve", acaba(casa) == 0);
                 RocolaOsCasaReg.Item = casaAntes;
                 si("la del telefono y la del infinito (no devuelven) cortadas no devuelven", acaba(deTel) == 0 && acaba(noDev) == 0);
+
+                // ---------------- (la 65) SALTAR dos veces seguidas en la ultima: los creditos siguen
+                {
+                    ((List<PlayItem>)typeof(Form1).GetField("queue", Priv).GetValue(f)).Clear();
+                    f.nowPlaying = sinNada(); f.RocolaOsSalVacia(); f.nowPlaying = null;   // (como g1530: se queda sin nada)
+                    foreach (int ms in new int[] { 0, 1000, 1900 })
+                    {
+                        f.rocolaOsSalVaciaMs = Environment.TickCount64 - ms; f.credits = 48;
+                        try { f.SkipSong(); } catch { }
+                        si("SALTAR a los " + ms + " ms de quedarse sin nada: los 48 creditos siguen", f.credits == 48);
+                    }
+                    f.rocolaOsSalVaciaMs = Environment.TickCount64 - 2200; f.credits = 48;
+                    try { f.SkipSong(); } catch { }
+                    si("a los 2,2 s SALTAR borra como siempre (cerrar el negocio)", f.credits == 0);
+                    f.rocolaOsSalVaciaMs = 0; f.credits = 48;
+                    try { f.SkipSong(); } catch { }
+                    si("recien abierta, sin haber sonado nada: borra como siempre", f.credits == 0);
+                }
 
                 // ---------------- «Repetir» no repite la que casi no sono
                 bool repite = RocolaOs.Encendida("celular_nuevo");
