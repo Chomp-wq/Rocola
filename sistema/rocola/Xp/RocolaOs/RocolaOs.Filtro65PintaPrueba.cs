@@ -45,7 +45,7 @@ namespace Rocola
             {
                 f.rocolaOsB2Mando = true;
                 Array.Clear(f.rocolaOsF65Loc, 0, 4); Array.Clear(f.rocolaOsF65Sp, 0, 4);
-                foreach (SearchItem it in l) f.rocolaOsF65Loc[it.Kind == 2 ? F65Canciones : it.Kind == 1 ? F65Discos : F65Artistas]++;
+                foreach (SearchItem it in l) if (!RocolaOsF65EsTodos(it)) f.rocolaOsF65Loc[it.Kind == 2 ? F65Canciones : it.Kind == 1 ? F65Discos : F65Artistas]++;
                 f.rocolaOsF65PruebaLista = k => k == F65Todo ? l : l.FindAll(x => x.Kind == RocolaOsF65Kind(k));
             }
             private void F65Llega(string consulta, List<SearchItem> l)
