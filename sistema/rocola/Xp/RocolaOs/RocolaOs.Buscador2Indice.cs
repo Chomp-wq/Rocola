@@ -28,6 +28,7 @@ namespace Rocola
         internal B2Hit ArtistaCerca; internal bool HayArtistaCerca;   // el artista de mejor puntaje con relevancia de 0,9 o mas
         internal B2Hit[] Artistas = new B2Hit[0], Otros = new B2Hit[0];   // para sugerir: los que casaron en su NOMBRE, mejores primero
         internal int[] Todos = new int[0]; internal int NTodos;   // todas las que casaron (sus numeros, sin orden: un arreglo que el indice reusa en la siguiente busqueda)
+        internal int Tipo0, Tipo1, Tipo2;        // (la 65) cuantas de las que casaron son artistas, discos y canciones (para los botones del filtro)
         internal static readonly B2Analisis Vacio = new B2Analisis();
     }
 
@@ -487,6 +488,7 @@ namespace Rocola
                 if (lista != null) lista[total] = hIt[h];
                 total++;
                 B2Hit x = Hit(h);
+                if (x.Tipo == 2) r.Tipo2++; else if (x.Tipo == 1) r.Tipo1++; else r.Tipo0++;
                 if (top.Length > 0 && (soloTipo < 0 || x.Tipo == soloTipo)) Inserta(top, ref ntop, x);
                 if (x.EnNombre > 0)
                 {

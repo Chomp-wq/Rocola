@@ -388,9 +388,9 @@ namespace Rocola
                 rocolaOsB2Lista.Clear(); rocolaOsB2Lista.AddRange(todas);
             }
             Array.Clear(rocolaOsF65Loc, 0, 4); Array.Clear(rocolaOsF65Sp, 0, 4);
-            // (por los numeros del motor, que van seguidos en memoria; lo que se anadio detras -las del artista- por su tarjeta)
+            // (lo del motor ya viene contado; lo que se anadio detras -las del artista- por su tarjeta)
             int delMotor = p.Dos ? 0 : an.NTodos;
-            for (int i = 0; i < delMotor; i++) { int k = ix.Tipo[an.Todos[i]]; rocolaOsF65Loc[k == 2 ? F65Canciones : k == 1 ? F65Discos : F65Artistas]++; }
+            if (!p.Dos) { rocolaOsF65Loc[F65Canciones] = an.Tipo2; rocolaOsF65Loc[F65Discos] = an.Tipo1; rocolaOsF65Loc[F65Artistas] = an.Tipo0; }
             for (int i = delMotor; i < rocolaOsB2Lista.Count; i++) { int k = rocolaOsB2Lista[i].Kind; rocolaOsF65Loc[k == 2 ? F65Canciones : k == 1 ? F65Discos : F65Artistas]++; }
             if (!p.Mejor && tipo < 0) return;
             if (p.Dos) { if (tipo >= 0) l.RemoveAll(x => x.Tipo != tipo); }
