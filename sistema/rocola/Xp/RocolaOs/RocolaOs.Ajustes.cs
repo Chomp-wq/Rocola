@@ -171,6 +171,25 @@ namespace Rocola
             return c != null ? c.DeFabrica : null;
         }
         internal static bool AjusteSiNo(string clave) { return Ajuste(clave) == "1"; }
+        // (la 65) un si/no que se pregunta muchas veces por cuadro: se busca una vez por cada foto de los ajustes (al cambiar una clave, la foto es otra)
+        internal sealed class SiNoVivo
+        {
+            private sealed class Visto { internal Foto De; internal bool Vale; }
+            private readonly string clave; private Visto visto;
+            internal SiNoVivo(string clave) { this.clave = clave; }
+            internal bool Vale
+            {
+                get
+                {
+                    if (!Activo) return AjusteSiNo(clave);
+                    Foto f = LaFoto; Visto v = Volatile.Read(ref visto);
+                    if (v != null && ReferenceEquals(v.De, f)) return v.Vale;
+                    bool si = AjusteSiNo(clave);
+                    if (ClaveDe(clave) != null && ReferenceEquals(f, LaFoto)) Volatile.Write(ref visto, new Visto { De = f, Vale = si });
+                    return si;
+                }
+            }
+        }
         // (la 57) si la clave esta escrita en rocola_os.txt con un valor que vale (alguien la puso: una medida guardada), no solo la de fabrica
         internal static bool AjusteGuardado(string clave)
         {

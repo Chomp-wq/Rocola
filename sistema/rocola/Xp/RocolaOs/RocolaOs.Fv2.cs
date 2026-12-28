@@ -58,8 +58,9 @@ namespace Rocola
             });
         }
         // (valen al momento: se lee la clave de rocola_os.txt, que el mando de Ctrl+F3 cambia sin reabrir la rocola)
-        internal static bool ParedActiva { get { return RocolaOs.Activo && RocolaOs.AjusteSiNo(Pared); } }
-        internal static bool NuevoActivo { get { return RocolaOs.Activo && RocolaOs.AjusteSiNo(Nuevo); } }
+        private static readonly RocolaOs.SiNoVivo paredSi = new RocolaOs.SiNoVivo(Pared), nuevoSi = new RocolaOs.SiNoVivo(Nuevo);   // (la 65: se preguntan por casilla y por cuadro)
+        internal static bool ParedActiva { get { return RocolaOs.Activo && paredSi.Vale; } }
+        internal static bool NuevoActivo { get { return RocolaOs.Activo && nuevoSi.Vale; } }
         internal static bool DibujadaActiva { get { return RocolaOs.Activo && RocolaOs.AjusteSiNo(Dibujada); } }
         internal static bool LetraActiva { get { return RocolaOs.Activo && RocolaOs.AjusteSiNo(Letra); } }
 
