@@ -69,6 +69,19 @@ namespace Rocola
             return d;
         }
 
+        // (la 65) Lo mismo que File.ReadAllText para estos archivitos del sistema, sin sus ~16 KB de memoria por archivo: con un celular abierto esto se
+        // pregunta en cada vuelta de su pagina, en el hilo de la pantalla. Lo que no se pueda leer da el mismo error que antes.
+        internal static string LeeSinPedir(string ruta)
+        {
+            using (Microsoft.Win32.SafeHandles.SafeFileHandle h = File.OpenHandle(ruta))
+            {
+                Span<byte> b = stackalloc byte[8192];
+                int n = 0, k;
+                while (n < b.Length && (k = RandomAccess.Read(h, b.Slice(n), n)) > 0) n += k;
+                return n == b.Length ? File.ReadAllText(ruta) : System.Text.Encoding.UTF8.GetString(b.Slice(0, n));   // (mas de 8 KB: como antes)
+            }
+        }
+
         // FUENTE 1: null si hay enlace y ruta; si no, lo que falta
         internal static string Enlace()
         {
@@ -83,14 +96,14 @@ namespace Rocola
                     string n = Path.GetFileName(dir);
                     if (n == "lo") continue;
                     tarjetas++;
-                    try { if (File.ReadAllText(Path.Combine(dir, "carrier")).Trim() == "1") conEnlace++; } catch { }   // (una tarjeta apagada da error al leer su carrier: sin enlace)
+                    try { if (LeeSinPedir(Path.Combine(dir, "carrier")).Trim() == "1") conEnlace++; } catch { }   // (una tarjeta apagada da error al leer su carrier: sin enlace)
                 }
                 if (tarjetas == 0) return "Internet: sin red";
                 if (conEnlace == 0) return "Internet: sin cable";
                 string rutas = Environment.GetEnvironmentVariable("ROCOLA_RED_RUTAS");
                 if (string.IsNullOrEmpty(rutas)) rutas = "/proc/net/route";
                 if (!File.Exists(rutas)) return null;
-                foreach (string l in File.ReadAllLines(rutas))
+                foreach (string l in LeeSinPedir(rutas).Split('\n'))
                 {
                     string[] c = l.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
                     int fl;

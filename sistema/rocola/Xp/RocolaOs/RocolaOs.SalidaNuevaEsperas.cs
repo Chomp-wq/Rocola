@@ -62,6 +62,15 @@ namespace Rocola
         }
         private static long[] CuentasDelNucleoYa() { return CuentasDelNucleo(Proc("/proc/vmstat"), Proc("/proc/pressure/memory")); }
 
+        // el segundo numero de un renglon separado por espacios sueltos
+        internal static bool SegundoNumero(string s, out long v)
+        {
+            v = 0;
+            int a = s != null ? s.IndexOf(' ') : -1;
+            if (a < 0) return false;
+            int b = s.IndexOf(' ', a + 1);
+            return long.TryParse(b < 0 ? s.AsSpan(a + 1) : s.AsSpan(a + 1, b - a - 1), out v);
+        }
         private static Dictionary<string, long> FotoDeEsperas()
         {
             Dictionary<string, long> d = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -69,8 +78,8 @@ namespace Rocola
             try { hs = Directory.GetDirectories("/proc/self/task"); } catch { return d; }
             foreach (string h in hs)
             {
-                string[] p = (Proc(h + "/schedstat") ?? "").Split(' '); long v;
-                if (p.Length > 1 && long.TryParse(p[1], out v)) d[h] = v;
+                long v;   // (la 65: sin partir el renglon en pedazos)
+                if (SegundoNumero(Proc(h + "/schedstat"), out v)) d[h] = v;
             }
             return d;
         }

@@ -292,6 +292,17 @@ namespace Rocola
             }
             catch { Volatile.Write(ref gcHilosCorriendo, 0); }
         }
+        // (la 65) PrioridadHilo.NiceDelHilo sin los ~16 KB de ReadAllText ni los 50 pedazos del renglon: campo 19 de «stat»; int.MinValue si no se pudo
+        internal static int NiceSinPedir(uint tid)
+        {
+            string st = Proc("/proc/self/task/" + tid + "/stat");
+            int i = st != null ? st.LastIndexOf(')') : -1;
+            if (i < 0 || i + 2 > st.Length) return int.MinValue;
+            ReadOnlySpan<char> r = st.AsSpan(i + 2);
+            for (int k = 0; k < 16; k++) { int e = r.IndexOf(' '); if (e < 0) return int.MinValue; r = r.Slice(e + 1); }
+            int f = r.IndexOf(' '), v;
+            return int.TryParse(f < 0 ? r : r.Slice(0, f), out v) ? v : int.MinValue;
+        }
         private static void PrioridadDeLaLimpiezaYa()
         {
             int svr = PrioridadHilo.Nice(ThreadPriority.Highest), bgc = PrioridadHilo.Nice(ThreadPriority.Normal), nSvr = 0, nBgc = 0, puestos = 0;
@@ -308,7 +319,7 @@ namespace Rocola
                 else continue;
                 uint tid;
                 if (!uint.TryParse(System.IO.Path.GetFileName(h), NumberStyles.Integer, CultureInfo.InvariantCulture, out tid)) continue;
-                if (PrioridadHilo.NiceDelHilo(tid) == quiero) continue;
+                if (NiceSinPedir(tid) == quiero) continue;
                 if (setpriority(0, tid, quiero) == 0) puestos++;
             }
             if (!gcHilosDicho && (nSvr > 0 || nBgc > 0) && puestos > 0)

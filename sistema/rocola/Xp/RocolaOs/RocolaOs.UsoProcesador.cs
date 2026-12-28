@@ -34,9 +34,18 @@ namespace Rocola
             nombre = null; tics = 0;
             int a = stat != null ? stat.IndexOf('(') : -1, b = stat != null ? stat.LastIndexOf(')') : -1;
             if (a < 0 || b < a) return false;
-            string[] p = stat.Substring(b + 1).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            long u, s;
-            if (p.Length < 13 || !long.TryParse(p[11], out u) || !long.TryParse(p[12], out s)) return false;
+            // (la 65: sin partir el renglon en 50 pedazos; son ~60 hilos cada 30 s) los pedazos 12 y 13 de lo que sigue al nombre
+            ReadOnlySpan<char> r = stat.AsSpan(b + 1);
+            long u = 0, s = 0; int i = 0, van = 0;
+            while (van < 13)
+            {
+                while (i < r.Length && r[i] == ' ') i++;
+                if (i >= r.Length) return false;
+                int j = i; while (j < r.Length && r[j] != ' ') j++;
+                if (van == 11 && !long.TryParse(r.Slice(i, j - i), out u)) return false;
+                if (van == 12 && !long.TryParse(r.Slice(i, j - i), out s)) return false;
+                van++; i = j;
+            }
             nombre = stat.Substring(a + 1, b - a - 1); tics = u + s;
             return true;
         }
