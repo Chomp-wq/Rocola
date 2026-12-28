@@ -175,6 +175,7 @@ namespace Rocola
             letraCajas = null;
             if (letraRen == null || k < 0 || k >= letraIt.N || letraIt.Verso[k] < 0 || letraRen[k + 1] == null) return;
             int v = letraIt.Verso[k];
+            if (l.Versos[v].Length > 600) return;   // (la 65) toda la letra en un solo verso (en pantalla caben unas 160): medirla palabra por palabra crece al cuadrado y para la pantalla (4000 letras: 0,1 s o mas); va el verso entero
             string[] pal; double[] a, b;
             bool deLa = RocolaOsLetraPalabras.TiemposDe(l, v, total, out pal, out a, out b);
             RocolaOsLetraCajas c = new RocolaOsLetraCajas { K = k, A = a, B = b, DeLaLetra = deLa, Filas = letraRen[k + 1].Length };

@@ -531,7 +531,7 @@ namespace Rocola
                             // de la minoria (Mp3FileReader.SinCuadrosDeOtroFormato, Plataforma/Mp3Xp.cs: el de XP, BuildCleanMp3, tira tambien 2
                             // cuadros buenos y sube el pico; queda de respaldo). Solo con ESTE error: cualquier otro sigue como antes.
                             if (hecho != null) { try { hecho.Dispose(); } catch { } hecho = null; }
-                            MemoryStream limpio = Mp3FileReader.SinCuadrosDeOtroFormato(path) ?? BuildCleanMp3(path);
+                            Stream limpio = Mp3FileReader.SinCuadrosDeOtroFormato(path) ?? BuildCleanMp3(path);
                             if (limpio == null) throw;   // casi no quedo nada de una sola frecuencia: el error de siempre
                             try { archivo.Dispose(); } catch { }
                             archivo = limpio;

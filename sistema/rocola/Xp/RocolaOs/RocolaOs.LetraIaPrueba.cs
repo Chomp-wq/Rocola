@@ -308,6 +308,11 @@ namespace Rocola
                 Ok + "0 1 0.9 10.5 11 12\n" };
             int no = 0; foreach (string s in malas) { var y = RocolaOsLetraIa.Lee(s, l, con, 30); if (y != null && !y.Segura && y.Texto.StartsWith("N|", StringComparison.Ordinal)) no++; }
             Si("lo que no cuadra es «no segura» (" + no + " de " + malas.Length + ")", no == malas.Length);
+            // (la 65) lo que el programa no acepta no se le da (contaba como falla)
+            bool Cabe(int n, string v) { string[] vs = new string[n]; Array.Fill(vs, v); double[] ts = new double[n]; var ks = new List<int>(); for (int i = 0; i < n; i++) { ts[i] = i * 0.1; ks.Add(i); } return RocolaOsLetraIa.Cabe(new RocolaOsLetra("/x.mp3", "LRCLIB", true, ts, vs), ks); }
+            string la = string.Concat(System.Linq.Enumerable.Repeat("la ", 1300)).Trim();   // (3899 bytes)
+            Si("una letra enorme no se le da: 2000 renglones si, 2001 no; uno de 3899 bytes si, de 3902 no; 58 485 bytes si, 62 384 no",
+                Cabe(2000, "la vida es bella") && !Cabe(2001, "la") && Cabe(1, la) && !Cabe(1, la + " la") && Cabe(15, la) && !Cabe(16, la));
             // la columna con otras cosas (los tiempos nuevos ponen o quitan tramos sin voz): cada verso horneado sabe a donde pasa
             var c1 = RocolaOsLetraModelo.Arma(new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 10.0, 14, 16, 30 }, new[] { "uno", "dos", "", "tres" }), 40);
             var c2 = RocolaOsLetraModelo.Arma(new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 2.0, 9, 27, 30 }, new[] { "uno", "dos", "", "tres" }), 40);

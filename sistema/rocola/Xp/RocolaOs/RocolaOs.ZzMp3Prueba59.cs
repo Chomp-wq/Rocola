@@ -113,6 +113,19 @@ namespace Rocola
                     Si("otrafrecuencia " + nom + ": las mismas muestras que el original (" + x.Length + " de " + o.Length + ", diferencia " + N(maxDif, "0.000000") + ")",
                        t1 == t0 && c1 == c0 && x.Length == o.Length && maxDif < 1e-6);
                 }
+                // (la 65) la larga se lee del archivo saltando ese cuadro: byte a byte lo mismo que la copia en memoria, de corrido y a saltos
+                using (Stream me = Mp3FileReader.SinCuadrosDeOtroFormato(mez, long.MaxValue), ar = Mp3FileReader.SinCuadrosDeOtroFormato(mez, 0))
+                {
+                    bool igual = me is MemoryStream && ar != null && !(ar is MemoryStream) && ar.Length == me.Length;
+                    byte[] a = new byte[70000], b = new byte[70000]; Random z = new Random(65);
+                    for (int k = 0; igual && k < 400; k++)
+                    {
+                        if (k >= 200) me.Position = ar.Position = z.NextInt64(me.Length + 10);
+                        int q = k % 3 == 0 ? 4 : z.Next(1, a.Length), n = me.Read(a, 0, q);
+                        igual = ar.Read(b, 0, q) == n && a.AsSpan(0, n).SequenceEqual(b.AsSpan(0, n)) && ar.Position == me.Position;
+                    }
+                    Si("otrafrecuencia " + nom + ": sin copiarla en memoria (las de mas de 32 MB) se leen los mismos bytes", igual);
+                }
                 // 2) la medida la abre, no la apunta como danada y la mide como al original
                 RocolaOsDanadasMedida.Quita(mez);
                 bool abre = RocolaOsMedidaAbrePrueba(mez);

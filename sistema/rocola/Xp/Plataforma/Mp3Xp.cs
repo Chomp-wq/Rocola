@@ -661,8 +661,12 @@ namespace Rocola
         // de ruido rosa, con el de XP salian 2 cuadros de menos (2304 muestras) y el pico real hasta 1 dB mas alto; con esta, las mismas muestras
         // que el MP3 sin ese cuadro.)
         // null si no hay nada que quitar (todos de una frecuencia y canales) o si casi no queda nada.
-        public static MemoryStream SinCuadrosDeOtroFormato(string ruta)
+        // (la 65) Una de mas de 32 MB (una mezcla de dos horas; de ese tamano ninguna se pone entera en memoria: CancionEnMemoria.cs)
+        // no se copia: los mismos bytes se leen del archivo saltando los cuadros de la minoria (SinTramos). Antes, el archivo dos veces en memoria en cada
+        // apertura (sonar, medir, la letra).
+        public static Stream SinCuadrosDeOtroFormato(string ruta, long tope = Form1.TopeEnMemoria)
         {
+            if (new FileInfo(ruta).Length > tope) return SinTramos.Abre(ruta);
             byte[] d = File.ReadAllBytes(ruta);
             long inicio;
             using (MemoryStream m = new MemoryStream(d, false)) { LeeId3v2(m); inicio = m.Position; }
@@ -695,6 +699,87 @@ namespace Rocola
             if (sale.Length < 2048 || mas < 8) { sale.Dispose(); return null; }
             sale.Position = 0;
             return sale;
+        }
+
+        // EL ARCHIVO SIN LOS CUADROS DE LA MINORIA, SIN COPIARLO (la 65): los tramos que se quedan, uno tras otro, leidos del archivo. Que cuadros son de la
+        // minoria se busca igual que arriba (el archivo pasa una vez, por un pedazo de 64 KB).
+        private sealed class SinTramos : Stream
+        {
+            private readonly FileStream f;
+            private readonly long[] desde, sitio;   // cada tramo: donde empieza en el archivo y en lo que se lee (sitio[n]: el largo)
+            private long pos; private int k;
+            private SinTramos(FileStream f, List<long> d, List<long> s) { this.f = f; desde = d.ToArray(); sitio = s.ToArray(); }
+            internal static SinTramos Abre(string ruta)
+            {
+                FileStream f = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 65536);
+                SinTramos r = null;
+                try { r = Busca(f); return r; }
+                finally { if (r == null) f.Dispose(); }
+            }
+            private static SinTramos Busca(FileStream f)
+            {
+                LeeId3v2(f);
+                long p = f.Position, largo = f.Length;
+                // los cuadros seguidos de la misma frecuencia y canales, en un solo tramo: su clave, donde empieza y donde acaba
+                List<int> claves = new List<int>(); List<long> ini = new List<long>(), fin = new List<long>();
+                Dictionary<int, int> cuenta = new Dictionary<int, int>();
+                byte[] b = new byte[65536], h = new byte[4]; long bIni = 0; int bN = 0;
+                while (p + 4 <= largo)
+                {
+                    if (p < bIni || p + 4 > bIni + bN)
+                    {
+                        f.Position = p; bIni = p; bN = f.ReadAtLeast(b, 4, false);
+                        if (bN < 4) break;
+                    }
+                    int o = (int)(p - bIni); Cabecera c;
+                    h[0] = b[o]; h[1] = b[o + 1]; h[2] = b[o + 2]; h[3] = b[o + 3];
+                    if (!IsValidHeader(h, out c)) { p++; continue; }   // (byte a byte, como BuscaCabecera)
+                    int q = c.SampleRate * 4 + (c.ChannelMode == ChannelMode.Mono ? 1 : 2), n, u = claves.Count - 1;
+                    cuenta.TryGetValue(q, out n); cuenta[q] = n + 1;
+                    if (u >= 0 && claves[u] == q && fin[u] == p) fin[u] = p + c.FrameLength;
+                    else { claves.Add(q); ini.Add(p); fin.Add(p + c.FrameLength); }
+                    p += c.FrameLength;
+                }
+                if (cuenta.Count < 2) return null;
+                int domina = 0, mas = -1;
+                foreach (KeyValuePair<int, int> kv in cuenta) if (kv.Value > mas) { mas = kv.Value; domina = kv.Key; }
+                List<long> d = new List<long>(), s = new List<long>(); long va = 0, hasta = 0;
+                for (int i = 0; i <= claves.Count; i++)
+                {
+                    if (i < claves.Count && claves[i] == domina) continue;
+                    long z = i < claves.Count ? ini[i] : largo;
+                    if (z > va) { d.Add(va); s.Add(hasta); hasta += z - va; }
+                    if (i < claves.Count) va = Math.Min(largo, fin[i]);
+                }
+                s.Add(hasta);
+                return hasta < 2048 || mas < 8 ? null : new SinTramos(f, d, s);
+            }
+            public override bool CanRead { get { return true; } }
+            public override bool CanSeek { get { return true; } }
+            public override bool CanWrite { get { return false; } }
+            public override long Length { get { return sitio[sitio.Length - 1]; } }
+            public override long Position { get { return pos; } set { ArgumentOutOfRangeException.ThrowIfNegative(value); pos = value; } }
+            public override int Read(byte[] buffer, int offset, int count) { return Read(buffer.AsSpan(offset, count)); }
+            public override int Read(Span<byte> b)
+            {
+                int hecho = 0;
+                while (hecho < b.Length && pos < Length)
+                {
+                    if (pos < sitio[k] || pos >= sitio[k + 1]) { k = Array.BinarySearch(sitio, pos); if (k < 0) k = ~k - 1; }
+                    long donde = desde[k] + pos - sitio[k];
+                    if (f.Position != donde) f.Position = donde;
+                    int n = f.Read(b.Slice(hecho, (int)Math.Min(b.Length - hecho, sitio[k + 1] - pos)));
+                    if (n <= 0) break;
+                    hecho += n; pos += n;
+                }
+                return hecho;
+            }
+            public override long Seek(long offset, SeekOrigin origin)
+            { Position = offset + (origin == SeekOrigin.Begin ? 0 : origin == SeekOrigin.Current ? pos : Length); return pos; }
+            public override void Flush() { }
+            public override void SetLength(long value) { throw new NotSupportedException(); }
+            public override void Write(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+            protected override void Dispose(bool d) { if (d) f.Dispose(); base.Dispose(d); }
         }
 
         // XingHeader.LoadXingHeader de NAudio 1.9: solo la cabecera «Xing» (la de los VBR). NAudio 3 reconoce tambien «Info» (la que LAME pone

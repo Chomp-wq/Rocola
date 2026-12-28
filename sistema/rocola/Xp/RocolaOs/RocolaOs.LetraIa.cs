@@ -204,7 +204,7 @@ namespace Rocola
             if (libre >= 0 && libre < minima) { Apunta(Path.GetFileName(mp3) + ": sin memoria de sobra (" + libre.ToString("0", CultureInfo.InvariantCulture) + " MB libres): no se abre"); return null; }
             List<int> con = new List<int>();
             for (int i = 0; i < l.Versos.Length; i++) if (RocolaOsLetraPalabras.Tokens(l.Versos[i]).Length > 0) con.Add(i);
-            if (con.Count == 0) return null;
+            if (con.Count == 0 || !Cabe(l, con)) return null;
             long t0 = Stopwatch.GetTimestamp();
             int tope = EntornoN("ROCOLA_LETRA_IA_TOPE_S", TopeS);
             string error = null, pasado = null, fallo = null;
@@ -320,6 +320,14 @@ namespace Rocola
             malas.Add(mp3);
             Falla(Path.GetFileName(mp3) + ": " + fallo + " (no se vuelve a intentar con esta hasta reabrir)");
             return null;
+        }
+        // (la 65) una letra mas grande de lo que el programa acepta (Letra/src/entrada.rs: 2000 renglones, 4000 bytes uno, 60 000 en total) se queda con la alineacion
+        // de siempre sin abrirlo: contaba como falla, y tres seguidas apagaban la IA para todas hasta reabrir la rocola
+        internal static bool Cabe(RocolaOsLetra l, List<int> con)
+        {
+            int total = 0;
+            foreach (int i in con) { int b = Encoding.UTF8.GetByteCount(Palabras(l.Versos[i])); total += b; if (b > 3900 || total > 60000) return false; }
+            return con.Count <= 2000;
         }
         // LA MEMORIA LIBRE QUE PIDE UNA CANCION: 350 MB mas 25 por cada minuto hasta su ultimo verso (con el tope de 20 minutos)
         internal static int MinimaDe(double ultimoVerso) { return 350 + (int)(25 * Math.Min(ultimoVerso, RocolaOsVozCurva.MaxSegundos) / 60); }
