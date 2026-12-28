@@ -308,7 +308,7 @@ namespace Rocola
             {
                 FileInfo fi = new FileInfo(ruta);
                 if (!fi.Exists) return null;
-                return ruta.Replace('\t', ' ').Replace('\n', ' ') + "\t" + fi.Length.ToString(CultureInfo.InvariantCulture) + "\t"
+                return ruta.Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ') + "\t" + fi.Length.ToString(CultureInfo.InvariantCulture) + "\t"
                     + fi.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture) + "\t" + huella.ToString("x16", CultureInfo.InvariantCulture)
                     + "\t" + algoritmo;
             }
@@ -627,11 +627,15 @@ namespace Rocola
                 if (vistas.Add(s.Substring(0, c))) quedan.Add(s);
             }
             quedan.Reverse();
-            using (StreamWriter w = new StreamWriter(t, false, Utf8))
+            try
             {
-                w.Write("# rocola_letra_alineada.txt: la letra alineada con la voz (RocolaOs.LetraAlinea.cs). Solo numeros.\n");
-                foreach (string s in quedan) { w.Write(s); w.Write('\n'); }
+                using (StreamWriter w = new StreamWriter(t, false, Utf8))
+                {
+                    w.Write("# rocola_letra_alineada.txt: la letra alineada con la voz (RocolaOs.LetraAlinea.cs). Solo numeros.\n");
+                    foreach (string s in quedan) { w.Write(s); w.Write('\n'); }
+                }
             }
+            catch { try { File.Delete(t); } catch { } throw; }   // (la 65, I) con el disco lleno, el de paso a medias no se queda quitando sitio
             File.Move(t, ruta, true);
             indice = null; Indice();
         }

@@ -43,7 +43,15 @@ namespace Rocola
         {
             if (relojCreible || !EsDia(hoy)) return false;
             string n = Nuevo();
-            return n != null && string.CompareOrdinal(hoy, n) < 0;
+            return n != null && Salto(hoy, n);
+        }
+        // «hoy» es anterior al dia mas nuevo del archivo, o (la 65, I: el reloj adelantado, un BIOS en 2038) mas de 400 dias despues. Sin lo segundo, una rocola que
+        // vive siempre sin hora buena sigue contando: su «hoy» avanza de dia en dia
+        private static bool Salto(string hoy, string nuevo)
+        {
+            DateTime h, n;
+            return string.CompareOrdinal(hoy, nuevo) < 0 || (DateTime.TryParseExact(hoy, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out h)
+                && DateTime.TryParseExact(nuevo, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out n) && (h - n).TotalDays > 400);
         }
         // el «hoy» con el que se cuenta y se suma: el de verdad, o con el reloj protegido el dia mas nuevo del archivo
         internal string Efectivo(string hoy, bool relojCreible) { return Protege(hoy, relojCreible) ? Nuevo() : hoy; }
@@ -150,7 +158,7 @@ namespace Rocola
                     string d0 = s0.Substring(0, 10); if (!EsDia(d0)) continue;
                     if (nuevo == null || string.CompareOrdinal(d0, nuevo) > 0) nuevo = d0;
                 }
-            bool atrasado = nuevo != null && string.CompareOrdinal(hoy, nuevo) < 0;
+            bool atrasado = nuevo != null && Salto(hoy, nuevo);
             for (int i = 1; i < ls.Length; i++)
             {
                 string s = ls[i]; if (s == null) continue;

@@ -70,7 +70,7 @@ namespace Rocola
             List<RocolaOsPiezaMusica> l = new List<RocolaOsPiezaMusica>();
             foreach (string ln in RocolaOsDueno.Lee(Diario(raiz)))
             {
-                string[] c = ln.Split('|');
+                string[] c = ln.Split('|', 4);   // (la 65, I: lo ultimo es la ruta de antes, que puede llevar «|»)
                 DateTime t;
                 if (c.Length < 4 || c[0] != "P" || c[2].Length == 0 || c[2].IndexOf('/') >= 0 || c[3].Length == 0) continue;
                 if (!DateTime.TryParseExact(c[1], "yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) continue;
@@ -82,7 +82,7 @@ namespace Rocola
         {
             StringBuilder b = new StringBuilder();
             foreach (RocolaOsPiezaMusica p in l)
-                b.Append("P|").Append(p.Cuando.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)).Append('|').Append(p.Nombre).Append('|').Append(RocolaOsDueno.Campo(p.Original)).Append('\n');
+                b.Append("P|").Append(p.Cuando.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)).Append('|').Append(p.Nombre).Append('|').Append(p.Original.Replace('\n', ' ').Replace('\r', ' ')).Append('\n');
             RocolaOsDueno.Escribe(Diario(raiz), b.ToString());
         }
 
@@ -128,8 +128,10 @@ namespace Rocola
         }
         // (la 65, E) EL NOMBRE EN LA PAPELERA, QUE QUEPA: lleva delante la fecha (hasta 20 letras) y un nombre de mas de 235 bytes pasaba de los 255 que admite el
         // disco («No se pudo mover a la papelera (error 36)»). Se recorta sin tocar la extension; el diario guarda la ruta entera y vuelve con su nombre.
+        // (la 65, I) y sin «|» ni saltos, que partian el renglon del diario: la cancion volvia a la raiz de la musica y no a su carpeta, y nunca se iba a los 30 dias.
         internal static string Cabe(string fn)
         {
+            fn = fn.Replace('|', '_').Replace('\n', '_').Replace('\r', '_').Replace('\t', '_');
             if (Encoding.UTF8.GetByteCount(fn) <= 235) return fn;
             string ext = Path.GetExtension(fn); if (ext.Length > 10) ext = "";
             int n = fn.Length - ext.Length, tope = 235 - Encoding.UTF8.GetByteCount(ext);

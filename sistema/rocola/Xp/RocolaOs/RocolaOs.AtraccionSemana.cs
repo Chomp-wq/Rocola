@@ -30,8 +30,9 @@ namespace Rocola
         internal static bool RocolaOsRelojCreible(DateTime ahora)
         {
             long f = VersionRocolaOs.Fecha;
-            if (f > 1000000000L) return ahora >= DateTimeOffset.FromUnixTimeSeconds(f).LocalDateTime.AddDays(-1);
-            return ahora.Year >= 2024;
+            // (la 65, I) ni mas de 10 anos despues: un BIOS en 2038 o 2099 tampoco es hora buena (vaciaba la semana y las pedidas)
+            if (f > 1000000000L) { DateTime c = DateTimeOffset.FromUnixTimeSeconds(f).LocalDateTime; return ahora >= c.AddDays(-1) && ahora < c.AddYears(10); }
+            return ahora.Year >= 2024 && ahora.Year < 2045;
         }
 
         // leida una vez (o sembrada con lo de hoy si no hay archivo) y sin los dias que ya salieron de la ventana

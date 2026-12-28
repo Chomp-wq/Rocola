@@ -70,6 +70,7 @@ static class P
         AtraccionSemanaDatos viejo = new AtraccionSemanaDatos(); viejo.Carga(semana, malHoy);
         Ok("con la hora creible (y «hoy» antes de los dias del archivo) no se protege: como siempre, esos dias se descartan", viejo.PorDia.Count == 0 && !viejo.Protege(malHoy, true));
         Ok("Protege: hoy anterior al dia mas nuevo y reloj sin creer", m.Protege(malHoy, false) && !m.Protege(malHoy, true) && !m.Protege("2026-11-23", false) && !m.Protege("2026-11-24", false));
+        Ok("(la 65, I) la hora adelantada mas de 10 anos (2038, sin creer): se protege igual y cuenta en el dia mas nuevo", m.Protege("2038-01-01", false) && !m.Protege("2038-01-01", true) && m.Efectivo("2038-01-01", false) == m.Nuevo() && !m.Poda("2038-01-01", false));
         Ok("Protege con «hoy» que no es fecha: no", !m.Protege("xx", false) && !m.Protege(null, false));
         Ok("Poda no tira nada con el reloj protegido (ni dias de antes de la ventana de 2026)", !m.Poda(malHoy, false) && m.PorDia.Count == 3);
         string ef = m.Efectivo(malHoy, false);

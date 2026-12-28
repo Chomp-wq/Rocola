@@ -452,6 +452,10 @@ namespace Rocola
                 RocolaOsLetraAlineaTabla.Olvida();
                 Si("la tabla: lo ultimo de cada clave, tambien leyendo el archivo de nuevo", RocolaOsLetraAlineaTabla.Lee("/musica/a.mp3\t1\t2\t00000000000000aa\t1") == "S|-1700|91||"
                     && RocolaOsLetraAlineaTabla.Lee("/musica/b.mp3\t1\t2\t00000000000000bb\t1") == "N|sin voz" && RocolaOsLetraAlineaTabla.Lee("/musica/c.mp3\t1\t2\t00000000000000cc\t1") == null);
+                // (la 65, I) un nombre con retorno de carro (se puede en NTFS desde Linux): partia el renglon y al reabrir no se hallaba, se alineaba en cada arranque
+                string raro = Path.Combine(d, "a\rb.mp3"); File.WriteAllBytes(raro, new byte[5]);
+                RocolaOsLetraAlineaTabla.Pon(RocolaOsLetraAlinea.ClaveDe(raro, 77UL), "N|raro"); RocolaOsLetraAlineaTabla.Olvida();
+                Si("la tabla: un nombre con retorno de carro tambien se halla al reabrir", RocolaOsLetraAlineaTabla.Lee(RocolaOsLetraAlinea.ClaveDe(raro, 77UL)) == "N|raro");
                 for (int i = 0; i < RocolaOsLetraAlineaTabla.Tope + RocolaOsLetraAlineaTabla.Holgura + 10; i++)
                     RocolaOsLetraAlineaTabla.Pon("/musica/m" + i.ToString(CultureInfo.InvariantCulture) + ".mp3\t1\t2\t0\t1", "N|x");
                 int n = RocolaOsLetraAlineaTabla.Renglones;

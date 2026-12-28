@@ -1887,7 +1887,7 @@ namespace Rocola
                 }
                 DirectoryInfo[] dirs = validas.ToArray();
                 if (dirs.Length <= keep) return;
-                Array.Sort(dirs, delegate (DirectoryInfo a, DirectoryInfo b) { return b.LastWriteTime.CompareTo(a.LastWriteTime); });
+                Array.Sort(dirs, delegate (DirectoryInfo a, DirectoryInfo b) { return RocolaOsRespaldoDias.Orden(b).CompareTo(RocolaOsRespaldoDias.Orden(a)); });   // ROCOLA OS g2980: (XP) return b.LastWriteTime.CompareTo(a.LastWriteTime); — (la 65, I) las copias con fecha del futuro (la hora estuvo adelantada) van detras (RocolaOs/RocolaOs.RespaldoDias.cs)
                 for (int i = keep; i < dirs.Length; i++) { try { dirs[i].Delete(true); } catch { } }
             }
             catch { }

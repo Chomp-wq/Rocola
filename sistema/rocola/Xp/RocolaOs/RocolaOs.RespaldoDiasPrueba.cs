@@ -24,7 +24,7 @@ namespace Rocola
         private static int Corre(string[] a)
         {
             string dir = Path.Combine(Path.GetTempPath(), "rocola-respaldo-dias-" + Guid.NewGuid().ToString("N"));
-            try { Directory.CreateDirectory(dir); Poda(dir); Pendientes(dir); Ceros(dir); Vuelve(dir); }
+            try { Directory.CreateDirectory(dir); Poda(dir); Pendientes(dir); Ceros(dir); Vuelve(dir); Futuro(dir); }
             catch (Exception ex) { Si("sin excepciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
             finally { try { Directory.Delete(dir, true); } catch { } }
             Console.WriteLine("\nresumen: " + bien + " bien y " + mal + " mal");
@@ -92,6 +92,22 @@ namespace Rocola
                 Si("con Rocola OS, al empezar un respaldo se barre el temporal a medias de un corte (de hace 3 h) y el de ahora se queda (" + r + ")", r == "ok" && !Directory.Exists(viejo) && Directory.Exists(nuevo));
             else
                 Si("sin Rocola OS (como XP) el respaldo no toca los temporales a medias (" + r + ")", r == "ok" && Directory.Exists(viejo) && Directory.Exists(nuevo));
+        }
+
+        // ---- (la 65, I) la hora estuvo adelantada: tres copias de 2038 y una buena por dia. Con el tope de 3 las buenas se quedan (antes cada una se borraba recien
+        // hecha) y la tabla en ceros vuelve de la ultima buena, no de la del futuro
+        private static void Futuro(string dir)
+        {
+            string raiz = Path.Combine(dir, "f-respaldo"), desde; Directory.CreateDirectory(raiz); DateTime hoy = DateTime.Now.Date.AddHours(1); string ultima = null;
+            for (int i = 0; i < 3; i++) Copia(raiz, new DateTime(2038, 1, 1, 8 + i, 0, 0), "rocola_volumenes.txt", Txt("futuro\n"));
+            System.Reflection.MethodInfo poda = typeof(Form1).GetMethod("PruneBackups", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            if (poda == null) { Si("(sin PruneBackups por reflexion: este caso se corre con dotnet)", true); return; }
+            for (int d = 5; d >= 0; d--) { ultima = Copia(raiz, hoy.AddDays(-d), "rocola_volumenes.txt", Txt("dia " + d + "\n")); poda.Invoke(null, new object[] { raiz, 3 }); }
+            if (!RocolaOs.Activo) { Si("sin Rocola OS, el orden de XP: las de 2038 se quedan", Directory.GetDirectories(raiz, "2038*").Length == 3); return; }
+            Si("con 3 copias de 2038 y tope de 3: se quedan las 3 buenas mas nuevas", Directory.GetDirectories(raiz).Length == 3 && Directory.GetDirectories(raiz, "2038*").Length == 0 && Directory.Exists(ultima));
+            Copia(raiz, new DateTime(2038, 1, 1), "rocola_volumenes.txt", Txt("futuro\n"));
+            string t = Path.Combine(dir, "rocola_volumenes.txt"); File.WriteAllBytes(t, new byte[300]);
+            Si("y una tabla en ceros vuelve de la ultima buena, no de la de 2038", RocolaOsRespaldoDias.RecuperaTabla(t, raiz, out desde) == RocolaOsRespaldoDias.Vuelta.DelRespaldo && File.ReadAllText(t) == "dia 0\n" && desde == ultima);
         }
 
         // ---- en ceros, sana

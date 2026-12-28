@@ -47,13 +47,18 @@ namespace Rocola
                         !DateTime.TryParseExact(d.Name.Substring(0, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out fecha) ||
                         (d.Name.Length != 10 && d.Name[10] != '_')) continue;
                     if (d.GetFiles().Length == 0) continue;
-                    l.Add(new Copia { Ruta = d.FullName, Dia = fecha.Date, Escrita = d.LastWriteTime });
+                    l.Add(new Copia { Ruta = d.FullName, Dia = fecha.Date, Escrita = Orden(d) });
                 }
             }
             catch { }
             l.Sort((a, b) => { int c = b.Escrita.CompareTo(a.Escrita); return c != 0 ? c : string.CompareOrdinal(b.Ruta, a.Ruta); });
             return l;
         }
+
+        // (la 65, I) LA FECHA CON LA QUE SE ORDENA UNA COPIA. Si la rocola prendio alguna vez con la hora ADELANTADA (el BIOS en 2038), sus copias quedaban como
+        // «las mas nuevas» para siempre: con el tope de 3 (o de 1) cada copia buena se borraba recien hecha, y una tabla en ceros volvia de la del futuro. Con la
+        // hora creible, la que dice ser de dentro de mas de 2 dias va detras de todas. Sin Rocola OS, o con la hora atrasada, como XP.
+        internal static DateTime Orden(DirectoryInfo d) { DateTime e = d.LastWriteTime, h = DateTime.Now; return RocolaOs.Activo && e > h.AddDays(2) && Form1.RocolaOsRelojCreible(h) ? DateTime.MinValue.AddTicks(e.Ticks / 10000) : e; }
 
         // Se quedan las 'Recientes' mas nuevas y la mas nueva de cada uno de los ultimos 'Dias' dias con respaldo; las demas se borran.
         // Devuelve cuantas se borraron.

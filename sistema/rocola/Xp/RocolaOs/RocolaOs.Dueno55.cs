@@ -137,7 +137,8 @@ namespace Rocola
             using (FileStream fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
             {
                 byte[] b = new UTF8Encoding(false).GetBytes(texto);
-                fs.Write(b, 0, b.Length); fs.Flush(true);
+                try { fs.Write(b, 0, b.Length); fs.Flush(true); }
+                catch { try { File.Delete(tmp); } catch { } throw; }   // (la 65, I) con el disco lleno, el de paso a medias no se queda quitando sitio (solo el que se abrio aqui: si lo tiene otro hilo, no se toca)
             }
             File.Move(tmp, ruta, true);
         }

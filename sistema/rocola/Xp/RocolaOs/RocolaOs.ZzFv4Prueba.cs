@@ -131,6 +131,15 @@ namespace Rocola
             Fv4Si("a los 8 dias se va lo de Spotify (7 dias) y lo tuyo se queda (" + RocolaOsPedidas.Cuantas + ")", RocolaOsPedidas.Cuantas == 6 && !RocolaOsPedidas.Texto().Contains("spotify:"));
             RocolaOsPedidas.Carga(ls, t0.AddDays(57));
             Fv4Si("a los 57 dias no queda nada (56 dias)", RocolaOsPedidas.Cuantas == 0);
+            // (la 65, I) la hora adelantada: 8 semanas de pedidas no se tiran por prender una vez en 2038
+            RocolaOsPedidas.Limpia();
+            for (int i = 0; i < 800; i++) RocolaOsPedidas.Apunta(i % 10 == 9 ? "spotify:track:x" + i : "/m/r" + (i % 90) + ".mp3", t0.AddMinutes(i * 72), 0);
+            string[] ocho = RocolaOsPedidas.Texto().Split('\n'); DateTime fin = t0.AddMinutes(800 * 72);
+            RocolaOsPedidas.Carga(ocho, new DateTime(2038, 1, 1)); int en2038 = RocolaOsPedidas.Cuantas; RocolaOsPedidas.Apunta("/m/r1.mp3", new DateTime(2038, 1, 1, 0, 5, 0), 0);
+            string[] luego = RocolaOsPedidas.Texto().Split('\n'); RocolaOsPedidas.Carga(luego, fin);
+            Fv4Si("con la hora en 2038 se quedan las 720 locales (" + en2038 + ") y con la hora buena siguen (" + RocolaOsPedidas.Cuantas + ")", en2038 == 720 && RocolaOsPedidas.Cuantas == 721);
+            RocolaOsPedidas.Carga(ocho, fin.AddDays(20));
+            Fv4Si("20 dias cerrado: vence lo de antes de 8 semanas, como siempre (" + RocolaOsPedidas.Cuantas + ")", RocolaOsPedidas.Cuantas > 400 && RocolaOsPedidas.Cuantas < 720);
             RocolaOsPedidas.Carga(new[] { "otra cosa", "p|x|y|z" }, t0);
             Fv4Si("un archivo raro no truena y queda vacio", RocolaOsPedidas.Cuantas == 0);
             RocolaOsPedidas.Limpia();

@@ -465,7 +465,7 @@ namespace Rocola
                     {
                         RocolaOsDoradoDiscoContesto(a, c, id, r as RocolaOsSpotifyCatalogoDisco, error);
                     });
-                });
+                }, null, RocolaOsSpotifyCatalogoApi.NivelFicha, true);   // (la 65, I: como mucho 2 peticiones por disco, tambien de uno larguisimo)
                 return;
             }
             RocolaOsDoradoAcaba(a, c);

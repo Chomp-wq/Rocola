@@ -123,6 +123,7 @@ namespace Rocola
                                               // este hilo al tocarle: false = ya nadie mira esa pagina, y se deja sin preguntar a la red
             internal int EsperaTecla;         // (2-12-2026, C12) lo que se espera tras la ULTIMA tecla (0 = EsperaBuscadorNuevoMs): quien teclea despacio, mas
             internal long CreadoMs;           // (2-12-2026, C12) cuando se pidio (TickCount64): para contar las preguntas que la espera larga se ahorro
+            internal bool Corto;              // (la 65, I) un disco del que bastan sus primeras 100 (el disco dorado quiere 10): no gasta las paginas 3 a 5
             internal int Fusiones;            // (2-12-2026, C14) cuantos pedidos iguales se juntaron en este (tope RocolaOsSpotifyCatalogoApi.TopeFusiones)
         }
         private static readonly object cerrojo = new object();
@@ -303,7 +304,7 @@ namespace Rocola
             }
         }
         // (la 53, A2) sigue: lo de la ficha y el adelanto (lo que solo se PREVIENE) lo lleva: si cuando le toque al hilo el cursor ya se fue, no sale a la red y contesta Dejada
-        internal static void AbreDisco(string id, Action<object, string> listo, Func<bool> sigue = null, int nivel = NivelFicha) { Encola(new Pedido { Que = "disco", Clave = id, Alguien = true, Listo = listo, Sigue = sigue, Nivel = nivel }); }
+        internal static void AbreDisco(string id, Action<object, string> listo, Func<bool> sigue = null, int nivel = NivelFicha, bool corto = false) { Encola(new Pedido { Que = "disco", Clave = id, Alguien = true, Listo = listo, Sigue = sigue, Nivel = nivel, Corto = corto }); }
         internal static void AbreLista(string id, Action<object, string> listo, Func<bool> sigue = null, int nivel = NivelFicha) { Encola(new Pedido { Que = "lista", Clave = id, Alguien = true, Listo = listo, Sigue = sigue, Nivel = nivel }); }
         // (pared-generos) UN DISCO DEL CATALOGO SIN ID DE SPOTIFY: 1 busqueda por su nombre y su artista (type=album); contesta el disco (sin sus
         // canciones: luego AbreDisco) o NoEsta si Spotify no da ninguno que se llame asi
@@ -424,6 +425,7 @@ namespace Rocola
                 // cuando le toca, sale de la memoria sin preguntar a la red (lo ya contestado)
                 q.Fusiones++;
                 q.Nivel = Math.Min(q.Nivel, p.Nivel);   // (spotify-7: el que mas prisa tiene)
+                q.Corto = q.Corto && p.Corto;   // (la 65, I: si alguno lo quiere entero, entero)
                 Action<object, string> a = q.Listo, b = p.Listo; q.Listo = delegate (object r, string e)
                 {   // (23-11-2026, revision) si el primero truena, el segundo igual recibe su respuesta (si no, su pantalla esperaba para siempre)
                     try { if (a != null) a(r, e); } catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "al contestar (1)", ex); }
@@ -704,7 +706,7 @@ namespace Rocola
             return null;
         }
 
-        // (27-11-2026) la respuesta de un disco (/albums/ID): sus canciones (hasta 100) y a la memoria y al disco; d0 se suelta aqui
+        // (27-11-2026) la respuesta de un disco (/albums/ID): sus canciones (hasta 250) y a la memoria y al disco; d0 se suelta aqui
         private static RocolaOsSpotifyCatalogoDisco AtiendeDiscoRespuesta(Config c, string m, Pedido p, JsonDocument d0)
         {
             RocolaOsSpotifyCatalogoDisco disco;
@@ -728,16 +730,28 @@ namespace Rocola
                 }
             }
             bool completo = true;
-            // un disco de mas de 50 canciones: UNA pagina mas (de 50) como mucho
-            if (total > leidas && leidas >= 50)
+            // un disco de mas de 50 canciones: las paginas que falten (de 50). (la 65, I) Antes, UNA mas como mucho: de uno de 180 salian 100, sin avisar, y quedaba en
+            // la memoria como completo. Hasta 4 mas (250 canciones); el de 100 o menos gasta lo de siempre. Para el disco dorado (Corto: quiere 10 canciones y empieza por
+            // las recopilaciones, las mas largas), una como antes, y ese no se guarda como entero: al abrirlo se pide completo
+            bool corto = false;
+            for (int pag = 0; pag < 4 && total > leidas && leidas >= 50; pag++)
             {
+                if (pag > 0 && p.Corto) { corto = true; break; }
                 string e2;
                 JsonDocument d2 = Pide(c, false, "/albums/" + Uri.EscapeDataString(p.Clave) + "/tracks?limit=50&offset=" + leidas.ToString(CultureInfo.InvariantCulture) + "&market=" + m, ref peticionesDisco, true, out e2);
-                if (d2 != null) using (d2) LeeCancionesDeDisco(d2.RootElement, disco); else completo = false;
+                if (d2 == null) { completo = false; break; }
+                using (d2)
+                {
+                    LeeCancionesDeDisco(d2.RootElement, disco);
+                    JsonElement its; int n = d2.RootElement.TryGetProperty("items", out its) && its.ValueKind == JsonValueKind.Array ? its.GetArrayLength() : 0;
+                    if (n == 0) break;
+                    leidas += n;
+                }
             }
             // (2-12-2026, C6) con la segunda pagina caida el disco NO se queda en memoria como completo (DiscoYa lo habria dado asi toda la sesion: un disco de 80 con 50): se le
             // da a quien lo espera (lo que llego, como antes), marcado Incompleto para que la pantalla lo vuelva a pedir al abrirlo, y la memoria sigue con lo de antes
-            if (completo) { lock (cerrojo) { Pon(discos, ordenDiscos, disco.Id, disco, TopeDiscos, false); } RocolaOsSpotifyMemoria.GuardaDisco(p.Clave, disco); }
+            if (corto) disco.Incompleto = true;
+            else if (completo) { lock (cerrojo) { Pon(discos, ordenDiscos, disco.Id, disco, TopeDiscos, false); } RocolaOsSpotifyMemoria.GuardaDisco(p.Clave, disco); }
             else { disco.Incompleto = true; RocolaOsSpotifyCatalogoApi.ApuntaCallado("un disco de " + total.ToString(CultureInfo.InvariantCulture) + " canciones llego sin su segunda pagina: se vuelve a pedir al abrirlo"); }
             return disco;
         }

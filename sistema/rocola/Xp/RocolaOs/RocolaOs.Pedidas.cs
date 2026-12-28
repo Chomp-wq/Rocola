@@ -71,6 +71,12 @@ namespace Rocola
         {
             int limL = ahora - DiasLocal * 1440, limS = ahora - DiasSpotify * 1440;
             int quita = Math.Max(0, pedidas.Count - Tope);
+            // (la 65, I) LA HORA ADELANTADA (el BIOS en 2027 o 2038) hacia viejas TODAS las pedidas: bastaba prender una vez asi para perder las 8 semanas, y se
+            // guardaba. Si por la edad se fuera mas de la mitad de las locales (y mas de 50), esa vez no se tiran: con la hora buena no pasa (cada dia vence un dia), y
+            // tras un cierre largo se van solas cuando hay pedidas nuevas o por el tope. Las de Spotify, como siempre, a los 7 dias.
+            int loc = 0, viejas = 0;
+            if (pedidas.Count > 50 && pedidas[0].Min < limL) for (int i = 0; i < pedidas.Count; i++) if (!EsSpotify(claves[pedidas[i].Id])) { loc++; if (pedidas[i].Min < limL) viejas++; }
+            if (viejas > 50 && viejas > loc / 2) { limL = int.MinValue; if (quita == 0 && !HaySpotifyViejo(limS)) return; }
             if (quita == 0 && pedidas.Count > 0 && pedidas[0].Min >= limL && !HaySpotifyViejo(limS)) return;
             List<Pedida> l = new List<Pedida>(pedidas.Count);
             for (int i = 0; i < pedidas.Count; i++)

@@ -46,11 +46,14 @@ rocola_cerrada() {
 }
 # pon_clave CLAVE VALOR: en rocola_os.txt, de un tiron (el de paso y el cambio de nombre; el de antes queda como .bak, como lo guarda la
 # rocola). Si el archivo no esta (o esta vacio) y hay .bak, se parte del .bak (lo que la rocola leeria); si no hay nada, solo esa linea.
+# (la 65, I) uno EN CEROS (lo que deja un apagon) cuenta como vacio: antes se partia de los ceros y se copiaban encima de la .bak buena: se perdian todos los
+# ajustes de Rocola OS
+con_algo() { [ -s "$1" ] && [ -n "$(head -c 65536 "$1" 2>/dev/null | tr -d '\000\r\n' | head -c 1)" ]; }
 pon_clave() {
 	mkdir -p "$XPD" || return 1
-	base=$OSF; [ -s "$OSF" ] || base=$OSF.bak
+	base=$OSF; con_algo "$OSF" || base=$OSF.bak
 	n=$XPD/.rocola_os.txt.n
-	if [ -s "$base" ]; then
+	if con_algo "$base"; then
 		# (2-12-2026, R4-15) clave y valor por el entorno: con «awk -v» una barra invertida («Rocola\nX») se volvia un salto de linea de verdad
 		K="$1" V="$2" awk '
 			BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"] }
@@ -61,7 +64,7 @@ pon_clave() {
 			END { if (!hecho) print k "=" v }' "$base" > "$n" || { rm -f "$n"; return 1; }
 	else printf '%s=%s\n' "$1" "$2" > "$n" || { rm -f "$n"; return 1; }; fi
 	chmod 644 "$n"
-	[ -s "$OSF" ] && cp -p "$OSF" "$OSF.bak"
+	con_algo "$OSF" && cp -p "$OSF" "$OSF.bak"
 	mv -f "$n" "$OSF" && sync
 }
 # lo que Soloist guarda en su carpeta de datos (la identidad de la bocina y la sesion de la cuenta), sin lo que deja mientras corre

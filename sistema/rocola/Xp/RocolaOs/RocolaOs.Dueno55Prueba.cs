@@ -288,6 +288,12 @@ namespace Rocola
             Si("solo lectura: un disco montado «ro» se reconoce (y ahi no se escribe)", !RocolaOsMusicaUsb.EscribibleEn("/media/musica/Disco/01.mp3", new[] { "/dev/sdb1 /media/musica ntfs3 ro,relatime 0 0" }, out punto)
                 && RocolaOsMusicaUsb.EscribibleEn("/media/musica/Disco/01.mp3", new[] { "/dev/sdb1 /media/musica ntfs3 rw,relatime 0 0" }, out punto));
             Si("borrar: lo que ya no esta no se mueve", RocolaOsPapeleraMusica.Manda(cancion + ".no", raiz, t, out pieza) != null);
+            foreach (string raro in new[] { "02 Dos | en vivo.mp3", "03 Con\ttab.mp3" })   // (la 65, I) un «|» o un tabulador en el nombre partian el renglon del diario
+            {
+                string cr = Path.Combine(Path.GetDirectoryName(cancion), raro); File.WriteAllText(cr, "x"); RocolaOsPiezaMusica pr; string o2;
+                no = RocolaOsPapeleraMusica.Manda(cr, raiz, t, out pr) ?? RocolaOsPapeleraMusica.Devuelve(raiz, pr.Nombre, out o2);
+                Si("papelera: «" + raro.Replace("\t", "\\t") + "» vuelve a su carpeta con su nombre (" + (no ?? "ok") + ")", no == null && File.Exists(cr)); File.Delete(cr);
+            }
             Si("papelera: la carpeta se llama .rocola-papelera", RocolaOsPapeleraMusica.Carpeta == ".rocola-papelera");
             // a los 30 dias se vacia (y antes no)
             no = RocolaOsPapeleraMusica.Manda(cancion, raiz, t, out pieza);
