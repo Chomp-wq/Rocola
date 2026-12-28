@@ -122,6 +122,14 @@ namespace Rocola
                 Si(subio, "paso 4: con la flecha roja de ARRIBA sale la pagina 2 («pagina 2 de 40»: la siguiente)");
                 Si(volvio, "paso 4: con la flecha roja de ABAJO vuelve la pagina 1 (la anterior)");
             }
+            // paso 5 con el menu del rojo: la tira de letras queda por debajo del letrero de «ENTRAR / PONER» (el recuadro del letrero va de 106 a 132 del boton)
+            {
+                bool antes = RocolaOsGuia.MenuRojo; RocolaOsGuia.MenuRojo = true;
+                float letrero = 0f, tira = 0f; int n = Cuenta(RocolaOsGuia.Ini[4] + 4600, 1f);
+                for (int i = 0; i < n; i++) { if (it[i].Id == RocolaOsGuia.VERDE || it[i].Id == RocolaOsGuia.VERDE_ON) letrero = it[i].Y + 64f * it[i].SY; if (it[i].Id == RocolaOsGuia.LETRAS) tira = it[i].Y - 15f * it[i].SY; }   // (X, Y: el centro; el boton mide 136 y la tira 30)
+                Si(letrero > 0f && tira >= letrero, "paso 5: la tira de letras no se pega a «ENTRAR / PONER» (tira en " + tira + ", el letrero acaba en " + letrero + ")");
+                RocolaOsGuia.MenuRojo = antes;
+            }
             // paso 5 (salta de letra): el rojo redondo apretado ANTES de la flecha amarilla de la derecha, y con eso la letra B
             {
                 double ini = RocolaOsGuia.Ini[4]; bool rojoAntes = false, ok = false, letraB = false; bool rojoOn = false; float xa = 0, xb = 0;
