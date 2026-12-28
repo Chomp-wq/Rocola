@@ -195,6 +195,7 @@ namespace Rocola
             Si("pantalla: con 5 llenos, «otro» no (y dice por que)", RocolaOsTelefono.NuevaProvisionalDePantalla(null, out k, out mot) == null && mot != null && mot.Contains("Quita uno"));
             string viejo = RocolaOsTelefono.Lista()[0].Hash;
             h = RocolaOsTelefono.NuevaProvisionalDePantalla(viejo, out k, out mot);
+            Si("pantalla: con «este», la pagina de enlazar no pregunta el nombre (que no cambia)", !RocolaOsTelefonoPagina.PaginaEnlaza(k).Contains("<label style=\"display:block;"));
             llave = RocolaOsTelefono.Enlaza(k, "Nombre Escrito", out cod, out msg);
             RocolaOsTelefonoEnlazado[] l = RocolaOsTelefono.Lista();
             Si("pantalla: «este» reemplaza con 5 llenos, con su mismo nombre, y el viejo ya no esta", llave != null && l.Length == RocolaOsTelefono.Maximo && l[0].Nombre == "Jefe" && l[0].Hash != viejo);
@@ -202,11 +203,30 @@ namespace Rocola
             RocolaOsTelefono.Quita(l[1].Hash);
             Si("pantalla: si quitan ese celular mientras, la provisional se anula", RocolaOsTelefono.DePantalla(h, out nom) == 0 && RocolaOsTelefono.Enlaza(k, "", out cod, out msg) == null);
             h = RocolaOsTelefono.NuevaProvisionalDePantalla(null, out k, out mot);
+            Si("pantalla: con «otro», si lo pregunta", RocolaOsTelefonoPagina.PaginaEnlaza(k).Contains("<label style=\"display:block;"));
             string motivo2; RocolaOsTelefono.NuevaProvisional(out motivo2);
             Si("pantalla: el QR de Ctrl+F3 la anula (solo hay una)", RocolaOsTelefono.DePantalla(h, out nom) == 0 && RocolaOsTelefono.Enlaza(k, "", out cod, out msg) == null);
             h = RocolaOsTelefono.NuevaProvisionalDePantalla(null, out k, out mot); RocolaOsTelefono.AnulaDePantalla(h);
             Si("pantalla: quitarla la anula", RocolaOsTelefono.DePantalla(h, out nom) == 0 && RocolaOsTelefono.Enlaza(k, "", out cod, out msg) == null);
+            Si("pantalla: con el QR puesto no caminan los relojes que cierran el buscador, la reja de letras y el globo de la estrella", Form1.RocolaOsQrPruebaRelojes());
+            Si("pantalla: al quitarse solo, el VERDE que venia en camino no elige (cobraba la cancion de detras)", Form1.RocolaOsQrPruebaVerde());
             RocolaOsTelSeguro.EligeEncargado = false; RocolaOs.PonAjuste(RocolaOsTelSeguro.Clave, "1"); RocolaOs.PonAjuste(RocolaOsTelSeguro.ClaveRoles, "0"); RocolaOsTelefono.QuitaTodos("prueba");
+        }
+    }
+
+    public partial class Form1
+    {
+        internal static bool RocolaOsQrPruebaRelojes()
+        {
+            Form1 f = (Form1)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Form1));   // (sin construir: solo los relojes)
+            f.asistenteVisible = true; f.RocolaOsQrSigueAhi();
+            return f.searchLastActivity == f.lastInput && f.lastInput.Year > 2000 && f.rocolaOsLetrasActividad != 0 && f.asistenteActividadTick != 0;
+        }
+        internal static bool RocolaOsQrPruebaVerde()
+        {
+            Form1 f = (Form1)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+            f.keyOK = Tecla.Enter; f.keyRight = Tecla.Right; f.RocolaOsQrSeQuito();
+            return f.RocolaOsRecienAbierto(Tecla.Enter) && !f.RocolaOsRecienAbierto(Tecla.Right);
         }
     }
 }

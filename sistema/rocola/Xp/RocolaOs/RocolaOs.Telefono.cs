@@ -329,6 +329,8 @@ namespace Rocola
                 long r = provisionalHasta - Environment.TickCount64; return r <= 0 ? 0 : (int)((r + 999) / 1000);
             }
         }
+        // ¿la vigente es la de «este celular»? (su pagina no pregunta el nombre: se queda el que tiene)
+        internal static bool ProvisionalReemplaza { get { lock (cerrojo) return provisionalHash != null && provisionalHasta > Environment.TickCount64 && provReemplaza != null; } }
         internal static void AnulaDePantalla(byte[] hash) { lock (cerrojo) { if (hash != null && ReferenceEquals(provisionalHash, hash)) AnulaProvisional(); } }
         // (la 55, T2) el telefono de un DUENO pide un QR de un solo uso (10 minutos) para un ENCARGADO con ese nombre; con el mismo tope de 5. Anula el QR que hubiera.
         internal static string NuevaProvisionalEncargado(string pide, string nombre, out string motivo)

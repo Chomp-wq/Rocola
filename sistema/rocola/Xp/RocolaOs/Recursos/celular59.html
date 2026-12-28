@@ -229,7 +229,7 @@ function estado(j){
   if(!j||!j.suena)return;
   const ta=E&&tiempo(),oa=E&&oye();
   E=j;co.p=co.o=0;EAt=Date.now()-(+j.hace||0);
-  {const q=j.c59&&j.c59.enlazaQr;if(q){if(+q.listo&&q.que=='otro')D.listoQr=Date.now()+4000;if(!(+q.seg>0&&q.que=='este'&&!+q.listo))D.pideEste=0}}
+  {const q=j.c59&&j.c59.enlazaQr;if(q){if(+q.listo&&q.que=='otro')D.listoQr=Date.now()+4000;if(q.que!='este'||!(+q.seg>0||+q.listo))D.pideEste=0}}
   const s=suena(),k=s?s.t+'|'+s.a:'';
   if(k!==cancionAnt){cancionAnt=k;D.letra=null}
   else{const t=tiempo(),dp=ta&&t&&ta.pos!=null&&t.pos!=null?ta.pos-t.pos:0,o=oye(),d_o=oa!=null&&o!=null?oa-o:0,cp=Math.abs(dp)<2.5,cq=Math.abs(d_o)<1;
@@ -278,7 +278,7 @@ async function trae(ruta,q){
   if(r.st!=200||r.j.error){if(r.st!=404)avisa(esc(r.j.error||'No se pudo.'));return{_mal:r.st,_e:r.j.error}}
   return r.j}
 function quitado(){
-  if(fuera)return;D.otraPagina=!!D.pideEste&&Date.now()-D.pideEste<190000;if(arrastre)suelta(true);fuera=true;pila=[{v:'quitado'}];dep=0;avisaNo();pintaYa()}
+  if(fuera)return;D.otraPagina=!!D.pideEste;if(arrastre)suelta(true);fuera=true;pila=[{v:'quitado'}];dep=0;avisaNo();pintaYa()}
 
 /* ---------------------------------------------------------------- avisos pasajeros */
 let avT=0,avF=null;
@@ -1340,7 +1340,7 @@ document.getElementById('guarda').onclick=function(){
  function di(t){var m=document.getElementById('mal');m.style.display='flex';m.textContent=t;b.disabled=false}
  fetch('enlaza?nombre='+encodeURIComponent(n),{method:'POST',cache:'no-store'}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){return [r.status,j]})}).then(function(x){
   if(x[0]==200&&x[1].llave){location.replace('/t/'+x[1].llave+'/?nuevo=1');return}
-  di(x[0]==409?(x[1].mensaje||'Ya hay cinco teléfonos enlazados.'):x[0]==429?'Demasiados intentos. Espera un minuto.':'Este código ya no sirve (dura 10 minutos y se usa una sola vez). En la rocola, toca «Enlazar otro teléfono» y escanea el nuevo.');
+  di(x[0]==409?(x[1].mensaje||'Ya hay cinco teléfonos enlazados.'):x[0]==429?'Demasiados intentos. Espera un minuto.':'Este código ya no sirve (dura unos minutos y se usa una sola vez). Pide uno nuevo y escanéalo.');
  }).catch(function(){di('No encuentro la rocola. ¿Estás en el WiFi del bar?')})
 };
 </script>

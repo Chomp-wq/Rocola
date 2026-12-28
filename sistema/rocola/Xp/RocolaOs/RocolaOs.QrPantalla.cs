@@ -111,6 +111,7 @@ namespace Rocola
             if (tic != null) tic.Stop();
             SKBitmap a = fondo, b = reloj; fondo = null; reloj = null; capaFondo.Mapa = null; capaReloj.Mapa = null;
             if (a != null) a.Dispose(); if (b != null) b.Dispose();
+            forma.RocolaOsQrSeQuito();
             PantallaRocola.HayQueComponer();
         }
 
@@ -202,12 +203,19 @@ namespace Rocola
         // al salir: que ningun ROJO que ya estaba apretado abra el menu por detras
         internal void RocolaOsQrSeEnsena() { rocolaOsRojo = 0; RocolaOsQrSigueAhi(); }
         // los relojes de «salir solo» esperan: al cerrarse, todo sigue donde estaba
-        internal void RocolaOsQrSigueAhi() { lastInput = DateTime.Now; lastInputTick = Environment.TickCount; }
+        internal void RocolaOsQrSigueAhi()
+        {
+            lastInput = DateTime.Now; lastInputTick = Environment.TickCount;
+            searchLastActivity = lastInput; rocolaOsLetrasActividad = Environment.TickCount64;   // (los que llevan su propia cuenta: el buscador escrito, la reja de letras y el globo de la estrella)
+            if (asistenteVisible) asistenteActividadTick = Environment.TickCount;
+        }
+        // se quito solo (o desde el celular): un VERDE que ya venia en camino no elige a ciegas lo que aparece detras
+        internal void RocolaOsQrSeQuito() { RocolaOsAbrioSolo(); }
         private bool RocolaOsQrTecla(Tecla k, bool repetida)
         {
             if (rocolaOsQrTragaRojo && IsBack(k)) { if (repetida) return true; rocolaOsQrTragaRojo = false; }
             if (!RocolaOsQrRocola.ALaVista || IsCoin(k) || IsSkip(k)) return false;
-            if (IsBack(k)) { if (!repetida) { rocolaOsQrTragaRojo = true; rocolaOsRojo = 0; RocolaOsQrRocola.Cierra("con el botón rojo"); } return true; }
+            if (IsBack(k)) { if (!repetida) { rocolaOsQrTragaRojo = true; rocolaOsRojo = 0; RocolaOsQrRocola.Cierra("con el botón rojo"); abrioSoloMs = 0; } return true; }
             return IsOK(k) || k == keyUp || k == keyDown || k == keyLeft || k == keyRight;
         }
 

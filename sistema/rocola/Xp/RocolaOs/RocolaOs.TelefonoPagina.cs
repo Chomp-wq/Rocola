@@ -130,7 +130,7 @@ a.onclick=function(){m(true)};i.onclick=function(){m(false)};if(/iPhone|iPad|iPo
         // ---------------------------------------------------------------- la pagina de ENLAZAR (la del QR)
         internal static string PaginaEnlaza(string provisional)
         {
-            if (RocolaOsC59.Activa) { string nueva = RocolaOsC59Pagina.Enlaza(JsString(provisional)); if (nueva != null) return nueva; }   // (la 59) la del celular nuevo
+            if (RocolaOsC59.Activa) { string nueva = RocolaOsC59Pagina.Enlaza(JsString(provisional)); if (nueva != null) return RocolaOsTelefono.ProvisionalReemplaza ? nueva.Replace("<label style=\"display:block;", "<label style=\"display:none;") : nueva; }   // (la 59) la del celular nuevo (la 65: el que se vuelve a enlazar no dice su nombre)
             return Cabeza + """
 <h1>Enlazar este teléfono con la rocola</h1>
 <div class="t" id="paso1"><div class="pq">¿Cómo le ponemos a este teléfono?</div>
