@@ -1,74 +1,67 @@
-// (la 65) LOS FILTROS DEL BUSCADOR, LA VERSION SENCILLA (zona fil): filtra lo que ya hay en Results. Al juntar, gana la de la zona mot (mismas firmas:
-// F65Todo.., rocolaOsF65, rocolaOsF65Cuenta, RocolaOsF65Hay, RocolaOsF65Pon).
+// (la 65) LOS FILTROS DEL BUSCADOR: Todo, Canciones, Discos, Artistas. La logica (el dibujo y los botones van aparte). Clave «busca_filtros» (rocola_os.txt), encendida;
+// apagada, sin botones. El filtro vale para TODO lo encontrado (lo tuyo mas alla de las 40 y los 10 de cada tipo que Spotify ya contesto) y no pide nada: rehace la
+// lista con lo que ya se tiene (RocolaOs.Orden65.cs).
 #if ROCOLA_GPU
-using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Rocola
 {
+    internal static class RocolaOsBusca65
+    {
+        internal const string Mejor = "busca_mejor", Filtros = "busca_filtros";
+        internal static bool? PruebaMejor;   // (las pruebas: comparar el orden nuevo con el de la 64 sin reabrir)
+        internal static bool VaMejor { get { return PruebaMejor ?? RocolaOs.Encendida(Mejor); } }
+        internal static bool? PruebaFiltros;   // («busca_filtros» la registra quien la dibuja: RocolaOs.Filtro65Pinta.cs)
+        internal static bool VaFiltros { get { return PruebaFiltros ?? RocolaOs.Encendida(Filtros); } }
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void Registra()
+        {
+            RocolaOs.Registra(new RocolaOsFuncion { Nombre = Mejor, Que = "el orden nuevo del buscador: todas las palabras, dos nombres, el mismo nombre por quien es y de todo en la primera pantalla", DeFabrica = true });
+            RocolaOsOrdenes.Si("--prueba-busca65", RocolaOsBusca65Prueba.Prueba);
+        }
+    }
+
     public partial class Form1
     {
         internal const int F65Todo = 0, F65Canciones = 1, F65Discos = 2, F65Artistas = 3;
-        private int rocolaOsF65;
-        private readonly int[] rocolaOsF65Cuenta = new int[4];
-        private List<SearchItem> rocolaOsF65Todas, rocolaOsF65Puesta; private string rocolaOsF65De; private int rocolaOsF65Total = -1;
+        private int rocolaOsF65;                              // el filtro puesto (vuelve a 0 al cambiar lo escrito)
+        private readonly int[] rocolaOsF65Cuenta = new int[4];   // cuantos hay de cada uno (Todo = lo que dice la casilla)
+        private readonly int[] rocolaOsF65Loc = new int[4], rocolaOsF65Sp = new int[4];   // lo tuyo y lo de Spotify, por separado
 
+        internal static int RocolaOsF65Kind(int f) { return f == F65Canciones ? 2 : f == F65Discos ? 1 : 0; }   // el Kind de la tarjeta
+
+        // las cuatro cuentas suman: Todo = Canciones + Discos + Artistas (y es lo mismo que dice la casilla)
         private bool RocolaOsF65Hay
         {
             get
             {
-                SearchOverlay so = searchOverlay;
-                if (so == null || !RocolaOsFiltros65.Activa) return false;
-                RocolaOsF65Sigue(so);
-                List<SearchItem> t = rocolaOsF65Todas;
-                return !string.IsNullOrEmpty(so.Query) && so.ModoAtajo == null && t != null && rocolaOsF65Cuenta[F65Todo] > 0 && !(t.Count > 0 && t[0] != null && t[0].Kind == 3);
+                if (!RocolaOs.Activo || !RocolaOsBusca65.VaFiltros || !rocolaOsB2Mando || searchOverlay == null
+                    || string.IsNullOrEmpty(searchOverlay.Query) || searchOverlay.ModoAtajo != null) return false;
+                List<SearchItem> r = searchOverlay.Results;
+                if (r != null && r.Count > 0 && r[0] != null && r[0].Kind == 3) return false;   // (la tarjeta de creditos secretos)
+                rocolaOsF65Cuenta[F65Canciones] = rocolaOsF65Loc[F65Canciones] + rocolaOsF65Sp[F65Canciones] + rocolaOsLetrasMetidas;
+                rocolaOsF65Cuenta[F65Discos] = rocolaOsF65Loc[F65Discos] + rocolaOsF65Sp[F65Discos];
+                rocolaOsF65Cuenta[F65Artistas] = rocolaOsF65Loc[F65Artistas] + rocolaOsF65Sp[F65Artistas];
+                rocolaOsF65Cuenta[F65Todo] = rocolaOsF65Cuenta[F65Canciones] + rocolaOsF65Cuenta[F65Discos] + rocolaOsF65Cuenta[F65Artistas];
+                return rocolaOsF65Cuenta[F65Todo] > 0;
             }
         }
+
+        private System.Func<int, List<SearchItem>> rocolaOsF65PruebaLista;   // (--prueba-filtros65: la lista de cada filtro, sin motor ni biblioteca)
+
         private void RocolaOsF65Pon(int f)
         {
-            SearchOverlay so = searchOverlay;
-            if (so == null || f < 0 || f > 3) return;
-            RocolaOsF65Sigue(so);
+            if (f < F65Todo || f > F65Artistas || f == rocolaOsF65 || !RocolaOsF65Hay) return;
             rocolaOsF65 = f;
-            RocolaOsF65Aplica(so);
-        }
-        private void RocolaOsF65Sigue(SearchOverlay so)
-        {
-            if (!string.Equals(so.Query, rocolaOsF65De, StringComparison.Ordinal)) { rocolaOsF65De = so.Query; rocolaOsF65 = F65Todo; }
-            bool nueva = !ReferenceEquals(so.Results, rocolaOsF65Puesta);
-            int total = so.TotalDe == so.Query ? so.TotalResultados : -1;
-            if (!nueva && total == rocolaOsF65Total) return;
-            if (nueva) rocolaOsF65Todas = so.Results;
-            rocolaOsF65Total = total;
-            int c = 0, d = 0, a = 0;
-            if (rocolaOsF65Todas != null)
-                foreach (SearchItem it in rocolaOsF65Todas)
-                {
-                    if (it == null) continue;
-                    if (it.Kind == 2) c++; else if (it.Kind == 1) { if (!RocolaOsF65EsTodos(it)) d++; } else if (it.Kind == 0) a++;
-                }
-            rocolaOsF65Cuenta[F65Canciones] = c; rocolaOsF65Cuenta[F65Discos] = d; rocolaOsF65Cuenta[F65Artistas] = a;
-            rocolaOsF65Cuenta[F65Todo] = c + d + a == 0 ? 0 : Math.Max(total, c + d + a);
-            if (nueva) RocolaOsF65Aplica(so);
-        }
-        private void RocolaOsF65Aplica(SearchOverlay so)
-        {
-            List<SearchItem> todas = rocolaOsF65Todas;
-            if (todas == null) return;
-            List<SearchItem> m = todas;
-            if (rocolaOsF65 != F65Todo)
-            {
-                int k = rocolaOsF65 == F65Canciones ? 2 : rocolaOsF65 == F65Discos ? 1 : 0;
-                m = new List<SearchItem>();
-                foreach (SearchItem it in todas) if (it != null && it.Kind == k) m.Add(it);
-            }
-            List<SearchItem> antes = so.Results;
-            if (so.FocusResults && antes != null && so.SelResult >= 0 && so.SelResult < antes.Count)
-            {
-                int n = m.IndexOf(antes[so.SelResult]);
-                so.SelResult = n >= 0 ? n : Math.Max(0, Math.Min(so.SelResult, m.Count - 1));
-            }
-            so.Results = m; rocolaOsF65Puesta = m; so.DatosVer++;
+            searchOverlay.SelResult = 0;
+            if (rocolaOsF65PruebaLista != null) searchOverlay.Results = rocolaOsF65PruebaLista(f);
+            else RecomputeResults(searchOverlay.Query);   // con lo que ya se tiene: lo de Spotify sale de la memoria
+            searchOverlay.SelResult = 0;
+            searchOverlay.DatosVer++;
+            searchOverlay.Invalidate();
         }
     }
 }

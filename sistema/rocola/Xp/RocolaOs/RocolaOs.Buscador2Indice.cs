@@ -14,6 +14,7 @@ namespace Rocola
     internal struct B2Hit
     {
         internal B2Indice Ix; internal int It; internal double Rel, Pts; internal bool Exacto; internal int EnNombre; internal byte Tipo;
+        internal bool Faltan;   // (la 65) caso sin todas las palabras importantes (dos de cada tres)
     }
 
     // LO QUE CONTESTA UNA BUSQUEDA (de motor.js busca(), sin lo de armar la lista final)
@@ -401,11 +402,11 @@ namespace Rocola
 
         // LA BUSQUEDA (motor.js busca): las cosas que casan, puntuadas, sin lo dudoso, y lo que hace falta de ellas
         //   topK: cuantas de las mejores se piden en orden; todos: si se pide la lista de todas las que casaron
-        internal B2Analisis Busca(B2Consulta c, int topK, bool todos)
+        internal B2Analisis Busca(B2Consulta c, int topK, bool todos, int soloTipo = -1)   // (la 65) soloTipo: las mejores solo de ese tipo (el filtro)
         {
-            lock (Cerrojo) { return BuscaYa(c, topK, todos); }
+            lock (Cerrojo) { return BuscaYa(c, topK, todos, soloTipo); }
         }
-        private B2Analisis BuscaYa(B2Consulta c, int topK, bool todos)
+        private B2Analisis BuscaYa(B2Consulta c, int topK, bool todos, int soloTipo)
         {
             int nq = c.Qs.Length;
             if (nq == 0 || N == 0) return B2Analisis.Vacio;
@@ -486,7 +487,7 @@ namespace Rocola
                 if (lista != null) lista[total] = hIt[h];
                 total++;
                 B2Hit x = Hit(h);
-                if (top.Length > 0) Inserta(top, ref ntop, x);
+                if (top.Length > 0 && (soloTipo < 0 || x.Tipo == soloTipo)) Inserta(top, ref ntop, x);
                 if (x.EnNombre > 0)
                 {
                     if (x.Tipo == 0) Inserta(arts, ref na, x); else Inserta(otros, ref no, x);
@@ -502,7 +503,7 @@ namespace Rocola
         private static B2Hit[] Corta(B2Hit[] a, int n) { if (n == a.Length) return a; B2Hit[] r = new B2Hit[n]; Array.Copy(a, r, n); return r; }
         private B2Hit Hit(int h)
         {
-            return new B2Hit { Ix = this, It = hIt[h], Rel = hRel[h], Pts = hPts[h], Exacto = (hFlag[h] & 1) != 0, EnNombre = hFlag[h] >> 1, Tipo = Tipo[hIt[h]] };
+            return new B2Hit { Ix = this, It = hIt[h], Rel = hRel[h], Pts = hPts[h], Exacto = (hFlag[h] & 1) != 0, EnNombre = (hFlag[h] >> 1) & 63, Faltan = (hFlag[h] & 128) != 0, Tipo = Tipo[hIt[h]] };
         }
         private void CreceHits()
         {
@@ -620,7 +621,7 @@ namespace Rocola
             else if (tipo != 0 && TituloYArtistaEmpieza(c, o, n0, n1)) r += 0.10;
             if (r < 0.42) return false;
             rel = r; pts = r * 1000 + fama; if (tuyo) pts += 25; if (tipo == 0) pts += 40;
-            flag = (byte)((falta || suena || dentro ? 0 : 1) | (Math.Min(enNombre, 100) << 1));
+            flag = (byte)((falta || suena || dentro ? 0 : 1) | (Math.Min(enNombre, 63) << 1) | (casadas < c.Importantes ? 128 : 0));
             return true;
         }
         // el nombre (campo 0) es justo lo escrito
@@ -656,7 +657,7 @@ namespace Rocola
 
         // LOS PUNTOS DE CADA COSA para lo escrito, sin quitar lo dudoso (lo que usa Puntua con lo de fuera del indice): para cada cosa, si casa, su
         // relevancia, sus puntos y si es exacta
-        internal void PuntuaCada(B2Consulta c, double[] rel, double[] pts, bool[] casa, bool[] exacto)
+        internal void PuntuaCada(B2Consulta c, double[] rel, double[] pts, bool[] casa, bool[] exacto, bool[] faltan = null)
         {
             lock (Cerrojo)
             {
@@ -670,8 +671,70 @@ namespace Rocola
                 {
                     double r, p; byte flag;
                     if (!Puntua(c, it, pegadas && pegSello[it] == sello, out r, out p, out flag)) continue;
-                    casa[it] = true; rel[it] = r; pts[it] = p; exacto[it] = (flag & 1) != 0;
+                    casa[it] = true; rel[it] = r; pts[it] = p; exacto[it] = (flag & 1) != 0; if (faltan != null) faltan[it] = (flag & 128) != 0;
                 }
+            }
+        }
+
+        // (la 65) ¿hay un artista que se llame justo asi (nombre ya limpio)? Con prefijo, su ultima palabra puede ir a medio escribir. Sin memoria nueva: se miran las cosas
+        // de la palabra mas rara del nombre. Devuelve el numero de la cosa o -1
+        // (la 65) las cosas de ese tipo con justo ese nombre y ese artista (ya limpios): se miran las de su palabra mas rara
+        internal List<int> Iguales65(int tipo, string nombre, string artista)
+        {
+            List<int> r = new List<int>();
+            if (string.IsNullOrEmpty(nombre) || N == 0) return r;
+            string[] q = nombre.Split(' ');
+            lock (Cerrojo)
+            {
+                int raro = -1; long tam = long.MaxValue;
+                foreach (string s in q)
+                {
+                    int lo, hi; Rango(ordTxt, Txt, s, out lo, out hi);
+                    if (lo >= hi || Txt[ordTxt[lo]] != s) return r;
+                    int w = ordTxt[lo]; long t = postIni[w + 1] - postIni[w];
+                    if (t < tam) { tam = t; raro = w; }
+                }
+                for (int e = postIni[raro]; e < postIni[raro + 1]; e++)
+                {
+                    int it = post[e];
+                    if (it < 0) break;
+                    if (Tipo[it] != tipo || (int)(Cnt[it] & 255) != q.Length) continue;
+                    int o = Off[it]; bool si = true;
+                    for (int i = 0; i < q.Length && si; i++) si = Txt[Pal[o + i]] == q[i];
+                    if (si && Palabras(it, 1) == artista) r.Add(it);
+                }
+            }
+            return r;
+        }
+
+        private int[] artistas65;   // los artistas por orden de su nombre pegado (se arma la primera vez: unos miles de numeros)
+        internal int Artista65(string nombre, bool prefijo)
+        {
+            if (string.IsNullOrEmpty(nombre) || N == 0) return -1;
+            lock (Cerrojo)
+            {
+                if (artistas65 == null)
+                {
+                    int n = 0; for (int it = 0; it < N; it++) if (Tipo[it] == 0 && (Cnt[it] & 255) > 0) n++;
+                    int[] l = new int[n]; n = 0;
+                    for (int it = 0; it < N; it++) if (Tipo[it] == 0 && (Cnt[it] & 255) > 0) l[n++] = it;
+                    Array.Sort(l, CmpJuntos); artistas65 = l;
+                }
+                string junto = nombre.Replace(" ", "");
+                int a = 0, b = artistas65.Length;
+                while (a < b) { int m = (a + b) >> 1; if (CmpPrefijoJunto(artistas65[m], junto) < 0) a = m + 1; else b = m; }
+                string[] q = null;
+                for (int k = a; k < artistas65.Length && k < a + 40 && CmpPrefijoJunto(artistas65[k], junto) == 0; k++)
+                {
+                    int it = artistas65[k], o = Off[it];
+                    if (q == null) q = nombre.Split(' ');
+                    if ((int)(Cnt[it] & 255) != q.Length) continue;
+                    bool si = true;
+                    for (int i = 0; i < q.Length && si; i++)
+                        si = prefijo && i == q.Length - 1 ? Txt[Pal[o + i]].StartsWith(q[i], StringComparison.Ordinal) : string.Equals(Txt[Pal[o + i]], q[i], StringComparison.Ordinal);
+                    if (si) return it;
+                }
+                return -1;
             }
         }
 

@@ -420,6 +420,7 @@ namespace Rocola
                         B2Analisis an = ix.Busca(c, RocolaOsB2Pide, true);
                         int artista; int[] orden = RocolaOsBuscador2.ListaFinal(ix, c, an, RocolaOsB2Mostrar, out artista);
                         for (int i = 0; i < orden.Length; i++) r.Add(items[orden[i]]);
+                        if (RocolaOsO65Va) RocolaOsO65Telefono(texto, ix, items, c, an, r);   // (la 65) el mismo orden que en la rocola
                         return r;
                     }
                 }

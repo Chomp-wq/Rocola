@@ -40,8 +40,19 @@ namespace Rocola
                 }
                 return l;
             }
+            // lo que en la rocola hace el motor: las cuentas de cada tipo y la lista de cada filtro
+            private static void F65Motor(Form1 f, List<SearchItem> l)
+            {
+                f.rocolaOsB2Mando = true;
+                Array.Clear(f.rocolaOsF65Loc, 0, 4); Array.Clear(f.rocolaOsF65Sp, 0, 4);
+                foreach (SearchItem it in l) f.rocolaOsF65Loc[it.Kind == 2 ? F65Canciones : it.Kind == 1 ? F65Discos : F65Artistas]++;
+                f.rocolaOsF65PruebaLista = k => k == F65Todo ? l : l.FindAll(x => x.Kind == RocolaOsF65Kind(k));
+            }
             private void F65Llega(string consulta, List<SearchItem> l)
             {
+                Form1 f = RocolaOs.LaRocola;
+                if (consulta != Query) f.rocolaOsF65 = F65Todo;
+                F65Motor(f, l);
                 Query = consulta; Results = l; TotalResultados = l.Count; TotalDe = consulta; DatosVer++;
                 AseguraReparto();
             }
@@ -54,6 +65,7 @@ namespace Rocola
                 Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
                 BindingFlags priv = BindingFlags.NonPublic | BindingFlags.Instance;
                 typeof(Form1).GetField("rocolaOsF65Cuenta", priv).SetValue(f, new int[4]);
+                typeof(Form1).GetField("rocolaOsF65Loc", priv).SetValue(f, new int[4]); typeof(Form1).GetField("rocolaOsF65Sp", priv).SetValue(f, new int[4]);
                 typeof(RocolaOs).GetField("rocola", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, f);
                 SearchOverlay so = new SearchOverlay();
                 f.searchOverlay = so; so.nuevo = true;
@@ -168,7 +180,7 @@ namespace Rocola
                     F65Si(m + "cerrar y volver a escribir: «Todo»", f.rocolaOsF65 == F65Todo && so.Results.Count == 7);
                     // el filtro puesto se queda sin nada al llegar la lista nueva
                     f.RocolaOsF65Pon(F65Canciones);
-                    so.Results = F65Lista(0, 4, 0); so.TotalResultados = 4; so.DatosVer++; so.AseguraReparto();
+                    F65Motor(f, F65Lista(0, 4, 0)); so.Results = f.rocolaOsF65PruebaLista(F65Canciones); so.TotalResultados = 4; so.DatosVer++; so.AseguraReparto();
                     F65Si(m + "llega lista sin canciones con «Canciones» puesto: los botones siguen (y sale el aviso)", so.RocolaOsF65Puestos && so.Results.Count == 0 && f.rocolaOsF65 == F65Canciones);
                     so.FocusResults = false; so.EnChips = true; so.SelChip = so.RocolaOsF65Primero + F65Canciones; so.PressNuevo();
                     F65Si(m + "VERDE en el boton sin tarjetas: al teclado", !so.EnChips && !so.FocusResults);
