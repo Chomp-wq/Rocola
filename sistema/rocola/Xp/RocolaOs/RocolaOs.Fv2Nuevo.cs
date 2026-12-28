@@ -29,14 +29,15 @@ namespace Rocola
         internal static string RutaArchivo;                                           // la pone quien la usa (los datos de la rocola)
 
         internal static int DiaDe(DateTime t) { return (int)Math.Floor((t.Date - new DateTime(2024, 1, 1)).TotalDays) + 1; }   // desde 1: el 0 es «ya estaba»
-        internal static void PonHoy(DateTime ahora) { hoy = DiaDe(ahora); }
+        internal static void PonHoy(DateTime ahora) { int h = DiaDe(ahora); if (h == hoy) return; hoy = h; System.Threading.Interlocked.Increment(ref Cambio); }
+        internal static int Cambio;                                                   // (la 65) sube DESPUES de cada cambio que pueda mover un EsNuevo (el dia, la tabla): quien guarda la respuesta la vuelve a pedir
         internal static ulong Huella(string s)
         {
             ulong h = 1469598103934665603UL;
             for (int i = 0; i < s.Length; i++) { h ^= s[i]; h *= 1099511628211UL; }
             return h;
         }
-        internal static void Reinicia() { lock (cerrojo) { dias = new Dictionary<ulong, int>(); leida = existia = sucia = false; } }
+        internal static void Reinicia() { lock (cerrojo) { dias = new Dictionary<ulong, int>(); leida = existia = sucia = false; System.Threading.Interlocked.Increment(ref Cambio); } }
         private static void Asegura()
         {
             if (leida) return;
@@ -55,6 +56,7 @@ namespace Rocola
                 }
             }
             catch { dias = new Dictionary<ulong, int>(); existia = false; }
+            System.Threading.Interlocked.Increment(ref Cambio);
         }
         // ¿ESTA CARPETA ES NUEVA AHORA? (se pide en cada cuadro por cada casilla: una cuenta de la ruta y una busqueda, sin memoria)
         internal static bool EsNuevo(string carpeta)
@@ -74,7 +76,7 @@ namespace Rocola
                 ulong h = Huella(carpeta);
                 if (dias.ContainsKey(h)) return;
                 bool nuevo = existia && relojOk && hoyDia - diaCarpeta < DiasViejaLaCarpeta;
-                dias[h] = nuevo ? hoyDia : 0;
+                dias[h] = nuevo ? hoyDia : 0; System.Threading.Interlocked.Increment(ref Cambio);
                 sucia = true;
             }
         }
@@ -112,7 +114,7 @@ namespace Rocola
             return n;
         }
         // (las pruebas) la tabla de ahora, la cuenta y el que llegaron
-        internal static void CargaPrueba(string ruta) { lock (cerrojo) { RutaArchivo = ruta; leida = false; dias = new Dictionary<ulong, int>(); existia = false; sucia = false; Asegura(); } }
+        internal static void CargaPrueba(string ruta) { lock (cerrojo) { RutaArchivo = ruta; leida = false; dias = new Dictionary<ulong, int>(); existia = false; sucia = false; Asegura(); System.Threading.Interlocked.Increment(ref Cambio); } }
         internal static bool Existia { get { lock (cerrojo) { return existia; } } }
         internal static void Cierra() { FinEscaneo(); }
         internal static int Total { get { lock (cerrojo) { return dias.Count; } } }

@@ -199,7 +199,8 @@ namespace Rocola
         private bool rocolaOsPgMideCuadros;                               // (pruebas, ROCOLA_PARED_MIDE=1 con el modo puesto: los cuadros tambien cuentan como cambio, cada 2 s)
         private bool rocolaOsPgSoloMide;                                  // (pruebas, ROCOLA_PARED_MIDE=1 con el modo apagado: solo se miden los cuadros)
         // LO QUE PREGUNTAN LAS CASILLAS (solo la pantalla): las letras armadas que valen ahora (null sin el modo, sin la llave o sin catalogo)
-        private static RocolaOsPgLetra[] rocolaOsPgVista;
+        private static RocolaOsPgLetra[] rocolaOsPgVistaYa; private static int rocolaOsPgVistaVer;   // (la 65, J-2) su numero sube en cada cambio: la clave guardada en cada disco compara el NUMERO (con la lista misma, cada disco tuyo dejaba vivas letras ya soltadas)
+        private static RocolaOsPgLetra[] rocolaOsPgVista { get { return rocolaOsPgVistaYa; } set { rocolaOsPgVistaYa = value; rocolaOsPgVistaVer++; } }
         // lo que se mide (para el estado y las pruebas)
         private long rocolaOsPgExcluidos, rocolaOsPgSinMano;
         private long rocolaOsPgArmadas, rocolaOsPgArmadasMsMax, rocolaOsPgCambios, rocolaOsPgCambiosPagina, rocolaOsPgMemMax, rocolaOsPgGcMax;
@@ -970,7 +971,23 @@ namespace Rocola
         // arma UNA vez por disco (se pide para cada casilla en cada cuadro).
         private sealed class RocolaOsPgClave { internal string De, Pastilla, Clave; }
         private static readonly Dictionary<Album, RocolaOsPgClave> rocolaOsPgClaves = new Dictionary<Album, RocolaOsPgClave>();
+        // (la 65, J-2) ... Y SE GUARDA EN EL DISCO: la pared la pide por casilla y por cuadro (18 a 36 veces cada 16 ms), y armarla son cinco busquedas en
+        // tablas y dos recorridos de la ruta. Mientras no cambie nada de lo que la decide (la clave de XP, el alto del rotulo, el dia y la tabla de los
+        // nuevos, los interruptores y las listas de la pared), es la misma cadena.
+        internal sealed class RocolaOsClaveVista { internal string De, Carpeta, Clave; internal int Alto, Tabla, Listas; internal bool Nuevo, Cubos; }
         private static string RocolaOsParedGenerosClave(Album a, string k)
+        {
+            if (a == null || k == null) return RocolaOsParedGenerosClaveArma(a, k);
+            int alto = RocolaOsFv2.AltoActual, tabla = System.Threading.Volatile.Read(ref RocolaOsFv2NuevoTabla.Cambio);
+            bool nuevo = RocolaOsFv2.NuevoActivo, cubos = RocolaOsViva.Cubos; int listas = rocolaOsPgVistaVer;
+            RocolaOsClaveVista v = a.RocolaOsVista;
+            if (v != null && ReferenceEquals(v.De, k) && ReferenceEquals(v.Carpeta, a.Folder) && v.Alto == alto && v.Tabla == tabla && v.Nuevo == nuevo && v.Cubos == cubos && v.Listas == listas) return v.Clave;
+            string r = RocolaOsParedGenerosClaveArma(a, k);
+            if (v == null) v = a.RocolaOsVista = new RocolaOsClaveVista();
+            v.De = k; v.Carpeta = a.Folder; v.Alto = alto; v.Tabla = tabla; v.Nuevo = nuevo; v.Cubos = cubos; v.Listas = listas; v.Clave = r;
+            return r;
+        }
+        private static string RocolaOsParedGenerosClaveArma(Album a, string k)
         {
             string r = RocolaOsPgClaveDe(a, k);
             return r == null || !RocolaOsViva.Cubos ? r : RocolaOsVivaCu.ClaveAncha(r);   // (la 59, viva_cubos) la casilla con la portada cuadrada es otro mapa

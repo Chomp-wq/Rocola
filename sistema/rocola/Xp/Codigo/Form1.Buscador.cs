@@ -1591,7 +1591,7 @@ namespace Rocola
             public List<string> VideoFiles = new List<string>();
             public bool IsTop = false;             // disco virtual de "lo mas sonado" por genero
             public bool TopIsVideo = false;        // (TOP) este disco virtual contiene VIDEOS, no canciones
-            public string KeyCache, KeyFrom;       // clave de la casilla ya armada (ver CellKey): se pide en cada cuadro
+            public string KeyCache, KeyFrom; internal RocolaOsClaveVista RocolaOsVista;   // ROCOLA OS g2990: (XP) public string KeyCache, KeyFrom; — clave de la casilla ya armada (ver CellKey): se pide en cada cuadro; (la 65) y la de Rocola OS (RocolaOs.ParedGeneros.cs)
             public string KeyQ, KeyQDe;            // y su variante con el palomito (ver ClaveCasilla), tambien armada una vez
             public List<string> CycleCovers;       // (TOP) caratulas distintas para ciclar en el cubo seleccionado
             public List<string> TrackCovers;       // (TOP) caratula de origen por cada cancion (alineado con Tracks)
