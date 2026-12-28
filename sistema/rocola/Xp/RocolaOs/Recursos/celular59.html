@@ -428,12 +428,6 @@ const QUI={moneda:'Con moneda',celular:'Desde un teléfono',encargado:'La puso e
 const EQ=()=>E&&E.c59&&E.c59.enlazaQr;
 const botonQr=()=>`<button type="button" class="bt" data-a="ve" data-v="enlaza" style="margin-top:10px">Sacar el QR en la rocola</button>`;
 const enlazarAviso=()=>E.t55tel&&E.t55tel.avisoEnlazar?`<div class="ban ojo" data-k="t1"><span class="e"><b>Vuelve a enlazar este teléfono</b><br><span class="pq">Para que su llave ya no viaje por el WiFi${EQ()?'':' (Ctrl+F3 → Teléfono)'}. Se enlaza con el mismo nombre; no pierdes nada.</span>${EQ()?botonQr():''}</span></div>`:'';
-V.enlaza=()=>{const q=EQ()||{},r=Math.max(0,Math.round((+q.seg||0)-(Date.now()-EAt)/1000)),ve=r>0&&!+q.listo;
-  let h=cab('Enlazar un celular','Párate frente a la rocola: el QR sale en su pantalla, dura 3 minutos y sirve una sola vez. El que lo escanee manda la rocola como tú.');
-  if(+q.listo||(D.listoQr&&Date.now()<D.listoQr))h+=`<div class="ban" data-k="l"><span class="e"><b>Listo, ya quedó enlazado</b></span></div>`;
-  if(ve)h+=`<p data-k="r" style="text-align:center;font-size:18px">El QR está en la pantalla de la rocola.<br><b class="num" style="font-size:34px">${mmss(r)}</b></p><button type="button" class="bt s" data-k="q" data-a="qr-quita">Quitar el QR de la pantalla</button>`;
-  else h+=`<button type="button" class="bt" data-k="e" data-a="qr-pide" data-v="este">Volver a enlazar este celular</button><p class="pq" data-k="et">Tu icono de ahora va a dejar de servir: borra el viejo y agrega el de la página nueva.</p><button type="button" class="bt s" data-k="o" data-a="qr-pide" data-v="otro">Enlazar otro celular mío</button>`;
-  return h};
 function avisosHtml(){
   let h=enlazarAviso();
   (!C().avisos&&E.ideas&&E.ideas.avisos||[]).forEach(a=>{h+=`<div class="ban mal" data-k="i${esc(a.id)}">${gi('ban','ro_')}<span class="e sube_"><b>${esc(a.t)}</b><br><span class="pq">${esc(a.d)}</span>${a.q?`<br><span class="pq">${esc(a.q)}</span>`:''}</span></div>`});
@@ -453,6 +447,12 @@ const barraCancion=s=>`<div data-k="av" style="margin-top:11px">${s?`${E.c59||(t
 const V={};
 V.carga=()=>`<div class="f cab"><h1>Rocola</h1></div>${vacio('Conectando con la rocola…')}`;
 V.quitado=()=>D.otraPagina?`<div class="f cab"><h1>Rocola</h1></div><div class="ban">${gi('ban','ro_')}<span class="e">Este celular ya se enlazó otra vez: ábrelo en la página nueva.</span></div><p>Borra el icono viejo y agrega el de la página nueva.</p>`:`<div class="f cab"><h1>Rocola</h1></div><div class="ban mal">${gi('ban','ro_')}<span class="e">Este teléfono ya no está enlazado con la rocola.</span></div><p>Para enlazarlo otra vez, en la rocola toca Ctrl+F3 → Teléfono → «Enlazar otro teléfono» y escanea el QR.</p>`;
+V.enlaza=()=>{const q=EQ()||{},r=Math.max(0,Math.round((+q.seg||0)-(Date.now()-EAt)/1000)),ve=r>0&&!+q.listo;
+  let h=cab('Enlazar un celular','Párate frente a la rocola: el QR sale en su pantalla, dura 3 minutos y sirve una sola vez. El que lo escanee manda la rocola como tú.');
+  if(+q.listo||(D.listoQr&&Date.now()<D.listoQr))h+=`<div class="ban" data-k="l"><span class="e"><b>Listo, ya quedó enlazado</b></span></div>`;
+  if(ve)h+=`<p data-k="r" style="text-align:center;font-size:18px">El QR está en la pantalla de la rocola.<br><b class="num" style="font-size:34px">${mmss(r)}</b></p><button type="button" class="bt s" data-k="q" data-a="qr-quita">Quitar el QR de la pantalla</button>`;
+  else h+=`<button type="button" class="bt" data-k="e" data-a="qr-pide" data-v="este">Volver a enlazar este celular</button><p class="pq" data-k="et">Tu icono de ahora va a dejar de servir: borra el viejo y agrega el de la página nueva.</p><button type="button" class="bt s" data-k="o" data-a="qr-pide" data-v="otro">Enlazar otro celular mío</button>`;
+  return h};
 
 /* Aleatorio, Repetir e Infinito */
 function tresHtml(){const c=C(),p=P(),inf=c.inf,on=inf?+inf.on:(p&&p.inf&&+p.inf.on);let m='';
