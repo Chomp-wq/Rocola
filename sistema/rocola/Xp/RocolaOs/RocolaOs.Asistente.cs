@@ -50,7 +50,7 @@ namespace Rocola
         {
             get
             {
-                if (rocolaOsF18) return 1;
+                if (rocolaOsF18 || rocolaOsF20) return 1;
                 Form1 f = RocolaOs.LaRocola;
                 if (f != null && f.RocolaOsAdvPintando) return Math.Max(1, f.advVista.Opciones.Length);
                 if (RocolaOsMenuRojoAbierto) return advEnMenu ? 4 : 3;
@@ -58,13 +58,14 @@ namespace Rocola
                 return (spotify ? 4 : AsistenteOpciones) + (advEnPregunta && rocolaOsAsMenu == 0 ? 1 : 0);
             }
         }
-        internal static bool RocolaOsAsistenteCuatro { get { return !rocolaOsF18 && ((rocolaOsAsSpotify && rocolaOsAsMenu == 0) || rocolaOsMrMenu || (advEnPregunta && rocolaOsAsMenu == 0)); } }   // (la 59) con el menu del rojo, tambien sus medidas
+        internal static bool RocolaOsAsistenteCuatro { get { return rocolaOsF20 || !rocolaOsF18 && ((rocolaOsAsSpotify && rocolaOsAsMenu == 0) || rocolaOsMrMenu || (advEnPregunta && rocolaOsAsMenu == 0)); } }   // (la 59) con el menu del rojo, tambien sus medidas
 
         // g76: DONDE VA CADA OPCION con cuatro: las mismas medidas de XP (el mismo margen, el mismo ancho) un poco mas juntas, para que la
         // cuarta quepa encima de la leyenda de abajo (XP: desde el 50 % del alto, cada 13,5 %, de 11,5 % de alto; aqui desde el 47 %, cada
         // 11,2 %, de 10 %: la cuarta acaba en el 90,6 %, y la leyenda empieza hacia el 93 %).
         internal static Rectangle RocolaOsAsistenteOpcion4(int x, int derecha, int w, int h, int i)
         {
+            if (rocolaOsF20) return RocolaOsFvTodasBoton(x, derecha, w, h);   // (la 66) su unico boton: ahi late el VERDE
             if (rocolaOsMrMenu) return RocolaOsMenuOpcion(x, derecha, w, h, i);
             if (advEnPregunta && rocolaOsAsSpotify)   // cinco (con Spotify y «No me acuerdo quien canta»): un poco mas juntas
                 return new Rectangle(x, (int)(h * (.425f + i * .100f)), Math.Max(1, w - x - derecha), Math.Max(22, (int)(h * .090f)));
@@ -84,7 +85,10 @@ namespace Rocola
         // pregunta. De XP, 0. Con Spotify, 40 (la de XP con la cuarta opcion) o 41 (la de Spotify): otro numero, para que el globo se hornee
         // otra vez al cambiar (lo guarda por pagina) y la tarjeta reinicie el fundido de sus letras. Cada vez que la ayuda se abre de nuevo se
         // mira otra vez si va lo de Spotify, y la pregunta empieza por la de XP.
-        private int RocolaOsAsistenteMenuPagina()
+        // (la 66) el numero se apunta SIEMPRE: AbreAsistente lo pone en 0 y EnsureAsistentePanel solo lo cambiaba al hornear; la segunda vez que salia el mismo
+        // globo (ya horneado) seguia en 0, la tarjeta creia que era la pregunta de XP y pintaba las flechas de elegir encima («¿Necesitas ayuda?» tambien).
+        private int RocolaOsAsistenteMenuPagina() { return asistentePagina = RocolaOsAsistenteMenuCual(); }
+        private int RocolaOsAsistenteMenuCual()
         {
             if (asistenteInicioTick != rocolaOsAsAbierta || rocolaOsAsAbierta == 0)
             {
@@ -94,10 +98,11 @@ namespace Rocola
                 rocolaOsAsSpotify = RocolaOsAsistenteHaySpotify();
                 rocolaOsAsMenu = 0;
                 if (rocolaOsAsSpotify && !antes) RocolaOs.Apunta("asistente", "la ayuda con lo de Spotify (cuatro opciones)");
-                advEnPregunta = !rocolaOsMrMenu && !rocolaOsF18 && RocolaOsAdvOfrece();
+                advEnPregunta = !rocolaOsMrMenu && !rocolaOsF18 && !rocolaOsF20 && RocolaOsAdvOfrece();
             }
             if (RocolaOsAdvPintando) return 100 + advSeq;   // (la 59) la partida de «No me acuerdo quien canta»
             if (rocolaOsMrMenu) return advEnMenu ? 62 : 61;   // (la 59) el menu del boton rojo
+            if (rocolaOsF20) return RocolaOsFvTodasPagina;   // (la 66, F20) «pon todas tus canciones de una vez»
             if (rocolaOsF18) return 60;   // (la 55, FV3, F18) la pregunta «¿Necesitas ayuda?»: otra pagina del globo
             if (advEnPregunta && rocolaOsAsMenu == 0) return rocolaOsAsSpotify ? 42 : 43;
             if (!rocolaOsAsSpotify) return 0;
@@ -108,6 +113,7 @@ namespace Rocola
         // primeras opciones), false: la mision de XP. «Canciones de Spotify» pasa a la pregunta de Spotify; en ella, cada opcion es su guia.
         private bool RocolaOsAsistenteElige()
         {
+            if (rocolaOsF20) { RocolaOsFvTodasFin(true, "elegido"); return true; }   // (la 66, F20) tocado con el raton
             if (RocolaOsFv3AyudaSi()) return true;   // (la 55, FV3, F18) VERDE en «¿Necesitas ayuda?»: SI, el buscador y la estrella juntos
             if (rocolaOsMrMenu) { RocolaOsMenuElige(asistenteSeleccion); return true; }   // (la 59) el menu del boton rojo
             if (advEnPregunta && rocolaOsAsMenu == 0 && asistenteSeleccion == RocolaOsAsistenteOpciones - 1) { RocolaOsAdvEmpieza(false); return true; }

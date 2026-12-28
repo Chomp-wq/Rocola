@@ -103,7 +103,7 @@ namespace Rocola
             if (Environment.TickCount64 - rocolaOsF18T0 < RocolaOsFv3.AyudaEsperaMs) return;
             // nadie elige: sin buscador, disco, ayuda, ajustes, atraccion ni video, y sin botones desde hace un rato; ni otro aviso grande (F20)
             if (searchOpen || EnDisco || configMode || ajustesAbiertos || attractOn || videoOn || AsistenteVisible || arranqueEnEspera || !AvisoClaro()) return;
-            if (RocolaOsEnLoDelBuscador() || RocolaOsAvisoGrande.Otro("ayuda") || RocolaOsFv.Todas.Has || MotivoSinAyuda() != null) return;
+            if (RocolaOsEnLoDelBuscador() || RocolaOsAvisoGrande.Otro("ayuda") || rocolaOsF20 || MotivoSinAyuda() != null) return;
             if ((DateTime.Now - lastInput).TotalMilliseconds < RocolaOsFv3.AyudaQuietoMs) return;
             try
             {

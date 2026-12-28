@@ -16,6 +16,7 @@ namespace Rocola
         {
             if (RocolaOsAdvPintando) return RocolaOsAdvGlobo(w, h, seleccion);   // (la 59) «No me acuerdo quien canta»
             if (rocolaOsMrMenu) return RocolaOsMenuPinta(w, h, seleccion);   // (la 59) el menu del boton rojo
+            if (rocolaOsF20) return RocolaOsFvTodasPinta(w, h, credits);   // (la 66, F20) «pon todas tus canciones de una vez»
             if (rocolaOsF18) return RocolaOsFv3AyudaPinta(w, h);   // (la 55, FV3, F18) «¿Necesitas ayuda?» con VERDE = si y ROJO = no
             bool adv = advEnPregunta && rocolaOsAsMenu == 0;
             if (!rocolaOsAsSpotify && !adv) return null;

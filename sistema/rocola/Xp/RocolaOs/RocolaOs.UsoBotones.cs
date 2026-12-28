@@ -36,6 +36,7 @@ namespace Rocola
         // Cada tecla apretada (tambien sus repeticiones). true = la atendio el panel de letras.
         private bool RocolaOsUsoTecla(Tecla kc, bool repetida)
         {
+            if (RocolaOsFvTodasTecla(kc, repetida)) return true;   // (la 66) el mensaje de los creditos: solo se quita con VERDE o ROJO
             rocolaOsRepetida = repetida; if (RocolaOsRecienAbierto(kc)) { rocolaOsRojo = 0; return true; }
             if (RocolaOsLetrasTecla(kc, repetida)) return true;
             if (!IsBack(kc)) { rocolaOsRojo = 0; return false; }   // cualquier otra tecla: era una combinacion
@@ -168,7 +169,7 @@ namespace Rocola
         // ================================================================ g1884 y g1885: el disco abierto de quien ya pago
         private int RocolaOsUsoDiscoSecs(int deSiempre)
         { return RocolaOsCredVe > 0 && RocolaOsUso.Detalles ? RocolaOsUso.DiscoConCreditosSecs : deSiempre; }
-        // la atraccion espera a que el disco se cierre, y (la 66) a que salga y se vaya el letrero de «elige todas de una vez»
+        // la atraccion espera a que el disco se cierre, y (la 66) a que salga y se vaya el mensaje de los creditos (RocolaOs.FvTodas.cs)
         private int RocolaOsUsoAtraccionSecs(int deSiempre)
         {
             if (RocolaOsFvTodasEspera()) return int.MaxValue;
