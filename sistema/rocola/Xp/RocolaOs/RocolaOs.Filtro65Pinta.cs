@@ -246,7 +246,17 @@ namespace Rocola
                 if (!f65Va || !FocusResults || Results == null || SelResult < 0 || SelResult >= Results.Count) { f65VistoSel = -1; f65Visto = null; return; }
                 SearchItem it = Results[SelResult];
                 if (SelResult == f65VistoSel && !ReferenceEquals(it, f65Visto)) f65Cambio = GpuPanel.AhoraMs();
+                else if (f65VistoSel >= 0 && SelResult != f65VistoSel) f65Cambio = -1e9;   // (el cursor se movio: ya esta viendo lo que va a pedir)
                 f65VistoSel = SelResult; f65Visto = it;
+            }
+            // la lista cambio sola con el cursor en las tarjetas (llego Spotify): la elegida queda a la vista, y si ya es otra, un VERDE enseguida no la pide
+            internal void RocolaOsF65Llego(SearchItem antes)
+            {
+                if (!nuevo || !FocusResults || Results == null || SelResult < 0 || SelResult >= Results.Count) return;
+                AseguraReparto(); AjustaScroll();
+                if (!f65Va) return;
+                if (!ReferenceEquals(Results[SelResult], antes)) f65Cambio = GpuPanel.AhoraMs();
+                f65VistoSel = SelResult; f65Visto = Results[SelResult];
             }
             private void RocolaOsF65Cambia(int f)
             {
@@ -321,7 +331,7 @@ namespace Rocola
                 if (!f65Va) return false;
                 if (EnChips)
                 {
-                    if (SelChip >= f65Base) { RocolaOsF65ALasTarjetas(); Invalidate(); }
+                    if (SelChip >= f65Base) { RocolaOsF65ALasTarjetas(); f65Cambio = GpuPanel.AhoraMs(); Invalidate(); }   // (un VERDE doble en el boton no pide la primera)
                     else if (SelChip >= 0 && OnAtajo != null) OnAtajo(f65Mapa[SelChip]);
                     return true;
                 }

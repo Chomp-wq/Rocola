@@ -432,6 +432,25 @@ namespace Rocola
                 si("«maria bonita» con Mijares recien buscado, " + nom + ": su disco en el lugar " + (disco + 1), disco >= 0 && disco < 2);
                 RocolaOsBuscador2.PonCatalogo(null);
             }
+            // Spotify contesta con el cursor ya en las tarjetas: lo tuyo no se mueve y las casillas reservadas se llenan con el orden nuevo
+            {
+                P65 g = P65Arma();
+                g.Disco("Los Bukis", "Maria Bonita Mia", "Tu Carcel", "Mi Fantasia");
+                g.Ar("Maria Bonita", false); g.Ar("MARIA BONITA", false);
+                g.Ca("Maria Bonita", "Agustín Lara", "Mexico"); g.Ca("Maria Bonita", "Perez Prado", "Mambos"); g.Di("María Bonita", "Mijares");
+                P65Cierra(g);
+                List<SearchItem> tuyas = g.Corre("maria bonita", true, true);
+                g.F.searchOverlay = new SearchOverlay(); g.F.searchOverlay.FocusResults = true;
+                int n0;
+                List<string> l = g.F.RocolaOsSpotifyMezcla2(tuyas, g.Busca("maria bonita"), "maria bonita", true, out n0).ConvertAll(P65Ficha);
+                List<string> t = tuyas.ConvertAll(P65Ficha);
+                int mbArt = l.FindIndex(x => x.StartsWith("Art:")), ultimaSp = l.FindLastIndex(x => x.StartsWith("Canc:") || x.StartsWith("Disco:María Bonita|Mijares"));
+                bool quietas = t.Count > 0 && l.FindAll(x => x.StartsWith("*")).Count == t.Count && l.IndexOf(t[0]) == 0;
+                si("con el cursor en las tarjetas al llegar Spotify: lo tuyo en su orden y el artista sin foto (lugar " + (mbArt + 1) + ") detras de canciones y discos", quietas && mbArt > ultimaSp && ultimaSp >= 0);
+                doc.Append("\n=== maria bonita   (llega con el cursor en las tarjetas)\n"); foreach (string x in l) doc.Append(x).Append('\n');
+                g.F.searchOverlay = null;
+                p = P65Biblioteca();
+            }
             // con el cursor ya en las tarjetas, la segunda respuesta no mueve nada de lo que se ve: lo nuevo va al final
             {
                 List<SearchItem> antes = p.Corre("maria bonita", true), nueva = p.Corre("agustin lara con mijares", true), m = RocolaOsO65SinMover(antes, nueva);
@@ -452,6 +471,42 @@ namespace Rocola
                     si("«" + q + "»: sin segunda pregunta (" + (q2 ?? "ninguna") + ")", g.F.rocolaOsO65Plan.Dos && q2 == null);
                 }
                 p = P65Biblioteca();
+            }
+            // un grupo con «y» o «de» en el nombre no se parte en dos: su tarjeta sigue primero (con el grupo ya conocido y la primera vez)
+            foreach (bool conocido in new[] { true, false })
+            {
+                P65 g = P65Arma();
+                g.Disco("Banda El Recodo", "B", "Tres"); g.Disco("Cruz Lizarraga", "C", "Cuatro"); g.Disco("Ramon Ayala", "D", "Cinco");
+                if (conocido) { g.Ar("Banda El Recodo De Cruz Lizarraga", true); g.Ar("Ramon Ayala Y Sus Bravos Del Norte", true); }
+                g.Ar("Sus Bravos Del Norte", true);
+                P65Cierra(g);
+                if (!conocido) { g.Ar("Banda El Recodo De Cruz Lizarraga", true); g.Ar("Ramon Ayala Y Sus Bravos Del Norte", true); }
+                foreach (string n in new[] { "Banda El Recodo De Cruz Lizarraga", "Ramon Ayala Y Sus Bravos Del Norte" })
+                {
+                    g.Ca(n + " Tema", n, "Disco");
+                    List<string> l = g.Corre(n.ToLowerInvariant(), true).ConvertAll(P65Ficha);
+                    int i = l.IndexOf("Art:" + n);
+                    si("«" + n + "»" + (conocido ? "" : " (la primera vez)") + ": su artista en las 2 primeras (" + (i + 1) + ")", i >= 0 && i < 2);
+                }
+                p = P65Biblioteca();
+            }
+            // lo tuyo de un disco en vivo no esconde la de estudio de Spotify (ni al reves)
+            {
+                P65 g = P65Arma();
+                g.Disco("Selena", "Selena En Vivo", "Como La Flor"); g.Disco("Selena", "Amor Prohibido", "Si Una Vez");
+                g.Ar("Selena", true); g.Ca("Como La Flor", "Selena", "Entre A Mi Mundo"); g.Ca("Si Una Vez", "Selena", "Live The Last Concert"); g.Ca("Como La Flor", "Selena", "Otro En Vivo");
+                P65Cierra(g);
+                List<SearchItem> a = g.Corre("como la flor", true), b = g.Corre("si una vez", true);
+                Func<List<SearchItem>, string, bool> sale = (l, disco) => l.Exists(x => x.AlbumRef != null && RocolaOsEsSpotify(x.AlbumRef) && x.TrackRef != null && x.TrackRef.Album == disco);
+                si("la de estudio de Spotify sigue aunque tengas la de en vivo, y la otra en vivo sale una vez", sale(a, "Entre A Mi Mundo") && !sale(a, "Otro En Vivo"));
+                si("la de en vivo de Spotify sigue aunque tengas la de estudio", sale(b, "Live The Last Concert"));
+                p = P65Biblioteca();
+            }
+            // las canciones halladas por la letra no se cuelan en «Discos» ni en «Artistas»
+            {
+                List<SearchItem> l = new List<SearchItem> { new SearchItem { Kind = 2 }, new SearchItem { Kind = 1 } };
+                p.F.rocolaOsF65 = F65Discos; p.F.RocolaOsF65SoloLoDelFiltro(l); p.F.rocolaOsF65 = F65Todo;
+                si("con «Discos» puesto, lo de la letra que no es disco sale de la lista", l.Count == 1 && l[0].Kind == 1);
             }
             // filtro: lo tuyo mas alla de las 40
             {

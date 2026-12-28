@@ -312,7 +312,7 @@ namespace Rocola
             RocolaOsPlan65 p65 = RocolaOsO65De(escrito);   // (la 65) el plan de esta busqueda (null con la clave apagada: todo como la 64)
             // (la 65) con dos nombres, tambien lo que ya se tenga EN MEMORIA de cada uno por separado (sin pedir nada)
             RocolaOsSpotifyCatalogoBusqueda b0 = b;
-            if (p65 != null) b = RocolaOsO65Junta(p65, b);
+            if (p65 != null) { p65 = RocolaOsO65UnSolo(p65, b); b = RocolaOsO65Junta(p65, b); }
             // --- lo de Spotify: lo que ya esta, las repetidas con lo tuyo y los artistas que son tuyos no entran ---
             HashSet<string> yaVan = null;
             foreach (SearchItem it in xp)
@@ -472,7 +472,11 @@ namespace Rocola
                 // (la 65) UN SOLO ORDEN NUEVO, salvo cuando llega la respuesta y alguien ya esta en las tarjetas: entonces nada de lo que ve cambia de sitio (como hoy)
                 if (p65.Mejor && !(llegada && searchOverlay != null && searchOverlay.FocusResults))
                     m = RocolaOsO65Mezcla(p65, xp, sp, todos, out nSp);
-                else if (f65 != 0) m.RemoveAll(delegate (SearchItem it) { return it != null && it.Kind != RocolaOsF65Kind(f65); });
+                else
+                {
+                    if (p65.Mejor) m = RocolaOsO65Casillas(p65, xp, sp, todos, k);   // (lo que se ve no se mueve; las casillas reservadas, con el orden nuevo)
+                    if (f65 != 0) m.RemoveAll(delegate (SearchItem it) { return it != null && it.Kind != RocolaOsF65Kind(f65); });
+                }
                 if (p65.Filtros) nSp = nCuenta;   // (la casilla y «Todo»: la suma de los botones)
             }
             return m;

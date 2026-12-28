@@ -193,7 +193,8 @@ namespace Rocola
             List<int> orden = new List<int>(); for (int i = 0; i < t.Count; i++) orden.Add(i);
             orden.Sort((x, y) => { int d = nada[y].CompareTo(nada[x]); if (d != 0) return d; d = t[x].Length.CompareTo(t[y].Length); return d != 0 ? d : x.CompareTo(y); });
             // primero: que quitando la que sobra (corta, o que no casa con nada) queden dos nombres claros: entonces manda eso, tambien para Spotify
-            if (t.Count >= 3) foreach (int k in orden)
+            // (si lo escrito entero es un artista conocido, «Banda El Recodo de Cruz Lizarraga», no sobra nada: no se parte en dos)
+            if (t.Count >= 3 && !RocolaOsO65Artista(c.Texto, false)) foreach (int k in orden)
             {
                 if (t[k].Length > 3 && !nada[k]) continue;
                 List<string> u = new List<string>(t); u.RemoveAt(k);
@@ -501,6 +502,16 @@ namespace Rocola
                 if (a != null && MotorBusqueda.Normaliza(a.Nombre ?? "") == n && RocolaOsO65Conocido(b, new[] { a.Id })) return true;
             return false;
         }
+        // lo que se partio en dos nombres resulta ser UNO: Spotify contesto con un artista que se llama justo asi («Ramon Ayala y sus Bravos del Norte»)
+        private static RocolaOsPlan65 RocolaOsO65UnSolo(RocolaOsPlan65 p, RocolaOsSpotifyCatalogoBusqueda b)
+        {
+            if (!p.Dos) return p;
+            string n = MotorBusqueda.Normaliza(p.Escrito);
+            foreach (RocolaOsSpotifyCatalogoArtista a in b.Artistas)
+                if (a != null && MotorBusqueda.Normaliza(a.Nombre ?? "") == n)
+                    return new RocolaOsPlan65 { Escrito = p.Escrito, Q = n, ParaSpotify = p.ParaSpotify, Mejor = p.Mejor, Filtros = p.Filtros, Contexto = p.Contexto };
+            return p;
+        }
         // con dos nombres: lo que Spotify ya contesto de cada uno por separado, si esta en memoria (ninguna peticion)
         private RocolaOsSpotifyCatalogoBusqueda RocolaOsO65Junta(RocolaOsPlan65 p, RocolaOsSpotifyCatalogoBusqueda b)
         {
@@ -547,15 +558,23 @@ namespace Rocola
                 {
                     if (RocolaOsO65Tengo(ix, items, 1, n, "artistas varios") || RocolaOsO65Tengo(ix, items, 1, n, "varios artistas") || RocolaOsO65Tengo(ix, items, 1, n, "varios")) pt[i] = default(B2Puntos);
                 }
-                else if (RocolaOsO65Tengo(ix, items, cosas[i].Tipo, n, de)) pt[i] = default(B2Puntos);
+                else if (RocolaOsO65Tengo(ix, items, cosas[i].Tipo, n, de, cosas[i].Tipo == 2 ? cosas[i].Disco : null)) pt[i] = default(B2Puntos);
             }
         }
-        private bool RocolaOsO65Tengo(B2Indice ix, SearchItem[] items, int tipo, string nombre, string de)
+        // el disco dice que es otra grabacion («... En Vivo», karaoke)
+        private static bool RocolaOsO65OtraGrabacion(string disco)
+        {
+            string d = " " + MotorBusqueda.Normaliza(disco ?? "") + " ";
+            return d.Contains(" en vivo ", StringComparison.Ordinal) || d.Contains(" live ", StringComparison.Ordinal) || d.Contains(" unplugged ", StringComparison.Ordinal) || d.Contains(" karaoke ", StringComparison.Ordinal);
+        }
+        private bool RocolaOsO65Tengo(B2Indice ix, SearchItem[] items, int tipo, string nombre, string de, string discoSp = null)
         {
             foreach (int it in ix.Iguales65(tipo, nombre, de))
             {
                 if (!lastMatches.Contains(items[it])) continue;
                 C65 c = RocolaOsO65C(items[it]);
+                // (tu cancion «en vivo» solo por el nombre de su disco no esconde la de estudio, ni al reves)
+                if (tipo == 2 && items[it].AlbumRef != null && RocolaOsO65OtraGrabacion(items[it].AlbumRef.Name) != RocolaOsO65OtraGrabacion(discoSp)) continue;
                 if ((c.N == nombre || c.Igual == nombre) && c.A == de) return true;
             }
             return false;
@@ -572,6 +591,26 @@ namespace Rocola
                 if (entra(canciones + discos.Count + i) && (!string.IsNullOrEmpty(ars[i].PortadaUrl) || (sinFoto ?? (sinFoto = new HashSet<string>(StringComparer.Ordinal))).Add(MotorBusqueda.Normaliza(ars[i].Nombre))))
                     rocolaOsF65Sp[F65Artistas]++;
             return rocolaOsF65Sp[1] + rocolaOsF65Sp[2] + rocolaOsF65Sp[3];
+        }
+
+        // llega la respuesta con el cursor ya en las tarjetas: lo tuyo se queda donde estaba y en las casillas reservadas entra lo de Spotify en el orden nuevo
+        // (lo que se llama asi primero; el artista sin foto, al final)
+        private List<SearchItem> RocolaOsO65Casillas(RocolaOsPlan65 p, List<SearchItem> xp, List<RocolaOsSpCand> sp, SearchItem todos, int k)
+        {
+            Dictionary<SearchItem, bool> sinFoto = new Dictionary<SearchItem, bool>();
+            foreach (RocolaOsSpCand s in sp) sinFoto[s.It] = s.SinFoto;
+            int n0, filtro = rocolaOsF65;
+            List<SearchItem> todo = RocolaOsO65Mezcla(p, xp, sp, null, out n0), primero = new List<SearchItem>(sp.Count), despues = new List<SearchItem>();
+            foreach (SearchItem it in todo) { bool f; if (sinFoto.TryGetValue(it, out f)) (f ? despues : primero).Add(it); }
+            primero.AddRange(despues);
+            int n = Math.Min(rocolaOsEsperas.Length, primero.Count);
+            List<SearchItem> m = new List<SearchItem>(xp.Count + primero.Count + 1);
+            for (int i = 0; i < k; i++) m.Add(xp[i]);
+            for (int i = 0; i < n; i++) m.Add(primero[i]);
+            for (int i = k; i < xp.Count; i++) m.Add(xp[i]);
+            for (int i = n; i < primero.Count; i++) m.Add(primero[i]);
+            if (todos != null) m.Add(todos);
+            return m;
         }
 
         // la lista entera (lo tuyo y lo de Spotify) en un solo orden

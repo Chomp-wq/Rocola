@@ -261,13 +261,16 @@ namespace Rocola
         private void RocolaOsSpotifyCatalogoPoneResultados(List<SearchItem> m, int cuenta)
         {
             List<SearchItem> antes = searchOverlay.Results;
+            SearchItem elegida = null;
             if (searchOverlay.FocusResults && antes != null && searchOverlay.SelResult >= 0 && searchOverlay.SelResult < antes.Count)
             {
+                elegida = antes[searchOverlay.SelResult];
                 int n = m.IndexOf(antes[searchOverlay.SelResult]);
                 if (n >= 0) searchOverlay.SelResult = n;
                 else if (searchOverlay.SelResult >= m.Count) searchOverlay.SelResult = Math.Max(0, m.Count - 1);   // (una casilla reservada que se fue: en su sitio queda lo que llego, o lo ultimo si ya no hay tantas)
             }
             searchOverlay.Results = m;
+            if (elegida != null) searchOverlay.RocolaOsF65Llego(elegida);
             CuentaResultados(rocolaOsSpEscrito, cuenta);
             rocolaOsSpVisto = m; rocolaOsSpVistoConsulta = rocolaOsSpEscrito; rocolaOsSpVistoCuenta = cuenta;
             searchOverlay.DatosVer++;   // (la cache de las tarjetas se rehace: la consulta es la misma)
