@@ -166,6 +166,23 @@ namespace Rocola
                     so.Results = F65Lista(0, 3, 0); so.DatosVer++; so.RocolaOsF65Mira();
                     F65Si(m + "si la tarjeta bajo el cursor cambia sola, el VERDE enseguida se ignora", so.RocolaOsF65Pone());
 
+                    // un VERDE doble en el boton (sin cambiar de filtro) no pide la primera; moverse si deja pedir
+                    so.F65Llega("maria bonita", F65Lista(22, 8, 6)); so.f65Cambio = -1e9;
+                    so.FocusResults = false; so.EnChips = true; so.SelChip = so.RocolaOsF65Primero + F65Todo; so.PressNuevo();
+                    F65Si(m + "VERDE dos veces seguidas en el boton: la segunda no pide", so.FocusResults && so.RocolaOsF65Pone());
+                    so.RocolaOsF65Mira(); so.MoveSelNuevo(1, 0); so.RocolaOsF65Mira();
+                    F65Si(m + "movido el cursor a otra tarjeta, VERDE ya pide", so.SelResult == 1 && !so.RocolaOsF65Pone());
+                    // llega la lista de Spotify con el cursor abajo y la elegida sube (venian menos que las casillas): queda a la vista
+                    List<SearchItem> l0 = F65Lista(30, 0, 0); l0.InsertRange(2, F65Lista(4, 0, 0)); so.F65Llega("otra mas", l0);
+                    so.FocusResults = true; so.EnChips = false; so.SelResult = 20; so.AjustaScroll(); so.resScroll = 10; so.f65Cambio = -1e9;
+                    SearchItem vista = l0[20]; List<SearchItem> l1 = new List<SearchItem>(l0); l1.RemoveRange(2, 4);
+                    f.RocolaOsSpotifyCatalogoPoneResultados(l1, l1.Count);
+                    F65Si(m + "llega Spotify: la misma tarjeta elegida y a la vista, y VERDE la pide", so.Results[so.SelResult] == vista && !so.CartaRect(so.SelResult).IsEmpty && !so.RocolaOsF65Pone());
+                    // una casilla de espera que se va: el cursor cae en otra, y el VERDE de ese instante no pide
+                    l0 = F65Lista(4, 0, 0); so.F65Llega("otra", l0); so.FocusResults = true; so.SelResult = 3; so.f65Cambio = -1e9; so.RocolaOsF65Mira();
+                    l1 = l0.GetRange(0, 2); f.RocolaOsSpotifyCatalogoPoneResultados(l1, 2); so.RocolaOsF65Mira();
+                    F65Si(m + "se va la elegida y el cursor cae en otra: ese VERDE no pide", so.SelResult == 1 && so.RocolaOsF65Pone());
+
                     // el de cero se salta
                     so.FocusResults = false; so.EnChips = false;
                     so.F65Llega("lara", F65Lista(5, 0, 2));
