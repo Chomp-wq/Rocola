@@ -325,6 +325,21 @@ namespace Rocola
             RocolaOsPapeleraMusica.Vacia(new[] { raiz }, new DateTime(2026, 11, 20));
             Si("vaciar: con un salto del reloj de mas de 2 dias no se borra nada", RocolaOsPapeleraMusica.Vacia(new[] { raiz }, new DateTime(2026, 12, 25)) == 0 && File.Exists(Path.Combine(pap, pn)));
             Si("vaciar: ya con la hora pareja se borra lo de mas de 30 dias", RocolaOsPapeleraMusica.Vacia(new[] { raiz }, new DateTime(2026, 12, 26)) == 1 && !File.Exists(Path.Combine(pap, pn)));
+            // (la 65, E) mandada con el reloj en 2000: al volver la hora, sus 30 dias empiezan ese dia
+            File.WriteAllBytes(Path.Combine(pap, pn), new byte[10]); File.WriteAllText(dia, "P|2000-01-02T03:04:05|" + pn + "|" + Path.Combine(disco, "z.mp3") + "\n");
+            DateTime dv = new DateTime(2026, 12, 26); int ya = 0;
+            for (int k = 0; k < 30; k++) ya += RocolaOsPapeleraMusica.Vacia(new[] { raiz }, dv.AddDays(k));
+            Si("vaciar: lo mandado con el reloj en 2000 no se borra al volver la hora (30 miradas, " + ya + " borradas)", ya == 0 && File.Exists(Path.Combine(pap, pn)));
+            Si("vaciar: ... y a los 30 dias de verdad, si", RocolaOsPapeleraMusica.Vacia(new[] { raiz }, dv.AddDays(30)) == 1 && !File.Exists(Path.Combine(pap, pn)));
+            // (la 65, E) un nombre que con la fecha delante no cabria (255 bytes): va recortado y vuelve entero
+            foreach (string largo in new[] { new string('a', 251) + ".mp3", string.Concat(System.Linq.Enumerable.Repeat("\u00f1", 125)) + ".mp3", string.Concat(System.Linq.Enumerable.Repeat("\U0001F3B5", 62)) + ".mp3" })
+            {
+                string rl = Path.Combine(disco, largo); File.WriteAllBytes(rl, new byte[77]);
+                no = RocolaOsPapeleraMusica.Manda(rl, raiz, t, out pieza);
+                string nd = no ?? RocolaOsPapeleraMusica.Devuelve(raiz, pieza.Nombre, out orig);
+                Si("borrar: un nombre de " + System.Text.Encoding.UTF8.GetByteCount(largo) + " bytes se manda y vuelve con su nombre (" + nd + ")", nd == null && File.Exists(rl) && new FileInfo(rl).Length == 77);
+                File.Delete(rl);
+            }
         }
 
         // ================================================================== (la 59, ERRORES-59 punto 18) «Devolver» de la papelera POR SU NOMBRE, no por su lugar en la lista

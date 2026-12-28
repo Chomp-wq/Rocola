@@ -115,11 +115,9 @@ for p in /sys/class/block/*; do
 	blkid "/dev/$dev" 2>/dev/null | grep -q 'TYPE="ntfs"' || continue
 	m=/tmp/rocola-mira/$dev; mkdir -p "$m"
 	mount -t ntfs3 -o ro "/dev/$dev" "$m" 2>/dev/null || { apunta "/dev/$dev: no se pudo leer"; continue; }
-	n=0; musica=$(find "$m" -maxdepth 3 -type d -iname musica 2>/dev/null | basura | head -5)
-	for d in $musica; do
-		c=$(find "$d" -type f \( -iname '*.mp3' -o -iname '*.wma' -o -iname '*.wav' -o -iname '*.ogg' -o -iname '*.flac' -o -iname '*.m4a' -o -iname '*.mp4' -o -iname '*.avi' -o -iname '*.mpg' \) 2>/dev/null | wc -l)
-		n=$((n + c))
-	done
+	musica=$(find "$m" -maxdepth 3 -type d -iname musica 2>/dev/null | basura | head -5)
+	# (la 65, E) una carpeta por renglon: con «for d in $musica», una ruta con espacios («Mis cosas/Musica») se partia, contaba 0 canciones y podia ganar otro disco
+	n=$(printf '%s\n' "$musica" | while IFS= read -r d; do [ -n "$d" ] && find "$d" -type f \( -iname '*.mp3' -o -iname '*.wma' -o -iname '*.wav' -o -iname '*.ogg' -o -iname '*.flac' -o -iname '*.m4a' -o -iname '*.mp4' -o -iname '*.avi' -o -iname '*.mpg' \) 2>/dev/null; done | wc -l)
 	[ -n "$(find "$m" -maxdepth 1 -iname ntldr 2>/dev/null)" ] && [ -z "$XP_PART" ] && XP_PART=$dev
 	[ -d "$m/$OS" ] && n=$((n + 1000000))   # ya instalada aqui: este es
 	apunta "/dev/$dev ($disco): $n canciones; musica: $(echo $musica | sed "s|$m||g")"
@@ -158,7 +156,7 @@ gb() { awk -v k="$1" 'BEGIN { printf "%.1f GB", k / 1048576 }'; }
 
 echo
 echo "Disco de la rocola:  /dev/$PART  ($(gb $(( $(cat /sys/class/block/$PART/size) / 2 ))), libres $(gb $libre_kb))"
-for d in $musica; do echo "Musica:              ${d#$MIRA}"; done
+printf '%s\n' "$musica" | while IFS= read -r d; do [ -n "$d" ] && echo "Musica:              ${d#$MIRA}"; done
 echo "Canciones y videos:  $canciones"
 [ -n "$datos_xp" ] && echo "Datos de la de XP:   ${datos_xp#$MIRA}  (no se tocan; la primera vez se copian)"
 [ -n "$XP_PART" ] && echo "Windows XP:          /dev/$XP_PART  (sigue en el menu: ESC al prender)"

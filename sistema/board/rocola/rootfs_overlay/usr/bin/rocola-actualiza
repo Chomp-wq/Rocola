@@ -74,7 +74,12 @@ escribe_estado() {
 	} > "$EST.n" 2>/dev/null && mv -f "$EST.n" "$EST" 2>/dev/null
 }
 # un fallo: la fase «error», lo que dice la seccion (en palabras sencillas) y lo de siempre
-falla() { FASE=error; ERROR=$1; estado "$2"; escribe_estado; }
+falla() {
+	FASE=error; ERROR=$1
+	if [ -n "$SIN_SITIO" ]; then ERROR="No hay sitio para bajarlo: hacen falta $SIN_SITIO MB libres."; estado "no hay sitio para bajarlo (hacen falta $SIN_SITIO MB)"   # (la 65, E: lo pone baja)
+	else estado "$2"; fi
+	escribe_estado
+}
 # (5-12-2026) el espacio de Rocola OS: lo aprendido montado aparte (datos.img por loop) de 4 GB o mas (initramfs/init). ROCOLA_ESPACIO=1|0: pruebas
 espacio_propio() {
 	case "$ROCOLA_ESPACIO" in 1) return 0 ;; 0) return 1 ;; esac
@@ -88,7 +93,10 @@ apunta() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >> "$BITACORA"; }
 # (53, Y6) EL CERROJO LLEVA SU PID DENTRO: si el proceso que lo puso ya no vive (lo mato un SIGKILL: el OOM del nucleo, el vigilante...; el trap EXIT
 # no corre con SIGKILL) el cerrojo se quita al momento, no a las 2 horas. Un cerrojo sin PID (el que pone otra copia justo ahora) se respeta.
 CERROJO=$RUN/rocola-actualiza.cerrojo
-[ -d "$CERROJO" ] && [ -n "$(find "$CERROJO" -maxdepth 0 -mmin +120 2>/dev/null)" ] && rm -rf "$CERROJO"
+# (la 65, E) lo de las 2 horas, solo si el que lo puso ya no es un rocola-actualiza vivo: con la placa en otra fecha, el NTP de abajo corrige la hora a media
+# busqueda, el cerrojo parecia de hace anos y la segunda (la de cada hora, «Buscar ahora») entraba y borraba lo que la primera estaba bajando
+[ -d "$CERROJO" ] && [ -n "$(find "$CERROJO" -maxdepth 0 -mmin +120 2>/dev/null)" ] \
+	&& ! grep -q rocola-actualiza "/proc/$(cat "$CERROJO/pid" 2>/dev/null)/cmdline" 2>/dev/null && rm -rf "$CERROJO"
 if ! mkdir "$CERROJO" 2>/dev/null; then
 	_cp=; { read -r _cp < "$CERROJO/pid"; } 2>/dev/null
 	case "$_cp" in ''|*[!0-9]*) exit 0 ;; esac
@@ -182,6 +190,10 @@ pide() {   # pide RUTA_DE_LA_API ARCHIVO
 # el estado dice cuantos bytes lleva (el desplazamiento del archivo en fdinfo: sin stat ni leer el archivo). 0 bien, 1 fallo, 2 detenido.
 IONICE=; command -v ionice >/dev/null 2>&1 && IONICE="ionice -c3"   # (53, Y3: el BusyBox del sistema no siempre lo trae; si esta, lo de abajo va con el disco de ultima)
 baja() {
+	# (la 65, E) EL SITIO donde va a caer, antes de pedirlo: sin el, la descarga llenaba los datos hasta 0 KB (tres veces al dia) y decia «se cortó la conexión».
+	# Lo que mide ese archivo (TOTAL) y 64 MB de margen; si GitHub no dice el tamano, como siempre
+	SIN_SITIO=; _ls=$(df -Pk "${2%/*}" 2>/dev/null | awk 'NR == 2 {print $4}')
+	case "$TOTAL$_ls" in *[!0-9]*) ;; *) [ "${TOTAL:-0}" -gt 0 ] && [ -n "$_ls" ] && [ "$_ls" -lt $((TOTAL / 1024 + 65536)) ] && { SIN_SITIO=$((TOTAL / 1048576 + 65)); return 1; } ;; esac
 	$IONICE curl -fsSL --connect-timeout 20 --max-time 1800 --retry 2 ${AUT:+-H "$AUT"} -H "Accept: application/octet-stream" \
 		-H "User-Agent: rocola" "$API/repos/$REPO/releases/assets/$1" -o "$2" &
 	cpid=$!

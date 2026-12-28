@@ -654,7 +654,7 @@ namespace Rocola
             byte[] datos = new UTF8Encoding(false).GetBytes(texto);
             using (FileStream fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
             {
-                fs.Write(datos, 0, datos.Length);
+                try { fs.Write(datos, 0, datos.Length); fs.Flush(); } catch { try { File.Delete(tmp); } catch { } throw; }   // ROCOLA OS g2940: (XP) fs.Write(datos, 0, datos.Length); — (la 65, E) con el disco lleno, el de paso a medias no se queda ocupando lo ultimo que habia
                 fs.Flush();
                 // Flush solo deja lo escrito en la memoria de Windows. Esto lo baja al disco de verdad, que
                 // es lo unico que sobrevive a un corte de luz. Si el sistema no tiene esta llamada (o no es

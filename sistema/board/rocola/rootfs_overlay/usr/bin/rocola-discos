@@ -164,6 +164,13 @@ repasa() {
 		_viejo=$(lee_memoria "$_uuid" "$_m" | sort)
 		_nuevo=$(repasa_disco "$_m" 0)
 		_nuevos=$(printf '%s\n' "$_nuevo" | sort)
+		# (la 65, E) UN REPASO QUE NO VE UNA CARPETA QUE SIGUE AHI es un disco que fallo al leerse, no una carpeta quitada: no se guarda (la memoria quedaba en
+		# «0 carpetas» y el siguiente encendido la creia: sin la musica nueva ni los datos de XP hasta el de despues)
+		if printf '%s\n' "$_viejo" | { while IFS='	' read -r _t _r; do
+				[ "$_t" = M ] && [ -d "$_r" ] && ! printf '%s\n' "$_nuevo" | grep -qixF "M	$_r" && exit 0; done; exit 1; }; then
+			echo "rocola-discos: el repaso de /dev/$_dev no vio una carpeta que sigue ahi (¿el disco fallo al leer?): la memoria se queda como estaba"
+			continue
+		fi
 		_pm=$(a_memoria "$_uuid" "$_m" "$_nuevo") || continue
 		printf '%s\n' "$_pm" >> "$NUEVA"; printf '%s\n' "$_uuid" >> "$UUIDS"
 		if [ "$_viejo" != "$_nuevos" ]; then

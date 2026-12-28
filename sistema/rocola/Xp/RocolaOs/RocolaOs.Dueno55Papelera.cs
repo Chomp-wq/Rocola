@@ -101,7 +101,7 @@ namespace Rocola
                 {
                     string pap = Path.Combine(raiz, Carpeta);
                     Directory.CreateDirectory(pap);
-                    string baseN = ahora.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture), fn = Path.GetFileName(ruta), nombre = null;
+                    string baseN = ahora.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture), fn = Cabe(Path.GetFileName(ruta)), nombre = null;
                     for (int i = 0; i < 1000; i++) { string n = baseN + "-" + i + "-" + fn; if (!File.Exists(Path.Combine(pap, n))) { nombre = n; break; } }
                     if (nombre == null) return "La papelera de la música está llena de nombres iguales.";
                     // primero el renglon del diario (con sync): si algo falla, el archivo no se movio; despues se renombra y, si eso falla, se quita el renglon
@@ -125,6 +125,16 @@ namespace Rocola
             }
             catch (Exception ex) { return "No se pudo mover a la papelera (" + ex.Message + ")."; }
             finally { Interlocked.Decrement(ref moviendo); }
+        }
+        // (la 65, E) EL NOMBRE EN LA PAPELERA, QUE QUEPA: lleva delante la fecha (hasta 20 letras) y un nombre de mas de 235 bytes pasaba de los 255 que admite el
+        // disco («No se pudo mover a la papelera (error 36)»). Se recorta sin tocar la extension; el diario guarda la ruta entera y vuelve con su nombre.
+        internal static string Cabe(string fn)
+        {
+            if (Encoding.UTF8.GetByteCount(fn) <= 235) return fn;
+            string ext = Path.GetExtension(fn); if (ext.Length > 10) ext = "";
+            int n = fn.Length - ext.Length, tope = 235 - Encoding.UTF8.GetByteCount(ext);
+            while (n > 0 && (Encoding.UTF8.GetByteCount(fn.AsSpan(0, n)) > tope || char.IsHighSurrogate(fn[n - 1]))) n--;
+            return fn.Substring(0, n) + ext;
         }
         // DEVOLVER a donde estaba (null si salio bien)
         internal static string Devuelve(string raiz, string nombre, out string original)
@@ -240,6 +250,9 @@ namespace Rocola
                             bool cambio = false;
                             foreach (RocolaOsPiezaMusica p in l)
                             {
+                                // (la 65, E) mandada con el reloj sin hora (la placa sin pila prende en 2000): sus 30 dias empiezan hoy; antes, en cuanto se corregia la
+                                // hora parecia de hace anos y la cancion se borraba para siempre en la primera mirada
+                                if (p.Cuando.Year < 2026) { p.Cuando = ahora; cambio = true; }
                                 if (p.Cuando <= ahora && (ahora - p.Cuando).TotalDays >= Dias)
                                 {
                                     try { if (File.Exists(p.Ruta)) File.Delete(p.Ruta); n++; cambio = true; continue; }

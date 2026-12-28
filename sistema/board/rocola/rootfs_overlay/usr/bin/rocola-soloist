@@ -1023,6 +1023,6 @@ pon-api)
 	( umask 077; normaliza_api "$AQUI/.api.e" > "$AQUI/.api.v" ); rm -f "$AQUI/.api.e"
 	[ -s "$AQUI/.api.v" ] || { rm -f "$AQUI/.api.v"; echo "Faltan client_id o client_secret (o traen caracteres raros). No se cambio nada."; exit 1; }
 	guarda_secreto "$APIF" < "$AQUI/.api.v" && apunta "Llave de la API web de Spotify puesta (escrita en la consola)" && echo "Llave de la API web puesta."
-	rm -f "$AQUI/.api.v" ;;
+	r=$?; rm -f "$AQUI/.api.v"; exit $r ;;   # (la 65, E) lo que dijo guardarla, no lo del rm: sin sitio salia 0 y «spotify llave api» la daba por puesta
 *) echo "uso: rocola-soloist corre | baja | estado | emparejar | olvidar | llave | pon-llave | pon-api | version" >&2; exit 2 ;;
 esac

@@ -446,6 +446,11 @@ prepara_xp() {
 	mkdir -p "$XPDATOS"
 	importa_xp
 	c=$XPDATOS/rocola_config.txt
+	# (la 65, E) LOS AJUSTES QUE UN APAGON DEJO VACIOS, EN CEROS O SIN ARCHIVO vuelven de su copia ANTES de anadirles las carpetas: con un «dir=» pegado ya no
+	# estan ni vacios ni en ceros, rocola-xp no los reconocia (RecuperaGuardadosCortados, RespaldoDias) y se perdian todos
+	if [ -s "$c.bak" ] && [ -z "$(head -c 65536 "$c" 2>/dev/null | tr -d '\000\r\n' | head -c 1)" ] && [ -n "$(head -c 65536 "$c.bak" 2>/dev/null | tr -d '\000\r\n' | head -c 1)" ]; then
+		cp "$c.bak" "$c.vuelve" 2>/dev/null && sync && mv -f "$c.vuelve" "$c" && apunta "Los ajustes (rocola_config.txt) estaban vacios o en ceros tras un corte: vuelven de su copia"
+	fi
 	[ -f "$RUN/rocola-musica" ] && while IFS= read -r m; do
 		[ -n "$m" ] && [ -d "$m" ] || continue
 		tr -d '\r' < "$c" 2>/dev/null | grep -qxF "dir=$m" && continue

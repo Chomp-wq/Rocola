@@ -41,6 +41,9 @@ namespace Rocola
         internal const string DeDatos = "datos";
         internal const int Dias = 30;
         internal const long DiaMs = 24L * 3600 * 1000;
+        // (la 65, E) EL RELOJ SIN HORA: con la placa sin pila y sin internet la rocola prende en 2000 y lo que se tira queda con esa fecha; al corregirse la
+        // hora «cumplia» 30 dias de golpe y se borraba para siempre en la primera mirada. Nada pudo tirarse antes de 2026: eso empieza a contar hoy.
+        internal static readonly long Hora2026Ms = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
         private static readonly object cerrojo = new object();
         private const UnixFileMode Solo700 = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
@@ -406,7 +409,12 @@ namespace Rocola
                 List<RocolaOsTirado> quedan = new List<RocolaOsTirado>();
                 foreach (RocolaOsTirado t in l)
                 {
-                    if (ahora - t.Cuando > Dias * DiaMs) { try { Directory.Delete(t.Dir, true); viejas++; } catch { } }
+                    if (t.Cuando < Hora2026Ms && ahora >= Hora2026Ms)
+                    {   // (la 65, E) tirado con el reloj sin hora: sus 30 dias empiezan hoy (Hora2026Ms)
+                        t.Cuando = ahora; try { EscribeInfo(t.Dir, t.De, t.Ruta, ahora, t.Bytes, t.Carpeta); } catch { }
+                        quedan.Add(t);
+                    }
+                    else if (ahora - t.Cuando > Dias * DiaMs) { try { Directory.Delete(t.Dir, true); viejas++; } catch { } }
                     else quedan.Add(t);
                 }
                 long total = 0;

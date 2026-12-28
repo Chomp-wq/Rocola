@@ -302,6 +302,13 @@ namespace Rocola
             Si("Purga por el tope (100 000 bytes, tres de 40 000): se va la mas vieja (t1), quedan t2 y t3", vj == 0 && pt == 1 && !Directory.Exists(a1.Dir) && Directory.Exists(a2.Dir) && Directory.Exists(a3.Dir));
             RocolaOsPapelera.Purga(ahora, 30000, out vj, out pt);
             Si("Purga con un tope menor que cada una: se van todas", pt == 2 && RocolaOsPapelera.Lista().Count == 0);
+            // (la 65, E) tirado con el reloj en 2000: al volver la hora no se borra (sus 30 dias empiezan ese dia)
+            RocolaOsTirado r00 = Tira(datos, dr, "reloj2000.txt", 100, new DateTimeOffset(2000, 1, 2, 3, 4, 5, TimeSpan.Zero).ToUnixTimeMilliseconds());
+            RocolaOsPapelera.Purga(ahora, 64L << 20, out vj, out pt); int alVolver = vj;
+            RocolaOsPapelera.Purga(ahora + 29 * dia, 64L << 20, out vj, out pt);
+            Si("Purga: lo tirado con el reloj en 2000 no se borra al volver la hora ni a los 29 dias (" + alVolver + ", " + vj + ")", alVolver == 0 && vj == 0 && Directory.Exists(r00.Dir));
+            RocolaOsPapelera.Purga(ahora + 31 * dia, 64L << 20, out vj, out pt);
+            Si("  y a los 31, si", vj == 1 && !Directory.Exists(r00.Dir));
             // lo que quedo a medias (sin info.txt): fuera si tiene mas de un minuto; uno de ahora se queda (otro lo esta tirando)
             string rota = Path.Combine(pr, "20260101000000000-1-1"), nueva = Path.Combine(pr, "20260101000000000-1-2");
             Directory.CreateDirectory(Path.Combine(rota, "c")); Directory.CreateDirectory(Path.Combine(nueva, "c"));
