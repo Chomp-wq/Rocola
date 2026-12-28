@@ -608,14 +608,15 @@ namespace Rocola
                 RocolaOsSpotifyCatalogoDisco ya = DiscoYa(p.Clave);
                 if (ya != null) return ya;
                 // (27-11-2026) un disco ya contestado (en el disco de la rocola, 30 dias; aun vencido si no hay red): sin peticion
-                RocolaOsSpotifyCatalogoDisco deDisco = RocolaOsSpotifyMemoria.Disco(p.Clave, false);
+                RocolaOsSpotifyCatalogoDisco deDisco = RocolaOsSpotifyMemoria.Disco(p.Clave, false), cortado = null;
+                if (deDisco != null && deDisco.Incompleto && !p.Corto) { cortado = deDisco; deDisco = null; }   // (la 65, P-2: el de mas de 100 que la 64 guardo cortado; para el disco dorado basta, y si no se puede pedir o no llega entero, vale el guardado, como antes)
                 if (deDisco == null)
                 {
                     JsonDocument d0 = Pide(c, false, "/albums/" + Uri.EscapeDataString(p.Clave) + "?market=" + m, ref peticionesDisco, true, out error);
-                    if (d0 == null) { deDisco = Pasajero(error) ? RocolaOsSpotifyMemoria.Disco(p.Clave, true) : null; if (deDisco == null) return null; error = null; }
-                    else return AtiendeDiscoRespuesta(c, m, p, d0);
+                    if (d0 == null) { deDisco = cortado ?? (Pasajero(error) ? RocolaOsSpotifyMemoria.Disco(p.Clave, true) : null); if (deDisco == null) return null; error = null; deDisco.Incompleto = false; }
+                    else { RocolaOsSpotifyCatalogoDisco n = AtiendeDiscoRespuesta(c, m, p, d0); if (cortado == null || (n != null && !n.Incompleto)) return n; error = null; deDisco = cortado; deDisco.Incompleto = false; }
                 }
-                lock (cerrojo) { Pon(discos, ordenDiscos, deDisco.Id, deDisco, TopeDiscos, false); }
+                if (!deDisco.Incompleto) lock (cerrojo) { Pon(discos, ordenDiscos, deDisco.Id, deDisco, TopeDiscos, false); }
                 return deDisco;
             }
             if (p.Que == "lista")
@@ -706,7 +707,7 @@ namespace Rocola
             return null;
         }
 
-        // (27-11-2026) la respuesta de un disco (/albums/ID): sus canciones (hasta 250) y a la memoria y al disco; d0 se suelta aqui
+        // (27-11-2026) la respuesta de un disco (/albums/ID): sus canciones (hasta 500) y a la memoria y al disco; d0 se suelta aqui
         private static RocolaOsSpotifyCatalogoDisco AtiendeDiscoRespuesta(Config c, string m, Pedido p, JsonDocument d0)
         {
             RocolaOsSpotifyCatalogoDisco disco;
@@ -731,10 +732,10 @@ namespace Rocola
             }
             bool completo = true;
             // un disco de mas de 50 canciones: las paginas que falten (de 50). (la 65, I) Antes, UNA mas como mucho: de uno de 180 salian 100, sin avisar, y quedaba en
-            // la memoria como completo. Hasta 4 mas (250 canciones); el de 100 o menos gasta lo de siempre. Para el disco dorado (Corto: quiere 10 canciones y empieza por
+            // la memoria como completo. Hasta 9 mas (500 canciones; con 4, uno de 251 a 500 seguia saliendo cortado y guardado 30 dias): una peticion por cada 50 y una vez al mes; el de 100 o menos gasta lo de siempre. Para el disco dorado (Corto: quiere 10 canciones y empieza por
             // las recopilaciones, las mas largas), una como antes, y ese no se guarda como entero: al abrirlo se pide completo
             bool corto = false;
-            for (int pag = 0; pag < 4 && total > leidas && leidas >= 50; pag++)
+            for (int pag = 0; pag < 9 && total > leidas && leidas >= 50; pag++)
             {
                 if (pag > 0 && p.Corto) { corto = true; break; }
                 string e2;
@@ -748,6 +749,7 @@ namespace Rocola
                     leidas += n;
                 }
             }
+            if (completo && !corto && total > leidas) RocolaOsSpotifyCatalogoApi.ApuntaCallado("un disco de " + total.ToString(CultureInfo.InvariantCulture) + " canciones: se leyeron las primeras " + leidas.ToString(CultureInfo.InvariantCulture));
             // (2-12-2026, C6) con la segunda pagina caida el disco NO se queda en memoria como completo (DiscoYa lo habria dado asi toda la sesion: un disco de 80 con 50): se le
             // da a quien lo espera (lo que llego, como antes), marcado Incompleto para que la pantalla lo vuelva a pedir al abrirlo, y la memoria sigue con lo de antes
             if (corto) disco.Incompleto = true;

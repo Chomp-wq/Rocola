@@ -6,7 +6,7 @@
 //   duracion  una de Spotify que no dice cuanto dura hasta que suena: la letra que se queda es la de su duracion
 //   letra     con dos MP3 de verdad: la letra de palabras se alinea la primera vez, y la de lo que suena va antes que la de la siguiente
 //   indice    el indice de tu musica leido del disco es el armado, y no se usa si cambia cualquier cosa o esta danado
-// Necesita ROCOLA_DATOS y ROCOLA_RUN; ROCOLA_IA_DATOS (otra carpeta) para la copia guardada de Spotify.
+// Necesita ROCOLA_DATOS y ROCOLA_RUN. La copia guardada de Spotify va en ROCOLA_IA_DATOS; sin ella, en ROCOLA_DATOS/grande (la 65: antes salia con codigo 70).
 #if ROCOLA_GPU
 using System;
 using System.Collections.Generic;
@@ -34,6 +34,7 @@ namespace Rocola
         private static int RocolaOsD60Let(string[] a)
         {
             string que = a.Length > 0 ? a[0] : "";
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ROCOLA_IA_DATOS"))) Environment.SetEnvironmentVariable("ROCOLA_IA_DATOS", RocolaOs.Datos("grande"));   // (lo de Spotify solo se guarda en «otro» disco)
             using (RocolaOsD60Servidor s = new RocolaOsD60Servidor())
             {
                 Environment.SetEnvironmentVariable("ROCOLA_LETRA_API", s.Url); Environment.SetEnvironmentVariable("ROCOLA_SPOTIFY_API", s.Url + "/v1"); Environment.SetEnvironmentVariable("ROCOLA_SPOTIFY_CUENTAS", s.Url);
@@ -107,6 +108,14 @@ namespace Rocola
             s.Modo = "bien"; v0 = s.V1;
             b = RocolaOsD60Pide(l => RocolaOsSpotifyCatalogoApi.BuscaAparte("lo publico sigue", l), out e) as RocolaOsSpotifyCatalogoBusqueda;
             RocolaOsD60Si("api, punto 6: con la de la cuenta parada, buscar sigue", b != null && b.Canciones.Count == 3);
+
+            // (la 65) un disco largo: entero hasta 500 canciones, con lo que cuesta (una peticion por cada 50); el de 100 o menos, lo de siempre
+            foreach (int[] x in new[] { new[] { 40, 40, 1 }, new[] { 100, 100, 2 }, new[] { 250, 250, 5 }, new[] { 251, 251, 6 }, new[] { 320, 320, 7 }, new[] { 500, 500, 10 }, new[] { 640, 500, 10 } })
+            {
+                v0 = s.V1; RocolaOsSpotifyCatalogoDisco d = RocolaOsD60Pide(l => RocolaOsSpotifyCatalogoApi.AbreDisco("largo" + x[0], l), out e) as RocolaOsSpotifyCatalogoDisco;
+                int hay = d != null ? d.Canciones.Count : 0;
+                RocolaOsD60Si("un disco de " + x[0] + " canciones sale con " + hay + " y gasta " + (s.V1 - v0) + " peticiones (" + x[2] + ")", hay == x[1] && s.V1 - v0 == x[2]);
+            }
         }
 
         // ---------------------------------------------------------------- «Lo mejor de ARTISTA»
@@ -251,7 +260,8 @@ namespace Rocola
                 {
                     Interlocked.Increment(ref V1);
                     string modo = Modo; if (modo != "bien" && Veces >= 0 && Interlocked.Decrement(ref Veces) < 0) modo = "bien";
-                    if (modo == "401") { cod = 401; r = "{\"error\":{\"status\":401,\"message\":\"Invalid access token\"}}"; }
+                    if (ruta.StartsWith("/v1/albums/largo", StringComparison.Ordinal)) r = DiscoLargo(ruta);
+                    else if (modo == "401") { cod = 401; r = "{\"error\":{\"status\":401,\"message\":\"Invalid access token\"}}"; }
                     else
                     {
                         StringBuilder t = new StringBuilder("{\"tracks\":{\"total\":3,\"items\":[");
@@ -271,6 +281,16 @@ namespace Rocola
                 byte[] cu = Encoding.UTF8.GetBytes(r), ca = Encoding.ASCII.GetBytes("HTTP/1.1 " + cod + " X\r\nContent-Type: application/json\r\nContent-Length: " + cu.Length + "\r\nConnection: close\r\n\r\n");
                 n.Write(ca, 0, ca.Length); n.Write(cu, 0, corta >= 0 ? corta : cu.Length); n.Flush();
                 c.Client.Shutdown(SocketShutdown.Send);
+            }
+            // /v1/albums/largoN (con sus primeras 50) y /v1/albums/largoN/tracks?offset=…
+            private static string DiscoLargo(string ruta)
+            {
+                string id = ruta.Substring(11).Split('/', '?')[0]; int total = int.Parse(id.Substring(5), CultureInfo.InvariantCulture), k = ruta.IndexOf("offset=", StringComparison.Ordinal), de = 0;
+                if (k > 0) de = int.Parse(ruta.Substring(k + 7).Split('&')[0], CultureInfo.InvariantCulture);
+                StringBuilder t = new StringBuilder("\"total\":" + total + ",\"items\":[");
+                for (int i = de; i < Math.Min(total, de + 50); i++) t.Append(i > de ? "," : "").Append("{\"id\":\"l" + total + "n" + i + "\",\"uri\":\"spotify:track:l" + total + "n" + i + "\",\"name\":\"Tema " + i + "\",\"duration_ms\":180000,\"track_number\":" + (i + 1) + ",\"explicit\":false,\"is_playable\":true,\"artists\":[{\"id\":\"ar\",\"name\":\"Prueba\"}]}");
+                t.Append("]");
+                return ruta.Contains("/tracks", StringComparison.Ordinal) ? "{" + t + "}" : "{\"id\":\"" + id + "\",\"uri\":\"spotify:album:" + id + "\",\"name\":\"Largo\",\"album_type\":\"album\",\"total_tracks\":" + total + ",\"images\":[],\"artists\":[{\"id\":\"ar\",\"name\":\"Prueba\"}],\"tracks\":{" + t + "}}";
             }
             private static string Cancion(bool palabras, bool otra)
             {

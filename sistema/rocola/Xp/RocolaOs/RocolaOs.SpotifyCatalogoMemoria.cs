@@ -357,6 +357,7 @@ namespace Rocola
             StringBuilder sb = new StringBuilder();
             LineaDisco(sb, "D", d);
             foreach (RocolaOsSpotifyCatalogoCancion c in d.Canciones) LineaCancion(sb, c);
+            sb.Append("e\t1\n");   // (la 65, P-2) leido entero: uno de 130 con solo 90 que se pueden tocar aqui no se vuelve a pedir (la 64 se salta esta linea)
             Guarda(TDisco, id, sb.ToString());
         }
         internal static RocolaOsSpotifyCatalogoDisco Disco(string id, bool viejo)
@@ -368,6 +369,7 @@ namespace Rocola
             d.Canciones = new List<RocolaOsSpotifyCatalogoCancion>();
             for (int i = 1; i < ls.Count; i++) if (ls[i][0] == "c") { RocolaOsSpotifyCatalogoCancion c = LeeCancion(ls[i]); if (c != null) d.Canciones.Add(c); }
             if (!viejo && RocolaOsSpotifyExplicitas.Encendida && RocolaOsSpotifyExplicitas.HayDesconocidas(d.Canciones)) return null;   // (2-12-2026, S2) como Busqueda
+            d.Incompleto = d.NumCanciones > 100 && d.Canciones.Count <= 100 && ls[ls.Count - 1][0] != "e";   // (la 65, P-2) lo guardo la 64, que cortaba en 100 y lo daba por entero 30 dias: al abrirlo se pide completo
             return d.Canciones.Count > 0 ? d : null;
         }
         // una pagina de pared: «clave» es la de la memoria («tipo\ndesde\nde»)
