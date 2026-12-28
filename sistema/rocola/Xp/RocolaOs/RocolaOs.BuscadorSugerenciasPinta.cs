@@ -298,7 +298,7 @@ namespace Rocola
                 if (ancho < 8f) return;
                 if (m.Semana) { Renglon(g, ajuste, copia, medio, f.Texto, sgTxt, escrito, tx, cy, ancho); return; }
                 // lo ya escrito en blanco y lo que se completa mas tenue (palabra por palabra)
-                string t2 = Recorta(ajuste, f.Texto, sgTxt, ancho);
+                string t2 = RocolaOsF65SugTexto(ajuste, m, f.Texto, ancho);   // (la 65) los que se verian iguales, cortados por en medio
                 List<int> tr = RocolaOsSugTramos(t2, qn);
                 if (tr == null) { Renglon(g, ajuste, copia, medio, t2, sgTxt, tinta, tx, cy, ancho); return; }
                 int pos = 0;

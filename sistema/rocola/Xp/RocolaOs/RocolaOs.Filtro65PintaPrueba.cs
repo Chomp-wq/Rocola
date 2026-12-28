@@ -57,6 +57,14 @@ namespace Rocola
                 typeof(RocolaOs).GetField("rocola", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, f);
                 SearchOverlay so = new SearchOverlay();
                 f.searchOverlay = so; so.nuevo = true;
+                // ocho atajos como los de una rocola en uso, en el orden en que XP los arma
+                string[] textos = { "Lo m\u00e1s pedido hoy", "Para esta hora", "Lo que acaba de sonar", "\u00c9xitos de los 70", "\u00c9xitos de los 80", "\u00c9xitos de los 90", "Buscaste: Agust\u00edn Lara Con\u2026", "Buscaste: Agu" };
+                int[] tipos = { AtajoPedidas, RocolaOsAtajoParaHora, RocolaOsAtajoAcaba, RocolaOsNostalgia.AtajoDecada, RocolaOsNostalgia.AtajoDecada + 10, RocolaOsNostalgia.AtajoDecada + 20, AtajoBuscaste, AtajoBuscaste };
+                List<AtajoBusca> ab = new List<AtajoBusca>();
+                for (int i = 0; i < textos.Length; i++) ab.Add(new AtajoBusca { Tipo = tipos[i], Texto = textos[i] });
+                typeof(Form1).GetField("atajosBusca", priv).SetValue(f, ab);
+                List<int> usados = new List<int>(); so.OnAtajo = delegate (int k) { usados.Add(k); };
+                so.PonAtajos(new List<string>(textos));
                 foreach (Size medida in new[] { new Size(1280, 1024), new Size(1024, 768) })
                 {
                     string m = medida.Width + "x" + medida.Height + " ";
@@ -72,17 +80,50 @@ namespace Rocola
                     for (int i = 0; i < 4; i++)
                     {
                         Rectangle r = so.RocolaOsF65Boton(i);
-                        dentro &= r.Left >= 0 && r.Right <= medida.Width && r.Top >= so.rep.Caja.Bottom && r.Height >= 36 && r.Width >= 90;
+                        dentro &= r.Left >= 0 && r.Right <= medida.Width && r.Top >= so.rep.Caja.Bottom && r.Height >= 40 && r.Width >= 90;
                         for (int k = 0; k < i; k++) dentro &= !r.IntersectsWith(so.RocolaOsF65Boton(k));
                         dentro &= !r.IntersectsWith(so.rep.Resultados);
                     }
                     F65Si(m + "los botones caben, no se enciman y no tapan las tarjetas (" + so.RocolaOsF65Boton(0).Width + "x" + so.RocolaOsF65Boton(0).Height + ")", dentro);
-                    // cada texto, con su palomita, cabe en su boton (con la letra grande o con la chica), tambien con cuentas de tres cifras
+                    // los nombres con la letra grande y, debajo, la palomita y una cuenta de tres cifras: caben en su boton
                     so.RocolaOsF65Letras(so.rep.S);
                     bool cabe = true;
                     for (int i = 0; i < 4; i++)
-                        cabe &= so.Mide(AjusteLetra.Suave, RocolaOsFiltros65.Nombres[i] + " 888", so.f65FnChica) + Px(21, so.rep.S) <= so.RocolaOsF65Boton(i).Width - 8;
-                    F65Si(m + "los textos con tres cifras caben en su boton", cabe);
+                        cabe &= so.Mide(AjusteLetra.Suave, RocolaOsFiltros65.Nombres[i], so.f65Fn) <= so.RocolaOsF65Boton(i).Width - 8 && so.Mide(AjusteLetra.Suave, "888", so.f65FnChica) + Px(28, so.rep.S) <= so.RocolaOsF65Boton(i).Width - 8;
+                    F65Si(m + "los textos caben en su boton (letra " + so.f65Fn.AltoRenglon.ToString("0") + " y " + so.f65FnChica.AltoRenglon.ToString("0") + " de renglon)", cabe);
+
+                    // los atajos de la izquierda: tres fijos, enteros, en el orden de utilidad; VERDE y clic usan el de la lista
+                    int na = so.RocolaOsF65Primero;
+                    bool enteros = na == 3 && so.f65Mapa[0] == 0 && so.f65Mapa[1] == 2 && so.f65Mapa[2] == 1;
+                    for (int i = 0; i < na; i++)
+                    {
+                        Rectangle r = so.atajoRects[i];
+                        enteros &= r.Left >= so.rep.Atajos.X && r.Right < so.RocolaOsF65Boton(0).Left && so.Mide(AjusteLetra.Suave, textos[so.f65Mapa[i]], so.fnAtajo) + 8 <= r.Width;
+                        for (int k = 0; k < i; k++) enteros &= !r.IntersectsWith(so.atajoRects[k]);
+                    }
+                    F65Si(m + "a la izquierda " + na + " atajos enteros, sin encimarse: " + string.Join(" / ", so.f65Mapa.ConvertAll(x => textos[x])), enteros);
+                    so.EnChips = false; so.FocusResults = false; so.SelRow = 0; so.SelCol = 0; so.MoveSelNuevo(0, -1);
+                    F65Si(m + "arriba desde el teclado: al atajo mas cercano", so.EnChips && so.SelChip == 0);
+                    List<int> ida = new List<int>(); usados.Clear();
+                    for (int i = 0; i < 3; i++) { ida.Add(so.SelChip); so.PressNuevo(); if (i < 2) so.MoveSelNuevo(1, 0); }
+                    F65Si(m + "VERDE en cada atajo usa el suyo (" + string.Join(",", usados) + ")", string.Join(",", usados) == "0,2,1");
+                    so.MoveSelNuevo(1, 0);
+                    F65Si(m + "derecha despues del ultimo atajo: al filtro puesto («Todo»)", so.SelChip == so.RocolaOsF65Primero + F65Todo);
+                    so.MoveSelNuevo(-1, 0);
+                    bool vuelta = so.SelChip == 2; so.MoveSelNuevo(-1, 0); so.MoveSelNuevo(-1, 0); vuelta &= so.SelChip == 0; so.MoveSelNuevo(-1, 0); vuelta &= so.SelChip == 0;
+                    F65Si(m + "izquierda desde «Todo»: al ultimo atajo, y de ahi hasta el primero, donde se queda", vuelta);
+                    usados.Clear(); so.MoveSelNuevo(1, 0);
+                    Rectangle rc = so.atajoRects[1]; so.ClickNuevo(new Point(rc.X + rc.Width / 2, rc.Y + rc.Height / 2));
+                    F65Si(m + "clic en el segundo atajo usa el suyo", usados.Count == 1 && usados[0] == 2);
+                    so.MoveSelNuevo(0, 1);
+                    F65Si(m + "abajo desde un atajo: al teclado", !so.EnChips && !so.FocusResults && so.SelRow == 0);
+                    so.EnChips = true; so.SelChip = 1; so.F65Llega("", F65Lista(0, 0, 0));
+                    F65Si(m + "al borrar lo escrito vuelve la fila de siempre, con el cursor en el mismo atajo", !so.RocolaOsF65Puestos && so.SelChip == 2 && so.atajoRects.Count > 3);
+                    so.EnChips = false; so.F65Llega("maria bonita", F65Lista(22, 8, 6));
+                    List<SearchItem> con = F65Lista(3, 5, 0); con.Add(new SearchItem { Kind = 1, Display = "Todos los discos de \u00abx\u00bb", AlbumRef = new Album { Folder = RocolaOsSpotifyCarpeta + "todos:1" } });
+                    so.F65Llega("otra", con);
+                    F65Si(m + "\u00abTodos los discos de\u00bb no cuenta como disco (" + c[F65Discos] + ")", c[F65Discos] == 5);
+                    so.F65Llega("maria bonita", F65Lista(22, 8, 6));
 
                     // flechas
                     so.FocusResults = true; so.SelResult = 1;
@@ -112,7 +153,8 @@ namespace Rocola
                     so.F65Llega("lara", F65Lista(5, 0, 2));
                     F65Si(m + "otra consulta: vuelve a «Todo»", f.rocolaOsF65 == F65Todo && so.Results.Count == 7);
                     so.SelRow = 0; so.MoveSelNuevo(0, -1);
-                    F65Si(m + "arriba desde el teclado: al boton puesto", so.EnChips && so.SelChip == so.RocolaOsF65Primero);
+                    F65Si(m + "arriba desde el teclado: al atajo de encima", so.EnChips && so.SelChip < so.RocolaOsF65Primero);
+                    so.SelChip = so.RocolaOsF65Primero;
                     so.MoveSelNuevo(1, 0); so.MoveSelNuevo(1, 0);
                     F65Si(m + "el que tiene cero (Discos) se salta", f.rocolaOsF65 == F65Artistas && so.Results.Count == 2);
                     // cerrar (la consulta se vacia) y volver a escribir lo mismo
@@ -122,7 +164,7 @@ namespace Rocola
                     f.RocolaOsF65Pon(F65Canciones);
                     so.Results = F65Lista(0, 4, 0); so.TotalResultados = 4; so.DatosVer++; so.AseguraReparto();
                     F65Si(m + "llega lista sin canciones con «Canciones» puesto: los botones siguen (y sale el aviso)", so.RocolaOsF65Puestos && so.Results.Count == 0 && f.rocolaOsF65 == F65Canciones);
-                    so.FocusResults = false; so.SelRow = 0; so.EnChips = false; so.MoveSelNuevo(0, -1); so.PressNuevo();
+                    so.FocusResults = false; so.EnChips = true; so.SelChip = so.RocolaOsF65Primero + F65Canciones; so.PressNuevo();
                     F65Si(m + "VERDE en el boton sin tarjetas: al teclado", !so.EnChips && !so.FocusResults);
 
                     // sin pedir memoria por cuadro
@@ -178,6 +220,14 @@ namespace Rocola
                         }
                     }
                     F65Si(m + "titulos: " + casos + " casos, " + cortados + " cortados por en medio, " + fuera + " mas anchos que su lugar, " + partidos + " letras partidas, " + iguales + " que aun se ven iguales (desde 200 puntos)", cortados > 0 && fuera == 0 && partidos == 0 && iguales == 0);
+                }
+                {   // las sugerencias gemelas, cortadas por en medio
+                    SugModelo sm = new SugModelo { Filas = new SugFila[3] };
+                    for (int i = 0; i < 3; i++) sm.Filas[i] = new SugFila { Texto = "Los Mejores Interpretes De Agustin Lara Vol. " + (i + 1) };
+                    so.SugFuentes(1f);
+                    HashSet<string> vistos = new HashSet<string>(); bool caben = true;
+                    foreach (SugFila sf in sm.Filas) { string t = so.RocolaOsF65SugTexto(AjusteLetra.Suave, sm, sf.Texto, 300f); vistos.Add(t); caben &= so.Mide(AjusteLetra.Suave, t, so.sgTxt) <= 300.5f; }
+                    F65Si("tres sugerencias gemelas se ven distintas: " + string.Join(" | ", vistos), vistos.Count == 3 && caben);
                 }
                 Console.WriteLine("--prueba-filtros65: " + f65Bien + " bien, " + f65Mal + " mal");
                 return f65Mal == 0 ? 0 : 1;

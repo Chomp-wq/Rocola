@@ -45,7 +45,7 @@ namespace Rocola
                 foreach (SearchItem it in rocolaOsF65Todas)
                 {
                     if (it == null) continue;
-                    if (it.Kind == 2) c++; else if (it.Kind == 1) d++; else if (it.Kind == 0) a++;
+                    if (it.Kind == 2) c++; else if (it.Kind == 1) { if (!RocolaOsF65EsTodos(it)) d++; } else if (it.Kind == 0) a++;
                 }
             rocolaOsF65Cuenta[F65Canciones] = c; rocolaOsF65Cuenta[F65Discos] = d; rocolaOsF65Cuenta[F65Artistas] = a;
             rocolaOsF65Cuenta[F65Todo] = c + d + a == 0 ? 0 : Math.Max(total, c + d + a);
