@@ -150,7 +150,9 @@ namespace Rocola
             if (nowPlaying != null || hayManual || hayInf) Volatile.Write(ref rocolaOsInfCalladaMs, 0L);
             else if (Volatile.Read(ref rocolaOsInfCalladaMs) == 0) Volatile.Write(ref rocolaOsInfCalladaMs, Environment.TickCount64);
             if (hayManual || hayInf) return;
-            if (RocolaOsC59Repitiendo()) return;   // (la 59) con repetir encendido el infinito espera
+            // (la 59) con repetir encendido el infinito espera. (la 65) Repitiendo una suya no mete otra, pero la sigue pensando: al saltarla o quitar «Repetir» ya la tiene
+            bool repite = RocolaOsC59Repitiendo();
+            if (repite && !RocolaOsInfEs(nowPlaying)) return;
             // 2. CUANTO LE FALTA A LA QUE SUENA
             double resta = RocolaOsInfResta();
             PlayItem n = nowPlaying;
@@ -167,7 +169,7 @@ namespace Rocola
             if (viejas && (n == null || (resta < 0 || resta > 12) && !pensando)) { RocolaOsInfTiraPensadas(false); RocolaOsInfPide(firma); return; }
             RocolaOsInfSacaLasQueNoCaben();   // (despues de soltar las viejas: si las viejas se quedaran sin ninguna, nadie soltaria lo que se esta pensando y esperaria callada)
             // (fiesta-4) si la suya de Spotify no sono, o ya no hay red: de tu musica
-            if (tiempo) lista = RocolaOsInfSinSpotify() ? RocolaOsInfTomaDeLaTuya() : RocolaOsInfTomaLista(null);
+            if (tiempo && !repite) lista = RocolaOsInfSinSpotify() ? RocolaOsInfTomaDeLaTuya() : RocolaOsInfTomaLista(null);
             if (lista != null)
             {
                 InfEleccion rep;
@@ -313,6 +315,8 @@ namespace Rocola
                 else rocolaOsInfSesgo *= 0.85;   // (sono: lo aprendido de los saltos se va olvidando)
             }
             rocolaOsInfVisto = n; rocolaOsInfVistoMs = ahoraMs; rocolaOsInfVistoDura = 0;
+            // (la 65) la repeticion de una suya no es otra cancion: no entra a lo que sono ni, si se salta, saca a su artista (ya sono entera)
+            if (n != null && ReferenceEquals(n, c59CopiaInf)) { rocolaOsInfVistoMs = 0; return; }
             if (n == null || n.IsVideo || n.Song == null || string.IsNullOrEmpty(n.Song.Path)) return;
             if (RocolaOsCasaReg.Es(n)) return;
             InfVisto v = RocolaOsInfVistoDe(n.Song.Title, n.Song.Artist, n.Song.Path, n.Song.Genre);

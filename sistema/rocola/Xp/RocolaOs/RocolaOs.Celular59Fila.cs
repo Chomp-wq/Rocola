@@ -3,7 +3,7 @@
 //   POST api/c59/siguiente?id=       (tambien el encargado) la pone la siguiente sin tocar su credito ni su marca.
 //   POST api/c59/pon-disco, quita-varias   (solo el dueno): cada cancion crea y gasta su credito en el mismo paso, igual que «poner» una.
 //   POST api/c59/aleatorio?on=        revuelve SOLO lo que puso un telefono; las pagadas no se mueven; apagarlo regresa el orden que quedaba.
-//   POST api/c59/repetir?modo=0|1|2  1: al acabar ENTERA una de telefono vuelve al final de la fila; 2: repite la que suena (de telefono) hasta que alguien pague.
+//   POST api/c59/repetir?modo=0|1|2  1: al acabar ENTERA una de telefono vuelve al final de la fila; 2: repite la que suena (de telefono, del infinito o de la casa) hasta que alguien pague.
 // Nada de aleatorio o repetir crea ni devuelve creditos ni cuenta en lo mas pedido (la copia entra derecho a la fila, sin AddItem). Con repetir
 // encendido el infinito espera. Los dos se apagan al apagar la rocola; una reapertura que conserva el estado los deja (archivo en /run).
 // Ganchos (Codigo/): g1950 (PlaybackStopped, al acabar bien una cancion), g1951 (PasaRelevo, igual en el relevo sin pausa) y g1952 (no armar el relevo si
@@ -219,7 +219,7 @@ namespace Rocola
         private void C59ModosLate()
         {
             C59ModosLee();
-            if (c59Repetir == 2 && C59HayPagada()) { c59Repetir = 0; C59ModosGuarda(); RocolaOs.Apunta(RocolaOsTelefono.Nombre, "alguien pago: se deja de repetir la que suena"); }
+            if (c59Repetir == 2 && C59HayPagada()) { c59Repetir = 0; C59ModosGuarda(); RocolaOsSpotifyPublicaSiguiente(); RocolaOs.Apunta(RocolaOsTelefono.Nombre, "alguien pago: se deja de repetir la que suena"); }
         }
 
         private string C59Aleatorio(RocolaOsC59Pide p)
@@ -266,18 +266,30 @@ namespace Rocola
             if (quiere == 2 && C59HayPagada()) quiere = 0;
             c59Repetir = quiere; C59ModosGuarda(); SaveState();   // (va tambien con la fila: un corte de luz no apaga «Repetir la lista» ni la revive ya apagada)
             if (quiere == 2 && C59Repite()) RocolaOsTfSueltaRelevo();
+            RocolaOsSpotifyPublicaSiguiente();   // (la 65) mientras se repite no hay siguiente que adelantar
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + p.Nombre + "»: repetir " + (quiere == 0 ? "apagado" : quiere == 1 ? "la lista" : "la que suena"));
             return "\"ok\":1," + RocolaOsTelefonoCuerpo();
         }
 
         // ¿al acabar la que suena va otra vez ella? (g1952: entonces no se arma el relevo sin pausa con la de atras)
-        private bool C59Repite() { return RocolaOsC59.Activa && c59Repetir == 2 && C59DeTelefono(nowPlaying) && !C59HayPagada(); }
+        private bool C59Repite() { return RocolaOsC59.Activa && c59Repetir == 2 && C59Repetible(nowPlaying) && !C59HayPagada(); }
+        // (la 65) «la que suena» es cualquiera que no sea de un cliente: de telefono, del infinito o de la casa («la lista», solo lo del telefono)
+        // (la de la casa, solo mientras la musica desde la app de Spotify este encendida: apagada, seguia repitiendose sin fin)
+        private bool C59Repetible(PlayItem it) { return it != null && !it.IsVideo && it.Song != null && !C59Pagada(it) && (!RocolaOsCasaReg.Es(it) || RocolaOsMusicaCasa.Encendida); }
+        // se apago la musica desde la app: la repeticion se corta ahora, como la que toca la app (esa la corta su hilo: RocolaOsSpotify.CasaVuelta)
+        private void RocolaOsC59CasaApagada()
+        {
+            if (RocolaOsMusicaCasa.Encendida || !RocolaOsCasaReg.Es(nowPlaying) || !RocolaOsTfNoDevuelve(nowPlaying)) return;
+            RocolaOs.Apunta(RocolaOsTelefono.Nombre, "se apago la musica desde la app de Spotify: se corta la repeticion de «" + TfTitulo(nowPlaying) + "» (sin credito)");
+            PlayNext();
+        }
+        private PlayItem c59CopiaInf;   // la ultima repeticion de una del infinito (no es otra eleccion suya: RocolaOsInfMiraLoQueSuena)
         private bool RocolaOsC59NoArma() { return C59Repite(); }
         // con repetir encendido y algo que repetir, el infinito espera
         private bool RocolaOsC59Repitiendo()
         {
             if (!RocolaOsC59.Activa || c59Repetir == 0) return false;
-            if (C59DeTelefono(nowPlaying)) return true;
+            if (C59DeTelefono(nowPlaying) || C59Repite()) return true;
             foreach (PlayItem q in queue) if (C59DeTelefono(q) && !RocolaOsSpEsperaBloqueada(q)) return true;   // (D1: las de Spotify que esperan no detienen al infinito)
             return false;
         }
@@ -291,7 +303,8 @@ namespace Rocola
             try
             {
                 PlayItem n = nowPlaying;
-                if (!C59DeTelefono(n)) return;
+                bool deTel = C59DeTelefono(n);
+                if (!deTel && (c59Repetir != 2 || !C59Repetible(n))) return;
                 int delTelefono = 0; foreach (PlayItem q in queue) if (C59DeTelefono(q)) delTelefono++;   // (lo de los clientes y los invitados no cuenta: con la fila llena de ellos, la lista perdia una cancion cada vez)
                 if (delTelefono > (RocolaOsFiestaVa ? RocolaOsFiestaFilaDueno : RocolaOsTelefonoPedir.FilaMaxima)) return;   // (la 59) el tope de la fila que el dueno pudo cargar (en la fiesta, 80); la primera sale enseguida a sonar
                 IAudioSource r = reader; if (r == null) return;
@@ -300,7 +313,16 @@ namespace Rocola
                 if (va < RocolaOsCasiNadaSeg) return;   // (un archivo cortado que casi no sono: repetido sin fin dejaba la rocola callada, con el infinito esperando)
                 if (c59Repetir == 2 && C59HayPagada()) return;
                 PlayItem c = new PlayItem(); c.IsVideo = false; c.Song = n.Song; c.Disc = n.Disc;
-                TfMarca m = TfDe(c, true); m.Tel = true; m.Quien = TfDe(n, false).Quien;   // (de telefono: nunca devuelve credito)
+                TfMarca m = TfDe(c, true);
+                if (deTel) { m.Tel = true; m.Quien = TfDe(n, false).Quien; }   // (de telefono: nunca devuelve credito)
+                else
+                {   // (la 65) la copia sigue siendo de quien era: del infinito o de la casa; no devuelve ni crea credito
+                    m.NoDevuelve = true;
+                    if (RocolaOsSpEsperaBloqueada(c)) return;   // (sin Spotify no se queda esperando en la fila: callaba al infinito)
+                    InfPieza x;
+                    if (rocolaOsInfMarcas.TryGetValue(n, out x)) { rocolaOsInfMarcas.AddOrUpdate(c, x); c59CopiaInf = c; }
+                    if (RocolaOsCasaReg.Es(n)) RocolaOsCasaReg.Item = c;   // (sin Prepara: ahora la pide la rocola, no la esta tocando la app)
+                }
                 if (c59Repetir == 2) queue.Insert(0, c); else queue.Add(c);
                 RefrescaCola();
                 RocolaOs.Apunta(RocolaOsTelefono.Nombre, "repetir: «" + TfTitulo(n) + "» vuelve " + (c59Repetir == 2 ? "a sonar" : "al final de la fila") + " (sin credito)");

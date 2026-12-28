@@ -110,7 +110,7 @@ namespace Rocola
         private bool RocolaOsEstadoNoCalla()
         {
             foreach (PlayItem q in queue) if (q != null && !RocolaOsInfEs(q)) return true;
-            return RocolaOsCasaReg.Es(nowPlaying) || (c59Repetir != 0 && C59DeTelefono(nowPlaying));
+            return RocolaOsCasaReg.Es(nowPlaying) || (c59Repetir != 0 && C59DeTelefono(nowPlaying)) || (c59Repetir == 2 && RocolaOsInfEs(nowPlaying));
         }
         private void RocolaOsEstadoJunta()
         {

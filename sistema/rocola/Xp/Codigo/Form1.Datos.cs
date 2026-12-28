@@ -2485,7 +2485,7 @@ namespace Rocola
 
             if (queue.Count == 0 || RocolaOsSpEsperaPrimero())   // ROCOLA OS g2180: (XP) if (queue.Count == 0) — (la 59, D1) las de Spotify que no pueden sonar esperan en la fila y pasa antes la primera que si puede (RocolaOs/RocolaOs.SpotifyEspera.cs; apagado no hace nada)
             {
-                RocolaOsTfAntes(nowPlaying); nowPlaying = null;   // ROCOLA OS g1530: (XP) nowPlaying = null; — (la 55, TF) con la fila vacia, lo que acaba de sonar queda apuntado para «regresar» desde el telefono (RocolaOs/RocolaOs.TelefonoPedir.cs; solo apunta, no cambia nada)
+                RocolaOsSalVacia(); RocolaOsTfAntes(nowPlaying); nowPlaying = null;   // ROCOLA OS g1530: (XP) nowPlaying = null; — (la 55, TF) con la fila vacia, lo que acaba de sonar queda apuntado para «regresar» desde el telefono (RocolaOs/RocolaOs.TelefonoPedir.cs; solo apunta, no cambia nada); (la 65) y la hora en que se queda sin nada, para que un segundo SALTAR no borre los creditos (RocolaOs/RocolaOs.SaltaDoble.cs)
                 RefrescaCola();   // que se borre la marca de "SONANDO" de la lista del disco
                 progress.Value = 0; lblTime.Text = "0:00 / 0:00";
                 ApplyGenreBackground(null, null);
@@ -2530,7 +2530,7 @@ namespace Rocola
         private void SkipSong()
         {
             if (nowPlaying != null || queue.Count > 0) { PlayNext(); return; }   // salta (o reanuda la cola si quedo detenida); PlayNext guarda el estado
-            if (credits > 0 && !RocolaOsInfEncendido)   // ROCOLA OS g2545: (XP) if (credits > 0) — (la 59) con el ∞ encendido la rocola nunca esta «vacia»: entre una y otra pasa hasta un segundo sin nada sonando, y un segundo SALTAR (o un rebote del boton) borraba los creditos de los clientes (RocolaOs/RocolaOs.InfinitoFila.cs; apagado, lo de XP)
+            if (credits > 0 && !RocolaOsInfEncendido && !RocolaOsSalRecienVacia())   // ROCOLA OS g2545: (XP) if (credits > 0) — (la 59) con el ∞ encendido la rocola nunca esta «vacia»: entre una y otra pasa hasta un segundo sin nada sonando, y un segundo SALTAR (o un rebote del boton) borraba los creditos de los clientes (RocolaOs/RocolaOs.InfinitoFila.cs; apagado, lo de XP); (la 65) tampoco los borra en los 2 s de haberse quedado sin nada (RocolaOs/RocolaOs.SaltaDoble.cs)
             {
                 credits = 0; UpdateCredits(); SaveState();
                 ShowToast("Creditos borrados", Color.FromArgb(200, 130, 35));

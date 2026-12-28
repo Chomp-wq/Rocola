@@ -102,7 +102,7 @@ namespace Rocola
             RocolaOsFuenteSpotify f = reader as RocolaOsFuenteSpotify;
             PlayItem it = nowPlaying;
             if (f != null && !f.Aparta && it != null) spEsperas.Remove(it);   // (la que si sono, si vuelve a la fila por «Repetir la lista», empieza de cero)
-            if (f == null || !f.Aparta || !SpEsDeSpotify(it) || RocolaOsInfEs(it)) return false;
+            if (f == null || !f.Aparta || !SpEsDeSpotify(it) || RocolaOsInfEs(it) || RocolaOsCasaReg.Es(it)) return false;
             long ahora = Environment.TickCount64;
             // (la 65) si ya no habia empezado y entre tanto otra de Spotify si sono, es la cancion: se quita y devuelve su credito
             SpEspera m = spEsperas.GetValue(it, k => new SpEspera());
