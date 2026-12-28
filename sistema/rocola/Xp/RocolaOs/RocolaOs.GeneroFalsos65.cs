@@ -2,6 +2,9 @@
 // caian antes en otra: «Classic Rock» (el genero 1 de los MP3) en Clasica, «Worship» en Hip-Hop por el «hip» de adentro, «Dubstep» en Reggae por el «dub» y «Banda
 // sonora» en Regional por «banda». Aqui se cambian por la palabra que esa misma tabla ya entiende. Lo demas pasa tal cual (el mismo texto, sin pedir memoria).
 using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace Rocola
 {
@@ -44,6 +47,96 @@ namespace Rocola
                 return false;
             }
             return true;
+        }
+    }
+
+    // (la 65) LO YA APUNTADO. rocola_stats.txt guarda el genero deducido (songGenre: «Lo mas sonado», la pastilla, el infinito) y no la etiqueta: esa sigue en el MP3. Una sola
+    // vez, con la biblioteca ya abierta: las canciones apuntadas como Clasica, Hip-Hop, Reggae o Regional se vuelven a leer de fondo y, si su etiqueta es de las que se
+    // confundian, toman su genero bueno. No hay generos puestos a mano; lo de otra etiqueta, lo que no tiene etiqueta y lo que ya no esta, se queda como esta.
+    public partial class Form1
+    {
+        internal const string RocolaOsGen65Marca = "rocola_generos65.txt";
+        private static int rocolaOsGen65Paso;   // 0 sin mirar, 1 leyendo, 2 leido, 3 aplicado (falta la marca), 4 nada mas que hacer
+        private static List<(string Ruta, string Era, string Es)> rocolaOsGen65Cambios;
+
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void RocolaOsRegistraGeneros65()
+        {
+            RocolaOs.Registra(new RocolaOsFuncion
+            {
+                Nombre = "generos_apuntados",
+                Que = "los generos ya apuntados que se confundian («Praise & Worship» como Hip-Hop, «Classic Rock» como Clasica) se corrigen UNA vez, leyendo de fondo la etiqueta del MP3",
+                DeFabrica = true,
+                Latido = f => f.RocolaOsGeneros65Latido(),
+            });
+        }
+
+        private void RocolaOsGeneros65Latido()
+        {
+            if (rocolaOsGen65Paso == 4 || rocolaOsGen65Paso == 1 || !RocolaOsConfigLeida || libBuilding || albums.Count == 0) return;
+            string marca = RocolaOs.Datos(RocolaOsGen65Marca);
+            if (rocolaOsGen65Paso == 0)
+            {
+                if (System.IO.File.Exists(marca)) { rocolaOsGen65Paso = 4; return; }
+                List<(string, string)> l = RocolaOsGeneros65Apuntadas();
+                rocolaOsGen65Paso = 1;
+                RocolaOs.Hilo("generos-apuntados", () =>
+                {
+                    int leidas;
+                    List<(string, string, string)> c = RocolaOsGeneros65Lee(l, out leidas);
+                    Volatile.Write(ref rocolaOsGen65Cambios, c);
+                    Volatile.Write(ref rocolaOsGen65Paso, l.Count > 0 && leidas == 0 ? 4 : 2);   // (ninguna se pudo abrir: el disco no esta; la siguiente vez)
+                });
+            }
+            else if (rocolaOsGen65Paso == 2)
+            {
+                int n = RocolaOsGeneros65Aplica(rocolaOsGen65Cambios);
+                if (n > 0) RocolaOs.Apunta("generos_apuntados", n + " cancion(es) toman su genero bueno en lo ya apuntado");
+                rocolaOsGen65Paso = 3;
+            }
+            else if (!statsDirty)   // (ya se mando guardar: ahora la marca)
+            {
+                rocolaOsGen65Paso = 4;
+                RocolaOs.Hilo("generos-apuntados", () => System.IO.File.WriteAllText(marca, "hecho\n"));
+            }
+        }
+
+        // (hilo de la pantalla: solo copia; como mucho las 2000 de XP)
+        private List<(string, string)> RocolaOsGeneros65Apuntadas()
+        {
+            List<(string, string)> l = new List<(string, string)>();
+            foreach (KeyValuePair<string, string> kv in songGenre)
+                if (kv.Value == "Clasica" || kv.Value == "Hip-Hop" || kv.Value == "Reggae" || kv.Value == "Regional") l.Add((kv.Key, kv.Value));
+            return l;
+        }
+        // (de fondo) lee la etiqueta sobre una cancion aparte: no toca la biblioteca
+        private static List<(string, string, string)> RocolaOsGeneros65Lee(List<(string, string)> l, out int leidas)
+        {
+            List<(string, string, string)> r = new List<(string, string, string)>(); leidas = 0;
+            foreach ((string ruta, string era) in l)
+            {
+                if (!System.IO.File.Exists(ruta)) continue;
+                leidas++;
+                string g = (Track.LeeEtiquetaAparte(new Track { Path = ruta, Artist = "", Title = "", Album = "", Genre = "" }, null).Genre ?? "").ToLowerInvariant();
+                if (g.Length == 0 || RocolaOsGeneroFalsos(g) == g) continue;   // sin etiqueta, o no es de las que se confundian
+                string es = GenreLabel(g);
+                if (es != era) r.Add((ruta, era, es));
+            }
+            return r;
+        }
+        private int RocolaOsGeneros65Aplica(List<(string Ruta, string Era, string Es)> c)
+        {
+            int n = 0;
+            foreach ((string ruta, string era, string es) in c)
+            {
+                string a;
+                if (!songGenre.TryGetValue(ruta, out a) || a != era) continue;   // (sono mientras tanto: ya tiene la suya)
+                songGenre[ruta] = es; n++;
+            }
+            if (n > 0) { statsDirty = true; topDirty = true; }
+            return n;
         }
     }
 }

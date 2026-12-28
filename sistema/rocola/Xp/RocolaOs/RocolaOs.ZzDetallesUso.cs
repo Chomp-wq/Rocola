@@ -80,6 +80,28 @@ namespace Rocola
             foreach (var (crudo, es) in new[] { ("Classic Rock", "Rock"), ("Rock Cl\u00e1sico", "Rock"), ("Praise & Worship", "Cristiana"), ("Dubstep", "Electronica"), ("Banda Sonora", "Soundtrack"),
                 ("Classical", "Clasica"), ("Cumbia Rap", "Hip-Hop"), ("Dub", "Reggae"), ("Banda", "Regional"), ("Hip-Hop", "Hip-Hop"), ("Musica Clasica", "Clasica"), ("Rock", "Rock") })
                 Si("la etiqueta «" + crudo + "» es " + GenreLabel(crudo), GenreLabel(crudo) == es);
+            // (la 65) lo YA apuntado en rocola_stats.txt: se corrige leyendo la etiqueta del MP3, y lo demas no se toca
+            {
+                string dir = System.IO.Path.Combine(RocolaOs.Datos(""), "du-generos"); System.IO.Directory.CreateDirectory(dir);
+                string Mp3(string n, string genero)
+                {
+                    byte[] b = new byte[512]; b[384] = (byte)'T'; b[385] = (byte)'A'; b[386] = (byte)'G';   // ID3v1, el genero en su byte
+                    var tx = System.Text.Encoding.Latin1.GetBytes(genero ?? ""); int tam = tx.Length + 1;
+                    var v2 = new List<byte> { (byte)'I', (byte)'D', (byte)'3', 3, 0, 0, 0, 0, 0, (byte)(tam + 10), (byte)'T', (byte)'C', (byte)'O', (byte)'N', 0, 0, 0, (byte)tam, 0, 0, 0 };
+                    v2.AddRange(tx); b[511] = 255;
+                    string f = System.IO.Path.Combine(dir, n); System.IO.File.WriteAllBytes(f, genero == null ? b : v2.Concat(b).ToArray()); return f;
+                }
+                string pw = Mp3("a.mp3", "Praise & Worship"), cr = Mp3("b.mp3", "Classic Rock"), hh = Mp3("c.mp3", "Hip-Hop"), sin = Mp3("d.mp3", null), otra = Mp3("e.mp3", "Cumbia"), no = System.IO.Path.Combine(dir, "no.mp3");
+                Form1 g = DuForma();
+                g.songGenre = new Dictionary<string, string> { { pw, "Hip-Hop" }, { cr, "Clasica" }, { hh, "Hip-Hop" }, { sin, "Clasica" }, { otra, "Clasica" }, { no, "Reggae" } };
+                var apuntadas = g.RocolaOsGeneros65Apuntadas();
+                var cambios = RocolaOsGeneros65Lee(apuntadas, out int leidas);
+                int n = g.RocolaOsGeneros65Aplica(cambios);
+                Si("lo ya apuntado: «Praise & Worship» pasa a " + g.songGenre[pw] + " y «Classic Rock» a " + g.songGenre[cr] + " (" + n + " de " + apuntadas.Count + ", " + leidas + " leidas)",
+                    n == 2 && leidas == 5 && g.songGenre[pw] == "Cristiana" && g.songGenre[cr] == "Rock");
+                Si("lo demas apuntado no se toca (otra etiqueta, sin etiqueta, ya no esta)", g.songGenre[hh] == "Hip-Hop" && g.songGenre[sin] == "Clasica" && g.songGenre[otra] == "Clasica" && g.songGenre[no] == "Reggae");
+                System.IO.Directory.Delete(dir, true);
+            }
             foreach (var (nombre, es) in new[] { ("Exitos - Disco 1", ""), ("Disco 2", ""), ("Disco de Oro", ""), ("Disco 1 Cumbias", "Regional"), ("Disco 2 Karaoke", "Karaoke"), ("Musica Disco", "Disco"),
                 ("Disco 80s", "Disco"), ("Disco 80", "Disco"), ("Disco 1 - Lo mejor de la musica disco", "Disco"), ("Discoteca", ""),
                 ("Musica Disco de los 70 y 80", "Disco"), ("M\u00fasica Disco 2", "Disco"), ("Disco de los 80's", "Disco"), ("Musica - Disco 2", ""), ("Disco de los Recuerdos", "") })
