@@ -310,7 +310,7 @@ namespace Rocola
             RocolaOsPlan65 p65 = RocolaOsO65De(escrito);   // (la 65) el plan de esta busqueda (null con la clave apagada: todo como la 64)
             // (la 65) con dos nombres, tambien lo que ya se tenga EN MEMORIA de cada uno por separado (sin pedir nada)
             RocolaOsSpotifyCatalogoBusqueda b0 = b;
-            if (p65 != null) b = RocolaOsO65Junta(p65, b);
+            if (p65 != null) { p65 = RocolaOsO65UnSolo(p65, b); b = RocolaOsO65Junta(p65, b); }
             // --- lo de Spotify: lo que ya esta, las repetidas con lo tuyo y los artistas que son tuyos no entran ---
             HashSet<string> yaVan = null;
             foreach (SearchItem it in xp)

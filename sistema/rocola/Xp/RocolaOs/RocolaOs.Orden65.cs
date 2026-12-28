@@ -167,7 +167,8 @@ namespace Rocola
             List<int> orden = new List<int>(); for (int i = 0; i < t.Count; i++) orden.Add(i);
             orden.Sort((x, y) => { int d = nada[y].CompareTo(nada[x]); if (d != 0) return d; d = t[x].Length.CompareTo(t[y].Length); return d != 0 ? d : x.CompareTo(y); });
             // primero: que quitando la que sobra (corta, o que no casa con nada) queden dos nombres claros: entonces manda eso, tambien para Spotify
-            if (t.Count >= 3) foreach (int k in orden)
+            // (si lo escrito entero es un artista conocido, «Banda El Recodo de Cruz Lizarraga», no sobra nada: no se parte en dos)
+            if (t.Count >= 3 && !RocolaOsO65Artista(c.Texto, false)) foreach (int k in orden)
             {
                 if (t[k].Length > 3 && !nada[k]) continue;
                 List<string> u = new List<string>(t); u.RemoveAt(k);
@@ -472,6 +473,16 @@ namespace Rocola
             foreach (RocolaOsSpotifyCatalogoArtista a in b.Artistas)
                 if (a != null && MotorBusqueda.Normaliza(a.Nombre ?? "") == n && RocolaOsO65Conocido(b, new[] { a.Id })) return true;
             return false;
+        }
+        // lo que se partio en dos nombres resulta ser UNO: Spotify contesto con un artista que se llama justo asi («Ramon Ayala y sus Bravos del Norte»)
+        private static RocolaOsPlan65 RocolaOsO65UnSolo(RocolaOsPlan65 p, RocolaOsSpotifyCatalogoBusqueda b)
+        {
+            if (!p.Dos) return p;
+            string n = MotorBusqueda.Normaliza(p.Escrito);
+            foreach (RocolaOsSpotifyCatalogoArtista a in b.Artistas)
+                if (a != null && MotorBusqueda.Normaliza(a.Nombre ?? "") == n)
+                    return new RocolaOsPlan65 { Escrito = p.Escrito, Q = n, ParaSpotify = p.ParaSpotify, Mejor = p.Mejor, Filtros = p.Filtros, Contexto = p.Contexto };
+            return p;
         }
         // con dos nombres: lo que Spotify ya contesto de cada uno por separado, si esta en memoria (ninguna peticion)
         private RocolaOsSpotifyCatalogoBusqueda RocolaOsO65Junta(RocolaOsPlan65 p, RocolaOsSpotifyCatalogoBusqueda b)

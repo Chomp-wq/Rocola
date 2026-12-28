@@ -399,6 +399,24 @@ namespace Rocola
                 List<string> raro = p.Corre("maria bonita zzqx", true, true).ConvertAll(P65Ficha);
                 si("«maria bonita zzqx» sin Spotify: sale lo de «maria bonita» (" + raro.Count + ")", raro.Count > 0 && raro.Exists(x => x.Contains("Maria Bonita|Mijares")));
             }
+            // un grupo con «y» o «de» en el nombre no se parte en dos: su tarjeta sigue primero (con el grupo ya conocido y la primera vez)
+            foreach (bool conocido in new[] { true, false })
+            {
+                P65 g = P65Arma();
+                g.Disco("Banda El Recodo", "B", "Tres"); g.Disco("Cruz Lizarraga", "C", "Cuatro"); g.Disco("Ramon Ayala", "D", "Cinco");
+                if (conocido) { g.Ar("Banda El Recodo De Cruz Lizarraga", true); g.Ar("Ramon Ayala Y Sus Bravos Del Norte", true); }
+                g.Ar("Sus Bravos Del Norte", true);
+                P65Cierra(g);
+                if (!conocido) { g.Ar("Banda El Recodo De Cruz Lizarraga", true); g.Ar("Ramon Ayala Y Sus Bravos Del Norte", true); }
+                foreach (string n in new[] { "Banda El Recodo De Cruz Lizarraga", "Ramon Ayala Y Sus Bravos Del Norte" })
+                {
+                    g.Ca(n + " Tema", n, "Disco");
+                    List<string> l = g.Corre(n.ToLowerInvariant(), true).ConvertAll(P65Ficha);
+                    int i = l.IndexOf("Art:" + n);
+                    si("«" + n + "»" + (conocido ? "" : " (la primera vez)") + ": su artista en las 2 primeras (" + (i + 1) + ")", i >= 0 && i < 2);
+                }
+                p = P65Biblioteca();
+            }
             // filtro: lo tuyo mas alla de las 40
             {
                 P65 g = P65Arma();
