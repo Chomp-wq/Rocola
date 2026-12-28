@@ -182,6 +182,12 @@ namespace Rocola
                     l0 = F65Lista(4, 0, 0); so.F65Llega("otra", l0); so.FocusResults = true; so.SelResult = 3; so.f65Cambio = -1e9; so.RocolaOsF65Mira();
                     l1 = l0.GetRange(0, 2); f.RocolaOsSpotifyCatalogoPoneResultados(l1, 2); so.RocolaOsF65Mira();
                     F65Si(m + "se va la elegida y el cursor cae en otra: ese VERDE no pide", so.SelResult == 1 && so.RocolaOsF65Pone());
+                    // CHOMPS21: lo que Spotify contesta tarde a lo que se iba escribiendo no borra las tarjetas de servicio
+                    List<SearchItem> sc = new List<SearchItem> { new SearchItem { Kind = 3, Display = "+4", Key = "" }, new SearchItem { Kind = 3, Display = "+1", Key = "" } };
+                    so.F65Llega("CHOMPS21", sc); so.Escrito = "chomps21"; f.RocolaOsSpotifyCatalogoPoneResultados(F65Lista(6, 0, 0), 6);
+                    F65Si(m + "CHOMPS21: llega Spotify tarde y las tarjetas de creditos siguen", so.Results == sc);
+                    so.F65Llega("otra", l0); so.Escrito = "otra"; f.RocolaOsSpotifyCatalogoPoneResultados(l1, 2); so.Escrito = "";
+                    F65Si(m + "con otra cosa escrita, lo de Spotify entra como siempre", so.Results == l1);
 
                     // el de cero se salta
                     so.FocusResults = false; so.EnChips = false;

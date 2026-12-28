@@ -260,6 +260,8 @@ namespace Rocola
         // cambia la lista del buscador sin perder la tarjeta elegida si alguien andaba entre los resultados
         private void RocolaOsSpotifyCatalogoPoneResultados(List<SearchItem> m, int cuenta)
         {
+            // (la 65) con CHOMPS21 escrito no hay nada que buscar: lo que Spotify contestaba tarde a «chomps2» borraba las tarjetas de «+4» y «+1» y ya no volvian
+            if (searchOverlay != null && SecretCreditGate.Matches(searchOverlay.Escrito)) return;
             List<SearchItem> antes = searchOverlay.Results;
             SearchItem elegida = null;
             if (searchOverlay.FocusResults && antes != null && searchOverlay.SelResult >= 0 && searchOverlay.SelResult < antes.Count)

@@ -237,6 +237,8 @@ namespace Rocola
                 for (int i = 0; i < atajosBusca.Count; i++)
                     if (atajosBusca[i].Tipo == AtajoPedidas || atajosBusca[i].Tipo == RocolaOsAtajoParaHora) { k = i + 1; hay = true; }
                 if (!hay) k = atajosBusca.Count;   // (sin «Lo mas pedido hoy» ni «Para esta hora»: detras de los de XP, no delante)
+                // (la 65) con los filtros del buscador, el mismo orden con algo escrito y sin nada: lo mas pedido, lo que acaba de sonar y para esta hora (no cambian de lugar)
+                if (RocolaOsFiltros65.Activa) for (int i = 0; i < atajosBusca.Count; i++) if (atajosBusca[i].Tipo == RocolaOsAtajoParaHora) { k = i; break; }
                 AtajoBusca a = new AtajoBusca(); a.Tipo = RocolaOsAtajoAcaba; a.Texto = RocolaOsAcabaTitulo; a.Consulta = null;
                 atajosBusca.Insert(k, a);
             }
