@@ -294,7 +294,8 @@ def escena_busca():
     si('ver el artista: mejores y discos', len(v.get('mejores', [])) == 3 and len(v.get('discos', [])) == 1, v)
     if v.get('mejores'):
         tapa = v['mejores'][0]['tapa']
-        if tapa: si('la tapa sale por api/pedir/portada', pide('GET', 'api/pedir/portada', id=tapa)[0] == 200)
+        # (con la maquina cargada la rocola contesta «aun no» a los 300 ms, y la pagina la vuelve a pedir: aqui igual, hasta 5 s)
+        if tapa: si('la tapa sale por api/pedir/portada', espera(lambda: pide('GET', 'api/pedir/portada', id=tapa)[0] == 200, 5))
         s, j = pide('POST', 'api/pedir/poner', id=v['mejores'][0]['ref'])
         si('una ref de «artista» sirve para poner (suena ya: lugar 0, min 0)', s == 200 and j.get('lugar') == 0 and j.get('min') == 0, (s, j.get('error'), j.get('lugar')))
     si('letra: llega la que la rocola bajo para el cielo, con tiempos', espera(lambda: get('api/c59/letra').get('estado') == 'si', 40), get('api/c59/letra'))
