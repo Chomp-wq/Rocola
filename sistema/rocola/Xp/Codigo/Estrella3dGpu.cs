@@ -308,8 +308,8 @@ namespace Rocola
             nFilo = f - f0; if (!eco) RocolaOsCnEstrella(caras, c0, v - c0, filo, f0, f - f0, cx, cy);   // ROCOLA OS g2343: (XP) nFilo = f - f0; — (cielo nuevo) la estrella toma la luz del astro
             return v - c0;
         }
-        private static void V3(Tarjeta.Vtx[] a, int i, float x, float y, uint c)
-        { a[i].X = x - .5f; a[i].Y = y - .5f; a[i].Z = 0f; a[i].Rhw = 1f; a[i].Color = c; a[i].U = 0f; a[i].V = 0f; }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] private static void V3(Tarjeta.Vtx[] a, int i, float x, float y, uint c)   // ROCOLA OS g2951: (XP) private static void V3(Tarjeta.Vtx[] a, int i, float x, float y, uint c) — (la 65) se pega en quien la llama: la estrella arma ~7 000 puntos por cuadro con ella
+        { ref Tarjeta.Vtx q = ref a[i]; q.X = x - .5f; q.Y = y - .5f; q.Z = 0f; q.Rhw = 1f; q.Color = c; q.U = 0f; q.V = 0f; }   // ROCOLA OS g2952: (XP) { a[i].X = x - .5f; a[i].Y = y - .5f; a[i].Z = 0f; a[i].Rhw = 1f; a[i].Color = c; a[i].U = 0f; a[i].V = 0f; } — (la 65) lo mismo, buscando el lugar una vez y no siete
 
         // Holograma: el color de la copia, vivo (algo mas saturado que el de la cancion) y con sus facetas todavia
         // legibles (la luz aclara u oscurece cada cara, pero menos que en la estrella).

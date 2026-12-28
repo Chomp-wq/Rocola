@@ -356,7 +356,7 @@ namespace Rocola
             if(float.IsNaN(giro)||float.IsInfinity(giro)||Math.Abs(giro)<.00001f) return;
             float c=(float)Math.Cos(giro),s=(float)Math.Sin(giro);
             for(int i=0;i<n;i++) {
-                float x=v[i].X-cx,y=v[i].Y-cy; v[i].X=cx+x*c-y*s; v[i].Y=cy+x*s+y*c;
+                ref Tarjeta.Vtx q=ref v[i]; float x=q.X-cx,y=q.Y-cy; q.X=cx+x*c-y*s; q.Y=cy+x*s+y*c;   // ROCOLA OS g2953: (XP) float x=v[i].X-cx,y=v[i].Y-cy; v[i].X=cx+x*c-y*s; v[i].Y=cy+x*s+y*c; — (la 65) lo mismo, buscando el punto una vez y no cuatro
             }
         }
     }
