@@ -159,21 +159,22 @@ namespace Rocola
         // con todas las palabras no sale nada de lo tuyo (una letra mal, o una que sobra): se suelta la que no casa con nada (o la mas corta)
         private void RocolaOsO65Suelta(RocolaOsPlan65 p, B2Indice ix, ref B2Consulta c, ref B2Analisis an)
         {
+            // (corre tambien mientras se teclea: aqui nada de buscar de mas, solo mirar nombres, salvo que no haya salido nada)
             List<string> t = new List<string>(c.Texto.Split(' '));
             if (t.Count < 2) return;
-            List<int> orden = new List<int>(); for (int i = 0; i < t.Count; i++) orden.Add(i);
             bool[] nada = new bool[t.Count];
-            for (int i = 0; i < t.Count; i++) { B2Consulta cw = RocolaOsBuscador2.Prepara(t[i]); nada[i] = cw.Vacio || ix.Busca(cw, 1, false).Total == 0; }
+            for (int i = 0; i < t.Count; i++) nada[i] = !ix.Empieza65(t[i]);
+            List<int> orden = new List<int>(); for (int i = 0; i < t.Count; i++) orden.Add(i);
             orden.Sort((x, y) => { int d = nada[y].CompareTo(nada[x]); if (d != 0) return d; d = t[x].Length.CompareTo(t[y].Length); return d != 0 ? d : x.CompareTo(y); });
-            // primero: que quitando una queden dos nombres claros (entonces manda eso, tambien para Spotify)
-            foreach (int k in orden)
+            // primero: que quitando la que sobra (corta, o que no casa con nada) queden dos nombres claros: entonces manda eso, tambien para Spotify
+            if (t.Count >= 3) foreach (int k in orden)
             {
+                if (t[k].Length > 3 && !nada[k]) continue;
                 List<string> u = new List<string>(t); u.RemoveAt(k);
                 B2Consulta c2 = RocolaOsBuscador2.Prepara(string.Join(" ", u));
                 if (c2.Vacio) continue;
-                B2Analisis a2 = ix.Busca(c2, RocolaOsB2Pide, true);
-                RocolaOsO65DosNombres(p, ix, c2, a2);
-                if (p.Dos) { c = c2; an = a2; return; }
+                RocolaOsO65DosNombres(p, ix, c2, B2Analisis.Vacio);
+                if (p.Dos) { c = c2; an = ix.Busca(c2, RocolaOsB2Pide, true); return; }
             }
             // si no, y no hay ni a medias: lo tuyo con las demas (Spotify sigue preguntando por lo escrito)
             if (an.Total > 0) return;

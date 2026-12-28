@@ -689,7 +689,7 @@ namespace Rocola
             lock (Cerrojo)
             {
                 int raro = -1; long tam = long.MaxValue;
-                foreach (string s in q)
+                foreach (string s in string.IsNullOrEmpty(artista) ? q : (nombre + " " + artista).Split(' '))   // (las del artista suelen ser las mas raras: menos que mirar)
                 {
                     int lo, hi; Rango(ordTxt, Txt, s, out lo, out hi);
                     if (lo >= hi || Txt[ordTxt[lo]] != s) return r;
@@ -710,6 +710,12 @@ namespace Rocola
                 }
             }
             return r;
+        }
+
+        // (la 65) ¿alguna palabra de la musica empieza asi? (dos busquedas en la lista ordenada: no cuesta nada)
+        internal bool Empieza65(string s)
+        {
+            lock (Cerrojo) { int lo = 0, hi = 0; if (N > 0) Rango(ordTxt, Txt, s, out lo, out hi); return lo < hi; }
         }
 
         private int[] artistas65;   // los artistas por orden de su nombre pegado (se arma la primera vez: unos miles de numeros)
