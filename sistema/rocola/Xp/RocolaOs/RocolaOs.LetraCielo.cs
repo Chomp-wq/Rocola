@@ -553,6 +553,7 @@ namespace Rocola
         // g381: lo vivo de cada cuadro (antes de abrirlo: aqui se hornea y se sube)
         internal void RocolaOsLetraPrepara()
         {
+            bool seVeia = letraVa;   // (la 65, letra_dia) si en el cuadro anterior ya se veia
             letraVa = false;
             if (!Form1.RocolaOsLetraCielo || stars == null) { LetraLibera(); letraEstF = 1f; RocolaOsLetraEstrella.Factor = 1f; return; }
             Form1 r = RocolaOs.LaRocola;
@@ -651,7 +652,7 @@ namespace Rocola
             // lo que se ve: lo que cae dentro de la columna (con sus alfas, desenfoques y tamanos segun su sitio)
             letraAlfa = letraIdle * letraPermite;
             letraN = 0; letraCurY = float.NaN;
-            RocolaOsLetraDia.Paso(ms, letraVa);
+            RocolaOsLetraDia.Paso(ms, seVeia);
             for (int k = Math.Max(0, lo); k <= hi && letraN < LetraMaxPz; k++)
             {
                 float y = letraY[k + 1];
@@ -902,7 +903,11 @@ namespace Rocola
                     continue;
                 }
                 // (la 65, letra_dia) de dia, los que ya se cantaron se quedan dorados al irse (y el que se canta, si no va palabra por palabra)
-                if (it.Sinc) letraTinte = RocolaOsLetraDia.K > 0f && (k < letraCurNew || (k == letraCurNew && cj == null)) ? RocolaOsLetraDia.Color(1f, 0xFFFFFFu) : RocolaOsLetraModelo.TinteD(LetraVistaD(k, letraPzY[q]));
+                if (it.Sinc)
+                {   // (el que se canta entero se dora mientras sube a su sitio, sin golpe)
+                    float dv = LetraVistaD(k, letraPzY[q]); letraTinte = RocolaOsLetraModelo.TinteD(dv);
+                    if (RocolaOsLetraDia.K > 0f && (k < letraCurNew || (k == letraCurNew && cj == null))) letraTinte = RocolaOsLetraDia.Color(k < letraCurNew ? 1f : RocolaOsLetraDia.Llega(dv), letraTinte);
+                }
                 LetraRecorte(ln, x0, y0, s);
                 if (bw < 0.995f) LetraCaja(st, ln.TexA, x0, y0, x1, y1, ln.UA, ln.VA, aTot * (1f - bw));
                 if (bw > 0.005f) LetraCaja(st, ln.TexN, x0, y0, x1, y1, ln.UN, ln.VN, aTot * bw);
@@ -960,7 +965,7 @@ namespace Rocola
                     + " cosa=" + cur.ToString(CultureInfo.InvariantCulture) + " y=" + ycur.ToString("0.0", CultureInfo.InvariantCulture) + " mov=" + mov.ToString("0.0", CultureInfo.InvariantCulture)
                     + " idle=" + letraIdle.ToString("0.00", CultureInfo.InvariantCulture) + " piezas=" + letraN.ToString(CultureInfo.InvariantCulture)
                     + " estrella=" + RocolaOsLetraEstrella.Factor.ToString("0.000", CultureInfo.InvariantCulture) + " horneados=" + letraHorneados.ToString(CultureInfo.InvariantCulture)
-                    + " ms_dibuja=" + letraMsHornea.ToString("0.0", CultureInfo.InvariantCulture) + " ms_borra=" + letraMsBlur.ToString("0.0", CultureInfo.InvariantCulture) + " ms_sube=" + letraMsSube.ToString("0.0", CultureInfo.InvariantCulture));
+                    + " ms_dibuja=" + letraMsHornea.ToString("0.0", CultureInfo.InvariantCulture) + " ms_borra=" + letraMsBlur.ToString("0.0", CultureInfo.InvariantCulture) + " ms_sube=" + letraMsSube.ToString("0.0", CultureInfo.InvariantCulture) + " dia=" + RocolaOsLetraDia.K.ToString("0.00", CultureInfo.InvariantCulture));
                 letraMsHornea = letraMsBlur = letraMsSube = 0f;
             }
             catch { }

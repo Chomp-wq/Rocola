@@ -832,6 +832,7 @@ namespace Rocola
                 {
                     RocolaOsClave.SiNo(RocolaOsLetraSuena.ClaveATiempo, true, true, "la letra va con la voz: en Spotify sin contar la espera ni los cortes de la red, los versos sin tiempos por palabra no se estiran en los solos y se pide la mejor letra (1), o como antes (0)"),
                     RocolaOsClave.SiNo("letra_palabras", true, true, "la letra del cielo se enciende palabra por palabra mientras se dice (1) o el verso entero (0)"),
+                    RocolaOsClave.SiNo(RocolaOsLetraDia.F, true, true, "la letra del cielo, con luz de dia: lo cantado en dorado (1) o todo en blanco (0); de noche, siempre en blanco"),
                     // (la 55, encargo L) la letra alineada con la voz y el pequeno adelanto (RocolaOs.LetraAlinea.cs): apagada, ni se mide ni se adelanta
                     RocolaOsClave.SiNo(RocolaOsLetraAlinea.Clave, true, true, "la letra de LRCLIB se alinea con la voz de la cancion y cada verso se ilumina un poco antes (1) o tal cual viene (0)"),
                     RocolaOsClave.SiNo(RocolaOsLetraIa.Clave, true, true, "con letra_alinea, una IA que va dentro de la rocola pone cada palabra de tus MP3 en su momento (1) o solo la alineacion de siempre (0)"),

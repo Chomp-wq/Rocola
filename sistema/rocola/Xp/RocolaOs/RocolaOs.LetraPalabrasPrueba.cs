@@ -220,6 +220,27 @@ namespace Rocola
                 RocolaOsLetraDia.Paso(t0 += 60000, false, true, 1f); bool saltos = RocolaOsLetraDia.K == 1f; RocolaOsLetraDia.Paso(t0 += 16, true, false, 1f);
                 saltos &= RocolaOsLetraDia.K > 0.98f; pasa(1f, 1600); RocolaOsLetraDia.Paso(t0, false, false, 1f); saltos &= RocolaOsLetraDia.K == 0f;
                 si("Si la letra no se ve, se pone de una vez; con la clave en 0, nunca", saltos);
+                // sin palabra por palabra, el verso se dora al subir a su sitio: del color del que sigue al dorado, sin golpe
+                {
+                    float kk = RocolaOsLetraDia.K; RocolaOsLetraDia.K = 1f; Func<float, uint> col = dv => RocolaOsLetraDia.Color(RocolaOsLetraDia.Llega(dv), RocolaOsLetraModelo.TinteD(dv)); int salto = 0;
+                    for (int i = 100; i > 0; i--) { uint tA = col(i / 100f), tB = col((i - 1) / 100f); for (int q = 0; q < 24; q += 8) salto = Math.Max(salto, Math.Abs((int)((tA >> q) & 255) - (int)((tB >> q) & 255))); }
+                    si("De dia y con el verso entero: empieza con el color del que sigue, acaba dorado y nunca salta (" + salto + " de 255 por cada centesima)", col(1f) == RocolaOsLetraModelo.TinteD(1f) && col(0f) == RocolaOsLetraDia.Oro && salto <= 6);
+                    RocolaOsLetraDia.K = kk;
+                }
+                // cuanto hay de dia sin el cielo nuevo (estilo «Anterior»): a la misma hora que el nuevo; con las estrellas todavia fuera (el sol a -9) o sin los
+                // colores del dia (cielo_sol=0), es de noche. (La clave va puesta a mano: esta orden corre antes de que se registren todas)
+                {
+                    RocolaOsCieloFoto f0 = RocolaOsCielo.Foto; RocolaOsCieloEscena e0 = RocolaOsCielo.Escena; bool cv = RocolaOsCn.Va; RocolaOsCn.Va = false;
+                    Func<bool, double, float> con = (colores, sol) =>
+                    {
+                        RocolaOsCieloFoto f = new RocolaOsCieloFoto { DN1 = colores, SolAlt = sol }; RocolaOsCieloDia.Pesos(sol, false, f.Pesos);
+                        RocolaOsCielo.PonParaPrueba(f, e0); RocolaOsLetraDia.Paso(t0 += 16, false, true, RocolaOsLetraDia.Luz()); return RocolaOsLetraDia.K;
+                    };
+                    string k = con(true, -9) + " " + con(true, -3) + " " + con(true, 0) + " " + con(true, 60) + " " + con(false, 60);
+                    RocolaOsCielo.PonParaPrueba(null, e0); RocolaOsLetraDia.Paso(t0 += 16, false, true, RocolaOsLetraDia.Luz()); k += " " + RocolaOsLetraDia.K;
+                    RocolaOsCielo.PonParaPrueba(f0, e0); RocolaOsCn.Va = cv;
+                    si("Con el cielo «Anterior»: dorado con el sol fuera, y blanco con el sol a -9 grados, sin los colores del dia o sin cielo (" + k + ")", k == "0 0 1 1 0 0");
+                }
                 // lo que se separan los dos colores ya pintados (la distancia entre ellos, de 0 a 441), tambien con el reflejo del vidrio encima
                 RocolaOsLetraDia.Paso(0, false, true, 1f);
                 Func<uint, uint, float, float, double> separa = (cielo, cant, aFalta, velo) =>
