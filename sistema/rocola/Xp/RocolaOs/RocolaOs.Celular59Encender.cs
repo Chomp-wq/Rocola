@@ -42,12 +42,12 @@ namespace Rocola
 
         // (pruebas) como recien abierta
         internal static void Olvida() { dato = null; pedidas = 0; }
+        internal static bool PorApuntar { get { return dato == null; } }   // (pruebas) el latido aun lo tiene que apuntar en la bitacora
 
         // los campos de la respuesta: «mac» (vacia si no hay red) y, si hay dato, «lista» (1 o 0)
         internal static string Respuesta(string mac)
         {
-            string v = dato;
-            if (v == null) dato = v = Lee();   // (solo si aun no se habia leido: un archivo de unas letras en memoria)
+            string v = dato ?? Lee();   // (solo si el latido aun no lo leyo: unas letras en memoria. No se guarda aqui: si no, el latido ya no lo apuntaba en la bitacora)
             return "\"mac\":" + RocolaOsTelefonoServidor.Q((mac ?? "").ToUpperInvariant()) + (v == null ? "" : ",\"lista\":" + (v.IndexOf('g') >= 0 ? 1 : 0));
         }
 

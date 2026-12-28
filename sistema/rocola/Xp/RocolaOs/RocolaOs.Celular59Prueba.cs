@@ -51,6 +51,7 @@ namespace Rocola
             si("encender: con «g» dice lista, con la MAC", encender("g\n") == laMac + ",\"lista\":1" && RocolaOsEncender.Renglon("g") == "la tarjeta de red quedo lista para encender la rocola por la red");
             si("encender: con «d» dice que no quedó", encender("d\n") == laMac + ",\"lista\":0" && RocolaOsEncender.Renglon("d") == "la tarjeta de red no quedo lista (dijo d)");
             si("encender: sin archivo, vacío o con basura, no dice nada de la tarjeta", encender(null) == laMac && encender("") == laMac && encender("ethtool: no hay\n") == laMac);
+            si("encender: si la página pregunta antes que el latido, la bitácora igual lo apunta", encender("g\n").EndsWith(",\"lista\":1", StringComparison.Ordinal) && RocolaOsEncender.PorApuntar);
             RocolaOsEncender.Olvida(); File.Delete(wol);
 
             // ------------------------------------------------------------ la misma orden no se hace dos veces
