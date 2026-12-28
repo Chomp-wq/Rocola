@@ -527,15 +527,23 @@ namespace Rocola
                 {
                     if (RocolaOsO65Tengo(ix, items, 1, n, "artistas varios") || RocolaOsO65Tengo(ix, items, 1, n, "varios artistas") || RocolaOsO65Tengo(ix, items, 1, n, "varios")) pt[i] = default(B2Puntos);
                 }
-                else if (RocolaOsO65Tengo(ix, items, cosas[i].Tipo, n, de)) pt[i] = default(B2Puntos);
+                else if (RocolaOsO65Tengo(ix, items, cosas[i].Tipo, n, de, cosas[i].Tipo == 2 ? cosas[i].Disco : null)) pt[i] = default(B2Puntos);
             }
         }
-        private bool RocolaOsO65Tengo(B2Indice ix, SearchItem[] items, int tipo, string nombre, string de)
+        // el disco dice que es otra grabacion («... En Vivo», karaoke)
+        private static bool RocolaOsO65OtraGrabacion(string disco)
+        {
+            string d = " " + MotorBusqueda.Normaliza(disco ?? "") + " ";
+            return d.Contains(" en vivo ", StringComparison.Ordinal) || d.Contains(" live ", StringComparison.Ordinal) || d.Contains(" unplugged ", StringComparison.Ordinal) || d.Contains(" karaoke ", StringComparison.Ordinal);
+        }
+        private bool RocolaOsO65Tengo(B2Indice ix, SearchItem[] items, int tipo, string nombre, string de, string discoSp = null)
         {
             foreach (int it in ix.Iguales65(tipo, nombre, de))
             {
                 if (!lastMatches.Contains(items[it])) continue;
                 C65 c = RocolaOsO65C(items[it]);
+                // (tu cancion «en vivo» solo por el nombre de su disco no esconde la de estudio, ni al reves)
+                if (tipo == 2 && items[it].AlbumRef != null && RocolaOsO65OtraGrabacion(items[it].AlbumRef.Name) != RocolaOsO65OtraGrabacion(discoSp)) continue;
                 if ((c.N == nombre || c.Igual == nombre) && c.A == de) return true;
             }
             return false;

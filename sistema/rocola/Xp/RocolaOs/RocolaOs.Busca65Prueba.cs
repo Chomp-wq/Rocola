@@ -417,6 +417,18 @@ namespace Rocola
                 }
                 p = P65Biblioteca();
             }
+            // lo tuyo de un disco en vivo no esconde la de estudio de Spotify (ni al reves)
+            {
+                P65 g = P65Arma();
+                g.Disco("Selena", "Selena En Vivo", "Como La Flor"); g.Disco("Selena", "Amor Prohibido", "Si Una Vez");
+                g.Ar("Selena", true); g.Ca("Como La Flor", "Selena", "Entre A Mi Mundo"); g.Ca("Si Una Vez", "Selena", "Live The Last Concert"); g.Ca("Como La Flor", "Selena", "Otro En Vivo");
+                P65Cierra(g);
+                List<SearchItem> a = g.Corre("como la flor", true), b = g.Corre("si una vez", true);
+                Func<List<SearchItem>, string, bool> sale = (l, disco) => l.Exists(x => x.AlbumRef != null && RocolaOsEsSpotify(x.AlbumRef) && x.TrackRef != null && x.TrackRef.Album == disco);
+                si("la de estudio de Spotify sigue aunque tengas la de en vivo, y la otra en vivo sale una vez", sale(a, "Entre A Mi Mundo") && !sale(a, "Otro En Vivo"));
+                si("la de en vivo de Spotify sigue aunque tengas la de estudio", sale(b, "Live The Last Concert"));
+                p = P65Biblioteca();
+            }
             // filtro: lo tuyo mas alla de las 40
             {
                 P65 g = P65Arma();
