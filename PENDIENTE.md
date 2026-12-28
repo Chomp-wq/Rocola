@@ -238,6 +238,7 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 ## 8e. LA 65 (rama `j65`, sin publicar): EL BUSCADOR
 - Pedido el 28-12-2026, con dos fotos: buscaban canciones que Agustín Lara escribió y Mijares canta, y luego el disco «María Bonita» de Mijares; salió en el lugar 10, detrás de canciones y de tres artistas sin foto. «Quiero que mejores el algoritmo de búsqueda, y un sistema para filtrar resultados.»
 - En marcha: el orden nuevo (`busca_mejor`), la tabla de quién escribió cada canción (MusicBrainz, CC0) y los filtros Todo, Canciones, Discos y Artistas (`busca_filtros`).
+- Los filtros van ENCIMA DE LOS RESULTADOS, a la derecha, con los atajos a la izquierda (28-12-2026: «Opción B, por que si no las opciones predeterminadadas que salian antes ya no tendrian espacio»): los atajos que no quepan se alcanzan corriendo la fila con las flechas.
 
 ## 8d. LA 64 (publicada el 26-12-2026; el dueño: «funciono excelente»)
 - **La IA de la letra** (`letra_ia`, ENCENDIDA de fábrica: el dueño oyó la muestra el 26-12-2026 y dijo que sí): ya está junta en `j64` y el repaso de medidas le cede el paso. Revisada y probada con todo junto (ver `HISTORIA.md`); falta verla en el A4: la bitácora dice cuánto tarda cada una (`[letra_ia]`).
