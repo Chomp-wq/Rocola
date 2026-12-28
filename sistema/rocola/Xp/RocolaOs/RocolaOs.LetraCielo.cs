@@ -651,6 +651,7 @@ namespace Rocola
             // lo que se ve: lo que cae dentro de la columna (con sus alfas, desenfoques y tamanos segun su sitio)
             letraAlfa = letraIdle * letraPermite;
             letraN = 0; letraCurY = float.NaN;
+            RocolaOsLetraDia.Paso(ms, letraVa);
             for (int k = Math.Max(0, lo); k <= hi && letraN < LetraMaxPz; k++)
             {
                 float y = letraY[k + 1];
@@ -659,7 +660,7 @@ namespace Rocola
                 float d = (y - gAnc) / gNom, a, b, s, pv = 0f;
                 if (it.Sinc)
                 {
-                    float dv = LetraVistaD(k, y); a = RocolaOsCnLz.Verso(RocolaOsLetraModelo.AlfaD(dv)); b = RocolaOsLetraModelo.BlurD(dv); s = RocolaOsLetraModelo.EscalaD(d);
+                    float dv = LetraVistaD(k, y); a = RocolaOsLetraDia.Verso(dv, RocolaOsLetraModelo.AlfaD(dv)); b = RocolaOsLetraModelo.BlurD(dv); s = RocolaOsLetraModelo.EscalaD(d);
                     if (it.Verso[k] < 0) { if (k != letraCurNew) continue; pv = RocolaOsLetraModelo.PuntosVis(it, k, pos); if (pv <= 0.004f) continue; }
                     if (k == letraCurNew) letraCurY = y;
                 }
@@ -900,7 +901,8 @@ namespace Rocola
                     LetraPalabras(st, ln, cj, x0, y0, s, aTot);
                     continue;
                 }
-                if (it.Sinc) letraTinte = RocolaOsLetraModelo.TinteD(LetraVistaD(k, letraPzY[q]));
+                // (la 65, letra_dia) de dia, los que ya se cantaron se quedan dorados al irse (y el que se canta, si no va palabra por palabra)
+                if (it.Sinc) letraTinte = RocolaOsLetraDia.K > 0f && (k < letraCurNew || (k == letraCurNew && cj == null)) ? RocolaOsLetraDia.Color(1f, 0xFFFFFFu) : RocolaOsLetraModelo.TinteD(LetraVistaD(k, letraPzY[q]));
                 LetraRecorte(ln, x0, y0, s);
                 if (bw < 0.995f) LetraCaja(st, ln.TexA, x0, y0, x1, y1, ln.UA, ln.VA, aTot * (1f - bw));
                 if (bw > 0.005f) LetraCaja(st, ln.TexN, x0, y0, x1, y1, ln.UN, ln.VN, aTot * bw);

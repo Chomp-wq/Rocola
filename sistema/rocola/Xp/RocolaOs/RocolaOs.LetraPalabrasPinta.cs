@@ -197,13 +197,15 @@ namespace Rocola
             LetraRecorte(ln, x0, y0, s);
             for (int pasada = 0; pasada < 2; pasada++)
             {
+                letraDiaPal = pasada == 0 && RocolaOsLetraDia.K > 0f;   // (la 65) de dia, lo cantado en dorado
                 if (pasada == 1 && (!halo || ln.TexN == IntPtr.Zero)) break;
+                if (pasada == 1) letraTinte = RocolaOsLetraDia.Color(1f, 0xFFFFFFu);
                 for (int r = 0; r < c.Filas; r++)
                 {
                     float by0 = r == 0 ? y0 : y0 + (pad + r * gLh) * s, by1 = r == c.Filas - 1 ? y0 + ln.HA * s : y0 + (pad + (r + 1) * gLh) * s;
                     int j0 = -1, j1 = -1;
                     for (int j = 0; j < c.Pal.Length; j++) if (c.Fila[j] == r) { if (j0 < 0) j0 = j; j1 = j; }
-                    if (j0 < 0) { if (pasada == 0) LetraBanda(st, ln, x0, y0, s, 0f, ln.WA, by0, by1, aTot * RocolaOsCnLz.SinDecir(RocolaOsLetraPalabras.AlfaSinDecir)); continue; }
+                    if (j0 < 0) { if (pasada == 0) LetraBanda(st, ln, x0, y0, s, 0f, ln.WA, by0, by1, letraDiaPal ? aTot : aTot * RocolaOsCnLz.SinDecir(RocolaOsLetraPalabras.AlfaSinDecir)); continue; }
                     for (int j = j0; j <= j1; j++)
                     {
                         float tx0 = x0 + (pad + c.X0[j]) * s, tx1 = x0 + (pad + c.X1[j]) * s;
@@ -245,7 +247,7 @@ namespace Rocola
                 }
                 LetraRemata(st);
             }
-            recLn = null;
+            recLn = null; letraDiaPal = false; letraTinte = 0xFFFFFFu;
         }
         // el brillo de la nota sostenida (debajo de las letras): una luz calida que avanza con la voz y otra azulada sobre la palabra
         private void LetraNota(GpuStarfield st, float tx0, float tx1, float cy, float k, float br, float s)
@@ -258,13 +260,14 @@ namespace Rocola
             st.GlowBatchEnd();
         }
         // lo que se ve de la parte de una palabra: 0 sin decir (0,42) a 1 dicha
-        private static float Mezcla(float cobertura) { float a = RocolaOsCnLz.SinDecir(RocolaOsLetraPalabras.AlfaSinDecir); return a + (1f - a) * cobertura; }
+        private float Mezcla(float cobertura) { return letraDiaPal ? cobertura : MezclaNoche(cobertura); }   // (la 65: de dia, la alfa y el color los pone RocolaOs.LetraDia.cs)
+        private static float MezclaNoche(float cobertura) { float a = RocolaOsCnLz.SinDecir(RocolaOsLetraPalabras.AlfaSinDecir); return a + (1f - a) * cobertura; }
         // cuanto de la palabra esta dicho en x (0 a 1), con el borde suave de 2 h centrado en 'centro' (lo dicho queda a la izquierda)
         private static float Cobertura(float x, float centro, float h) { return Math.Max(0f, Math.Min(1f, (centro + h - x) / (2f * h))); }
         // una banda de un renglon sin palabras (lo que sobra): todo con la alfa de lo no dicho
         private void LetraBanda(GpuStarfield st, RocolaOsLetraLinea ln, float x0, float y0, float s, float desde, float hasta, float ya, float yb, float mult)
         {
-            letraTx[0] = x0 + desde * s; letraTa[0] = 1f; letraTx[1] = x0 + hasta * s; letraTa[1] = 1f;
+            letraTx[0] = x0 + desde * s; letraTx[1] = x0 + hasta * s; letraTa[0] = letraTa[1] = letraDiaPal ? 0f : 1f;
             LetraTira(st, ln.TexA, x0, y0, s, ln.WA, ln.HA, ln.UA, ln.VA, letraTx, letraTa, 2, ya, yb, 0f, mult);
         }
 
@@ -291,7 +294,7 @@ namespace Rocola
                     if (xb <= xa) continue;
                     if (letraBatchN + 6 > letraBatch.Length) LetraManda(st, tex);
                     float ua = (xa - X0) * du, ub = (xb - X0) * du;
-                    uint c00 = LetraCol(yt, mult * al[i]), c10 = LetraCol(yt, mult * al[i + 1]), c11 = LetraCol(yu, mult * al[i + 1]), c01 = LetraCol(yu, mult * al[i]);
+                    uint c00 = LetraDiaCol(yt, mult, al[i]), c10 = LetraDiaCol(yt, mult, al[i + 1]), c11 = LetraDiaCol(yu, mult, al[i + 1]), c01 = LetraDiaCol(yu, mult, al[i]);
                     Tarjeta.Vtx[] q = letraBatch; int o = letraBatchN;
                     q[o] = LetraVt(xa, yt, ua, va, c00); q[o + 1] = LetraVt(xb, yt, ub, va, c10); q[o + 2] = LetraVt(xb, yu, ub, vb, c11);
                     q[o + 3] = q[o]; q[o + 4] = q[o + 2]; q[o + 5] = LetraVt(xa, yu, ua, vb, c01);

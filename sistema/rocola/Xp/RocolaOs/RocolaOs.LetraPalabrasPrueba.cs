@@ -202,6 +202,43 @@ namespace Rocola
             RocolaOsLetraEstrella.Factor = 1f;
             si("Estrella: g820 con factor 0,5 deja el color y baja el alfa a la mitad; con 1 devuelve el mismo valor", (c1 & 0xFFFFFFu) == 0x336699u && ((c1 >> 24) == 128u || (c1 >> 24) == 127u) && RocolaOsLetraEstrellaColor(c0) == c0);
 
+            // 4b. (la 65, letra_dia) DE DIA: lo cantado se distingue de lo que falta, sobre los cielos de dia; de noche, las mismas cuentas de antes
+            {
+                float k0 = RocolaOsLetraDia.K;
+                RocolaOsLetraDia.Paso(0, false, true, 0f); bool noche = RocolaOsLetraDia.K == 0f;
+                for (int i = 0; i <= 20; i++)
+                {
+                    float c = i / 20f, n = 0.42f + 0.58f * c;
+                    noche &= RocolaOsLetraDia.Alfa(c, n) == n && RocolaOsLetraDia.Color(c, 0xFFFFFFu) == 0xFFFFFFu && RocolaOsLetraDia.Color(c, 0xCDD2ECu) == 0xCDD2ECu;
+                    noche &= RocolaOsLetraDia.Verso(1f, c) == RocolaOsCnLz.Verso(c) && RocolaOsLetraDia.Verso(-1f, c) == RocolaOsCnLz.Verso(c);
+                }
+                si("De noche no cambia nada: la alfa, el color y los versos, iguales que antes", noche);
+                RocolaOsLetraDia.Paso(0, true, true, 0.34f); bool holg = RocolaOsLetraDia.K == 0f;
+                double t0 = 0; Action<float, int> pasa = (dia, ms) => { for (int i = 0; i < ms / 16; i++) RocolaOsLetraDia.Paso(t0 += 16, true, true, dia); };
+                pasa(0.36f, 700); holg &= RocolaOsLetraDia.K > 0.4f && RocolaOsLetraDia.K < 0.55f; pasa(0.30f, 1000); holg &= RocolaOsLetraDia.K == 1f; pasa(0.24f, 1600); holg &= RocolaOsLetraDia.K == 0f;
+                si("Entra con 0,35 de dia, sale con 0,25 y tarda segundo y medio (sin ir y venir)", holg);
+                RocolaOsLetraDia.Paso(t0 += 60000, false, true, 1f); bool saltos = RocolaOsLetraDia.K == 1f; RocolaOsLetraDia.Paso(t0 += 16, true, false, 1f);
+                saltos &= RocolaOsLetraDia.K > 0.98f; pasa(1f, 1600); RocolaOsLetraDia.Paso(t0, false, false, 1f); saltos &= RocolaOsLetraDia.K == 0f;
+                si("Si la letra no se ve, se pone de una vez; con la clave en 0, nunca", saltos);
+                // lo que se separan los dos colores ya pintados (la distancia entre ellos, de 0 a 441), tambien con el reflejo del vidrio encima
+                RocolaOsLetraDia.Paso(0, false, true, 1f);
+                Func<uint, uint, float, float, double> separa = (cielo, cant, aFalta, velo) =>
+                {
+                    double d2 = 0;
+                    for (int q = 0; q < 24; q += 8) { double f = (cielo >> q) & 255, v0 = f + (255 - f) * aFalta, v1 = (cant >> q) & 255, d = (v1 - v0) * (1 - velo); d2 += d * d; }
+                    return Math.Sqrt(d2);
+                };
+                double peor = 1e9, peorAntes = 1e9;
+                foreach (uint cielo in new uint[] { 0x4A78B8, 0x6FA3C8, 0xE8D8A8, 0xC8B090, 0x5C6B7C, 0xBFD8E4 })
+                {
+                    peor = Math.Min(peor, separa(cielo, RocolaOsLetraDia.Color(1f, 0xFFFFFFu), RocolaOsLetraDia.Alfa(0f, 0.62f), 0.38f));
+                    peorAntes = Math.Min(peorAntes, separa(cielo, 0xFFFFFF, 0.62f, 0.38f));
+                }
+                si("De dia, lo cantado y lo que falta se separan por lo menos 100 en el peor cielo (" + peor.ToString("0") + "; en la 64, " + peorAntes.ToString("0") + ")", peor >= 100 && peorAntes < 40);
+                si("De dia, lo que falta y el renglon que sigue se leen (0,86 de blanco) y lo cantado va entero", Math.Abs(RocolaOsLetraDia.Alfa(0f, 0.62f) - 0.86f) < 1e-4f && RocolaOsLetraDia.Alfa(1f, 1f) == 1f
+                    && Math.Abs(RocolaOsLetraDia.Verso(1f, RocolaOsLetraModelo.SigueAlfa) - RocolaOsLetraModelo.SigueAlfa) < 1e-4f);
+                RocolaOsLetraDia.K = k0;
+            }
             Console.WriteLine("letra palabras: " + bien + " bien y " + mal + " mal");
             // 5. (hallazgo E1) lo que cuesta medir las cajas de las palabras de un verso (2 renglones de 6 palabras, letra de 30 px): informativo, es el trabajo del cuadro del cambio de verso
             try
