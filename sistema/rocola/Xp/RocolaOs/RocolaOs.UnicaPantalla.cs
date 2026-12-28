@@ -144,8 +144,6 @@ namespace Rocola
                     UnicaB.Xp(f, "Buscador con portadas", "Resultados en tarjetas y atajos arriba.", () => f.buscadorPortadas, v => f.buscadorPortadas = v, true, "buscador_portadas"),
                     UnicaB.Funcion("Sugerencias y corrección al buscar", "Debajo del teclado del buscador: nombres que completan o corrigen lo escrito.", RocolaOsSugerencias.Funcion,
                         () => !RocolaOs.AjusteSiNo("buscador2") ? "Necesita el buscador nuevo (buscador2) encendido." : !f.buscadorPortadas ? "Necesita «Buscador con portadas», arriba." : null, nuevo: true),
-                    UnicaB.Funcion("Filtros al buscar", "Botones grandes: Todo, Canciones, Discos y Artistas.", RocolaOsFiltros65.Funcion,
-                        () => !f.buscadorPortadas ? "Necesita «Buscador con portadas», arriba." : null, nuevo: true),
                     // (este, como el suyo de hoy, no manda AplicaEfectosGpu: solo guarda; la ayuda lee la variable al abrirse)
                     UnicaB.Xp(f, "La estrella de ayuda se mueve", "Sin rostro, como siempre.", () => f.asistenteAnimado, v => f.asistenteAnimado = v, true, "asistente_animado", aplica: false),
                     UnicaB.Xp(f, "La moneda que cae", "Cae una moneda dorada y el número rueda.", () => f.monedaCae, v => f.monedaCae = v, true, "moneda_cae")),
