@@ -348,6 +348,9 @@ namespace Rocola
         private Rectangle RocolaOsCargandoZona(Rectangle z)
         {
             if (rocolaOsCargandoEntera) { rocolaOsCargandoEntera = false; rocolaOsCargandoSoloGiro = false; return Rectangle.Empty; }
+            if (uiBotLastSig == SigNada && !rocolaOsCargandoSoloGiro) return Rectangle.Empty;   // (la 65) alguien pidio la franja entera (cambio un interruptor): el reloj que cambia a la vez no la deja a medias
+            bool entera; z = RocolaOsFranjaCapsulas(z, out entera);   // (la 65) la capsula que se mueve, por su recuadro
+            if (entera) { rocolaOsCargandoSoloGiro = false; return Rectangle.Empty; }
             if (!rocolaOsCargandoSoloGiro) return z;
             rocolaOsCargandoSoloGiro = false;
             if (!RocolaOs.Activo || lblNow == null || rocolaOsCargandoAnilloHecho.IsEmpty || !RocolaOsCargandoSale) return Rectangle.Empty;

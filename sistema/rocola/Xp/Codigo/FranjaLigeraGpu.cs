@@ -67,7 +67,7 @@ namespace Rocola
         {
             uiBotFijaHecha = fija; uiBotTopHecho = top;
             uiBotRelojHecho = (lblTime != null) ? lblTime.Text : null;
-            uiBotBarraHecha = BarraEnFranja();
+            uiBotBarraHecha = BarraEnFranja(); RocolaOsFranjaHecha();   // ROCOLA OS g2956: (XP) uiBotBarraHecha = BarraEnFranja(); — (la 65) y los pasos de las capsulas que lleva la imagen (RocolaOs.FranjaReloj65.cs)
             uiBotZona = zona; uiBotZonaVer = uiBotVer;
         }
 

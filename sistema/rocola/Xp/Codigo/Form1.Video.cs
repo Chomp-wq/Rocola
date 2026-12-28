@@ -1270,7 +1270,7 @@ namespace Rocola
             {
                 if (zona.IsEmpty) g.Clear(Color.Transparent.Sk());   // EN LINUX: Graphics.Clear
                 else EmpiezaRecuadro(g, false, false, zona);   // solo el recuadro: lo de fuera ya esta como tiene que estar   // EN LINUX: la traducida (FranjaLigeraGpu.cs) con el estado de un Graphics recien hecho (sin suavizar, medio pixel de fabrica); deja el recorte del recuadro en el lienzo, en un Save, como el SetClip de XP (nada de lo de abajo lo reemplaza)
-                if (!attractOn)   // en atraccion la pantalla es limpia: la franja queda transparente
+                if (!attractOn && !RocolaOsFranjaTrozo(g, zona, top, AjusteLetra.SuaveAjustada))   // ROCOLA OS g2950: (XP) if (!attractOn) — (la 65) si solo cambio el reloj o se mueve una capsula, se arma solo eso y no toda la franja para que el recorte la tire (RocolaOs.FranjaReloj65.cs)   // en atraccion la pantalla es limpia: la franja queda transparente
                 {
                     bool suave = true, copia = false, medio = false; Filtro filtro = Filtro.Bilineal;   // EN LINUX: g.SmoothingMode = AntiAlias, en una variable; la copia, el medio pixel y el filtro, los de fabrica de un Graphics (la franja no los cambia)
                     AjusteLetra ajuste = AjusteLetra.SuaveAjustada;   // gris: ClearType deja flecos sobre transparente   // EN LINUX: g.TextRenderingHint = AntiAliasGridFit, en una variable
@@ -1642,10 +1642,10 @@ namespace Rocola
             if (pastGenero != null && pastGenero.Visible) { Color tg = pastGenero.Tinte; sb = Mix(sb, pastGenero.Texto); sb = Mix(sb, tg.ToArgb()); sb = Mix(sb, pastGenero.Left); }
             if (lblNext != null) sb = Mix(sb, lblNext.Text);
             if (lblTime != null) { Rectangle rt = lblTime.Bounds; sb = Mix(sb, rt.X); sb = Mix(sb, rt.Y); sb = Mix(sb, rt.Width); sb = Mix(sb, rt.Height); }   // donde va el reloj (lo que dice, al final)
-            if (pastCred != null) { Color ac = pastCred.Acento; sb = Mix(sb, pastCred.Etiqueta); sb = Mix(sb, pastCred.Valor); sb = Mix(sb, ac.ToArgb()); sb = Mix(sb, pastCred.Left); sb = Mix(sb, pastCred.Paso); }
+            if (pastCred != null) { Color ac = pastCred.Acento; sb = Mix(sb, pastCred.Etiqueta); sb = Mix(sb, pastCred.Valor); sb = Mix(sb, ac.ToArgb()); sb = Mix(sb, pastCred.Left); }   // ROCOLA OS g2954: (XP) if (pastCred != null) { Color ac = pastCred.Acento; sb = Mix(sb, pastCred.Etiqueta); sb = Mix(sb, pastCred.Valor); sb = Mix(sb, ac.ToArgb()); sb = Mix(sb, pastCred.Left); sb = Mix(sb, pastCred.Paso); } — (la 65) lo que se mueve de la capsula va aparte, en g2955: se repinta su recuadro y no la franja entera
             if (pastCola != null)
             {
-                sb = Mix(sb, pastCola.Valor); sb = Mix(sb, pastCola.Left); sb = Mix(sb, pastCola.Mas); sb = Mix(sb, pastCola.EnVuelo ? 1 : 0); sb = Mix(sb, pastCola.Paso);   // ROCOLA OS g2181: (XP) sb = Mix(sb, pastCola.Valor); sb = Mix(sb, pastCola.Left); sb = Mix(sb, pastCola.Mas); — (la 59) la capsula se rehace al aterrizar el boleto: sin esto se quedaba en «En cola 0» (RocolaOs/RocolaOs.SpotifyEspera.cs) — g2202: y se rehace mientras dura la llegada, hasta pintar el numero final (se quedaba congelada con el numero a medio rodar)
+                sb = Mix(sb, pastCola.Valor); sb = Mix(sb, pastCola.Left); sb = Mix(sb, pastCola.Mas); sb = Mix(sb, pastCola.EnVuelo ? 1 : 0);   // ROCOLA OS g2181: (XP) sb = Mix(sb, pastCola.Valor); sb = Mix(sb, pastCola.Left); sb = Mix(sb, pastCola.Mas); — (la 59) la capsula se rehace al aterrizar el boleto: sin esto se quedaba en «En cola 0» (RocolaOs/RocolaOs.SpotifyEspera.cs) — g2202: y se rehace mientras dura la llegada, hasta pintar el numero final (se quedaba congelada con el numero a medio rodar); (la 65) ese paso va aparte, en g2955
                 // Y CUALES son. Sin esto, con tarjeta grafica una portadita que llega tarde -se decodifica
                 // en otro hilo- no se veria aparecer: la firma no cambiaria y la textura no se reharia.
                 if (pastCola.Portadas != null)
@@ -1661,7 +1661,7 @@ namespace Rocola
             }
             // EL RELOJ Y LA BARRA, AL FINAL: lo de antes es la firma de todo lo demas. Si solo cambian ellos, la franja se
             // repinta solo por su recuadro y la tarjeta sube solo ese trozo (FranjaLigeraGpu.cs).
-            uiBotSigFija = sb;
+            uiBotSigFija = sb; sb = RocolaOsFranjaPasos(sb);   // ROCOLA OS g2955: (XP) uiBotSigFija = sb; — (la 65) los pasos de las capsulas, como el reloj: aparte de la firma fija (RocolaOs.FranjaReloj65.cs)
             if (lblTime != null) sb = Mix(sb, lblTime.Text);
             sb = Mix(sb, BitConverter.DoubleToInt64Bits(BarraEnFranja()));   // la barra, con su valor exacto
             return (sb == SigNada) ? 1L : sb;   // que nunca coincida con "sin firma"
