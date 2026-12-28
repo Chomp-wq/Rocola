@@ -61,6 +61,13 @@ forma('ruido fuerte', protocolo(np.random.RandomState(2).randn(441000), V), V, u
 forma('cero renglones', protocolo(tono(3), []), [], usa='0')
 W = [(5.0, 2.0, 'fin antes del inicio'), (5.0, 2.0, 'fin antes del inicio'), (5.0, 9999.0, '♪'), (900.0, 901.0, 'fuera de la canción')]
 forma('tiempos raros', protocolo(tono(12), W), W)
+# dos o tres renglones a la misma hora se reparten el hueco sin empujar a los de despues
+W = [(1.0, 1.0, 'que bonito es el cielo cuando sale la luna'), (1.0, 1.0, 'y las estrellas que caminan despacio'), (1.0, 3.0, 'por la orilla del mar'),
+     (3.0, 4.5, 'dime que me quieres todavia corazon'), (4.5, 6.0, 'dime que no te vas a ir nunca'), (6.0, 7.5, 'porque sin ti no puedo vivir ni cantar')]
+r = protocolo(np.zeros(441000), W)
+forma('a la misma hora', r, W, usa='0')
+H = [x[2][0] for x in r[2]]
+mira('a la misma hora: en orden, dentro de su hueco y los demas en su hora', 1 == H[0] < H[1] < H[2] < 3 and H[3:] == [3.0, 4.5, 6.0], str(H))
 forma('otro idioma', protocolo(tono(10), [(1, 5, 'je ne sais pas pourquoi tu es parti avec mon coeur'), (5, 9, 'dans la nuit je pense à toi mais tu ne reviens pas')]),
       [(1, 5, 'je ne sais pas pourquoi tu es parti avec mon coeur'), (5, 9, 'dans la nuit je pense à toi mais tu ne reviens pas')], usa='0')
 for texto, idioma in (('CORAZON PARTIDO QUE NO PUEDO OLVIDAR', 'es'), ('(Coro) x2 ♪ 20 de abril', 'es'), ('I wanna know what love is', 'en'),
