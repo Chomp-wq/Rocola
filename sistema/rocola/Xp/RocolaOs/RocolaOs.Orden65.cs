@@ -20,6 +20,7 @@ namespace Rocola
         internal string Escrito, Q, X, Y, ParaSpotify;
         internal bool Mejor, Filtros, Dos;
         internal int Pref = -1, AutorX = -1, AutorY = -1;   // Pref: el Kind que se pidio con palabras
+        internal bool Flojo, SegundaVista; internal string Segunda;   // Flojo: un lado no lo conoce nadie; Segunda: la segunda pregunta
         internal List<string> Contexto = new List<string>();   // lo recien buscado, lo que suena y la fila (con espacios a los lados)
     }
 
@@ -37,7 +38,7 @@ namespace Rocola
         private sealed class C65
         {
             internal SearchItem It; internal int Tipo, Antes, Puesto, Cuenta; internal string N, Base, A, Igual;
-            internal double Rel, W, Fama; internal bool Faltan, Mio, Conocido, SinFoto, Dup, Fija; internal int Grupo, Cubo;
+            internal double Rel, W, Fama; internal bool Faltan, Mio, Conocido, SinFoto, Dup, Fija, Adorno; internal int Grupo, Cubo;
         }
 
         // ================================================================ el plan ================================================================
@@ -113,6 +114,15 @@ namespace Rocola
             if (!RocolaOsBuscador2.SoloBiblioteca) { if (cat != null && cat.Artista65(n, prefijo) >= 0) return true; if (ap != null && ap.Artista65(n, prefijo) >= 0) return true; }
             return false;
         }
+        // conocido de verdad (para aceptar al otro sin conocerlo): autor, artista tuyo, o del catalogo con nombre y apellido
+        private bool RocolaOsO65Conocido2(string n)
+        {
+            int au;
+            if (RocolaOsAutores.EsAutor(n, out au) || (rocolaOsB2Ix != null && rocolaOsB2Ix.Artista65(n, false) >= 0)) return true;
+            return n.Contains(' ') && RocolaOsO65Artista(n, false);
+        }
+        // ¿el artista de algo de Spotify es de los que se conocen? (catalogo abierto, lo pedido, tus artistas, autores)
+        private bool RocolaOsO65Sabido(string n) { return !string.IsNullOrEmpty(n) && RocolaOsO65Artista(n, false); }
         // el nombre entero de un artista a medio escribir
         private string RocolaOsO65Entero(string n)
         {
@@ -143,7 +153,23 @@ namespace Rocola
                 int au; int puntos = x.Length + y.Length + (RocolaOsAutores.EsAutor(x, out au) || RocolaOsAutores.EsAutor(y, out au) ? 100 : 0);
                 if (puntos > mp) { mp = puntos; mx = x; my = y; }
             }
-            if (mx == null) return;
+            if (mx == null)
+            {
+                // sin conocer a los dos: un autor o artista conocido y una palabra que lo une («... canta X», «... por X»): el otro lado se acepta (4 letras o mas)
+                for (int i = 0; i < an.Top.Length; i++) if (!an.Top[i].Faltan && (" " + ix.Palabras(an.Top[i].It, 0) + " ").Contains(" " + c.Texto + " ", StringComparison.Ordinal)) return;
+                for (int i = 1; i < t.Length - 1; i++)
+                {
+                    if (t[i] != "con" && t[i] != "canta" && t[i] != "por" && t[i] != "y") continue;
+                    int a = i, b = i + 1;
+                    while (a > 1 && (t[a - 1] == "cantada" || t[a - 1] == "interpretada" || t[a - 1] == "cantando" || t[a - 1] == "canta")) a--;
+                    while (b < t.Length - 1 && (t[b] == "por" || t[b] == "con")) b++;
+                    string x = string.Join(" ", t, 0, a), y = string.Join(" ", t, b, t.Length - b);
+                    if (x.Length < 4 || y.Length < 4 || x == y || (!RocolaOsO65Conocido2(x) && !RocolaOsO65Conocido2(y))) continue;
+                    mx = x; my = y; p.Flojo = true;
+                    break;
+                }
+                if (mx == null) return;
+            }
             // «titulo artista» (una cancion o un disco que se llama como un lado y es del otro): no son dos nombres
             for (int i = 0; i < an.Top.Length; i++)
             {
@@ -151,7 +177,7 @@ namespace Rocola
                 string n = ix.Palabras(an.Top[i].It, 0), de = ix.Palabras(an.Top[i].It, 1);
                 if ((n == mx && de == my) || (n == my && de == mx)) return;
             }
-            p.Dos = true; p.X = mx; p.Y = my; p.ParaSpotify = mx + " " + my; p.Q = mx + " " + my;
+            p.Dos = true; p.X = mx; p.Y = my; p.ParaSpotify = p.Flojo ? null : mx + " " + my; p.Q = mx + " " + my;
             if (!RocolaOsAutores.EsAutor(mx, out p.AutorX)) p.AutorX = -1;
             if (!RocolaOsAutores.EsAutor(my, out p.AutorY)) p.AutorY = -1;
         }
@@ -232,12 +258,13 @@ namespace Rocola
             if (pref >= 0) { d = (x.Tipo != pref).CompareTo(y.Tipo != pref); if (d != 0) return d; }
             d = x.Cubo.CompareTo(y.Cubo); if (d != 0) return d;
             d = x.SinFoto.CompareTo(y.SinFoto); if (d != 0) return d;
+            d = x.Adorno.CompareTo(y.Adorno); if (d != 0) return d;
             d = y.W.CompareTo(x.W); if (d != 0) return d;
             return x.Antes.CompareTo(y.Antes);
         }
 
         // ordena y marca. l viene en el orden de antes. Devuelve la lista nueva (sin los «MB» repetidos)
-        private static List<C65> RocolaOsO65Ordena(RocolaOsPlan65 p, List<C65> l)
+        private List<C65> RocolaOsO65Ordena(RocolaOsPlan65 p, List<C65> l)
         {
             double mejor = 0;
             foreach (C65 c in l) if (!c.Faltan && !c.SinFoto && c.Rel > mejor) mejor = c.Rel;
@@ -246,10 +273,11 @@ namespace Rocola
             {
                 c.Antes = i0++;
                 c.Cubo = (!c.Faltan && (c.Base == p.Q || c.N == p.Q) ? 0 : Math.Max(0, (int)Math.Floor((mejor - c.Rel + 0.02) / 0.1))) + (c.SinFoto && c.N != p.Q ? 3 : 0);   // (A5: los sin foto que no se llaman justo asi, mas abajo)
+                c.Adorno = c.N != p.Q && c.Igual != p.Q && c.Base == p.Q;   // («Maria Bonita (Con Mariachi)» despues de «Maria Bonita»)
                 bool reciente = false;
                 string de = c.Tipo == 0 ? c.N : c.A;
                 if (de.Length >= 4) foreach (string s in p.Contexto) if (s.Contains(" " + de + " ", StringComparison.Ordinal)) { reciente = true; break; }
-                c.W = (c.Mio ? 100 + 0.5 * Math.Min(150, Math.Max(0, c.Fama)) : (c.Conocido ? 40 : 0) + 2.0 * Math.Max(0, 10 - c.Puesto)) + (reciente ? 60 : 0);
+                c.W = (c.Mio ? 100 + 0.5 * Math.Min(150, Math.Max(0, c.Fama)) : (c.Conocido || (c.Tipo != 0 && RocolaOsO65Sabido(c.A)) ? 40 : 0) + 2.0 * Math.Max(0, 10 - c.Puesto)) + (reciente ? 200 : 0);
             }
             List<C65> r = new List<C65>(l);
             r.Sort((x, y) => RocolaOsO65Compara(x, y, p.Pref));
@@ -477,11 +505,13 @@ namespace Rocola
         private RocolaOsSpotifyCatalogoBusqueda RocolaOsO65Junta(RocolaOsPlan65 p, RocolaOsSpotifyCatalogoBusqueda b)
         {
             if (!p.Dos) return b;
-            RocolaOsSpotifyCatalogoBusqueda x = RocolaOsSpotifyCatalogoApi.BuscaYa(p.X), y = RocolaOsSpotifyCatalogoApi.BuscaYa(p.Y);
-            if (x == null && y == null) return b;
+            string q2 = RocolaOsO65Segunda(p, b);
+            RocolaOsSpotifyCatalogoBusqueda dos = q2 != null ? RocolaOsO65Ya(q2) : null;
+            RocolaOsSpotifyCatalogoBusqueda x = RocolaOsO65Ya(p.X), y = RocolaOsO65Ya(p.Y);
+            if (dos == null && x == null && y == null) return b;
             RocolaOsSpotifyCatalogoBusqueda r = new RocolaOsSpotifyCatalogoBusqueda { Consulta = b.Consulta, Tomada = b.Tomada };
             HashSet<string> ya = new HashSet<string>(StringComparer.Ordinal);
-            foreach (RocolaOsSpotifyCatalogoBusqueda o in new[] { b, y, x })
+            foreach (RocolaOsSpotifyCatalogoBusqueda o in new[] { dos, b, y, x })   // (la segunda delante: es la que trae lo de los dos, y los topes son de 10)
             {
                 if (o == null) continue;
                 foreach (RocolaOsSpotifyCatalogoCancion c in o.Canciones) if (c != null && ya.Add("c" + c.Id)) r.Canciones.Add(c);
@@ -497,7 +527,8 @@ namespace Rocola
             {
                 string n = MotorBusqueda.Normaliza(cosas[i].Titulo ?? ""), a = MotorBusqueda.Normaliza(cosas[i].Artista ?? "");
                 bool es = RocolaOsO65Tiene(a, p.X) || RocolaOsO65Tiene(a, p.Y) || RocolaOsO65Tiene(n, p.X) || RocolaOsO65Tiene(n, p.Y);
-                pt[i] = es ? new B2Puntos { Casa = true, Relevancia = 1.0, Puntos = 1000 + Math.Max(30, 150 - 12 * cosas[i].Puesto), Exacto = true } : default(B2Puntos);
+                if (es) pt[i] = new B2Puntos { Casa = true, Relevancia = 1.0, Puntos = 1000 + Math.Max(30, 150 - 12 * cosas[i].Puesto), Exacto = true };
+                else if (!p.Flojo) pt[i] = default(B2Puntos);
             }
         }
         // lo repetido sale una vez, el tuyo: la cancion o el disco de Spotify que ya esta en lo tuyo (mismo nombre y mismo artista, ya limpios) no entra

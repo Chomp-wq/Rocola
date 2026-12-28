@@ -152,6 +152,7 @@ namespace Rocola
                 int nSp;
                 List<SearchItem> m = RocolaOsSpotifyMezcla2Estable(res, b, consulta, false, out nSp);
                 CuentaResultados(consulta, RocolaOsSpLocales() + nSp);
+                RocolaOsO65PideSegunda(b);   // (la 65)
                 return RocolaOsSpotifyCatalogoVisto(m, consulta);
             }
             // a los 400 ms de la ULTIMA tecla (esto corre a los 220 ms de ella, tras posarse lo escrito: faltan unos 180); sin teclear (volver de una pared), ya
@@ -218,6 +219,7 @@ namespace Rocola
             RocolaOsSpPonReservando(false);
             RocolaOsSpotifyCatalogoPoneResultados(m, RocolaOsSpLocales() + nSp);
             RocolaOsSpotifyCatalogoApi.PideEstado();
+            RocolaOsO65PideSegunda(b);   // (la 65) si no trajo nada de los dos, UNA pregunta mas
             return true;
         }
 

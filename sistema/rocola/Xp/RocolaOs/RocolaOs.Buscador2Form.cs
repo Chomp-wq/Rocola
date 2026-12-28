@@ -69,7 +69,7 @@ namespace Rocola
                 if (leido) RocolaOsB2Nombres(ix, foto, out porRuta, out porArtista);
                 else ix = RocolaOsB2Construye(foto, out porRuta, out porArtista);
                 ix.ArmaSuyas();   // (la 59, rend-pantalla-3) aqui y no en la primera tecla
-                if (RocolaOsO65Va) ix.Artista65("a", false);   // (la 65) y los artistas por nombre
+                if (RocolaOsO65Va) { ix.Artista65("a", false); RocolaOsO65CuentaAutores(ix); }   // (la 65) los artistas por nombre, y la cancion de cada autor que mas hay
                 int[] marca = new int[foto.Length];
                 lock (rocolaOsB2Lista)   // (comprobar la version y publicar, de una vez: mira RocolaOsBuscador2Invalida)
                 {

@@ -112,6 +112,8 @@ namespace Rocola
                 RocolaOsPlan65 p = F.RocolaOsO65De(q);
                 string para = p != null && p.ParaSpotify != null ? p.ParaSpotify : RocolaOsBuscador2.Interpreta(q).ParaSpotify;
                 int n;
+                // la memoria de juguete solo tiene la segunda pregunta, y despues de «pedirla»
+                F.RocolaOsO65PruebaMemoria = x => { RocolaOsPlan65 y = F.rocolaOsO65Plan; return y != null && y.Segunda == x ? Busca(x) : null; };
                 return F.RocolaOsSpotifyMezcla2(res, Busca(para), q, false, out n);
             }
         }
@@ -398,6 +400,58 @@ namespace Rocola
                 si("lo mismo sin Spotify: " + sola.Count + " tarjetas", sola.Count >= 8 && sola[0] == con[0]);
                 List<string> raro = p.Corre("maria bonita zzqx", true, true).ConvertAll(P65Ficha);
                 si("«maria bonita zzqx» sin Spotify: sale lo de «maria bonita» (" + raro.Count + ")", raro.Count > 0 && raro.Exists(x => x.Contains("Maria Bonita|Mijares")));
+            }
+            // EL CASO DEL DUENO: Mijares no esta en su biblioteca, solo en Spotify (y Spotify no sabe quien escribio las canciones)
+            foreach (bool conCatalogo in new[] { false, true })
+            {
+                P65 g = P65Arma();
+                g.Disco("Los Bukis", "Grandes Exitos", "Tu Carcel", "Mi Fantasia");
+                g.Disco("Pedro Vargas", "Boleros", "Granada", "Otra Cosa");
+                g.Ar("Agustín Lara", true); g.Ca("Maria Bonita", "Agustín Lara", "Mexico"); g.Ca("Solamente Una Vez", "Agustín Lara", "Mexico");
+                g.Ca("Maria Bonita", "Mijares", "María Bonita"); g.Ca("Palabras De Mujer", "Mijares", "María Bonita"); g.Di("María Bonita", "Mijares");
+                g.Di("María Bonita", "Orquesta La Famosa");
+                P65Cierra(g);
+                B2Indice cat = null;
+                if (conCatalogo)
+                {
+                    B2Indice.Armador a = new B2Indice.Armador();
+                    a.Agrega(0, 90, false, "Mijares", null, null, null); a.Agrega(1, 90, false, "María Bonita", "Mijares", null, null);
+                    cat = a.Cierra(); RocolaOsBuscador2.PonCatalogo(cat);
+                }
+                string nom = conCatalogo ? "con catalogo" : "sin catalogo";
+                List<string> l = g.Corre("agustin lara con mijares", true).ConvertAll(P65Ficha);
+                string q2 = g.F.rocolaOsO65Plan.Segunda;
+                si("Mijares solo en Spotify, " + nom + ": segunda pregunta «" + q2 + "»", q2 != null && q2.StartsWith("mijares ") && (!conCatalogo || q2 == "mijares maria bonita"));
+                int disco = l.FindIndex(x => x.StartsWith("Disco:María Bonita|Mijares"));
+                if (q2 == "mijares maria bonita") si("Mijares solo en Spotify, " + nom + ": su disco en el lugar " + (disco + 1) + " y sus canciones arriba", disco >= 0 && disco < 4 && l[0].EndsWith("|Mijares"));
+                doc.Append("\n=== agustin lara con mijares   (Mijares solo en Spotify, " + nom + ")\n"); foreach (string x in l.GetRange(0, Math.Min(10, l.Count))) doc.Append(x).Append('\n');
+                // «maria bonita» con Mijares recien buscado
+                g.F.rocolaOsO65Buscadas.Add(new KeyValuePair<string, long>("mijares", Environment.TickCount64));
+                List<string> mb = g.Corre("maria bonita", true).ConvertAll(P65Ficha);
+                disco = mb.FindIndex(x => x.StartsWith("Disco:María Bonita|Mijares"));
+                si("«maria bonita» con Mijares recien buscado, " + nom + ": su disco en el lugar " + (disco + 1), disco >= 0 && disco < 2);
+                RocolaOsBuscador2.PonCatalogo(null);
+            }
+            // con el cursor ya en las tarjetas, la segunda respuesta no mueve nada de lo que se ve: lo nuevo va al final
+            {
+                List<SearchItem> antes = p.Corre("maria bonita", true), nueva = p.Corre("agustin lara con mijares", true), m = RocolaOsO65SinMover(antes, nueva);
+                bool quieto = m.Count >= antes.Count; for (int i = 0; i < antes.Count && quieto; i++) quieto = ReferenceEquals(m[i], antes[i]);
+                si("con el cursor en las tarjetas lo que llega despues no mueve nada (" + antes.Count + " quietas, " + (m.Count - antes.Count) + " al final)", quieto && m.Count > antes.Count);
+            }
+            // un dueto y un par sin nada en comun: una sola pregunta
+            {
+                P65 g = P65Arma();
+                g.Disco("Los Bukis", "Grandes Exitos", "Tu Carcel");
+                g.Ar("Juan Gabriel", true); g.Ar("Rocio Durcal", true); g.Ar("Luis Miguel", true); g.Ar("Selena", true);
+                g.Ca("Dejame Vivir", "Juan Gabriel, Rocio Durcal", "Juntos"); g.Ca("Como La Flor", "Selena", "Amor"); g.Ca("La Barca", "Luis Miguel", "Romance");
+                P65Cierra(g);
+                foreach (string q in new[] { "juan gabriel rocio durcal", "luis miguel selena" })
+                {
+                    g.Corre(q, true);
+                    string q2 = g.F.rocolaOsO65Plan.Segunda;
+                    si("«" + q + "»: sin segunda pregunta (" + (q2 ?? "ninguna") + ")", g.F.rocolaOsO65Plan.Dos && q2 == null);
+                }
+                p = P65Biblioteca();
             }
             // filtro: lo tuyo mas alla de las 40
             {

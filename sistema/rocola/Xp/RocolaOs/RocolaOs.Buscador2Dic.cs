@@ -55,6 +55,7 @@ namespace Rocola
             if (ix != null) { deCache = true; PonNombres(ix, cat.Datos); }
             else ix = ArmaDe(cat.Datos);
             Volatile.Write(ref catDe, cat);
+            if (RocolaOsBusca65.VaMejor) ix.Artista65("a", false);   // (la 65: aqui, de fondo, y no en la primera tecla)
             RocolaOsBuscador2.PonCatalogo(ix);
             CatalogoMs = (long)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
             CatalogoBytes = ix.Bytes();
@@ -281,6 +282,7 @@ namespace Rocola
             B2Indice ix = a.Cierra();
             if (cuales == null) { ix.NombreDe = i => foto[i].A.Nombre; ix.DeDe = i => ix.Tipo[i] == 0 ? null : foto[i].A.De; }
             else { ix.NombreDe = i => foto[cuales[i]].A.Nombre; ix.DeDe = i => ix.Tipo[i] == 0 ? null : foto[cuales[i]].A.De; }
+            if (RocolaOsBusca65.VaMejor) ix.Artista65("a", false);
             RocolaOsBuscador2.PonAprendido(ix);
         }
         // (las pruebas) lo aprendido, en el orden del diccionario: «clave TAB nombre TAB de TAB disco TAB N0 TAB ND TAB NDisco TAB cuando»
