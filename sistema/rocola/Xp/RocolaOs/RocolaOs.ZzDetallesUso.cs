@@ -100,6 +100,13 @@ namespace Rocola
                 Si("lo ya apuntado: «Praise & Worship» pasa a " + g.songGenre[pw] + " y «Classic Rock» a " + g.songGenre[cr] + " (" + n + " de " + apuntadas.Count + ", " + leidas + " leidas)",
                     n == 2 && leidas == 5 && g.songGenre[pw] == "Cristiana" && g.songGenre[cr] == "Rock");
                 Si("lo demas apuntado no se toca (otra etiqueta, sin etiqueta, ya no esta)", g.songGenre[hh] == "Hip-Hop" && g.songGenre[sin] == "Clasica" && g.songGenre[otra] == "Clasica" && g.songGenre[no] == "Reggae");
+                // los discos (rocola_letras.txt, ya deducidos): sin la marca se leen los guardados y el paseo de fondo los cuenta otra vez; con la marca, como siempre
+                string letras = g.LetterTintFile(), marca = RocolaOs.Datos(RocolaOsGen65Marca); g.letterTag = new Dictionary<char, string>(); g.discTag = new Dictionary<string, string>(); g.lastFreshRootSig = "x";
+                System.IO.File.Delete(marca); System.IO.File.WriteAllText(letras, "ROCOLA-LETRAS v3\r\nn=7\r\nsig=x\r\nL|Q|Clasica\r\nD|/m/q|Clasica\r\n");
+                g.LeeTintes(7); bool una = g.tintesPend && g.discTag.Count == 1 && g.letterTag.Count == 1;
+                System.IO.File.WriteAllText(marca, "hecho\n"); g.LeeTintes(7);
+                Si("el genero de los discos y de las letras se vuelve a contar una sola vez, y mientras valen los guardados", una && !g.tintesPend && g.discTag.Count == 1);
+                System.IO.File.Delete(marca); System.IO.File.Delete(letras);
                 System.IO.Directory.Delete(dir, true);
             }
             foreach (var (nombre, es) in new[] { ("Exitos - Disco 1", ""), ("Disco 2", ""), ("Disco de Oro", ""), ("Disco 1 Cumbias", "Regional"), ("Disco 2 Karaoke", "Karaoke"), ("Musica Disco", "Disco"),

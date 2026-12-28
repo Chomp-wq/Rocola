@@ -35,6 +35,7 @@ namespace Rocola
         {
             // ------------------------------------------------------------ (la 65) los dias de los anuncios: con la letra grande, en dos renglones (44 px o mas)
             si("anuncios: con menos de 358 px los siete días van en dos renglones", (RocolaOsC59Pagina.Principal() ?? "").Contains("@media (max-width:357px){[data-k=dias]{flex-wrap:wrap}[data-k=dias] .mo{flex:1 0 22%}}", StringComparison.Ordinal));
+            si("anuncios: con menos de 304 px el + de las horas no se sale de su caja", (RocolaOsC59Pagina.Principal() ?? "").Contains("@media (max-width:303px){[data-k=hs] .f{gap:2px!important}[data-k=hs] .num{width:auto!important}}", StringComparison.Ordinal));
 
             // ------------------------------------------------------------ a quien le toca cada ruta
             string[] de = { "GET buscar", "GET disco", "GET artista", "GET letra", "POST siguiente" };

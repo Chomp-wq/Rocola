@@ -53,6 +53,8 @@ namespace Rocola
     // (la 65) LO YA APUNTADO. rocola_stats.txt guarda el genero deducido (songGenre: «Lo mas sonado», la pastilla, el infinito) y no la etiqueta: esa sigue en el MP3. Una sola
     // vez, con la biblioteca ya abierta: las canciones apuntadas como Clasica, Hip-Hop, Reggae o Regional se vuelven a leer de fondo y, si su etiqueta es de las que se
     // confundian, toman su genero bueno. No hay generos puestos a mano; lo de otra etiqueta, lo que no tiene etiqueta y lo que ya no esta, se queda como esta.
+    // Y LO DE LOS DISCOS: rocola_letras.txt guarda ya deducido el genero de cada disco (la pastilla de la pared, el infinito) y el color de cada letra, y solo se rehace si
+    // cambia la biblioteca. g2981 (LeeTintes): sin la marca se leen los guardados, pero el paseo de fondo de XP los vuelve a contar una vez.
     public partial class Form1
     {
         internal const string RocolaOsGen65Marca = "rocola_generos65.txt";
@@ -76,18 +78,19 @@ namespace Rocola
         private void RocolaOsGeneros65Latido()
         {
             if (rocolaOsGen65Paso == 4 || rocolaOsGen65Paso == 1 || !RocolaOsConfigLeida || libBuilding || albums.Count == 0) return;
-            string marca = RocolaOs.Datos(RocolaOsGen65Marca);
+            string marca = RocolaOs.Datos(RocolaOsGen65Marca), una = null;
             if (rocolaOsGen65Paso == 0)
             {
                 if (System.IO.File.Exists(marca)) { rocolaOsGen65Paso = 4; return; }
                 List<(string, string)> l = RocolaOsGeneros65Apuntadas();
+                for (int i = 0; i < albums.Count && una == null; i++) if (albums[i] != null && albums[i].Tracks != null && albums[i].Tracks.Count > 0) una = albums[i].Tracks[0].Path;
                 rocolaOsGen65Paso = 1;
                 RocolaOs.Hilo("generos-apuntados", () =>
                 {
                     int leidas;
                     List<(string, string, string)> c = RocolaOsGeneros65Lee(l, out leidas);
                     Volatile.Write(ref rocolaOsGen65Cambios, c);
-                    Volatile.Write(ref rocolaOsGen65Paso, l.Count > 0 && leidas == 0 ? 4 : 2);   // (ninguna se pudo abrir: el disco no esta; la siguiente vez)
+                    Volatile.Write(ref rocolaOsGen65Paso, l.Count > 0 && leidas == 0 && !System.IO.File.Exists(una) ? 4 : 2);   // (ninguna se pudo abrir, ni una de la biblioteca: el disco no esta; la siguiente vez)
                 });
             }
             else if (rocolaOsGen65Paso == 2)
@@ -96,12 +99,14 @@ namespace Rocola
                 if (n > 0) RocolaOs.Apunta("generos_apuntados", n + " cancion(es) toman su genero bueno en lo ya apuntado");
                 rocolaOsGen65Paso = 3;
             }
-            else if (!statsDirty)   // (ya se mando guardar: ahora la marca)
+            else if (!statsDirty && !tintesPend)   // (ya se mando guardar, y los discos ya se contaron otra vez: ahora la marca)
             {
                 rocolaOsGen65Paso = 4;
                 RocolaOs.Hilo("generos-apuntados", () => System.IO.File.WriteAllText(marca, "hecho\n"));
             }
         }
+
+        private static bool RocolaOsGeneros65Faltan() { return RocolaOs.Activo && RocolaOs.Encendida("generos_apuntados") && !System.IO.File.Exists(RocolaOs.Datos(RocolaOsGen65Marca)); }
 
         // (hilo de la pantalla: solo copia; como mucho las 2000 de XP)
         private List<(string, string)> RocolaOsGeneros65Apuntadas()

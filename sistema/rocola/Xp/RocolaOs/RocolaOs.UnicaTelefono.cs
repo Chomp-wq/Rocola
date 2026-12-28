@@ -124,7 +124,8 @@ namespace Rocola
                     {
                         if (urlQr() != null) return "Escanéalo con la cámara de tu teléfono (la del teléfono, no una app). Caduca en " + UnicaTelMinSeg(RocolaOsTelefono.SegundosProvisional) + " y sirve una sola vez.";
                         if (RocolaOsTelefono.Direccion == null) return "La rocola no tiene red: sin ella no se puede enlazar un teléfono.";
-                        if (RocolaOsTelefono.Cuantos >= RocolaOsTelefono.Maximo) return "Ya hay " + RocolaOsTelefono.Maximo + " teléfonos enlazados. Quita uno para enlazar otro.";
+                        int van = RocolaOsTelefono.Cuantos, caben = RocolaOsTelefono.Maximo;
+                        if (van >= caben) return "Ya hay " + van + " teléfonos enlazados. Quita " + (van == caben ? "uno" : (van - caben + 1).ToString()) + " para enlazar otro.";
                         return RocolaOsTelefono.HuboQr ? "El QR caducó. Toca «Enlazar otro teléfono» para uno nuevo." : "Toca «Enlazar otro teléfono» para ver el QR.";
                     }, () => urlQr() != null ? UnicaLuz.Ninguna : UnicaLuz.Aviso),
                     UnicaFilas.Botones(UnicaFilas.Boton("Enlazar otro teléfono", () =>
