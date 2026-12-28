@@ -33,7 +33,7 @@ namespace Rocola.Nativo
             if (f == null) throw new ArgumentNullException("font");
             if (s == null) throw new ArgumentNullException("text");
             IntPtr fh = f.Handle;
-            int n;
+            int n; Falto = false;
             fixed (char* t = s)
             {
                 IntPtr bytes = (IntPtr)(s.Length * 2);
@@ -45,12 +45,17 @@ namespace Rocola.Nativo
                 fixed (float* w = anchos)
                 {
                     sk_font_text_to_glyphs(fh, t, bytes, Utf16, g, n);
+                    // (la 65) alguna letra no la trae (glifo 0): los anchos de la de repuesto
+                    for (int i = 0; i < n; i++) if (g[i] == 0 && LetraRepuesto.Va) { Falto = true; return LetraRepuesto.Anchos(f, s, ref anchos); }
                     sk_font_get_widths_bounds(fh, g, n, w, null, IntPtr.Zero);
                 }
             }
             GC.KeepAlive(f);
             return n;
         }
+
+        // (la 65) si en el ultimo Anchos de este hilo falto alguna letra: quien mide ese texto pide la medida a LetraRepuesto
+        [ThreadStatic] internal static bool Falto;
 
         // lo mismo que c.DrawText(s, x, y, f, p) (alineado a la izquierda)
         internal static void Dibuja(SKCanvas c, string s, float x, float y, SKFont f, SKPaint p)
@@ -72,6 +77,7 @@ namespace Rocola.Nativo
                     BuferTira bt;
                     sk_textblob_builder_alloc_run(b, fh, n, 0f, 0f, null, &bt);
                     sk_font_text_to_glyphs(fh, t, bytes, Utf16, (ushort*)bt.Glifos, n);
+                    for (int i = 0; i < n; i++) if (((ushort*)bt.Glifos)[i] == 0 && LetraRepuesto.Va) { LetraRepuesto.Dibuja(c, s, x, y, f, p); return; }   // (la 65; el 'finally' suelta la tira)
                     blob = sk_textblob_builder_make(b);
                 }
                 finally { sk_textblob_builder_delete(b); }

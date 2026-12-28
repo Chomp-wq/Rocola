@@ -53,7 +53,7 @@ namespace Rocola.Nativo
             "\u030AAÅaå", "\u030CCČEĚRŘSŠZŽcčeěrřsšzž", "\u0327CÇcç" };
         internal static string Junta(string s)
         {
-            int i = 0; if (s == null) return s;
+            int i = 0; if (s == null) return s; s = LetraRepuesto.Limpia(s);
             while (i < s.Length && (s[i] < '\u0300' || s[i] > '\u036F')) i++;
             if (i == s.Length || !Va) return s;
             System.Text.StringBuilder b = new System.Text.StringBuilder(s.Length);
@@ -73,7 +73,7 @@ namespace Rocola.Nativo
         internal static int Sueltas(string s, string junto, int n)
         {
             if (ReferenceEquals(s, junto) || n >= junto.Length) return ReferenceEquals(s, junto) ? n : s.Length;
-            int i = 0; for (int k = 0; k < n; k++) { i++; if (i < s.Length && s[i - 1] != junto[k]) i++; }
+            int i = 0; for (int k = 0; k < n; k++) { while (i < s.Length && LetraRepuesto.Va && LetraRepuesto.Sobra(s, i) > 0) i += LetraRepuesto.Sobra(s, i); i++; if (i < s.Length && s[i - 1] != junto[k]) i++; }
             return Math.Min(i, s.Length);
         }
         // si Figtree tiene TODAS las letras del texto
