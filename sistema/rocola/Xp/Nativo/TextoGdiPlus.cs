@@ -286,7 +286,7 @@ namespace Rocola.Nativo
                 else if (noWrap && !anchoLibre && !Cabe(AnchoSin(suma, s, i, p1), util)) c = Recorta(s, suma, sk, p0, i, fin, fin2, p1, util, sf.Corte, noClip, false, out fin2);
                 else c = s.Substring(i, fin - i);
                 cad[v] = c;
-                float w = string.IsNullOrEmpty(c) ? 0f : sk.MeasureText(espacios ? c : c.TrimEnd(' ', '\t'));
+                float w = string.IsNullOrEmpty(c) ? 0f : TiraSkia.Falto ? LetraRepuesto.Mide(sk, espacios ? c : c.TrimEnd(' ', '\t')) : sk.MeasureText(espacios ? c : c.TrimEnd(' ', '\t'));
                 anchos[v] = w;
                 if (w > a.AnchoMayor) a.AnchoMayor = w;
                 a.Letras = Math.Max(a.Letras, fin2);

@@ -119,7 +119,8 @@ namespace Rocola.Nativo
                         {
                             ushort[] glifos; SKPoint[] pos;
                             l.Posiciones(t.Cadena, t.X, t.Y + l.Asc + l.Baja, out glifos, out pos);
-                            if (glifos.Length > 0)
+                            if (glifos.Length > 0 && Array.IndexOf(glifos, (ushort)0) >= 0 && LetraRepuesto.Va) PintaRepuesto(C, t.Cadena, pos, sk, p, l.Negrita);   // (la 65)
+                            else if (glifos.Length > 0)
                                 using (SKTextBlobBuilder bb = new SKTextBlobBuilder())
                                 {
                                     bb.AddPositionedRun(glifos, sk, pos);
@@ -146,6 +147,25 @@ namespace Rocola.Nativo
                     }
             }
             finally { C.RestoreToCount(n); }
+        }
+        // (la 65) un trozo con letras que la suya no trae: cada una en el sitio que le dio GDI, con la letra que la tenga
+        private static void PintaRepuesto(SKCanvas C, string s, SKPoint[] pos, SKFont sk, SKPaint p, bool negrita)
+        {
+            ushort[] uno = new ushort[1]; SKPoint[] donde = new SKPoint[1];
+            using (SKTextBlobBuilder bb = new SKTextBlobBuilder())
+            {
+                for (int i = 0, k = 0; i < s.Length && k < pos.Length; i++, k++)
+                {
+                    int cp = s[i];
+                    if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) { cp = char.ConvertToUtf32(s[i], s[i + 1]); i++; }
+                    SKFont f = LetraRepuesto.De(sk, cp, out uno[0]);
+                    if (f == null) continue;
+                    donde[0] = pos[k];
+                    bb.AddPositionedRun(uno, f, donde);
+                }
+                using (SKTextBlob blob = bb.Build())
+                    if (blob != null) { C.DrawText(blob, 0, 0, p); if (negrita) C.DrawText(blob, 1, 0, p); }
+            }
         }
     }
 
@@ -315,7 +335,9 @@ namespace Rocola.Nativo
                 int w;
                 if (anchos.TryGetValue(cp, out w)) return w;
                 ushort g = Glifo(cp);
-                if (hdmx != null && g < hdmxGlifos) w = hdmx[hdmxIni + g];
+                float otra = g == 0 && LetraRepuesto.Va ? LetraRepuesto.Ancho(Sk, cp) : -1f;   // (la 65) la de repuesto
+                if (otra >= 0f) w = (int)Math.Round(otra);
+                else if (hdmx != null && g < hdmxGlifos) w = hdmx[hdmxIni + g];
                 else { float[] a = Sk.GetGlyphWidths(new ushort[] { g }); w = (int)Math.Round(a.Length > 0 ? a[0] : 0f); }
                 if (Negrita) w += 1;
                 anchos[cp] = w;
