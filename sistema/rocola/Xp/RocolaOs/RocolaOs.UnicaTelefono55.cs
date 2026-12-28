@@ -40,7 +40,7 @@ namespace Rocola
         // (T1 y T2) la lista de dos renglones: nombre y ultima conexion arriba; abajo «● seguro» / «● enlazar otra vez» (T1) y «● Dueño» / «● Encargado» (T2)
         private UnicaFila UnicaTel55Lista()
         {
-            return new UnicaFilaLista2 { Nombre = "lista", Filas = RocolaOsTelefono.Maximo, Lee = () => unicaTelSel, Pon = i => unicaTelSel = i };
+            return new UnicaFilaLista2 { Nombre = "lista", Filas = UnicaTelRenglones, Lee = () => unicaTelSel, Pon = i => unicaTelSel = i };
         }
         private static string UnicaTel55Nota()
         {

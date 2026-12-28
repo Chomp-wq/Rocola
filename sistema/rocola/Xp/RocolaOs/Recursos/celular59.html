@@ -40,6 +40,10 @@ span.pil{min-height:32px}
 /* (cel-5) con la letra grande del telefono (la pantalla mide menos de 330) la luna no cabe junto a «Inicio» */
 @media (max-width:330px){.luna{display:none}}
 @media (max-width:220px){.cab{flex-wrap:wrap}}
+/* (la 65) los dias de los anuncios: con menos de 358 px (la letra grande del telefono) siete de 44 no caben en un renglon; van cuatro y tres */
+@media (max-width:357px){[data-k=dias]{flex-wrap:wrap}[data-k=dias] .mo{flex:1 0 22%}}
+/* y con menos de 304, el + de las horas se salia de su caja: menos hueco entre los botones (siguen de 44) */
+@media (max-width:303px){[data-k=hs] .f{gap:2px!important}[data-k=hs] .num{width:auto!important}}
 .po{position:relative;flex:none;display:block;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,#2a2378,#122a66);width:50px;height:50px}
 .po svg{position:absolute;left:25%;top:25%;width:50%;height:50%;color:#8f97d8;stroke-width:1.6}
 .po img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}.po img.ok{opacity:1}

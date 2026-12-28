@@ -205,6 +205,7 @@ namespace Rocola
             lock (cerrojo) return lista.ConvertAll(t => new RocolaOsTelefonoEnlazado { Hash = t.Hash, Nombre = t.Nombre, Creado = t.Creado, Ultima = t.Ultima, Banderas = t.Banderas }).ToArray();
         }
         internal static int Cuantos { get { Carga(); lock (cerrojo) return lista.Count; } }
+        internal static void RelecturaParaPrueba() { lock (cerrojo) { lista = null; leidaMal = false; } }   // (--prueba-telefono: vuelve a leer el archivo)
 
         internal static string LimpiaNombre(string s)
         {

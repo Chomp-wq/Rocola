@@ -517,7 +517,7 @@ namespace Rocola
                         if (b > 2) discTag[ln.Substring(2, b - 2)] = ln.Substring(b + 1);
                     }
                 }
-                tintesPend = false;
+                tintesPend = RocolaOsGeneros65Faltan();   // ROCOLA OS g2981: (XP) tintesPend = false; — (la 65) el genero de cada disco y de cada letra estaba guardado con los que se confundian y solo se rehacia al cambiar la biblioteca: UNA vez, el paseo de fondo los vuelve a contar (RocolaOs/RocolaOs.GeneroFalsos65.cs); mientras, valen los guardados
             }
             catch { letterTag.Clear(); discTag.Clear(); tintesPend = true; }
         }

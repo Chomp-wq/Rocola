@@ -26,6 +26,7 @@ namespace Rocola
         internal readonly Dictionary<string, Dictionary<string, int>> PorDia = new Dictionary<string, Dictionary<string, int>>();
         internal readonly Dictionary<string, long> Orden = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);   // la ultima pedida de cada ruta
         internal long Seq;
+        internal bool GuardaLoDeAntes = true;   // (la 65) la de Spotify no: es memoria temporal de 7 dias
         internal int Version;   // sube con cada cambio (para recordar la suma)
 
         // el dia (como ClaveNoche de XP) de un momento: antes de las 8 de la manana todavia es el de ayer
@@ -97,12 +98,34 @@ namespace Rocola
             List<string> v = Ventana(hoy), fuera = new List<string>();
             foreach (string k in PorDia.Keys) if (!v.Contains(k)) fuera.Add(k);
             if (fuera.Count == 0) return false;
+            if (GuardaLoDeAntes) Conserva(hoy, fuera);
+            if (fuera.Count == 0) return false;
             for (int i = 0; i < fuera.Count; i++) PorDia.Remove(fuera[i]);
             List<string> sobra = new List<string>();
             foreach (string r in Orden.Keys) { if (!Esta(r)) sobra.Add(r); }
             for (int i = 0; i < sobra.Count; i++) Orden.Remove(sobra[i]);
             Version++;
             return true;
+        }
+        // (la 65) SI EL RELOJ DICE QUE PASARON MUCHOS DIAS DE GOLPE (un ano adelantado: ahi ni los 400 dias ni los 10 anos lo notan), lo de antes NO se tira: no
+        // cuenta (la suma es la de la ventana), pero sigue en el archivo y al volver la hora buena esta donde estaba. «De golpe»: mas de una semana entera sin
+        // ningun dia apuntado. Se tira cuando despues del hueco ya hay 7 dias con canciones (el tiempo si paso), o lo mas viejo al juntarse 28 guardados.
+        private const int TopeGuardados = 4 * Dias;
+        private void Conserva(string hoy, List<string> fuera)
+        {
+            List<string> d = new List<string>();
+            foreach (string k in PorDia.Keys) if (EsDia(k) && string.CompareOrdinal(k, hoy) <= 0) d.Add(k);
+            if (!EsDia(hoy) || d.Count == 0) return;
+            d.Sort(StringComparer.Ordinal);
+            int desde = -1;   // el primer dia de despues del ultimo hueco (d.Count: desde el ultimo apuntado hasta hoy)
+            string antes = hoy;
+            for (int i = d.Count - 1; i >= 0; i--) { if (Entre(d[i], antes) > Dias) { desde = i + 1; break; } antes = d[i]; }
+            if (desde < 0 || d.Count - desde >= Dias) return;
+            for (int i = desde - 1, n = 0; i >= 0 && n < TopeGuardados; i--, n++) fuera.Remove(d[i]);
+        }
+        private static double Entre(string a, string b)
+        {
+            return (DateTime.ParseExact(b, "yyyy-MM-dd", CultureInfo.InvariantCulture) - DateTime.ParseExact(a, "yyyy-MM-dd", CultureInfo.InvariantCulture)).TotalDays;
         }
         private bool Esta(string ruta) { foreach (Dictionary<string, int> d in PorDia.Values) if (d.ContainsKey(ruta)) return true; return false; }
 
@@ -124,7 +147,7 @@ namespace Rocola
         {
             List<string> v = Ventana(hoy);
             List<string> dias = new List<string>();
-            foreach (string k in PorDia.Keys) if (v.Contains(k)) dias.Add(k);
+            foreach (string k in PorDia.Keys) if (v.Contains(k) || (GuardaLoDeAntes && v.Count > 0 && string.CompareOrdinal(k, hoy) < 0)) dias.Add(k);   // (la 65) lo que Poda conserva tambien se escribe
             dias.Sort(StringComparer.Ordinal);
             StringBuilder sb = new StringBuilder(64);
             sb.Append(Cabecera).Append("\r\n");
@@ -165,7 +188,7 @@ namespace Rocola
                 int b1 = s.IndexOf('|'); if (b1 != 10) continue;
                 int b2 = s.IndexOf('|', b1 + 1); if (b2 <= b1 + 1 || b2 >= s.Length - 1) continue;
                 string dia = s.Substring(0, b1);
-                if (atrasado ? !EsDia(dia) : !v.Contains(dia)) continue;
+                if (atrasado ? !EsDia(dia) : !v.Contains(dia) && !(GuardaLoDeAntes && v.Count > 0 && EsDia(dia) && string.CompareOrdinal(dia, hoy) < 0)) continue;   // (la 65) lo de antes entra: Poda decide
                 int n;
                 if (!int.TryParse(s.Substring(b1 + 1, b2 - b1 - 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out n) || n <= 0) continue;
                 string p = s.Substring(b2 + 1);
