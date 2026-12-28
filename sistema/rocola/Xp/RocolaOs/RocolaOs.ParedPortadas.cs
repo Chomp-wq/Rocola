@@ -416,7 +416,7 @@ namespace Rocola
             private static bool BajaParte(string dir, Parte p, string ruta, string ok)
             {
                 string t = ruta + ".t";
-                CancellationTokenSource cts = new CancellationTokenSource(TopeParteMs);
+                int tope = TopeParteMs; CancellationTokenSource cts = new CancellationTokenSource(tope);
                 try
                 {
                     using (HttpResponseMessage r = RocolaOsPgDescarga.Http.Send(new HttpRequestMessage(HttpMethod.Get, RocolaOsPgDescarga.Url + "/" + p.Nombre), HttpCompletionOption.ResponseHeadersRead, cts.Token))
@@ -431,7 +431,7 @@ namespace Rocola
                             int kbs = LimiteKbs; Stopwatch reloj = Stopwatch.StartNew();
                             while ((n = s.Read(buf, 0, buf.Length)) > 0)
                             {
-                                suma += n;
+                                suma += n; cts.CancelAfter(tope);   // (la 65) el tope es sin que llegue NADA: con el internet lento (menos de 125 KB/s) una parte de 150 MB nunca acababa en 20 minutos, y se volvia a empezar de cero cada hora, todo el dia
                                 Interlocked.Exchange(ref bytesParte, suma);
                                 if (cts.IsCancellationRequested || detenerYa) throw new OperationCanceledException();
                                 // el ritmo: lo bajado hasta ahora no puede ir mas deprisa que kbs KB por segundo

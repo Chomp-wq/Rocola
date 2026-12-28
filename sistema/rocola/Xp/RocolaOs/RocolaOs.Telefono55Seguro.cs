@@ -190,7 +190,7 @@ function deCero(){if(!document.hidden)pend=null}document.addEventListener('visib
 function suelta(q,s){return !s?q:new Promise(function(ok,no){function ya(){no(new Error('abort'))}if(s.aborted)return ya();s.addEventListener('abort',ya);q.then(ok,no)})}
 function pide(u){if(pend)return pend;var ac=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ac)ac.abort()},5000);
  pend=of(u+'?n=16',{cache:'no-store',signal:ac?ac.signal:undefined}).then(function(r){return r.json()}).then(function(j){clearTimeout(t);nums=j&&j.num||[];numsT=Date.now();pend=null},function(e){clearTimeout(t);pend=null;throw e});return pend}
-function num(u){if(nums.length&&Date.now()-numsT<90000)return Promise.resolve(nums.shift());nums=[];return pide(u).then(function(){return nums.shift()||''})}
+function num(u,v){if(nums.length&&Date.now()-numsT<90000)return Promise.resolve(nums.shift());nums=[];return pide(u).then(function(){return nums.length?nums.shift():(v||0)<8?num(u,(v||0)+1):''})}
 function firma(m,p,n){return t55hex(t55hmac(K,t55bytes(m+'\n'+p+'\n'+n)))}
 function nuestra(u){var p;try{p=new URL(u,location.href)}catch(e){return null}if(p.origin!=location.origin)return null;var r=p.pathname+p.search;
  if(p.pathname.indexOf('/s/')!=0&&p.pathname.indexOf('/e/')!=0)return null;if(/^\/[se]\/api\/num$/.test(p.pathname))return null;return r}

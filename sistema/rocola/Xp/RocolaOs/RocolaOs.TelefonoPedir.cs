@@ -171,7 +171,7 @@ namespace Rocola
                 for (int j = 0; j < l.Count - queda; j++) d.Remove(l[j].Key);
             }
         }
-        private sealed class TfDeshacer { internal PlayItem It; internal int Indice; internal bool Devuelto; internal long Hasta; internal string Titulo = ""; internal InfRechazo Rechazo; }
+        private sealed class TfDeshacer { internal PlayItem It; internal int Indice; internal bool Devuelto; internal long Queda, Hasta; internal string Titulo = ""; internal InfRechazo Rechazo; }
         private TfDeshacer tfDeshacer;
 
         // (la 59) el nombre como se lee en la rocola, sin el numero de pista del archivo («03 - Titulo»). SOLO para lo que se manda al telefono: ni el titulo guardado ni las claves cambian
@@ -595,7 +595,7 @@ namespace Rocola
             RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente();
             bool devuelve = !deTel && !casa;
             if (devuelve) RocolaOsDevuelvePagada(); else { UpdateCredits(); SaveState(); }
-            tfDeshacer = new TfDeshacer { It = it, Indice = i, Devuelto = devuelve, Hasta = Environment.TickCount64 + RocolaOsTelefonoPedir.DeshacerSeg * 1000L, Titulo = titulo, Rechazo = rechazo };
+            tfDeshacer = new TfDeshacer { It = it, Indice = i, Devuelto = devuelve, Queda = credits - statsCreditsAdded, Hasta = Environment.TickCount64 + RocolaOsTelefonoPedir.DeshacerSeg * 1000L, Titulo = titulo, Rechazo = rechazo };
             ShowToast("Se quitó «" + titulo + "» de la fila" + (devuelve ? ": crédito devuelto" : ""), System.Drawing.Color.FromArgb(200, 130, 35));
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» quito de la fila «" + titulo + "» (lugar " + (i + 1) + ", " + TfDeQuien(it) + "): " + (devuelve ? "el credito volvio a la rocola" : "no se devuelve nada (la puso un telefono o la casa)") + "; creditos " + credits);
             return TfRespuesta("\"resultado\":{\"ok\":true}");
@@ -610,7 +610,8 @@ namespace Rocola
             if (d.Indice <= 0 && !RocolaOsTfSueltaRelevo()) { codigo = 409; mal = "La que suena está por acabar: espera un momento."; return null; }
             if (d.Devuelto)
             {
-                if (credits <= 0) { tfDeshacer = null; codigo = 409; mal = "El crédito que se devolvió ya se usó: no se puede deshacer."; return null; }
+                // (la 65) la misma cuenta que «Regresar»: con solo mirar si habia alguno, se le quitaba al que echo su moneda despues de que otro gasto el devuelto
+                if (credits <= 0 || credits - statsCreditsAdded < d.Queda) { tfDeshacer = null; codigo = 409; mal = "El crédito que se devolvió ya se usó: no se puede deshacer."; return null; }
                 credits--;   // el credito que volvio a la rocola se toma otra vez: la cancion sigue pagada una sola vez
                 UpdateCredits();
                 RocolaOsDiarioNoche.DevueltaDeshecha();   // (la 59, ERRORES-59 punto 27) y el diario de la noche ya no la cuenta como devuelta

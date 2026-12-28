@@ -226,7 +226,8 @@ namespace Rocola
         private bool RocolaOsInfYaNo(InfEleccion e)
         {
             if (e == null || rocolaOsInfTachadas.Contains(e.Pieza.Clave)) return true;
-            foreach (InfNo n in RocolaOsInfNoLista()) if ((n.Clave == e.Pieza.ArtKey || n.Clave == e.Pieza.Clave) && (n.Que != "hoy" || n.Dia == RocolaOsInfHoy)) return true;
+            string canta = RocolaOsInfCanta(e.Pieza);
+            foreach (InfNo n in RocolaOsInfNoLista()) if ((n.Clave == e.Pieza.ArtKey || n.Clave == e.Pieza.Clave || n.Clave == canta) && (n.Que != "hoy" || n.Dia == RocolaOsInfHoy)) return true;
             long hasta; if (rocolaOsInfRechazados.TryGetValue(e.Pieza.ArtKey, out hasta) && Environment.TickCount64 < hasta) return true;
             long corte = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - RocolaOsInfHistorialMs;
             foreach (InfVisto v in rocolaOsInfVistos) if (v.Ms >= corte && (v.Clave == e.Pieza.Clave || v.Llave == e.Pieza.Ruta)) return true;
@@ -361,26 +362,30 @@ namespace Rocola
         {
             InfPieza x;
             if (it == null || !rocolaOsInfMarcas.TryGetValue(it, out x) || x == null) return null;
-            InfRechazo rz = new InfRechazo { ArtKey = x.ArtKey };
+            // (la 65) «Artistas Varios» no es un artista: saltar una de un recopilatorio sacaba 2 h a TODOS los recopilatorios. De esas solo se quita esa cancion
+            bool varios = RocolaOsD59b.Generico(x.ArtKey);
+            InfRechazo rz = new InfRechazo { ArtKey = varios ? "" : x.ArtKey };
             rz.Habia = rocolaOsInfRechazados.TryGetValue(x.ArtKey, out rz.Antes);
+            if (varios && rocolaOsInfTachadas.Add(x.Clave)) rz.Tachada = x.Clave;
             double sesgoAntes = rocolaOsInfSesgo;
-            if (x.ArtKey.Length > 0) rocolaOsInfRechazados[x.ArtKey] = Environment.TickCount64 + RocolaOsInfRechazoMs;
+            if (x.ArtKey.Length > 0 && !varios) rocolaOsInfRechazados[x.ArtKey] = Environment.TickCount64 + RocolaOsInfRechazoMs;
             if (x.Conf >= 0.5f && x.Objetivo >= 0)
             {   // mas movida de lo que se buscaba y no gusto: un poco mas tranquilo (y al reves)
                 if (x.Intens > x.Objetivo + 0.05f) rocolaOsInfSesgo -= 0.06; else if (x.Intens < x.Objetivo - 0.05f) rocolaOsInfSesgo += 0.06;
                 rocolaOsInfSesgo = Math.Max(-0.25, Math.Min(0.25, rocolaOsInfSesgo));
             }
-            RocolaOs.Apunta(RocolaOsInfFuncion, "«" + x.Titulo + "» de «" + x.Artista + "» " + como + ": ese artista no vuelve en 2 h" + (Math.Abs(rocolaOsInfSesgo) > 0.001 ? "; el animo se corre " + D2(rocolaOsInfSesgo) : ""));
-            lock (rocolaOsInfCerrojo) { rocolaOsInfPensadas.RemoveAll(p => p.Pieza.ArtKey == x.ArtKey); rocolaOsInfPensadasVez++; }   // (solo las suyas)
+            RocolaOs.Apunta(RocolaOsInfFuncion, "«" + x.Titulo + "» de «" + x.Artista + "» " + como + (varios ? ": de un disco de varios; solo esa no vuelve" : ": ese artista no vuelve en 2 h") + (Math.Abs(rocolaOsInfSesgo) > 0.001 ? "; el animo se corre " + D2(rocolaOsInfSesgo) : ""));
+            if (!varios) lock (rocolaOsInfCerrojo) { rocolaOsInfPensadas.RemoveAll(p => p.Pieza.ArtKey == x.ArtKey); rocolaOsInfPensadasVez++; }   // (solo las suyas)
             rz.Sesgo = rocolaOsInfSesgo - sesgoAntes;
             return rz;
         }
         // (infinito-b8) lo que cambio un «quitar», para que «Deshacer» lo regrese
-        private sealed class InfRechazo { internal string ArtKey = ""; internal bool Habia; internal long Antes; internal double Sesgo; }
+        private sealed class InfRechazo { internal string ArtKey = "", Tachada; internal bool Habia; internal long Antes; internal double Sesgo; }
         private void RocolaOsInfPerdona(InfRechazo rz)
         {
             if (rz == null) return;
             if (rz.ArtKey.Length > 0) { if (rz.Habia) rocolaOsInfRechazados[rz.ArtKey] = rz.Antes; else rocolaOsInfRechazados.Remove(rz.ArtKey); }
+            if (rz.Tachada != null) rocolaOsInfTachadas.Remove(rz.Tachada);
             rocolaOsInfSesgo -= rz.Sesgo;
             RocolaOs.Apunta(RocolaOsInfFuncion, "se deshizo quitarla: ese artista vuelve a valer");
         }

@@ -18,6 +18,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 
 namespace Rocola
 {
@@ -100,7 +101,33 @@ namespace Rocola
             }
             if (!rocolaOsEstadoLeida) return false;
             if (nowPlaying == null && queue.Count == 0) { rocolaOsEstadoLeida = false; RestoreState(); return !stateRestored; }
+            if (RocolaOsEstadoNoCalla()) { RocolaOsEstadoJunta(); return !stateRestored; }
             return true;
+        }
+        // (con el infinito basta dejarle el hueco al acabar la que suena) con «Repetir la lista», la musica de la casa o una noche en que siempre hay algo en la fila, la
+        // rocola nunca queda callada: los creditos y la fila de antes no volvian en toda la noche. Se juntan con lo que hay, sin cortar la que suena: lo de antes
+        // delante (como lo guarda SaveState) y los creditos sumados
+        private bool RocolaOsEstadoNoCalla()
+        {
+            foreach (PlayItem q in queue) if (q != null && !RocolaOsInfEs(q)) return true;
+            return RocolaOsCasaReg.Es(nowPlaying) || (c59Repetir != 0 && C59DeTelefono(nowPlaying));
+        }
+        private void RocolaOsEstadoJunta()
+        {
+            if (TfPorAcabar() || !RocolaOsTfSueltaRelevo()) return;   // (la que sigue ya esta entrando: al segundo siguiente)
+            string[] antes = EstadoPorRestaurar();
+            rocolaOsEstadoLeida = false;
+            if (antes == null) { stateRestored = true; SaveState(); return; }   // (ya es de otro dia: no hay nada que juntar)
+            StringBuilder t = new StringBuilder();
+            foreach (string s in antes) t.Append(s.StartsWith("sonando=", StringComparison.Ordinal) ? "cola=" + s.Substring(8) : s).Append("\r\n");   // (lo que sonaba entonces espera su turno: nada se corta)
+            List<PlayItem> mia = new List<PlayItem>(queue); int cr = credits;
+            lock (estadoSolicitudLock) { System.Threading.Interlocked.Increment(ref estadoPedido); estadoUltimo = t.ToString(); }   // (RestoreState lo lee de aqui; al disco solo va lo ya junto, con SaveState)
+            queue.Clear(); credits = 0;
+            try { RestoreState(); }
+            finally { if (!stateRestored) { queue.Clear(); credits = 0; } credits += cr; queue.AddRange(mia); }   // (si fallo a medias, solo lo de ahora: lo de antes sigue guardado aparte, y al segundo siguiente se sumaria otra vez)
+            if (stateRestored) RocolaOs.Apunta(RocolaOsVida.Nombre, "se juntan los creditos y la fila de antes con lo de ahora: " + credits + " creditos y " + queue.Count + " en la fila");
+            else rocolaOsEstadoLeida = true;   // (aun falta otro disco)
+            UpdateCredits(); RefrescaCola(); PrecalientaSiguiente(); RocolaOsSpotifyPublicaSiguiente(); UpdateNowPlayingUI(); SaveState();
         }
 
         // g2601 y g2602: lo guardado, como LeeLineasSeguro; si esta cortado, la copia (si esta entera y es de la misma noche)

@@ -1109,13 +1109,20 @@ namespace Rocola
             if (estado == 0) noEstan.Add(p.Clave); else if (estado == -2) ped.Recientes.Add(p.Clave); else ped.BuscarOk = false;   // (-2: ya sono; en este pedido otra)
             return false;
         }
+        // (la 65) quien canta una de un recopilatorio («Varios»): lo leido de su etiqueta si ya se sabe (como «Esta no»), si no lo que diga; null si no es de un recopilatorio
+        private static string RocolaOsInfCanta(InfPieza p)
+        {
+            if (!RocolaOsD59b.Generico(p.ArtKey)) return null;
+            string k = RocolaOsInfArtKey(RocolaOsD59b.SinPista(RocolaOsD59b.De(p.Ruta) ?? p.Artista));
+            return k.Length > 0 ? k : null;
+        }
         // ¿puede sonar? (lo que NUNCA)
         // perdon: 0 nada; 1 se repite lo de hace mas de 3 horas; 2 tambien lo de las 3 horas (menos las 2 ultimas y lo que espera en la fila); 3 tambien
         // lo de los ultimos 3 artistas
         private static bool RocolaOsInfVale(InfPieza p, InfArtista a, InfPedido ped, bool regionalVale, List<InfSemilla> sem, int perdon = 0)
         {
             if (p.ArtKey.Length == 0 || p.TitKey.Length == 0) return false;
-            if (ped.Prohibidos.Count > 0 && (ped.Prohibidos.Contains(p.ArtKey) || ped.Prohibidos.Contains(p.Clave))) return false;
+            if (ped.Prohibidos.Count > 0 && (ped.Prohibidos.Contains(p.ArtKey) || ped.Prohibidos.Contains(p.Clave) || ped.Prohibidos.Contains(RocolaOsInfCanta(p)))) return false;
             HashSet<string> rec = perdon == 0 ? ped.Recientes : perdon == 1 ? ped.Recientes3 : ped.MuyRecientes;
             if (rec.Contains(p.Clave) || (p.Ruta != null && rec.Contains(p.Ruta)) || (p.Uri != null && rec.Contains(p.Uri))) return false;
             if (perdon < 3) foreach (string u in ped.UltimosArtistas) if (u == p.ArtKey) return false;

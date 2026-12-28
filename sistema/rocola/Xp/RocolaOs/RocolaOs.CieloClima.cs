@@ -347,13 +347,18 @@ namespace Rocola
             int espera = Environment.GetEnvironmentVariable("ROCOLA_CLIMA_YA") != null ? 0 : 20;   // que arranque primero lo demas
             for (int s = 0; s < espera * 2 && !paraHilo; s++) { paraEvento.Wait(500); RevisaFechas(); }
             long proximoClima = 0, ultimoLugar = -3600000;   // (la 65, D-5) por el reloj que no se corrige: si la hora estaba adelantada y se arreglaba sola, no se pedia el clima hasta alcanzarla
-            double laAntes = double.NaN, loAntes = double.NaN;
+            double laAntes = double.NaN, loAntes = double.NaN; long relojAntes = long.MinValue;
             while (!paraHilo)
             {
                 try
                 {
                     RevisaFechas();
                     DateTime ahora = DateTime.UtcNow;
+                    // (la 65) la hora salto mas de una hora (la rocola prendio sin hora y se acaba de poner): lo que fallo antes se vuelve a pedir ya, como antes de contar por
+                    // el reloj que no se corrige; si no, el lugar que no se pudo pedir con la hora de 2000 esperaba una hora entera, y sin el lugar no hay clima
+                    long corre = ahora.Ticks / TimeSpan.TicksPerMillisecond - Environment.TickCount64;
+                    if (relojAntes != long.MinValue && Math.Abs(corre - relojAntes) > 3600000) { ultimoLugar = -3600000; proximoClima = 0; }
+                    relojAntes = corre;
                     bool cielo = FuncionVa("cielo"), clima = FuncionVa("clima");
                     // el lugar: solo si alguna idea lo usa (el sol y la luna de DN1-DN6, el filo de luz VI5, el clima), con ciudad_bar=0 y sin
                     // ROCOLA_CIUDAD; una vez por semana, como mucho un intento por hora

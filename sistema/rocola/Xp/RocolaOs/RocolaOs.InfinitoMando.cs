@@ -39,9 +39,9 @@ namespace Rocola
             rocolaOsInfNo = new List<InfNo>();
             try
             {
-                string ruta = RocolaOs.Datos(RocolaOsInfArchivoNo);
-                if (File.Exists(ruta))
-                    foreach (string r in File.ReadAllLines(ruta, Encoding.UTF8))
+                string[] rs = RocolaOsLeeLineas(RocolaOs.Datos(RocolaOsInfArchivoNo));   // (la 65: con su .bak si no se puede leer; antes quedaba vacia y la siguiente «Esta no» borraba las demas)
+                if (rs != null)
+                    foreach (string r in rs)
                     {
                         string[] c = r.Split('\t');
                         if (c.Length >= 4 && r[0] != '#') rocolaOsInfNo.Add(new InfNo { Que = c[0], Clave = c[1].Replace('|', '\n'), Texto = c[2], Dia = c[3] });
@@ -121,9 +121,15 @@ namespace Rocola
             if (TfEsOtra(p.Dato("cual"), TfTitulo(n))) return p.No(409, "Esa ya no suena.");
             RocolaOsInfMiraLoQueSuena();   // (apunta la que suena antes de saltarla)
             List<InfNo> l = RocolaOsInfNoLista();
-            string clave = que == "cancion" ? x.Clave : x.ArtKey;
+            string clave = que == "cancion" ? x.Clave : x.ArtKey, texto = que == "cancion" ? x.Titulo + " · " + x.Artista : x.Artista;
+            if (que != "cancion" && RocolaOsD59b.Generico(x.ArtKey))
+            {   // (la 65) una de un recopilatorio: su artista es el que canta, no «Varios» (se quedaban fuera TODOS los recopilatorios, y con «nunca», para siempre); si no se sabe, solo esa cancion
+                string canta = RocolaOsD59bArtista(n, x.Artista);
+                if (!RocolaOsD59b.Generico(canta)) { clave = RocolaOsInfArtKey(canta); texto = canta; }
+                else { clave = x.Clave; texto = x.Titulo + " · " + x.Artista; if (que == "nunca") que = "cancion"; }
+            }
             l.RemoveAll(v => v.Clave == clave || (v.Que == "hoy" && v.Dia != RocolaOsInfHoy));
-            l.Add(new InfNo { Que = que, Clave = clave, Texto = que == "cancion" ? x.Titulo + " · " + x.Artista : x.Artista, Dia = RocolaOsInfHoy });
+            l.Add(new InfNo { Que = que, Clave = clave, Texto = texto, Dia = RocolaOsInfHoy });
             RocolaOsInfNoGuarda();
             rocolaOsInfTachadas.Add(x.Clave);
             RocolaOsInfRechazaNada();

@@ -37,6 +37,7 @@ namespace Rocola
             internal readonly HashSet<string> Canciones = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             internal readonly HashSet<string> Discos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             internal readonly HashSet<string> Spotify = new HashSet<string>(StringComparer.Ordinal);
+            internal long MalaMs; internal readonly List<string> Malos = new List<string>();   // (la 65) lo que no se pudo leer (y cuando): se vuelve a leer a los 2 s
         }
         private static readonly object cj = new object();
         private static volatile Foto foto;
@@ -45,14 +46,14 @@ namespace Rocola
         private static Foto F()
         {
             Foto f = foto;
-            if (f != null) return f;
+            if (f != null && (f.MalaMs == 0 || Environment.TickCount64 - f.MalaMs < 2000)) return f;
             lock (cj)
             {
-                if (foto != null) return foto;
+                if (foto != null && (foto.MalaMs == 0 || Environment.TickCount64 - foto.MalaMs < 2000)) return foto;
                 f = new Foto();
                 try
                 {
-                    foreach (string l in RocolaOsDueno.Lee(RocolaOsDueno.Datos(ArchivoEscondidas)))
+                    foreach (string l in Renglones(ArchivoEscondidas, f))
                     {
                         string[] c = l.Split('|');
                         if (c.Length < 6 || c[0] != "E" || c[1].Length != 1 || c[2].Length == 0) continue;
@@ -61,7 +62,7 @@ namespace Rocola
                         if (Esta(f, e.Tipo, e.Ref)) continue;
                         Pon(f, e);
                     }
-                    foreach (string l in RocolaOsDueno.Lee(RocolaOsDueno.Datos(ArchivoJuntados)))
+                    foreach (string l in Renglones(ArchivoJuntados, f))
                     {
                         string[] c = l.Split('|');
                         if (c.Length >= 5 && c[0] == "J" && c[1].Length > 0 && c[2].Trim().Length > 0)
@@ -79,6 +80,14 @@ namespace Rocola
                 return f;
             }
         }
+        private static string[] Renglones(string archivo, Foto f)
+        {
+            try { string r = RocolaOsDueno.Datos(archivo); if (File.Exists(r)) return File.ReadAllLines(r); }
+            catch (Exception ex) { f.MalaMs = Math.Max(1, Environment.TickCount64); f.Malos.Add(archivo); RocolaOs.Falla(RocolaOsDueno.Bitacora, "leer " + archivo, ex); }
+            return new string[0];
+        }
+        // (la 65; con cj) la foto para CAMBIARLA: si la lectura habia fallado, se lee otra vez
+        private static Foto ParaCambiar() { if (foto != null && foto.MalaMs != 0) foto = null; return F(); }
         private static bool Esta(Foto f, char tipo, string r)
         {
             return tipo == 'c' ? f.Canciones.Contains(r) : tipo == 'd' ? f.Discos.Contains(r) : f.Spotify.Contains(r);
@@ -101,6 +110,10 @@ namespace Rocola
                 j.Append('\n');
             }
             foreach (KeyValuePair<string, string> d in f.Distintos) j.Append("D|").Append(d.Key).Append('|').Append(d.Value).Append('\n');
+            // (la 65) lo de antes no se pudo leer: se aparta en vez de pisarlo (se guardaba solo lo nuevo y todo lo escondido y lo juntado se perdia)
+            if (foto != null)
+                foreach (string a in foto.Malos)
+                    try { string r = RocolaOsDueno.Datos(a); if (File.Exists(r)) File.Move(r, r + ".no-se-lee", true); } catch { }
             RocolaOsDueno.Escribe(RocolaOsDueno.Datos(ArchivoEscondidas), e.ToString());
             RocolaOsDueno.Escribe(RocolaOsDueno.Datos(ArchivoJuntados), j.ToString());
         }
@@ -142,7 +155,7 @@ namespace Rocola
         {
             lock (cj)
             {
-                Foto f = F();
+                Foto f = ParaCambiar();
                 if (Esta(f, tipo, r)) return false;
                 Foto n = Copia(f);
                 Pon(n, new RocolaOsEscondida { Tipo = tipo, Ref = r, Titulo = titulo ?? "", Artista = artista ?? "", Dia = RocolaOsDueno.Dia(ahora) });
@@ -153,7 +166,7 @@ namespace Rocola
         {
             lock (cj)
             {
-                Foto f = F();
+                Foto f = ParaCambiar();
                 RocolaOsEscondida e = f.Escondidas.Find(x => x.Tipo == tipo && string.Equals(x.Ref, r, tipo == 's' ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase));
                 if (e == null) return null;
                 Foto n = new Foto();
@@ -171,7 +184,7 @@ namespace Rocola
             if (string.IsNullOrEmpty(clave) || string.IsNullOrWhiteSpace(nombre)) return false;
             lock (cj)
             {
-                Foto f = F();
+                Foto f = ParaCambiar();
                 Foto n = new Foto();
                 foreach (RocolaOsEscondida e in f.Escondidas) Pon(n, e);
                 foreach (RocolaOsJuntado j in f.Juntados) if (j.Clave != clave) { n.Juntados.Add(j); n.Alias[j.Clave] = j.Nombre; }
@@ -187,7 +200,7 @@ namespace Rocola
         {
             lock (cj)
             {
-                Foto f = F();
+                Foto f = ParaCambiar();
                 RocolaOsJuntado quitado = f.Juntados.Find(x => x.Clave == clave);
                 Foto n = new Foto();
                 foreach (RocolaOsEscondida e in f.Escondidas) Pon(n, e);

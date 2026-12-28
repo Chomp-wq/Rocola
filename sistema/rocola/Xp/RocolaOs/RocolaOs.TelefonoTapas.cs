@@ -28,7 +28,7 @@ namespace Rocola
         private const int TopeIds = 2000, TopeChicas = 160, TopeGrandes = 12, TopeEspera = 48, EsperaMs = 300;
         private const long FalloMs = 600000;
 
-        private sealed class Tapa { internal string Ruta; internal RocolaOsSpotifyPista Sp; }
+        private sealed class Tapa { internal string Ruta; internal RocolaOsSpotifyPista Sp; internal long Uso; }
         private static readonly object cj = new object();
         private static readonly Dictionary<string, Tapa> ids = new Dictionary<string, Tapa>(StringComparer.Ordinal);
         private static readonly Dictionary<string, byte[]> hechas = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -39,6 +39,7 @@ namespace Rocola
         private static readonly AutoResetEvent hay = new AutoResetEvent(false);
         internal static long Leidas, Servidas, AunNo;   // (para las pruebas y la medida)
 
+        private static long usos;   // (con cj)
         // el id de una portada (la misma ruta da siempre el mismo id en esta sesion); "" sin portada
         internal static string Apunta(string ruta, RocolaOsSpotifyPista sp)
         {
@@ -47,9 +48,16 @@ namespace Rocola
             lock (cj)
             {
                 Tapa t;
-                if (ids.TryGetValue(id, out t)) { if (sp != null && t.Sp == null) t.Sp = sp; return id; }
-                if (ids.Count >= TopeIds) ids.Clear();   // (se vuelven a apuntar solas: la fila en cada foto del estado, los resultados en la siguiente busqueda)
-                ids[id] = new Tapa { Ruta = ruta, Sp = sp };
+                if (ids.TryGetValue(id, out t)) { t.Uso = ++usos; if (sp != null && t.Sp == null) t.Sp = sp; return id; }
+                // (la 65) lleno: se van las 500 que hace mas que nadie ensena. Antes se borraban todas, y las portadas que un telefono aun pedia de lo que tenia en
+                // pantalla daban «no» hasta buscar otra vez
+                if (ids.Count >= TopeIds)
+                {
+                    List<KeyValuePair<string, Tapa>> l = new List<KeyValuePair<string, Tapa>>(ids);
+                    l.Sort((a, b) => a.Value.Uso.CompareTo(b.Value.Uso));
+                    for (int i = 0; i < TopeIds / 4; i++) ids.Remove(l[i].Key);
+                }
+                ids[id] = new Tapa { Ruta = ruta, Sp = sp, Uso = ++usos };
             }
             return id;
         }

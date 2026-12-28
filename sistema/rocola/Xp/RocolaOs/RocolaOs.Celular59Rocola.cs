@@ -124,7 +124,7 @@ namespace Rocola
 
         // ---------------------------------------------------------------- se cerro bien la vez pasada?
         private const string C59Abierta = "rocola_c59_abierta.txt";
-        private string c59CaidaTexto; private DateTime c59CaidaCuando;
+        private string c59CaidaTexto; private DateTime c59CaidaCuando; private long c59CaidaMs;
         private static string C59Arranque() { try { return File.ReadAllText("/proc/sys/kernel/random/boot_id").Trim(); } catch { return "?"; } }
         private static void C59MarcaAbierta(bool abierta)
         {
@@ -144,7 +144,7 @@ namespace Rocola
                     string[] c = l[0].Split(' ');
                     if (c.Length >= 3 && c[0] == "abierta")
                     {
-                        c59CaidaCuando = DateTime.Now;
+                        c59CaidaCuando = DateTime.Now; c59CaidaMs = Environment.TickCount64;
                         c59CaidaTexto = c[1] == C59Arranque() ? "La rocola se cerró sola y se volvió a abrir" : "La rocola se reinició sola o se fue la luz";
                     }
                 }
@@ -191,7 +191,7 @@ namespace Rocola
                 {
                     if (!l.StartsWith("ultima=", StringComparison.Ordinal) || l.IndexOf("cuelgue", StringComparison.Ordinal) < 0 || l.Length < 23) continue;
                     DateTime t;
-                    if (DateTime.TryParseExact(l.Substring(7, 16), "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out t) && (ahora - t).TotalHours < 12)
+                    if (DateTime.TryParseExact(l.Substring(7, 16), "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out t) && Math.Abs((ahora - t).TotalHours) < 12)
                         c59VigAviso = new C59Aviso { Id = "cuelgue-" + t.ToString("MMddHHmm", CultureInfo.InvariantCulture), Texto = "Se congeló y se volvió a abrir sola a las " + C59Hora(t), Mas = "No hace falta hacer nada. Si pasa seguido, manda la bitácora." };
                 }
             }
@@ -215,8 +215,8 @@ namespace Rocola
                 C59MiraRun(ahora);
                 if (c59VigAviso != null) r.Add(c59VigAviso);
                 if (c59SinMusica) r.Add(new C59Aviso { Id = "sin-musica", Tono = "mal", Texto = "La rocola no encontró la carpeta de música", Mas = "Apaga y prende la rocola; si sigue igual, revisa el disco." });
-                if (c59CaidaTexto != null && (ahora - c59CaidaCuando).TotalHours < 12)
-                    r.Add(new C59Aviso { Id = "caida-" + c59CaidaCuando.ToString("MMddHHmm", CultureInfo.InvariantCulture), Texto = c59CaidaTexto + " a las " + C59Hora(c59CaidaCuando), Mas = "No hace falta hacer nada. Si pasa seguido, manda la bitácora." });
+                if (c59CaidaTexto != null && Environment.TickCount64 - c59CaidaMs < 12 * 3600000L)   // (la 65: por el reloj que no se corrige; con la hora adelantada al abrir y luego corregida, el aviso duraba todo ese adelanto y decia otra hora)
+                    r.Add(new C59Aviso { Id = "caida-" + c59CaidaCuando.ToString("MMddHHmm", CultureInfo.InvariantCulture), Texto = c59CaidaTexto + " a las " + C59Hora(ahora.AddMilliseconds(c59CaidaMs - Environment.TickCount64)), Mas = "No hace falta hacer nada. Si pasa seguido, manda la bitácora." });
                 r.RemoveAll(a => C59Oculto(a.Id));
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "los avisos del celular nuevo", ex); }

@@ -611,6 +611,13 @@ namespace Rocola
                     alpha.Locales.Count == 1 && alpha.Locales[0].ArtKey == alpha.Key && varios.Locales.Count == 1 && uno.Parecidos != null && uno.Parecidos.Count == 2 && alpha.Parecidos.Count == 0 && rx.ConMusica.Contains(alpha));
             }
 
+            // (la 65) «Nunca este artista» de una de «Varios»: fuera lo suyo de cualquier recopilatorio, no todos los recopilatorios
+            {
+                Func<string, string, InfPieza> v = (t, a) => new InfPieza { Titulo = t, Artista = a, ArtKey = RocolaOsInfArtKey("Varios"), TitKey = RocolaOsInfTitKey(t), Ruta = "/m/" + t + ".mp3" };
+                string c1 = RocolaOsInfCanta(v("Oye Como Va", "Santana")), c2 = RocolaOsInfCanta(v("Otra", "Varios")), c3 = RocolaOsInfCanta(new InfPieza { Artista = "Santana", ArtKey = RocolaOsInfArtKey("Santana") });
+                InfSi("«Nunca este artista» de un recopilatorio: la canta «" + c1 + "»; sin saberlo, «" + c2 + "»; una de su disco, su clave de siempre (" + (c3 == null) + ")", c1 == RocolaOsInfArtKey("Santana") && c2 == RocolaOsInfArtKey("Varios") && c3 == null);
+            }
+
             // ---------- LA FILA
             // (bug infinito-2) «NO REPETIR LA ULTIMA» con lo del infinito esperando en la fila: cuenta la pagada que suena (o la pagada de la fila)
             {

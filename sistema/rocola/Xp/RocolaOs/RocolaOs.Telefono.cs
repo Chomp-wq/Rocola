@@ -114,7 +114,7 @@ namespace Rocola
         {
             lock (cerrojo)
             {
-                if (lista != null) return;
+                if (lista != null && (!leidaMal || Environment.TickCount64 < releeMs)) return;
                 List<RocolaOsTelefonoEnlazado> l = new List<RocolaOsTelefonoEnlazado>();
                 try
                 {
@@ -128,10 +128,23 @@ namespace Rocola
                             if (l.Count < Maximo) l.Add(new RocolaOsTelefonoEnlazado { Hash = c[0], Nombre = LimpiaNombre(c[1]), Creado = cr, Ultima = ul, Banderas = c.Length >= 5 ? RocolaOsTelefonoEnlazado.LimpiaBanderas(c[4]) : "" });
                         }
                 }
-                catch (Exception ex) { RocolaOs.Falla(Nombre, "leer " + ArchivoLlaves, ex); }
-                lista = l;
+                catch (Exception ex)
+                {
+                    // (la 65) la lectura fallo (el disco, la memoria): la lista vacia no es «ningun telefono». Se vuelve a leer a los 2 s; antes quedaban todos fuera hasta
+                    // reabrir, y al enlazar uno nuevo se guardaba solo ese: los demas se perdian
+                    RocolaOs.Falla(Nombre, "leer " + ArchivoLlaves, ex);
+                    if (!leidaMal) malDesdeMs = Environment.TickCount64;
+                    leidaMal = true; releeMs = Environment.TickCount64 + 2000;
+                    if (lista == null) lista = new List<RocolaOsTelefonoEnlazado>();
+                    return;
+                }
+                if (leidaMal && lista != null) foreach (RocolaOsTelefonoEnlazado t in lista) { l.RemoveAll(x => x.Hash == t.Hash || string.Equals(x.Nombre, t.Nombre, StringComparison.OrdinalIgnoreCase)); l.Add(t); }   // (los enlazados mientras no se podia leer)
+                bool nuevos = leidaMal && lista != null && lista.Count > 0;
+                leidaMal = false; lista = l;
+                if (nuevos) Guarda();
             }
         }
+        private static bool leidaMal; private static long releeMs, malDesdeMs;   // (con el cerrojo)
         // (con el cerrojo puesto) solo se copia la lista a un texto con su numero; la escritura va FUERA (Vuelca), con su propio cerrojo
         private static string textoPendiente; private static long seqPendiente, seqEscrita;
         private static readonly object cerrojoEscritura = new object();
@@ -148,7 +161,18 @@ namespace Rocola
             lock (cerrojoEscritura)
             {
                 string texto; long seq;
-                lock (cerrojo) { texto = textoPendiente; seq = seqPendiente; }
+                lock (cerrojo)
+                {
+                    // (sin haber leido los de antes no se guarda nada encima: se junta todo en cuanto se pueda leer; si en un minuto no hay manera, se aparta y se sigue)
+                    if (leidaMal) { releeMs = 0; Carga(); }
+                    if (leidaMal)
+                    {
+                        if (Environment.TickCount64 - malDesdeMs < 60000) return;
+                        try { File.Move(ArchivoRuta, ArchivoRuta + ".no-se-lee", true); } catch { return; }
+                        leidaMal = false;
+                    }
+                    texto = textoPendiente; seq = seqPendiente;
+                }
                 if (texto == null || seq <= seqEscrita) return;
                 try
                 {
