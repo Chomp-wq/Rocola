@@ -138,6 +138,8 @@ namespace Rocola
                 if (para.Length >= 3) qs = para;
             }
             catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "interpretar lo escrito", ex); }
+            RocolaOsPlan65 p65 = RocolaOsO65De(consulta);
+            if (p65 != null && p65.ParaSpotify != null) qs = p65.ParaSpotify;   // (la 65) sin las palabras de tipo ni el relleno
             rocolaOsSpConsulta = qs;
             // ya se sabe: lo contestado para lo corregido o, si no, para lo escrito tal cual (el diccionario aprende: la 2.a vez que se teclea «quinteto» ya se completa a
             // «Quinteto ...» y lo guardado de la 1.a es de «quinteto»)
@@ -222,17 +224,18 @@ namespace Rocola
         // LA MISMA LISTA SI NADA CAMBIO: al volver al buscador de una pared o de un disco (REGRESAR) se vuelve a buscar lo escrito, y lo aprendido entre tanto (un artista de Spotify
         // ya conocido va primero, B6) podria reordenar las tarjetas: «la misma eleccion» ya no seria la misma tarjeta. Con lo escrito, lo del disco y la respuesta de Spotify
         // iguales, se da la lista que ya se ensenaba (y su cuenta).
-        private string rocolaOsSpEstEscrito; private RocolaOsSpotifyCatalogoBusqueda rocolaOsSpEstB; private SearchItem[] rocolaOsSpEstXp; private List<SearchItem> rocolaOsSpEstM; private int rocolaOsSpEstN;
+        private string rocolaOsSpEstEscrito; private RocolaOsSpotifyCatalogoBusqueda rocolaOsSpEstB; private SearchItem[] rocolaOsSpEstXp; private List<SearchItem> rocolaOsSpEstM; private int rocolaOsSpEstN; private int[] rocolaOsSpEstF65;
         private List<SearchItem> RocolaOsSpotifyMezcla2Estable(List<SearchItem> xp, RocolaOsSpotifyCatalogoBusqueda b, string escrito, bool llegada, out int nSp)
         {
-            if (!llegada && b != null && rocolaOsSpEstM != null && ReferenceEquals(rocolaOsSpEstB, b) && rocolaOsSpEstEscrito == escrito && rocolaOsSpEstXp.Length == xp.Count)
+            string claveEst = rocolaOsF65 == 0 ? escrito : escrito + "\t" + rocolaOsF65;   // (la 65: cada filtro, su lista)
+            if (!llegada && b != null && rocolaOsSpEstM != null && ReferenceEquals(rocolaOsSpEstB, b) && rocolaOsSpEstEscrito == claveEst && rocolaOsSpEstXp.Length == xp.Count)
             {
                 bool igual = true;
                 for (int i = 0; i < xp.Count && igual; i++) igual = ReferenceEquals(rocolaOsSpEstXp[i], xp[i]);
-                if (igual) { nSp = rocolaOsSpEstN; return new List<SearchItem>(rocolaOsSpEstM); }
+                if (igual) { nSp = rocolaOsSpEstN; rocolaOsSpEstF65.CopyTo(rocolaOsF65Sp, 0); return new List<SearchItem>(rocolaOsSpEstM); }
             }
             List<SearchItem> m = RocolaOsSpotifyMezcla2(xp, b, escrito, llegada, out nSp);
-            if (b != null) { rocolaOsSpEstB = b; rocolaOsSpEstEscrito = escrito; rocolaOsSpEstXp = xp.ToArray(); rocolaOsSpEstM = new List<SearchItem>(m); rocolaOsSpEstN = nSp; }
+            if (b != null) { rocolaOsSpEstB = b; rocolaOsSpEstEscrito = claveEst; rocolaOsSpEstXp = xp.ToArray(); rocolaOsSpEstM = new List<SearchItem>(m); rocolaOsSpEstN = nSp; if (rocolaOsSpEstF65 == null) rocolaOsSpEstF65 = new int[4]; if (rocolaOsF65Sp != null) rocolaOsF65Sp.CopyTo(rocolaOsSpEstF65, 0); }
             return m;
         }
 
@@ -240,6 +243,7 @@ namespace Rocola
         private sealed class RocolaOsSpCand
         {
             internal SearchItem It; internal int Tipo, Orden; internal double Rel, Pts, Mezcla; internal string Id, Nombre; internal string[] ArtistaIds;
+            internal bool Faltan, SinFoto, Conocido; internal int Puesto;   // (la 65)
         }
         // LOS PUNTOS DE UNA COSA DE SPOTIFY FRENTE A LO TUYO (el orden de memoria): su relevancia entera y su «fama» (el puesto en la respuesta, hasta 150) llevada a 20
         // como mucho, por debajo de los 25 de lo tuyo; un artista conserva sus 40 de artista (los mismos que lleva un artista tuyo)
@@ -303,6 +307,10 @@ namespace Rocola
                 for (int i = k; i < N; i++) con.Add(xp[i]);
                 return con;
             }
+            RocolaOsPlan65 p65 = RocolaOsO65De(escrito);   // (la 65) el plan de esta busqueda (null con la clave apagada: todo como la 64)
+            // (la 65) con dos nombres, tambien lo que ya se tenga EN MEMORIA de cada uno por separado (sin pedir nada)
+            RocolaOsSpotifyCatalogoBusqueda b0 = b;
+            if (p65 != null) b = RocolaOsO65Junta(p65, b);
             // --- lo de Spotify: lo que ya esta, las repetidas con lo tuyo y los artistas que son tuyos no entran ---
             HashSet<string> yaVan = null;
             foreach (SearchItem it in xp)
@@ -339,7 +347,11 @@ namespace Rocola
             for (int i = 0; i < nc; i++) cosas[i] = new B2Cosa { Tipo = 2, Titulo = cs[i].Titulo, Artista = cs[i].Artista, Disco = cs[i].Disco, Puesto = csPuesto[i] };
             for (int i = 0; i < nd; i++) cosas[nc + i] = new B2Cosa { Tipo = 1, Titulo = b.Discos[i].Nombre, Artista = b.Discos[i].Artista, Puesto = i };
             for (int i = 0; i < na; i++) cosas[nc + nd + i] = new B2Cosa { Tipo = 0, Titulo = ars[i].Nombre, Puesto = arsPuesto[i] };
-            B2Puntos[] pt = RocolaOsBuscador2.Puntua(escrito, cosas);
+            B2Puntos[] pt = RocolaOsBuscador2.Puntua(p65 != null && (p65.Dos || p65.Pref >= 0) ? p65.Q : escrito, cosas);
+            if (p65 != null && p65.Dos) RocolaOsO65PuntosDos(p65, cosas, pt);   // (la 65) lo que es de uno de los dos nombres entra
+            int f65 = p65 != null ? rocolaOsF65 : 0;
+            int maxCan = p65 != null && (p65.Dos || f65 != 0) ? 10 : RocolaOsSpCancionesMax, maxDis = p65 != null && (p65.Dos || f65 != 0) ? 10 : RocolaOsSpDiscosMax, maxArt = f65 != 0 ? 10 : RocolaOsSpotifyArtistasMax;
+            if (p65 != null && p65.Mejor) RocolaOsO65SinRepetidas(cosas, pt);   // (la 65: lo repetido sale una vez, el tuyo)
             double mejorTodo = mejor;
             for (int i = 0; i < pt.Length; i++) if (pt[i].Casa && pt[i].Relevancia > mejorTodo) mejorTodo = pt[i].Relevancia;
             // entra lo que casa y tiene relevancia (la de siempre: 0,5; y no mas de «Dudoso» bajo la mejor de todo, lo del disco incluido) o es exacto
@@ -349,32 +361,33 @@ namespace Rocola
             };
             List<RocolaOsSpCand> sp = new List<RocolaOsSpCand>();
             int orden = 0, nCan = 0, nDis = 0, nArt = 0;
-            for (int i = 0; i < nc && nCan < RocolaOsSpCancionesMax; i++)
+            for (int i = 0; i < nc && nCan < maxCan; i++)
             {
                 if (!entra(i)) continue;
                 RocolaOsSpotifyCatalogoCancion c = cs[i];
                 Album a = RocolaOsSpotifyCatalogoDiscoDe(c); Track t = RocolaOsSpotifyCatalogoPista(c);
-                sp.Add(new RocolaOsSpCand { Tipo = 2, Orden = orden++, Rel = pt[i].Relevancia, Pts = pt[i].Puntos, Id = c.Uri, ArtistaIds = c.ArtistaIds,
+                sp.Add(new RocolaOsSpCand { Tipo = 2, Orden = orden++, Faltan = pt[i].Faltan, Puesto = csPuesto[i], Conocido = p65 != null && RocolaOsO65Conocido(b, c.ArtistaIds), Rel = pt[i].Relevancia, Pts = pt[i].Puntos, Id = c.Uri, ArtistaIds = c.ArtistaIds,
                     It = new SearchItem { Kind = 2, Display = (c.Artista.Length > 0 ? c.Artista + " - " : "") + c.Titulo, Key = "", AlbumRef = a, TrackRef = t } });
                 nCan++;
             }
             HashSet<SearchItem> discosSp = new HashSet<SearchItem>();
-            for (int i = 0; i < nd && nDis < RocolaOsSpDiscosMax; i++)
+            for (int i = 0; i < nd && nDis < maxDis; i++)
             {
                 if (!entra(nc + i)) continue;
                 RocolaOsSpotifyCatalogoDisco d = b.Discos[i];
                 Album a = RocolaOsSpotifyCatalogoAlbum(d);
                 SearchItem it = new SearchItem { Kind = 1, Display = (d.Artista.Length > 0 ? d.Artista + " - " : "") + d.Nombre, Key = "", AlbumRef = a };
                 discosSp.Add(it);
-                sp.Add(new RocolaOsSpCand { Tipo = 1, Orden = orden++, Rel = pt[nc + i].Relevancia, Pts = pt[nc + i].Puntos, Id = d.Id, It = it });
+                sp.Add(new RocolaOsSpCand { Tipo = 1, Orden = orden++, Faltan = pt[nc + i].Faltan, Puesto = i, Conocido = p65 != null && RocolaOsO65ConocidoNombre(b, d.Artista), Rel = pt[nc + i].Relevancia, Pts = pt[nc + i].Puntos, Id = d.Id, It = it });
                 nDis++;
             }
-            for (int i = 0; i < na && nArt < RocolaOsSpotifyArtistasMax; i++)
+            for (int i = 0; i < na && nArt < maxArt; i++)
             {
                 if (!entra(nc + nd + i)) continue;
                 RocolaOsSpotifyCatalogoArtista ar = ars[i];
                 Album a = RocolaOsSpotifyCatalogoArtistaAlbum(ar);
-                sp.Add(new RocolaOsSpCand { Tipo = 0, Orden = orden++, Rel = pt[nc + nd + i].Relevancia, Pts = pt[nc + nd + i].Puntos, Id = ar.Id, Nombre = ar.Nombre,
+                bool cono = p65 != null && RocolaOsO65Conocido(b, new[] { ar.Id });
+                sp.Add(new RocolaOsSpCand { Tipo = 0, Orden = orden++, Faltan = pt[nc + nd + i].Faltan, Puesto = arsPuesto[i], Conocido = cono, SinFoto = p65 != null && !cono && string.IsNullOrEmpty(ar.PortadaUrl), Rel = pt[nc + nd + i].Relevancia, Pts = pt[nc + nd + i].Puntos, Id = ar.Id, Nombre = ar.Nombre,
                     It = new SearchItem { Kind = 0, Display = ar.Nombre, Key = "", AlbumRef = a, Albums = new List<Album> { a } } });
                 nArt++;
             }
@@ -405,7 +418,7 @@ namespace Rocola
                 catch (Exception ex) { RocolaOs.Falla("spotify_catalogo", "el artista de lo escrito", ex); }
             }
             // «Todos los discos de «lo escrito»» (la pared con todos los discos de la busqueda): solo si algun disco de Spotify entro; va al final de lo de Spotify
-            SearchItem todos = discosSp.Count > 0 ? RocolaOsSpotifyParedesTodosTarjeta(b) : null;
+            SearchItem todos = discosSp.Count > 0 ? RocolaOsSpotifyParedesTodosTarjeta(b0) : null;
             List<SearchItem> m = new List<SearchItem>(N + sp.Count + 1);
             if (llegada)
             {   // las mejores en las casillas reservadas (detras de los fuertes), lo flojo del disco, y el resto de Spotify al final
@@ -451,6 +464,15 @@ namespace Rocola
                 }
             }
             nSp = sp.Count + (todos != null ? 1 : 0);
+            if (p65 != null)
+            {
+                int nCuenta = p65.Filtros ? RocolaOsO65CuentaSp(nc, b.Discos, ars, entra) : 0;   // («Todos los discos de...» no es un disco: no cuenta)
+                // (la 65) UN SOLO ORDEN NUEVO, salvo cuando llega la respuesta y alguien ya esta en las tarjetas: entonces nada de lo que ve cambia de sitio (como hoy)
+                if (p65.Mejor && !(llegada && searchOverlay != null && searchOverlay.FocusResults))
+                    m = RocolaOsO65Mezcla(p65, xp, sp, todos, out nSp);
+                else if (f65 != 0) m.RemoveAll(delegate (SearchItem it) { return it != null && it.Kind != RocolaOsF65Kind(f65); });
+                if (p65.Filtros) nSp = nCuenta;   // (la casilla y «Todo»: la suma de los botones)
+            }
             return m;
         }
     }

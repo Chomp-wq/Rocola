@@ -69,6 +69,7 @@ namespace Rocola
                 if (leido) RocolaOsB2Nombres(ix, foto, out porRuta, out porArtista);
                 else ix = RocolaOsB2Construye(foto, out porRuta, out porArtista);
                 ix.ArmaSuyas();   // (la 59, rend-pantalla-3) aqui y no en la primera tecla
+                if (RocolaOsO65Va) ix.Artista65("a", false);   // (la 65) y los artistas por nombre
                 int[] marca = new int[foto.Length];
                 lock (rocolaOsB2Lista)   // (comprobar la version y publicar, de una vez: mira RocolaOsBuscador2Invalida)
                 {
@@ -250,6 +251,9 @@ namespace Rocola
                 if (c.Vacio) return false;
                 RocolaOsB2Fama(ix, false);
                 B2Analisis an = ix.Busca(c, RocolaOsB2Pide, true);
+                RocolaOsPlan65 plan = null;
+                if (RocolaOsO65Va) plan = RocolaOsO65Planea(query, ix, ref c, ref an);   // (la 65) palabras de tipo y dos nombres (RocolaOs.Orden65.cs)
+                rocolaOsO65Plan = plan;
                 // el orden: lo que casa mejor (B5); si lo escrito es un artista, primero el y enseguida sus canciones mas pedidas (B6)
                 int artista, fijas; int[] orden = RocolaOsBuscador2.ListaFinal(ix, c, an, RocolaOsB2Mostrar, out artista, out fijas);
                 rocolaOsB2Filas.Clear();
@@ -262,6 +266,7 @@ namespace Rocola
                     for (int k = 0; k < an.Top.Length; k++) if (an.Top[k].It == orden[i]) { f.Rel = an.Top[k].Rel; f.Pts = an.Top[k].Pts; tiene = true; break; }
                     if (!tiene && an.HayArtistaCerca && an.ArtistaCerca.It == orden[i]) { f.Rel = an.ArtistaCerca.Rel; f.Pts = an.ArtistaCerca.Pts; tiene = true; }
                     if (!tiene && i > 0 && i < fijas) { B2Fila a0; if (rocolaOsB2Filas.TryGetValue(items[orden[0]], out a0)) { f.Rel = a0.Rel; f.Pts = a0.Pts; } }
+                    for (int k = 0; k < an.Top.Length; k++) if (an.Top[k].It == orden[i]) { f.Faltan = an.Top[k].Faltan; break; }
                     rocolaOsB2Filas[si] = f;
                 }
                 // todos los aciertos: lo que dice la casilla («N resultados») y lo que leen las mezclas (lastMatches.Count)
@@ -278,6 +283,7 @@ namespace Rocola
                     for (int i = 0; i < an.NTodos; i++) rocolaOsB2Marca[an.Todos[i]] = sello;
                     for (int i = 0; i < orden.Length; i++) if (rocolaOsB2Marca[orden[i]] != sello) { rocolaOsB2Marca[orden[i]] = sello; rocolaOsB2Lista.Add(items[orden[i]]); }
                 }
+                if (plan != null) RocolaOsO65Aplica(plan, ix, items, c, an, res, orden, fijas);   // (la 65) el orden nuevo y el filtro
                 rocolaOsB2Hizo = true; rocolaOsB2Mando = true;
                 RocolaOsBuscador2.Midio((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency, c.Texto, an.Total);
                 return true;

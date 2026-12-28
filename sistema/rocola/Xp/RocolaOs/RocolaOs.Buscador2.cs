@@ -62,10 +62,10 @@ namespace Rocola
     {
         internal int Tipo; internal string Titulo, Artista, Disco, Genero; internal int Puesto; internal bool Tuyo;
     }
-    internal struct B2Puntos { internal bool Casa; internal double Relevancia, Puntos; internal bool Exacto; }
+    internal struct B2Puntos { internal bool Casa; internal double Relevancia, Puntos; internal bool Exacto; internal bool Faltan; }
     internal struct B2Aprendido { internal int Tipo; internal string Nombre, De, Disco; }
     internal struct B2Sugerencia { internal string Texto, De; internal int Tipo; }
-    internal struct B2Fila { internal double Rel, Pts; internal bool Fija; internal int Puesto; }
+    internal struct B2Fila { internal double Rel, Pts; internal bool Fija; internal int Puesto; internal bool Faltan; }
     internal sealed class B2Interpretacion
     {
         internal string Limpio = "", Buscado = "", Apodo, Corregido, Artista, ParaSpotify = "";
@@ -369,10 +369,10 @@ namespace Rocola
                     cual[i] = a.Agrega(tipo, fama, x.Tuyo, f0, tipo == 0 ? null : MotorBusqueda.Normaliza(x.Artista ?? ""), tipo == 2 ? MotorBusqueda.Normaliza(x.Disco ?? "") : null, MotorBusqueda.Normaliza(x.Genero ?? ""));
                 }
                 B2Indice ix = a.Cierra();
-                double[] rel = new double[ix.N], pts = new double[ix.N]; bool[] casa = new bool[ix.N], exacto = new bool[ix.N];
-                ix.PuntuaCada(c, rel, pts, casa, exacto);
+                double[] rel = new double[ix.N], pts = new double[ix.N]; bool[] casa = new bool[ix.N], exacto = new bool[ix.N], faltan = new bool[ix.N];
+                ix.PuntuaCada(c, rel, pts, casa, exacto, faltan);
                 for (int i = 0; i < r.Length; i++)
-                    if (cual[i] >= 0 && casa[cual[i]]) r[i] = new B2Puntos { Casa = true, Relevancia = rel[cual[i]], Puntos = pts[cual[i]], Exacto = exacto[cual[i]] };
+                    if (cual[i] >= 0 && casa[cual[i]]) r[i] = new B2Puntos { Casa = true, Relevancia = rel[cual[i]], Puntos = pts[cual[i]], Exacto = exacto[cual[i]], Faltan = faltan[cual[i]] };
             }
             catch (Exception ex) { RocolaOs.Falla(Funcion, "puntuar", ex); }
             return r;

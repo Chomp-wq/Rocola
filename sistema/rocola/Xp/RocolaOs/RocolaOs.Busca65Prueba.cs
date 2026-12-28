@@ -1,0 +1,407 @@
+// (la 65) `rocola-xp --prueba-busca65 [ARCHIVO]` (ROCOLA_OS=1 y ROCOLA_DATOS/RUN vacias): el orden nuevo del buscador con una biblioteca y una Spotify inventadas, usando
+// el codigo de verdad (el motor, RocolaOsBuscador2Calcula y RocolaOsSpotifyMezcla2) en un Form1 sin arrancar. Cada busqueda dice que debe salir en que lugares; y en
+// ARCHIVO queda la lista de la 64 (la clave apagada) al lado de la nueva.
+#if ROCOLA_GPU
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
+
+namespace Rocola
+{
+    internal static class RocolaOsBusca65Prueba
+    {
+        internal static int Prueba(string[] a) { return Form1.RocolaOsBusca65Probar(a); }
+    }
+
+    public partial class Form1
+    {
+        private sealed class P65
+        {
+            internal Form1 F; internal List<SearchItem> Items = new List<SearchItem>();
+            internal List<RocolaOsSpotifyCatalogoCancion> Canciones = new List<RocolaOsSpotifyCatalogoCancion>();
+            internal List<RocolaOsSpotifyCatalogoDisco> Discos = new List<RocolaOsSpotifyCatalogoDisco>();
+            internal List<RocolaOsSpotifyCatalogoArtista> Artistas = new List<RocolaOsSpotifyCatalogoArtista>();
+            internal Dictionary<string, RocolaOsSpotifyCatalogoBusqueda> Fijas = new Dictionary<string, RocolaOsSpotifyCatalogoBusqueda>();
+            internal int Id;
+
+            // ---------- lo tuyo ----------
+            internal void Disco(string artista, string disco, params string[] pistas)
+            {
+                Album al = new Album { Folder = "/m/" + artista + "/" + disco, Name = disco, Artist = artista, Letter = 'A' };
+                F.albums.Add(al);
+                Items.Add(new SearchItem { Kind = 1, Display = artista + " - " + disco, Key = "", AlbumRef = al });
+                for (int i = 0; i < pistas.Length; i++)
+                {
+                    string[] t = pistas[i].Split('|');
+                    Track tr = new Track { Path = al.Folder + "/" + (i + 1) + ".mp3", Title = t[0], Artist = t.Length > 1 ? t[1] : artista, Album = disco };
+                    al.Tracks.Add(tr);
+                    Items.Add(new SearchItem { Kind = 2, Display = tr.Artist + " - " + tr.Title, Key = "", AlbumRef = al, TrackRef = tr });
+                }
+                if (artista != "Artistas Varios" && !Items.Exists(x => x.Kind == 0 && x.Display == artista))
+                    Items.Add(new SearchItem { Kind = 0, Display = artista, Key = "", AlbumRef = al, Albums = new List<Album> { al } });
+            }
+
+            // ---------- lo de Spotify ----------
+            private string Foto(string id) { File.WriteAllText(Path.Combine(RocolaOs.Run("rocola-xp/spotify/portadas"), id + ".jpg"), ""); return "https://ejemplo.invalid/" + id; }
+            internal RocolaOsSpotifyCatalogoArtista Ar(string nombre, bool foto)
+            {
+                string id = "ar" + (++Id);
+                RocolaOsSpotifyCatalogoArtista x = new RocolaOsSpotifyCatalogoArtista { Id = id, Uri = "spotify:artist:" + id, Nombre = nombre, PortadaUrl = foto ? Foto(id) : null };
+                Artistas.Add(x); return x;
+            }
+            internal RocolaOsSpotifyCatalogoCancion Ca(string titulo, string artista, string disco)
+            {
+                string id = "ca" + (++Id);
+                List<string> ids = new List<string>();
+                foreach (RocolaOsSpotifyCatalogoArtista x in Artistas) if (x.PortadaUrl != null && x.Nombre == artista) ids.Add(x.Id);
+                RocolaOsSpotifyCatalogoCancion c = new RocolaOsSpotifyCatalogoCancion { Id = id, Uri = "spotify:track:" + id, Titulo = titulo, Artista = artista, Disco = disco, DiscoId = "de" + id, DiscoUri = "spotify:album:de" + id, PortadaUrl = Foto("de" + id), DuracionMs = 180000, ArtistaIds = ids.ToArray(), Explicita = 0 };
+                Canciones.Add(c); return c;
+            }
+            internal RocolaOsSpotifyCatalogoDisco Di(string nombre, string artista)
+            {
+                string id = "di" + (++Id);
+                RocolaOsSpotifyCatalogoDisco d = new RocolaOsSpotifyCatalogoDisco { Id = id, Uri = "spotify:album:" + id, Nombre = nombre, Artista = artista, PortadaUrl = Foto(id), Tipo = "album" };
+                Discos.Add(d); return d;
+            }
+            // una Spotify de juguete: lo que tiene todas las palabras y luego lo que tiene dos de tres, hasta 10 de cada tipo
+            private static List<T> Halla<T>(List<T> l, Func<T, string> texto, string[] q)
+            {
+                List<T> todas = new List<T>(), casi = new List<T>();
+                foreach (T x in l)
+                {
+                    string t = " " + MotorBusqueda.Normaliza(texto(x)); int n = 0;
+                    foreach (string w in q) if (t.Contains(" " + w, StringComparison.Ordinal)) n++;
+                    if (n == q.Length) todas.Add(x); else if (q.Length >= 2 && n * 2 >= q.Length) casi.Add(x);
+                }
+                todas.AddRange(casi);
+                if (todas.Count > 10) todas.RemoveRange(10, todas.Count - 10);
+                return todas;
+            }
+            internal RocolaOsSpotifyCatalogoBusqueda Busca(string q)
+            {
+                q = MotorBusqueda.Normaliza(q);
+                RocolaOsSpotifyCatalogoBusqueda b;
+                if (Fijas.TryGetValue(q, out b)) return b;
+                List<string> w = new List<string>(q.Split(' ')); w.RemoveAll(x => x == "con" || x == "de" || x == "y");
+                string[] a = w.ToArray();
+                b = new RocolaOsSpotifyCatalogoBusqueda { Consulta = q, Tomada = Environment.TickCount64 };
+                b.Canciones = Halla(Canciones, c => c.Titulo + " " + c.Artista + " " + c.Disco, a);
+                b.Discos = Halla(Discos, d => d.Nombre + " " + d.Artista, a);
+                b.Artistas = Halla(Artistas, x => x.Nombre, a);
+                return b;
+            }
+
+            // ---------- una busqueda, como en la rocola ----------
+            internal List<SearchItem> Corre(string q, bool mejor, bool sinSpotify = false, int filtro = 0)
+            {
+                RocolaOsBusca65.PruebaMejor = mejor; RocolaOsBusca65.PruebaFiltros = mejor;
+                F.rocolaOsO65Plan = null; F.rocolaOsF65 = 0;
+                List<SearchItem> res = null;
+                for (int vuelta = 0; vuelta < (filtro == 0 ? 1 : 2); vuelta++)
+                {
+                    if (vuelta == 1) F.rocolaOsF65 = filtro;
+                    res = new List<SearchItem>();
+                    if (!F.RocolaOsBuscador2Calcula(q, res)) return res;
+                    F.lastMatches = F.RocolaOsBuscador2Aciertos(); F.rocolaOsB2Mando = true;
+                }
+                if (sinSpotify) return res;
+                Array.Clear(F.rocolaOsF65Sp, 0, 4);
+                RocolaOsPlan65 p = F.RocolaOsO65De(q);
+                string para = p != null && p.ParaSpotify != null ? p.ParaSpotify : RocolaOsBuscador2.Interpreta(q).ParaSpotify;
+                int n;
+                return F.RocolaOsSpotifyMezcla2(res, Busca(para), q, false, out n);
+            }
+        }
+
+        private static string P65Ficha(SearchItem s)
+        {
+            bool sp = s.AlbumRef != null && RocolaOsEsSpotify(s.AlbumRef);
+            C65 c = RocolaOsO65C(s);
+            string t = s.Kind == 0 ? "Art:" + s.Display : s.Kind == 1 ? "Disco:" + (s.AlbumRef != null ? s.AlbumRef.Name + "|" + s.AlbumRef.Artist : s.Display) : "Canc:" + (s.TrackRef != null ? s.TrackRef.Title + "|" + s.TrackRef.Artist : s.Display);
+            return (sp ? "" : "*") + t;
+        }
+
+        private static void P65Pon<T>(Form1 f, string campo, T v) { typeof(Form1).GetField(campo, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(f, v); }
+
+        private static void P65Vacio(Form1 f, string campo)
+        {
+            FieldInfo fi = typeof(Form1).GetField(campo, BindingFlags.Instance | BindingFlags.NonPublic);
+            if (fi.GetValue(f) == null) fi.SetValue(f, new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase));
+        }
+
+        private static P65 P65Arma()
+        {
+            Form1 f = (Form1)RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+            P65Pon(f, "rocolaOsB2Lista", new List<SearchItem>()); P65Pon(f, "rocolaOsB2Filas", new Dictionary<SearchItem, B2Fila>());
+            P65Pon(f, "rocolaOsF65Cuenta", new int[4]); P65Pon(f, "rocolaOsF65Loc", new int[4]); P65Pon(f, "rocolaOsF65Sp", new int[4]);
+            P65Vacio(f, "durCache"); P65Vacio(f, "durFast");
+            P65Pon(f, "rocolaOsO65Buscadas", new List<KeyValuePair<string, long>>()); P65Pon(f, "queue", new List<PlayItem>());
+            f.rocolaOsO65Antes = ""; P65Pon(f, "albums", new List<Album>()); f.songCounts = new Dictionary<string, int>(); f.artistCounts = new Dictionary<string, int>();
+            f.rocolaOsSpDiscos = new Dictionary<string, Album>(StringComparer.Ordinal); f.rocolaOsSpDeDisco = new Dictionary<Album, RocolaOsSpotifyCatalogoDisco>();
+            f.rocolaOsSpDeArtista = new Dictionary<Album, RocolaOsSpotifyCatalogoArtista>(); f.rocolaOsSpCanciones = new Dictionary<string, RocolaOsSpotifyCatalogoCancion>(StringComparer.Ordinal);
+            return new P65 { F = f };
+        }
+
+        private static void P65Cierra(P65 p)
+        {
+            Form1 f = p.F;
+            Dictionary<string, int> pr, pa;
+            B2Indice ix = RocolaOsB2Construye(p.Items.ToArray(), out pr, out pa);
+            P65Pon(f, "searchIndex", p.Items); f.rocolaOsB2Ix = ix; f.rocolaOsB2Items = p.Items.ToArray(); f.rocolaOsB2PorRuta = pr; f.rocolaOsB2PorArtista = pa; f.rocolaOsB2Listo = true;
+            f.rocolaOsB2FamaCuentas = -1;
+            RocolaOsBuscador2.PonLocal(ix);
+            List<B2Aprendido> ap = new List<B2Aprendido>();
+            foreach (RocolaOsSpotifyCatalogoArtista a in p.Artistas) ap.Add(new B2Aprendido { Tipo = 0, Nombre = a.Nombre });
+            RocolaOsBuscador2.Aprende(ap);
+        }
+
+        private static P65 P65Biblioteca()
+        {
+            P65 p = P65Arma();
+            p.Disco("Mijares", "María Bonita", "Maria Bonita", "Palabras De Mujer", "Solamente Una Vez", "Noche De Ronda", "Farolito", "Veracruz", "Santa", "Granada", "Mujer", "Aventurera", "Arrancame La Vida");
+            p.Disco("Mijares", "Un Hombre Discreto", "Para Amarnos Mas", "Bella", "No Se Murio El Amor");
+            p.Disco("Mijares", "Encadenado", "Soldado Del Amor", "Que Nada Nos Separe", "Uno Entre Mil");
+            for (int v = 1; v <= 3; v++) p.Disco("Artistas Varios", "Los Mejores Interpretes De Agustin Lara Vol. " + v, "Agustin Lara|Agustin Lara", "Lupita Cabrera|Lupita Cabrera", "Granada|Pedro Vargas");
+            p.Disco("Juan Gabriel", "Recuerdos", "Querida", "Amor Eterno", "Hasta Que Te Conoci", "Costumbres");
+            p.Disco("Rocio Durcal", "Canta A Juan Gabriel", "Amor Eterno", "Se Me Olvido Otra Vez", "Costumbres", "La Gata Bajo La Lluvia");
+            p.Disco("Rocio Durcal", "Juntos Otra Vez", "El Destino|Juan Gabriel y Rocio Durcal", "Dejame Vivir|Rocio Durcal con Juan Gabriel");
+            p.Disco("Luis Miguel", "Romance", "No Se Tu", "La Barca", "Solamente Una Vez", "Contigo En La Distancia", "Usted");
+            p.Disco("Luis Miguel", "Aries", "Suave", "Hasta Que Me Olvides", "Ayer");
+            p.Disco("Jose Jose", "Secretos", "Lo Pasado Pasado", "Lo Que No Fue No Sera", "Amar Y Querer", "El Triste");
+            p.Disco("Los Bukis", "Me Volvi A Acordar De Ti", "Tu Carcel", "Me Volvi A Acordar De Ti");
+            p.Disco("Selena", "Amor Prohibido", "Amor Prohibido", "Bidi Bidi Bom Bom", "Como La Flor");
+            p.Disco("Vicente Fernandez", "El Rey", "El Rey", "Mujeres Divinas", "Por Tu Maldito Amor");
+            p.Disco("Timbiriche", "Timbiriche", "Con Todos Menos Conmigo", "Besos De Ceniza");
+
+            RocolaOsSpotifyCatalogoArtista lara = p.Ar("Agustín Lara", true);
+            p.Ar("Mijares", true); p.Ar("Luis Miguel", true); p.Ar("Juan Gabriel", true); p.Ar("Armando Manzanero", true); p.Ar("Pedro Infante", true); p.Ar("Selena", true);
+            p.Ar("Maria Dolores Pradera", true); p.Ar("Perez Prado", true);
+            p.Ar("Maria Bonita", false); p.Ar("MARIA BONITA", false); p.Ar("María Bonita", false);
+            p.Ar("Agustín Lara Con Orquesta", false); p.Ar("Agustin Lara Jr.", false);
+            p.Ca("Maria Bonita", "Agustín Lara", "Sus Grandes Exitos"); p.Ca("Maria Bonita", "Banda La Kondena", "Aires De Sinaloa Vol 2");
+            p.Ca("Maria Bonita", "Maria Dolores Pradera", "Al Cabo Del Tiempo"); p.Ca("Maria Bonita", "Perez Prado", "Mambos");
+            p.Ca("Maria Bonita", "Agustín Lara", "Mexico"); p.Ca("Maria Bonita - Remasterizado", "Agustín Lara", "Antologia"); p.Ca("Farolito Maria Bonita", "Marco Antonio Muñiz", "Romantico");
+            p.Ca("Danzones De Agustin Lara", "Sebastian Cedillo", "Danzones"); p.Ca("Solamente Una Vez", "Agustín Lara", "Sus Grandes Exitos"); p.Ca("Solamente Una Vez", "Pedro Infante", "Boleros");
+            p.Ca("Somos Novios", "Armando Manzanero", "Somos Novios"); p.Ca("Adoro", "Armando Manzanero", "Somos Novios"); p.Ca("Amorcito Corazon", "Pedro Infante", "Boleros");
+            p.Ca("Amor Eterno", "Juan Gabriel", "Recuerdos II"); p.Ca("Como La Flor", "Selena", "Entre A Mi Mundo"); p.Ca("Disco Samba", "Two Man Sound", "Disco Samba");
+            p.Di("María Bonita", "Orquesta La Famosa Version");
+            p.Di("Mujer Divina - Homenaje a Agustin Lara", "Natalia Lafourcade"); p.Di("Mujer Divina - Homenaje a Agustin Lara (Edicion Especial)", "Natalia Lafourcade");
+            p.Di("Somos Novios", "Armando Manzanero"); p.Di("Boleros", "Pedro Infante"); p.Di("Amor Prohibido", "Selena"); p.Di("Romances", "Luis Miguel");
+            P65Cierra(p);
+            // lo que suena y lo recien buscado, como en las fotos
+            Track suena = p.F.albums[0].Tracks[1];
+            p.F.nowPlaying = new PlayItem { Song = suena, Disc = p.F.albums[0] };
+            p.F.rocolaOsO65Buscadas.Add(new KeyValuePair<string, long>("agustin lara", Environment.TickCount64));
+            return p;
+        }
+
+        // LOS TIEMPOS POR TECLA con una biblioteca del tamano de la del bar (118 000 canciones): cada busqueda letra por letra, con la clave apagada y encendida, alternadas
+        private static int P65Tiempos()
+        {
+            string[] a = { "amor", "noche", "corazon", "quiero", "vida", "tu", "mi", "sol", "luna", "cielo", "bonita", "mujer", "eterno", "besos", "adios", "rey", "flor", "dolor" };
+            string[] n = { "lara", "mijares", "gabriel", "durcal", "miguel", "jose", "bukis", "selena", "solis", "ramos", "vargas", "infante", "aguilar", "castro" };
+            Random r = new Random(7);
+            P65 p = P65Arma();
+            int canciones = 0, art = 0;
+            while (canciones < 118000)
+            {
+                string artista = n[r.Next(n.Length)] + " " + n[r.Next(n.Length)] + (++art % 3 == 0 ? "" : " " + art);
+                for (int d = 0; d < 3; d++)
+                {
+                    string[] pistas = new string[13];
+                    for (int i = 0; i < pistas.Length; i++) pistas[i] = a[r.Next(a.Length)] + " " + a[r.Next(a.Length)] + (r.Next(3) == 0 ? " " + a[r.Next(a.Length)] : "");
+                    p.Disco(artista, a[r.Next(a.Length)] + " " + a[r.Next(a.Length)] + " " + art + "-" + d, pistas); canciones += pistas.Length;
+                }
+            }
+            for (int i = 0; i < 4; i++) p.Disco("Mijares", "María Bonita " + i, "Maria Bonita", "Palabras De Mujer", "Solamente Una Vez");
+            p.Disco("Agustin Lara", "Exitos", "Granada");
+            P65Cierra(p);
+            Console.WriteLine("      biblioteca: " + p.Items.Count + " cosas, " + canciones + " canciones");
+            List<string> teclas = new List<string>();
+            foreach (string q in new[] { "maria bonita", "agustin lara con mijares", "amor eterno", "mijares", "juan gabriel rocio", "corazon de mujer", "la noche", "luna bonita mijares", "bukis", "quiero tu amor" })
+                for (int k = 1; k <= q.Length; k++) if (q[k - 1] != ' ') teclas.Add(q.Substring(0, k));
+            List<double>[] ms = { new List<double>(), new List<double>() };
+            System.Diagnostics.Stopwatch sw = new System.Diagnostics.Stopwatch();
+            for (int vuelta = 0; vuelta < 7; vuelta++)
+                foreach (string q in teclas)
+                    for (int j = 0; j < 2; j++)
+                    {
+                        int m = (vuelta + j) & 1;
+                        RocolaOsBusca65.PruebaMejor = m == 1; RocolaOsBusca65.PruebaFiltros = m == 1; p.F.rocolaOsO65Plan = null;
+                        List<SearchItem> res = new List<SearchItem>();
+                        sw.Restart();
+                        p.F.RocolaOsBuscador2Calcula(q, res);
+                        double t = sw.Elapsed.TotalMilliseconds;
+                        p.F.lastMatches = p.F.RocolaOsBuscador2Aciertos();
+                        if (vuelta > 0) ms[m].Add(t);
+                    }
+            double[] p50 = new double[2], p95 = new double[2];
+            for (int m = 0; m < 2; m++)
+            {
+                ms[m].Sort(); p50[m] = ms[m][ms[m].Count / 2]; p95[m] = ms[m][ms[m].Count * 95 / 100];
+                Console.WriteLine("      clave " + (m == 0 ? "apagada" : "encendida") + ": p50 " + p50[m].ToString("0.000") + " ms, p95 " + p95[m].ToString("0.000") + " ms, p99 " + ms[m][ms[m].Count * 99 / 100].ToString("0.000") + " ms, maximo " + ms[m][ms[m].Count - 1].ToString("0.000") + " ms (" + ms[m].Count + " teclas)");
+            }
+            Console.WriteLine("      p50 x" + (p50[1] / p50[0]).ToString("0.000") + ", p95 x" + (p95[1] / p95[0]).ToString("0.000"));
+            RocolaOsBusca65.PruebaMejor = null; RocolaOsBusca65.PruebaFiltros = null;
+            return p50[1] <= p50[0] * 1.10 && p95[1] <= p95[0] * 1.10 ? 0 : 1;
+        }
+
+        internal static int RocolaOsBusca65Probar(string[] args)
+        {
+            RocolaOsBuscador2.Sincrono = true; RocolaOsBuscador2Apodos.SinArchivo = true; RocolaOsBuscador2.SoloBibliotecaPrueba = false;
+            Directory.CreateDirectory(RocolaOs.Run("rocola-xp/spotify/portadas"));
+            if (args.Length > 0 && args[0] == "tiempos") return P65Tiempos();
+            int bien = 0, mal = 0;
+            Action<string, bool> si = (que, ok) => { Console.WriteLine((ok ? "BIEN  " : "MAL   ") + que); if (ok) bien++; else mal++; };
+            P65 p = P65Biblioteca();
+            StringBuilder doc = new StringBuilder("LA LISTA DEL BUSCADOR: LA DE LA 64 (clave busca_mejor=0) Y LA NUEVA. Biblioteca y Spotify inventadas. «*» = lo tuyo.\n");
+            // cada caso: la busqueda y lo que debe cumplirse («a<=n texto»: el primero que contiene texto esta en el lugar n o antes; «!texto»: no sale; «a texto»: en ese lugar)
+            Dictionary<string, string[]> casos = new Dictionary<string, string[]>();
+            Action<string, string> caso = (q, e) => casos[q] = e.Split(';', StringSplitOptions.RemoveEmptyEntries);
+            caso("maria bonita", "1 *Disco:María Bonita|Mijares;<=4 Canc:;<=4 Disco:;<=8 *Canc:Maria Bonita|Mijares;unico Art:Maria Bonita;>Canc:Maria Bonita|Agustín Lara Art:Maria Bonita");
+            caso("Agustín Lara CON MIJARES", "1 *Canc:;<=4 *Disco:María Bonita|Mijares;<=3 |Mijares;<=20 *Art:Mijares;<=20 Art:Agustín Lara;>*Canc:Palabras De Mujer *Art:Mijares;>*Canc:Veracruz *Art:Mijares;!|Banda La Kondena");
+            caso("agustin lara mijares", "<=4 *Disco:María Bonita|Mijares;1 *Canc:");
+            caso("mijares agustin lara", "<=4 *Disco:María Bonita|Mijares;1 *Canc:");
+            caso("mijares canta agustin lara", "<=4 *Disco:María Bonita|Mijares");
+            caso("agustin lara con mij", "<=4 *Disco:María Bonita|Mijares");
+            caso("mijares", "1 *Art:Mijares;<=4 *Disco:;<=2 *Canc:");
+            caso("mija", "1 *Art:Mijares;<=4 *Disco:");
+            caso("maria bonita mijares", "<=3 *Canc:Maria Bonita|Mijares;<=4 *Disco:María Bonita|Mijares");
+            caso("disco maria bonita", "1 *Disco:María Bonita|Mijares;<=2 Disco:");
+            caso("album maria bonita", "1 *Disco:María Bonita|Mijares");
+            caso("canciones de mijares", "1 *Canc:;<=4 *Canc:");
+            caso("disco samba", "<=4 Disco Samba");
+            caso("maria bon", "<=4 *Disco:María Bonita|Mijares");
+            caso("maria", "<=10 *Disco:María Bonita|Mijares");
+            caso("palabras de mujer", "1 *Canc:Palabras De Mujer|Mijares");
+            caso("solamente una vez", "<=2 *Canc:Solamente Una Vez;<=4 *Canc:Solamente Una Vez|Luis Miguel");
+            caso("solamente una vez luis miguel", "1 *Canc:Solamente Una Vez|Luis Miguel");
+            caso("romance", "1 *Disco:Romance|Luis Miguel");
+            caso("luis miguel", "1 *Art:Luis Miguel;<=4 *Disco:");
+            caso("luis mig", "1 *Art:Luis Miguel");
+            caso("amor eterno", "<=2 *Canc:Amor Eterno;<=4 *Canc:Amor Eterno");
+            caso("amor eterno rocio durcal", "1 *Canc:Amor Eterno|Rocio Durcal");
+            caso("juan gabriel", "1 *Art:Juan Gabriel;<=4 *Disco:");
+            caso("agustin", "<=6 Disco:;<=4 Canc:");
+            caso("juan gabriel rocio durcal", "<=2 y Rocio Durcal;<=4 |Rocio Durcal;<=12 *Art:Juan Gabriel;<=12 *Art:Rocio Durcal");
+            caso("rocio durcal juan gabriel", "<=5 Juan Gabriel");
+            caso("agustin lara", "<=4 Art:Agustín Lara;<=4 Disco:");
+            caso("armando manzanero", "1 Art:Armando Manzanero");
+            caso("somos novios", "<=4 Canc:Somos Novios;<=4 Disco:Somos Novios");
+            caso("adoro", "1 Canc:Adoro");
+            caso("selena", "1 *Art:Selena;<=4 *Disco:Amor Prohibido");
+            caso("amor prohibido", "<=4 *Canc:Amor Prohibido;<=4 *Disco:Amor Prohibido");
+            caso("el rey", "<=4 *Canc:El Rey;<=4 *Disco:El Rey");
+            caso("timbiriche", "1 *Art:Timbiriche;<=4 *Disco:Timbiriche");
+            caso("jose jose", "1 *Art:Jose Jose");
+            caso("el triste", "1 *Canc:El Triste");
+            caso("jose jos", "1 *Art:Jose Jose;2 *Canc:Lo Pasado Pasado;3 *Canc:Lo Que No Fue;5 *Canc:Amar Y Querer;6 *Canc:El Triste");
+            caso("los bukis", "1 *Art:Los Bukis;<=4 *Disco:");
+            caso("losbukis", "1 *Art:Los Bukis");
+            caso("vicente fernandes", "1 *Art:Vicente Fernandez");
+            caso("palbras de mujer", "1 *Canc:Palabras De Mujer");
+            caso("secretos", "1 *Disco:Secretos");
+            caso("boleros", "<=2 Disco:Boleros");
+            caso("recuerdos", "1 *Disco:Recuerdos");
+            caso("hasta que te conoci", "1 *Canc:Hasta Que Te Conoci");
+            caso("como la flor", "1 *Canc:Como La Flor|Selena");
+            caso("artista maria bonita", "1 Art:Maria Bonita");
+
+            foreach (KeyValuePair<string, string[]> kv in casos)
+            {
+                List<SearchItem> vieja = p.Corre(kv.Key, false), nueva = p.Corre(kv.Key, true);
+                List<string> n = new List<string>(); foreach (SearchItem s in nueva) n.Add(P65Ficha(s));
+                doc.Append("\n=== ").Append(kv.Key).Append("   (64: ").Append(vieja.Count).Append(" tarjetas; 65: ").Append(n.Count).Append(")\n");
+                for (int i = 0; i < 12 && (i < vieja.Count || i < n.Count); i++)
+                    doc.Append(((i + 1) + ".").PadRight(4)).Append((i < vieja.Count ? P65Ficha(vieja[i]) : "").PadRight(78)).Append(" | ").Append(i < n.Count ? n[i] : "").Append('\n');
+                foreach (string e in kv.Value)
+                {
+                    bool ok;
+                    if (e.StartsWith("unico ")) { string t = e.Substring(6); ok = n.FindAll(x => x.TrimStart('*').StartsWith(t, StringComparison.OrdinalIgnoreCase) || MotorBusqueda.Normaliza(x) == MotorBusqueda.Normaliza(t)).Count == 1; }
+                    else if (e[0] == '!') ok = !n.Exists(x => x.Contains(e.Substring(1)));
+                    else if (e[0] == '>')
+                    {   // «>A B»: lo que contiene B sale despues de lo que contiene A
+                        int c = e.IndexOf(" *Art:", 1); if (c < 0) c = e.IndexOf(" Art:", 1);
+                        int i1 = n.FindIndex(x => x.Contains(e.Substring(1, c - 1))), i2 = n.FindIndex(x => x.Contains(e.Substring(c + 1)));
+                        ok = i1 >= 0 && (i2 < 0 || i2 > i1);
+                    }
+                    else
+                    {
+                        bool hasta = e.StartsWith("<="); int esp = e.IndexOf(' '); int k = int.Parse(e.Substring(hasta ? 2 : 0, esp - (hasta ? 2 : 0))); string t = e.Substring(esp + 1);
+                        int i = n.FindIndex(x => x.Contains(t));
+                        ok = hasta ? i >= 0 && i < k : k - 1 < n.Count && n[k - 1].Contains(t);
+                    }
+                    si("«" + kv.Key + "»: " + e, ok);
+                }
+            }
+
+            // a medio escribir, letra por letra: nunca revienta y desde «maria bon» el disco esta en las 4 primeras
+            bool todo = true;
+            foreach (string q in new[] { "maria bonita", "agustin lara con mijares" })
+                for (int k = 1; k <= q.Length; k++)
+                {
+                    List<SearchItem> r = p.Corre(q.Substring(0, k).TrimEnd(), true);
+                    int i = r.FindIndex(x => P65Ficha(x) == "*Disco:María Bonita|Mijares");
+                    bool debe = q[0] == 'm' ? k >= 9 : k >= "agustin lara con mij".Length;
+                    if (debe && (i < 0 || i > 3)) { todo = false; Console.WriteLine("      «" + q.Substring(0, k) + "»: el disco en " + (i + 1)); }
+                }
+            si("letra por letra los dos casos del dueno", todo);
+
+            // sin Spotify
+            List<SearchItem> s1 = p.Corre("maria bonita", true, true), s2 = p.Corre("agustin lara con mijares", true, true);
+            si("sin Spotify, «maria bonita»: el disco primero y la cancion", s1.Count >= 2 && P65Ficha(s1[0]) == "*Disco:María Bonita|Mijares" && s1[1].Kind == 2);
+            si("sin Spotify, dos nombres: canciones de Mijares escritas por Lara primero y su disco entre las 4", s2.Count > 3 && s2[0].Kind == 2 && P65Ficha(s2[0]).EndsWith("|Mijares") && s2.FindIndex(x => P65Ficha(x) == "*Disco:María Bonita|Mijares") < 4);
+
+            // el filtro
+            foreach (string q in new[] { "maria bonita", "agustin lara con mijares", "mijares" })
+                for (int fil = 1; fil <= 3; fil++)
+                {
+                    List<SearchItem> r = p.Corre(q, true, false, fil);
+                    int kind = RocolaOsF65Kind(fil), loc = p.F.rocolaOsF65Loc[fil], spn = p.F.rocolaOsF65Sp[fil];
+                    bool solo = r.TrueForAll(x => x.Kind == kind);
+                    int cuentan = r.FindAll(x => !x.Display.StartsWith("Todos los discos", StringComparison.Ordinal)).Count;
+                    int suma = 0; for (int k = 1; k < 4; k++) suma += p.F.rocolaOsF65Loc[k] + p.F.rocolaOsF65Sp[k];
+                    si("filtro " + fil + " en «" + q + "»: solo su tipo, " + cuentan + " tarjetas = su cuenta " + (loc + spn) + " (tuyas " + loc + " + Spotify " + spn + "; Todo " + suma + ")", solo && cuentan == loc + spn);
+                    doc.Append("\n=== ").Append(q).Append("   [filtro ").Append(new[] { "Canciones", "Discos", "Artistas" }[fil - 1]).Append(" ").Append(loc + spn).Append("]\n");
+                    for (int i = 0; i < r.Count && i < 8; i++) doc.Append(((i + 1) + ".").PadRight(4)).Append(P65Ficha(r[i])).Append('\n');
+                }
+            // lo repetido: la misma cancion y el mismo disco en Spotify y tuyos salen una vez, el tuyo
+            {
+                P65 g = P65Biblioteca();
+                g.Ca("Maria Bonita", "Mijares", "María Bonita"); g.Di("María Bonita", "Mijares"); g.Di("Los Mejores Interpretes De Agustin Lara Vol. 1", "Various Artists");
+                foreach (string q in new[] { "maria bonita", "agustin lara" })
+                {
+                    List<string> l = g.Corre(q, true).ConvertAll(P65Ficha);
+                    si("«" + q + "» sin repetidas: lo de Spotify que ya es tuyo no sale", !l.Contains("Canc:Maria Bonita|Mijares") && !l.Contains("Disco:María Bonita|Mijares") && !l.Exists(x => x.StartsWith("Disco:Los Mejores Interpretes")) && l.Exists(x => x.StartsWith("*")));
+                }
+                p = P65Biblioteca();
+            }
+            // filtro: lo tuyo mas alla de las 40
+            {
+                P65 g = P65Arma();
+                for (int i = 0; i < 60; i++) g.Disco("Grupo " + i, "Fiesta " + i, "Fiesta");
+                P65Cierra(g);
+                List<SearchItem> r = g.Corre("fiesta", true, true, F65Discos);
+                si("filtro Discos con 60 discos tuyos: salen " + r.Count + " (mas de las 40) y cuenta " + g.F.rocolaOsF65Loc[F65Discos], r.Count == 60 && g.F.rocolaOsF65Loc[F65Discos] == 60);
+                p = P65Biblioteca();
+            }
+            // REGRESAR: la misma lista
+            {
+                List<SearchItem> r1 = p.Corre("maria bonita", true);
+                p.F.nowPlaying = null;   // cambio lo que suena mientras estaba en el disco
+                List<SearchItem> res = new List<SearchItem>(); p.F.RocolaOsBuscador2Calcula("maria bonita", res); p.F.lastMatches = p.F.RocolaOsBuscador2Aciertos(); p.F.rocolaOsB2Mando = true;
+                int n; List<SearchItem> r2 = p.F.RocolaOsSpotifyMezcla2(res, p.Busca("maria bonita"), "maria bonita", false, out n);
+                bool igual = r1.Count == r2.Count; for (int i = 0; igual && i < r1.Count; i++) igual = P65Ficha(r1[i]) == P65Ficha(r2[i]);
+                si("buscar otra vez lo mismo (REGRESAR) da la misma lista aunque cambie lo que suena", igual);
+            }
+            RocolaOsBusca65.PruebaMejor = null; RocolaOsBusca65.PruebaFiltros = null;
+            if (args.Length > 0) File.WriteAllText(args[0], doc.ToString());
+            Console.WriteLine("\n" + casos.Count + " busquedas\nRESULTADO: " + bien + " BIEN, " + mal + " MAL");
+            return mal == 0 ? 0 : 1;
+        }
+    }
+}
+#endif
