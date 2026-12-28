@@ -99,6 +99,7 @@ namespace Rocola
                 }
             }
             if (p.Pref < 0) RocolaOsO65DosNombres(p, ix, c, an);
+            if (p.Pref < 0 && !p.Dos && !Array.Exists(an.Top, h => !h.Faltan)) RocolaOsO65Suelta(p, ix, ref c, ref an);
             return p;
         }
 
@@ -155,6 +156,44 @@ namespace Rocola
             if (!RocolaOsAutores.EsAutor(my, out p.AutorY)) p.AutorY = -1;
         }
 
+        // con todas las palabras no sale nada de lo tuyo (una letra mal, o una que sobra): se suelta la que no casa con nada (o la mas corta)
+        private void RocolaOsO65Suelta(RocolaOsPlan65 p, B2Indice ix, ref B2Consulta c, ref B2Analisis an)
+        {
+            List<string> t = new List<string>(c.Texto.Split(' '));
+            if (t.Count < 2) return;
+            List<int> orden = new List<int>(); for (int i = 0; i < t.Count; i++) orden.Add(i);
+            bool[] nada = new bool[t.Count];
+            for (int i = 0; i < t.Count; i++) { B2Consulta cw = RocolaOsBuscador2.Prepara(t[i]); nada[i] = cw.Vacio || ix.Busca(cw, 1, false).Total == 0; }
+            orden.Sort((x, y) => { int d = nada[y].CompareTo(nada[x]); if (d != 0) return d; d = t[x].Length.CompareTo(t[y].Length); return d != 0 ? d : x.CompareTo(y); });
+            // primero: que quitando una queden dos nombres claros (entonces manda eso, tambien para Spotify)
+            foreach (int k in orden)
+            {
+                List<string> u = new List<string>(t); u.RemoveAt(k);
+                B2Consulta c2 = RocolaOsBuscador2.Prepara(string.Join(" ", u));
+                if (c2.Vacio) continue;
+                B2Analisis a2 = ix.Busca(c2, RocolaOsB2Pide, true);
+                RocolaOsO65DosNombres(p, ix, c2, a2);
+                if (p.Dos) { c = c2; an = a2; return; }
+            }
+            // si no, y no hay ni a medias: lo tuyo con las demas (Spotify sigue preguntando por lo escrito)
+            if (an.Total > 0) return;
+            string[] quitar = new string[orden.Count]; for (int i = 0; i < orden.Count; i++) quitar[i] = t[orden[i]];
+            for (int i = 0; i < quitar.Length && t.Count > 1; i++)
+            {
+                t.Remove(quitar[i]);
+                B2Consulta c2 = RocolaOsBuscador2.Prepara(string.Join(" ", t));
+                if (c2.Vacio || c2.Texto.Length < 3) return;
+                B2Analisis a2 = ix.Busca(c2, RocolaOsB2Pide, true);
+                if (a2.Total == 0) continue;
+                for (int k = 0; k < a2.Top.Length; k++) a2.Top[k].Faltan = true;
+                c = c2; an = a2;
+                return;
+            }
+        }
+
+        // el titulo como se lee en la tarjeta: sin el numero de pista («01 - X», «01 X»)
+        private static string RocolaOsO65Titulo(string t) { string n = RocolaOsB2QuitaPista(t ?? "").Trim(); RocolaOsT59SinCero(ref n); return RocolaOsRep59SinCero(n); }
+
         // ================================================================ las candidatas ================================================================
         // el titulo sin lo de entre parentesis ni lo de despues del guion
         private static string RocolaOsO65Base(string s)
@@ -173,7 +212,7 @@ namespace Rocola
             string n, a;
             if (si.Kind == 0) n = a = si.Display ?? "";
             else if (si.Kind == 1) { n = si.AlbumRef != null ? si.AlbumRef.Name ?? "" : si.Display ?? ""; a = si.AlbumRef != null ? si.AlbumRef.Artist ?? "" : ""; }
-            else { n = si.TrackRef != null ? RocolaOsB2QuitaPista(si.TrackRef.Title ?? "").Trim() : si.Display ?? ""; a = si.TrackRef != null ? si.TrackRef.Artist ?? "" : ""; }
+            else { n = si.TrackRef != null ? RocolaOsO65Titulo(si.TrackRef.Title) : si.Display ?? ""; a = si.TrackRef != null ? si.TrackRef.Artist ?? "" : ""; }
             C65 c = new C65 { It = si, Tipo = si.Kind, N = MotorBusqueda.Normaliza(n), A = MotorBusqueda.Normaliza(a) };
             string b = RocolaOsO65Base(n);
             c.Base = b.Length == n.Length ? c.N : MotorBusqueda.Normaliza(b);
@@ -282,7 +321,7 @@ namespace Rocola
                     {
                         int autor = enY ? p.AutorX : enX ? p.AutorY : -1;
                         if (autor >= 0 && c.It.AlbumRef != null && c.It.AlbumRef.Tracks != null)
-                            foreach (Track t in c.It.AlbumRef.Tracks) if (RocolaOsAutores.Escribio(autor, MotorBusqueda.Normaliza(RocolaOsO65Base(RocolaOsB2QuitaPista(t.Title ?? "").Trim())))) c.Cuenta++;
+                            foreach (Track t in c.It.AlbumRef.Tracks) if (RocolaOsAutores.Escribio(autor, MotorBusqueda.Normaliza(RocolaOsO65Base(RocolaOsO65Titulo(t.Title))))) c.Cuenta++;
                         c.Grupo = c.Cuenta >= 2 || escrita || (deLosDos && (enX || enY)) ? 1 : enX || enY ? 3 : 4;
                     }
                 }
@@ -342,7 +381,7 @@ namespace Rocola
                     foreach (int it in ix.SuyasTop(art, 3000))
                     {
                         Track tr = items[it].TrackRef;
-                        if (tr == null || !RocolaOsAutores.Escribio(autor, MotorBusqueda.Normaliza(RocolaOsO65Base(RocolaOsB2QuitaPista(tr.Title ?? "").Trim())))) continue;
+                        if (tr == null || !RocolaOsAutores.Escribio(autor, MotorBusqueda.Normaliza(RocolaOsO65Base(RocolaOsO65Titulo(tr.Title))))) continue;
                         mete(it, 1.0, 1025 + ix.Fama[it]);
                         if (items[it].AlbumRef != null) discos.Add(items[it].AlbumRef);
                     }
@@ -481,7 +520,12 @@ namespace Rocola
         }
         private bool RocolaOsO65Tengo(B2Indice ix, SearchItem[] items, int tipo, string nombre, string de)
         {
-            foreach (int it in ix.Iguales65(tipo, nombre, de)) if (lastMatches.Contains(items[it])) return true;
+            foreach (int it in ix.Iguales65(tipo, nombre, de))
+            {
+                if (!lastMatches.Contains(items[it])) continue;
+                C65 c = RocolaOsO65C(items[it]);
+                if ((c.N == nombre || c.Igual == nombre) && c.A == de) return true;
+            }
             return false;
         }
 

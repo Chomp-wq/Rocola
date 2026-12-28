@@ -379,6 +379,26 @@ namespace Rocola
                 }
                 p = P65Biblioteca();
             }
+            // con numero de pista en el archivo («01 Maria Bonita»): sigue siendo la misma, sale una vez, la tuya, y antes que las de otros
+            {
+                P65 g = P65Arma();
+                g.Disco("Mijares", "María Bonita", "01 Maria Bonita", "02 Noche De Ronda", "03 Farolito");
+                g.Ar("Mijares", true); g.Ca("Maria Bonita", "Agustín Lara", "Mexico"); g.Ca("Maria Bonita", "Mijares", "María Bonita"); g.Ca("Maria Bonita (En Vivo)", "Mijares", "En Vivo");
+                P65Cierra(g);
+                List<string> l = g.Corre("maria bonita", true).ConvertAll(P65Ficha);
+                int tuya = l.FindIndex(x => x.StartsWith("*Canc:") && x.Contains("Maria Bonita|Mijares")), otra = l.FindIndex(x => x == "Canc:Maria Bonita|Agustín Lara");
+                si("«01 Maria Bonita»: sale una vez, la tuya (lugar " + (tuya + 1) + "), antes que la de otro (" + (otra + 1) + "); la de en vivo sigue", tuya >= 0 && tuya < 3 && (otra < 0 || tuya < otra) && !l.Contains("Canc:Maria Bonita|Mijares") && l.Exists(x => x.Contains("(En Vivo)")));
+                p = P65Biblioteca();
+            }
+            // una palabra mal entre dos nombres: no se queda vacia
+            {
+                List<string> con = p.Corre("agustin lara con mijares", true).ConvertAll(P65Ficha), on = p.Corre("agustin lara on mijares", true).ConvertAll(P65Ficha);
+                si("«agustin lara on mijares»: " + on.Count + " tarjetas, empieza como «con mijares»", on.Count >= 10 && on[0] == con[0] && on[1] == con[1] && on[3] == con[3]);
+                List<string> sola = p.Corre("agustin lara on mijares", true, true).ConvertAll(P65Ficha);
+                si("lo mismo sin Spotify: " + sola.Count + " tarjetas", sola.Count >= 8 && sola[0] == con[0]);
+                List<string> raro = p.Corre("maria bonita zzqx", true, true).ConvertAll(P65Ficha);
+                si("«maria bonita zzqx» sin Spotify: sale lo de «maria bonita» (" + raro.Count + ")", raro.Count > 0 && raro.Exists(x => x.Contains("Maria Bonita|Mijares")));
+            }
             // filtro: lo tuyo mas alla de las 40
             {
                 P65 g = P65Arma();

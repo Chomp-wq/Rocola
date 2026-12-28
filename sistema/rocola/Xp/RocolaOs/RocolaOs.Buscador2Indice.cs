@@ -700,8 +700,11 @@ namespace Rocola
                 {
                     int it = post[e];
                     if (it < 0) break;
-                    if (Tipo[it] != tipo || (int)(Cnt[it] & 255) != q.Length) continue;
-                    int o = Off[it]; bool si = true;
+                    if (Tipo[it] != tipo) continue;
+                    int o = Off[it], mas = (int)(Cnt[it] & 255) - q.Length;
+                    if (mas == 1 && tipo == 2 && Txt[Pal[o]].Length <= 3 && char.IsAsciiDigit(Txt[Pal[o]][0])) o++;   // («01 Titulo»: el numero de pista)
+                    else if (mas != 0) continue;
+                    bool si = true;
                     for (int i = 0; i < q.Length && si; i++) si = Txt[Pal[o + i]] == q[i];
                     if (si && Palabras(it, 1) == artista) r.Add(it);
                 }
