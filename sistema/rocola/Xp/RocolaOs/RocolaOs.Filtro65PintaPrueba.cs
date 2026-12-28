@@ -80,17 +80,23 @@ namespace Rocola
                     for (int i = 0; i < 4; i++)
                     {
                         Rectangle r = so.RocolaOsF65Boton(i);
-                        dentro &= r.Left >= 0 && r.Right <= medida.Width && r.Top >= so.rep.Caja.Bottom && r.Height >= 40 && r.Width >= 90;
+                        dentro &= r.Left >= 0 && r.Right <= medida.Width && r.Top >= so.rep.Caja.Bottom && r.Height >= 36 && r.Width >= 90;
                         for (int k = 0; k < i; k++) dentro &= !r.IntersectsWith(so.RocolaOsF65Boton(k));
                         dentro &= !r.IntersectsWith(so.rep.Resultados);
                     }
                     F65Si(m + "los botones caben, no se enciman y no tapan las tarjetas (" + so.RocolaOsF65Boton(0).Width + "x" + so.RocolaOsF65Boton(0).Height + ")", dentro);
-                    // los nombres con la letra grande y, debajo, la palomita y una cuenta de tres cifras: caben en su boton
-                    so.RocolaOsF65Letras(so.rep.S);
-                    bool cabe = true;
-                    for (int i = 0; i < 4; i++)
-                        cabe &= so.Mide(AjusteLetra.Suave, RocolaOsFiltros65.Nombres[i], so.f65Fn) <= so.RocolaOsF65Boton(i).Width - 8 && so.Mide(AjusteLetra.Suave, "888", so.f65FnChica) + Px(28, so.rep.S) <= so.RocolaOsF65Boton(i).Width - 8;
-                    F65Si(m + "los textos caben en su boton (letra " + so.f65Fn.AltoRenglon.ToString("0") + " y " + so.f65FnChica.AltoRenglon.ToString("0") + " de renglon)", cabe);
+                    // un renglon con sitio para la palomita, y cuentas de una a cuatro cifras: caben en su boton
+                    foreach (int cu in new int[] { 7, 88, 888, 8888 })
+                    {
+                        int[] eran = (int[])f.rocolaOsF65Cuenta.Clone();
+                        for (int i = 0; i < 4; i++) f.rocolaOsF65Cuenta[i] = cu;
+                        so.RocolaOsF65Letras(so.rep.S);
+                        bool cabe = true;
+                        for (int i = 0; i < 4; i++)
+                            cabe &= so.Mide(AjusteLetra.Suave, RocolaOsFiltros65.Nombres[i] + " " + cu, so.f65Fn) + SearchOverlay.RocolaOsF65Marca(so.f65Fn) * 1.25f <= so.RocolaOsF65Boton(i).Width - 8;
+                        F65Si(m + "los textos caben en su boton con " + cu + " (letra " + so.f65Fn.AltoRenglon.ToString("0") + " de renglon)", cabe);
+                        for (int i = 0; i < 4; i++) f.rocolaOsF65Cuenta[i] = eran[i];
+                    }
 
                     // los atajos de la izquierda: tres fijos, enteros, en el orden de utilidad; VERDE y clic usan el de la lista
                     int na = so.RocolaOsF65Primero;

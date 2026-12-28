@@ -54,8 +54,8 @@ namespace Rocola
             private int f65Ver = -1, f65W = -1; private float f65S = -1f;
             private readonly List<int> f65Mapa = new List<int>();     // el atajo de la lista que es cada uno de los que se ven
             private Rectangle f65Zona;                                // lo que ocupan (con su margen)
-            private Rocola.Nativo.Letra f65Fn, f65FnChica; private float f65FnS = -1f;
-            private int f65Cuerpo = -1;
+            private Rocola.Nativo.Letra f65Fn; private float f65FnS = -1f;
+            private int f65Cuerpo = -1, f65Cifras = -1;
             private double f65Cambio = -1e9; private int f65VistoSel = -1; private SearchItem f65Visto;
             internal bool RocolaOsF65Puestos { get { return f65Va; } }
             internal Rectangle RocolaOsF65Boton(int f) { return f65Va && f >= 0 && f < 4 && f65Base + f < atajoRects.Count ? atajoRects[f65Base + f] : Rectangle.Empty; }
@@ -87,10 +87,10 @@ namespace Rocola
                 f65Va = true; f65Ver = atajosVer; f65S = r.S; f65W = Width; atajosMedidosVer = -1;
                 AseguraFuentes(r.S);
                 atajoRects.Clear();
-                int x0 = r.Resultados.X - Px(14, r.S), ancho = r.Barra.Right + Px(8, r.S) - x0, hueco = Px(6, r.S);   // (lo que mide el panel de los resultados)
+                int x0 = r.Resultados.X - Px(14, r.S), ancho = r.Barra.Right + Px(8, r.S) - x0, hueco = Px(8, r.S);   // (lo que mide el panel de los resultados)
                 RocolaOsF65Atajos(r, x0 - Px(12, r.S));
                 f65Base = atajoRects.Count;
-                int y = r.Caja.Bottom + Px(8, r.S), h = Px(54, r.S);
+                int y = r.Caja.Bottom + Px(12, r.S), h = Px(48, r.S);
                 for (int i = 0; i < 4; i++)
                 {
                     int xa = x0 + (ancho + hueco) * i / 4, xb = x0 + (ancho + hueco) * (i + 1) / 4 - hueco;
@@ -134,23 +134,25 @@ namespace Rocola
                 }
             }
 
-            // la letra de los botones: la mas grande con la que «Canciones» cabe en su boton, igual para los cuatro
+            // la letra de los botones: la mas grande con la que «Canciones» y su cuenta caben en un renglon (con sitio para la palomita, la lleve o no: asi no
+            // cambia de tamano al cambiar de filtro), igual para los cuatro; con cuentas de tres cifras baja un poco
             private void RocolaOsF65Letras(float s)
             {
                 Rectangle b = atajoRects[f65Base];
-                if (f65Fn != null && f65FnS == s && f65Cuerpo == b.Width) return;
-                if (f65Fn != null) { f65Fn.Dispose(); f65FnChica.Dispose(); }
-                float px = 23f * s;   // (dos renglones en 54: con mas, el nombre tocaria la orilla de arriba, donde cuelga la nieve)
-                for (; ; px -= 1f)
+                int may = 0; for (int k = 0; k < 4; k++) may = Math.Max(may, RocolaOsF65Cuantos(k));
+                int cifras = may > 999 ? 4 : may > 99 ? 3 : 2;
+                if (f65Fn != null && f65FnS == s && f65Cuerpo == b.Width && f65Cifras == cifras) return;
+                if (f65Fn != null) f65Fn.Dispose();
+                string cuenta = cifras == 4 ? " 8888" : cifras == 3 ? " 888" : " 88";
+                for (float px = 22f * s; ; px -= .5f)
                 {
-                    f65Fn = Letra(px, 12f, true, false);
-                    bool cabe = true;
-                    for (int k = 0; k < 4; k++) cabe &= Mide(AjusteLetra.Suave, RocolaOsFiltros65.Nombres[k], f65Fn) <= b.Width - Px(10, s);
-                    if (cabe || px <= 12f) break;
+                    f65Fn = Letra(px, 11f, true, false);
+                    if (px <= 11f || Mide(AjusteLetra.Suave, RocolaOsFiltros65.Nombres[F65Canciones] + cuenta, f65Fn) + RocolaOsF65Marca(f65Fn) * 1.25f <= b.Width - Px(12, s)) break;
                     f65Fn.Dispose();
                 }
-                f65FnChica = Letra(20f * s, 12f, true, false); f65FnS = s; f65Cuerpo = b.Width;
+                f65FnS = s; f65Cuerpo = b.Width; f65Cifras = cifras;
             }
+            private static float RocolaOsF65Marca(Rocola.Nativo.Letra f) { return f.AltoRenglon * .66f; }   // el ancho de la palomita; el cuarto de mas es su separacion
             // g2861 (DibujaAtajo): con los filtros puestos, todo lo de la fila lo dibuja esto. Los botones sin cursor se hornean con la casilla
             private bool RocolaOsF65Atajo(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, int i, bool sel, int dx, int dy)
             {
@@ -203,14 +205,10 @@ namespace Rocola
                         plumaS.Color = borde.Sk(); plumaS.StrokeWidth = grueso; Pixel.Traza(g, gp, plumaS, suave, medio, copia);
                     }
                 }
-                // dos renglones: el nombre grande y, debajo, la palomita (si es el puesto) y la cuenta
-                float cx = cr.X + cr.Width / 2f;
-                string num = cuantos.ToString();
-                float wn = Mide(ajuste, RocolaOsFiltros65.Nombres[f], f65Fn), wc = Mide(ajuste, num, f65FnChica);
-                pincelS.Color = tinta.Sk();
-                float a1 = f65Fn.AltoRenglon, y1 = cr.Y + cr.Height * .36f;
-                TextoGdiPlus.Escribe(g, RocolaOsFiltros65.Nombres[f], f65Fn, ajuste, pincelS, new RectangleF(cx - wn / 2f, y1 - a1, wn + 3f, 2f * a1), sfLinea, copia, medio);
-                float marca = puesto ? Px(22, s) : 0f, sep = puesto ? Px(6, s) : 0f, cy = cr.Y + cr.Height * .74f, x = cx - (marca + sep + wc) / 2f;
+                // un renglon: la palomita (si es el puesto), el nombre y la cuenta
+                string texto = RocolaOsFiltros65.Nombres[f] + " " + cuantos.ToString();
+                float marca = puesto ? RocolaOsF65Marca(f65Fn) : 0f, sep = marca * .25f, w = Mide(ajuste, texto, f65Fn), alto = f65Fn.AltoRenglon;
+                float x = cr.X + (cr.Width - (marca + sep + w)) / 2f, cy = cr.Y + cr.Height / 2f;
                 if (puesto)
                 {
                     // la palomita: no solo el color dice cual esta puesto
@@ -221,8 +219,8 @@ namespace Rocola
                         g.DrawPath(k, p);
                     }
                 }
-                float a2 = f65FnChica.AltoRenglon;
-                TextoGdiPlus.Escribe(g, num, f65FnChica, ajuste, pincelS, new RectangleF(x + marca + sep, cy - a2, wc + 3f, 2f * a2), sfLinea, copia, medio);
+                pincelS.Color = tinta.Sk();
+                TextoGdiPlus.Escribe(g, texto, f65Fn, ajuste, pincelS, new RectangleF(x + marca + sep, cy - alto, w + 3f, 2f * alto), sfLinea, copia, medio);
             }
 
             // lo que cambia lo que se ve de los botones (g2863-g2866)
