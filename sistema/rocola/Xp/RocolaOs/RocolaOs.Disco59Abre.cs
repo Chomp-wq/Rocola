@@ -25,8 +25,9 @@ namespace Rocola
             if (lw != tw || lh != th || !Vale(w, h, tw, th)) return;
             lw = tw = Math.Min(tw, w + Orilla); lh = th = Math.Min(th, h + Orilla);
         }
-        // g2681 (ActualizaRegionBitmap, un trozo que llega a la orilla): hasta donde se rellena
-        internal static int Lado(int lado, int pot, int w, int h, int tw, int th) { return Vale(w, h, tw, th) ? Math.Min(pot, lado + Orilla) : pot; }
+        // g2681 (ActualizaRegionBitmap, un trozo que llega a la orilla): hasta donde se rellena. (la 65) siempre dos puntos de orilla, mida lo que mida la
+        // textura: el trozo de la moneda en la franja de abajo (360 de ancho) se alargaba hasta el final de la suya (de 1280 a 2048) en cada cuadro
+        internal static int Lado(int lado, int pot, int w, int h, int tw, int th) { return Va && !VolcadoTexturas.Vuelca ? Math.Min(pot, lado + Orilla) : pot; }
     }
 }
 #endif

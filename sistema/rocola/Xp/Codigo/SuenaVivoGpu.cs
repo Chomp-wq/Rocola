@@ -927,9 +927,9 @@ namespace Rocola
             // Tres tiras: la del medio opaca y las dos de los bordes con el alfa en degradado (solo si hay texto detras).
             float uu = tituloRepU / bw, vb = h / bh * tituloRepV;
             float s0 = off, s1 = off + w;
-            float[] xs = { x0, x0 + fade, x0 + w - fade, x0 + w };
-            float[] us = { s0, s0 + fade, s1 - fade, s1 };
-            uint[] al = { off > .5f ? 0u : a, a, a, off < reposoCuadro.TituloExceso - .5f ? 0u : a };
+            Span<float> xs = stackalloc float[] { x0, x0 + fade, x0 + w - fade, x0 + w };   // ROCOLA OS g2970: (XP) float[] xs = { x0, x0 + fade, x0 + w - fade, x0 + w }; — (la 65) los tres arreglos chicos del titulo que se desliza van en la pila: antes 120 bytes de memoria por cuadro, para nada
+            Span<float> us = stackalloc float[] { s0, s0 + fade, s1 - fade, s1 };   // ROCOLA OS g2971: (XP) float[] us = { s0, s0 + fade, s1 - fade, s1 }; — (la 65) los tres arreglos chicos del titulo que se desliza van en la pila: antes 120 bytes de memoria por cuadro, para nada
+            Span<uint> al = stackalloc uint[] { off > .5f ? 0u : a, a, a, off < reposoCuadro.TituloExceso - .5f ? 0u : a };   // ROCOLA OS g2972: (XP) uint[] al = { off > .5f ? 0u : a, a, a, off < reposoCuadro.TituloExceso - .5f ? 0u : a }; — (la 65) los tres arreglos chicos del titulo que se desliza van en la pila: antes 120 bytes de memoria por cuadro, para nada
             for (int k = 0; k < 3; k++)
             {
                 int i = k * 6;

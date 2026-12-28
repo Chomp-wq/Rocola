@@ -27,8 +27,11 @@ namespace Rocola
 
         // hasta donde llega una capsula moviendose: el saltito la agranda (14 % como mucho, 7 a cada lado) y el aviso la sacude (13 % de su alto). Con la moneda
         // grande de la tarjeta apagada («la moneda que cae»), la monedita entra por arriba de la capsula: se cuenta otro tanto hacia arriba
-        private static Rectangle RocolaOsCajaCapsula(PastillaView p)
+        // La de la cola solo da el saltito: ni la sacude nadie ni le cae moneda. Con su caja justa no llega a la tarjeta de lo que sigue (20 puntos a su izquierda)
+        // y, con musica, ponerse una cancion en la fila ya no rehace la franja entera medio segundo.
+        private Rectangle RocolaOsCajaCapsula(PastillaView p)
         {
+            if (ReferenceEquals(p, pastCola)) return Rectangle.Inflate(p.Bounds, (int)(p.Width * .07f) + 2, (int)(p.Height * .07f) + 2);
             Rectangle c = Rectangle.Inflate(p.Bounds, (int)(p.Width * .08f + p.Height * .14f) + 3, (int)(p.Height * .08f) + 3);
             if (!p.MonedaGrande) { c.Y -= p.Height; c.Height += p.Height; }
             return c;
@@ -65,8 +68,13 @@ namespace Rocola
                 return RocolaOsTocaZona(z, Rectangle.FromLTRB(miniCube.Left, 0, (int)(lblNowTop.Left + 600f * k) + 2, bajo), 4);
             }
             int baja = LetraLejosActiva() ? BajaArtistaLejos() : 0;
-            Rectangle tit = lblNowTop.Bounds, art = lblNow.Bounds; tit.Height += baja; art.Offset(0, baja);
-            if (RocolaOsTocaZona(z, tit, 4) || RocolaOsTocaZona(z, art, 4) || RocolaOsTocaZona(z, lblNext.Bounds, 4) || RocolaOsTocaZona(z, CajaSiguienteCompacto(), 4)) return true;
+            // hasta donde se pinta cada cosa, no la etiqueta entera: con la tarjeta de lo que sigue, el titulo acaba 20 puntos antes de ella (PintaTituloCompacto) y su
+            // renglon de reserva no sale; y el del artista acaba donde acaba su texto, su pastilla o su letrero
+            Rectangle tit = lblNowTop.Bounds, art = lblNow.Bounds, sig = CajaSiguienteCompacto(); tit.Height += baja; art.Offset(0, baja);
+            if (sig.IsEmpty) { if (RocolaOsTocaZona(z, lblNext.Bounds, 4)) return true; }
+            else { if (RocolaOsTocaZona(z, sig, 2)) return true; tit.Width = System.Math.Min(tit.Width, System.Math.Max(0, sig.Left - tit.Left - 20)); }
+            if (RocolaOsTocaZona(z, tit, 4)) return true;
+            if (RocolaOsTocaZona(z, art, 4)) { art.Width = System.Math.Min(art.Width, FinRenglonArtista() + 12 - art.Left); if (RocolaOsTocaZona(z, art, 4)) return true; }
             if (lblMejorada != null && lblMejorada.Visible) { Rectangle m = lblMejorada.Bounds; m.Height += baja; if (RocolaOsTocaZona(z, m, 4)) return true; }
             if (pastGenero != null && pastGenero.Visible) { Rectangle p = pastGenero.Bounds; p.Height += baja; if (RocolaOsTocaZona(z, p, 4)) return true; }
             return false;

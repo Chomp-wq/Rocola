@@ -70,7 +70,7 @@ namespace Rocola
             object contexto = new FueraDePantalla(1280, 1024); GC.KeepAlive(contexto);
             DispositivoTarjeta dev = new DispositivoTarjeta(IntPtr.Zero, 1280, 1024);
             if (!dev.Ok) { Ve(false, "la tarjeta fuera de pantalla"); return 1; }
-            foreach (int[] m in new[] { new[] { 1280, 930 }, new[] { 592, 802 }, new[] { 1024, 700 }, new[] { 640, 480 }, new[] { 1025, 513 }, new[] { 1023, 1023 }, new[] { 1024, 600 }, new[] { 200, 200 }, new[] { 1000, 40 } })
+            foreach (int[] m in new[] { new[] { 1280, 930 }, new[] { 592, 802 }, new[] { 1024, 700 }, new[] { 640, 480 }, new[] { 1025, 513 }, new[] { 1023, 1023 }, new[] { 1024, 600 }, new[] { 200, 200 }, new[] { 1000, 40 }, new[] { 1280, 104 } })
             {
                 int w = m[0], h = m[1]; SKBitmap b = Mapas.Nuevo(w, h);
                 uint* q = (uint*)b.GetPixels(); for (int i = 0; i < w * h; i++) q[i] = 0xFF000000u | (uint)az.Next(1 << 24);
