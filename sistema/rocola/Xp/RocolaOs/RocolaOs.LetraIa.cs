@@ -466,10 +466,20 @@ namespace Rocola
                 // (en orden, que el dibujo las busca por mitades: primero mandan los versos que dio la IA; lo demas se acomoda entre ellos)
                 double tope = double.MaxValue;
                 for (int i = m - 1; i >= 0; i--) if (deIa[i]) tope = tt[i]; else if (tt[i] > tope) tt[i] = tope;
+                for (int i = 1; i < m; i++) if (tt[i] < tt[i - 1]) tt[i] = tt[i - 1];
+                // (la 65) dos o mas sin dar que quedaron empezando a la vez (venian a la misma hora) se reparten el hueco hasta el que sigue, segun sus silabas:
+                // si no, el ultimo tapaba a los demas
+                for (int i = 0, j; i < m; i = j)
+                {
+                    double todo = 0; bool solos = true;
+                    for (j = i; j < m && tt[j] - tt[i] < 0.05; j++) { double w = RocolaOsLetraPalabras.Peso(RocolaOsLetraPalabras.Tokens(l.Versos[j])); todo += w; if (deIa[j] || w == 0) solos = false; }
+                    if (!solos || j == i + 1 || j >= m) continue;
+                    double t = tt[i], hueco = tt[j] - t;
+                    for (int q = i; q + 1 < j; q++)
+                    { double w = RocolaOsLetraPalabras.Peso(RocolaOsLetraPalabras.Tokens(l.Versos[q])); t += Math.Min(hueco * w / todo, 0.6 * w); tt[q + 1] = t; }
+                }
                 for (int i = 0; i < m; i++)
                 {
-                    double min = i > 0 ? tt[i - 1] : 0;
-                    if (tt[i] < min) tt[i] = min;
                     RocolaOsLetraPal p = pals[i];
                     if (p != null && p.Ini[0] < tt[i]) pals[i] = Movidas(p, tt[i] - p.Ini[0]);
                 }

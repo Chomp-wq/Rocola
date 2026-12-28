@@ -332,6 +332,9 @@ namespace Rocola
             Va("el de antes aun se canta: no se corta", "S|0|80|10000,11000,15500;0;18000,19000;22000,23000;30000,31000;", "10 15.5 18 22 26 30");
             Va("y no se tapa aunque el de antes se haya ido mas lejos", "S|0|80|15000,16000,17500;0;18000,19000;22000,23000;30000,31000;", "15 17.5 18 22 26 30");
             Va("todos menos el de en medio, -0,5 de desfase", "S|-500|80|0;0;17500,18000;0;0;", "9.5 13.5 17.5 21.5 25.5 29.5");
+            lc = new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 10.0, 10, 10, 22, 26, 30 }, lc.Versos);
+            Va("tres a la misma hora y solo se dio el primero: los otros dos se reparten el hueco", "S|0|80|10000,11000,13000;0;0;17000,19000;30000,31000;", "10 13 13.75 17 26 30");
+            lc = new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 10.0, 14, 18, 22, 26, 30 }, lc.Versos);
             // a media cancion: el que entra tarde trae sus palabras en su hora
             var tarde = new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 14.0, 18, 22, 26, 30, 34 }, lc.Versos);
             var cam = RocolaOsLetraIa.Cambia(tarde, RocolaOsLetraIa.Aplica(lc, null, "S|0|80|10000,11000,12000;13000,17000;17000,20000;22000,23000;30000,31000;"), 14.5);
