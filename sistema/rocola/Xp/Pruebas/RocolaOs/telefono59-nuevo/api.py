@@ -107,10 +107,10 @@ def pagadas(b):   # cuatro monedas (16 creditos) y tres canciones de cliente: la
     return ','.join('%g:%s' % (b + x, k) for x, k in t)
 
 def locales(q): return get('api/c59/buscar', q=q, tipo='musica').get('local', [])
-def pon(q):
+def pon(q, k=None):
     l = locales(q)
     if not l: return 0, {'error': 'sin resultado de ' + q}
-    return pide('POST', 'api/pedir/poner', id=l[0]['ref'])
+    return pide('POST', 'api/pedir/poner', k=k, id=l[0]['ref'])
 
 SOLO_DUENO_GET = ['api/c59/apagar-que', 'api/c59/cambios', 'api/c59/revisa?que=nosuena', 'api/c59/nuevo', 'api/c59/noche-hoy']
 SOLO_DUENO_POST = ['api/c59/pon-disco?clave=x', 'api/c59/quita-varias?ids=1', 'api/c59/aleatorio?on=1', 'api/c59/repetir?modo=1', 'api/c59/apagar',
@@ -184,7 +184,7 @@ def escena_fila():
     s, j = pide('POST', 'api/c59/pon-disco', clave=clave, revuelto=1)
     si('pon-disco otra vez (revuelto): entra (desde el telefono «ya esta en la fila» no frena)', s == 200 and j.get('entraron') >= 2 and creditos() == cr0, (s, j.get('entraron'), j.get('error')))
     s, j = pide('POST', 'api/c59/pon-disco', clave=clave)
-    si('pon-disco: el tercero en el mismo minuto, 429 y no entra nada', s == 429 and creditos() == cr0, (s, j))
+    si('pon-disco: el tercero en el mismo minuto tambien entra (la 65: sin tope por minuto)', s == 200 and j.get('entraron') >= 2 and creditos() == cr0, (s, j.get('entraron'), j.get('error')))
     s, j = pide('POST', 'api/c59/pon-disco', clave='dffffffffffffffff')
     si('pon-disco de una clave que no existe: 4xx con texto', s in (404, 429) and j.get('error'), (s, j))
 
@@ -223,6 +223,27 @@ def escena_fila():
     mala = llave()   # (al final: tras varias llaves malas el servidor frena un rato a esa direccion, 429)
     cod = [pide('GET', x, k=mala)[0] for x in SOLO_DUENO_GET + DE_ENCARGADO] + [pide('POST', x, k=mala)[0] for x in SOLO_DUENO_POST]
     si('llave mala: 401 las primeras y despues 429; ninguna de las %d pasa' % len(cod), cod[0] == 401 and all(v in (401, 429) for v in cod) and not os.path.exists(r.dir + '/apagado.txt'), cod)
+    r.cierra()
+
+def escena_tope():   # (28-12-2026, el dueno: «Quita ese limite...») su celular, sin tope por minuto; el de un encargado sigue con 6
+    print('== tope (el dueno pone seguidas las que quiera hasta llenar la fila; el encargado, 6 por minuto)')
+    r = Rocola('tope')
+    if not r.arranca(pagadas(3)): return
+    si('las 3 del cliente: una suena y dos esperan', espera(lambda: len(fila()) == 2, 60), c59())
+    cr0 = creditos(); t0 = time.time(); q = ('Amanecer Contigo', 'Mirando la Luna')
+    cod = [pon(q[i % 2])[0] for i in range(12)]; seg = time.time() - t0
+    si('el dueno: 12 seguidas en %.0f s, todas entran y los creditos no cambian' % seg, seg < 60 and cod == [200] * 12 and creditos() == cr0 and len(fila()) >= 13, (cod, cr0, creditos(), len(fila())))
+    clave = next(d['clave'] for d in get('api/c59/buscar', q='Cartas', tipo='discos')['discos'] if 'Cartas' in d['disco'])
+    d = [pide('POST', 'api/c59/pon-disco', clave=clave) for _ in range(4)]
+    si('el dueno: 4 discos seguidos entran', [x[0] for x in d] == [200] * 4 and all(x[1].get('entraron') for x in d) and creditos() == cr0, [(x[0], x[1].get('entraron'), x[1].get('error')) for x in d])
+    si('al dueno no se le dice ningun tope', estado().get('pedir', {}).get('tope') == 0, estado().get('pedir', {}).get('tope'))
+    post('api/c59/quita-varias', ids=','.join(str(x['id']) for x in fila() if x['por'] == 'celular'))
+    s = [pon(q[i % 2], KE) for i in range(8)]
+    si('el encargado: entran 6 y la 7 y la 8 dicen que espere', [x[0] for x in s] == [200] * 6 + [429] * 2 and '6 canciones en este minuto' in s[6][1].get('error', '') and creditos() == cr0, [(x[0], x[1].get('error')) for x in s])
+    si('... y el dueno sigue poniendo', pon('Sin Portada')[0] == 200)
+    cod = []
+    while len(cod) < 40 and (not cod or cod[-1][0] == 200): cod.append(pon(q[len(cod) % 2]))
+    si('con la fila llena (30) avisa y no cobra', cod[-1][0] == 409 and 'llena (30)' in cod[-1][1].get('error', '') and len(fila()) >= 29 and creditos() == cr0, (len(cod), cod[-1][0], cod[-1][1].get('error'), len(fila()), cr0, creditos()))
     r.cierra()
 
 def escena_poda():
@@ -441,7 +462,7 @@ def escena_lenta():
     si('la biblioteca esta', espera(lambda: locales('Amanecer Contigo'), 40))
     pon('Tono de Cuarenta'); time.sleep(1.5)
     # 1. «Poner las 3» ya empezo y tarda 9 s: la persona, si no le dicen que quedo, lo repite con otro toque
-    clave = next(d['clave'] for d in get('api/c59/buscar', q='Cartas', tipo='discos')['discos'] if 'Cartas' in d['disco']); t1 = time.time()
+    clave = next(d['clave'] for d in get('api/c59/buscar', q='Cartas', tipo='discos')['discos'] if 'Cartas' in d['disco'])
     tarda('Cartas que Nunca', 9000)
     s, j, seg = toque('api/c59/pon-disco', 'a1', clave=clave, revuelto=0); s2 = None
     if s != 200 and not j.get('sigue'): s2 = toque('api/c59/pon-disco', 'a2', clave=clave, revuelto=0)[0]
@@ -459,7 +480,7 @@ def escena_lenta():
     s, j, _ = toque('api/pedir/poner', 'nunca-mandado', id=ref, sabe=1)
     si('preguntar por un toque que la rocola no conoce no hace nada (%s «%s»)' % (s, j.get('error')), s == 409 and 'No se sabe' in (j.get('error') or '') and veces('puso «01 Ruido') == 1)
     # 3. el disco entero y «saltar»: la respuesta se pierde porque la rocola se reabre; la pagina manda otra vez el MISMO toque
-    clave = next(d['clave'] for d in get('api/c59/buscar', q='Faroles', tipo='discos')['discos']); time.sleep(max(0, t1 + 72 - time.time()))   # (dos discos por minuto)
+    clave = next(d['clave'] for d in get('api/c59/buscar', q='Faroles', tipo='discos')['discos'])
     a = veces('puso el disco'); s, j, _ = toque('api/c59/pon-disco', 'd1', clave=clave, revuelto=0); time.sleep(1.5); en = j.get('entraron')
     r.cierra(signal.SIGUSR1)
     if not r.arranca(): return

@@ -61,9 +61,9 @@ namespace Rocola
             si("las 12: la navidena solo de 00:00 a 03:00 del 25", RocolaOsDoceHora(doce) && RocolaOsDoceHora(doce.AddHours(2.9)) && !RocolaOsDoceHora(doce.AddMinutes(-1)) && !RocolaOsDoceHora(doce.AddHours(3)));
 
             // los topes del celular del dueno
-            int q; bool todas = true;
-            for (int i = 0; i < 20; i++) todas &= RocolaOsTelefonoPedir.PasaTope("Fiesta", out q, 20);
-            si("tope: 20 por minuto en la fiesta y la 21 no", todas && !RocolaOsTelefonoPedir.PasaTope("Fiesta", out q, 20));
+            bool eraEnc = TelCuerpoEncargado;
+            TelCuerpoEncargado = false; int td = TfMinutoMax; TelCuerpoEncargado = true; int te = TfMinutoMax; TelCuerpoEncargado = eraEnc;
+            si("tope por minuto: el dueno ninguno y un encargado " + RocolaOsTelefonoPedir.PorMinuto, td == 0 && te == RocolaOsTelefonoPedir.PorMinuto);
             Console.WriteLine(mal == 0 ? "PRUEBA FIESTA: TODO BIEN" : "PRUEBA FIESTA: " + mal + " MAL");
             return mal;
         }

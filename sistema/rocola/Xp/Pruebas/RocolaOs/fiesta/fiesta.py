@@ -189,20 +189,16 @@ def escena_vuelve():
     r.cierra(); ap.kill()
 
 def escena_tope():
-    print('== tope (el celular del dueno en la fiesta: 20 por minuto y mas de 30 en la fila)')
+    print('== tope (el celular del dueno: sin tope por minuto desde la 65; en la fiesta, mas de 30 en la fila)')
     r = A.Rocola('tope', ajustes='telefono_pedir=1\r\n')
     if not r.arranca(A.pagadas(14)): return
     A.espera(lambda: len(A.fila()) >= 2, 60); time.sleep(3)
     cr = A.creditos()
-    cod = [A.pon('Mirando la Luna' if i % 2 else 'Amanecer Contigo')[0] for i in range(7)]
-    A.si('sin fiesta: la septima del minuto, 429', cod[:6] == [200] * 6 and cod[6] == 429, cod)
+    cod = [A.pon('Mirando la Luna' if i % 2 else 'Amanecer Contigo')[0] for i in range(10)]
+    A.si('sin fiesta: diez seguidas entran', cod == [200] * 10 and A.creditos() == cr, (cod, cr, A.creditos()))
     A.pide('POST', 'api/c59/fiesta', on=1, libre=1)
-    cod = [A.pon('Mirando la Luna' if i % 2 else 'Amanecer Contigo')[0] for i in range(15)]
-    A.si('en fiesta: entran hasta 20 en el minuto y la 21 avisa', cod[:14] == [200] * 14 and cod[14] == 429, cod)
-    cod = [A.pon('Ruido de Fondo')[0] for i in range(3)]
-    A.si('...', cod[0] == 429, cod)
-    time.sleep(62)
-    cod = [A.pon('Mirando la Luna' if i % 2 else 'Amanecer Contigo')[0] for i in range(16)]
+    cod = [A.pon('Mirando la Luna' if i % 2 else 'Amanecer Contigo')[0] for i in range(24)]
+    A.si('en fiesta: otras 24 seguidas entran', cod == [200] * 24, cod)
     n = len(A.estado()['pedir']['cola']) + A.estado()['pedir'].get('mas', 0)
     A.si('en fiesta: la fila pasa de 30 (hay %d) y los creditos no cambian' % n, n > 30 and A.creditos() == cr, (cod, n, cr, A.creditos()))
     A.pide('POST', 'api/c59/fiesta', on=0)

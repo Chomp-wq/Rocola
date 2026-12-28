@@ -141,8 +141,8 @@ namespace Rocola
         {
             if (!RocolaOsTelefonoPedir.Activa) return p.No(404, "Pedir música desde el teléfono está apagado en esta rocola.");
             if (startupReadPending || libBuilding) return p.No(409, "La rocola todavía está preparando la música. Prueba en un momento.");
-            Queue<long> veces = C59DiscosDe(p.Nombre);
-            if (veces.Count >= C59DiscosPorMinuto) return p.No(429, "Ya pusiste " + C59DiscosPorMinuto + " discos en este minuto. Espera un poco.");
+            Queue<long> veces = TfMinutoMax > 0 ? C59DiscosDe(p.Nombre) : null;   // (la 65: el dueno, sin tope por minuto)
+            if (veces != null && veces.Count >= C59DiscosPorMinuto) return p.No(429, "Ya pusiste " + C59DiscosPorMinuto + " discos en este minuto. Espera un poco.");
             C59Disco d; string no;
             if (!C59DiscoDe(p.Dato("clave"), out d, out no)) return p.No(404, no);
             if (d.Buscando) return p.No(409, "Ese disco todavía está llegando de Spotify. Prueba en un momento.");
@@ -160,7 +160,7 @@ namespace Rocola
                 if (it != null) { ids.Add(TfId(it)); if (primera == null) primera = it; }
             }
             if (entraron == 0) return p.No(409, porque ?? "No se pudo poner.");
-            veces.Enqueue(Environment.TickCount64);
+            if (veces != null) veces.Enqueue(Environment.TickCount64);
             ShowSongAddedToast(false);
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + p.Nombre + "» puso el disco «" + d.Nombre + "»: " + entraron + " de " + d.Canciones.Count + " (cada una con su credito creado y gastado); creditos " + credits);
             int i = primera != null ? queue.IndexOf(primera) : -1;

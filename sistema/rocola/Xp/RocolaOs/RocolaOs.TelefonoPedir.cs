@@ -11,7 +11,7 @@
 //   EL CREDITO DE LA PEDIDA DE UN CLIENTE (con lo recomendado, a confirmar por el dueno): si se QUITA de la fila o se SALTA antes de la mitad vuelve a la rocola como credito (RocolaOsDevuelvePagada,
 //                con su cuenta en las devueltas del diario); mover no lo toca (la cancion sigue pagada y suena); lo que puso el telefono no devuelve nada; regresar no cobra. Deshacer quita
 //                otra vez el credito devuelto (si ya se gasto, no se puede deshacer y lo dice).
-//   TOPES        6 canciones por minuto por telefono (decision de la sesion) y 30 en la fila; las ordenes siguen con su tope de 5 por segundo por telefono.
+//   TOPES        30 en la fila; por minuto, el dueno sin tope (la 65: «Quita ese limite...») y un encargado 6; las ordenes siguen con su tope de 5 por segundo por telefono.
 // Todo corre en el HILO DE LA PANTALLA (RocolaOsTelefonoMando.Ejecuta -> RocolaOs.Encarga) con la llave del telefono; la bitacora apunta cada cosa con el NOMBRE del telefono (nunca su llave).
 // Ganchos (Codigo/; solo apuntan lo que sono justo antes, para «regresar»): g1530 (PlayNext con la fila vacia), g1531 (PlayNext al pasar a la siguiente) y g1532 (el relevo sin pausa, PasaRelevo).
 using System;
@@ -517,8 +517,8 @@ namespace Rocola
             if (!tfRes.TryGetValue(id, out res) || res.Hasta < Environment.TickCount64) { codigo = 404; mal = "Esa búsqueda ya caducó. Busca otra vez."; return null; }
             if (TfFilaVa >= TfFilaMax) { codigo = 409; mal = "La fila está llena (" + TfFilaMax + "). Espera a que suene alguna."; return null; }
             if (credits >= int.MaxValue - 4) { codigo = 409; mal = "Hay demasiados créditos en la rocola."; return null; }
-            int quedan;
-            if (!RocolaOsTelefonoPedir.PasaTope(nombre, out quedan, TfMinutoMax)) { codigo = 429; mal = "Ya pusiste " + TfMinutoMax + " canciones en este minuto. Espera un poco."; return null; }
+            int quedan = 0;
+            if (TfMinutoMax > 0 && !RocolaOsTelefonoPedir.PasaTope(nombre, out quedan, TfMinutoMax)) { codigo = 429; mal = "Ya pusiste " + TfMinutoMax + " canciones en este minuto. Espera un poco."; return null; }
             string titulo, artista; PlayItem puesta;
             if (res.Spotify)
             {
@@ -535,7 +535,7 @@ namespace Rocola
             RocolaOsDiarioNoche.DesdeTelefono();
             int puesto = 0; for (int i = 0; i < queue.Count; i++) if (queue[i] != null && queue[i].Song != null && queue[i].Song.Title == titulo) puesto = i + 1;
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» puso «" + titulo + "» de «" + artista + "»" + (res.Spotify ? " (Spotify)" : "") + ": se creo 1 credito y se gasto al instante; "
-                + (puesto > 0 ? "turno " + puesto : "suena ya") + "; creditos " + credits + "; le quedan " + quedan + " este minuto");
+                + (puesto > 0 ? "turno " + puesto : "suena ya") + "; creditos " + credits + (TfMinutoMax > 0 ? "; le quedan " + quedan + " este minuto" : ""));
             return TfRespuesta("\"resultado\":{\"ok\":true,\"t\":" + RocolaOsTelefonoServidor.Q(res.Spotify ? titulo : TituloSinPista(titulo)) + "}" + RocolaOsC59Puesta(puesta));
         }
 

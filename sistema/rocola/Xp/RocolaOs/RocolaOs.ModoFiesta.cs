@@ -5,7 +5,7 @@
 //   - MIENTRAS DURA: la noche no baja (RocolaOsNocheEnRango da false), el infinito va encendido con animo «Fiesta» (lo que el dueno toque en el
 //     celular vale solo para la fiesta), y si deja «canciones libres», VERDE pone sin credito: el credito se crea y se gasta en el mismo paso (como
 //     lo del telefono), va marcada «no devuelve» y no cuenta como moneda ni en lo mas pedido. Los creditos que hubiera no se tocan. Tope de 30 libres esperando.
-//   - El celular del dueno pone hasta 80 en la fila y 20 por minuto.
+//   - El celular del dueno pone hasta 80 en la fila (y sin tope por minuto, como siempre desde la 65).
 //   - AL AMANECER: si la rocola se apago con su boton (o desde el celular) y se prende en otro dia del negocio (7 AM), el infinito y la fiesta
 //     empiezan apagados. Un apagon esa noche no quita nada (no deja la marca).
 //   - LAS 12 DE NOCHEBUENA: RocolaOs.LasDoce.cs.
@@ -26,7 +26,7 @@ namespace Rocola
         internal const string RocolaOsFiestaFuncion = "modo_fiesta", RocolaOsFiestaClaveHasta = "fiesta_hasta", RocolaOsFiestaClaveLibre = "fiesta_libre",
             RocolaOsFiestaClaveInf = "fiesta_inf", RocolaOsFiestaClaveAnimo = "fiesta_animo";
         private const string RocolaOsFiestaArchivoApagada = "rocola_apagada_boton.txt";
-        private const int RocolaOsFiestaFilaDueno = 80, RocolaOsFiestaPorMinutoDueno = 20, RocolaOsFiestaHorasPrendida = 8;
+        private const int RocolaOsFiestaFilaDueno = 80, RocolaOsFiestaHorasPrendida = 8;
         private static readonly long rocolaOsFiestaArranque = Environment.TickCount64;
 
 #pragma warning disable CA2255
@@ -222,7 +222,8 @@ namespace Rocola
         // los topes del celular: en la fiesta, el del dueno es mas grande
         private static bool RocolaOsFiestaDueno { get { return RocolaOsFiestaVa && !TelCuerpoEncargado; } }
         private static int TfFilaMax { get { return RocolaOsFiestaDueno ? RocolaOsFiestaFilaDueno : RocolaOsTelefonoPedir.FilaMaxima; } }
-        private static int TfMinutoMax { get { return RocolaOsFiestaDueno ? RocolaOsFiestaPorMinutoDueno : RocolaOsTelefonoPedir.PorMinuto; } }
+        // (la 65, el dueno, 28-12-2026: «Quita ese limite...») su celular pone canciones y discos sin tope por minuto (0); el de un encargado sigue con el suyo
+        private static int TfMinutoMax { get { return TelCuerpoEncargado ? RocolaOsTelefonoPedir.PorMinuto : 0; } }
 
         // ---------------------------------------------------------------- la pastilla y la franja (g1904 y g1906)
         private bool RocolaOsFiestaPastilla()

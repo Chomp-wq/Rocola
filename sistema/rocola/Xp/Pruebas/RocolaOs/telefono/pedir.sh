@@ -164,9 +164,9 @@ if [[ " $escenas " == *" pone "* ]]; then
     poner larga "larga" > "$W/pone/p4.json"; poner "cancion 1" "cancion 1" > "$W/pone/p5.json"; poner "cancion 2" "cancion 2" > "$W/pone/p6.json"; poner tema "tema 2" > "$W/pone/p7.json"
     n=0; for i in 4 5 6; do PY "$W/pone/p$i.json" 'd.get("resultado",{}).get("ok")' && n=$((n+1)); done
     si "pone: la 4.a, 5.a y 6.a puestas del minuto entran ($n de 3)" test "$n" = 3
-    si "pone: la 7.a del minuto da 429 (tope de 6 por minuto)" PY "$W/pone/p7.json" '"error" in d and "minuto" in d["error"]'
+    si "pone: la 7.a del minuto tambien entra (la 65: el dueno, sin tope por minuto)" PY "$W/pone/p7.json" 'd["resultado"]["ok"] and d["pedir"]["tope"]==0 and d["pedir"]["creditos"]==0'
     estado > "$W/pone/e9.json"
-    si "pone: el diario de la noche cuenta las puestas aparte («desde el telefono» = 6) y las monedas siguen en 0" PY "$W/pone/e9.json" 'd["ideas"]["diario"]["noches"][0]["desdeTelefono"]==6 and d["ideas"]["diario"]["noches"][0]["monedas"]==0'
+    si "pone: el diario de la noche cuenta las puestas aparte («desde el telefono» = 7) y las monedas siguen en 0" PY "$W/pone/e9.json" 'd["ideas"]["diario"]["noches"][0]["desdeTelefono"]==7 and d["ideas"]["diario"]["noches"][0]["monedas"]==0'
     sleep 2; bita "$d" > "$W/pone/bitacora.txt"
     si "pone: la bitacora apunta cada cosa con el NOMBRE del telefono (puso, movio, quito, deshizo, salto, regreso)" bash -c "f='$W/pone/bitacora.txt'; grep -q 'puso «01 Tema 1»' \$f && grep -qE 'movio «(03 )?Tema 3»' \$f && grep -q 'quito de la fila' \$f && grep -q 'deshizo' \$f && grep -q 'salto' \$f && grep -q 'regreso' \$f && grep -q 'Telefono de prueba' \$f"
     si "pone: ninguna llave en la bitacora" bash -c "! grep -q '$K' '$W/pone/bitacora.txt'"

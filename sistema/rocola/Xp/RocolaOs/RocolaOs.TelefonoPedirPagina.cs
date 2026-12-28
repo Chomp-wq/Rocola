@@ -144,7 +144,7 @@ function pdPintaBarra(){var P=E&&E.pedir;if(!P){$('pdBarra').className='t oculto
  $('pdBarra').className='t';
  var r=$('pdReg'),s=$('pdSal');r.className='btn s'+(P.regresa?'':' off');s.className='btn s'+(P.salta?'':' off');
  $('pdEst').textContent='Créditos en la rocola: '+P.creditos+'. Lo que pongas desde aquí no cuenta como moneda.';
- var cr=$('pdCred');if(cr)cr.textContent='Créditos en la rocola: '+P.creditos+' · hasta '+P.tope+' canciones por minuto';
+ var cr=$('pdCred');if(cr)cr.textContent='Créditos en la rocola: '+P.creditos+(P.tope?' · hasta '+P.tope+' canciones por minuto':'');
  var u=$('pdUndo');if(P.deshacer.hay){u.className='pdsnack';$('pdUndoT').textContent='Quitada · '+P.deshacer.t;$('pdUndoB').textContent='Deshacer ('+P.deshacer.seg+')'}else u.className='pdsnack oculto';
  pdPintaInf(P);
  if(vista=='Cola')pdPintaCola()}
