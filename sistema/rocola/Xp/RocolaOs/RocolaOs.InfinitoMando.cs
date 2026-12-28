@@ -30,7 +30,8 @@ namespace Rocola
         private int rocolaOsInfOlaN; private long rocolaOsInfOlaDesde = Environment.TickCount64;
 
         // ---------------------------------------------------------------- lo que no quiere
-        private sealed class InfNo { internal string Que = "", Clave = "", Texto = "", Dia = ""; }
+        private sealed class InfNo { internal string Que = "", Clave = "", Texto = "", Dia = ""; internal readonly long Id = System.Threading.Interlocked.Increment(ref rocolaOsInfNoIds); }
+        private static long rocolaOsInfNoIds;   // (la 65) el numero de cada una para «Regresar» del celular
         private List<InfNo> rocolaOsInfNo;
         private List<InfNo> RocolaOsInfNoLista()
         {
@@ -207,9 +208,9 @@ namespace Rocola
 
         private string C59InfNuncaQuita(RocolaOsC59Pide p)
         {
-            string id = p.Dato("id");
-            List<InfNo> l = RocolaOsInfNoLista();
-            int i; if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out i) || i >= l.Count) return p.No(404, "Ya no está.");
+            // (la 65) por su numero y no por su lugar: con dos toques seguidos en «Regresar» la de abajo tomaba el lugar y tambien se quitaba
+            List<InfNo> l = RocolaOsInfNoLista(); long id;
+            int i = C59Num(p, "id", out id) ? l.FindIndex(n => n.Id == id) : -1; if (i < 0) return p.No(404, "Ya no está.");
             RocolaOs.Apunta(RocolaOsInfFuncion, "«" + p.Nombre + "» regreso «" + l[i].Texto + "»");
             l.RemoveAt(i); RocolaOsInfNoGuarda(); RocolaOsInfTiraPensadas(false);
             return C59InfOk();
@@ -248,7 +249,7 @@ namespace Rocola
             int k = 0;
             for (int i = 0; i < no.Count; i++)
                 if (no[i].Que == "nunca" || no[i].Que == "cancion")
-                    b.Append(k++ > 0 ? "," : "").Append("{\"id\":").Append(i).Append(",\"texto\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(no[i].Texto))).Append('}');
+                    b.Append(k++ > 0 ? "," : "").Append("{\"id\":").Append(TelN(no[i].Id)).Append(",\"texto\":").Append(RocolaOsTelefonoServidor.Q(RocolaOsVida.Limpia(no[i].Texto))).Append('}');
             b.Append("]},");
         }
         // ---------------------------------------------------------------- el animo «Fiesta»: sube dos horas y despues va por olas

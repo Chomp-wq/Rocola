@@ -65,8 +65,11 @@ namespace Rocola
         private static void EntregaReal(Tecla t, bool abajo, bool? repetida, PulsoMoneda pm)
         {
             long us = abajo && repetida == false ? horaDelEvento : 0;
+            bool cuenta = abajo && pm != null && repetida != true;
+            if (cuenta) RocolaOsMonedasCierre.Puesta();   // (la 65) si la rocola se cierra antes de atenderla, se cuenta al abrir
             PantallaRocola.Entrada(delegate
             {
+                if (cuenta) RocolaOsMonedasCierre.Atendida();
                 Form1 f = RocolaOs.LaRocola;
                 if (pm == null) { HoraDeLaTecla = us; try { PantallaRocola.LlegaTecla(t, abajo, repetida); } finally { HoraDeLaTecla = 0; } if (us > 0) RocolaOsLatenciaBotones.Atendida(us); return; }
                 if (abajo)
@@ -162,7 +165,7 @@ namespace Rocola
             AbreNuevos(carpeta);
             ResumenDeArranque();
             // aparatos nuevos o que vuelven: cada 250 ms (antes cada 2 s; un listado de la carpeta es barato)
-            new Thread(delegate () { while (true) { Thread.Sleep(250); try { AbreNuevos(carpeta); } catch { } } }) { IsBackground = true, Name = "teclas nuevas" }.Start();
+            new Thread(delegate () { while (true) { Thread.Sleep(250); try { if (HayQueMirar(carpeta)) AbreNuevos(carpeta); } catch { } } }) { IsBackground = true, Name = "teclas nuevas" }.Start();
             ArrancaRepeticion();
             TeclasBitacora.ArrancaNucleo(fingidos ? carpeta : null);
         }
@@ -271,9 +274,24 @@ namespace Rocola
         // vez): se deja en paz 30 s
         private static readonly Dictionary<string, long> abiertoDesde = new Dictionary<string, long>(), noAntesDe = new Dictionary<string, long>();
         private static readonly Dictionary<string, int> rapidas = new Dictionary<string, int>();
+        // (la 65) pero solo si es EL MISMO archivo: la placa que de verdad se corta y vuelve (un cable flojo) trae otro recien creado, y con dos cortes seguidos de menos
+        // de 1 s la rocola se quedaba 30 s sorda: las monedas de ese rato se perdian. nacio: cuando se creo el que se abrio
+        private static readonly Dictionary<string, long> nacio = new Dictionary<string, long>();
+        private static long Nacio(string ruta) { try { return File.GetCreationTimeUtc(ruta).Ticks; } catch { return 0; } }
         // (la 55, MEMORIA4) los aparatos que no tienen NINGUNA tecla, raton ni eje (solo EV_SW: las tomas de audio y del HDMI) no se leen: sin hilo ni descriptor, y no se vuelven a abrir cada
         // 250 ms mientras su archivo siga ahi (si el aparato se va y otro toma ese eventN, se mira de nuevo). El boton de encendido y los de volumen tienen EV_KEY: siguen.
         private static readonly HashSet<string> sinEntrada = new HashSet<string>();
+        // (la 65) Se pregunta lo mismo cada 250 ms, pero la lista de la carpeta (sus textos: basura para la limpieza de memoria, toda la noche) solo se hace si la
+        // carpeta CAMBIO (su fecha: cambia al aparecer o quitarse un aparato), si un aparato se cerro o no se dejo abrir, o cada 2 s por si acaso.
+        private static long carpetaVista; private static int sinListar;
+        private static int vuelveAMirar = 1;   // (1: hay que listar aunque la carpeta no haya cambiado)
+        private static bool HayQueMirar(string carpeta)
+        {
+            long t = Directory.GetLastWriteTimeUtc(carpeta).Ticks;
+            if (Interlocked.Exchange(ref vuelveAMirar, 0) == 0 && t == carpetaVista && ++sinListar < 8) return false;
+            carpetaVista = t; sinListar = 0;
+            return true;
+        }
         private static void AbreNuevos(string carpeta)
         {
             string[] dev;
@@ -288,15 +306,16 @@ namespace Rocola
             foreach (string d in dev)
             {
                 if (Path.GetFileName(d).IndexOf('.') >= 0) continue;   // (los archivos de al lado de un aparato fingido: eventN.estado...)
-                long hasta;
+                long hasta, naci, ya;
                 lock (candado)
                 {
                     if (abiertos.Contains(d)) continue;
-                    if (noAntesDe.TryGetValue(d, out hasta) && Environment.TickCount64 < hasta) continue;
+                    naci = Nacio(d);
+                    if (noAntesDe.TryGetValue(d, out hasta) && Environment.TickCount64 < hasta && nacio.TryGetValue(d, out ya) && ya == naci) { vuelveAMirar = 1; continue; }
                 }
                 if (sinEntrada.Contains(d)) continue;
                 AparatoTeclas a = AparatoTeclas.Abre(d, fingidos);
-                if (a == null) continue;
+                if (a == null) { vuelveAMirar = 1; continue; }
                 if (a.SinNingunaEntrada)
                 {
                     try { a.Flujo.Dispose(); } catch { }
@@ -304,7 +323,7 @@ namespace Rocola
                     TeclasBitacora.Escribe("placa", "no se lee " + a.Describe() + ": solo interruptores (no tiene teclas, raton ni ejes)");
                     continue;
                 }
-                lock (candado) { abiertos.Add(d); aparatos.Add(a); abiertoDesde[d] = Environment.TickCount64; }
+                lock (candado) { abiertos.Add(d); aparatos.Add(a); abiertoDesde[d] = Environment.TickCount64; nacio[d] = naci; }
                 TeclasBitacora.Escribe("placa", "aparece " + a.Describe());
                 string ruta = d;
                 new Thread(delegate ()
@@ -314,7 +333,7 @@ namespace Rocola
                     {
                         lock (candado)
                         {
-                            abiertos.Remove(ruta); aparatos.Remove(a);
+                            abiertos.Remove(ruta); aparatos.Remove(a); vuelveAMirar = 1;
                             long desde; int r;
                             bool rapido = abiertoDesde.TryGetValue(ruta, out desde) && Environment.TickCount64 - desde < 1000;
                             rapidas.TryGetValue(ruta, out r);

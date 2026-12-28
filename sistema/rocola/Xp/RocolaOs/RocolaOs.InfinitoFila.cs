@@ -127,6 +127,7 @@ namespace Rocola
         // ================================================================== EL LATIDO (cada segundo, en el hilo de la pantalla)
         private void RocolaOsInfLatido()
         {
+            bool volver = RocolaOsEstadoVuelve();   // (la 65, A-1: RocolaOs.EstadoVivo.cs)
             if (!RocolaOsInfVa) return;
             if (!rocolaOsInfHistLeido) { rocolaOsInfHistLeido = true; RocolaOsInfLeeHistorial(); }
             RocolaOsInfMiraLoQueSuena();
@@ -140,6 +141,7 @@ namespace Rocola
             }
             if (!on) { RocolaOsInfQuitaDeLaFila(false, sinF12 ? "«Pedir musica desde el telefono» esta apagado" : "se apago el infinito"); RocolaOsInfTiraPensadas(true); rocolaOsInfIxVer = int.MinValue; return; }
             if (startupReadPending || libBuilding) return;
+            if (volver) { RocolaOsInfQuitaDeLaFila(false, "faltan de recuperar los creditos y la fila de antes"); return; }
             // 1. LO PAGADO MANDA: lo del infinito que espera delante de algo puesto a mano sale de la fila
             bool hayManual = false, hayInf = false;
             foreach (PlayItem q in queue) { if (q == null) continue; if (RocolaOsInfEs(q)) hayInf = true; else if (!RocolaOsSpEsperaBloqueada(q)) hayManual = true; }   // (D1: las de Spotify que esperan no detienen al infinito)

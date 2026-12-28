@@ -119,6 +119,9 @@ namespace Rocola
 
         // g1530, g1531 y g1532: lo que sono justo antes (para «regresar»); devuelve lo mismo que recibe
         private PlayItem tfAnterior;
+        // (la 65) la pagada que «Saltar» del telefono corto devolviendo su credito, y lo que quedaba menos lo echado por moneda: si nadie ha gastado desde entonces, ese
+        // credito sigue ahi y «Regresar» a ella lo toma otra vez (con credits > 0 nada mas, se le quitaba al que echo su moneda despues de que otro lo gasto)
+        private PlayItem tfSaltadaDevuelta; private long tfSaltadaQueda;
         private PlayItem RocolaOsTfAntes(PlayItem prev)
         {
             if (prev != null && !prev.IsVideo && prev.Song != null) tfAnterior = prev;
@@ -652,6 +655,7 @@ namespace Rocola
             RocolaOsPausaQuita("«" + nombre + "» salta"); RocolaOsPausaFiesta.EsperaDatos(false);
             PlayNext();   // lo mismo que el boton SALTAR (PlayNext guarda el estado)
             if (devuelve) RocolaOsDevuelvePagada();
+            tfSaltadaDevuelta = devuelve ? c : null; tfSaltadaQueda = credits - statsCreditsAdded;
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» salto «" + titulo + "»" + (devuelve ? ": era de un cliente y no llevaba la mitad: el credito volvio a la rocola" : "") + "; creditos " + credits);
             return TfRespuesta("\"resultado\":{\"ok\":true}");
         }
@@ -682,13 +686,16 @@ namespace Rocola
             bool existe = false; try { existe = File.Exists(p.Song.Path); } catch { }
             if (!existe || EstaDanada(p.Song.Path)) { codigo = 409; mal = "Esa canción ya no se puede tocar."; return null; }
             if (c != null) { if (!TfSaltaDevuelve(c, reader)) TfDe(c, true).NoDevuelve = true; queue.Insert(0, c); }   // (la 59) la de un cliente que no llevaba la mitad sigue siendo pagada (la misma regla de SALTAR)
-            TfDe(p, true).NoDevuelve = true;   // (si falla al abrirse no se devuelve nada: no se cobro)
+            // (la 65) saltarla devolvio su credito: al regresarla se toma otra vez, como «Deshacer», y sigue pagada una sola vez (antes sonaba y ademas quedaba el credito). Si ya se uso, suena sin cobrar
+            bool cobra = ReferenceEquals(p, tfSaltadaDevuelta) && credits > 0 && credits - statsCreditsAdded >= tfSaltadaQueda; tfSaltadaDevuelta = null;
+            if (cobra) { credits--; UpdateCredits(); RocolaOsDiarioNoche.DevueltaDeshecha(); }
+            else TfDe(p, true).NoDevuelve = true;   // (si falla al abrirse no se devuelve nada: no se cobro)
             queue.Insert(0, p);
             RefrescaCola();
             RocolaOsPausaQuita("«" + nombre + "» regresa"); RocolaOsPausaFiesta.EsperaDatos(false);
             PlayNext();
             tfAnterior = null;
-            RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» regreso a «" + TfTitulo(p) + "» (desde el principio, sin cobrar" + (c != null ? "; «" + TfTitulo(c) + "» vuelve al principio de la fila" : "") + ")");
+            RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "» regreso a «" + TfTitulo(p) + "» (desde el principio, " + (cobra ? "el credito que devolvio al saltarla se tomo otra vez" : "sin cobrar") + (c != null ? "; «" + TfTitulo(c) + "» vuelve al principio de la fila" : "") + ")");
             return TfRespuesta("\"resultado\":{\"ok\":true}");
         }
     }

@@ -10,6 +10,9 @@
 //     lo guarda otra vez ahi mismo (el lanzador los vuelve a apartar cuando sobra sitio).
 //  4. ¿QUEDO LA ORDEN DEL CELULAR? Al abrir se recuerda de cuando es lo guardado: si es de ANTES de una orden que quedo a la mitad, esa orden no quedo
 //     (RocolaOs.Celular59Repetida.cs).
+//  5. (la 65) EL DISCO QUE VUELVE CON EL INFINITO ENCENDIDO. Si la musica de lo guardado estaba en otro disco que al abrir aun no aparecia, XP espera a que
+//     vuelva y a que la rocola este callada y sin fila para recuperar los creditos y la fila. Con el infinito nunca esta callada: no volvian en toda la
+//     noche. Ahora, al volver el disco, se lee la biblioteca con la cancion sonando (como F5) y el infinito le deja el hueco al acabar la que suena.
 // Los ganchos: g2601 a g2604 y g2710 (Codigo/Form1.Datos.cs). Sin ROCOLA_OS, lo de XP.
 using System;
 using System.Collections.Generic;
@@ -72,6 +75,33 @@ namespace Rocola
         private static long rocolaOsEstadoDe;
         internal static long RocolaOsEstadoDe { get { return System.Threading.Interlocked.Read(ref rocolaOsEstadoDe); } }
         internal bool RocolaOsEstadoRestaurado { get { return stateRestored; } }
+
+        // (5) cada segundo, desde el latido del infinito (este encendido o no). Verdadero: el infinito no pone nada hasta que se recupere
+        private bool rocolaOsEstadoLeida; private long rocolaOsEstadoMiraMs;
+        private bool RocolaOsEstadoVuelve()
+        {
+            if (stateRestored) { rocolaOsEstadoLeida = false; return false; }
+            if (startupReadPending || libBuilding || startupClosing || (scanner != null && scanner.IsBusy)) return false;
+            List<string> faltan = stateMissingRoots;
+            if (faltan != null && faltan.Count > 0)
+            {
+                rocolaOsEstadoLeida = true;   // (tambien si quien la lee es XP, callada: si mientras lee entra algo a sonar, ya no lo recuperaba nunca)
+                if (nowPlaying == null && queue.Count == 0) return false;   // (callada: lo de XP, AnimTimer_Tick)
+                if (Environment.TickCount64 - rocolaOsEstadoMiraMs < 5000) return false;
+                rocolaOsEstadoMiraMs = Environment.TickCount64;
+                if (searchOpen || EnDisco || configMode || maintMode || ajustesAbiertos || videoOn || (DateTime.Now - lastInput).TotalSeconds < 10) return false;   // (alguien la usa: leer la biblioteca lo sacaria de donde esta)
+                bool alguna = false;
+                foreach (string r in faltan) try { if (Directory.Exists(r)) { alguna = true; break; } } catch { }
+                if (!alguna) return false;
+                RocolaOs.Apunta(RocolaOsVida.Nombre, "volvio el disco de lo guardado: se lee la biblioteca y al acabar la que suena se recuperan los creditos y la fila");
+                stateMissingRoots = null;
+                StartScan(AllMusicRoots());
+                return true;
+            }
+            if (!rocolaOsEstadoLeida) return false;
+            if (nowPlaying == null && queue.Count == 0) { rocolaOsEstadoLeida = false; RestoreState(); return !stateRestored; }
+            return true;
+        }
 
         // g2601 y g2602: lo guardado, como LeeLineasSeguro; si esta cortado, la copia (si esta entera y es de la misma noche)
         private static string[] RocolaOsEstadoLee(string ruta)
