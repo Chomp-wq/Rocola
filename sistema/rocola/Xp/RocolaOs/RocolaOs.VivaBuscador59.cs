@@ -108,6 +108,13 @@ namespace Rocola
                 return k >= 1.0 ? 0f : rocolaOsFilaDelta * (rep.CartaH + rep.CartaHueco) * (1f - RocolaOsViva.Frena((float)k));
             }
 
+            // (la 65) ¿hay una tarjeta a la vista en ese punto? (al llegar lo de Spotify, para el destello)
+            internal bool RocolaOsBusHayCartaEn(int x, int y)
+            {
+                if (Results == null) return false;
+                for (int i = 0, n = CartasTotales(); i < n; i++) if (CartaRect(i).Contains(x, y)) return true;
+                return false;
+            }
             // las casillas «BUSCANDO EN SPOTIFY» que se ven: cada barra (para el brillo), su tarjeta (para el destello) y cuanto se ven
             internal int RocolaOsBusBarras(RectangleF[] barras, float[] alfas, RectangleF[] cartas, out int nCartas, double ahora)
             {

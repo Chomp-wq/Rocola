@@ -168,6 +168,7 @@ namespace Rocola
                 long h = SigBase;
                 h = Mix(h, Width); h = Mix(h, Height); Color ac = Accent; h = Mix(h, ac.ToArgb()); h = Mix(h, atajosVer); h = Mix(h, RocolaOsBusVidrioClave());
                 h = Mix(h, Left); h = Mix(h, Top); h = Mix(h, bw); h = Mix(h, bh); h = Mix(h, r.S.GetHashCode());
+                h = RocolaOsF65FirmaFija(h);   // (la 65) los atajos que se ven son otros con los botones de filtro puestos: sin esto, al aparecer o quitarse, la fila se quedaba con los de antes
                 clave = h == 0 ? 1 : h;
                 Rectangle pn = SugPanel(r, SugK(r));
                 // el trozo es el panel con un respiro de 2 puntos: NO pasa por ninguna tecla ni ayuda (hay 14 puntos hasta el teclado y 8 hasta las ayudas): si el recorte cortara una forma

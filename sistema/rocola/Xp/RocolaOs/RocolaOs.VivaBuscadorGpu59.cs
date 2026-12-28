@@ -130,7 +130,11 @@ namespace Rocola
         {
             int nc;
             int n = f.RocolaOsBusBarrasAhora(rocolaOsBarras, rocolaOsBarrasA, rocolaOsCartasB, out nc, ahora);
-            if (n == 0 && rocolaOsNAntes > 0 && ReferenceEquals(rocolaOsAntesQuery, e.Query)) { rocolaOsLlegoMs = ahora; rocolaOsNLlegadas = rocolaOsNAntes; }
+            if (n == 0 && rocolaOsNAntes > 0 && ReferenceEquals(rocolaOsAntesQuery, e.Query))
+            {   // (la 65) solo por donde quedo una tarjeta: si Spotify no trajo nada (o menos), la luz cruzaba casillas que ya no estan, encima de «Sin resultados»
+                rocolaOsLlegoMs = ahora; rocolaOsNLlegadas = 0;
+                for (int i = 0; i < rocolaOsNAntes; i++) if (f.RocolaOsBusHayCarta(rocolaOsLlegadas[i])) rocolaOsLlegadas[rocolaOsNLlegadas++] = rocolaOsLlegadas[i];
+            }
             if (n > 0)
             {
                 RocolaOsBusDestelloTex();
@@ -249,6 +253,7 @@ namespace Rocola
         }
         internal bool RocolaOsBusAbierto { get { return searchOpen && searchOverlay != null && searchOverlay.Nuevo; } }
         internal float RocolaOsBusFilaDyAhora(double ahora) { return searchOpen && searchOverlay != null && searchOverlay.Nuevo ? searchOverlay.RocolaOsBusFilaDy(ahora) : 0f; }
+        internal bool RocolaOsBusHayCarta(RectangleF c) { return searchOpen && searchOverlay != null && searchOverlay.RocolaOsBusHayCartaEn((int)(c.X + c.Width / 2f) - searchOverlay.Left, (int)(c.Y + c.Height / 2f) - searchOverlay.Top); }
         internal int RocolaOsBusBarrasAhora(RectangleF[] barras, float[] alfas, RectangleF[] cartas, out int nc, double ahora)
         {
             nc = 0;

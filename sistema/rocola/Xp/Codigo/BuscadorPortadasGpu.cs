@@ -709,7 +709,7 @@ namespace Rocola
             internal long FirmaFija()
             {
                 long h = SigBase;
-                h = Mix(h, Width); h = Mix(h, Height); h = RocolaOsF65Firma(h);   // ROCOLA OS g2863: (XP) h = Mix(h, Width); h = Mix(h, Height); — (la 65, busca_filtros) la imagen quieta sabe si hay botones o atajos (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
+                h = Mix(h, Width); h = Mix(h, Height); h = RocolaOsF65FirmaFija(h);   // ROCOLA OS g2863: (XP) h = Mix(h, Width); h = Mix(h, Height); — (la 65, busca_filtros) la imagen quieta sabe si hay botones o atajos (RocolaOs/RocolaOs.Filtro65Pinta.cs); apagada, lo de XP
                 Color ac = Accent; h = Mix(h, ac.ToArgb()); h = Mix(h, RocolaOsBusVidrioClave());   // ROCOLA OS g2076: (XP) Color ac = Accent; h = Mix(h, ac.ToArgb()); — (la 59, viva_vidrio) la imagen quieta se rehace entera al aparecer o quitarse el fondo de los resultados (RocolaOs/RocolaOs.VivaBuscador59.cs); apagado, mezcla un 0
                 h = Mix(h, atajosVer); if (RocolaOsSugerencias.Activa) h = Mix(h, RocolaOsSugVersion());   // ROCOLA OS g690: (XP) h = Mix(h, atajosVer); — la firma de la imagen quieta lleva la version del panel de sugerencias de debajo del teclado (RocolaOs/RocolaOs.BuscadorSugerencias.cs)
                 return h;

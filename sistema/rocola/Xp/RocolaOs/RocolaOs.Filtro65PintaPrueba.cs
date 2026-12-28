@@ -201,6 +201,17 @@ namespace Rocola
                     // cerrar (la consulta se vacia) y volver a escribir lo mismo
                     so.EnChips = false; so.F65Llega("", F65Lista(0, 0, 0)); so.F65Llega("lara", F65Lista(5, 0, 2));
                     F65Si(m + "cerrar y volver a escribir: «Todo»", f.rocolaOsF65 == F65Todo && so.Results.Count == 7);
+                    // la imagen quieta (los atajos, el teclado y las sugerencias): entera cuando aparecen o se quitan los botones, y como esta al cambiar de filtro
+                    {
+                        long con1, sin, con2; Rectangle z1, z2; bool li, el; int W = medida.Width, H = medida.Height - 100;
+                        so.RocolaOsQuietoDatos(W, H, out con1, out z1, out li, out el, out z2);
+                        so.F65Llega("zzz", F65Lista(0, 0, 0)); bool sinBotones = !so.RocolaOsF65Puestos; so.RocolaOsQuietoDatos(W, H, out sin, out z1, out li, out el, out z2);
+                        so.F65Llega("lara", F65Lista(5, 0, 2)); so.RocolaOsQuietoDatos(W, H, out con2, out z1, out li, out el, out z2);
+                        F65Si(m + "sin resultados se van los botones: la fila de atajos se rehace entera, y al volver tambien", sinBotones && so.RocolaOsF65Puestos && con1 != sin && con2 == con1);
+                        long f0 = so.FirmaFija(), b0 = so.FirmaPieza(PiezaEscrito);
+                        f.RocolaOsF65Pon(F65Canciones); long f1 = so.FirmaFija(), b1 = so.FirmaPieza(PiezaEscrito); f.RocolaOsF65Pon(F65Todo);
+                        F65Si(m + "cambiar de filtro rehace los botones y no el teclado", f0 == f1 && b0 != b1);
+                    }
                     // el filtro puesto se queda sin nada al llegar la lista nueva
                     f.RocolaOsF65Pon(F65Canciones);
                     F65Motor(f, F65Lista(0, 4, 0)); so.Results = f.rocolaOsF65PruebaLista(F65Canciones); so.TotalResultados = 4; so.DatosVer++; so.AseguraReparto();

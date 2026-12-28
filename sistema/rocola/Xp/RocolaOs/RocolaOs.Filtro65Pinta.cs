@@ -233,6 +233,9 @@ namespace Rocola
                 for (int f = 0; f < 4; f++) h = Mix(h, RocolaOsF65Cuantos(f));
                 return h;
             }
+            // lo de la imagen quieta (g2863 y RocolaOsQuietoDatos): solo que atajos se ven. El filtro puesto y las cuentas van en los botones (pieza 1): al cambiar de filtro
+            // o llegar lo de Spotify, el teclado y el panel no se vuelven a hornear ni a subir
+            private long RocolaOsF65FirmaFija(long h) { AseguraReparto(); h = Mix(h, f65Va); return f65Va ? Mix(h, f65Base) : h; }
             private long RocolaOsF65FirmaPieza(int cual, long h)
             {
                 if (cual == PiezaTecla && EnChips) return RocolaOsF65Firma(h);
