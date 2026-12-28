@@ -346,7 +346,7 @@ namespace Rocola
         {
             int d = Math.Max(12, (int)(r.Height * .62f)), k = Math.Max(9, (int)(r.Height * .40f));
             int cy = r.Top + r.Height / 2;
-            verde = new Rectangle(r.Right - 10 - d, cy - d / 2, d, d);
+            verde = RocolaOsF18Pregunta ? RocolaOsFv3VerdeSi(r) : new Rectangle(r.Right - 10 - d, cy - d / 2, d, d);   // ROCOLA OS g3000: (XP) verde = new Rectangle(r.Right - 10 - d, cy - d / 2, d, d); — (la 66) en «¿Necesitas ayuda?» el botón VERDE está a la izquierda del «SÍ» y el brillo latía suelto a la derecha (RocolaOs/RocolaOs.Fv3.cs)
             int kx = verde.Left - 8 - k;
             arriba = new Rectangle(kx, cy - k - 1, k, k);
             abajo = new Rectangle(kx, cy + 1, k, k);

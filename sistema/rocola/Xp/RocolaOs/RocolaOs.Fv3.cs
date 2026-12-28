@@ -76,6 +76,12 @@ namespace Rocola
         private int rocolaOsF18Base, rocolaOsF18Prev = -1, rocolaOsF18Arranque;
         private long rocolaOsF18T0; private bool rocolaOsF18Espera, rocolaOsF18Tanda;
         internal static bool RocolaOsF18Pregunta { get { return rocolaOsF18; } }
+        // (g3000, la 66) el boton VERDE del «SÍ», donde lo dibuja RocolaOsFv3AyudaPinta: ahi late el brillo de la tarjeta ('r' = AsistenteOpcionRect)
+        internal static Rectangle RocolaOsFv3VerdeSi(Rectangle r)
+        {
+            int alto = (int)Math.Round(r.Height * 1.25f), d = Math.Max(16, (int)Math.Round(alto * .66f));
+            return new Rectangle(r.Left + 12, r.Top + alto / 2 - d / 2, d, d);
+        }
 
         internal void RocolaOsFv3AyudaLatido()
         {

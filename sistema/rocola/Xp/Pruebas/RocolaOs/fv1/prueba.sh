@@ -50,20 +50,7 @@ for e in $escenas; do
       si "f2 $med: encendido es DISTINTO del apagado sobre «A CONTINUACION» (franja de abajo)" python3 "$G/mide.py" region "$W/f2-$med-on-fila.png" "$W/f2-$med-off-fila.png" 0.40 0.88 0.72 0.99 6
       cp "$W/f2-$med-on-fila.png" "$CAP/F2-$med-DESPUES-la-fila-sobre-a-continuacion.png"; cp "$W/f2-$med-off-fila.png" "$CAP/F2-$med-ANTES.png"
     done ;;
-  f20)
-    for med in 1280x1024 1024x768; do
-      for modo in on off; do
-        n="f20-$med-$modo"; extra=(); [ $modo = on ] && extra=("elige_todas=1")
-        d=$(datos "$n" "${extra[@]}") || exit 1
-        # una moneda (4 creditos); pide 1 (20 s) y se acaba a los ~31 s: sale el letrero (~32 s); foto a 34; (la 66) moverse a los 40 ya no lo quita, se va solo a los 55; foto a 58; a 47 otra moneda y otra pedida
-        # que acaba a los ~... (no: la tanda es la misma, no sale otra vez; se mira con el estado y la foto)
-        abre "$n" "$d" "$prog" "6:$COIN,10:$VERDE,11:$VERDE,12:$REG,40:$DER" 60 $med "27:$W/$n-sonando.png,34:$W/$n-letrero.png,43:$W/$n-sin.png,58:$W/$n-final.png" "34:$W/$n-est.txt"
-      done
-      si "f20 $med: con la funcion encendida el letrero sale (la franja de abajo de 34 s es DISTINTA de la apagada)" python3 "$G/mide.py" region "$W/f20-$med-on-letrero.png" "$W/f20-$med-off-letrero.png" 0.02 0.88 0.60 0.99 6
-      si "f20 $med: a los 15 s del primer boton se quito (la franja de 58 s ya casi igual a la apagada)" python3 "$G/mide.py" quieta "$W/f20-$med-on-final.png" "$W/f20-$med-off-final.png" 0.02 0.88 0.60 0.99 4
-      si "f20 $med: antes de acabar la cancion (27 s) todavia no hay letrero" python3 "$G/mide.py" quieta "$W/f20-$med-on-sonando.png" "$W/f20-$med-off-sonando.png" 0.02 0.88 0.60 0.99 4
-      cp "$W/f20-$med-on-letrero.png" "$CAP/F20-$med-DESPUES-letrero.png"; cp "$W/f20-$med-off-letrero.png" "$CAP/F20-$med-ANTES.png"
-    done ;;
+  f20) echo "       F20 (la 66): la dice la estrella en grande; su prueba es elige-todas/prueba.sh" ;;
   f24)
     for med in 1280x1024 1024x768; do
       for modo in on off; do
