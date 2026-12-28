@@ -495,6 +495,7 @@ namespace Rocola
             if (l1) n += RocolaOsGeniusDelante(q, res);
             if (l3) n += RocolaOsLetrasDeTusMp3(toks, res);
             rocolaOsLetrasMetidas = n;
+            if (n > 0) RocolaOsF65SoloLoDelFiltro(res);   // (la 65: con «Discos» o «Artistas» puesto no se cuelan las canciones de la letra)
             return n;
         }
         private int RocolaOsLetrasDeTusMp3(List<string> toks, List<SearchItem> res)

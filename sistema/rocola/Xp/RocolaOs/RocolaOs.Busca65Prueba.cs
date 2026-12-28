@@ -429,6 +429,12 @@ namespace Rocola
                 si("la de en vivo de Spotify sigue aunque tengas la de estudio", sale(b, "Live The Last Concert"));
                 p = P65Biblioteca();
             }
+            // las canciones halladas por la letra no se cuelan en «Discos» ni en «Artistas»
+            {
+                List<SearchItem> l = new List<SearchItem> { new SearchItem { Kind = 2 }, new SearchItem { Kind = 1 } };
+                p.F.rocolaOsF65 = F65Discos; p.F.RocolaOsF65SoloLoDelFiltro(l); p.F.rocolaOsF65 = F65Todo;
+                si("con «Discos» puesto, lo de la letra que no es disco sale de la lista", l.Count == 1 && l[0].Kind == 1);
+            }
             // filtro: lo tuyo mas alla de las 40
             {
                 P65 g = P65Arma();

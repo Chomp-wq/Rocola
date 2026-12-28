@@ -50,6 +50,8 @@ namespace Rocola
             }
         }
 
+        private void RocolaOsF65SoloLoDelFiltro(List<SearchItem> res) { if (rocolaOsF65 != F65Todo) res.RemoveAll(x => x == null || x.Kind != RocolaOsF65Kind(rocolaOsF65)); }
+
         private System.Func<int, List<SearchItem>> rocolaOsF65PruebaLista;   // (--prueba-filtros65: la lista de cada filtro, sin motor ni biblioteca)
 
         private void RocolaOsF65Pon(int f)
