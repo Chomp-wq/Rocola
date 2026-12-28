@@ -323,7 +323,7 @@ namespace Rocola
         private void RocolaOsVivaSuelta()
         {
             if (vivaPastTex != IntPtr.Zero) { Tarjeta.Suelta(vivaPastTex); vivaPastTex = IntPtr.Zero; }
-            vivaPastVer = vivaPastBw = vivaPastBh = 0; vivaDe[0] = vivaDe[1] = null;
+            vivaPastVer = vivaPastBw = vivaPastBh = 0; vivaDe[0] = vivaDe[1] = null; RocolaOsFichaHaloSuelta();
         }
 
         // g2024: la ficha que entra, por partes (cuatro trozos de la misma imagen en un solo dibujo)

@@ -27,6 +27,7 @@ namespace Rocola
         }
 
         // ---------------------------------------------------------------- LOS PANELES DEL BUSCADOR y lo de atras de su campo (antes de la imagen: teclas y letras encima)
+        private System.Drawing.PointF rotuloDonde;
         internal void RocolaOsF6Paneles()
         {
             if (v59BusN == 0 && !f6Win && sceneMode != 2) return;
@@ -35,11 +36,17 @@ namespace Rocola
                 float k = RocolaOsF6Vista.K, ui = SceneAlpha() * PaletteAlpha() * ControlsOpacity * AtrUiAlfa;
                 RocolaOsF6Vista.Abre();
                 Form1 fo = RocolaOs.LaRocola; float atajos = fo == null ? -1e6f : fo.RocolaOsF6AtajosAbajo(); bool sug = fo != null && fo.RocolaOsF6HaySug;   // «Lo mas pedido hoy» casi toca los paneles: ahi la orilla va mas baja
+                System.Drawing.PointF rotulo = default; bool hayRotulo = fo != null && fo.RocolaOsF6Rotulo(out rotulo); long ahora = Environment.TickCount64;
+                double sinRotulo = RocolaOsF6Ropa.Rotulo(hayRotulo, ahora);
                 if (v59BusN > 0)
                     for (int i = Math.Max(0, v59N - v59BusN); i < v59N; i++)
                     {
                         RocolaOsVidrio59.Panel p = v59[i]; double hasta = (Height - uiBotH - (p.Y + p.H)) / k;
+                        if (hayRotulo) rotuloDonde = rotulo;   // (se recuerda donde iba: la esquina vuelve poco a poco en la misma caja)
+                        RocolaOsVidrio59.Panel q = v59Bus[i - Math.Max(0, v59N - v59BusN)];   // la misma caja en su sitio: al abrirse y cerrarse la ventana se desliza, y el renglon va con ella
+                        if (rotuloDonde.X >= q.X && rotuloDonde.X < q.X + q.W && rotuloDonde.Y >= q.Y && rotuloDonde.Y < q.Y + q.H) RocolaOsF6Ropa.EsquinaIzq = sinRotulo;
                         RocolaOsF6Ropa.Pon(RocolaOsF6.panel, p.X, p.Y, p.W, p.H, p.R, p.Alfa, RocolaOsF6Ropa.Todo, p.Y - atajos < 14f * k ? 6 : 1e9, hasta > 40 && !sug ? hasta - 12 : 0);
+                        RocolaOsF6Ropa.EsquinaIzq = 1;
                     }
                 RocolaOsF6Busca(ui, RocolaOsF6Ropa.Abajo | RocolaOsF6Ropa.Esquinas | RocolaOsF6Ropa.Suyo);
                 RocolaOsF6Vista.Cierra(this, 1f, RocolaOsF6CorteVentana);

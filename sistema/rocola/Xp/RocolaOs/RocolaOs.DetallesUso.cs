@@ -137,10 +137,76 @@ namespace Rocola
                     }
                 }
             }
-            if (n > 0) stars.DrawTexturedBatch(vitTex[s], fichaSombraV, n * 2);
+            if (n > 0) { RocolaOsFichaHaloPinta(x, y, b, alfa); stars.DrawTexturedBatch(vitTex[s], fichaSombraV, n * 2); }   // (la sombra difuminada va debajo de la orilla)
         }
+
+        // (28-12-2026) La sombra suave: la silueta de las letras difuminada (RocolaOsFichaHalo, horneada una vez por ficha y solo si le toca un astro detras), en
+        // los mismos 9 cuadros alrededor del astro y con su misma entrada; sin astro detras no llega aqui. El letrero chico y claro, con la orilla sola, no se leia sobre la luna
+        private Tarjeta.Vtx[] fichaHaloV; private IntPtr fichaHaloTex; private int fichaHaloBw, fichaHaloBh; private float fichaHaloU, fichaHaloV1; private SkiaSharp.SKBitmap fichaHaloDe;
+        private void RocolaOsFichaHaloPinta(float x, float y, SkiaSharp.SKBitmap b, float alfa)
+        {
+            if (!ReferenceEquals(fichaHaloDe, b))   // (ya en la tarjeta, la imagen no hace falta: se suelta al momento. Si no se pudo subir, no se insiste hasta la ficha que sigue)
+            {
+                fichaHaloDe = b;
+                using (SkiaSharp.SKBitmap h = RocolaOsFichaHalo.Hornea(b)) fichaHaloTex = Upload(fichaHaloTex, ref fichaHaloBw, ref fichaHaloBh, h, out fichaHaloU, out fichaHaloV1);
+            }
+            if (fichaHaloTex == IntPtr.Zero) return;
+            if (fichaHaloV == null) fichaHaloV = new Tarjeta.Vtx[2 * 9 * 6];
+            float x0 = x - RocolaOsFichaHalo.Margen, y0 = y - RocolaOsFichaHalo.Margen, w = fichaHaloBw * RocolaOsFichaHalo.Paso, al = fichaHaloBh * RocolaOsFichaHalo.Paso;
+            int n = 0;
+            for (int i = 0; i < 2; i++)
+            {
+                float r = RocolaOsClimaLuces.AR[i], ax = RocolaOsClimaLuces.AX[i], ay = RocolaOsClimaLuces.AY[i];
+                float fuerza = Math.Min(1f, RocolaOsClimaLuces.AA[i] * 2f) * fichaSombraK * alfa;
+                if (fuerza < .02f || r <= 0f) continue;
+                for (int j = 0; j < 9; j++)
+                {
+                    float qx0 = Math.Max(x0, Math.Min(x0 + w, ax + FichaSombraEn(j % 3) * r)), qx1 = Math.Max(x0, Math.Min(x0 + w, ax + FichaSombraEn(j % 3 + 1) * r));
+                    float qy0 = Math.Max(y0, Math.Min(y0 + al, ay + FichaSombraEn(j / 3) * r)), qy1 = Math.Max(y0, Math.Min(y0 + al, ay + FichaSombraEn(j / 3 + 1) * r));
+                    if (qx1 - qx0 < .01f || qy1 - qy0 < .01f) continue;
+                    float ku = fichaHaloU / w, kv = fichaHaloV1 / al; int o = n * 6;
+                    QuadUV(fichaHaloV, o, qx0, qy0, qx1, qy1, (qx0 - x0) * ku, (qy0 - y0) * kv, (qx1 - x0) * ku, (qy1 - y0) * kv, 0u);
+                    float ix0 = FichaSombraCerca(qx0 - ax, r), ix1 = FichaSombraCerca(qx1 - ax, r), iy0 = FichaSombraCerca(qy0 - ay, r), iy1 = FichaSombraCerca(qy1 - ay, r);
+                    uint a00 = FichaSombraNegro(fuerza * ix0 * iy0), a10 = FichaSombraNegro(fuerza * ix1 * iy0), a11 = FichaSombraNegro(fuerza * ix1 * iy1), a01 = FichaSombraNegro(fuerza * ix0 * iy1);
+                    fichaHaloV[o].Color = a00; fichaHaloV[o + 1].Color = a10; fichaHaloV[o + 2].Color = a11;
+                    fichaHaloV[o + 3].Color = a00; fichaHaloV[o + 4].Color = a11; fichaHaloV[o + 5].Color = a01;
+                    n++;
+                }
+            }
+            if (n > 0) stars.DrawTexturedBatch(fichaHaloTex, fichaHaloV, n * 2);
+        }
+        private void RocolaOsFichaHaloSuelta() { if (fichaHaloTex != IntPtr.Zero) { Tarjeta.Suelta(fichaHaloTex); fichaHaloTex = IntPtr.Zero; } fichaHaloBw = fichaHaloBh = 0; fichaHaloDe = null; }
         private static float FichaSombraEn(int i) { return i == 0 ? -3f : i == 1 ? -1.4f : i == 2 ? 1.4f : 3f; }   // donde se parte, en radios del astro
         private static float FichaSombraCerca(float d, float r) { return Math.Max(0f, Math.Min(1f, (3f - Math.Abs(d) / r) / 1.6f)); }
         private static uint FichaSombraNegro(float a) { return Alfa(a) & 0xFF000000u; }
+    }
+
+    // (28-12-2026) La silueta de la ficha, en negro, a un cuarto de tamaño y difuminada (tres pasadas de caja), con margen para que no se vea ninguna orilla.
+    // Pesa unas decenas de KB; las cuentas se hacen siempre en los mismos dos arreglos (solo el hilo de la pantalla), para no dar trabajo a la limpieza de memoria
+    internal static class RocolaOsFichaHalo
+    {
+        internal const int Paso = 4, Margen = 16;
+        private const float Fuerte = 2.4f, Tope = .82f;   // cuanto se cierra la sombra y lo mas oscura que llega a ser
+        private static float[] a = new float[0], t = a;
+
+        internal static unsafe SkiaSharp.SKBitmap Hornea(SkiaSharp.SKBitmap b)
+        {
+            int w = (b.Width + 2 * Margen + Paso - 1) / Paso, h = (b.Height + 2 * Margen + Paso - 1) / Paso;
+            if (a.Length < w * h) { a = new float[w * h]; t = new float[w * h]; } else Array.Clear(a, 0, w * h);
+            byte* p = (byte*)b.GetPixels(); int fila = b.RowBytes;
+            for (int y = 0; y < b.Height; y++)
+                for (int x = 0; x < b.Width; x++) a[(y + Margen) / Paso * w + (x + Margen) / Paso] += p[y * fila + x * 4 + 3] / (255f * Paso * Paso);
+            for (int k = 0; k < 3; k++)
+            {
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) t[y * w + x] = ((x > 0 ? a[y * w + x - 1] : 0f) + a[y * w + x] + (x < w - 1 ? a[y * w + x + 1] : 0f)) / 3f;
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) a[y * w + x] = ((y > 0 ? t[(y - 1) * w + x] : 0f) + t[y * w + x] + (y < h - 1 ? t[(y + 1) * w + x] : 0f)) / 3f;
+            }
+            SkiaSharp.SKBitmap s = Rocola.Nativo.Mapas.Nuevo(w, h);   // (transparente: solo se pone la opacidad, el color queda negro)
+            byte* q = (byte*)s.GetPixels(); int fs = s.RowBytes;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) q[y * fs + x * 4 + 3] = (x == 0 || y == 0 || x == w - 1 || y == h - 1) ? (byte)0 : (byte)(Math.Min(Tope, a[y * w + x] * Fuerte) * 255f + .5f);
+            s.NotifyPixelsChanged();
+            return s;
+        }
     }
 }

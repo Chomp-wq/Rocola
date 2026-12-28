@@ -459,8 +459,8 @@ namespace Rocola
             Pon(CAB_B1, RX, 60, a * pag);
             Pon(REJA3, RX, RY, a * pag);
             Pon(MARCO, DiscoX(RX, 0), DiscoY(0), a * (1f - menu) * (1f - reja + pag));
-            Pon(LETRAS, RX, 226, a * reja);
-            Pon(LETRA_SEL, RX - 121.5f + 27f * Seg(v, 4.2, 4.45), 226, a * reja);
+            Pon(LETRAS, RX, 238, a * reja);   // (28-12-2026) un poco mas abajo: «ENTRAR / PONER» quedaba pegado a la tira (y derecha con el letrero de arriba)
+            Pon(LETRA_SEL, RX - 121.5f + 27f * Seg(v, 4.2, 4.45), 238, a * reja);
             Dedo(v, RutaLetraMenu, rojo || aba || vd1 || der || vd2, a);
         }
 

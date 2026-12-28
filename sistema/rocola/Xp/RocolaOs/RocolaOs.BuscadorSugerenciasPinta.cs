@@ -355,9 +355,9 @@ namespace Rocola
             {
                 SugModelo m = sugM;
                 if (m == null || m.Semana || m.Nombre == null) return false;
-                string q = ModoAtajo != null ? "" : (Query ?? "").Trim();
+                ReadOnlySpan<char> q = ModoAtajo != null ? default : (Query ?? "").AsSpan().Trim();   // (sin pedir memoria: se pregunta en cada cuadro)
                 Form1 f = RocolaOs.LaRocola;
-                return q.Length > 0 && q == m.Para && f != null && f.RocolaOsBuscador2Mando;
+                return q.Length > 0 && m.Para != null && q.SequenceEqual(m.Para.AsSpan()) && f != null && f.RocolaOsBuscador2Mando;
             }
             private void DibujaSugCorr(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, SugModelo m, RepartoBusca r, float k)
             {

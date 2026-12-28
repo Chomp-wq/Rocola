@@ -177,8 +177,19 @@ namespace Rocola
         }
         internal float RocolaOsF6AtajosAbajo() { return !searchOpen || searchOverlay == null || !searchOverlay.Nuevo ? -1e6f : searchOverlay.RocolaOsF6AtajosAbajo(); }
         internal bool RocolaOsF6HaySug { get { return searchOverlay != null && searchOverlay.RocolaOsF6HaySug; } }   // «LO MAS PEDIDO DE LA SEMANA» o «SUGERENCIAS», pegado debajo de las teclas
+        internal bool RocolaOsF6Rotulo(out PointF p)   // donde empieza el renglon «Resultados de ...», en la pantalla; false si no sale
+        {
+            p = default;
+            return searchOpen && searchOverlay != null && searchOverlay.Nuevo && searchOverlay.RocolaOsF6Rotulo(out p);
+        }
         private partial class SearchOverlay
         {
+            internal bool RocolaOsF6Rotulo(out PointF p)
+            {
+                p = default;
+                if (!RocolaOsSugLineaVisible()) return false;
+                RepartoBusca r = AseguraReparto(); p = new PointF(Left + r.Resultados.X + 4f, Top + r.Resultados.Y - 16f * r.S); return true;
+            }
             internal bool RocolaOsF6HaySug { get { SugModelo m = sugM; return m != null && !m.Oculto && m.Filas.Length > 0; } }
             internal float RocolaOsF6AtajosAbajo() { return atajoRects.Count == 0 ? -1e6f : Top + atajoRects[0].Bottom; }
             internal int RocolaOsF6Cajas(Rectangle[] a, out float s)

@@ -41,7 +41,7 @@ namespace Rocola
         {
             double g = .10 * Math.Sin(D.t * .7 + a) + VA(D.Hace(D.cambia), 2.6, 2);
             double T = t == D.lista ? 46 : t == D.panel ? 34 : t == D.buscar ? 38 : t == D.barra ? (D.modo == D.buscador ? 0 : 50) : t == D.cubo ? 54 : 0;
-            if (T != 0) for (int j = 0; j < 2; j++) { double X = t == D.barra ? (j == 0 ? 0 : D.W) : (j == 0 ? a + 3 : a + w - 3); D.Sp(I.roseton, X, b + (t == D.barra ? 4 : 1), new() { h = T, giro = X > a + w / 2 ? -g : g, al = t == D.cubo ? D.qui : 1 }); }
+            if (T != 0) for (int j = 0; j < 2; j++) { double X = t == D.barra ? (j == 0 ? 0 : D.W) : (j == 0 ? a + 3 : a + w - 3); D.Sp(I.roseton, X, b + (t == D.barra ? 4 : 1), new() { h = T, giro = X > a + w / 2 ? -g : g, al = (t == D.cubo ? D.qui : 1) * (j == 0 ? RocolaOsF6Ropa.EsquinaIzq : 1) }); }
             // en la pared el sonido sale tambien de la pastilla de los creditos
             if (t == D.barra && D.modo == D.normal) D.Estalla(CO, 1196, b + 26, D.Hace(D.moneda), new() { n = 22, v = 300, g = 430, abre = 176, dur = 1.4, tam = (10, 18), cuadros = 4, sem = D.Veces(D.moneda) * 5 });
             // el sonido de la campana corre por las orillas
