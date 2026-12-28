@@ -1,11 +1,13 @@
-// (la 65) LOS FILTROS DEL BUSCADOR: LO QUE SE VE Y LAS FLECHAS (clave «busca_filtros»; apagada o sin ROCOLA_OS, el buscador de la 64 punto por punto).
-// Con algo escrito y resultados, en el lugar de la fila de atajos salen cuatro botones grandes: «Todo N», «Canciones N», «Discos N», «Artistas N».
-// Los botones ocupan el sitio de los atajos (atajoRects: asi los adornos de las fechas los visten igual): A, a todo lo ancho (la de fabrica); B (solo
-// para la maqueta: ROCOLA_F65_MODO=B), encima de los resultados y los atajos que quepan a la izquierda.
+// (la 65) LOS FILTROS DEL BUSCADOR: LO QUE SE VE Y LAS FLECHAS (clave «busca_filtros»; apagada o sin ROCOLA_OS, el buscador de la 64).
+// Con algo escrito y resultados, en la fila de atajos: a la derecha, encima de los resultados, cuatro botones grandes de dos renglones («Todo» / N,
+// «Canciones» / N, «Discos» / N, «Artistas» / N); a la izquierda, como mucho TRES atajos fijos («Lo más pedido hoy», «Lo que acaba de sonar», «Para esta
+// hora»; si falta uno, el siguiente de la lista; nunca «Buscaste: …»). Sin nada escrito, la fila completa de XP.
+// Los rectangulos van en atajoRects (asi los adornos de las fechas los visten igual): primero los atajos que se ven, luego los cuatro botones; el lugar
+// que se ve NO es el de la lista: f65Mapa lo traduce (VERDE y clic).
 // El filtro elegido sin cursor va en color lleno, orilla blanca gruesa y palomita; con el cursor, en blanco (como los atajos). El de cero, apagado y se salta.
-// Los botones sin cursor se hornean con la casilla de lo escrito (pieza 1), que ya cambia con cada consulta: la imagen grande no se rehace al teclear.
-// Aqui tambien: el aviso de «no hay ... en lo que buscaste» y los titulos de tarjeta que se verian iguales al cortarse (se cortan por en medio).
-// Ganchos (Codigo/BuscadorPortadasGpu.cs): g2860-g2872.
+// Los botones sin cursor se hornean con la casilla de lo escrito (pieza 1), que ya cambia con cada consulta.
+// Aqui tambien: el aviso de «no hay ... en lo que buscaste» y los titulos (tarjetas y sugerencias) que se verian iguales al cortarse.
+// Ganchos (Codigo/BuscadorPortadasGpu.cs): g2860-g2870.
 #if ROCOLA_GPU
 using System;
 using System.Collections.Generic;
@@ -33,7 +35,7 @@ namespace Rocola
             });
         }
         internal static bool Activa { get { return RocolaOs.Activo && RocolaOs.Encendida(Funcion); } }
-        internal static bool ModoB = Environment.GetEnvironmentVariable("ROCOLA_F65_MODO") == "B";   // (solo para ver la otra manera; no es una clave)
+        internal const int MaxAtajos = 3;
         internal const double GuardaMs = 900;   // un VERDE sobre una tarjeta justo despues de cambiar la lista no pide nada (1 s o menos)
         internal static readonly string[] Nombres = { "Todo", "Canciones", "Discos", "Artistas" };
         internal static readonly string[] Plurales = { "resultados", "canciones", "discos", "artistas" };
@@ -41,12 +43,19 @@ namespace Rocola
 
     public partial class Form1
     {
+        // «Todos los discos de «…»» es una tarjeta que abre una pared: no cuenta como disco
+        private static bool RocolaOsF65EsTodos(SearchItem it)
+        {
+            return it != null && it.Kind == 1 && it.AlbumRef != null && it.AlbumRef.Folder != null && it.AlbumRef.Folder.StartsWith(RocolaOsSpotifyCarpeta + "todos:", StringComparison.Ordinal);
+        }
         private partial class SearchOverlay
         {
             private bool f65Va; private int f65Base;                  // si estan puestos los botones, y cual es el primero en atajoRects
-            private int f65Ver = -1, f65W = -1; private float f65S = -1f; private bool f65B;
+            private int f65Ver = -1, f65W = -1; private float f65S = -1f;
+            private readonly List<int> f65Mapa = new List<int>();     // el atajo de la lista que es cada uno de los que se ven
             private Rectangle f65Zona;                                // lo que ocupan (con su margen)
-            private Rocola.Nativo.Letra f65Fn, f65FnChica; private float f65FnS = -1f;
+            private Rocola.Nativo.Letra f65Fn; private float f65FnS = -1f;
+            private int f65Cuerpo = -1, f65Cifras = -1;
             private double f65Cambio = -1e9; private int f65VistoSel = -1; private SearchItem f65Visto;
             internal bool RocolaOsF65Puestos { get { return f65Va; } }
             internal Rectangle RocolaOsF65Boton(int f) { return f65Va && f >= 0 && f < 4 && f65Base + f < atajoRects.Count ? atajoRects[f65Base + f] : Rectangle.Empty; }
@@ -61,34 +70,27 @@ namespace Rocola
             private static int RocolaOsF65Cuantos(int f) { Form1 r = RocolaOs.LaRocola; return r == null ? 0 : r.rocolaOsF65Cuenta[f]; }
             private static int RocolaOsF65Cual() { Form1 r = RocolaOs.LaRocola; return r == null ? 0 : r.rocolaOsF65; }
 
-            // g2860 (MideAtajos): los botones en el sitio de los atajos; false = los atajos de siempre
+            // g2860 (MideAtajos): los atajos que se ven y los botones; false = la fila de siempre
             private bool RocolaOsF65Mide(RepartoBusca r)
             {
                 if (!RocolaOsF65VaAhora())
                 {
-                    if (f65Va) { f65Va = false; f65Base = 0; atajosMedidosVer = -1; }
+                    if (f65Va)
+                    {
+                        if (EnChips) SelChip = SelChip < f65Base ? f65Mapa[Math.Max(0, SelChip)] : 0;   // (XP lo acota a los que caben)
+                        f65Va = false; f65Base = 0; f65Mapa.Clear(); atajosMedidosVer = -1;
+                    }
                     return false;
                 }
-                bool b = RocolaOsFiltros65.ModoB;
-                if (f65Va && f65Ver == atajosVer && f65S == r.S && f65W == Width && f65B == b) return true;
-                bool enBoton = EnChips && f65Va && SelChip >= f65Base;
-                f65Va = true; f65Ver = atajosVer; f65S = r.S; f65W = Width; f65B = b; atajosMedidosVer = -1;
+                if (f65Va && f65Ver == atajosVer && f65S == r.S && f65W == Width) return true;
+                int real = !EnChips ? -1 : !f65Va ? SelChip : SelChip < f65Base && SelChip >= 0 ? f65Mapa[SelChip] : -1;
+                f65Va = true; f65Ver = atajosVer; f65S = r.S; f65W = Width; atajosMedidosVer = -1;
                 AseguraFuentes(r.S);
                 atajoRects.Clear();
-                int y = r.Caja.Bottom + Px(12, r.S), h = Px(48, r.S), x0 = r.Caja.X, ancho = r.Caja.Width, hueco = Px(12, r.S);
-                if (b)
-                {
-                    x0 = r.Resultados.X; ancho = r.Barra.Right - x0; hueco = Px(8, r.S);
-                    int x = r.Atajos.X, pad = Px(14, r.S), h2 = Px(10, r.S);
-                    for (int i = 0; i < atajos.Count; i++)
-                    {
-                        int w = (int)Math.Ceiling(TextoGdiPlus.Mide(atajos[i], fnAtajo, Medidor(), new SizeF(9999, 999999f), sfMide).Width) + 2 * pad;
-                        if (x + w > x0 - Px(22, r.S)) break;
-                        atajoRects.Add(new Rectangle(x, y + (h - r.Atajos.Height) / 2, w, r.Atajos.Height));
-                        x += w + h2;
-                    }
-                }
+                int x0 = r.Resultados.X - Px(14, r.S), ancho = r.Barra.Right + Px(8, r.S) - x0, hueco = Px(8, r.S);   // (lo que mide el panel de los resultados)
+                RocolaOsF65Atajos(r, x0 - Px(12, r.S));
                 f65Base = atajoRects.Count;
+                int y = r.Caja.Bottom + Px(12, r.S), h = Px(48, r.S);
                 for (int i = 0; i < 4; i++)
                 {
                     int xa = x0 + (ancho + hueco) * i / 4, xb = x0 + (ancho + hueco) * (i + 1) / 4 - hueco;
@@ -96,21 +98,78 @@ namespace Rocola
                 }
                 int m = Px(16, r.S) + 3;
                 f65Zona = Rectangle.FromLTRB(x0 - m, y - m, x0 + ancho + m, y + h + m);
-                if (EnChips) { if (enBoton || !b || SelChip >= f65Base) SelChip = f65Base + RocolaOsF65Cual(); }
+                if (EnChips)
+                {
+                    int v = f65Mapa.IndexOf(real);
+                    SelChip = v >= 0 ? v : f65Base + RocolaOsF65Cual();
+                }
                 return true;
             }
+            // cuales de los atajos caben enteros a la izquierda (como mucho tres), en su orden de utilidad
+            private void RocolaOsF65Atajos(RepartoBusca r, int hasta)
+            {
+                List<AtajoBusca> lista = RocolaOs.LaRocola.atajosBusca;
+                List<int> orden = new List<int>();
+                int[] primero = { AtajoPedidas, RocolaOsAtajoAcaba, RocolaOsAtajoParaHora };
+                foreach (int tipo in primero)
+                    for (int i = 0; lista != null && i < atajos.Count && i < lista.Count; i++) if (lista[i].Tipo == tipo) { orden.Add(i); break; }
+                for (int i = 0; i < atajos.Count; i++)
+                    if (!orden.Contains(i) && !(lista != null && i < lista.Count && lista[i].Tipo == AtajoBuscaste)) orden.Add(i);
+                f65Mapa.Clear();
+                int[] anchos = new int[orden.Count];
+                for (int i = 0; i < anchos.Length; i++) anchos[i] = (int)Math.Ceiling(TextoGdiPlus.Mide(atajos[orden[i]], fnAtajo, Medidor(), new SizeF(9999, 999999f), sfMide).Width);
+                int hay = hasta - r.Atajos.X, n = Math.Min(RocolaOsFiltros65.MaxAtajos, orden.Count), pad = Px(14, r.S), hueco = Px(10, r.S);
+                for (; n > 0; n--)
+                {
+                    int suma = 0; for (int i = 0; i < n; i++) suma += anchos[i];
+                    for (pad = Px(14, r.S); pad > Px(7, r.S) && suma + 2 * n * pad + (n - 1) * hueco > hay; pad--) { }
+                    if (suma + 2 * n * pad + (n - 1) * hueco <= hay) break;
+                }
+                for (int i = 0, x = r.Atajos.X; i < n; i++)
+                {
+                    int w = anchos[i] + 2 * pad;
+                    atajoRects.Add(new Rectangle(x, r.Atajos.Y, w, r.Atajos.Height));
+                    f65Mapa.Add(orden[i]);
+                    x += w + hueco;
+                }
+            }
 
+            // la letra de los botones: la mas grande con la que «Canciones» y su cuenta caben en un renglon (con sitio para la palomita, la lleve o no: asi no
+            // cambia de tamano al cambiar de filtro), igual para los cuatro; con cuentas de tres cifras baja un poco
             private void RocolaOsF65Letras(float s)
             {
-                if (f65Fn != null && f65FnS == s) return;
-                if (f65Fn != null) { f65Fn.Dispose(); f65FnChica.Dispose(); }
-                f65Fn = Letra(25f * s, 15f, true, false); f65FnChica = Letra(18f * s, 12f, true, false); f65FnS = s;
+                Rectangle b = atajoRects[f65Base];
+                int may = 0; for (int k = 0; k < 4; k++) may = Math.Max(may, RocolaOsF65Cuantos(k));
+                int cifras = may > 999 ? 4 : may > 99 ? 3 : 2;
+                if (f65Fn != null && f65FnS == s && f65Cuerpo == b.Width && f65Cifras == cifras) return;
+                if (f65Fn != null) f65Fn.Dispose();
+                string cuenta = cifras == 4 ? " 8888" : cifras == 3 ? " 888" : " 88";
+                for (float px = 22f * s; ; px -= .5f)
+                {
+                    f65Fn = Letra(px, 11f, true, false);
+                    if (px <= 11f || Mide(AjusteLetra.Suave, RocolaOsFiltros65.Nombres[F65Canciones] + cuenta, f65Fn) + RocolaOsF65Marca(f65Fn) * 1.25f <= b.Width - Px(12, s)) break;
+                    f65Fn.Dispose();
+                }
+                f65FnS = s; f65Cuerpo = b.Width; f65Cifras = cifras;
             }
-            // g2861 (DibujaAtajo): el de un boton de filtro lo dibuja esto. Sin cursor se hornea con la casilla (RocolaOsF65Fila), no en la imagen grande
+            private static float RocolaOsF65Marca(Rocola.Nativo.Letra f) { return f.AltoRenglon * .66f; }   // el ancho de la palomita; el cuarto de mas es su separacion
+            // g2861 (DibujaAtajo): con los filtros puestos, todo lo de la fila lo dibuja esto. Los botones sin cursor se hornean con la casilla
             private bool RocolaOsF65Atajo(SKCanvas g, bool suave, AjusteLetra ajuste, bool copia, Filtro filtro, bool medio, int i, bool sel, int dx, int dy)
             {
-                if (!f65Va || i < f65Base) return false;
-                if (sel && i < atajoRects.Count) RocolaOsF65Dibuja(g, suave, ajuste, copia, filtro, medio, i - f65Base, true, dx, dy);
+                if (!f65Va) return false;
+                if (i < 0 || i >= atajoRects.Count) return true;
+                if (i >= f65Base) { if (sel) RocolaOsF65Dibuja(g, suave, ajuste, copia, filtro, medio, i - f65Base, true, dx, dy); return true; }
+                Rectangle cr = atajoRects[i]; cr.Offset(dx, dy);
+                Color v = Vivo(Accent);
+                if (sel) PegaQuieto(g, suave, copia, filtro, medio, QuietoAtajo, cr, v, RocolaOsD59b.Borde(v));
+                else
+                    using (SKPath gp = ContornoRedondo(cr, Math.Max(2, cr.Height / 2)))
+                    {
+                        pincelS.Color = FondoAtajo.Sk(); Pixel.Rellena(g, gp, pincelS, suave, medio, copia);
+                        plumaS.Color = BordeAtajo.Sk(); plumaS.StrokeWidth = 1f; Pixel.Traza(g, gp, plumaS, suave, medio, copia);
+                    }
+                pincelS.Color = (sel ? RocolaOsD59b.Tinta(Color.White) : TextoAtajo).Sk();
+                TextoGdiPlus.Escribe(g, atajos[f65Mapa[i]], fnAtajo, ajuste, pincelS, cr, sfCentro, copia, medio);
                 return true;
             }
             // g2862 (DibujaCajaNueva): los botones sin cursor
@@ -146,13 +205,9 @@ namespace Rocola
                         plumaS.Color = borde.Sk(); plumaS.StrokeWidth = grueso; Pixel.Traza(g, gp, plumaS, suave, medio, copia);
                     }
                 }
-                // una sola letra para los cuatro: si uno no cabe (cuentas largas, o la manera B), los cuatro van con la chica
-                bool chica = false;
-                for (int k = 0; k < 4 && !chica; k++)
-                    chica = Mide(ajuste, RocolaOsFiltros65.Nombres[k] + "  " + RocolaOsF65Cuantos(k).ToString(), f65Fn) + Px(32, s) > atajoRects[f65Base + k].Width - Px(18, s);
-                Rocola.Nativo.Letra fn = chica ? f65FnChica : f65Fn;
-                string texto = RocolaOsFiltros65.Nombres[f] + (chica ? " " : "  ") + cuantos.ToString();
-                float marca = puesto ? Px(chica ? 16 : 24, s) : 0f, sep = puesto ? Px(chica ? 5 : 8, s) : 0f, w = Mide(ajuste, texto, fn);
+                // un renglon: la palomita (si es el puesto), el nombre y la cuenta
+                string texto = RocolaOsFiltros65.Nombres[f] + " " + cuantos.ToString();
+                float marca = puesto ? RocolaOsF65Marca(f65Fn) : 0f, sep = marca * .25f, w = Mide(ajuste, texto, f65Fn), alto = f65Fn.AltoRenglon;
                 float x = cr.X + (cr.Width - (marca + sep + w)) / 2f, cy = cr.Y + cr.Height / 2f;
                 if (puesto)
                 {
@@ -165,8 +220,7 @@ namespace Rocola
                     }
                 }
                 pincelS.Color = tinta.Sk();
-                float alto = fn.AltoRenglon;
-                TextoGdiPlus.Escribe(g, texto, fn, ajuste, pincelS, new RectangleF(x + marca + sep, cy - alto, w + 3f, 2f * alto), sfLinea, copia, medio);
+                TextoGdiPlus.Escribe(g, texto, f65Fn, ajuste, pincelS, new RectangleF(x + marca + sep, cy - alto, w + 3f, 2f * alto), sfLinea, copia, medio);
             }
 
             // lo que cambia lo que se ve de los botones (g2863-g2866)
@@ -175,7 +229,7 @@ namespace Rocola
                 AseguraReparto();
                 h = Mix(h, f65Va);
                 if (!f65Va) return h;
-                h = Mix(h, f65Base); h = Mix(h, RocolaOsF65Cual());
+                h = Mix(h, atajosVer); h = Mix(h, f65Base); h = Mix(h, RocolaOsF65Cual());
                 for (int f = 0; f < 4; f++) h = Mix(h, RocolaOsF65Cuantos(f));
                 return h;
             }
@@ -224,13 +278,15 @@ namespace Rocola
                             int k = f + dx;
                             while (k >= 0 && k <= 3 && RocolaOsF65Cuantos(k) == 0) k += dx;   // (el de cero se salta)
                             if (k >= 0 && k <= 3) RocolaOsF65Cambia(k);
-                            else if (k < 0 && f65Base > 0) SelChip = f65Base - 1;             // (B) a los atajos
+                            else if (k < 0 && f65Base > 0) SelChip = f65Base - 1;             // a los atajos
                         }
                         Invalidate();
                         return true;
                     }
-                    if (dx > 0 && SelChip == f65Base - 1) { SelChip = f65Base + RocolaOsF65Cual(); Invalidate(); return true; }   // (B) de los atajos a los botones
-                    return false;
+                    if (dy > 0) return false;                                                 // abajo desde un atajo: al teclado, como en XP
+                    if (dx != 0) SelChip = SelChip + dx >= f65Base ? f65Base + RocolaOsF65Cual() : Math.Max(0, SelChip + dx);
+                    Invalidate();
+                    return true;
                 }
                 if (FocusResults)
                 {
@@ -242,9 +298,17 @@ namespace Rocola
                     }
                     return false;
                 }
-                if (dy < 0 && SelRow == 0 && f65Base == 0)
+                if (dy < 0 && SelRow == 0 && rows.Count > 0 && SelCol >= 0 && SelCol < rows[0].Count)
                 {
-                    EnChips = true; SelChip = f65Base + RocolaOsF65Cual();
+                    // arriba desde el teclado: al atajo mas cercano; sin atajos, al boton puesto
+                    RectangleF k = rows[0][SelCol].R;
+                    int mejor = f65Base + RocolaOsF65Cual(); float d = float.MaxValue;
+                    for (int i = 0; i < f65Base; i++)
+                    {
+                        float dd = Math.Abs(atajoRects[i].X + atajoRects[i].Width / 2f - k.X - k.Width / 2f);
+                        if (dd < d) { d = dd; mejor = i; }
+                    }
+                    EnChips = true; SelChip = mejor;
                     Invalidate();
                     return true;
                 }
@@ -255,7 +319,12 @@ namespace Rocola
             {
                 AseguraReparto();
                 if (!f65Va) return false;
-                if (EnChips) { if (SelChip < f65Base) return false; RocolaOsF65ALasTarjetas(); Invalidate(); return true; }
+                if (EnChips)
+                {
+                    if (SelChip >= f65Base) { RocolaOsF65ALasTarjetas(); Invalidate(); }
+                    else if (SelChip >= 0 && OnAtajo != null) OnAtajo(f65Mapa[SelChip]);
+                    return true;
+                }
                 if (!FocusResults) return false;
                 RocolaOsF65Mira();
                 return GpuPanel.AhoraMs() - f65Cambio < RocolaOsFiltros65.GuardaMs;
@@ -264,6 +333,14 @@ namespace Rocola
             private bool RocolaOsF65Clic(Point p)
             {
                 if (!f65Va) return false;
+                for (int i = 0; i < f65Base; i++)
+                    if (atajoRects[i].Contains(p))
+                    {
+                        EnChips = true; FocusResults = false; SelChip = i;
+                        Invalidate();
+                        if (OnAtajo != null) OnAtajo(f65Mapa[i]);
+                        return true;
+                    }
                 for (int f = 0; f < 4; f++)
                     if (atajoRects[f65Base + f].Contains(p))
                     {
@@ -295,6 +372,21 @@ namespace Rocola
                 return it.Display ?? "";
             }
             private const int RocolaOsF65Comun = 12;   // letras iguales del principio para que dos titulos se puedan confundir
+            // una sugerencia (un solo renglon): el mismo corte si otra de las de arriba se veria igual
+            private string RocolaOsF65SugTexto(AjusteLetra ajuste, SugModelo m, string t, float ancho)
+            {
+                string corto = Recorta(ajuste, t, sgTxt, ancho);
+                if (!RocolaOsFiltros65.Activa || t == null || corto == t || t.Length <= RocolaOsF65Comun) return corto;
+                string mejor = null; int largo = RocolaOsF65Comun - 1;
+                for (int i = 0; i < m.Filas.Length; i++)
+                {
+                    string o = m.Filas[i].Texto;
+                    if (o == null || o.Length == 0) continue;
+                    int d = RocolaOsF65Distinto(t, o);
+                    if (d > largo && d < t.Length && Recorta(ajuste, o, sgTxt, ancho) == corto) { largo = d; mejor = o; }
+                }
+                return (mejor == null ? null : RocolaOsF65Corta(ajuste, sgTxt, ancho, t, mejor, t)) ?? corto;
+            }
             // otro titulo de la lista que empieza igual y sigue distinto (el que mas se le parezca), o null
             private string RocolaOsF65Gemela(SearchItem it, string titulo)
             {
@@ -328,6 +420,10 @@ namespace Rocola
                 string suyo = resto.Length > 0 ? g2 : g1;
                 if (resto.Length > 0 && g1 != primero) return null;
                 if (Recorta(ajuste, mio, f, ancho) != Recorta(ajuste, suyo, f, ancho)) return null;
+                return RocolaOsF65Corta(ajuste, f, ancho, titulo, gemela, mio);
+            }
+            private string RocolaOsF65Corta(AjusteLetra ajuste, Rocola.Nativo.Letra f, float ancho, string titulo, string gemela, string mio)
+            {
                 // la cola: desde el principio de la palabra donde se separan (y una palabra mas si queda muy corta: «Vol. 2», no «2»)
                 int d = Math.Min(RocolaOsF65Distinto(titulo, gemela), titulo.Length - 1);
                 int ini = titulo.LastIndexOf(' ', d) + 1;
