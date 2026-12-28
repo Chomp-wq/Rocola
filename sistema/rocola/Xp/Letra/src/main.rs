@@ -211,7 +211,8 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
         let (a, ultimo) = (primero(&s.t[i]).unwrap_or(v[i].ini), o[i].as_ref().unwrap().ultimo);
         let tope = sig.map_or(f64::MAX, |x| x);
         let mut f = cancion::acaba(&voz, a, ultimo, tope);
-        if let Some(x) = sig { if x - f < 0.3 && x > a { f = x; } }
+        // (el que sigue, si no se oyo, puede venir con hora de despues del final de la cancion)
+        if let Some(x) = sig { if x - f < 0.3 && x > a { f = x.min(mx.len() as f64 * RES).max(f); } }
         s.fin[i] = f;
     }
     if s.usa && !s.u.iter().any(|&u| u) { s.usa = false; s.porque = "no-se-oye"; }
@@ -243,7 +244,7 @@ fn escribe(s: &Sale, v: &[Verso], cantados: usize) -> String {
             ant = *x;
             r += &format!(" {x:.3}");
         }
-        r += &format!(" {:.3}\n", fin.max(ant + 0.01));
+        r += &format!(" {:.3}\n", fin.max(0.0).max(ant + 0.01));
     }
     r
 }

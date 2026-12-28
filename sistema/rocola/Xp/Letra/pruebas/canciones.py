@@ -3,6 +3,7 @@
 uso (en ROCOLA_JAM la carpeta de datos; ROCOLA_LETRA un ejecutable compilado con --features pruebas):
   python3 -I canciones.py lp CARPETA PARTE DE   las redes una vez por cancion (guarda las probabilidades en CARPETA)
   python3 -I canciones.py casos CARPETA         alinea cada caso con ellas y saca la tabla
+  python3 -I canciones.py raras CARPETA N       N letras buenas maltratadas al azar: que ninguna salida sea de las que LetraIa.cs tira. BIEN o MAL
   python3 -I canciones.py enteras PARTE DE      sin guardar nada: el programa completo, como lo usa la rocola (sirve el normal)
 Los umbrales se escogieron con la mitad «de ajuste» (canciones pares de cada idioma); la tabla dice las dos mitades."""
 import os, pickle, sys
@@ -33,6 +34,42 @@ def del_caso(C, j, caso):
         V = versos(LL, 0, tiembla)
         return [(a, z, ' '.join(o[i % len(o)][0])) for i, (a, z, _) in enumerate(V)]
     return versos(LL, corre, tiembla)
+
+
+def maltrata(r, V):
+    """corre, encoge, repite, voltea, junta o revuelve pedazos de la letra (o le mete renglones que no son)"""
+    for _ in range(r.choice([1, 1, 2, 3, 5])):
+        i = r.randrange(len(V))
+        j = min(len(V), i + r.randint(1, 12))
+        d, e = r.uniform(-9, 9), r.uniform(.9, 1.1)
+        o = r.randrange(11)
+        if o == 0: V = [(a + d, z + d, t) for a, z, t in V]
+        elif o == 1: V = V[:i] + [(a + 2 * d, z + 2 * d, t) for a, z, t in V[i:]]
+        elif o == 2: V = [(a * e, z * e, t) for a, z, t in V]
+        elif o == 3 and j - i < len(V): V = V[:i] + V[j:]
+        elif o == 4: V = V[:j] + V[i:]
+        elif o == 5: V = V[:i] + [(V[i][0] - .01, V[i][0], '')] + V[i:]
+        elif o == 6: V = V[:i] + [(a, z, V[-1 - k][2]) for k, (a, z, _) in enumerate(V[i:j])] + V[j:]
+        elif o == 7: V = V[:i] + [(V[i][0], V[j - 1][1], ' '.join(v[2] for v in V[i:j]))] + V[j:]
+        elif o == 8: V = V[:i] + [(V[i][0], V[i][0], t) for _, _, t in V[i:j]] + V[j:]
+        elif o == 9: V = V[:i] + [(V[i][0], V[i][1], r.choice(['♪', '¿? ... x2', '(Coro) la 1999', '你好 مرحبا', 'a' * 300]))] + V[i:]
+        elif o == 10: V = V + [(V[-1][1] + k * abs(d) / 3, V[-1][1] + k * abs(d) / 3 + 2, V[k % len(V)][2]) for k in range(12)]
+    return V
+
+
+def no_cuadra(cab, R, V, dura):
+    """lo que LetraIa.cs (Lee) no acepta: tira la cancion entera. None: todo bien"""
+    antes = usados = 0
+    for i, (u, _, t, fin) in enumerate(R):
+        if len(t) != len(V[i][2].split()) or fin < 0 or any(b <= a for a, b in zip(t, t[1:] + [fin])) or (t and t[0] < 0):
+            return 'horas que no crecen en %d' % i
+        if not u:
+            continue
+        if fin > dura + .1: return 'acaba fuera de la cancion %d' % i
+        if abs(t[0] - max(0, V[i][0])) > abs(float(cab['desfase'])) + 5: return 'movio de mas %d' % i
+        if t[0] < antes: return 'empieza antes que el de antes %d' % i
+        antes, usados = t[0], usados + 1
+    return 'usa=1 sin renglones' if cab['usa'] == '1' and not usados else None
 
 
 def datos(err):
@@ -130,6 +167,23 @@ if __name__ == '__main__':
         for caso in CASOS:
             v = [float(T[k][0]['desfase']) for k in T if k[1] == caso]
             print('desfase hallado', caso, 'mediana %.2f, a 0,5 s o menos de lo puesto %d de %d' % (np.median(v), sum(abs(x + CASOS[caso][0]) <= .5 for x in v), len(v)))
+    elif modo == 'raras':
+        carpeta, mal, usa = sys.argv[2], 0, 0
+        x = np.zeros(2 * 44100, '<f4') + .01
+        x[::2] = -.01
+        for s in range(int(sys.argv[3])):
+            r = random.Random(s)
+            b, idi, LL, _ = C[r.randrange(len(C))]
+            f = os.path.join(carpeta, b + '.f32')
+            V = [v for v in maltrata(r, versos(LL)) if len(v[2]) < 3000]
+            rc, cab, R, err = protocolo(x, V, env={'ROCOLA_LETRA_LP_LEE': f})
+            que = 'salio con %d: %s' % (rc, err[:200]) if rc or len(R) != len(V) else no_cuadra(cab, R, V, os.path.getsize(f) / 288 * 256 / 22050 * 3)
+            usa += rc == 0 and cab['usa'] == '1'
+            if que:
+                mal += 1
+                print('MAL  semilla', s, b[:30], que, flush=True)
+        print('MAL: %d' % mal if mal else 'BIEN', '(letras que toca: %d de %s)' % (usa, sys.argv[3]))
+        sys.exit(1 if mal else 0)
     elif modo == 'tabla':
         T = {}
         for f in sys.argv[2:]:

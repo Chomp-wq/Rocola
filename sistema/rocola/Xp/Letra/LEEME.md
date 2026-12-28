@@ -30,6 +30,7 @@ si se compila desde aqui (si no, `build.rs` para la compilacion). Sin paquetes d
 - `python3 -I pruebas/corta.py` (sin datos de fuera): protocolo y aguante. Dice BIEN o MAL.
 - `python3 -I pruebas/instrucciones.py`: que no haya AVX2 ni nada que el A4 no tenga.
 - `pruebas/canciones.py`: con JamendoLyrics (no esta aqui; `ROCOLA_JAM`), el acierto. Ver su cabecera.
+  `raras CARPETA N`: letras maltratadas al azar; ninguna salida debe ser de las que `LetraIa.cs` tira.
 - `--features pruebas` deja guardar y leer las probabilidades en archivos; el ejecutable de la rocola se compila SIN eso.
 
 ## Rehacer los pesos
