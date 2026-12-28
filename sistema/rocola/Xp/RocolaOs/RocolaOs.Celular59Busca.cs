@@ -280,7 +280,7 @@ namespace Rocola
                     if (ds.Count >= topeD || !puestos.Add(a)) return;
                     List<Track> l = C59Pistas(a); if (l.Count == 0) return;
                     if (mejor) yaDisco.Add(C59Llave(a.Name, a.Artist));
-                    ds.Add(new KeyValuePair<int, object>(mejor ? C59Casi(a.Name, q) : 2, a));
+                    ds.Add(new KeyValuePair<int, object>(mejor ? (dos && RocolaOsO65DeAmbos(plan, a.Name, a.Artist) ? 0 : C59Casi(a.Name, q)) : 2, a));
                 };
                 if (mejor) foreach (SearchItem si in halla) if (si.Kind == 1 && C59ValeDisco(si.AlbumRef)) pon(si.AlbumRef);
                 int lugarD = 0;
@@ -295,7 +295,7 @@ namespace Rocola
                 foreach (RocolaOsSpotifyCatalogoDisco d in b.Discos)
                 {
                     if (d == null || string.IsNullOrEmpty(d.Id) || (mejor && yaDisco.Contains(C59Llave(d.Nombre, d.Artista)))) continue;
-                    ds.Add(new KeyValuePair<int, object>(mejor ? C59Casi(d.Nombre, q) : 2, d));
+                    ds.Add(new KeyValuePair<int, object>(mejor ? (dos && RocolaOsO65DeAmbos(plan, d.Nombre, d.Artista) ? 0 : C59Casi(d.Nombre, q)) : 2, d));
                 }
             s.Append(",\"discos\":[");
             for (int casi = 0; casi <= 2; casi++)
@@ -360,7 +360,10 @@ namespace Rocola
                 int mejorC = 2;
                 foreach (C59Cancion c in local) mejorC = Math.Min(mejorC, C59Casi(RocolaOsO65Titulo(TelTitulo(c.Pista.Title, c.Pista.Path)), q));
                 foreach (C59Cancion c in sp) mejorC = Math.Min(mejorC, C59Casi(c.Spotify.Titulo, q));
-                s.Append(",\"orden\":[").Append(C59Grupos(mejorC, mejorD, mejorA, plan != null ? plan.Pref : -1, dos)).Append(']');
+                // (dos nombres, y lo de los dos solo lo tiene Spotify: eso va antes que lo tuyo de uno solo)
+                bool soloSp = dos && sp.Exists(c => RocolaOsO65DeAmbos(plan, c.Spotify.Titulo, c.Spotify.Artista))
+                    && !local.Exists(c => RocolaOsO65DeAmbos(plan, RocolaOsO65Titulo(TelTitulo(c.Pista.Title, c.Pista.Path)), RocolaOsD59bQuien(c.Album, c.Pista, c.Pista.Artist)));
+                s.Append(",\"orden\":[").Append(soloSp ? "\"spotify\",\"discos\",\"local\",\"artistas\"" : C59Grupos(mejorC, mejorD, mejorA, plan != null ? plan.Pref : -1, dos)).Append(']');
             }
             return s.ToString();
         }

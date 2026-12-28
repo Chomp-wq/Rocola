@@ -445,6 +445,8 @@ namespace Rocola
                 si("el disco se saca de sus canciones: " + string.Join(", ", ds), ds.Count == 2 && ds[0] == "María Bonita|Mijares" && ds[1] == "Homenaje|Mijares" && b1.Discos.Count == 0 && b2.Canciones.Count == 6);
                 b2.Canciones.Insert(0, ca("7", "Soldado Del Amor", "Mijares", "Uno Entre Mil"));
                 RocolaOsSpotifyCatalogoBusqueda b3 = RocolaOsO65DeLosDosDelante(pl, b2);
+                si("«de los dos»: Mijares cantando a Lara si; Lara solo, Mijares con otra cosa u otro cantante, no", RocolaOsO65DeAmbos(pl, "María Bonita (En Vivo)", "Mijares") && RocolaOsO65DeAmbos(pl, "Lo Que Sea", "Agustín Lara, Mijares")
+                    && !RocolaOsO65DeAmbos(pl, "Maria Bonita", "Agustín Lara") && !RocolaOsO65DeAmbos(pl, "Soldado Del Amor", "Mijares") && !RocolaOsO65DeAmbos(pl, "Maria Bonita", "Perez Prado"));
                 si("en el celular, lo de los dos va delante", b3.Canciones.Count == 7 && b3.Canciones[0].Titulo == "Noche De Ronda" && b3.Canciones[5].Titulo == "Soldado Del Amor" && b3.Discos[0].Nombre == "María Bonita");
             }
             // Spotify contesta con el cursor ya en las tarjetas: lo tuyo no se mueve y las casillas reservadas se llenan con el orden nuevo
