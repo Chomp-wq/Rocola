@@ -49,6 +49,8 @@ namespace Rocola
             try { string r = C59Ruta(nombre); if (File.Exists(r)) return File.ReadAllLines(r); } catch { }
             return new string[0];
         }
+        // (la 65, K-1) antes de escribir una lista que no se habia podido leer: true si ya se puede
+        private static bool C59Pisa(RocolaOsNoPisa l, string nombre) { return l.Aparta(C59Ruta(nombre)); }
         // (los hilos de fondo no salen en el orden en que se piden: se escribe siempre lo ULTIMO pedido de cada archivo, nunca uno viejo encima)
         private static readonly Dictionary<string, string> c59Pendiente = new Dictionary<string, string>(StringComparer.Ordinal);
         internal static void C59Escribe(string nombre, string texto)

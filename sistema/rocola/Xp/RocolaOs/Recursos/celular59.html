@@ -1082,7 +1082,7 @@ const A={
   visto:()=>{cierraHoja();manda('api/c59/visto',null,()=>{C().nuevo=0})},
   'ayuda-no':()=>{D.ayuda=false;pinta()},
   'ayuda-so':el=>{D.iphone=el.dataset.v=='1';pinta()},
-  'mas-asi':()=>manda('api/c59/inf/mas-asi').then(j=>{if(j)avisa('<b>Anotado.</b> Vienen más como esta')}),
+  'mas-asi':()=>manda('api/c59/inf/mas-asi',{cual:(suena()||{}).t||''}).then(j=>{if(j)avisa('<b>Anotado.</b> Vienen más como esta')}),
   'esta-no':el=>{const q=el.dataset.v;cierraHoja();manda('api/c59/inf/esta-no',{que:q,cual:D.estaNo||''}).then(j=>{if(j)avisa('Listo')})},
   'nunca-quita':el=>manda('api/c59/inf/nunca-quita',{id:el.dataset.id}),
   otras:()=>manda('api/c59/inf/otras'),

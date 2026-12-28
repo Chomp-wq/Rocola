@@ -44,6 +44,8 @@ namespace Rocola
                     foreach (string r in rs)
                     {
                         string[] c = r.Split('\t');
+                        // (la 65, K-3) un «Varios» (o «www.musicagratis.com») que apunto el programa de antes no es un artista: dejaba fuera todos los recopilatorios. Con «|», es una cancion
+                        if (c.Length >= 4 && c[0] != "cancion" && c[1].IndexOf('|') < 0 && (RocolaOsD59b.Generico(c[1]) || RocolaOsD59b.Generico(c[2]))) continue;
                         if (c.Length >= 4 && r[0] != '#') rocolaOsInfNo.Add(new InfNo { Que = c[0], Clave = c[1].Replace('|', '\n'), Texto = c[2], Dia = c[3] });
                     }
             }
@@ -99,6 +101,7 @@ namespace Rocola
             if (C59InfNoVa(p)) return null;
             PlayItem n = nowPlaying;
             if (n == null || !RocolaOsInfEs(n)) return p.No(409, "Ahora no suena una del infinito.");
+            if (TfEsOtra(p.Dato("cual"), TfTitulo(n))) return p.No(409, "Esa ya no suena.");   // (la 65, K-2) como «Esta no»: si ya empezo otra, no se anota la equivocada (la pagina de antes no la manda y vale igual)
             RocolaOsInfMiraLoQueSuena();
             if (rocolaOsInfVistos.Count > 0) rocolaOsInfVistos[rocolaOsInfVistos.Count - 1].Manual = true;   // (cuenta como puesta a mano: acerca los siguientes)
             RocolaOsInfRechazaNada();

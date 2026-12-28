@@ -187,7 +187,7 @@ if (va('botones')) {
   { const b = await caja(p, '[data-bar="vol"]'); nada(); await desliza(p, b.x + b.width * .2, b.y + 22, b.x + b.width * .9, b.y + 22); await mandado(p, /volumen\?pct=90/, 'arrastrar la barra de volumen'); ok(R.ordenes.filter(o => /volumen/.test(o)).length <= 3, 'la barra no inunda de ordenes: ' + R.ordenes.length); }
   // toques seguidos en el volumen con la respuesta lenta: ninguno se pierde
   { const v0 = R.vol.pct; R.lento = 450; nada(); for (let i = 0; i < 6; i++) { await p.locator('[data-a="vol"][data-v="-5"]').first().click(); await espera(330); } await espera(2500); R.lento = 0; ok(R.vol.pct == v0 - 30, 'seis toques de -5 desde ' + v0 + ': ' + R.vol.pct); R.vol.pct = v0; await espera(2800); }
-  await boton('[data-a="mas-asi"]', /inf\/mas-asi/);
+  await boton('[data-a="mas-asi"]', /inf\/mas-asi\?cual=/);
   await toca(p, '[data-a="hoja"][data-v="estano"]'); await boton('[data-a="esta-no"][data-v="hoy"]', /esta-no\?que=hoy/);
   await boton('[data-a="enterado"]', /enterado\?id=d1/); ok(await p.locator('[data-k="ad1"]').count() == 0, 'el aviso se va');
   await toca(p, '[data-a="nuevo"]'); await boton('[data-a="visto"]', /c59\/visto/);

@@ -369,6 +369,7 @@ namespace Rocola
         }
 
         // ---------------------------------------------------------------- un disco (lo usan «disco» y «pon-disco»)
+        private volatile RocolaOsSpotifyCatalogoDisco c59SpAMedias;   // (el ultimo que llego sin todas sus paginas: ese no se queda en la memoria de la sesion)
         private bool C59DiscoDe(string clave, out C59Disco d, out string mal)
         {
             d = null; mal = libBuilding ? C59Leyendo : "Ese disco ya no está. Busca otra vez.";
@@ -381,18 +382,20 @@ namespace Rocola
                 RocolaOsSpotifyCatalogoDisco v = sabido ? g.Dato : new RocolaOsSpotifyCatalogoDisco { Id = idSp, Nombre = "", Artista = "" };   // (cel-3) la rocola se reabrio con el disco abierto en el celular: se pide por su id
                 if (!C59SpVa || !RocolaOsSpotifyCatalogoApi.HayLlave) { mal = "Spotify no disponible"; return false; }
                 RocolaOsSpotifyCatalogoDisco lleno = v.Canciones != null ? v : RocolaOsSpotifyCatalogoApi.DiscoYa(v.Id);
+                bool aMedias = false;
+                if (lleno == null) { RocolaOsSpotifyCatalogoDisco medio = c59SpAMedias; if (medio != null && medio.Id == v.Id) { lleno = medio; aMedias = true; } }   // (la 65) fallo su segunda pagina: se ensena lo que llego, como en la pantalla, y se vuelve a pedir
                 if (!sabido && lleno != null) v = lleno;
                 d = new C59Disco { Nombre = v.Nombre, Artista = v.Artista, Spotify = true, Tapa = C59TapaSp(v.PortadaUrl, v.Uri, v.Nombre), Buscando = lleno == null };
-                if (lleno == null)
+                if (lleno == null || aMedias)
                 {
                     long t; if (!c59SpPedidos.TryGetValue(v.Id, out t) || Environment.TickCount64 - t > 20000)
                     {
                         if (c59SpPedidos.Count > 100) c59SpPedidos.Clear();
                         c59SpPedidos[v.Id] = Environment.TickCount64;
-                        RocolaOsSpotifyCatalogoApi.AbreDisco(v.Id, delegate { });   // (queda en su memoria; el telefono vuelve a preguntar)
+                        RocolaOsSpotifyCatalogoApi.AbreDisco(v.Id, delegate (object o, string e) { RocolaOsSpotifyCatalogoDisco r = o as RocolaOsSpotifyCatalogoDisco; if (r != null && r.Incompleto && r.Canciones != null && r.Canciones.Count > 0) c59SpAMedias = r; });   // (queda en su memoria; el telefono vuelve a preguntar)
                     }
                 }
-                else
+                if (lleno != null)
                     foreach (RocolaOsSpotifyCatalogoCancion c in lleno.Canciones)
                     {
                         if (!C59ValeSp(c)) continue;

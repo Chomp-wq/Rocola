@@ -612,7 +612,7 @@ namespace Rocola
             {
                 // (la 65) la misma cuenta que «Regresar»: con solo mirar si habia alguno, se le quitaba al que echo su moneda despues de que otro gasto el devuelto
                 if (credits <= 0 || credits - statsCreditsAdded < d.Queda) { tfDeshacer = null; codigo = 409; mal = "El crédito que se devolvió ya se usó: no se puede deshacer."; return null; }
-                credits--;   // el credito que volvio a la rocola se toma otra vez: la cancion sigue pagada una sola vez
+                credits--; if (tfSaltadaDevuelta != null) tfSaltadaQueda--;   // el credito que volvio a la rocola se toma otra vez: la cancion sigue pagada una sola vez (la 65, P-1: y no lo gasto nadie; «Regresar» a la saltada aun puede tomar el suyo)
                 UpdateCredits();
                 RocolaOsDiarioNoche.DevueltaDeshecha();   // (la 59, ERRORES-59 punto 27) y el diario de la noche ya no la cuenta como devuelta
             }
@@ -700,7 +700,7 @@ namespace Rocola
             if (c != null) { if (!TfSaltaDevuelve(c, reader)) TfDe(c, true).NoDevuelve = true; queue.Insert(0, c); }   // (la 59) la de un cliente que no llevaba la mitad sigue siendo pagada (la misma regla de SALTAR)
             // (la 65) saltarla devolvio su credito: al regresarla se toma otra vez, como «Deshacer», y sigue pagada una sola vez (antes sonaba y ademas quedaba el credito). Si ya se uso, suena sin cobrar
             bool cobra = ReferenceEquals(p, tfSaltadaDevuelta) && credits > 0 && credits - statsCreditsAdded >= tfSaltadaQueda; tfSaltadaDevuelta = null;
-            if (cobra) { credits--; UpdateCredits(); RocolaOsDiarioNoche.DevueltaDeshecha(); }
+            if (cobra) { credits--; if (tfDeshacer != null) tfDeshacer.Queda--; UpdateCredits(); RocolaOsDiarioNoche.DevueltaDeshecha(); }   // (P-1: y «Deshacer» el suyo)
             else TfDe(p, true).NoDevuelve = true;   // (si falla al abrirse no se devuelve nada: no se cobro)
             queue.Insert(0, p);
             RefrescaCola();

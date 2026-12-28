@@ -61,6 +61,7 @@ namespace Rocola
     {
         internal string Hash = "", Nombre = "";
         internal long Creado, Ultima;   // segundos Unix
+        internal bool SinNombre;        // (la 65, K-4; no se guarda) no escribio ninguno: «Teléfono 1» se lo puso la rocola
         // (la 55, T1 y T2) la quinta columna del archivo, SOLO si no esta vacia (con todo de fabrica el archivo sigue con 4 columnas): «s» enlazado de la forma segura
         // (la llave en el fragmento, ordenes firmadas; ya no entra por /t/<llave>/), «e» encargado (solo el Inicio; la rocola lo comprueba en cada orden)
         internal string Banderas = "";
@@ -125,7 +126,7 @@ namespace Rocola
                             string[] c = r.Split('\t');
                             if (c.Length < 4 || c[0].Length != 64) continue;
                             long cr, ul; long.TryParse(c[2], NumberStyles.None, CultureInfo.InvariantCulture, out cr); long.TryParse(c[3], NumberStyles.None, CultureInfo.InvariantCulture, out ul);
-                            if (l.Count < Maximo) l.Add(new RocolaOsTelefonoEnlazado { Hash = c[0], Nombre = LimpiaNombre(c[1]), Creado = cr, Ultima = ul, Banderas = c.Length >= 5 ? RocolaOsTelefonoEnlazado.LimpiaBanderas(c[4]) : "" });
+                            if (l.Count < 2 * Maximo) l.Add(new RocolaOsTelefonoEnlazado { Hash = c[0], Nombre = LimpiaNombre(c[1]), Creado = cr, Ultima = ul, Banderas = c.Length >= 5 ? RocolaOsTelefonoEnlazado.LimpiaBanderas(c[4]) : "" });
                         }
                 }
                 catch (Exception ex)
@@ -138,7 +139,14 @@ namespace Rocola
                     if (lista == null) lista = new List<RocolaOsTelefonoEnlazado>();
                     return;
                 }
-                if (leidaMal && lista != null) foreach (RocolaOsTelefonoEnlazado t in lista) { l.RemoveAll(x => x.Hash == t.Hash || string.Equals(x.Nombre, t.Nombre, StringComparison.OrdinalIgnoreCase)); l.Add(t); }   // (los enlazados mientras no se podia leer)
+                // (los enlazados mientras no se podia leer) con el mismo nombre reemplaza, como al enlazar. (la 65, K-4) Pero el «Teléfono 1» que puso la rocola no es
+                // el de antes, y un encargado no quita a un dueño: toman otro nombre. Si con el nuevo son mas de 5, se quedan todos (ya no se enlaza otro hasta quitar)
+                if (leidaMal && lista != null)
+                    foreach (RocolaOsTelefonoEnlazado t in lista)
+                    {
+                        if (l.Exists(x => x.Hash != t.Hash && string.Equals(x.Nombre, t.Nombre, StringComparison.OrdinalIgnoreCase) && (t.SinNombre || (t.Encargado && !x.Encargado)))) t.Nombre = NombreLibre(l);
+                        l.RemoveAll(x => x.Hash == t.Hash || string.Equals(x.Nombre, t.Nombre, StringComparison.OrdinalIgnoreCase)); l.Add(t);
+                    }
                 bool nuevos = leidaMal && lista != null && lista.Count > 0;
                 leidaMal = false; lista = l;
                 if (nuevos) Guarda();
@@ -211,12 +219,12 @@ namespace Rocola
             return b.ToString().Trim();
         }
         // el nombre de un telefono nuevo si no escribio ninguno: «Telefono 1», «Telefono 2»...
-        private static string NombreLibre()
+        private static string NombreLibre(List<RocolaOsTelefonoEnlazado> en)
         {
-            for (int i = 1; i <= Maximo + 1; i++)
+            for (int i = 1; i <= 2 * Maximo + 1; i++)
             {
                 string n = "Teléfono " + i.ToString(CultureInfo.InvariantCulture);
-                if (!lista.Exists(t => string.Equals(t.Nombre, n, StringComparison.OrdinalIgnoreCase))) return n;
+                if (!en.Exists(t => string.Equals(t.Nombre, n, StringComparison.OrdinalIgnoreCase))) return n;
             }
             return "Teléfono";
         }
@@ -365,10 +373,10 @@ namespace Rocola
                 if (ya == null && lista.Count >= Maximo) { codigo = 409; texto = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno desde la rocola (Ctrl+F3 → Teléfono)."; return false; }
                 string pide = provPide;
                 provisionalHash = null; provisionalPlana = null; provisionalHasta = 0; provPide = null; provNombre = null;   // (consumida)
-                if (nom.Length == 0) nom = NombreLibre();
+                bool sin = nom.Length == 0; if (sin) nom = NombreLibre(lista);
                 long ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 if (ya != null) { ya.Hash = Hex(v); ya.Ultima = ahora; ya.Banderas = ban; }
-                else lista.Add(new RocolaOsTelefonoEnlazado { Hash = Hex(v), Nombre = nom, Creado = ahora, Ultima = ahora, Banderas = ban });
+                else lista.Add(new RocolaOsTelefonoEnlazado { Hash = Hex(v), Nombre = nom, Creado = ahora, Ultima = ahora, Banderas = ban, SinNombre = sin });
                 Guarda();
                 RocolaOs.Apunta(Nombre, (ya != null ? "se volvio a enlazar el telefono «" : "se enlazo el telefono «") + nom + "» de la forma segura, como "
                     + (ban.IndexOf('e') >= 0 ? "encargado" : "dueno") + (pide != null ? " (su QR lo pidio el telefono «" + pide + "»)" : "") + " (" + lista.Count + " de " + Maximo + ")");
@@ -413,11 +421,11 @@ namespace Rocola
                 if (ya != null && ban.IndexOf('e') >= 0 && !ya.Encargado) { codigo = 409; mensaje = "Ya hay un teléfono de dueño con ese nombre. Usa otro."; return null; }   // (un enlace de encargado nunca reemplaza a un dueño)
                 if (ya == null && lista.Count >= Maximo) { codigo = 409; mensaje = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno desde la rocola (Ctrl+F3 → Teléfono)."; return null; }
                 provisionalHash = null; provisionalPlana = null; provisionalHasta = 0; provPide = null; provNombre = null;   // (consumida)
-                if (nom.Length == 0) nom = NombreLibre();
+                bool sin = nom.Length == 0; if (sin) nom = NombreLibre(lista);
                 string llave = LlaveNueva();
                 long ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 if (ya != null) { ya.Hash = Hex(Hash(llave)); ya.Ultima = ahora; ya.Banderas = ban; }   // (el mismo nombre: reemplaza su enlace)
-                else lista.Add(new RocolaOsTelefonoEnlazado { Hash = Hex(Hash(llave)), Nombre = nom, Creado = ahora, Ultima = ahora, Banderas = ban });
+                else lista.Add(new RocolaOsTelefonoEnlazado { Hash = Hex(Hash(llave)), Nombre = nom, Creado = ahora, Ultima = ahora, Banderas = ban, SinNombre = sin });
                 Guarda();
                 RocolaOs.Apunta(Nombre, (ya != null ? "se volvio a enlazar el telefono «" : "se enlazo el telefono «") + nom + "» (" + (ban.Length > 0 ? "como encargado; " : "") + lista.Count + " de " + Maximo + ")");
                 codigo = 200;
