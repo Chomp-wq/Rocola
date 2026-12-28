@@ -55,12 +55,12 @@ for e in $escenas; do
       for modo in on off; do
         n="f20-$med-$modo"; extra=(); [ $modo = on ] && extra=("elige_todas=1")
         d=$(datos "$n" "${extra[@]}") || exit 1
-        # una moneda (4 creditos); pide 1 (20 s) y se acaba a los ~31 s: sale el letrero (~32 s); foto a 34; a 40 un boton lo quita; a 46 foto; a 47 otra moneda y otra pedida
+        # una moneda (4 creditos); pide 1 (20 s) y se acaba a los ~31 s: sale el letrero (~32 s); foto a 34; (la 66) moverse a los 40 ya no lo quita, se va solo a los 55; foto a 58; a 47 otra moneda y otra pedida
         # que acaba a los ~... (no: la tanda es la misma, no sale otra vez; se mira con el estado y la foto)
         abre "$n" "$d" "$prog" "6:$COIN,10:$VERDE,11:$VERDE,12:$REG,40:$DER" 60 $med "27:$W/$n-sonando.png,34:$W/$n-letrero.png,43:$W/$n-sin.png,58:$W/$n-final.png" "34:$W/$n-est.txt"
       done
       si "f20 $med: con la funcion encendida el letrero sale (la franja de abajo de 34 s es DISTINTA de la apagada)" python3 "$G/mide.py" region "$W/f20-$med-on-letrero.png" "$W/f20-$med-off-letrero.png" 0.02 0.88 0.60 0.99 6
-      si "f20 $med: tras un boton se quito (la franja de 43 s ya casi igual a la apagada)" python3 "$G/mide.py" quieta "$W/f20-$med-on-sin.png" "$W/f20-$med-off-sin.png" 0.02 0.88 0.60 0.99 4
+      si "f20 $med: a los 15 s del primer boton se quito (la franja de 58 s ya casi igual a la apagada)" python3 "$G/mide.py" quieta "$W/f20-$med-on-final.png" "$W/f20-$med-off-final.png" 0.02 0.88 0.60 0.99 4
       si "f20 $med: antes de acabar la cancion (27 s) todavia no hay letrero" python3 "$G/mide.py" quieta "$W/f20-$med-on-sonando.png" "$W/f20-$med-off-sonando.png" 0.02 0.88 0.60 0.99 4
       cp "$W/f20-$med-on-letrero.png" "$CAP/F20-$med-DESPUES-letrero.png"; cp "$W/f20-$med-off-letrero.png" "$CAP/F20-$med-ANTES.png"
     done ;;

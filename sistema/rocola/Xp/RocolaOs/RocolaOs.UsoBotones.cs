@@ -168,9 +168,10 @@ namespace Rocola
         // ================================================================ g1884 y g1885: el disco abierto de quien ya pago
         private int RocolaOsUsoDiscoSecs(int deSiempre)
         { return RocolaOsCredVe > 0 && RocolaOsUso.Detalles ? RocolaOsUso.DiscoConCreditosSecs : deSiempre; }
-        // la atraccion espera a que el disco se cierre
+        // la atraccion espera a que el disco se cierre, y (la 66) a que salga y se vaya el letrero de «elige todas de una vez»
         private int RocolaOsUsoAtraccionSecs(int deSiempre)
         {
+            if (RocolaOsFvTodasEspera()) return int.MaxValue;
             if (RocolaOsCredVe <= 0 || panelSongs == null || !panelSongs.Visible || !RocolaOsUso.Detalles) return deSiempre;
             return RocolaOsUso.DiscoConCreditosSecs + 5;
         }

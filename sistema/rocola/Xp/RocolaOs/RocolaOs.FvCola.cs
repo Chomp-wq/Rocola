@@ -10,8 +10,12 @@
 //                       portadas y minutos (cola_doce).
 //   F20 elige_todas     «ELIGE TODAS DE UNA VEZ»: cuando TERMINA una cancion y la cola queda vacia con creditos sin usar, en la franja de abajo (vacia en ese
 //                       momento) sale un letrero que dice cuantos creditos quedan y que las canciones se forman solas y suenan una tras otra. UNA sola vez por
-//                       tanda de creditos (la tanda acaba al llegar a 0); se quita con cualquier boton, al abrir el buscador, la ayuda o Ctrl+F3, o a los 15 s;
+//                       tanda de creditos (la tanda acaba al llegar a 0); se quita al abrir el buscador, la ayuda o Ctrl+F3, al poner una cancion, o a los 15 s;
 //                       no sale con otro aviso grande a la vista (RocolaOsAvisoGrande: F18 se apunta ahi) ni en la atraccion.
+//                       (la 66, 28-12-2026) EN EL BAR CASI NUNCA SALIA: la cancion dura mas de los 40 s que la atraccion espera sin botones, asi que la atraccion
+//                       entraba en el mismo instante en que acababa. Ahora la atraccion lo espera; cuenta como visto solo si alguien toco un boton y siguio a la
+//                       vista 4 s mas; si no habia nadie (o se abrio algo encima), vuelve a salir con el primer boton de quien se acerque; y los botones de
+//                       moverse ya no lo quitan (la franja de abajo esta vacia: no estorba). Letra mas grande.
 //   F24 festejo_pedida  FESTEJAR AL MOMENTO: cuando EMPIEZA a sonar la cancion que pidio un cliente (no la de la casa, ni un video, ni la que arranco al pedirla:
 //                       esa ya la dijo F1) sale el aviso «¡Tu canción ya suena!» con su portada y una fugaz dorada. Corto (el aviso de siempre, 2,8 s) y sin tapar
 //                       lo que alguien elige: espera a que no haya buscador, ayuda ni ajustes y 2 s sin botones (hasta 20 s; si no, se queda sin festejo).
@@ -74,7 +78,8 @@ namespace Rocola
         internal static bool Activa(string f) { return RocolaOs.Activo && RocolaOs.Encendida(f); }
         // las duraciones (el dueno las puede cambiar)
         internal const double EntraMs = 250, SaleMs = 250;
-        internal const int TodasMs = 15000;          // F20: cuanto se queda si nadie toca nada
+        internal const int TodasMs = 15000;          // F20: cuanto se queda (desde que sale, o desde el primer boton de quien este enfrente)
+        internal const int TodasLeidoMs = 4000;      // F20: con alguien enfrente este rato, ya lo leyo: no vuelve a salir con estos creditos
         internal const int FestejoEsperaMs = 20000;  // F24: cuanto espera un momento en que nadie elija
         internal const int FestejoQuietoMs = 2000;   // F24: sin botones desde hace tanto
         internal const int FestejoArranqueMs = 15000; // F24: nada en los primeros segundos (el estado que vuelve de un apagon no es un pedido nuevo)
@@ -215,42 +220,84 @@ namespace Rocola
         // ======================================================================================================
         //  F20: el letrero de «elige todas de una vez»
         // ======================================================================================================
-        private bool rocolaOsFvSono, rocolaOsFvTanda;
+        private bool rocolaOsFvSono, rocolaOsFvTanda;                // sonaba en el latido de antes; con estos creditos ya lo leyo alguien
+        private bool rocolaOsFvPend; private DateTime rocolaOsFvPendDesde;   // falta que alguien lo lea: sale con un boton posterior a esa hora
+        private bool rocolaOsFvSalio; private volatile int rocolaOsFvDedo;   // el letrero esta (o estaba) puesto; Environment.TickCount del primer boton con el puesto (0 = ninguno)
+        private int rocolaOsFvTodasTick;                              // el ultimo latido de esto
         internal void RocolaOsFvTodasLatido()
         {
-            bool sono = nowPlaying != null;
-            if (credits <= 0) rocolaOsFvTanda = false;                 // la tanda acaba con el ultimo credito
             RocolaOsFvTarjeta t = RocolaOsFv.Todas;
-            if (!t.Has && rocolaOsFvSono && !sono && queue.Count == 0 && credits > 0 && !rocolaOsFvTanda
-                && AvisoClaro() && !searchOpen && !configMode && !ajustesAbiertos && !attractOn && !videoOn && !AsistenteVisible
-                && !RocolaOsAvisoGrande.Otro("elige_todas"))
+            bool sono = nowPlaying != null, libre = !sono && queue.Count == 0 && credits > 0 && !RocolaOsInfEncendido;   // (con el infinito nunca queda en silencio: entre cancion y cancion no sale)
+            int ahora = Environment.TickCount; if (ahora == 0) ahora = 1;
+            rocolaOsFvTodasTick = ahora;
+            if (credits <= 0) { rocolaOsFvTanda = false; rocolaOsFvPend = false; }   // la tanda acaba con el ultimo credito
+            if (rocolaOsFvSalio)
             {
-                try { RocolaOsFvTodasMuestra(t); rocolaOsFvTanda = t.Has; }
-                catch (Exception ex) { RocolaOs.Falla("elige_todas", "sacar el letrero", ex); }
+                if (rocolaOsFvDedo == 0 && lastInput > t.Entrada) rocolaOsFvDedo = ahora;
+                if (!t.Has)   // se quito: ¿lo leyo alguien?
+                {
+                    rocolaOsFvSalio = false;
+                    bool leido = rocolaOsFvDedo != 0 && unchecked(ahora - rocolaOsFvDedo) >= RocolaOsFv.TodasLeidoMs;
+                    if (leido) rocolaOsFvTanda = true;
+                    else if (libre) { rocolaOsFvPend = true; rocolaOsFvPendDesde = lastInput; }
+                    RocolaOs.Apunta("elige_todas", leido ? "alguien lo tuvo a la vista: no vuelve a salir con estos creditos"
+                        : "se quito sin que nadie lo leyera" + (libre ? ": vuelve a salir con el primer boton" : ""));
+                }
+                else if (t.Salida < 0 && libre && t.Firma != credits) RocolaOsFvTodasHornea(t);   // cayo otra moneda: el numero de ahora
             }
+            if (rocolaOsFvSono && libre && !rocolaOsFvTanda) { rocolaOsFvPend = true; rocolaOsFvPendDesde = DateTime.MinValue; }   // acaba de terminar la ultima
+            else if (!libre) rocolaOsFvPend = false;
             rocolaOsFvSono = sono;
+            if (!rocolaOsFvPend || rocolaOsFvTanda || t.Has || lastInput <= rocolaOsFvPendDesde || !RocolaOsFvTodasCabe()) return;
+            try
+            {
+                rocolaOsFvPend = false;
+                if (!RocolaOsFvTodasHornea(t)) return;
+                rocolaOsFvDedo = 0; rocolaOsFvSalio = true;
+                t.Desde = GpuPanel.AhoraMs(); t.Salida = -1; t.Tick = ahora; t.Entrada = lastInput; t.Has = true;
+                RocolaOsAvisoGrande.Pone("elige_todas", true);
+                RocolaOs.Apunta("elige_todas", "sale el letrero (" + credits + " creditos sin usar" + (rocolaOsFvPendDesde == DateTime.MinValue ? ", acaba de terminar la cancion)" : ", alguien se acerco)"));
+            }
+            catch (Exception ex) { RocolaOs.Falla("elige_todas", "sacar el letrero", ex); }
+        }
+
+        // nada encima de la franja: sin buscador, ayuda, ajustes, atraccion, video ni la reja de las letras
+        private bool RocolaOsFvTodasCabe()
+        {
+            return AvisoClaro() && !searchOpen && !configMode && !ajustesAbiertos && !attractOn && !videoOn && !AsistenteVisible && !rocolaOsLetrasOn
+                && !RocolaOsAvisoGrande.Otro("elige_todas");
+        }
+
+        // (g1885, RocolaOsUsoAtraccionSecs) la atraccion espera a que el letrero salga y se vaya. Con topes: si el latido o la tarjeta se pararan, entra igual.
+        private bool RocolaOsFvTodasEspera()
+        {
+            if (nowPlaying != null || queue.Count > 0 || credits <= 0 || RocolaOsInfEncendido || !RocolaOsFv.Activa(RocolaOsFv.F20)) return false;
+            int ahora = Environment.TickCount;
+            if (RocolaOsFv.Todas.Has) return unchecked(ahora - RocolaOsFv.Todas.Tick) < 3 * RocolaOsFv.TodasMs;
+            return rocolaOsFvSono && !rocolaOsFvTanda && RocolaOsFvTodasCabe() && unchecked(ahora - rocolaOsFvTodasTick) < 3000;
         }
 
         private static Rocola.Nativo.Letra rocolaOsFvTodasTit, rocolaOsFvTodasDet; private static string rocolaOsFvTodasFamilia;
-        private void RocolaOsFvTodasMuestra(RocolaOsFvTarjeta t)
+        // dibuja el letrero con los creditos de ahora y le pone su sitio; false = no cabe
+        private bool RocolaOsFvTodasHornea(RocolaOsFvTarjeta t)
         {
-            if (lblNowTop == null || lblNow == null || pastCola == null || gpuPanel == null) return;
+            if (lblNowTop == null || lblNow == null || pastCola == null || gpuPanel == null) return false;
             string fam = lblToast.Font.Familia;
             if (rocolaOsFvTodasTit == null || rocolaOsFvTodasFamilia != fam)
             {
-                rocolaOsFvTodasTit = Rocola.Nativo.Letra.EnPuntos(fam, 15f, true); rocolaOsFvTodasDet = Rocola.Nativo.Letra.EnPuntos(fam, 11.5f, true); rocolaOsFvTodasFamilia = fam;
+                rocolaOsFvTodasTit = Rocola.Nativo.Letra.EnPuntos(fam, 21f, true); rocolaOsFvTodasDet = Rocola.Nativo.Letra.EnPuntos(fam, 15f, true); rocolaOsFvTodasFamilia = fam;
             }
             string titulo = credits == 1 ? "Te queda 1 crédito" : ("Te quedan " + credits + " créditos");
             string detalle = "Elige todas tus canciones de una vez: se forman solas y suenan una tras otra";
             int x0 = miniCube != null ? miniCube.Left : 18, x1 = pastCola.Left - 14;
             int libre = x1 - x0;
-            if (libre < 280) return;                                   // no cabe (una pantalla muy estrecha): sin letrero
+            if (libre < 280) return false;                             // no cabe (una pantalla muy estrecha): sin letrero
             // (VIS2, 15-12-2026: «procura una buena distribucion») el letrero con su propio aire: 15 px arriba y abajo, 22 a la izquierda, 18 entre el numero y el texto,
             // 6 entre los dos renglones y 26 a la derecha; sube lo que haga falta para no quedar pegado a la barra de la cancion
-            const int padX = 22, padY = 15, dIcono = 50, entreIc = 18, entreRen = 6, padDer = 26;
+            const int padX = 18, padY = 9, dIcono = 60, entreIc = 18, entreRen = 2, padDer = 20;   // (la 66) letra mas grande en el mismo alto
             Rocola.Nativo.Letra fDet = rocolaOsFvTodasDet, fDetMenor = null;
             int textoLibre = libre - padX - dIcono - entreIc - padDer;
-            foreach (float pt in new[] { 10.5f, 10f })
+            foreach (float pt in new[] { 14f, 13f, 12f })
             {
                 if (AnchoTexto(detalle, fDet) <= textoLibre) break;
                 if (fDetMenor != null) fDetMenor.Dispose();
@@ -261,7 +308,12 @@ namespace Rocola
                 detalle = "Elige todas de una vez: se forman solas y suenan una tras otra";
                 if (fDetMenor != null) { fDetMenor.Dispose(); fDetMenor = null; }
                 fDet = rocolaOsFvTodasDet;
-                if (AnchoTexto(detalle, fDet) > textoLibre) fDet = fDetMenor = Rocola.Nativo.Letra.EnPuntos(fam, 10.5f, true);
+                foreach (float pt in new[] { 13f, 12f, 10.5f })
+                {
+                    if (AnchoTexto(detalle, fDet) <= textoLibre) break;
+                    if (fDetMenor != null) fDetMenor.Dispose();
+                    fDet = fDetMenor = Rocola.Nativo.Letra.EnPuntos(fam, pt, true);
+                }
             }
             AjusteLetra aj = AjusteLetra.SuaveAjustada;
             SizeF mT = TextoGdiPlus.Mide(titulo, rocolaOsFvTodasTit, aj, SizeF.Empty, null), mD = TextoGdiPlus.Mide(detalle, fDet, aj, SizeF.Empty, null);
@@ -303,18 +355,19 @@ namespace Rocola
             t.Bmp = bmp; t.Ver++;
             int yMed = (lblNowTop.Top + lblNow.Top + lblNow.Height) / 2;
             t.X = x0; t.Y = Math.Max(0, Math.Min(yMed - tam.Height / 2, (progress != null && !RocolaOsVista59.Textos ? progress.Top : int.MaxValue / 2) - 14 - tam.Height));   // (sube lo que haga falta para no quedar pegado a la barra)
-            t.Desde = GpuPanel.AhoraMs(); t.Salida = -1; t.Tick = Environment.TickCount; t.Entrada = lastInput; t.Has = true;
-            RocolaOsAvisoGrande.Pone("elige_todas", true);
+            t.Firma = credits;
+            return true;
         }
 
-        // cada cuadro (GpuPanel): ¿sigue el letrero? Con un boton, el buscador, la ayuda, Ctrl+F3, la atraccion, un video, una cancion o algo en la cola, sin creditos o a los 15 s, no.
+        // cada cuadro (GpuPanel): ¿sigue el letrero? Con el buscador, la ayuda, Ctrl+F3, la atraccion, un video, una cancion o algo en la cola, sin creditos o a los 15 s
+        // (de que salio, o del primer boton), no. Moverse con las flechas no lo quita.
         internal bool RocolaOsFvTodasSigue()
         {
             RocolaOsFvTarjeta t = RocolaOsFv.Todas;
             if (!t.Has) return false;
-            bool sigue = nowPlaying == null && queue.Count == 0 && credits > 0 && !searchOpen && !configMode && !ajustesAbiertos && !attractOn && !videoOn
-                && !AsistenteVisible && lastInput <= t.Entrada && unchecked(Environment.TickCount - t.Tick) < RocolaOsFv.TodasMs
-                && !RocolaOsAvisoGrande.Otro("elige_todas");
+            int dedo = rocolaOsFvDedo;
+            bool sigue = nowPlaying == null && queue.Count == 0 && credits > 0 && RocolaOsFvTodasCabe()
+                && unchecked(Environment.TickCount - (dedo != 0 ? dedo : t.Tick)) < RocolaOsFv.TodasMs;
             if (!sigue) RocolaOsAvisoGrande.Pone("elige_todas", false);   // (ya se esta quitando)
             return sigue;
         }
