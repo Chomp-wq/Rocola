@@ -1,0 +1,11 @@
+# Lo que se pone a mano: huecos de MusicBrainz. «Autor[+Autor]:titulo;titulo». Manda sobre el filtro de titulos muy comunes.
+Agustín Lara:Azul;Noche de ronda;Lamento jarocho;Cabellera blanca;Novillero
+José Alfredo Jiménez:Camino de Guanajuato
+Juan Gabriel:Abrázame muy fuerte;Yo no nací para amar;He venido a pedirte perdón;Debo hacerlo;Pero qué necesidad;Caray;La diferencia
+Armando Manzanero:Cuando estoy contigo;Nada personal;Dormir contigo;Te extraño;Señor amor
+Álvaro Carrillo:El andariego;Pinotepa
+Roberto Cantoral:El preso número nueve
+Marco Antonio Solís:Mi mayor necesidad;Más que tu amigo;O me voy o te vas;Dónde estará mi primavera;La venia bendita;A dónde vamos a parar;Morenita;Así como te conocí
+Joan Sebastian:25 rosas;Más allá del sol;Diséñame;Me gustas
+Rafael Hernández:Capullito de alelí;Silencio
+Vicente Garrido:No me platiques más
