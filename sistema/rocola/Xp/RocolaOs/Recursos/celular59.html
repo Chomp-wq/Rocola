@@ -229,6 +229,7 @@ function estado(j){
   if(!j||!j.suena)return;
   const ta=E&&tiempo(),oa=E&&oye();
   E=j;co.p=co.o=0;EAt=Date.now()-(+j.hace||0);
+  {const q=j.c59&&j.c59.enlazaQr;if(q){if(+q.listo&&q.que=='otro')D.listoQr=Date.now()+4000;if(q.que!='este'||!(+q.seg>0||+q.listo))D.pideEste=0}}
   const s=suena(),k=s?s.t+'|'+s.a:'';
   if(k!==cancionAnt){cancionAnt=k;D.letra=null}
   else{const t=tiempo(),dp=ta&&t&&ta.pos!=null&&t.pos!=null?ta.pos-t.pos:0,o=oye(),d_o=oa!=null&&o!=null?oa-o:0,cp=Math.abs(dp)<2.5,cq=Math.abs(d_o)<1;
@@ -277,7 +278,7 @@ async function trae(ruta,q){
   if(r.st!=200||r.j.error){if(r.st!=404)avisa(esc(r.j.error||'No se pudo.'));return{_mal:r.st,_e:r.j.error}}
   return r.j}
 function quitado(){
-  if(fuera)return;if(arrastre)suelta(true);fuera=true;pila=[{v:'quitado'}];dep=0;avisaNo();pintaYa()}
+  if(fuera)return;D.otraPagina=!!D.pideEste;if(arrastre)suelta(true);fuera=true;pila=[{v:'quitado'}];dep=0;avisaNo();pintaYa()}
 
 /* ---------------------------------------------------------------- avisos pasajeros */
 let avT=0,avF=null;
@@ -397,7 +398,7 @@ function pintaYa(){
   if(veLetra())letraSigue()}
 let ancho=innerWidth;
 addEventListener('resize',()=>{const gira=innerWidth!=ancho;ancho=innerWidth;if(vista()!='rep'&&!veLetra())return;if(gira){enLetra=-1;D.dedo=0}pinta()});   /* (al girar, la letra vuelve a su renglon; si solo cambia el alto, no se le quita al dedo) */
-const TABDE={letra:'inicio',rep:'inicio',buscar:'inicio',disco:'inicio',artista:'inicio',pasa:'inicio',sec:'ajustes',papelera:'ajustes',diario:'mas',semana:'mas',cambios:'mas',revisar:'mas',escondidas:'mas',anuncios:'mas',pantalla:'mas',subir:'mas',recorrido:'mas',perfiles:'mas',bitacora:'mas',diagnostico:'mas',reabrir:'mas',actualizar:'mas',encargados:'mas'};
+const TABDE={letra:'inicio',rep:'inicio',buscar:'inicio',disco:'inicio',artista:'inicio',pasa:'inicio',sec:'ajustes',papelera:'ajustes',diario:'mas',semana:'mas',cambios:'mas',revisar:'mas',enlaza:'mas',escondidas:'mas',anuncios:'mas',pantalla:'mas',subir:'mas',recorrido:'mas',perfiles:'mas',bitacora:'mas',diagnostico:'mas',reabrir:'mas',actualizar:'mas',encargados:'mas'};
 function cieloPinta(v){
   const g=v=='inicio'||v=='letra'||v=='rep',s=g&&E?suena():null,u=s?url(s.pv,s.cv,1):'';
   const clave=(g?'g':'n')+u+(v=='letra'?'L':'');
@@ -423,7 +424,10 @@ const ANIMOS=['Auto','Tranquilo','Movido','Fiesta'];
 const DEQ={cliente:'Pedida por un cliente',telefono:'Desde un teléfono',spotify:'De Spotify',casa:'De la casa',infinito:'Del infinito'};
 const ICOQ={moneda:'mon',celular:'cel',encargado:'per',cliente:'mon',telefono:'cel',spotify:'spo',casa:'casa',infinito:'inf'};
 const QUI={moneda:'Con moneda',celular:'Desde un teléfono',encargado:'La puso el encargado'};
-const enlazarAviso=()=>E.t55tel&&E.t55tel.avisoEnlazar?`<div class="ban ojo" data-k="t1"><span class="e"><b>Vuelve a enlazar este teléfono</b><br><span class="pq">Para que su llave ya no viaje por el WiFi (Ctrl+F3 → Teléfono). Se enlaza con el mismo nombre; no pierdes nada.</span></span></div>`:'';
+/* (la 65) el QR en la pantalla de la rocola: «enlazaQr» solo viene en el estado del dueño y con la clave qr_en_pantalla */
+const EQ=()=>E&&E.c59&&E.c59.enlazaQr;
+const botonQr=()=>`<button type="button" class="bt" data-a="ve" data-v="enlaza" style="margin-top:10px">Sacar el QR en la rocola</button>`;
+const enlazarAviso=()=>E.t55tel&&E.t55tel.avisoEnlazar?`<div class="ban ojo" data-k="t1"><span class="e"><b>Vuelve a enlazar este teléfono</b><br><span class="pq">Para que su llave ya no viaje por el WiFi${EQ()?'':' (Ctrl+F3 → Teléfono)'}. Se enlaza con el mismo nombre; no pierdes nada.</span>${EQ()?botonQr():''}</span></div>`:'';
 function avisosHtml(){
   let h=enlazarAviso();
   (!C().avisos&&E.ideas&&E.ideas.avisos||[]).forEach(a=>{h+=`<div class="ban mal" data-k="i${esc(a.id)}">${gi('ban','ro_')}<span class="e sube_"><b>${esc(a.t)}</b><br><span class="pq">${esc(a.d)}</span>${a.q?`<br><span class="pq">${esc(a.q)}</span>`:''}</span></div>`});
@@ -442,7 +446,13 @@ const barraCancion=s=>`<div data-k="av" style="margin-top:11px">${s?`${E.c59||(t
 /* ---------------------------------------------------------------- las vistas */
 const V={};
 V.carga=()=>`<div class="f cab"><h1>Rocola</h1></div>${vacio('Conectando con la rocola…')}`;
-V.quitado=()=>`<div class="f cab"><h1>Rocola</h1></div><div class="ban mal">${gi('ban','ro_')}<span class="e">Este teléfono ya no está enlazado con la rocola.</span></div><p>Para enlazarlo otra vez, en la rocola toca Ctrl+F3 → Teléfono → «Enlazar otro teléfono» y escanea el QR.</p>`;
+V.quitado=()=>D.otraPagina?`<div class="f cab"><h1>Rocola</h1></div><div class="ban">${gi('ban','ro_')}<span class="e">Este celular ya se enlazó otra vez: ábrelo en la página nueva.</span></div><p>Borra el icono viejo y agrega el de la página nueva.</p>`:`<div class="f cab"><h1>Rocola</h1></div><div class="ban mal">${gi('ban','ro_')}<span class="e">Este teléfono ya no está enlazado con la rocola.</span></div><p>Para enlazarlo otra vez, en la rocola toca Ctrl+F3 → Teléfono → «Enlazar otro teléfono» y escanea el QR.</p>`;
+V.enlaza=()=>{const q=EQ()||{},r=Math.max(0,Math.round((+q.seg||0)-(Date.now()-EAt)/1000)),ve=r>0&&!+q.listo;
+  let h=cab('Enlazar un celular','Párate frente a la rocola: el QR sale en su pantalla, dura 3 minutos y sirve una sola vez. El que lo escanee manda la rocola como tú.');
+  if(+q.listo||(D.listoQr&&Date.now()<D.listoQr))h+=`<div class="ban" data-k="l"><span class="e"><b>Listo, ya quedó enlazado</b></span></div>`;
+  if(ve)h+=`<p data-k="r" style="text-align:center;font-size:18px">El QR está en la pantalla de la rocola.<br><b class="num" style="font-size:34px">${mmss(r)}</b></p><button type="button" class="bt s" data-k="q" data-a="qr-quita">Quitar el QR de la pantalla</button>`;
+  else h+=`<button type="button" class="bt" data-k="e" data-a="qr-pide" data-v="este">Volver a enlazar este celular</button><p class="pq" data-k="et">Tu icono de ahora va a dejar de servir: borra el viejo y agrega el de la página nueva.</p><button type="button" class="bt s" data-k="o" data-a="qr-pide" data-v="otro">Enlazar otro celular mío</button>`;
+  return h};
 
 /* Aleatorio, Repetir e Infinito */
 function tresHtml(){const c=C(),p=P(),inf=c.inf,on=inf?+inf.on:(p&&p.inf&&+p.inf.on);let m='';
@@ -688,6 +698,7 @@ V.mas=()=>{
   if(E.anuncio||i.pantalla)h+=`<h3>La pantalla</h3><div class="dos">${E.anuncio?tile('ve','anuncios','meg','#7c5cff','Anuncios del bar'):''}${i.pantalla?tile('ve','pantalla','pan','#3d6ae0','Ver la pantalla'):''}</div>`;
   h+=`<h3>La rocola</h3><div class="dos">${tile('ve','pasa','ayu','#5a45e0','¿Qué le pasa?')}${c.cambios!=null?tile('ve','cambios','vue','#46508a','Lo que moviste'+(c.cambios?' · '+c.cambios:'')):''}${tile('ve','actualizar','act','#2f8fe8','Actualizar'+(s.puedeBajar||s.lista||s.progLista?'<br><span class="am_ ch">Hay una nueva</span>':''))}${tile('hoja','apagar','ama','#8d2f3c','Apagar o reiniciar')}${c.encender?tile('ve','encender','ama','#5a45e0','Encender desde el celular'):''}${tile('ve','reabrir','ree','#46508a','Reabrir la rocola')}${tile('ve','bitacora','dia','#3d56c8','Sacar la bitácora')}${tile('ve','diagnostico','equ','#46508a','Diagnóstico')}${i.recorrido?tile('ve','recorrido','boc','#5b6cff','Recorrido de bocinas'):''}</div>`;
   if(i.perfiles||t.agrega)h+=`<div class="t" style="margin-top:20px">${i.perfiles?fila_('ve','perfiles','per','#3d6ae0','Perfiles de la noche','Entre semana, fin de semana, evento, limpieza'):''}${t.agrega?fila_('ve','encargados','cel','#46508a','Encargados','Agregar el teléfono de un encargado'):''}</div>`;
+  if(EQ())h+=`<div class="t" data-k="eq" style="margin-top:12px">${fila_('ve','enlaza','cel','#46508a','Enlazar un celular','Saca el QR en la pantalla de la rocola')}</div>`;
   if(c.respaldo)h+=`<p class="pq" style="text-align:center;margin-top:18px">Último respaldo: ${esc(c.respaldo)}</p>`;
   h+=`<p class="ch" style="text-align:center;margin-top:12px">Rocola · sistema ${esc(c.version||E.version||'')}</p>`;
   return h};
@@ -927,7 +938,7 @@ V.recorrido=()=>{const R=E.ideas&&E.ideas.recorrido;if(!R)return cab('Recorrido 
 /* encargados (con su QR) */
 V.encargados=()=>{const t=E.t55tel||{},no=t.agregaSeguro===false,q=D.qr;
   let h=cab('Encargados','Pone canciones y mueve la fila; no ve el volumen, el modo noche, los ajustes ni «Más». Se quita solo desde la rocola (Ctrl+F3 → Teléfono).');
-  if(no)h+=`<p class="mot" data-k="no">Primero vuelve a enlazar este teléfono (Ctrl+F3 → Teléfono); después ya puedes agregar encargados desde aquí.</p>`;
+  if(no)h+=`<p class="mot" data-k="no">Primero vuelve a enlazar este teléfono${EQ()?'':' (Ctrl+F3 → Teléfono)'}; después ya puedes agregar encargados desde aquí.</p>${EQ()?botonQr():''}`;
   h+=`<input type="text" id="t2Nom" class="cam" data-k="n" data-fijo="t2n${no}" maxlength="24" placeholder="Su nombre (ej. Celular de Ana)" aria-label="Nombre del encargado" autocomplete="off"${no?' disabled':''}><button type="button" class="bt" data-k="b" data-a="enc-pide"${no?' disabled':''}>Agregar teléfono de encargado</button><p class="mot" data-k="m" role="status">${esc(D.qrMal||'')}</p>`;
   if(q){const r=Math.max(0,Math.round((q.hasta-Date.now())/1000));h+=`<canvas class="qr" id="t2Cv" data-k="q" data-fijo="${esc(q.num)}" width="232" height="232" aria-label="Código QR del encargado"></canvas><p class="pq" data-k="tx" style="text-align:center">Que «${esc(q.nombre)}» lo escanee con la cámara de su teléfono. Sirve una vez y caduca en ${mmss(r)}.</p>`}
   return h};
@@ -1175,6 +1186,8 @@ const A={
   nota:el=>{D.notas=D.notas||{};D.notas[zonas()[+el.dataset.i]]=el.dataset.v;pinta()},
   'zona-agrega':()=>{const i=$('#idZn'),v=i.value.trim().replace(/[|~]/g,' ');if(!v)return;const z=zonas();if(z.indexOf(v)<0&&z.length<20)z.push(v);pon_('idZonas',z);i.value='';pinta()},
   'rec-guarda':()=>{const n=D.notas||{},q=zonas().filter(z=>n[z]).map(z=>z.replace(/[|~]/g,' ')+'~'+n[z]);if(!q.length){avisa('Marca cómo se oye al menos un lugar.');return}manda('api/recorrido/guarda',{z:q.join('|')}).then(j=>{if(j){D.notas={};pinta();avisa('Recorrido guardado.')}})},
+  'qr-pide':async el=>{const v=el.dataset.v;D.listoQr=0;const j=await manda('api/c59/enlaza-qr',{que:v});if(j&&v=='este')D.pideEste=Date.now();pinta()},
+  'qr-quita':()=>{D.pideEste=0;return manda('api/c59/enlaza-qr',{que:'quita'})},
   'enc-pide':async()=>{const n=$('#t2Nom').value.trim();D.qrMal='';if(!n){D.qrMal='Escribe el nombre del encargado.';pinta();return}
     const j=await manda('api/t55/encargado',{nombre:n});if(!j||!j.qr)return;D.qr=Object.assign({},j.qr,{hasta:Date.now()+j.qr.seg*1000});pinta();qrDibuja()},
   'rev-ya':async()=>{const j=await manda('api/dueno/revisar');D.revTx=j&&j.resultado?'Se revisa en cuanto la rocola esté libre (sin música, fila ni créditos). Puede tardar unos minutos.':'';revCarga()},
@@ -1304,6 +1317,7 @@ function latido(){
   if(veLetra()){const L=D.letra;if(!L||L.estado=='buscando'){if(Date.now()-(D.letraEn||0)>3000)cargaLetra()}else{if(C().lv!=null&&L.lv!=null&&L.lv!=C().lv&&Date.now()-(D.letraEn||0)>2000)cargaLetra();   /* (la rocola cambio la letra: alineada, con la IA u otra mejor) */
   letraSigue()}}
   if(D.qr){if(Date.now()>D.qr.hasta){D.qr=null;D.qrMal='El QR caducó. Pide otro si hace falta.';pinta()}else if(v=='encargados'){pinta();qrDibuja()}}
+  if(v=='enlaza')pinta();
   const m=E.mon;
   if(m&&m.on){if(!D.monFin||D.monTi!=m.titulo+m.texto){D.monFin=Date.now()+m.seg*1000;D.monTi=m.titulo+m.texto;D.monVisto=false}
     if(!D.monVisto&&!hojaAct())hoja('mon');else if(hojaAct()=='mon')pintaYa()}
@@ -1339,7 +1353,7 @@ document.getElementById('guarda').onclick=function(){
  function di(t){var m=document.getElementById('mal');m.style.display='flex';m.textContent=t;b.disabled=false}
  fetch('enlaza?nombre='+encodeURIComponent(n),{method:'POST',cache:'no-store'}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){return [r.status,j]})}).then(function(x){
   if(x[0]==200&&x[1].llave){location.replace('/t/'+x[1].llave+'/?nuevo=1');return}
-  di(x[0]==409?(x[1].mensaje||'Ya hay cinco teléfonos enlazados.'):x[0]==429?'Demasiados intentos. Espera un minuto.':'Este código ya no sirve (dura 10 minutos y se usa una sola vez). En la rocola, toca «Enlazar otro teléfono» y escanea el nuevo.');
+  di(x[0]==409?(x[1].mensaje||'Ya hay cinco teléfonos enlazados.'):x[0]==429?'Demasiados intentos. Espera un minuto.':'Este código ya no sirve (dura unos minutos y se usa una sola vez). Pide uno nuevo y escanéalo.');
  }).catch(function(){di('No encuentro la rocola. ¿Estás en el WiFi del bar?')})
 };
 </script>

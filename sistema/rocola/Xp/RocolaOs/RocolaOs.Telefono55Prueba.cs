@@ -29,7 +29,7 @@ namespace Rocola
             Si("Rocola OS encendido (hay que correr con ROCOLA_OS=1)", RocolaOs.Activo);
             Si("ROCOLA_DATOS puesto (carpeta de prueba, no la de verdad)", !Form1.CarpetaDatos.StartsWith("/rocola", StringComparison.Ordinal));
             if (mal > 0) return Cierra();
-            Claves(); Anuncio(); Anillo(); Numeros(); Qr(); Encargado(); Reducido();
+            Claves(); Anuncio(); Anillo(); Numeros(); Qr(); Encargado(); Reducido(); Pantalla();
             return Cierra();
         }
         private static int Cierra() { Console.WriteLine(bien + " bien y " + mal + " mal"); return mal == 0 ? 0 : 1; }
@@ -176,6 +176,57 @@ namespace Rocola
             Si("con otro nombre si se enlaza, como encargado", llave != null && cod == 200 && Array.Exists(RocolaOsTelefono.Lista(), t => t.Encargado && t.Nombre == "Mesa"));
             Si("la lista alimenta RocolaOsDueno.EsEncargado (la segunda defensa)", RocolaOsDueno.EsEncargado("Mesa") && !RocolaOsDueno.EsEncargado("Jefe"));
             RocolaOsTelSeguro.EligeEncargado = false; RocolaOs.PonAjuste(RocolaOsTelSeguro.ClaveRoles, "0"); RocolaOsTelefono.QuitaTodos("prueba");
+        }
+
+        // (la 65) la provisional de la pantalla (la pide el celular del dueno): 3 minutos, siempre de dueno, «este» reemplaza, con 5 llenos, anular
+        private static void Pantalla()
+        {
+            RocolaOsTelefono.QuitaTodos("prueba");
+            string k, mot, msg, nom; int cod;
+            RocolaOs.PonAjuste(RocolaOsTelSeguro.Clave, "0"); RocolaOs.PonAjuste(RocolaOsTelSeguro.ClaveRoles, "1"); RocolaOsTelSeguro.EligeEncargado = true;
+            Si("pantalla: el encargado no le toca (403)", !RocolaOsTelSeguro.LeToca("POST", "api/c59/enlaza-qr"));
+            byte[] h = RocolaOsTelefono.NuevaProvisionalDePantalla(null, out k, out mot);
+            int seg = RocolaOsTelefono.DePantalla(h, out nom);
+            Si("pantalla: dura 3 minutos (" + seg + " s) y no la dibuja Ctrl+F3 como suya a los 10", h != null && seg > 170 && seg <= 180);
+            string llave = RocolaOsTelefono.Enlaza(k, "Jefe", out cod, out msg);
+            Si("pantalla: siempre de dueno aunque en Ctrl+F3 este elegido «Encargado»", llave != null && !RocolaOsTelefono.Lista()[0].Encargado);
+            Si("pantalla: queda como usada con su nombre, y es de un solo uso", RocolaOsTelefono.DePantalla(h, out nom) == -1 && nom == "Jefe" && RocolaOsTelefono.Enlaza(k, "Otro", out cod, out msg) == null);
+            for (int i = 2; i <= RocolaOsTelefono.Maximo; i++) { RocolaOsTelefono.PonProvisionalDePrueba(k = RocolaOsTelefono.LlaveNueva(), 60); RocolaOsTelSeguro.EligeEncargado = false; RocolaOsTelefono.Enlaza(k, "Tel " + i, out cod, out msg); }
+            Si("pantalla: con 5 llenos, «otro» no (y dice por que)", RocolaOsTelefono.NuevaProvisionalDePantalla(null, out k, out mot) == null && mot != null && mot.Contains("Quita uno"));
+            string viejo = RocolaOsTelefono.Lista()[0].Hash;
+            h = RocolaOsTelefono.NuevaProvisionalDePantalla(viejo, out k, out mot);
+            Si("pantalla: con «este», la pagina de enlazar no pregunta el nombre (que no cambia)", !RocolaOsTelefonoPagina.PaginaEnlaza(k).Contains("<label style=\"display:block;"));
+            llave = RocolaOsTelefono.Enlaza(k, "Nombre Escrito", out cod, out msg);
+            RocolaOsTelefonoEnlazado[] l = RocolaOsTelefono.Lista();
+            Si("pantalla: «este» reemplaza con 5 llenos, con su mismo nombre, y el viejo ya no esta", llave != null && l.Length == RocolaOsTelefono.Maximo && l[0].Nombre == "Jefe" && l[0].Hash != viejo);
+            h = RocolaOsTelefono.NuevaProvisionalDePantalla(l[1].Hash, out k, out mot);
+            RocolaOsTelefono.Quita(l[1].Hash);
+            Si("pantalla: si quitan ese celular mientras, la provisional se anula", RocolaOsTelefono.DePantalla(h, out nom) == 0 && RocolaOsTelefono.Enlaza(k, "", out cod, out msg) == null);
+            h = RocolaOsTelefono.NuevaProvisionalDePantalla(null, out k, out mot);
+            Si("pantalla: con «otro», si lo pregunta", RocolaOsTelefonoPagina.PaginaEnlaza(k).Contains("<label style=\"display:block;"));
+            string motivo2; RocolaOsTelefono.NuevaProvisional(out motivo2);
+            Si("pantalla: el QR de Ctrl+F3 la anula (solo hay una)", RocolaOsTelefono.DePantalla(h, out nom) == 0 && RocolaOsTelefono.Enlaza(k, "", out cod, out msg) == null);
+            h = RocolaOsTelefono.NuevaProvisionalDePantalla(null, out k, out mot); RocolaOsTelefono.AnulaDePantalla(h);
+            Si("pantalla: quitarla la anula", RocolaOsTelefono.DePantalla(h, out nom) == 0 && RocolaOsTelefono.Enlaza(k, "", out cod, out msg) == null);
+            Si("pantalla: con el QR puesto no caminan los relojes que cierran el buscador, la reja de letras y el globo de la estrella", Form1.RocolaOsQrPruebaRelojes());
+            Si("pantalla: al quitarse solo, el VERDE que venia en camino no elige (cobraba la cancion de detras)", Form1.RocolaOsQrPruebaVerde());
+            RocolaOsTelSeguro.EligeEncargado = false; RocolaOs.PonAjuste(RocolaOsTelSeguro.Clave, "1"); RocolaOs.PonAjuste(RocolaOsTelSeguro.ClaveRoles, "0"); RocolaOsTelefono.QuitaTodos("prueba");
+        }
+    }
+
+    public partial class Form1
+    {
+        internal static bool RocolaOsQrPruebaRelojes()
+        {
+            Form1 f = (Form1)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Form1));   // (sin construir: solo los relojes)
+            f.asistenteVisible = true; f.RocolaOsQrSigueAhi();
+            return f.searchLastActivity == f.lastInput && f.lastInput.Year > 2000 && f.rocolaOsLetrasActividad != 0 && f.asistenteActividadTick != 0;
+        }
+        internal static bool RocolaOsQrPruebaVerde()
+        {
+            Form1 f = (Form1)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Form1));
+            f.keyOK = Tecla.Enter; f.keyRight = Tecla.Right; f.RocolaOsQrSeQuito();
+            return f.RocolaOsRecienAbierto(Tecla.Enter) && !f.RocolaOsRecienAbierto(Tecla.Right);
         }
     }
 }
