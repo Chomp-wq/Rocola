@@ -193,6 +193,9 @@ namespace Rocola
             double t = letraPosFrame;
             float h = Math.Max(3f, gPx * 0.12f) * s, pad = gPad;
             float suben = gPx * RocolaOsLetraPalabras.SubeEm * s;
+            // (la 65) entre dos renglones se corta donde no hay letra ni orilla: la «g» con su filo negro baja hasta 1,23 de la letra y el acento de una mayuscula de
+            // abajo empieza en 1,26. Cortando justo en 1,2, a la «g» se le movia la punta al subir la palabra de abajo
+            float corte = gPx * 0.04f;
             bool halo = false;
             LetraRecorte(ln, x0, y0, s);
             for (int pasada = 0; pasada < 2; pasada++)
@@ -202,7 +205,7 @@ namespace Rocola
                 if (pasada == 1) letraTinte = RocolaOsLetraDia.Color(1f, 0xFFFFFFu);
                 for (int r = 0; r < c.Filas; r++)
                 {
-                    float by0 = r == 0 ? y0 : y0 + (pad + r * gLh) * s, by1 = r == c.Filas - 1 ? y0 + ln.HA * s : y0 + (pad + (r + 1) * gLh) * s;
+                    float by0 = r == 0 ? y0 : y0 + (pad + r * gLh + corte) * s, by1 = r == c.Filas - 1 ? y0 + ln.HA * s : y0 + (pad + (r + 1) * gLh + corte) * s;
                     int j0 = -1, j1 = -1;
                     for (int j = 0; j < c.Pal.Length; j++) if (c.Fila[j] == r) { if (j0 < 0) j0 = j; j1 = j; }
                     if (j0 < 0) { if (pasada == 0) LetraBanda(st, ln, x0, y0, s, 0f, ln.WA, by0, by1, letraDiaPal ? aTot : aTot * RocolaOsCnLz.SinDecir(RocolaOsLetraPalabras.AlfaSinDecir)); continue; }
