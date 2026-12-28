@@ -237,7 +237,8 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
 
 ## 8e. LA 65 (rama `j65`, sin publicar): EL BUSCADOR
 - Pedido el 28-12-2026, con dos fotos: buscaban canciones que Agustín Lara escribió y Mijares canta, y luego el disco «María Bonita» de Mijares; salió en el lugar 10, detrás de canciones y de tres artistas sin foto. «Quiero que mejores el algoritmo de búsqueda, y un sistema para filtrar resultados.»
-- En marcha: el orden nuevo (`busca_mejor`), la tabla de quién escribió cada canción (MusicBrainz, CC0) y los filtros Todo, Canciones, Discos y Artistas (`busca_filtros`).
+- HECHO (ver `HISTORIA.md`): el orden nuevo (`busca_mejor`), quién escribió cada canción (MusicBrainz, CC0) y los filtros (`busca_filtros`), también en el celular. En el bar falta ver, con Spotify de verdad: «agustin lara con mijares» y «maria bonita».
+- En marcha: buscar fallas y mejoras de rendimiento en todo el programa (el dueño, 28-12-2026: «Después de terminar, buscaras bugs y mejoras de rendimiento en todo el programa»). Al terminar, preguntarle si se publica.
 - Los filtros van ENCIMA DE LOS RESULTADOS, a la derecha, con los atajos a la izquierda (28-12-2026: «Opción B, por que si no las opciones predeterminadadas que salian antes ya no tendrian espacio»): con algo escrito, solo tres («Bueno honestamente nadie los usa, podrías salvar los más utiles, solo 3 si es lo que cabe»): «Lo más pedido hoy», «Lo que acaba de sonar» y «Para esta hora». Sin nada escrito, la fila completa.
 
 ## 8d. LA 64 (publicada el 26-12-2026; el dueño: «funciono excelente»)
