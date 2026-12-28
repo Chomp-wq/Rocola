@@ -19,8 +19,11 @@ si se compila desde aqui (si no, `build.rs` para la compilacion). Sin paquetes d
 
 ## Que hace
 1. Lleva el sonido a 44 100 Hz; separa la voz (solo donde hay letra, con 5 s de margen) y saca la probabilidad de cada sonido.
-2. Busca el corrimiento de toda la letra (-4 a +4 s).
-3. Alinea cada verso con sus vecinos y lo compara contra otros pedazos de la misma letra; si casi ninguno gana, no toca la cancion.
+2. Alinea TODA la letra de una vez (un camino por la cancion entera; entre versos puede sonar voz que no esta en la letra) sin pegarla a
+   ninguna hora: el corrimiento de la letra es el que dicen mas versos a la vez. Si no se ponen de acuerdo (se va corriendo, o es de otra
+   version), cada verso puede llevar el suyo.
+3. La alinea otra vez, cada verso cerca de su hora ya corrida, y compara cada uno contra otros pedazos de la misma letra; si casi ninguno
+   gana, no toca la cancion. Un verso que se va muy lejos no se da (los demas si).
 4. El final de cada renglon se alarga mientras la voz siga sonando.
 
 ## Pruebas

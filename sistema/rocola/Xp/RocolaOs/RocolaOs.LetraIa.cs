@@ -26,7 +26,7 @@ namespace Rocola
     {
         internal const string Nombre = "letra_ia", Clave = "letra_ia", Recurso = "rocola-letra";
         internal const int TopeS = 300, FallasMax = 3, MemoriaMinMb = 500, SalidaMax = 1 << 18;
-        internal const double MoverMaxS = 3;   // (ningun verso se mueve mas que el desfase de la cancion y esto)
+        internal const double MoverMaxS = 5;   // (ningun verso se mueve mas que el desfase de la cancion y esto)
 
         // ¿PEDIDA? (con la alineacion encendida)  ¿VA? (y se puede: procesador, programa y sin 3 fallos seguidos)
         internal static bool Pedida { get { return RocolaOsLetraAlinea.Va && RocolaOs.AjusteSiNo(Clave); } }
