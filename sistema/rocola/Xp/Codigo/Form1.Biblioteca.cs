@@ -1359,7 +1359,7 @@ namespace Rocola
                                 for (int i = 0; i < ap.Count; i++)
                                 {
                                     if ((i & 127) == 0 && !vigente()) return false;
-                                    writer.Write(ap[i]); writer.Write("\r\n");
+                                    writer.Write(RocolaOsAlRenglon(ap[i])); writer.Write("\r\n");   // ROCOLA OS g2941: (XP) writer.Write(ap[i]); writer.Write("\r\n"); — (la 65, E) un nombre de archivo con salto de linea partia el renglon y la biblioteca guardada no se podia leer: todo el disco otra vez en cada arranque (RocolaOs/RocolaOs.Guardados.cs)
                                 }
                                 writer.Write('V'); writer.Write(vp.Count); writer.Write("\r\n");
                                 for (int i = 0; i < vp.Count; i++)

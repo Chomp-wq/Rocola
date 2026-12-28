@@ -1366,7 +1366,7 @@ namespace Rocola
             for (int i = 0; i < count; i++)
             {
                 string path = reader.ReadLine(); if (path == null) return false;
-                if (path.Length > 0) tk.Add(Track.FromFile(path));
+                if (path.Length > 0) tk.Add(Track.FromFile(RocolaOsDelRenglon(path)));   // ROCOLA OS g2942: (XP) if (path.Length > 0) tk.Add(Track.FromFile(path)); — (la 65, E) lo mismo que g2941, al leerla
             }
             if (!ReadLibraryCount(reader, 'V', out count)) return false;
             List<string> vd = new List<string>();

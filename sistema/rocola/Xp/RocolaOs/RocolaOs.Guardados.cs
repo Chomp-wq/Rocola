@@ -34,5 +34,24 @@ namespace Rocola
             }
             catch { }
         }
+
+        // (la 65, E: ganchos g2941 y g2942) LA BIBLIOTECA GUARDADA LLEVA UN ARCHIVO POR RENGLON. Un nombre con un salto de linea dentro (Linux y ntfs3 los
+        // admiten) ocupaba dos: la cuenta ya no cuadraba, el archivo no valia y la rocola volvia a leer todo el disco en cada arranque. Ese renglon (y solo
+        // ese) va escapado y con la marca delante; los demas, igual que siempre.
+        internal static string RocolaOsAlRenglon(string s)
+        {
+            return s == null || s.AsSpan().IndexOfAny('\n', '\r') < 0 ? s : "\u0001" + s.Replace("\\", "\\\\").Replace("\n", "\\n").Replace("\r", "\\r");
+        }
+        internal static string RocolaOsDelRenglon(string s)
+        {
+            if (s == null || s.Length == 0 || s[0] != '\u0001') return s;
+            System.Text.StringBuilder b = new System.Text.StringBuilder(s.Length);
+            for (int i = 1; i < s.Length; i++)
+            {
+                if (s[i] != '\\' || i + 1 == s.Length) { b.Append(s[i]); continue; }
+                char c = s[++i]; b.Append(c == 'n' ? '\n' : c == 'r' ? '\r' : c);
+            }
+            return b.ToString();
+        }
     }
 }
