@@ -105,6 +105,7 @@ namespace Rocola
             if (!rocolaOsVolLeido) RocolaOsLeeVolumen();
             Tecla k = keyData & Tecla.KeyCode;
             if (k == Tecla.None) return false;
+            if (RocolaOsQrTecla(k, msg.Repetida)) return true;   // (la 65) con el QR en la pantalla (RocolaOs.QrPantalla.cs)
             // (revision 27-11-2026) si un boton de volumen guardado coincide con uno de los 8 de XP (pasa si se vuelve a traer rocola_teclas.txt de XP:
             // el de volumen se guardo antes), gana el de XP; las teclas multimedia (0xAD-0xAF) valen siempre
             bool deXp = k == keyUp || k == keyDown || k == keyLeft || k == keyRight || k == keyOK || k == keyBack || k == keyCoin || k == keySkip;

@@ -113,6 +113,7 @@ namespace Rocola
             }
             PantallaRocola.CapasDeLaVentana(r);
             if (hojas != null) r.AddRange(hojas);
+            RocolaOsQrRocola.Capas(r);   // (la 65) el QR para enlazar un celular, encima de todo (sin el, nada)
             if (bajo != null) r.InsertRange(0, bajo);
             return r;
         }

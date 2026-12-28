@@ -47,6 +47,7 @@ namespace Rocola
                     RocolaOsClave.SiNo(RocolaOsSonoMal.Clave, true, true, "la 59: con «Sonó mal» se apunta en palabras sencillas la canción, lo más fuerte, lo que recortó la rocola y la protección, y el dueño puede oír la grabación en su celular (0 = como antes)"),
                     RocolaOsClave.SiNo(RocolaOsSonoMal.ClaveLista, false, true, "la 59: en «¿Qué pasó?» el dueño ve y oye las últimas 5 veces que se apuntó «Sonó mal», también las del encargado (APAGADA: falta que el dueño vea las fotos)"),
                     RocolaOsClave.SiNo(RocolaOsTelSeguro.Clave, true, true, "T1: la llave del telefono ya no viaja por el WiFi (el QR la lleva despues del «#», cada orden va firmada con un numero de un solo uso); los ya enlazados siguen como antes hasta que se enlacen otra vez"),
+                    RocolaOsClave.SiNo(RocolaOsQrRocola.Clave, true, true, "la 65: el celular del dueno saca en la pantalla de la rocola el QR para enlazarse otra vez o enlazar otro (sin teclado); 0 = como antes"),
                     RocolaOsClave.SiNo(RocolaOsTelSeguro.ClaveRoles, true, true, "T2: telefonos de encargado (solo poner canciones, la fila y «Algo pasó»; la rocola lo comprueba en cada orden) y el dueno puede agregarlos desde su telefono con un QR de un solo uso"),
                 },
                 Arranca = f => RocolaOsTelefono.Arranca(),
@@ -83,6 +84,10 @@ namespace Rocola
         // (la 55, T1 y T2) de la provisional vigente: si es de la forma segura (la llave va en el fragmento del QR), y si la pidio el telefono de un dueno para un
         // encargado (quien la pidio, el nombre que le puso; el tipo es encargado). Las de Ctrl+F3 toman el tipo que se elige alli en el momento de enlazar.
         private static bool provSegura; private static string provPide, provNombre;
+        // (la 65) la que se pide desde el celular del dueno y sale en la pantalla: SIEMPRE de dueno, 3 minutos; si es «este celular», el hash del que reemplaza
+        internal const int PantallaSeg = 180;
+        private static bool provDueno; private static string provReemplaza;
+        private static byte[] enlazadaPantalla; private static string enlazadaNombre;   // la ultima de la pantalla que se uso y con que nombre quedo
         private static long guardadoUltima;
 
         // ================================================================== el entorno (para las pruebas)
@@ -288,13 +293,43 @@ namespace Rocola
                 if (lista.Count >= Maximo) { motivo = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno para enlazar otro."; return null; }
                 string k = LlaveNueva();
                 provisionalHash = Hash(k); provisionalPlana = k; provisionalHasta = Environment.TickCount64 + (long)ProvisionalSeg * 1000; yaHuboQr = true;
-                provSegura = RocolaOsTelSeguro.Encendida; provPide = null; provNombre = null;   // (la 55, T1)
+                provSegura = RocolaOsTelSeguro.Encendida; provPide = null; provNombre = null; provDueno = false; provReemplaza = null;   // (la 55, T1)
                 // (solo con ROCOLA_TELEFONO_PRUEBA=1: la prueba de la pagina lee de aqui la provisional, como si leyera el QR; nunca en la rocola de verdad)
                 if (Prueba) { string f = Env("ROCOLA_TELEFONO_PROV_ARCHIVO"); if (!string.IsNullOrEmpty(f)) { try { File.WriteAllText(f, k); } catch { } } }
                 return k;
             }
         }
         internal static bool HuboQr { get { lock (cerrojo) return yaHuboQr; } }
+        // (la 65) la provisional de la pantalla. reemplaza: el hash del celular que se vuelve a enlazar (null: uno nuevo, que necesita lugar). Devuelve el hash de la
+        // provisional (para saber despues si sigue o se uso; la llave no sale de aqui mas que para dibujar el QR) y en 'llave' la llave
+        internal static byte[] NuevaProvisionalDePantalla(string reemplaza, out string llave, out string motivo)
+        {
+            llave = null; motivo = null;
+            Carga();
+            lock (cerrojo)
+            {
+                if (reemplaza == null && lista.Count >= Maximo) { motivo = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno para enlazar otro."; return null; }
+                if (reemplaza != null && !lista.Exists(t => t.Hash == reemplaza)) { motivo = "Este celular ya no está enlazado."; return null; }
+                string k = LlaveNueva();
+                provisionalHash = Hash(k); provisionalPlana = k; provisionalHasta = Environment.TickCount64 + (long)PantallaSeg * 1000;
+                provSegura = RocolaOsTelSeguro.Encendida; provPide = null; provNombre = null; provDueno = true; provReemplaza = reemplaza;
+                if (Prueba) { string f = Env("ROCOLA_TELEFONO_PROV_ARCHIVO"); if (!string.IsNullOrEmpty(f)) { try { File.WriteAllText(f, k); } catch { } } }
+                llave = k;
+                return provisionalHash;
+            }
+        }
+        // como va la de la pantalla: segundos que le quedan (>0), 0 si ya no es la vigente (anulada o caducada), -1 si se enlazo con ella ('nombre')
+        internal static int DePantalla(byte[] hash, out string nombre)
+        {
+            lock (cerrojo)
+            {
+                nombre = null;
+                if (hash != null && ReferenceEquals(enlazadaPantalla, hash)) { nombre = enlazadaNombre; return -1; }
+                if (hash == null || !ReferenceEquals(provisionalHash, hash)) return 0;
+                long r = provisionalHasta - Environment.TickCount64; return r <= 0 ? 0 : (int)((r + 999) / 1000);
+            }
+        }
+        internal static void AnulaDePantalla(byte[] hash) { lock (cerrojo) { if (hash != null && ReferenceEquals(provisionalHash, hash)) AnulaProvisional(); } }
         // (la 55, T2) el telefono de un DUENO pide un QR de un solo uso (10 minutos) para un ENCARGADO con ese nombre; con el mismo tope de 5. Anula el QR que hubiera.
         internal static string NuevaProvisionalEncargado(string pide, string nombre, out string motivo)
         {
@@ -309,7 +344,7 @@ namespace Rocola
                 if (!ya && lista.Count >= Maximo) { motivo = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno desde la rocola (Ctrl+F3 → Teléfono)."; return null; }
                 string k = LlaveNueva();
                 provisionalHash = Hash(k); provisionalPlana = k; provisionalHasta = Environment.TickCount64 + (long)ProvisionalSeg * 1000; yaHuboQr = true;
-                provSegura = RocolaOsTelSeguro.Encendida; provPide = pide ?? ""; provNombre = nom;
+                provSegura = RocolaOsTelSeguro.Encendida; provPide = pide ?? ""; provNombre = nom; provDueno = false; provReemplaza = null;
                 if (Prueba) { string f = Env("ROCOLA_TELEFONO_PROV_ARCHIVO"); if (!string.IsNullOrEmpty(f)) { try { File.WriteAllText(f, k); } catch { } } }
                 return k;
             }
@@ -368,16 +403,19 @@ namespace Rocola
                 if (v == null || provisionalHasta <= Environment.TickCount64 || !provSegura) return false;
                 if (!CryptographicOperations.FixedTimeEquals(HMACSHA256.HashData(v, mensaje), firma)) return false;
                 string nom = provNombre ?? LimpiaNombre(nombre);
-                string ban = "s" + (provPide != null || (RocolaOsTelSeguro.RolesActiva && RocolaOsTelSeguro.EligeEncargado) ? "e" : "");
+                string ban = "s" + (provPide != null || (!provDueno && RocolaOsTelSeguro.RolesActiva && RocolaOsTelSeguro.EligeEncargado) ? "e" : "");
                 RocolaOsTelefonoEnlazado ya = nom.Length > 0 ? lista.Find(t => string.Equals(t.Nombre, nom, StringComparison.OrdinalIgnoreCase)) : null;
+                if (provReemplaza != null) { ya = lista.Find(t => t.Hash == provReemplaza); if (ya == null) { codigo = 409; texto = "Este celular ya no está enlazado. Pide el QR otra vez."; return false; } nom = ya.Nombre; }   // (la 65, «este celular»)
                 if (ya != null && ban.IndexOf('e') >= 0 && !ya.Encargado) { codigo = 409; texto = "Ya hay un teléfono de dueño con ese nombre. Usa otro."; return false; }   // (un enlace de encargado nunca reemplaza a un dueño)
                 if (ya == null && lista.Count >= Maximo) { codigo = 409; texto = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno desde la rocola (Ctrl+F3 → Teléfono)."; return false; }
                 string pide = provPide;
+                if (provDueno) { enlazadaPantalla = v; enlazadaNombre = nom; }
                 provisionalHash = null; provisionalPlana = null; provisionalHasta = 0; provPide = null; provNombre = null;   // (consumida)
                 bool sin = nom.Length == 0; if (sin) nom = NombreLibre(lista);
                 long ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 if (ya != null) { ya.Hash = Hex(v); ya.Ultima = ahora; ya.Banderas = ban; }
                 else lista.Add(new RocolaOsTelefonoEnlazado { Hash = Hex(v), Nombre = nom, Creado = ahora, Ultima = ahora, Banderas = ban, SinNombre = sin });
+                if (provDueno) { enlazadaNombre = nom; }
                 Guarda();
                 RocolaOs.Apunta(Nombre, (ya != null ? "se volvio a enlazar el telefono «" : "se enlazo el telefono «") + nom + "» de la forma segura, como "
                     + (ban.IndexOf('e') >= 0 ? "encargado" : "dueno") + (pide != null ? " (su QR lo pidio el telefono «" + pide + "»)" : "") + " (" + lista.Count + " de " + Maximo + ")");
@@ -401,7 +439,7 @@ namespace Rocola
         // la llave provisional de ahora (null si no hay o caduco): para dibujar el QR
         internal static string ProvisionalPlana { get { lock (cerrojo) return provisionalHash != null && provisionalHasta > Environment.TickCount64 && provPide == null ? provisionalPlana : null; } }   // (la 55, T2: la que pidio un telefono no se dibuja en la rocola)
         // (para las pruebas: la vigente a mano, sin pasar por el QR)
-        internal static void PonProvisionalDePrueba(string llave, int seg) { lock (cerrojo) { provisionalHash = Hash(llave); provisionalPlana = llave; provisionalHasta = Environment.TickCount64 + (long)seg * 1000; yaHuboQr = true; provSegura = false; provPide = null; provNombre = null; } }
+        internal static void PonProvisionalDePrueba(string llave, int seg) { lock (cerrojo) { provisionalHash = Hash(llave); provisionalPlana = llave; provisionalHasta = Environment.TickCount64 + (long)seg * 1000; yaHuboQr = true; provSegura = false; provPide = null; provNombre = null; provDueno = false; provReemplaza = null; } }
 
         // Enlaza un telefono con una provisional buena: la CONSUME (un solo uso) y da la llave definitiva. codigo: 200 bien, 401 la provisional no vale, 409 ya hay 5, 400 mal.
         internal static string Enlaza(string provisional, string nombre, out int codigo, out string mensaje)
@@ -417,16 +455,19 @@ namespace Rocola
                 bool bien = v != null && provisionalHasta > Environment.TickCount64 && !provSegura && CryptographicOperations.FixedTimeEquals(h, v);
                 if (!bien) return null;
                 string nom = provNombre ?? LimpiaNombre(nombre);   // (la 55, T2: el QR que pidio un dueno trae el nombre del encargado)
-                string ban = provPide != null || (RocolaOsTelSeguro.RolesActiva && RocolaOsTelSeguro.EligeEncargado) ? "e" : "";
+                string ban = provPide != null || (!provDueno && RocolaOsTelSeguro.RolesActiva && RocolaOsTelSeguro.EligeEncargado) ? "e" : "";
                 RocolaOsTelefonoEnlazado ya = nom.Length > 0 ? lista.Find(t => string.Equals(t.Nombre, nom, StringComparison.OrdinalIgnoreCase)) : null;
+                if (provReemplaza != null) { ya = lista.Find(t => t.Hash == provReemplaza); if (ya == null) { codigo = 409; mensaje = "Este celular ya no está enlazado. Pide el QR otra vez."; return null; } nom = ya.Nombre; }   // (la 65, «este celular»)
                 if (ya != null && ban.IndexOf('e') >= 0 && !ya.Encargado) { codigo = 409; mensaje = "Ya hay un teléfono de dueño con ese nombre. Usa otro."; return null; }   // (un enlace de encargado nunca reemplaza a un dueño)
                 if (ya == null && lista.Count >= Maximo) { codigo = 409; mensaje = "Ya hay " + Maximo + " teléfonos enlazados. Quita uno desde la rocola (Ctrl+F3 → Teléfono)."; return null; }
+                if (provDueno) { enlazadaPantalla = v; }
                 provisionalHash = null; provisionalPlana = null; provisionalHasta = 0; provPide = null; provNombre = null;   // (consumida)
                 bool sin = nom.Length == 0; if (sin) nom = NombreLibre(lista);
                 string llave = LlaveNueva();
                 long ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 if (ya != null) { ya.Hash = Hex(Hash(llave)); ya.Ultima = ahora; ya.Banderas = ban; }   // (el mismo nombre: reemplaza su enlace)
                 else lista.Add(new RocolaOsTelefonoEnlazado { Hash = Hex(Hash(llave)), Nombre = nom, Creado = ahora, Ultima = ahora, Banderas = ban, SinNombre = sin });
+                if (provDueno) { enlazadaNombre = nom; }
                 Guarda();
                 RocolaOs.Apunta(Nombre, (ya != null ? "se volvio a enlazar el telefono «" : "se enlazo el telefono «") + nom + "» (" + (ban.Length > 0 ? "como encargado; " : "") + lista.Count + " de " + Maximo + ")");
                 codigo = 200;
@@ -445,6 +486,7 @@ namespace Rocola
                 t = lista.Find(x => x.Hash == hash);
                 if (t == null) return false;
                 lista.Remove(t); Guarda();
+                if (provReemplaza == hash) AnulaProvisional();   // (la 65) el celular que se iba a volver a enlazar ya no esta
             }
             Vuelca();
             lock (cerrojo)

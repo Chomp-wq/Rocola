@@ -151,7 +151,7 @@ namespace Rocola
             if (fuera != null) foreach (object c in fuera) { uint t = capas[c].Tex; if (t != 0) GL.DeleteTextures(1, &t); capas.Remove(c); }
             GL.Disable(GL.BLEND);
             Composiciones++;
-            if (RocolaOsFotoPantalla.Pedida) FotoTelefono();   // (la 55, TB) la foto chica para el telefono: solo cuando se pide (cada 3 s, con alguien mirando y la rocola libre)
+            if (RocolaOsFotoPantalla.Pedida && !RocolaOsQrRocola.ALaVista) FotoTelefono();   /* (la 65) con el QR a la vista no se manda foto: su llave no viaja por el WiFi */   // (la 55, TB) la foto chica para el telefono: solo cuando se pide (cada 3 s, con alguien mirando y la rocola libre)
             if (conFlecha) { Flecha(); Capturas(lista); }   // (pruebas: ROCOLA_CAPTURA_FLECHA=1)
             else { Capturas(lista); Flecha(); }   // como las capturas de Windows: sin la flecha
             Action<bool> ap = AlPresentar; if (ap != null) ap(sup is Kms);   // (la 55, B27) la medida de los botones: este cuadro va a presentarse
