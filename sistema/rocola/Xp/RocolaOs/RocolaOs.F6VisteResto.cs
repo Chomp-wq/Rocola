@@ -43,7 +43,8 @@ namespace Rocola
                     {
                         RocolaOsVidrio59.Panel p = v59[i]; double hasta = (Height - uiBotH - (p.Y + p.H)) / k;
                         if (hayRotulo) rotuloDonde = rotulo;   // (se recuerda donde iba: la esquina vuelve poco a poco en la misma caja)
-                        if (rotuloDonde.X >= p.X && rotuloDonde.X < p.X + p.W && rotuloDonde.Y >= p.Y && rotuloDonde.Y < p.Y + p.H) RocolaOsF6Ropa.EsquinaIzq = sinRotulo;
+                        RocolaOsVidrio59.Panel q = v59Bus[i - Math.Max(0, v59N - v59BusN)];   // la misma caja en su sitio: al abrirse y cerrarse la ventana se desliza, y el renglon va con ella
+                        if (rotuloDonde.X >= q.X && rotuloDonde.X < q.X + q.W && rotuloDonde.Y >= q.Y && rotuloDonde.Y < q.Y + q.H) RocolaOsF6Ropa.EsquinaIzq = sinRotulo;
                         RocolaOsF6Ropa.Pon(RocolaOsF6.panel, p.X, p.Y, p.W, p.H, p.R, p.Alfa, RocolaOsF6Ropa.Todo, p.Y - atajos < 14f * k ? 6 : 1e9, hasta > 40 && !sug ? hasta - 12 : 0);
                         RocolaOsF6Ropa.EsquinaIzq = 1;
                     }

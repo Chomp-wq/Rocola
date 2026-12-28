@@ -86,7 +86,7 @@ namespace Rocola
         // ---------- EL MOTOR: seis pantallas, sucesos y nada de memoria
         private static void Motor(string solo)
         {
-            double[] bandas = new double[8]; double[] onda = new double[64];
+            double[] bandas = new double[8]; double[] onda = new double[64]; int esquinas = 0;
             foreach (string c in RocolaOsF6Fechas.Claves)
             {
                 if (solo != null && solo != c) continue;
@@ -124,9 +124,28 @@ namespace Rocola
                 catch (Exception ex) { cae = ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace; }
                 Ve(cae == null, c + ": las seis pantallas y los cuatro sucesos sin caerse" + (cae == null ? "" : " " + cae));
                 Ve(roto == 0, c + ": ningun punto roto (" + roto + ")"); Ve(RocolaOsF6.Perdidos == per0, c + ": todo cupo en el arreglo"); Ve(pedida == 0, c + ": cero memoria por cuadro (pidio " + pedida + " bytes en " + cuadros + " cuadros)");
+                if (cae == null)
+                {   // el panel de los resultados: con «Resultados de ...» puesto, ningun triangulo de la fecha toca donde empiezan sus letras
+                    RocolaOsF6.Olvida(); RocolaOsF6Estado o = new RocolaOsF6Estado { modo = RocolaOsF6.buscador, alto = 1024, k = 1, rayaPared = 921, rayaSuena = 697, hora = 21, y0 = 921, ambR = .4, ambG = .45, ambB = .6, noche = .8 };
+                    RocolaOsF6.Cuadro(t + 100, o, bandas); int con = TocaRotulo(0), sin = TocaRotulo(1); if (sin > 0) esquinas++;
+                    Ve(con == 0, c + ": nada detras del principio de «Resultados de ...» (" + con + " triangulos; sin el renglon, " + sin + ")");
+                }
                 Va(c + ": hasta " + maxV + " puntos y " + maxI / 3 + " triangulos por cuadro; " + (ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, cuadros)).ToString("0.000") + " ms de cuentas");
             }
+            if (solo == null) Ve(esquinas > 8, "sin el renglon el adorno de esa esquina sale como siempre (en " + esquinas + " fechas llega a esas letras)");
             RocolaOsF6.PonFecha(null, null);
+        }
+        // cuantos triangulos del panel de los resultados (el de 1280x1024) tocan la caja de las primeras letras del renglon, con la esquina puesta (1) o quitada (0)
+        private static int TocaRotulo(double esquina)
+        {
+            float K = RocolaOsF6Vista.K, a = 645, b = 158; int n = 0;
+            RocolaOsF6.Limpia(); RocolaOsF6Ropa.EsquinaIzq = esquina; RocolaOsF6Ropa.Pon(RocolaOsF6.panel, a * K, b * K, 627 * K, 730 * K, 18 * K, 1f, RocolaOsF6Ropa.Todo, 6, 0); RocolaOsF6Ropa.EsquinaIzq = 1;
+            for (int i = 0; i + 2 < RocolaOsF6.nI; i += 3)
+            {
+                RocolaOsF6Vtx p = RocolaOsF6.V[RocolaOsF6.I[i]], q = RocolaOsF6.V[RocolaOsF6.I[i + 1]], r = RocolaOsF6.V[RocolaOsF6.I[i + 2]];
+                if (Math.Max(p.X, Math.Max(q.X, r.X)) > a + 16 && Math.Min(p.X, Math.Min(q.X, r.X)) < a + 28 && Math.Max(p.Y, Math.Max(q.Y, r.Y)) > b + 11 && Math.Min(p.Y, Math.Min(q.Y, r.Y)) < b + 22) n++;
+            }
+            return n;
         }
 
         // ---------- AL AZAR: lo que la maqueta nunca hizo. Pantallas que cambian a media entrada, sucesos encimados, la raya en cualquier sitio, el reloj de semanas prendida o
