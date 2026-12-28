@@ -182,6 +182,37 @@ namespace Rocola
         }
         private static bool C59Casa(string llave, string[] toks) { foreach (string t in toks) if (t.Length > 0 && llave.IndexOf(t, StringComparison.Ordinal) < 0) return false; return true; }
 
+        // (la 65, con «busca_mejor») como de bien casa un nombre con lo escrito: 0 se llama justo asi, 1 empieza asi, 2 lo demas
+        private static int C59Casi(string nombre, string q)
+        {
+            string n = MotorBusqueda.Normaliza(nombre ?? "");
+            if (n == q || MotorBusqueda.Normaliza(RocolaOsO65Base(nombre ?? "")) == q) return 0;
+            return n.StartsWith(q + " ", StringComparison.Ordinal) ? 1 : 2;
+        }
+        // (la 65) lo repetido sale una vez, el tuyo: el mismo nombre del mismo artista (una remasterizacion o edicion es la misma)
+        private static string C59Llave(string nombre, string artista)
+        {
+            string n = nombre ?? "", b = RocolaOsO65Base(n), cola = n.Substring(b.Length);
+            if (cola.Contains("emaster", StringComparison.OrdinalIgnoreCase) || cola.Contains("edition", StringComparison.OrdinalIgnoreCase) || cola.Contains("edición", StringComparison.OrdinalIgnoreCase)) n = b;
+            string a = MotorBusqueda.Normaliza(artista ?? "");
+            if (a == "various artists" || a == "varios artistas" || a == "varios") a = "artistas varios";
+            return MotorBusqueda.Normaliza(n) + "|" + a;
+        }
+        private bool C59ValeDisco(Album a) { return a != null && !a.IsTop && !string.IsNullOrEmpty(a.Folder) && a.Tracks.Count > 0 && !a.Folder.StartsWith(RocolaOsSpotifyCarpeta, StringComparison.Ordinal) && !RocolaOsAliasEsconder.Disco(a.Folder); }
+
+        // (la 65) el orden de los grupos de «Todo»: primero el que trae lo que mejor casa; a igualdad, tus canciones, los discos, Spotify y los artistas
+        internal static string C59Grupos(int canciones, int discos, int artistas, int pedido, bool dos)
+        {
+            if (pedido == 1) return "\"discos\",\"local\",\"spotify\",\"artistas\"";
+            if (pedido == 0) return "\"artistas\",\"local\",\"spotify\",\"discos\"";
+            if (dos) return "\"local\",\"discos\",\"spotify\",\"artistas\"";
+            int m = Math.Min(canciones, Math.Min(discos, artistas));
+            if (m >= 2) return "\"local\",\"spotify\",\"discos\",\"artistas\"";
+            if (canciones == m) return discos == m ? "\"local\",\"discos\",\"spotify\",\"artistas\"" : artistas == m ? "\"local\",\"artistas\",\"spotify\",\"discos\"" : "\"local\",\"spotify\",\"discos\",\"artistas\"";
+            if (discos == m) return artistas == m ? "\"discos\",\"artistas\",\"local\",\"spotify\"" : "\"discos\",\"local\",\"spotify\",\"artistas\"";
+            return "\"artistas\",\"local\",\"spotify\",\"discos\"";
+        }
+
         private string C59Buscar(RocolaOsC59Pide p)
         {
             if (!RocolaOsTelefonoPedir.Activa) return p.No(404, "Pedir música desde el teléfono está apagado en esta rocola.");
@@ -197,10 +228,17 @@ namespace Rocola
             bool hay = norm.Length >= 2 && !libBuilding;
             // las canciones de la rocola
             List<C59Cancion> local = new List<C59Cancion>();
+            // (la 65) con «busca_mejor», el mismo buscador ordena tambien los discos y los artistas
+            bool mejor = RocolaOsBusca65.VaMejor;
+            rocolaOsO65Tel = null;
+            List<SearchItem> halla = hay && tipo != "spotify" && (mejor || tipo == "todo" || tipo == "musica") ? TfBuscaLocal(texto, norm) : new List<SearchItem>();
+            RocolaOsPlan65 plan = mejor ? rocolaOsO65Tel : null;
+            string q = plan != null ? plan.Q : norm;
+            bool dos = plan != null && plan.Dos;
             if (hay && (tipo == "todo" || tipo == "musica"))
             {
                 HashSet<string> vistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (SearchItem si in TfBuscaLocal(texto, norm))
+                foreach (SearchItem si in halla)
                 {
                     if (si.Kind != 2 || !C59Vale(si.TrackRef) || !vistas.Add(si.TrackRef.Path) || (si.AlbumRef != null && RocolaOsAliasEsconder.Disco(si.AlbumRef.Folder))) continue;
                     local.Add(new C59Cancion { Pista = si.TrackRef, Album = si.AlbumRef });
@@ -212,47 +250,111 @@ namespace Rocola
             s.Append(",\"localTotal\":").Append(local.Count);
             // Spotify: la misma busqueda para sus canciones, discos y artistas
             string estado = "no", aviso = ""; RocolaOsSpotifyCatalogoBusqueda b = null;
-            if (norm.Length >= 2 && tipo != "musica") b = TfSpBusca(tel, texto, norm, p.Q.ContainsKey("otra"), out estado, out aviso);
+            string paraSp = plan != null && plan.ParaSpotify != null ? plan.ParaSpotify : null;   // (dos nombres o «disco ...»: la misma peticion que hace la pantalla)
+            if (norm.Length >= 2 && tipo != "musica") b = TfSpBusca(tel, paraSp ?? texto, paraSp ?? norm, p.Q.ContainsKey("otra"), out estado, out aviso);
             List<C59Cancion> sp = new List<C59Cancion>();
             if (b != null && (tipo == "todo" || tipo == "spotify")) foreach (RocolaOsSpotifyCatalogoCancion c in b.Canciones) if (C59ValeSp(c) && sp.Count < RocolaOsTelefonoPedir.ResultadosSpotify) sp.Add(new C59Cancion { Spotify = C59PistaSp(c) });
+            if (mejor && tipo == "todo" && sp.Count > 0 && local.Count > 0)
+            {
+                HashSet<string> tuyas = new HashSet<string>(StringComparer.Ordinal);
+                foreach (C59Cancion c in local) tuyas.Add(C59Llave(RocolaOsO65Titulo(TelTitulo(c.Pista.Title, c.Pista.Path)), RocolaOsD59bQuien(c.Album, c.Pista, c.Pista.Artist)));
+                sp.RemoveAll(c => tuyas.Contains(C59Llave(c.Spotify.Titulo, c.Spotify.Artista)));
+            }
             s.Append(",\"spotify\":"); C59PonCanciones(s, sp, tel);
-            // los discos: primero los de la rocola
-            int nd = 0, lugarD = 0, topeD = tipo == "discos" ? C59DiscosMax : C59DiscosTodo;
-            s.Append(",\"discos\":[");
+            // los discos: primero los de la rocola (con «busca_mejor», en el orden del buscador y los que se llaman justo asi delante)
+            int nd = 0, topeD = tipo == "discos" ? C59DiscosMax : C59DiscosTodo, mejorD = 2;
+            List<KeyValuePair<int, object>> ds = new List<KeyValuePair<int, object>>();
+            HashSet<string> yaDisco = new HashSet<string>(StringComparer.Ordinal);
             if (hay && (tipo == "todo" || tipo == "discos"))
+            {
+                HashSet<Album> puestos = new HashSet<Album>();
+                Action<Album> pon = a =>
+                {
+                    if (ds.Count >= topeD || !puestos.Add(a)) return;
+                    List<Track> l = C59Pistas(a); if (l.Count == 0) return;
+                    if (mejor) yaDisco.Add(C59Llave(a.Name, a.Artist));
+                    ds.Add(new KeyValuePair<int, object>(mejor ? C59Casi(a.Name, q) : 2, a));
+                };
+                if (mejor) foreach (SearchItem si in halla) if (si.Kind == 1 && C59ValeDisco(si.AlbumRef)) pon(si.AlbumRef);
+                int lugarD = 0;
                 foreach (Album a in C59Albumes())
                 {
-                    if (nd >= topeD) break;
-                    if (!C59Casa(C59NormDe(lugarD++, a).DeDisco, toks)) continue;
-                    List<Track> l = C59Pistas(a); if (l.Count == 0) continue;
-                    if (nd++ > 0) s.Append(',');
-                    C59PonDiscoLocal(s, a, l);
+                    if (ds.Count >= topeD) break;
+                    C59Norm n = C59NormDe(lugarD++, a);
+                    if (C59Casa(n.DeDisco, toks)) pon(a);
                 }
+            }
             if (b != null && (tipo == "todo" || tipo == "discos"))
-                foreach (RocolaOsSpotifyCatalogoDisco d in b.Discos) { if (nd >= topeD) break; if (d == null || string.IsNullOrEmpty(d.Id)) continue; if (nd++ > 0) s.Append(','); C59PonDiscoSp(s, d, tel); }
-            // los artistas
-            int na = 0, topeA = tipo == "artistas" ? C59DiscosMax : C59ArtistasTodo;
-            HashSet<string> yaArt = new HashSet<string>(StringComparer.Ordinal);
-            s.Append("],\"artistas\":[");
-            if (hay && (tipo == "todo" || tipo == "artistas"))
-                foreach (C59Art a in C59Artistas(toks))
+                foreach (RocolaOsSpotifyCatalogoDisco d in b.Discos)
                 {
-                    if (na >= topeA) break;
-                    yaArt.Add(a.Norm);
-                    s.Append(na++ > 0 ? "," : "").Append("{\"clave\":\"").Append(C59ClaveArtista(a.Norm)).Append("\",\"artista\":").Append(C59Q(a.Nombre)).Append(",\"discos\":").Append(a.Discos.Count)
-                        .Append(",\"canciones\":").Append(a.Canciones).Append(",\"spotify\":0,\"tapa\":").Append(RocolaOsTelefonoServidor.Q(C59TapaLocal(a.Discos[0]))).Append('}');
+                    if (d == null || string.IsNullOrEmpty(d.Id) || (mejor && yaDisco.Contains(C59Llave(d.Nombre, d.Artista)))) continue;
+                    ds.Add(new KeyValuePair<int, object>(mejor ? C59Casi(d.Nombre, q) : 2, d));
                 }
-            if (b != null && (tipo == "todo" || tipo == "artistas"))
-                foreach (RocolaOsSpotifyCatalogoArtista a in b.Artistas)
+            s.Append(",\"discos\":[");
+            for (int casi = 0; casi <= 2; casi++)
+                foreach (KeyValuePair<int, object> d in ds)
                 {
-                    if (na >= topeA) break;
-                    if (a == null || string.IsNullOrEmpty(a.Id) || yaArt.Contains(MotorBusqueda.Normaliza(a.Nombre ?? ""))) continue;   // (el tuyo sale una vez)
-                    C59SpGuarda(c59SpArtistas, a.Id, a, tel);
-                    s.Append(na++ > 0 ? "," : "").Append("{\"clave\":").Append(RocolaOsTelefonoServidor.Q("sa." + a.Id)).Append(",\"artista\":").Append(C59Q(a.Nombre))
-                        .Append(",\"discos\":0,\"canciones\":0,\"spotify\":1,\"tapa\":").Append(RocolaOsTelefonoServidor.Q(C59TapaSp(a.PortadaUrl, a.Uri, a.Nombre))).Append('}');
+                    if (d.Key != casi || nd >= topeD) continue;
+                    if (nd++ > 0) s.Append(',');
+                    else mejorD = casi;
+                    if (d.Value is Album al) C59PonDiscoLocal(s, al, C59Pistas(al)); else C59PonDiscoSp(s, (RocolaOsSpotifyCatalogoDisco)d.Value, tel);
+                }
+            // los artistas
+            int na = 0, topeA = tipo == "artistas" ? C59DiscosMax : C59ArtistasTodo, mejorA = 2;
+            HashSet<string> yaArt = new HashSet<string>(StringComparer.Ordinal);
+            List<KeyValuePair<int, object>> ars = new List<KeyValuePair<int, object>>();
+            if (hay && (tipo == "todo" || tipo == "artistas"))
+            {
+                foreach (C59Art a in C59Artistas(dos ? null : toks))
+                {
+                    if (dos && a.Norm != plan.X && a.Norm != plan.Y) continue;
+                    yaArt.Add(a.Norm);
+                    ars.Add(new KeyValuePair<int, object>(mejor ? C59Casi(a.Nombre, q) : 2, a));
+                }
+            }
+            if (b != null && (tipo == "todo" || tipo == "artistas"))
+            {
+                // (la 65) los que no tienen foto y se llaman igual salen una vez, despues de los que si tienen
+                List<RocolaOsSpotifyCatalogoArtista> van = new List<RocolaOsSpotifyCatalogoArtista>(b.Artistas);
+                if (mejor) { van.RemoveAll(x => x == null || string.IsNullOrEmpty(x.PortadaUrl)); foreach (RocolaOsSpotifyCatalogoArtista a in b.Artistas) if (a != null && string.IsNullOrEmpty(a.PortadaUrl)) van.Add(a); }
+                HashSet<string> sinFoto = new HashSet<string>(StringComparer.Ordinal);
+                foreach (RocolaOsSpotifyCatalogoArtista a in van)
+                {
+                    if (a == null || string.IsNullOrEmpty(a.Id)) continue;
+                    string nombre = MotorBusqueda.Normaliza(a.Nombre ?? "");
+                    if (yaArt.Contains(nombre) || (mejor && string.IsNullOrEmpty(a.PortadaUrl) && !sinFoto.Add(nombre))) continue;   // (el tuyo sale una vez)
+                    ars.Add(new KeyValuePair<int, object>(mejor ? C59Casi(a.Nombre, q) : 2, a));
+                }
+            }
+            s.Append("],\"artistas\":[");
+            for (int casi = 0; casi <= 2; casi++)
+                foreach (KeyValuePair<int, object> x in ars)
+                {
+                    if (x.Key != casi || na >= topeA) continue;
+                    if (na++ > 0) s.Append(',');
+                    // (un artista sin foto no decide el orden de los grupos: suele ser un nombre suelto de Spotify)
+                    if (casi < mejorA && !(x.Value is RocolaOsSpotifyCatalogoArtista sin && string.IsNullOrEmpty(sin.PortadaUrl))) mejorA = casi;
+                    if (x.Value is C59Art a)
+                        s.Append("{\"clave\":\"").Append(C59ClaveArtista(a.Norm)).Append("\",\"artista\":").Append(C59Q(a.Nombre)).Append(",\"discos\":").Append(a.Discos.Count)
+                            .Append(",\"canciones\":").Append(a.Canciones).Append(",\"spotify\":0,\"tapa\":").Append(RocolaOsTelefonoServidor.Q(C59TapaLocal(a.Discos[0]))).Append('}');
+                    else
+                    {
+                        RocolaOsSpotifyCatalogoArtista sa = (RocolaOsSpotifyCatalogoArtista)x.Value;
+                        C59SpGuarda(c59SpArtistas, sa.Id, sa, tel);
+                        s.Append("{\"clave\":").Append(RocolaOsTelefonoServidor.Q("sa." + sa.Id)).Append(",\"artista\":").Append(C59Q(sa.Nombre))
+                            .Append(",\"discos\":0,\"canciones\":0,\"spotify\":1,\"tapa\":").Append(RocolaOsTelefonoServidor.Q(C59TapaSp(sa.PortadaUrl, sa.Uri, sa.Nombre))).Append('}');
+                    }
                 }
             bool frenado = false; try { frenado = RocolaOs.Encendida("spotify") && RocolaOsSpotifyCatalogoApi.Frena; } catch { }
             s.Append("],\"frenado\":").Append(frenado ? 1 : 0).Append(",\"buscando\":").Append(estado == "buscando" ? 1 : 0).Append(",\"aviso\":").Append(RocolaOsTelefonoServidor.Q(estado == "no" && norm.Length >= 2 && tipo != "musica" ? aviso : ""));
+            if (mejor) s.Append(",\"mejor\":1");
+            if (mejor && tipo == "todo" && hay)
+            {
+                int mejorC = 2;
+                foreach (C59Cancion c in local) mejorC = Math.Min(mejorC, C59Casi(RocolaOsO65Titulo(TelTitulo(c.Pista.Title, c.Pista.Path)), q));
+                foreach (C59Cancion c in sp) mejorC = Math.Min(mejorC, C59Casi(c.Spotify.Titulo, q));
+                s.Append(",\"orden\":[").Append(C59Grupos(mejorC, mejorD, mejorA, plan != null ? plan.Pref : -1, dos)).Append(']');
+            }
             return s.ToString();
         }
 
