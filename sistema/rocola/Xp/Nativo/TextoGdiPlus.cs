@@ -49,7 +49,7 @@ namespace Rocola.Nativo
         // 'medio' = PixelOffsetMode Half o HighQuality (con el de fabrica el color del pincel en cada pixel es el de su centro, en los enteros).
         public static void Escribe(SKCanvas c, string s, Letra f, AjusteLetra ajuste, SKPaint pincel, RectangleF r, FormatoTexto sf, bool copia = false, bool medio = false)
         {
-            if (string.IsNullOrEmpty(s) || f == null || pincel == null) return;
+            if (string.IsNullOrEmpty(s) || f == null || pincel == null) return; s = LetraNueva.Junta(s);
             sf = sf ?? FormatoTexto.SinFormato;
             bool noClip = (sf.Banderas & BanderasTexto.SinRecortar) != 0;
             // una caja con medida negativa borra el texto (salvo NoClip), como en GDI+ (Wine, GdipDrawString)
@@ -94,17 +94,17 @@ namespace Rocola.Nativo
             letras = lineas = 0;
             if (string.IsNullOrEmpty(s)) return new SizeF(0, 0);
             if (f == null) throw new ArgumentNullException("font");
-            sf = sf ?? FormatoTexto.SinFormato;
+            sf = sf ?? FormatoTexto.SinFormato; string dado = s; s = LetraNueva.Junta(s);
             SKFont vieja = f.Skia(ajuste);
             float baja; SKFont sk = LetraNueva.Skia(f, ajuste, vieja, s, out baja);
-            try { return MideAcomodo(Acomoda(s, f, new RectangleF(0, 0, caja.Width, caja.Height), sf, sk), caja, sf, out letras, out lineas); }
+            try { SizeF m = MideAcomodo(Acomoda(s, f, new RectangleF(0, 0, caja.Width, caja.Height), sf, sk), caja, sf, out letras, out lineas); letras = LetraNueva.Sueltas(dado, s, letras); return m; }
             finally { if (!f.Guarda(ajuste)) vieja.Dispose(); }
         }
         // EL TEXTO HECHO TRAZO (GraphicsPath.AddString de XP: la interrogacion de la ayuda): los contornos de las letras de 'f' (en pixeles),
         // acomodados en la caja como DrawString, se anaden a 'destino'
         public static void Trazo(SKPath destino, string s, Letra f, RectangleF caja, FormatoTexto sf)
         {
-            float baja; SKFont sk = LetraNueva.Skia(f, AjusteLetra.Suave, f.Skia(AjusteLetra.Suave), s, out baja);
+            s = LetraNueva.Junta(s); float baja; SKFont sk = LetraNueva.Skia(f, AjusteLetra.Suave, f.Skia(AjusteLetra.Suave), s, out baja);
             foreach (Pieza pz in Acomoda(s, f, caja, sf ?? FormatoTexto.SinFormato, sk).Piezas)
                 using (SKPath tp = sk.GetTextPath(pz.Cadena, new SKPoint(pz.X, pz.Base + baja)))
                     destino.AddPath(tp);

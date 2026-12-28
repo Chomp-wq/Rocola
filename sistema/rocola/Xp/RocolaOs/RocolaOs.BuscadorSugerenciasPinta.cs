@@ -301,14 +301,14 @@ namespace Rocola
                 string t2 = RocolaOsF65SugTexto(ajuste, m, f.Texto, ancho);   // (la 65) los que se verian iguales, cortados por en medio
                 List<int> tr = RocolaOsSugTramos(t2, qn);
                 if (tr == null) { Renglon(g, ajuste, copia, medio, t2, sgTxt, tinta, tx, cy, ancho); return; }
-                int pos = 0;
-                for (int s = 0; s <= tr.Count; s += 2)
+                int pos = 0; Rocola.Nativo.LetraNueva.Entero = t2;   // (la 65) todos los pedazos con la letra del renglon entero (LetraNueva.cs)
+                try { for (int s = 0; s <= tr.Count; s += 2)
                 {
                     int ini = s < tr.Count ? tr[s] : t2.Length, fin = s < tr.Count ? tr[s + 1] : t2.Length;
                     if (ini > pos) { SugTramo(g, ajuste, copia, medio, t2, pos, ini, sgTxt, tinta, tx, cy); }
                     if (fin > ini) SugTramo(g, ajuste, copia, medio, t2, ini, fin, sgTxt, escrito, tx, cy);
                     pos = Math.Max(pos, fin);
-                }
+                } } finally { Rocola.Nativo.LetraNueva.Entero = null; }
             }
             // t[desde..hasta] en su sitio dentro de t (el tramo empieza donde dice la medida de lo de antes)
             private void SugTramo(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, string t, int desde, int hasta, Rocola.Nativo.Letra f, Color c, float x, float cy)
@@ -403,6 +403,7 @@ namespace Rocola
                         {
                             int n = 0, e = 0;
                             while (e < pal.Length && n < mejor.Length) { if (MotorBusqueda.Normaliza(pal.Substring(e, 1)).Length > 0) n++; e++; }
+                            while (e < pal.Length && System.Globalization.CharUnicodeInfo.GetUnicodeCategory(pal[e]) == System.Globalization.UnicodeCategory.NonSpacingMark) e++;   // (la 65) el acento suelto va con su letra
                             if (r == null) r = new List<int>();
                             r.Add(i); r.Add(i + e);
                         }
@@ -423,8 +424,8 @@ namespace Rocola
                 List<int> tr = RocolaOsSugTramos(t, qn);
                 if (tr == null) { Renglon(g, ajuste, copia, medio, t, f, c, x, cy, ancho); return true; }   // (nada que subrayar)
                 float hTxt = f.AltoRenglon;
-                int pos = 0;
-                for (int s = 0; s <= tr.Count; s += 2)
+                int pos = 0; Rocola.Nativo.LetraNueva.Entero = t;   // (la 65) todos los pedazos con la letra del renglon entero (LetraNueva.cs)
+                try { for (int s = 0; s <= tr.Count; s += 2)
                 {
                     int ini = s < tr.Count ? tr[s] : t.Length, fin = s < tr.Count ? tr[s + 1] : t.Length;
                     if (ini > pos) SugTramo(g, ajuste, copia, medio, t, pos, ini, f, c, x, cy);
@@ -436,7 +437,7 @@ namespace Rocola
                         SugTramo(g, ajuste, copia, medio, t, ini, fin, f, TextoResalte, x, cy);
                     }
                     pos = Math.Max(pos, fin);
-                }
+                } } finally { Rocola.Nativo.LetraNueva.Entero = null; }
                 return true;
             }
         }

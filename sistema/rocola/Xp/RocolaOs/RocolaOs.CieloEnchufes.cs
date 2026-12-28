@@ -416,6 +416,6 @@ namespace Rocola
     public partial class Form1
     {
         // g136 (ArmaMensajes del escaparate): los mensajes de Rocola OS entre los que XP turna
-        private void RocolaOsMensajesEscaparate(List<string> mensajes) { if (RocolaOs.Activo) { RocolaOsCielo.Mensajes(mensajes); RocolaOsFv2NuevoTabla.Mensajes(mensajes); RocolaOsNostMensaje(mensajes); } }   // (la 55, FV2, F4) y «Musica nueva: N discos esta semana»; (la 55, NOSTALGIA, F28) «Un día como hoy»
+        private void RocolaOsMensajesEscaparate(List<string> mensajes) { if (RocolaOs.Activo) { RocolaOsMensajesDe(); RocolaOsCielo.Mensajes(mensajes); RocolaOsFv2NuevoTabla.Mensajes(mensajes); RocolaOsNostMensaje(mensajes); } }   // (la 55, FV2, F4) y «Musica nueva: N discos esta semana»; (la 55, NOSTALGIA, F28) «Un día como hoy»
     }
 }

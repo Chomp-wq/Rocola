@@ -661,7 +661,7 @@ namespace Rocola
             string t = texto.ToLowerInvariant();
             for (int i = 0; i < NombrePal.Length; i++)
             {
-                if (!PalabraEntera(t, NombrePal[i])) continue;
+                if (!PalabraEntera(t, NombrePal[i]) || RocolaOsDiscoNoEsGenero(t, NombrePal[i])) continue;   // ROCOLA OS g2923: (XP) if (!PalabraEntera(t, NombrePal[i])) continue; — (la 65) «Disco 1» no es musica disco
                 string et = GenreLabel(NombrePal[i]);
                 if (!string.IsNullOrEmpty(et) && et != "Otros") return et;
             }
@@ -1713,7 +1713,7 @@ namespace Rocola
             string n = s.Trim();
             if (n.Length == 0) return '#';
             char c = char.ToUpperInvariant(n[0]);
-            string norm = UnicodeXp.FormaD(c.ToString());   // EN LINUX: Normalize(FormD) sin ICU no separa los acentos (Plataforma/UnicodeXp.cs)
+            string norm = char.IsSurrogate(c) || c == (char)0xFFFE ? "#" : UnicodeXp.FormaD(c.ToString());   // ROCOLA OS g2920: (XP) string norm = UnicodeXp.FormaD(c.ToString());   // EN LINUX: Normalize(FormD) sin ICU no separa los acentos (Plataforma/UnicodeXp.cs) — (la 65) un nombre que empieza con un emoji: su primera letra es media letra y FormaD lanzaba (no se leia ninguna carpeta)
             for (int i = 0; i < norm.Length; i++)
                 if (CharUnicodeInfo.GetUnicodeCategory(norm[i]) != UnicodeCategory.NonSpacingMark) { c = char.ToUpperInvariant(norm[i]); break; }
             if (c >= 'A' && c <= 'Z') return c;

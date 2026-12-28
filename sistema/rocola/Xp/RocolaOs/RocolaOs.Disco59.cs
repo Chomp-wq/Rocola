@@ -283,7 +283,7 @@ namespace Rocola
                 if (s <= 0f) { todas = false; break; }
                 total += s;
             }
-            if (todas && total >= 30f) l.Add(Math.Max(1, (int)Math.Round(total / 60f)) + " min");
+            if (todas && total >= 30f) { int min = Math.Max(1, (int)Math.Round(total / 60f)); l.Add(min < 60 ? min + " min" : (min / 60) + " h " + (min % 60).ToString("00") + " min"); }   // (la 65) «5 h 33 min», como la ficha de la pared (decia «333 min»)
             foreach (Track t in a.Tracks)
             {
                 string gen = GeneroDeCancion(t, a);

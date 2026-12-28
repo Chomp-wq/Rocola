@@ -76,9 +76,21 @@ namespace Rocola
             foreach (var (dentro, visto) in new[] { ("Electronica", "Electrónica"), ("Clasica", "Clásica"), ("Gotico", "Gótico") })
                 Si("«" + dentro + "» se escribe «" + RocolaOsGenero.Visto(dentro) + "», con su mismo color", RocolaOsGenero.Visto(dentro) == visto && RocolaOsGenero.Interno(visto) == dentro
                     && ColorDeEtiqueta(visto) == ColorDeEtiqueta(dentro) && GenreLabel(visto) == dentro && GenreLabel(dentro) == dentro);
+            // (la 65, revision del 28-12-2026: antes salian Clasica, Clasica, Hip-Hop, Reggae y Regional; las de despues, igual que siempre)
+            foreach (var (crudo, es) in new[] { ("Classic Rock", "Rock"), ("Rock Cl\u00e1sico", "Rock"), ("Praise & Worship", "Cristiana"), ("Dubstep", "Electronica"), ("Banda Sonora", "Soundtrack"),
+                ("Classical", "Clasica"), ("Cumbia Rap", "Hip-Hop"), ("Dub", "Reggae"), ("Banda", "Regional"), ("Hip-Hop", "Hip-Hop"), ("Musica Clasica", "Clasica"), ("Rock", "Rock") })
+                Si("la etiqueta «" + crudo + "» es " + GenreLabel(crudo), GenreLabel(crudo) == es);
+            foreach (var (nombre, es) in new[] { ("Exitos - Disco 1", ""), ("Disco 2", ""), ("Disco de Oro", ""), ("Disco 1 Cumbias", "Regional"), ("Disco 2 Karaoke", "Karaoke"), ("Musica Disco", "Disco"),
+                ("Disco 80s", "Disco"), ("Disco 80", "Disco"), ("Disco 1 - Lo mejor de la musica disco", "Disco"), ("Discoteca", ""),
+                ("Musica Disco de los 70 y 80", "Disco"), ("M\u00fasica Disco 2", "Disco"), ("Disco de los 80's", "Disco"), ("Musica - Disco 2", ""), ("Disco de los Recuerdos", "") })
+                Si("un disco que se llama «" + nombre + "» es de genero «" + EnNombre(nombre) + "»", EnNombre(nombre) == es);
             string[] otros = { "Rock", "Hip-Hop", "K-Pop", "Navidad", "Otros", "", null };
             Si("los demas quedan igual", otros.All(o => ReferenceEquals(RocolaOsGenero.Visto(o), o) && ReferenceEquals(RocolaOsGenero.Interno(o), o)));
             Si("la pastilla de la pared: la de «Electronica» mide lo de «Electrónica»", RocolaOsPgHornea("Electronica", "DejaVu Sans", 8f).Width >= RocolaOsPgHornea("Pop", "DejaVu Sans", 8f).Width + 20);
+
+            // (la 65) una carpeta que empieza con un emoji: su primera «letra» es media letra; FormaD lanzaba y no se leia ninguna carpeta
+            foreach (var (artista, letra) in new[] { ("\U0001F389 Fiesta", '#'), ("\uFFFE", '#'), ("\u00c1ngeles Azules", 'A'), ("\u00d1engo Flow", 'N'), ("Mijares", 'M'), ("2 Minutos", '#') })
+                Si("«" + artista + "» va en la letra " + FirstLetter(artista), FirstLetter(artista) == letra);
 
             // ---- el recorte
             string familia = "Los \U0001F468\u200D\U0001F469\u200D\U0001F467 de Mexico \U0001F1F2\U0001F1FD y cafe\u0301 \U0001F44B\U0001F3FD fin";
@@ -109,6 +121,14 @@ namespace Rocola
                     if (Roto(uno) || Roto(cita)) partidos++;
                 }
                 Si("una sola palabra de doce emojis en 236 anchos («Ahora suena», la ficha y su cita): " + cortados + " cortes y " + partidos + " partidos", cortados > 100 && partidos == 0);
+            }
+
+            // ---- lo buscado se pinta en su sitio aunque el titulo traiga los acentos sueltos (copiado de una Mac)
+            foreach (var (titulo, busca, deben) in new[] { ("Jose\u0301 Luis Perales", "luis", "Luis"), ("Jose\u0301 Jose\u0301", "jose", "Jose\u0301"), ("Rau\u0301l y Mari\u0301a", "maria", "Mari\u0301a"),
+                ("Jos\u00e9 Luis Perales", "luis", "Luis"), ("Coraz\u00f3n", "zon", "z\u00f3n"), ("\U0001F389 Fiesta", "fiesta", "Fiesta"), ("Luis", "luis", "Luis") })
+            {
+                int de, van; bool casa = BuscaTramo(titulo, busca, out de, out van); string sale = casa ? titulo.Substring(de, van) : "(nada)";
+                Si("al buscar «" + busca + "» en «" + titulo + "» se pinta «" + sale + "»", sale == deben);
             }
 
             // ---- el renglon «Cargando canciones…»
@@ -149,6 +169,38 @@ namespace Rocola
                 f.asistenteVisible = true; f.asistenteInicioTick = 7; f.advInicio = 7; f.advOn = true; f.advP = AdvP.Pregunta;
                 f.RocolaOsAdvReabre();
                 Si("en una pregunta no cierra nada", f.RocolaOsAdvAbierta);
+            }
+
+            // ---- y se mide y se pinta como si trajera los acentos en su letra: el mismo ancho, y las letras que caben contadas en el texto que se dio
+            using (Rocola.Nativo.Letra lm = Rocola.Nativo.Letra.EnPuntos("DejaVu Sans", 14f, true))
+            {
+                float Ancho(string t) { return Rocola.Nativo.TextoGdiPlus.Mide(t, lm, Rocola.Nativo.AjusteLetra.DelSistema, new System.Drawing.SizeF(0, 0), null).Width; }
+                foreach (var (suelto, junto) in new[] { ("Jose\u0301 Jose\u0301", "Jos\u00e9 Jos\u00e9"), ("Pre\u0301ndete A Mi\u0301", "Pr\u00e9ndete A M\u00ed"), ("El Nin\u0303o y la Cigu\u0308en\u0303a", "El Ni\u00f1o y la Cig\u00fce\u00f1a") })
+                {
+                    int l1, l2, r1; Rocola.Nativo.TextoGdiPlus.Mide(suelto, lm, Rocola.Nativo.AjusteLetra.DelSistema, new System.Drawing.SizeF(0, 0), null, out l1, out r1);
+                    Rocola.Nativo.TextoGdiPlus.Mide(suelto, lm, Rocola.Nativo.AjusteLetra.DelSistema, new System.Drawing.SizeF(Ancho(junto) * .7f, 24f), Rocola.Nativo.FormatoTexto.TipograficoCompartido, out l2, out r1);
+                    Si("«" + junto + "» con los acentos sueltos mide lo mismo (" + Ancho(suelto) + " y " + Ancho(junto) + ") y caben " + l1 + " de " + suelto.Length, Ancho(suelto) == Ancho(junto) && l1 == suelto.Length && l2 <= suelto.Length);
+                }
+                Si("un texto sin acentos sueltos no se toca (el mismo objeto)", ReferenceEquals(Rocola.Nativo.LetraNueva.Junta("Jos\u00e9"), Rocola.Nativo.LetraNueva.Junta("Jos\u00e9")) && Rocola.Nativo.LetraNueva.Junta("x\u0301") == "x\u0301");
+            }
+            // ---- un renglon pintado por pedazos (lo escrito, resaltado): con la letra del renglon entero los pedazos suman lo que mide el renglon; con la de cada uno, no
+            {
+                Rocola.Nativo.FormatoTexto fe = new Rocola.Nativo.FormatoTexto(Rocola.Nativo.FormatoTexto.TipograficoCompartido); fe.Banderas |= Rocola.Nativo.BanderasTexto.ContarEspacios | Rocola.Nativo.BanderasTexto.SinPartir;
+                double conUna = 0, conCada = 0; int cortesP = 0;
+                for (float pt = 8f; pt <= 18f; pt += 1f)
+                    using (Rocola.Nativo.Letra lp = Rocola.Nativo.Letra.EnPuntos("DejaVu Sans", pt, pt > 12f))
+                    {
+                        float A(string x) { return Rocola.Nativo.TextoGdiPlus.Mide(x, lp, Rocola.Nativo.AjusteLetra.DelSistema, new System.Drawing.SizeF(99999, 999999f), fe).Width; }
+                        foreach (string t in new[] { "Ag Jos\u00e9 Luis", "Jos\u00e9 Jos\u00e9", "Los Tigres Del Norte", "El Ni\u00f1o y la Cig\u00fce\u00f1a" })
+                            for (int k = 1; k < t.Length; k++)
+                            {
+                                double cada = Math.Abs(A(t.Substring(0, k)) + A(t.Substring(k)) - A(t));
+                                Rocola.Nativo.LetraNueva.Entero = t;
+                                double una; try { una = Math.Abs(A(t.Substring(0, k)) + A(t.Substring(k)) - A(t)); } finally { Rocola.Nativo.LetraNueva.Entero = null; }
+                                conUna = Math.Max(conUna, una); conCada = Math.Max(conCada, cada); cortesP++;
+                            }
+                    }
+                Si("un renglon por pedazos, " + cortesP + " cortes: con la letra del renglon entero se corren " + conUna.ToString("0.00") + " px (con la de cada pedazo, hasta " + conCada.ToString("0.00") + ")", conUna < .02);
             }
 
             // ---- las nubes del estilo «Anterior»

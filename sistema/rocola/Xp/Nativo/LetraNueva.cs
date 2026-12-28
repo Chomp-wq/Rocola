@@ -46,6 +46,36 @@ namespace Rocola.Nativo
         }
         // una o dos letras (las teclas, las letras de la pared) no se achican por salir un poco mas anchas: les sobra sitio
         internal static float Holgura(string s, float px) { return s.Length <= 2 ? px * 0.4f : 0f; }
+        // (la 65) LOS ACENTOS SUELTOS. Un nombre copiado de una Mac trae la «e» y su acento por separado (U+0301): Figtree no tiene el acento suelto y el texto entero
+        // salia con la letra de antes; y al resaltar lo buscado, unos pedazos median con una letra y otros con la otra (quedaban encimados: «JoseJose»). Aqui se juntan solo
+        // para medir y pintar (el nombre guardado no cambia). Sin acentos sueltos, o con uno que no tiene letra hecha, el mismo texto, sin pedir memoria
+        private static readonly string[] Juntas = { "\u0300AÀEÈIÌOÒUÙaàeèiìoòuù", "\u0301AÁEÉIÍOÓUÚYÝaáeéiíoóuúyýCĆNŃSŚZŹcćnńsśzź", "\u0302AÂEÊIÎOÔUÛaâeêiîoôuû", "\u0303AÃNÑOÕaãnñoõ", "\u0308AÄEËIÏOÖUÜYŸaäeëiïoöuüyÿ",
+            "\u030AAÅaå", "\u030CCČEĚRŘSŠZŽcčeěrřsšzž", "\u0327CÇcç" };
+        internal static string Junta(string s)
+        {
+            int i = 0; if (s == null) return s;
+            while (i < s.Length && (s[i] < '\u0300' || s[i] > '\u036F')) i++;
+            if (i == s.Length || !Va) return s;
+            System.Text.StringBuilder b = new System.Text.StringBuilder(s.Length);
+            foreach (char c in s)
+            {
+                char hecha = c >= '\u0300' && c <= '\u036F' && b.Length > 0 ? Hecha(b[b.Length - 1], c) : '\0';
+                if (hecha != '\0') b[b.Length - 1] = hecha; else b.Append(c);
+            }
+            return b.Length == s.Length ? s : b.ToString();
+        }
+        private static char Hecha(char letra, char acento)
+        {
+            foreach (string j in Juntas) if (j[0] == acento) { for (int k = 1; k + 1 < j.Length; k += 2) if (j[k] == letra) return j[k + 1]; break; }
+            return '\0';
+        }
+        // cuantas letras de 's' son las primeras 'n' de su texto junto (los out de Mide se comparan con el largo del que se dio)
+        internal static int Sueltas(string s, string junto, int n)
+        {
+            if (ReferenceEquals(s, junto) || n >= junto.Length) return ReferenceEquals(s, junto) ? n : s.Length;
+            int i = 0; for (int k = 0; k < n; k++) { i++; if (i < s.Length && s[i - 1] != junto[k]) i++; }
+            return Math.Min(i, s.Length);
+        }
         // si Figtree tiene TODAS las letras del texto
         internal static bool Cubre(string s)
         {
@@ -81,11 +111,14 @@ namespace Rocola.Nativo
             fuentes[k] = f;
             return f;
         }
+        // (la 65) mientras se pinta un renglon por pedazos (lo escrito, resaltado): el renglon entero. La medida se escoge por texto (Elige), y cada pedazo salia con la suya:
+        // la letra siguiente se encimaba («Ag José» con «j» escrita)
+        [ThreadStatic] internal static string Entero;
         // la letra de Skia con la que se mide y se escribe 's' en lugar de 'vieja' (la de XP de f); devuelve vieja si no toca
         internal static SKFont Skia(Letra f, AjusteLetra h, SKFont vieja, string s, out float baja)
         {
             baja = 0f;
-            if (string.IsNullOrEmpty(s) || f.SinNueva || !Cambia(f.Familia)) return vieja;
+            if (string.IsNullOrEmpty(s) || f.SinNueva || !Cambia(f.Familia)) return vieja; if (Entero != null) s = Junta(Entero);
             lock (llave)
             {
                 var k = (f.Cara, f.Px, (int)h, f.Pareja, s);

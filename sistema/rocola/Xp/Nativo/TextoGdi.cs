@@ -49,7 +49,7 @@ namespace Rocola.Nativo
         public static void Escribe(SKCanvas c, SKMatrix hdc, string s, Letra f, Rectangle r, Color color, BanderasGdi banderas, bool sinSuavizar)
         {
             if (c == null) throw new ArgumentNullException("dc");
-            if (string.IsNullOrEmpty(s) || color == Color.Transparent || f == null) return;
+            if (string.IsNullOrEmpty(s) || color == Color.Transparent || f == null) return; s = LetraNueva.Junta(s);
             LetraGdi l = LetraGdi.De(f).Para(f, s);
             int dt, iz, de; Separa(banderas, l, out dt, out iz, out de);
             r = AjustaVertical(l, s, r, dt, iz, de);
@@ -66,7 +66,7 @@ namespace Rocola.Nativo
         public static Size Mide(string s, Letra f, Size caja) { return Mide(s, f, caja, BanderasGdi.Abajo); }
         public static Size Mide(string s, Letra f, Size caja, BanderasGdi banderas)
         {
-            if (string.IsNullOrEmpty(s) || f == null) return Size.Empty;
+            if (string.IsNullOrEmpty(s) || f == null) return Size.Empty; s = LetraNueva.Junta(s);
             LetraGdi l = LetraGdi.De(f).Para(f, s);
             int dt, iz, de; Separa(banderas, l, out dt, out iz, out de);
             int minimo = 1 + iz + de;

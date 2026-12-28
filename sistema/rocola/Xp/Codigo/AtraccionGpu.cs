@@ -587,7 +587,7 @@ namespace Rocola
                 int idx; float f; CicloVitrina(attractView.Phase, vitrina.Count, out idx, out f);
                 if (AseguraFicha(idx, -1, w, h)) return;
                 if (vitrina.Count > 1 && AseguraFicha((idx + 1) % vitrina.Count, idx, w, h)) return;
-                if (msgsBmp == null || msgsW != w || msgsH != h) { HorneaLosMensajes(w, h); return; }
+                if (msgsBmp == null || msgsW != w || msgsH != h || RocolaOsMensajesOtros()) { HorneaLosMensajes(w, h); return; }   // ROCOLA OS g2924: (XP) if (msgsBmp == null || msgsW != w || msgsH != h) { HorneaLosMensajes(w, h); return; } — (la 65) pasadas las 12 seguia «Feliz Navidad» hasta que alguien tocara algo
             }
             if (topNoche && topFilas.Count >= TopMinimo)
             {

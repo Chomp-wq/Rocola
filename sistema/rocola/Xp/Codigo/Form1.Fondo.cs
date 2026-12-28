@@ -742,7 +742,7 @@ namespace Rocola
             for (int i = 0; i < formd.Length; i++)
             {
                 if (CharUnicodeInfo.GetUnicodeCategory(formd[i]) == UnicodeCategory.NonSpacingMark) continue;
-                orig++;
+                do orig++; while (RocolaOs.Activo && orig + 1 < texto.Length && CharUnicodeInfo.GetUnicodeCategory(texto[orig]) == UnicodeCategory.NonSpacingMark);   // ROCOLA OS g2922: (XP) orig++; — un titulo con los acentos sueltos (copiado de una Mac) pintaba lo buscado una letra corrido por cada acento
                 mapa[j] = orig; sb.Append(formd[i]); j++;
             }
             dato = new TextoTramo(); dato.Limpio = sb.ToString(); dato.Mapa = mapa;
@@ -1056,7 +1056,7 @@ namespace Rocola
         private static string GenreLabel(string genre)
         {
             if (string.IsNullOrEmpty(genre)) return "Otros";
-            string g = genre.ToLowerInvariant();
+            string g = RocolaOsGeneroFalsos(genre.ToLowerInvariant());   // ROCOLA OS g2921: (XP) string g = genre.ToLowerInvariant(); — «Classic Rock» salia Clasica, «Worship» Hip-Hop (lleva «hip»), «Dubstep» Reggae (lleva «dub») y «Banda sonora» Regional (RocolaOs/RocolaOs.GeneroFalsos65.cs); sin Rocola OS, lo de XP
             // KARAOKE manda sobre todo lo demas: una cumbia de karaoke es karaoke, no cumbia. Y NAVIDAD va
             // detras por lo mismo (una "cumbia navidena" se guarda por navidad, que es cuando se pone).
             if (Has(g, "karaoke")) return "Karaoke";
