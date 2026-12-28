@@ -283,8 +283,8 @@ namespace Rocola
                 if (remotas.Count == 0) { RocolaOs.Apunta("pared_generos", "el " + Txt + " de la red no vale"); Dice("error", "El paquete de portadas de la red no es válido."); return false; }
                 long total = 0; foreach (Parte p in remotas) total += p.Bytes;
                 // lo que falta (las partes que no estan bien) y cuanto pesa: lo que se ve en Ctrl+F3 antes de empezar
-                int faltan = 0; long faltaBytes = 0;
-                foreach (Parte p in remotas) if (!EstaBien(Path.Combine(dir, p.Nombre), Path.Combine(dir, p.Nombre) + ".ok", p)) { faltan++; faltaBytes += p.Bytes; }
+                int faltan = 0; long faltaBytes = 0, guardados = 0;   // (guardados: lo que se corto a medias y ya ocupa su sitio)
+                foreach (Parte p in remotas) if (!EstaBien(Path.Combine(dir, p.Nombre), Path.Combine(dir, p.Nombre) + ".ok", p)) { faltan++; faltaBytes += p.Bytes; guardados += YaBajado(Path.Combine(dir, p.Nombre), p); }
                 Volatile.Write(ref partesRed, remotas.Count); Volatile.Write(ref partesFaltan, faltan); Interlocked.Exchange(ref bytesTodo, faltaBytes);
                 Interlocked.Exchange(ref bytesHechos, 0); Interlocked.Exchange(ref bytesParte, 0); Volatile.Write(ref parteN, 0);
                 if (!baja)
@@ -297,7 +297,7 @@ namespace Rocola
                 if (manual && faltan > 0)
                 {
                     long libre = LibreBytes();
-                    if (libre >= 0 && libre < faltaBytes + DatosGrandes.ReservaBytes)
+                    if (libre >= 0 && libre + guardados < faltaBytes + DatosGrandes.ReservaBytes)
                     {
                         RocolaOs.Apunta("pared_generos", "sin sitio para el paquete de portadas (" + (libre / 1048576).ToString(CultureInfo.InvariantCulture) + " MB libres, hacen falta " + ((faltaBytes + DatosGrandes.ReservaBytes) / 1048576).ToString(CultureInfo.InvariantCulture) + ")");
                         Volatile.Write(ref estado, "sin sitio");
@@ -319,7 +319,7 @@ namespace Rocola
                     try
                     {
                         long libre = new DriveInfo(dir).AvailableFreeSpace;
-                        if (libre < p.Bytes + DatosGrandes.ReservaBytes) { RocolaOs.Apunta("pared_generos", "sin sitio para el paquete de portadas (" + (libre / 1048576).ToString(CultureInfo.InvariantCulture) + " MB libres)"); Volatile.Write(ref estado, "sin sitio"); Dice("error", "No hay sitio en el disco para la siguiente parte (" + (libre / 1048576).ToString(CultureInfo.InvariantCulture) + " MB libres)."); return false; }
+                        if (libre + YaBajado(ruta, p) < p.Bytes + DatosGrandes.ReservaBytes) { RocolaOs.Apunta("pared_generos", "sin sitio para el paquete de portadas (" + (libre / 1048576).ToString(CultureInfo.InvariantCulture) + " MB libres)"); Volatile.Write(ref estado, "sin sitio"); Dice("error", "No hay sitio en el disco para la siguiente parte (" + (libre / 1048576).ToString(CultureInfo.InvariantCulture) + " MB libres)."); return false; }
                     }
                     catch { }
                     Volatile.Write(ref parteN, n); Volatile.Write(ref nombreParte, p.Nombre); Interlocked.Exchange(ref bytesParte, 0);
@@ -345,7 +345,7 @@ namespace Rocola
                     foreach (string f in Directory.GetFiles(dir, "rocola_portadas_*"))
                     {
                         string nom = Path.GetFileName(f);
-                        if ((nom.EndsWith(".pak", StringComparison.Ordinal) || nom.EndsWith(".ok", StringComparison.Ordinal) || RocolaOsPgDescarga.EsTemporal(nom)) && !nombres.Contains(nom) && !nom.Equals(Mirado, StringComparison.Ordinal))
+                        if ((nom.EndsWith(".pak", StringComparison.Ordinal) || nom.EndsWith(".ok", StringComparison.Ordinal) || nom.EndsWith(".parte", StringComparison.Ordinal) || RocolaOsPgDescarga.EsTemporal(nom)) && !nombres.Contains(nom) && !nom.Equals(Mirado, StringComparison.Ordinal))
                             try { File.Delete(f); } catch { }
                     }
                 }
@@ -413,21 +413,42 @@ namespace Rocola
                     return !string.IsNullOrEmpty(s) && int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) && v >= 0 ? v : 1024;
                 }
             }
+            // (la 65, K-5) LO QUE SE CORTO A MEDIAS SE GUARDA («NOMBRE.<12 letras de su sha256>.parte») y a la hora se pide solo lo que falta (Range). Antes cada corte del
+            // internet tiraba hasta 150 MB y empezaba de cero. Vale igual que siempre: el tamano y el sha256 de la parte ENTERA; si no cuadran, se tira y se baja entera
+            private static string Cortada(string ruta, Parte p) { return ruta + "." + p.Sha.Substring(0, 12).ToLowerInvariant() + ".parte"; }
+            private static long YaBajado(string ruta, Parte p) { try { FileInfo f = new FileInfo(Cortada(ruta, p)); return f.Exists && f.Length < p.Bytes ? f.Length : 0; } catch { return 0; } }
+            private const int MinimoCortada = 1024 * 1024;   // (menos de 1 MB no vale la pena)
             private static bool BajaParte(string dir, Parte p, string ruta, string ok)
             {
-                string t = ruta + ".t";
+                string t = ruta + ".t", cortada = Cortada(ruta, p); long desde = 0; bool escribiendo = false;
                 int tope = TopeParteMs; CancellationTokenSource cts = new CancellationTokenSource(tope);
                 try
                 {
-                    using (HttpResponseMessage r = RocolaOsPgDescarga.Http.Send(new HttpRequestMessage(HttpMethod.Get, RocolaOsPgDescarga.Url + "/" + p.Nombre), HttpCompletionOption.ResponseHeadersRead, cts.Token))
+                    HttpRequestMessage q = new HttpRequestMessage(HttpMethod.Get, RocolaOsPgDescarga.Url + "/" + p.Nombre);
+                    if ((desde = YaBajado(ruta, p)) > 0) { File.Move(cortada, t, true); q.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(desde, null); }
+                    using (HttpResponseMessage r = RocolaOsPgDescarga.Http.Send(q, HttpCompletionOption.ResponseHeadersRead, cts.Token))
                     using (cts.Token.Register(delegate { try { r.Dispose(); } catch { } }))   // (al llegar el tope, la lectura que esta colgada se rompe)
                     {
-                        if (r.StatusCode != HttpStatusCode.OK) { RocolaOsSpotifyCatalogoApi.ApuntaCallado("una parte del paquete de portadas no se bajo (" + ((int)r.StatusCode).ToString(CultureInfo.InvariantCulture) + ")"); return false; }
+                        System.Net.Http.Headers.ContentRangeHeaderValue cr = r.StatusCode == HttpStatusCode.PartialContent ? r.Content.Headers.ContentRange : null;
+                        bool sigue = desde > 0 && cr != null && cr.From == desde && (cr.Length == null || cr.Length == p.Bytes);
+                        if (desde > 0 && !sigue)
+                        {
+                            if (r.StatusCode == HttpStatusCode.PartialContent || r.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable) File.Delete(t);   // (la proxima, entera)
+                            else if (r.StatusCode != HttpStatusCode.OK) File.Move(t, cortada, true);   // (el servidor no contesta bien: lo bajado espera; con 200 la manda entera y se empieza)
+                            desde = 0;
+                        }
+                        if (r.StatusCode != HttpStatusCode.OK && !sigue) { RocolaOsSpotifyCatalogoApi.ApuntaCallado("una parte del paquete de portadas no se bajo (" + ((int)r.StatusCode).ToString(CultureInfo.InvariantCulture) + ")"); return false; }
                         using (SHA256 sha = SHA256.Create())
                         using (Stream s = r.Content.ReadAsStream())
-                        using (FileStream f = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None))
+                        using (FileStream f = new FileStream(t, sigue ? FileMode.Open : FileMode.Create, FileAccess.ReadWrite, FileShare.None))
                         {
                             byte[] buf = new byte[65536]; int n; long suma = 0;
+                            if (sigue)
+                            {
+                                while (suma < desde && (n = f.Read(buf, 0, (int)Math.Min(buf.Length, desde - suma))) > 0) { sha.TransformBlock(buf, 0, n, null, 0); suma += n; }
+                                if (suma != desde) throw new IOException("lo guardado cambio");
+                                RocolaOs.Apunta("pared_generos", "la parte " + p.Nombre + " sigue desde donde se corto (" + (desde / 1048576).ToString(CultureInfo.InvariantCulture) + " de " + (p.Bytes / 1048576).ToString(CultureInfo.InvariantCulture) + " MB)");
+                            }
                             int kbs = LimiteKbs; Stopwatch reloj = Stopwatch.StartNew();
                             while ((n = s.Read(buf, 0, buf.Length)) > 0)
                             {
@@ -437,14 +458,18 @@ namespace Rocola
                                 // el ritmo: lo bajado hasta ahora no puede ir mas deprisa que kbs KB por segundo
                                 if (kbs > 0)
                                 {
-                                    long debeTardar = suma * 1000 / (kbs * 1024L), tarda = reloj.ElapsedMilliseconds;
+                                    long debeTardar = (suma - desde) * 1000 / (kbs * 1024L), tarda = reloj.ElapsedMilliseconds;
                                     if (debeTardar > tarda) Thread.Sleep((int)Math.Min(debeTardar - tarda, 2000));
                                 }
                                 if (suma > p.Bytes) { RocolaOsPgRechazadas.Rechaza("parte|" + p.Nombre + "|" + p.Sha.ToLowerInvariant(), "la parte " + p.Nombre + " mide de mas: no se usa"); f.Dispose(); try { File.Delete(t); } catch { } return false; }
-                                f.Write(buf, 0, n); sha.TransformBlock(buf, 0, n, null, 0);
+                                escribiendo = true; f.Write(buf, 0, n); escribiendo = false; sha.TransformBlock(buf, 0, n, null, 0);
                             }
                             sha.TransformFinalBlock(buf, 0, 0);
-                            f.Flush(true);
+                            escribiendo = true; f.Flush(true); escribiendo = false;
+                            if (sigue && (suma != p.Bytes || !string.Equals(Convert.ToHexString(sha.Hash), p.Sha, StringComparison.OrdinalIgnoreCase)))
+                            {   // (lo guardado se dano, un apagon: no es culpa de la parte. Se tira y a la hora se baja entera, sin apuntarla como rechazada)
+                                RocolaOs.Apunta("pared_generos", "la parte " + p.Nombre + ", seguida desde donde se corto, no cuadra: se tira y se vuelve a bajar entera"); f.Dispose(); try { File.Delete(t); } catch { } return false;
+                            }
                             if (suma != p.Bytes) { RocolaOsPgRechazadas.Rechaza("parte|" + p.Nombre + "|" + p.Sha.ToLowerInvariant(), "la parte " + p.Nombre + " no mide lo que dice (" + suma.ToString(CultureInfo.InvariantCulture) + " de " + p.Bytes.ToString(CultureInfo.InvariantCulture) + " bytes): no se usa"); f.Dispose(); try { File.Delete(t); } catch { } return false; }
                             string tiene = Convert.ToHexString(sha.Hash).ToLowerInvariant();
                             if (!string.Equals(tiene, p.Sha, StringComparison.OrdinalIgnoreCase)) { RocolaOsPgRechazadas.Rechaza("parte|" + p.Nombre + "|" + p.Sha.ToLowerInvariant(), "la parte " + p.Nombre + " no es la que dice su sha256: no se usa"); f.Dispose(); try { File.Delete(t); } catch { } return false; }
@@ -468,9 +493,11 @@ namespace Rocola
                 }
                 catch (Exception ex)
                 {
-                    try { File.Delete(t); } catch { }
+                    // (la 65, K-5) se corto la red: lo bajado se guarda y a la hora se sigue. Si lo que fallo fue escribir (el disco), se tira
+                    long hay = 0;
+                    try { FileInfo f = new FileInfo(t); if (f.Exists && !escribiendo && f.Length >= MinimoCortada && f.Length < p.Bytes) { hay = f.Length; File.Move(t, cortada, true); } else { hay = 0; File.Delete(t); } } catch { try { File.Delete(t); } catch { } }
                     RocolaOsSpotifyCatalogoApi.ApuntaCallado("una parte del paquete de portadas no se bajo (" + ex.GetType().Name + ")");
-                    RocolaOs.Apunta("pared_generos", "la parte " + p.Nombre + " no se bajo (" + ex.GetType().Name + (cts.IsCancellationRequested ? ", tope de tiempo" : "") + "): se vuelve a intentar a la hora");
+                    RocolaOs.Apunta("pared_generos", "la parte " + p.Nombre + " no se bajo (" + ex.GetType().Name + (cts.IsCancellationRequested ? ", tope de tiempo" : "") + "): se vuelve a intentar a la hora" + (hay > 0 ? ", desde los " + (hay / 1048576).ToString(CultureInfo.InvariantCulture) + " MB" : ""));
                     return false;
                 }
                 finally { cts.Dispose(); }

@@ -445,15 +445,16 @@ namespace Rocola
                 FileInfo fi = new FileInfo(ruta);
                 DateTime h = fi.Exists ? fi.LastWriteTimeUtc : DateTime.MinValue; long n = fi.Exists ? fi.Length : -1;
                 if (h == fechasHora && n == fechasLargo) return;
-                fechasHora = h; fechasLargo = n;
                 RocolaOsFechasArchivo f = fi.Exists ? RocolaOsFechasArchivo.Lee(File.ReadAllText(ruta, Encoding.UTF8)) : RocolaOsFechasArchivo.Vacio;
+                fechasHora = h; fechasLargo = n; fechasMalas = 0;   // (la 65, K-6) ya leido: antes se apuntaba sin leer, y con una lectura fallida las fechas del dueno no salian hasta que cambiara el archivo
                 Volatile.Write(ref fechas, f);
                 if (fi.Exists)
                     RocolaOs.Apunta("cielo", ArchivoFechas + ": " + f.Renglones.Length + " fechas" + (f.Malos.Length > 0 ? "; no valen: " + string.Join(" | ", f.Malos) : ""));
                 OtraFoto();
             }
-            catch (Exception ex) { RocolaOs.Falla("cielo", "leer " + ArchivoFechas, ex); }
+            catch (Exception ex) { if (fechasMalas++ == 0) RocolaOs.Falla("cielo", "leer " + ArchivoFechas + " (se vuelve a intentar)", ex); }
         }
+        private static int fechasMalas;
 
         // ---------- la red ----------
         private static HttpClient http, httpLocal;

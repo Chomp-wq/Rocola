@@ -20,15 +20,16 @@ namespace Rocola
         private static readonly object cj = new object();
         private static readonly SortedDictionary<string, int[]> dias = new SortedDictionary<string, int[]>(StringComparer.Ordinal);
         private static bool cargado, sucio;
+        private static readonly RocolaOsNoPisa lectura = new RocolaOsNoPisa(RocolaOsDueno.Bitacora);   // (la 65, K-1)
         internal static string CarpetaPrueba;
         private static string Ruta { get { return CarpetaPrueba != null ? Path.Combine(CarpetaPrueba, Archivo) : RocolaOsDueno.Datos(Archivo); } }
 
         private static void Carga()
         {
-            if (cargado) return; cargado = true;
+            if (!lectura.Toca(cargado)) return; cargado = true;
             try
             {
-                string[] ls = RocolaOsDueno.Lee(Ruta);
+                string[] ls = lectura.Lee(Ruta);
                 if (ls.Length == 0 || ls[0] != Cabecera) return;
                 foreach (string l in ls)
                 {
@@ -36,12 +37,13 @@ namespace Rocola
                     if (c.Length < 3 || c[0] != "D" || !DateTime.TryParseExact(c[1], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d)) continue;
                     int[] h = new int[24]; string[] p = c[2].Split(',');
                     for (int i = 0; i < 24 && i < p.Length; i++) { int x; if (int.TryParse(p[i], NumberStyles.None, CultureInfo.InvariantCulture, out x)) h[i] = Math.Min(x, 100000); }
+                    int[] v; if (dias.TryGetValue(c[1], out v)) for (int i = 0; i < 24; i++) h[i] += v[i];   // (la 65, K-1: lo contado mientras no se podia leer)
                     dias[c[1]] = h;
                 }
             }
             catch { }
         }
-        internal static void ReiniciaParaPrueba(string carpeta) { lock (cj) { CarpetaPrueba = carpeta; dias.Clear(); cargado = false; sucio = false; } }
+        internal static void ReiniciaParaPrueba(string carpeta) { lock (cj) { CarpetaPrueba = carpeta; dias.Clear(); cargado = false; sucio = false; lectura.Reinicia(); } }
 
         internal static void Moneda(DateTime t, int n)
         {
@@ -60,7 +62,9 @@ namespace Rocola
             string texto;
             lock (cj)
             {
-                if (!sucio) return; sucio = false;
+                if (!sucio) return;
+                if (lectura.Mala) { Carga(); if (!lectura.Aparta(Ruta)) return; }   // (la 65, K-1: sin haber leido lo de antes no se guarda encima; se perdian 35 noches)
+                sucio = false;
                 StringBuilder b = new StringBuilder(Cabecera + "\n");
                 foreach (KeyValuePair<string, int[]> kv in dias)
                 {

@@ -24,7 +24,7 @@ namespace Rocola
         {
             string dir = Path.Combine(Path.GetTempPath(), "rocola-bitacora-dias-" + Guid.NewGuid().ToString("N"));
             int dias = RocolaOsBitacoraDias.Dias; long una = RocolaOsBitacoraDias.TopePorBitacora, todas = RocolaOsBitacoraDias.TopeEntreTodas;
-            try { Directory.CreateDirectory(dir); Nombres(); Decide(); Guarda(dir); Poda(dir); PorBitacora(dir); }
+            try { Directory.CreateDirectory(dir); Nombres(); Decide(); Guarda(dir); Poda(dir); Reloj(dir); PorBitacora(dir); }
             catch (Exception ex) { Si("sin excepciones (" + ex.GetType().Name + ": " + ex.Message + ")", false); }
             finally
             {
@@ -114,6 +114,28 @@ namespace Rocola
             l = RocolaOsBitacoraDias.PartesDe(c);
             Si("con el tope entre todas, se va la mas vieja de todas (quedan las 2 mas nuevas)", q == 1 && l.Count == 2 && l[0].Fecha == T0 && l[1].Fecha == T0.AddHours(-1));
             Si("lo que dice la memoria USB de una parte", l[0].Que == "la bitacora de Rocola OS, una parte anterior (se lleno el 14-12-2026 a las 22:15)" && l[0].Nombre == "rocola_os_bitacora-2026-12-14-221503.txt");
+        }
+
+        // ---- (la 65) con la hora mal
+        private static void Reloj(string dir)
+        {
+            string c = Path.Combine(dir, "r-partes"), cien = new string('x', 99) + "\n"; DateTime hoy = DateTime.Now;
+            Action<DateTime> parte = f => Esc(Path.Combine(c, "rocola_os_bitacora-" + f.ToString(RocolaOsBitacoraDias.FormatoFecha, System.Globalization.CultureInfo.InvariantCulture) + ".txt"), cien);
+            for (int k = 0; k < 20; k++) parte(hoy.AddDays(-k));   // 20 partes de los ultimos 20 dias
+            RocolaOsBitacoraDias.Dias = 30; RocolaOsBitacoraDias.TopePorBitacora = 1 << 20; RocolaOsBitacoraDias.TopeEntreTodas = 1 << 20;
+            foreach (int anos in new[] { 1, 12 })   // (2027: una fecha que el programa da por buena; y 2038, que no)
+            {
+                DateTime mal = hoy.AddYears(anos); parte(mal);
+                RocolaOsBitacoraDias.Poda(c, mal);
+                int quedan = RocolaOsBitacoraDias.PartesDe(c).FindAll(p => p.Fecha < hoy.AddDays(2)).Count;
+                Si("una parte llena con la hora " + anos + " ano(s) adelantada no borra las 20 de verdad (quedan " + quedan + ")", quedan == 20);
+            }
+            // con la hora ya buena: una de hace 40 dias se va como siempre, y si no caben todas las primeras en irse son las del futuro
+            parte(hoy.AddDays(-40)); parte(hoy.AddMinutes(1));
+            RocolaOsBitacoraDias.TopePorBitacora = 2100;
+            int q = RocolaOsBitacoraDias.Poda(c, hoy.AddMinutes(1));
+            List<RocolaOsBitacoraDias.Parte> l = RocolaOsBitacoraDias.PartesDe(c);
+            Si("con la hora buena y sitio para 21, se quedan las 21 de verdad y se van la de hace 40 dias y las dos del futuro (se fueron " + q + ", quedan " + l.Count + ")", q == 3 && l.Count == 21 && l[0].Fecha < hoy.AddDays(2));
         }
 
         // ---- de verdad, por Bitacora (el gancho g1205 en Bitacora.Pega)

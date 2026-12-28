@@ -16,6 +16,7 @@ namespace Rocola
         private static int esperan;       // apretadas de moneda en la cola de la entrada que la pantalla aun no atiende
         private static bool cerrando;     // la rocola se cierra conservando su estado: ya nadie las atendera
         private static bool sumadas;      // las de la vez pasada, ya vistas
+        private static int lecturas;      // (la 65, K-1) las que no se pudieron
         private static string Archivo { get { return Path.Combine(Form1.CarpetaDatos, "rocola_monedas_cierre.txt"); } }
 
 #pragma warning disable CA2255
@@ -44,9 +45,11 @@ namespace Rocola
         private static void Suma(Form1 f)
         {
             if (sumadas || !f.RocolaOsMonedasCierreListo) return;
+            if (!File.Exists(Archivo)) { sumadas = true; return; }
+            string[] l; int n;
+            try { l = File.ReadAllLines(Archivo); }
+            catch { if (++lecturas < 5) return; sumadas = true; throw; }   // (la 65, K-1) si no se pudo leer, en el siguiente latido otra vez: la moneda esperaba a la siguiente reapertura
             sumadas = true;
-            if (!File.Exists(Archivo)) return;
-            string[] l = File.ReadAllLines(Archivo); int n;
             File.Delete(Archivo);
             if (l.Length < 2 || l[1] != "fin=1" || !int.TryParse(l[0], NumberStyles.None, CultureInfo.InvariantCulture, out n) || n < 1 || n > 200) return;
             RocolaOs.Apunta("teclas", "moneda: " + n.ToString(CultureInfo.InvariantCulture) + " que cayeron mientras la rocola se cerraba para reabrirse: se suman ahora");

@@ -65,10 +65,12 @@ namespace Rocola
         internal static int Sincronias;   // (pruebas) cuantos sync se pidieron
         private static void Sync() { Interlocked.Increment(ref Sincronias); string _; RocolaOsArchivos.CorreOrden("sync", new string[0], 60000, out _); }
 
-        private static List<RocolaOsPiezaMusica> LeeDiario(string raiz)
+        // cambia: se va a escribir entero. (la 65, K-1) si no se puede leer, falla y no se toca nada: antes se tomaba por vacio y mandar una cancion borraba los
+        // renglones de las demas (volvian a la raiz de la musica y no a su carpeta, y nunca se iban a los 30 dias)
+        private static List<RocolaOsPiezaMusica> LeeDiario(string raiz, bool cambia = false)
         {
             List<RocolaOsPiezaMusica> l = new List<RocolaOsPiezaMusica>();
-            foreach (string ln in RocolaOsDueno.Lee(Diario(raiz)))
+            foreach (string ln in cambia && File.Exists(Diario(raiz)) ? File.ReadAllLines(Diario(raiz)) : RocolaOsDueno.Lee(Diario(raiz)))
             {
                 string[] c = ln.Split('|', 4);   // (la 65, I: lo ultimo es la ruta de antes, que puede llevar «|»)
                 DateTime t;
@@ -105,7 +107,7 @@ namespace Rocola
                     for (int i = 0; i < 1000; i++) { string n = baseN + "-" + i + "-" + fn; if (!File.Exists(Path.Combine(pap, n))) { nombre = n; break; } }
                     if (nombre == null) return "La papelera de la música está llena de nombres iguales.";
                     // primero el renglon del diario (con sync): si algo falla, el archivo no se movio; despues se renombra y, si eso falla, se quita el renglon
-                    List<RocolaOsPiezaMusica> antes = LeeDiario(raiz), con = new List<RocolaOsPiezaMusica>(antes);
+                    List<RocolaOsPiezaMusica> antes = LeeDiario(raiz, true), con = new List<RocolaOsPiezaMusica>(antes);
                     RocolaOsPiezaMusica nueva = new RocolaOsPiezaMusica { Raiz = raiz, Nombre = nombre, Original = ruta, Cuando = ahora };
                     con.Add(nueva);
                     try { EscribeDiario(raiz, con); Sync(); }
@@ -147,7 +149,7 @@ namespace Rocola
             {
                 lock (cj)
                 {
-                    List<RocolaOsPiezaMusica> l = LeeDiario(raiz);
+                    List<RocolaOsPiezaMusica> l = LeeDiario(raiz, true);
                     RocolaOsPiezaMusica p = l.Find(x => x.Nombre == nombre);
                     if (p == null) p = Huerfano(raiz, nombre);   // (un archivo que quedo en la papelera sin renglon: vuelve a la raiz de la musica)
                     if (p == null) return "Eso ya no está en la papelera de la música.";
@@ -248,7 +250,7 @@ namespace Rocola
                         {
                             if (!File.Exists(Diario(r))) continue;
                             if (NoSePuede(Diario(r)) != null) continue;
-                            List<RocolaOsPiezaMusica> l = LeeDiario(r), quedan = new List<RocolaOsPiezaMusica>();
+                            List<RocolaOsPiezaMusica> l = LeeDiario(r, true), quedan = new List<RocolaOsPiezaMusica>();
                             bool cambio = false;
                             foreach (RocolaOsPiezaMusica p in l)
                             {

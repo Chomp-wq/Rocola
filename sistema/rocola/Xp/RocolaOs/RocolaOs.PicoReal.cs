@@ -97,7 +97,8 @@ namespace Rocola
                         int k = l[i].LastIndexOf('\t'); double v;
                         if (k > 0 && double.TryParse(l[i].AsSpan(k + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && double.IsFinite(v)) t[l[i].Substring(0, k)] = v;
                     }
-                    if (desde > 0) File.WriteAllLines(ruta, new ArraySegment<string>(l, desde, l.Length - desde));
+                    // (la 65) por su archivo de paso, como las demas tablas: escrita encima, un apagon a la mitad la dejaba vacia o en ceros, y esas canciones habria que medirlas otra vez
+                    if (desde > 0) RocolaOsDueno.Escribe(ruta, string.Join("\n", l, desde, l.Length - desde) + "\n");
                 }
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "leer los picos de verdad", ex); }

@@ -628,7 +628,7 @@ namespace Rocola
             string[] m = null;
             try
             {
-                m = File.Exists(rutaMemoria) ? File.ReadAllLines(rutaMemoria) : null;
+                m = Form1.RocolaOsLeeLineas(rutaMemoria);   // (la 65, K-1: con su .bak si no se puede leer; antes, una lectura fallida y lo aprendido se borraba con lo siguiente)
                 // (si falta o no trae ni un renglon bueno -basura tras un apagon-, el respaldo)
                 if (RocolaOsAdivinaMemoria.Lee(m).Artistas.Count == 0 && File.Exists(rutaMemoria + ".bak"))
                 {

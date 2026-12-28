@@ -25,6 +25,7 @@ namespace Rocola
         private static readonly object cerrojo = new object();
         private static Dictionary<ulong, int> dias = new Dictionary<ulong, int>();   // huella de la ruta -> el dia en que se vio por primera vez (0: ya estaba; no es nuevo)
         private static bool leida, existia, sucia;
+        private static readonly RocolaOsNoPisa lectura = new RocolaOsNoPisa("nuevo");   // (la 65, K-1)
         private static volatile int hoy;                                              // el dia de hoy (se pone al dia cada latido)
         internal static string RutaArchivo;                                           // la pone quien la usa (los datos de la rocola)
 
@@ -37,15 +38,15 @@ namespace Rocola
             for (int i = 0; i < s.Length; i++) { h ^= s[i]; h *= 1099511628211UL; }
             return h;
         }
-        internal static void Reinicia() { lock (cerrojo) { dias = new Dictionary<ulong, int>(); leida = existia = sucia = false; System.Threading.Interlocked.Increment(ref Cambio); } }
+        internal static void Reinicia() { lock (cerrojo) { dias = new Dictionary<ulong, int>(); leida = existia = sucia = false; lectura.Reinicia(); System.Threading.Interlocked.Increment(ref Cambio); } }
         private static void Asegura()
         {
-            if (leida) return;
+            if (!lectura.Toca(leida)) return;   // (la 65, K-1: si no se pudo leer, se lee otra vez; sin eso todos los discos «Nuevo» se apuntaban como viejos)
             leida = true;
             try
             {
-                if (RutaArchivo == null || !File.Exists(RutaArchivo)) return;
-                string[] ls = File.ReadAllLines(RutaArchivo);
+                if (RutaArchivo == null) return;
+                string[] ls = lectura.Lee(RutaArchivo);
                 if (ls.Length == 0 || ls[0].Trim() != "nuevo=1") return;
                 existia = true;
                 for (int i = 1; i < ls.Length; i++)
@@ -73,6 +74,7 @@ namespace Rocola
             lock (cerrojo)
             {
                 Asegura();
+                if (lectura.Mala) return;   // (la 65, K-1) no se sabe si ya estaba: se apunta en el siguiente armado
                 ulong h = Huella(carpeta);
                 if (dias.ContainsKey(h)) return;
                 bool nuevo = existia && relojOk && hoyDia - diaCarpeta < DiasViejaLaCarpeta;
@@ -87,6 +89,7 @@ namespace Rocola
             lock (cerrojo)
             {
                 Asegura();
+                if (lectura.Mala) { lectura.Aparta(RutaArchivo); return; }
                 if (!existia) { existia = true; sucia = true; }
                 if (!sucia || RutaArchivo == null) return;
                 sucia = false; ruta = RutaArchivo; texto = Texto();
@@ -114,7 +117,7 @@ namespace Rocola
             return n;
         }
         // (las pruebas) la tabla de ahora, la cuenta y el que llegaron
-        internal static void CargaPrueba(string ruta) { lock (cerrojo) { RutaArchivo = ruta; leida = false; dias = new Dictionary<ulong, int>(); existia = false; sucia = false; Asegura(); System.Threading.Interlocked.Increment(ref Cambio); } }
+        internal static void CargaPrueba(string ruta) { lock (cerrojo) { RutaArchivo = ruta; leida = false; dias = new Dictionary<ulong, int>(); existia = false; sucia = false; lectura.Reinicia(); Asegura(); System.Threading.Interlocked.Increment(ref Cambio); } }
         internal static bool Existia { get { lock (cerrojo) { return existia; } } }
         internal static void Cierra() { FinEscaneo(); }
         internal static int Total { get { lock (cerrojo) { return dias.Count; } } }

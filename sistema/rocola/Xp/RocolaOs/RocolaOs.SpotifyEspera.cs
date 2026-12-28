@@ -131,17 +131,20 @@ namespace Rocola
         // LOS DATOS DE LAS DE SPOTIFY DE LA FILA, para volver a armarlas tras un apagon o una reapertura (en el estado vivo solo va su direccion)
         private Dictionary<string, string> spDatos; private List<string> spDatosOrden;
         private static string SpDatosArchivo() { return Path.Combine(CarpetaDatos, "rocola_estado_spotify.txt"); }
-        private void SpDatosCarga()
+        private readonly RocolaOsNoPisa spDatosLectura = new RocolaOsNoPisa("spotify"); private bool spDatosDebe; private int spDatosEsperas;   // (la 65, K-1)
+        private void SpDatosCarga(bool ya = false)
         {
-            if (spDatos != null) return;
+            if (!spDatosLectura.Toca(spDatos != null, ya)) return;
+            // (la 65, K-1) lo apuntado mientras no se podia leer va detras de lo de antes; con una lectura fallida, las de Spotify de la fila no volvian al reabrir
+            Dictionary<string, string> vivos = spDatos; List<string> vivosOrden = spDatosOrden;
             spDatos = new Dictionary<string, string>(); spDatosOrden = new List<string>();
             try
             {
-                if (File.Exists(SpDatosArchivo()))
-                    foreach (string l in File.ReadAllLines(SpDatosArchivo()))
-                    { int t = l.IndexOf('\t'); if (t > 0 && !spDatos.ContainsKey(l.Substring(0, t))) { spDatos[l.Substring(0, t)] = l; spDatosOrden.Add(l.Substring(0, t)); } }
+                foreach (string l in spDatosLectura.Lee(SpDatosArchivo()))
+                { int t = l.IndexOf('\t'); if (t > 0 && !spDatos.ContainsKey(l.Substring(0, t))) { spDatos[l.Substring(0, t)] = l; spDatosOrden.Add(l.Substring(0, t)); } }
             }
             catch { }
+            if (vivos != null) foreach (string u in vivosOrden) if (!spDatos.ContainsKey(u)) { spDatos[u] = vivos[u]; spDatosOrden.Add(u); }
         }
         private bool SpDatosApunta(PlayItem it)
         {
@@ -159,7 +162,9 @@ namespace Rocola
             SpDatosCarga();
             bool nuevo = SpDatosApunta(nowPlaying);
             for (int i = 0; i < queue.Count; i++) nuevo |= SpDatosApunta(queue[i]);
-            if (!nuevo) return;
+            if (!nuevo && !spDatosDebe) return;
+            if (!spDatosLectura.Aparta(SpDatosArchivo())) { spDatosDebe = true; return; }
+            spDatosDebe = false;
             StringBuilder sb = new StringBuilder();
             foreach (string u in spDatosOrden) sb.Append(spDatos[u]).Append('\n');
             string texto = sb.ToString(), f = SpDatosArchivo();
@@ -170,7 +175,7 @@ namespace Rocola
         private PlayItem RocolaOsSpRestaura(string uri, bool video)
         {
             if (video || !RocolaOs.Activo || !RocolaOs.Encendida("spotify") || !RocolaOsSpotify.EsUriDeCancion(uri)) return null;
-            SpDatosCarga();
+            SpDatosCarga(); if (spDatosLectura.Mala && spDatosEsperas < 5) { spDatosEsperas++; System.Threading.Thread.Sleep(100); SpDatosCarga(true); }   // (como mucho medio segundo, sean las que sean)
             string l; if (!spDatos.TryGetValue(uri, out l)) return null;
             string[] c = l.Split('\t'); if (c.Length < 8) return null;
             int ms, ex; int.TryParse(c[4], out ms); if (!int.TryParse(c[7], out ex)) ex = 0;

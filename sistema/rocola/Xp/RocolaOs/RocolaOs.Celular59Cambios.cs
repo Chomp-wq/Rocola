@@ -43,17 +43,23 @@ namespace Rocola
         }
         private static void C59CambiosLee()
         {
-            if (c59CambiosLeidos) return;
+            if (!c59CambiosLectura.Toca(c59CambiosLeidos)) return;
             c59CambiosLeidos = true;
-            foreach (string l in C59Lee(C59CambiosArchivo))
+            List<C59Cambio> vivos = c59Cambios.Count > 0 ? new List<C59Cambio>(c59Cambios) : null; c59Cambios.Clear();   // (la 65, K-1: lo movido mientras no se podia leer va detras de lo de antes)
+            foreach (string l in c59CambiosLectura.Lee(C59Ruta(C59CambiosArchivo)))
             {
                 string[] c = l.Split('\t'); long id, t; int a, b;
                 if (c.Length != 9 || !long.TryParse(c[0], out id) || !long.TryParse(c[1], out t) || t < 0 || t > DateTime.MaxValue.Ticks || !int.TryParse(c[6], out a) || !int.TryParse(c[7], out b)) continue;
                 c59Cambios.Add(new C59Cambio { Id = id, Cuando = t, Mando = c[2], Que = c[3], De = c[4], A = c[5], Antes = a, Ahora = b, Puede = c[8] == "1" });
             }
+            if (vivos == null) return;
+            foreach (C59Cambio v in vivos) { v.Id = c59Cambios.Count > 0 ? c59Cambios[c59Cambios.Count - 1].Id + 1 : v.Id; c59Cambios.Add(v); }
+            while (c59Cambios.Count > C59CambiosMax) c59Cambios.RemoveAt(0);
         }
+        private static readonly RocolaOsNoPisa c59CambiosLectura = new RocolaOsNoPisa(RocolaOsTelefono.Nombre);
         private static void C59CambiosGuarda()
         {
+            if (c59CambiosLectura.Mala) { C59CambiosLee(); if (!C59Pisa(c59CambiosLectura, C59CambiosArchivo)) return; }   // (la 65, K-1)
             StringBuilder s = new StringBuilder();
             foreach (C59Cambio c in c59Cambios)
                 s.Append(c.Id).Append('\t').Append(c.Cuando).Append('\t').Append(C59Plano(c.Mando)).Append('\t').Append(C59Plano(c.Que)).Append('\t').Append(C59Plano(c.De)).Append('\t').Append(C59Plano(c.A))

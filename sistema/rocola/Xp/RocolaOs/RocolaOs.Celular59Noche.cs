@@ -20,11 +20,12 @@ namespace Rocola
         private sealed class C59Parejas { internal string Dia = ""; internal int Si, De; internal List<string[]> No = new List<string[]>(); }
         private const string C59ParejasArchivo = "rocola_c59_parejas.txt";
         private List<C59Parejas> c59Parejas; private long c59ParejasVista;
+        private readonly RocolaOsNoPisa c59ParejasLectura = new RocolaOsNoPisa(RocolaOsTelefono.Nombre);   // (la 65, K-1)
         private void C59ParejasLee()
         {
-            if (c59Parejas != null) return;
+            if (!c59ParejasLectura.Toca(c59Parejas != null)) return;
             c59Parejas = new List<C59Parejas>();
-            foreach (string l in C59Lee(C59ParejasArchivo))
+            foreach (string l in c59ParejasLectura.Lee(C59Ruta(C59ParejasArchivo)))
             {
                 string[] c = l.Split('\t'); int a, b;
                 if (c.Length == 4 && c[0] == "N" && int.TryParse(c[2], out a) && int.TryParse(c[3], out b)) c59Parejas.Add(new C59Parejas { Dia = c[1], Si = a, De = b });
@@ -44,6 +45,7 @@ namespace Rocola
         {
             if (SalidaNueva.Anotadas == c59ParejasVista) return;
             C59ParejasLee();
+            if (!C59Pisa(c59ParejasLectura, C59ParejasArchivo)) return;   // (la 65, K-1: sin haber leido las noches de antes no se cuenta ni se guarda; se vuelve a mirar)
             SalidaNueva.SalidaDeCancion[] l = SalidaNueva.SalidasRecientes;
             string dia = AtraccionSemanaDatos.ClaveDia(DateTime.Now); bool cambio = false;
             foreach (SalidaNueva.SalidaDeCancion s in l)

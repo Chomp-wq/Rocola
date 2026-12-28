@@ -49,9 +49,17 @@ namespace Rocola
             get
             {
                 RocolaOsAnuncioDatos d = Volatile.Read(ref datos);
-                if (d != null) return d;
-                lock (cerrojo) { if (datos == null) Volatile.Write(ref datos, Carga()); return datos; }
+                if (d != null && !lectura.Toca(true)) return d;
+                lock (cerrojo) { if (lectura.Toca(datos != null)) Volatile.Write(ref datos, Carga()); return datos; }
             }
+        }
+        // (la 65, K-1) si el anuncio no se pudo leer se vuelve a leer a los 2 s y al cambiarlo; antes no salia hasta reabrir, y cambiar solo la hora borraba el texto
+        private static readonly RocolaOsNoPisa lectura = new RocolaOsNoPisa(RocolaOsTelefono.Nombre);
+        private static RocolaOsAnuncioDatos ParaCambiar()
+        {
+            RocolaOsAnuncioDatos d = Datos;
+            lock (cerrojo) if (lectura.Mala) { Volatile.Write(ref datos, d = Carga()); lectura.Aparta(Ruta, true); }
+            return d;
         }
 
         private static RocolaOsAnuncioDatos Carga()
@@ -60,8 +68,7 @@ namespace Rocola
             try
             {
                 string r = Ruta;
-                if (!File.Exists(r)) return d;
-                foreach (string l in File.ReadAllLines(r, Encoding.UTF8))
+                foreach (string l in lectura.Lee(r))
                 {
                     int e = l.IndexOf('='); if (e <= 0) continue;
                     string k = l.Substring(0, e).Trim(), v = l.Substring(e + 1);
@@ -194,7 +201,7 @@ namespace Rocola
         internal static string Orden(string nombre, Dictionary<string, string> q)
         {
             if (!Activa) return "Los anuncios del bar están apagados en esta rocola.";
-            RocolaOsAnuncioDatos a = Datos, d = new RocolaOsAnuncioDatos { Encendido = a.Encendido, Texto = a.Texto, Dias = a.Dias, Desde = a.Desde, Hasta = a.Hasta };
+            RocolaOsAnuncioDatos a = ParaCambiar(), d = new RocolaOsAnuncioDatos { Encendido = a.Encendido, Texto = a.Texto, Dias = a.Dias, Desde = a.Desde, Hasta = a.Hasta };
             string v; int n;
             if (q.TryGetValue("on", out v)) d.Encendido = v == "1";
             if (q.TryGetValue("texto", out v)) d.Texto = Limpia(v);

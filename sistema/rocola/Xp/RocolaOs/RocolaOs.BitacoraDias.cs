@@ -199,6 +199,16 @@ namespace Rocola
             List<Parte> l = PartesDe(carpeta);   // (la mas nueva primero)
             int quitadas = 0;
             DateTime limite = ahora.AddDays(-Dias);
+            // (la 65) LA HORA MAL, como los respaldos (RespaldoDias.Orden) y las pedidas (Pedidas.Recorta). Adelantada (el BIOS en 2027 o 2038) hacia viejas TODAS las partes y la
+            // primera bitacora que se llenaba las borraba: si por la edad se fuera la mitad o mas, esa vez no (los topes de tamano siguen valiendo). Y con la hora creible, las que
+            // dicen ser de dentro de mas de 2 dias (se guardaron con ella adelantada) van detras de todas: si no, contaban como las mas nuevas para siempre
+            int viejas = 0; foreach (Parte p in l) if (p.Fecha < limite) viejas++;
+            if (viejas > 0 && viejas * 2 >= l.Count) limite = DateTime.MinValue;
+            if (l.Count > 0 && l[0].Fecha > ahora.AddDays(2) && Form1.RocolaOsRelojCreible(ahora))
+            {
+                List<Parte> futuras = l.FindAll(p => p.Fecha > ahora.AddDays(2));
+                l.RemoveAll(p => p.Fecha > ahora.AddDays(2)); l.AddRange(futuras);
+            }
             Dictionary<string, long> porBitacora = new Dictionary<string, long>(StringComparer.Ordinal);
             long todas = 0;
             foreach (Parte p in l)

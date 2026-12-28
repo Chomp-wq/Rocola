@@ -426,7 +426,7 @@ namespace Rocola
                 if (!File.Exists(ruta)) return;
                 long corte = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - RocolaOsInfHistorialMs;
                 int desde = -1;
-                foreach (string r in File.ReadAllLines(ruta, Encoding.UTF8))
+                foreach (string r in RocolaOsLeeLineas(ruta) ?? new string[0])   // (la 65, K-1: con su .bak si no se puede leer; si no, el infinito repetia lo de las ultimas 12 h)
                 {
                     if (r.StartsWith(RocolaOsInfDesdeNavidadTxt, StringComparison.Ordinal)) { if (!int.TryParse(r.Substring(RocolaOsInfDesdeNavidadTxt.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out desde)) desde = -1; continue; }
                     if (r.Length == 0 || r[0] == '#') continue;

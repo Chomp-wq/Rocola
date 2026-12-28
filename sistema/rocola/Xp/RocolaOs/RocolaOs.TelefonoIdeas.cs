@@ -397,6 +397,7 @@ namespace Rocola
         internal const string Archivo = "rocola_perfiles_noche.txt";
         private static readonly object cj = new object();
         private static List<RocolaOsPerfil> lista; private static string ultimo = "";
+        private static readonly RocolaOsNoPisa lectura = new RocolaOsNoPisa(RocolaOsTelefono.Nombre);   // (la 65, K-1)
         private static RocolaOsPerfil[] DeFabrica()
         {
             return new[]
@@ -407,15 +408,19 @@ namespace Rocola
                 new RocolaOsPerfil { K = "limpieza", Nombre = "Limpieza", Vol = 0, Mudo = true, Noche = false, NochePct = 80, Billar = true },
             };
         }
-        private static void Carga()
+        // cambia: se va a cambiar uno. (la 65, K-1) si los de antes no se habian podido leer, se leen ahora mismo; si siguen sin leerse, se apartan y no se pisan
+        // (con una lectura fallida quedaban los de fabrica, y al cambiar uno se perdian los otros tres que habia puesto el dueno)
+        private static void Carga(bool cambia = false)
         {
-            if (lista != null) return;
+            if (!lectura.Toca(lista != null, cambia)) return;
             List<RocolaOsPerfil> l = new List<RocolaOsPerfil>(DeFabrica());
             try
             {
                 string ruta = RocolaOs.Datos(Archivo);
-                if (File.Exists(ruta))
-                    foreach (string linea in File.ReadAllLines(ruta))
+                string[] ls = lectura.Lee(ruta);
+                if (cambia && lectura.Mala) { ls = lectura.Lee(ruta); lectura.Aparta(ruta, true); }
+                if (ls.Length > 0)
+                    foreach (string linea in ls)
                     {
                         string[] c = linea.Split('|');
                         if (c.Length >= 2 && c[0] == "ultimo") { ultimo = c[1]; continue; }
@@ -433,8 +438,8 @@ namespace Rocola
         }
         internal static List<RocolaOsPerfil> Todos() { lock (cj) { Carga(); List<RocolaOsPerfil> r = new List<RocolaOsPerfil>(); foreach (RocolaOsPerfil p in lista) r.Add(p.Copia()); return r; } }
         internal static RocolaOsPerfil De(string k) { lock (cj) { Carga(); RocolaOsPerfil p = lista.Find(x => x.K == k); return p == null ? null : p.Copia(); } }
-        internal static void Guarda(RocolaOsPerfil n, Action<Action> cola = null) { lock (cj) { Carga(); int i = lista.FindIndex(x => x.K == n.K); if (i >= 0) lista[i] = n.Copia(); Escribe(cola); } }
-        internal static void Ultimo(string k, Action<Action> cola = null) { lock (cj) { Carga(); ultimo = k; Escribe(cola); } }
+        internal static void Guarda(RocolaOsPerfil n, Action<Action> cola = null) { lock (cj) { Carga(true); int i = lista.FindIndex(x => x.K == n.K); if (i >= 0) lista[i] = n.Copia(); Escribe(cola); } }
+        internal static void Ultimo(string k, Action<Action> cola = null) { lock (cj) { Carga(true); ultimo = k; Escribe(cola); } }
         private static void Escribe(Action<Action> cola)
         {
             try
@@ -475,6 +480,7 @@ namespace Rocola
         private static readonly object cj = new object();
         private static readonly List<Noche> noches = new List<Noche>();
         private static bool cargado, sucio; private static long guardadoMs = Environment.TickCount64;
+        private static readonly RocolaOsNoPisa lectura = new RocolaOsNoPisa(RocolaOsTelefono.Nombre);   // (la 65, K-1)
         private static readonly Queue<long> cortesRecientes = new Queue<long>();
         private static Noche pendiente;   // (la 55, B3) la salud de una noche que aun no existe (fuera de la lista)
         internal static string CarpetaPrueba;   // (solo pruebas) en vez de la carpeta de datos
@@ -484,12 +490,14 @@ namespace Rocola
         {
             lock (cj)
             {
-                if (cargado) return; cargado = true;
+                if (!lectura.Toca(cargado)) return; cargado = true;
+                // (la 65, K-1) lo contado mientras no se podia leer se junta con lo de antes: antes las 30 noches se borraban con lo siguiente que se guardara
+                List<Noche> vivas = noches.Count > 0 ? new List<Noche>(noches) : null; noches.Clear();
                 try
                 {
-                    string ruta = RutaArchivo;
-                    if (File.Exists(ruta))
-                        foreach (string linea in File.ReadAllLines(ruta))
+                    string[] ls = lectura.Lee(RutaArchivo);
+                    if (ls.Length > 0)
+                        foreach (string linea in ls)
                         {
                             string[] c = linea.Split('|'); int a, b, d, e;
                             if (c.Length < 7 || c[0] != "N") continue;
@@ -511,6 +519,17 @@ namespace Rocola
                         }
                 }
                 catch { }
+                if (vivas == null) return;
+                foreach (Noche v in vivas)
+                {
+                    Noche n = noches.Find(x => x.Dia == v.Dia);
+                    if (n == null) { noches.Add(v); continue; }
+                    n.Sonaron += v.Sonaron; n.Monedas += v.Monedas; n.Devueltas += v.Devueltas; n.Cortes += v.Cortes; n.DesdeTel += v.DesdeTel;
+                    for (int i = 0; i < 24; i++) n.Horas[i] += v.Horas[i];
+                    Junta(n, v);
+                }
+                noches.Sort((a, b) => string.CompareOrdinal(a.Dia, b.Dia));
+                while (noches.Count > 30) noches.RemoveAt(0);
             }
         }
         // la noche de ahora (se crea); null con el reloj mal puesto (no se pisa lo guardado)
@@ -527,7 +546,7 @@ namespace Rocola
                 try
                 {
                     string xp = Path.Combine(CarpetaPrueba ?? Form1.CarpetaDatos, "rocola_noche.txt");
-                    if (File.Exists(xp) && noches.Count == 0)
+                    if (File.Exists(xp) && noches.Count == 0 && !lectura.Mala)
                     {
                         string[] ls = File.ReadAllLines(xp); int suma = 0; bool esHoy = false;
                         foreach (string l in ls)
@@ -660,7 +679,7 @@ namespace Rocola
         // (solo pruebas) el diario como recien abierto, en 'carpeta' (null: la de datos)
         internal static void ReiniciaParaPrueba(string carpeta)
         {
-            lock (cj) { CarpetaPrueba = carpeta; noches.Clear(); cargado = false; sucio = false; pendiente = null; cortesRecientes.Clear(); guardadoMs = Environment.TickCount64; }
+            lock (cj) { CarpetaPrueba = carpeta; noches.Clear(); cargado = false; lectura.Reinicia(); sucio = false; pendiente = null; cortesRecientes.Clear(); guardadoMs = Environment.TickCount64; }
             Volatile.Write(ref sp, null); spMs = long.MinValue / 2;
             estimadasVistas = SalidaNueva.Anotadas; faltanMs = long.MinValue / 2; ultimaNoche = default(DateTime); ultimaMemoria = -1;
         }
@@ -672,6 +691,7 @@ namespace Rocola
             lock (cj)
             {
                 if (!sucio || (!ya && Environment.TickCount64 - guardadoMs < 60000)) return;
+                if (lectura.Mala) { Carga(); if (!lectura.Aparta(RutaArchivo)) return; }   // (la 65, K-1: sin haber leido las noches de antes no se guarda encima)
                 StringBuilder sb = new StringBuilder("# el diario de la noche (la noche cambia a las 8 de la manana): N|dia|sonaron|monedas|devueltas|cortes|canciones por hora de 0 a 23"
                     + "|la pausa mas larga de la limpieza de memoria (ms)|la memoria maxima (MB)|las que faltaban por medir|las que sonaron con la ganancia estimada|la suma y la mas baja"
                     + " de lo que salieron respecto al objetivo (decimas de dB); -1: no se supo; detras, si las hubo: las que puso el telefono y la temperatura mas alta (decimas de grado)\n");
