@@ -334,7 +334,17 @@ namespace Rocola
             Va("todos menos el de en medio, -0,5 de desfase", "S|-500|80|0;0;17500,18000;0;0;", "9.5 13.5 17.5 21.5 25.5 29.5");
             lc = new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 10.0, 10, 10, 22, 26, 30 }, lc.Versos);
             Va("tres a la misma hora y solo se dio el primero: los otros dos se reparten el hueco", "S|0|80|10000,11000,13000;0;0;17000,19000;30000,31000;", "10 13 13.75 17 26 30");
-            lc = new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 10.0, 14, 18, 22, 26, 30 }, lc.Versos);
+            void Otra(params double[] t) { lc = new RocolaOsLetra("/x.mp3", "LRCLIB", true, t, lc.Versos); }
+            Otra(10, 14, 18, 22, 22, 22);
+            Va("los ultimos de la letra a la misma hora, sin dar: uno tras otro", "S|0|80|10000,11000,12000;14000,15000;18000,19000;0;0;", "10 14 18 22 22.68 22.68");
+            Otra(10, 14, 18, 22, 22, 30);
+            Va("sin dar y con su vacio a la misma hora: no lo tapa", "S|0|80|10000,11000,12000;14000,15000;18000,19000;0;30000,31000;", "10 14 18 22 23.35 30");
+            Otra(10, 14, 18, 22, 26, 27);
+            Va("el vacio que espero no atrasa al que sigue", "S|0|80|10000,11000,12000;14000,15000;18000,25000;0;0;", "10 14 18 25 27 27");
+            Otra(10, 14, 18, 18, 26, 30);
+            Va("dos a la misma hora y la IA dio el segundo, mas tarde: el primero cabe antes", "S|0|80|12000,13000,14000;16000,17000;0;21000,22000;32000,33000;", "12 16 20.33 21 28.33 32");
+            Otra(10, 14, 18, 22, 26, 30);
+            Va("la ultima palabra del de antes, 0,3 s", "S|0|80|13000,14000,14010;0;18000,19000;22000,23000;30000,31000;", "13 14.3 18 22 26 30");
             // a media cancion: el que entra tarde trae sus palabras en su hora
             var tarde = new RocolaOsLetra("/x.mp3", "LRCLIB", true, new[] { 14.0, 18, 22, 26, 30, 34 }, lc.Versos);
             var cam = RocolaOsLetraIa.Cambia(tarde, RocolaOsLetraIa.Aplica(lc, null, "S|0|80|10000,11000,12000;13000,17000;17000,20000;22000,23000;30000,31000;"), 14.5);

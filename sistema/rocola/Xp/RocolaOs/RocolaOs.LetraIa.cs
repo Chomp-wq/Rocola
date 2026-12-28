@@ -452,7 +452,7 @@ namespace Rocola
                 {
                     if (!deIa[i])
                     {
-                        double c1 = Vecinos(l.Tiempos, tt, deIa, i, mueve);
+                        double c1 = Vecinos(l, tt, deIa, i, mueve);
                         RocolaOsLetra de = c1 != 0 ? l : bas;   // (corridos de verdad: la de siempre, que creia la letra buena, no sirve)
                         tt[i] = Math.Max(0, de.Tiempos[i] + mueve + c1);
                         RocolaOsLetraPal p = de.Palabras != null && i < de.Palabras.Length ? de.Palabras[i] : null;
@@ -461,22 +461,27 @@ namespace Rocola
                         else { tarde = Math.Max(0, finIa - tt[i]); tt[i] += tarde; }
                     }
                     if (pals[i] != null) finAntes = pals[i].Fin[pals[i].Fin.Length - 1];
-                    if (deIa[i]) { finIa = finAntes; tarde = 0; }
+                    if (deIa[i]) { finIa = finAntes = Math.Max(finAntes, pals[i].Ini[pals[i].Ini.Length - 1] + 0.3); tarde = 0; }   // (que se vea su ultima palabra)
                 }
                 // (en orden, que el dibujo las busca por mitades: primero mandan los versos que dio la IA; lo demas se acomoda entre ellos)
                 double tope = double.MaxValue;
-                for (int i = m - 1; i >= 0; i--) if (deIa[i]) tope = tt[i]; else if (tt[i] > tope) tt[i] = tope;
+                for (int i = m - 1; i >= 0; i--)
+                {
+                    if (deIa[i]) { tope = tt[i]; continue; }
+                    if (i + 1 < m && RocolaOsLetraPalabras.Tokens(l.Versos[i]).Length == 0) tt[i] = Math.Min(tt[i], tt[i + 1]);   // (el vacio que espero no atrasa al que sigue)
+                    if (tt[i] > tope) tt[i] = tope;
+                }
                 for (int i = 1; i < m; i++) if (tt[i] < tt[i - 1]) tt[i] = tt[i - 1];
                 // (la 65) dos o mas sin dar que quedaron empezando a la vez (venian a la misma hora) se reparten el hueco hasta el que sigue, segun sus silabas:
-                // si no, el ultimo tapaba a los demas
+                // si no, el ultimo (o el vacio que los cierra) tapaba a los demas. Al final de la letra no hay quien siga: a 0,3 s por silaba
                 for (int i = 0, j; i < m; i = j)
                 {
                     double todo = 0; bool solos = true;
-                    for (j = i; j < m && tt[j] - tt[i] < 0.05; j++) { double w = RocolaOsLetraPalabras.Peso(RocolaOsLetraPalabras.Tokens(l.Versos[j])); todo += w; if (deIa[j] || w == 0) solos = false; }
-                    if (!solos || j == i + 1 || j >= m) continue;
-                    double t = tt[i], hueco = tt[j] - t;
+                    for (j = i; j < m && tt[j] - tt[i] < 0.05; j++) { double w = RocolaOsLetraPalabras.Peso(RocolaOsLetraPalabras.Tokens(l.Versos[j])); todo += w; if (deIa[j]) solos = false; }
+                    if (!solos || j == i + 1 || todo == 0) continue;
+                    double t = tt[i], fin = j < m ? tt[j] : t + 0.3 * todo, hueco = fin - t;
                     for (int q = i; q + 1 < j; q++)
-                    { double w = RocolaOsLetraPalabras.Peso(RocolaOsLetraPalabras.Tokens(l.Versos[q])); t += Math.Min(hueco * w / todo, 0.6 * w); tt[q + 1] = t; }
+                    { double w = RocolaOsLetraPalabras.Peso(RocolaOsLetraPalabras.Tokens(l.Versos[q])); if (w > 0) t = Math.Min(fin, t + Math.Min(hueco * w / todo, 0.6 * w)); tt[q + 1] = t; }
                 }
                 for (int i = 0; i < m; i++)
                 {
@@ -490,24 +495,27 @@ namespace Rocola
             catch { return null; }
         }
         // LO QUE SE CORRIERON, ademas del desfase, los versos de la IA de alrededor de i: el de antes y el de despues si los dos se fueron para el mismo lado
-        // (en medio, lo que le toque); al principio o al final de la letra, el de en medio de los tres mas cercanos. 0,3 s o menos no cuenta
+        // (en medio, lo que le toque); al principio o al final de la letra, el de en medio de los tres mas cercanos. 0,3 s o menos no cuenta. Y nunca hasta
+        // quedar encima del que sigue (lo tapaba: dos a la misma hora y la IA solo dio el segundo): que quepan antes sus silabas, a 0,3 s
         private const double VecinosMinS = 0.3;
-        private static double Vecinos(double[] t, double[] tt, bool[] deIa, int i, double mueve)
+        private static double Vecinos(RocolaOsLetra l, double[] tt, bool[] deIa, int i, double mueve)
         {
+            double[] t = l.Tiempos;
             int a = i - 1, b = i + 1, m = t.Length;
             while (a >= 0 && !deIa[a]) a--;
             while (b < m && !deIa[b]) b++;
+            double cabe = b < m ? Math.Max(0, tt[b] - 0.3 * RocolaOsLetraPalabras.Peso(RocolaOsLetraPalabras.Tokens(l.Versos[i])) - t[i] - mueve) : double.MaxValue;
             if (a >= 0 && b < m)
             {
                 double x = tt[a] - t[a] - mueve, y = tt[b] - t[b] - mueve;
                 if (x * y <= 0 || Math.Min(Math.Abs(x), Math.Abs(y)) <= VecinosMinS) return 0;
-                return t[b] > t[a] ? x + (y - x) * (t[i] - t[a]) / (t[b] - t[a]) : (x + y) / 2;
+                return Math.Min(cabe, t[b] > t[a] ? x + (y - x) * (t[i] - t[a]) / (t[b] - t[a]) : (x + y) / 2);
             }
             int de = a >= 0 ? a : b, paso = a >= 0 ? -1 : 1, n = 0;
             double p = 0, q = 0, r = 0;
             for (; de >= 0 && de < m && n < 3; de += paso) if (deIa[de]) { r = q; q = p; p = tt[de] - t[de] - mueve; n++; }
             double c = n == 3 ? Math.Max(Math.Min(p, q), Math.Min(Math.Max(p, q), r)) : n == 2 && p * q > 0 ? (Math.Abs(p) < Math.Abs(q) ? p : q) : 0;   // (uno solo no basta)
-            return Math.Abs(c) > VecinosMinS ? c : 0;
+            return Math.Abs(c) > VecinosMinS ? Math.Min(cabe, c) : 0;
         }
         private static RocolaOsLetraPal Movidas(RocolaOsLetraPal p, double d)
         {
