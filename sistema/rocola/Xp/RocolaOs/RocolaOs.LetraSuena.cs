@@ -925,7 +925,15 @@ namespace Rocola
             string artista = !string.IsNullOrEmpty(t.Artist) ? t.Artist : s.Disc != null ? s.Disc.Artist ?? "" : "";
             string disco = !string.IsNullOrEmpty(t.Album) ? t.Album : s.Disc != null && !RocolaOsEsSpotify(s.Disc) ? s.Disc.Name ?? "" : "";
             RocolaOsLetraAlinea.Siguiente(new RocolaOsLetraSuena.Pedido { Ruta = ruta, Titulo = TituloSinPista(t.Title ?? ""), Artista = artista, Disco = disco, Mp3 = ruta,
-                Fundido = saltaSilencios ? crossfadeSec : -1f });   // (la 67: dura lo que va a durar al sonar, sin el silencio del final)
+                Fundido = saltaSilencios ? crossfadeSec : -1f });
+            // (la 67) lo que va a durar al sonar: el lector que ya la espera. Si va a sonar desde Spotify, su MP3 no se abre: no hay a quien esperar
+            if (!RocolaOsLetraAlinea.FaltaAbierta(ruta)) return;
+            if (RutaQueSonaria(ruta) != ruta) RocolaOsLetraAlinea.Abierta(ruta, 0);
+            else if (lookahead != null) lookahead.Cumple(ruta, delegate (IAudioSource r)
+            {
+                try { RocolaOsLetraAlinea.Abierta(ruta, RocolaOsLetraSuena.DuracionDe(ruta, r.TotalTime.TotalSeconds, 0)); } catch { }
+                return true;
+            });
         }
     }
 }

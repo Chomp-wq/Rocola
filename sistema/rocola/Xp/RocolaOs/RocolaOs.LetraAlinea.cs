@@ -251,7 +251,7 @@ namespace Rocola
         {
             string ruta = p != null ? p.Ruta : null;
             if (ruta == rutaSiguiente) return;
-            rutaSiguiente = ruta;
+            abiertaRuta = null; rutaSiguiente = ruta;
             if (p == null || !Va || p.Mp3 == null || RocolaOsCopias.MejorDe(p.Ruta) != null) return;
             lock (cerrojo) siguiente = new Trabajo { Ruta = p.Ruta, Mp3 = p.Mp3, Pedido = p, Siguiente = true };   // (d60: si ya esta medida lo ve el hilo, con SU letra: puede ser otra que la de antes)
             Arranca();
@@ -366,21 +366,24 @@ namespace Rocola
                 {
                     if (ahora.Huella == t.Huella) { ahora = null; return false; }
                     // (la 67) la IA esta oyendo y la otra letra le daria la misma entrada (llegaron las palabras): no se corta. Se queda pendiente: la atiende
-                    // HaceIa mientras espera, o el hilo al acabar (ya con lo de la IA en memoria)
+                    // HaceIa mientras espera, o el hilo al acabar (y vale lo que la IA contesto)
                     if (t.EnIa && ahora.DeIa == t.DeIa) return false;
                 }
                 t.Cedido = true; return true;
             }
         }
-        // (la 67) LA SIGUIENTE SIN MEDIR no tiene aun su mapa de silencios, y al sonar si: se preguntaria a LRCLIB con dos duraciones. Se espera su medida (el
-        // latido la pide al entrar a la cola), con tope, o hasta que empiece a sonar
-        private const int EsperaMapaMs = 60000;
-        private static void EsperaElMapa(Trabajo t)
+        // (la 67) CUANTO VA A DURAR LA SIGUIENTE AL SONAR: lo que dura el lector que el calentador ya abrio para ella (es el que va a sonar, con el silencio del
+        // final cortado o no, segun hubiera medida al abrirlo). Con otra duracion LRCLIB puede contestar otro registro, y la IA media la cancion dos veces. Se
+        // espera a que este abierto (unos segundos), con tope; si no, se calcula (RocolaOsLetraAlineaDuracion)
+        private const int EsperaAbiertaMs = 60000;
+        private static volatile string abiertaRuta; private static volatile int abiertaDura;
+        internal static void Abierta(string ruta, int dura) { abiertaDura = dura; abiertaRuta = ruta; }   // (el latido; 0: no se va a abrir su MP3)
+        internal static bool FaltaAbierta(string ruta) { return ruta == rutaSiguiente && ruta != abiertaRuta; }
+        private static int EsperaAbierta(Trabajo t)
         {
-            MapaSilencios m;
-            for (long fin = Environment.TickCount64 + EsperaMapaMs; Environment.TickCount64 < fin && t.Ruta != rutaAhora && RocolaOsMedidaTrabajo.Trabaja
-                 && !Form1.RocolaOsMapaNuevo(t.Mp3, out m) && Sigue(t); )
-                Thread.Sleep(250);
+            for (long fin = Environment.TickCount64 + EsperaAbiertaMs; t.Ruta != abiertaRuta; Thread.Sleep(250))
+                if (Environment.TickCount64 >= fin || t.Ruta == rutaAhora || !Sigue(t)) return 0;
+            return abiertaDura;
         }
 
         private static void Hace(Trabajo t)
@@ -394,11 +397,16 @@ namespace Rocola
                 if (l == null) l = t.Letra = RocolaOsLetraSuena.DeMemoria(t.Ruta);   // (d60: la que ya se tiene, sin abrir el MP3)
                 if (l == null)
                 {
-                    if (t.Pedido.Fundido >= 0) { midiendo = null; EsperaElMapa(t); midiendo = t.Ruta; }   // (esperando no se mide nada)
+                    int dura = 0;
+                    if (t.Pedido.Fundido >= 0)
+                    {
+                        midiendo = null; dura = EsperaAbierta(t); midiendo = t.Ruta;   // (esperando no se mide nada)
+                        if (t.Ruta == rutaAhora) return;   // (ya suena: su letra se pide con la duracion de verdad y se mide como la que suena)
+                    }
                     if (!Sigue(t)) return;
-                    double dur = Form1.RocolaOsLetraAlineaDuracion(t.Mp3, t.Pedido.Fundido);
-                    if (dur <= 0 || !Sigue(t)) return;
-                    t.Pedido.Duracion = (int)Math.Round(dur);
+                    if (dura <= 0) dura = (int)Math.Round(Form1.RocolaOsLetraAlineaDuracion(t.Mp3, t.Pedido.Fundido));
+                    if (dura <= 0 || !Sigue(t)) return;
+                    t.Pedido.Duracion = dura;
                     l = t.Letra = RocolaOsLetraSuena.BuscaAdelantada(t.Pedido);
                 }
                 if (l == null || !Sirve(l, t.Ruta, false)) return;
