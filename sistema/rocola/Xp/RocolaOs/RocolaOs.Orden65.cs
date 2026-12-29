@@ -424,9 +424,12 @@ namespace Rocola
             }
             else
             {
-                if (tipo >= 0) an = ix.Busca(c, RocolaOsO65PorFiltro, false, tipo);
+                // (la 67) si la busqueda ya trajo aparte las de este tipo, son las mismas de estas dos: no se puntua todo otras dos veces (el celular)
+                B2Analisis ya = tipo >= 0 && an.Aparte != null && an.AparteTipo == tipo ? an : null;
+                if (ya != null) an = new B2Analisis { Ix = ya.Ix, Top = ya.Aparte, HayArtistaCerca = ya.HayArtistaCerca, ArtistaCerca = ya.ArtistaCerca };
+                else if (tipo >= 0) an = ix.Busca(c, RocolaOsO65PorFiltro, false, tipo);
                 int artista;
-                if (tipo >= 0) { B2Analisis a0 = ix.Busca(c, RocolaOsB2Pide, false); orden = RocolaOsBuscador2.ListaFinal(ix, c, a0, RocolaOsB2Mostrar, out artista, out fijas); orden = Array.FindAll(orden, it => items[it].Kind == tipo); } else if (orden == null) orden = RocolaOsBuscador2.ListaFinal(ix, c, an, RocolaOsB2Mostrar, out artista, out fijas);
+                if (tipo >= 0) { B2Analisis a0 = ya ?? ix.Busca(c, RocolaOsB2Pide, false); orden = RocolaOsBuscador2.ListaFinal(ix, c, a0, RocolaOsB2Mostrar, out artista, out fijas); orden = Array.FindAll(orden, it => items[it].Kind == tipo); } else if (orden == null) orden = RocolaOsBuscador2.ListaFinal(ix, c, an, RocolaOsB2Mostrar, out artista, out fijas);
                 Dictionary<int, int> top = new Dictionary<int, int>(an.Top.Length);
                 for (int i = 0; i < an.Top.Length; i++) top[an.Top[i].It] = i;
                 double relA = 1.0, ptsA = 1065;

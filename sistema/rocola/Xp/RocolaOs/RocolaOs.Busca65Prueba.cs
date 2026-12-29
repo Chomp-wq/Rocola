@@ -295,6 +295,13 @@ namespace Rocola
             return mal == 0 && bien > 1000 ? 0 : 1;
         }
 
+        private static bool P65Mismas(B2Hit[] a, B2Hit[] b)
+        {
+            if (a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++) if (a[i].It != b[i].It || a[i].Pts != b[i].Pts || a[i].Rel != b[i].Rel || a[i].Faltan != b[i].Faltan || a[i].Exacto != b[i].Exacto || a[i].EnNombre != b[i].EnNombre) return false;
+            return true;
+        }
+
         internal static int RocolaOsBusca65Probar(string[] args)
         {
             RocolaOsBuscador2.Sincrono = true; RocolaOsBuscador2Apodos.SinArchivo = true; RocolaOsBuscador2.SoloBibliotecaPrueba = false;
@@ -618,6 +625,18 @@ namespace Rocola
                     si("celular" + con + ": la misma pregunta otra vez contesta lo mismo, y «Todo» no cambia con la pestana", igual && mez.Count <= RocolaOsB2Mostrar);
                 }
                 RocolaOsBusca65.PruebaMejor = true; RocolaOsBusca65.PruebaFiltros = true;
+                // las 300 canciones que se sacan en la misma vuelta son las mismas que buscandolas aparte
+                {
+                    B2Indice ix = f.rocolaOsB2Ix; bool igual = true; int cuantas = 0;
+                    foreach (string q in new[] { "viento", "v", "viento de abril", "grupo 7", "otra cosa", "el viento", "lluvia 3", "zzz" })
+                    {
+                        B2Consulta c = RocolaOsBuscador2.Prepara(q);
+                        B2Analisis una = ix.Busca(c, RocolaOsB2Pide, true, -1, 2, RocolaOsO65PorFiltro), a = ix.Busca(c, RocolaOsO65PorFiltro, false, 2), b = ix.Busca(c, RocolaOsB2Pide, false);
+                        B2Hit[] ap = una.Aparte ?? new B2Hit[0]; cuantas += ap.Length;
+                        igual &= P65Mismas(ap, a.Top) && P65Mismas(una.Top, b.Top) && una.Total == b.Total && a.HayArtistaCerca == una.HayArtistaCerca && a.ArtistaCerca.It == una.ArtistaCerca.It && P65Mismas(una.Artistas, b.Artistas) && P65Mismas(una.Otros, b.Otros);
+                    }
+                    si("celular: las canciones sacadas en la misma vuelta son las mismas que buscandolas aparte (" + cuantas + ")", igual && cuantas > 900);
+                }
                 // la falla vieja: las 40 mejores son todas discos y la pestana salia vacia
                 P65 h = P65Arma();
                 for (int i = 0; i < 60; i++) h.Disco("Trio " + i, "Cielo", "Bajo El Cielo Gris", "Lluvia");

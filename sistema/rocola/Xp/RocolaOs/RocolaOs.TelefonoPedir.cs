@@ -427,7 +427,7 @@ namespace Rocola
                         TfYaBuscado yb = null; if (tfYaBuscado != null) tfYaBuscado.TryGetTarget(out yb); int gen67 = RocolaOsBuscador2.Generacion; bool o65 = RocolaOsO65Va, mejor65 = RocolaOsBusca65.VaMejor; long ahora67 = Environment.TickCount64;
                         if (yb != null && yb.Texto == texto && yb.Solo == soloCanciones && yb.Gen == gen67 && ReferenceEquals(yb.Ix, ix) && yb.Fama == rocolaOsB2FamaHuella && yb.O65 == o65 && yb.Mejor == mejor65
                             && ReferenceEquals(yb.PlanRocola, rocolaOsO65Plan) && ahora67 - yb.Ms < 20000) { rocolaOsO65Tel = yb.Plan; return new List<SearchItem>(yb.Lista); }
-                        B2Analisis an = ix.Busca(c, RocolaOsB2Pide, true);
+                        B2Analisis an = ix.Busca(c, RocolaOsB2Pide, true, -1, soloCanciones ? 2 : -1, RocolaOsO65PorFiltro);   // (la 67) con «Canciones», tambien las 300 mejores canciones, de una vez
                         int artista; int[] orden = RocolaOsBuscador2.ListaFinal(ix, c, an, RocolaOsB2Mostrar, out artista);
                         for (int i = 0; i < orden.Length; i++) r.Add(items[orden[i]]);
                         if (RocolaOsO65Va) RocolaOsO65Telefono(texto, ix, items, ref c, ref an, r);   // (la 65) el mismo orden que en la rocola
@@ -460,7 +460,7 @@ namespace Rocola
             if (RocolaOsO65Va && RocolaOsBusca65.VaMejor && rocolaOsO65Tel != null)
                 foreach (C65 x in RocolaOsO65Locales(rocolaOsO65Tel, ix, items, c, an, 2, null)) { if (n >= RocolaOsO65PorFiltro) break; if (ya.Add(x.It)) { r.Add(x.It); n++; } }
             else
-                foreach (B2Hit h in ix.Busca(c, RocolaOsO65PorFiltro, false, 2).Top) { if (n >= RocolaOsO65PorFiltro) break; if (items[h.It].Kind == 2 && ya.Add(items[h.It])) { r.Add(items[h.It]); n++; } }
+                foreach (B2Hit h in an.Aparte ?? ix.Busca(c, RocolaOsO65PorFiltro, false, 2).Top) { if (n >= RocolaOsO65PorFiltro) break; if (items[h.It].Kind == 2 && ya.Add(items[h.It])) { r.Add(items[h.It]); n++; } }
         }
 
         // ================================================================== las ordenes

@@ -29,6 +29,7 @@ namespace Rocola
         internal B2Hit[] Artistas = new B2Hit[0], Otros = new B2Hit[0];   // para sugerir: los que casaron en su NOMBRE, mejores primero
         internal int[] Todos = new int[0]; internal int NTodos;   // todas las que casaron (sus numeros, sin orden: un arreglo que el indice reusa en la siguiente busqueda)
         internal int Tipo0, Tipo1, Tipo2;        // (la 65) cuantas de las que casaron son artistas, discos y canciones (para los botones del filtro)
+        internal B2Hit[] Aparte; internal int AparteTipo = -1;   // (la 67) las mejores solo de un tipo, sacadas en la MISMA vuelta (null: no se pidieron)
         internal static readonly B2Analisis Vacio = new B2Analisis();
     }
 
@@ -403,11 +404,11 @@ namespace Rocola
 
         // LA BUSQUEDA (motor.js busca): las cosas que casan, puntuadas, sin lo dudoso, y lo que hace falta de ellas
         //   topK: cuantas de las mejores se piden en orden; todos: si se pide la lista de todas las que casaron
-        internal B2Analisis Busca(B2Consulta c, int topK, bool todos, int soloTipo = -1)   // (la 65) soloTipo: las mejores solo de ese tipo (el filtro)
+        internal B2Analisis Busca(B2Consulta c, int topK, bool todos, int soloTipo = -1, int aparte = -1, int topAparte = 0)   // (la 65) soloTipo: las mejores solo de ese tipo (el filtro)
         {
-            lock (Cerrojo) { return BuscaYa(c, topK, todos, soloTipo); }
+            lock (Cerrojo) { return BuscaYa(c, topK, todos, soloTipo, aparte, topAparte); }
         }
-        private B2Analisis BuscaYa(B2Consulta c, int topK, bool todos, int soloTipo)
+        private B2Analisis BuscaYa(B2Consulta c, int topK, bool todos, int soloTipo, int aparte, int topAparte)
         {
             int nq = c.Qs.Length;
             if (nq == 0 || N == 0) return B2Analisis.Vacio;
@@ -480,6 +481,9 @@ namespace Rocola
             B2Hit[] top = new B2Hit[Math.Min(topK, nh)]; int ntop = 0;
             B2Hit[] arts = new B2Hit[12], otros = new B2Hit[12]; int na = 0, no = 0, cerca = -1;
             if (cortoTop.Length < top.Length) cortoTop = new int[Math.Max(64, top.Length)];
+            // (la 67) aparte: ademas, las `topAparte` mejores de ese tipo, sin puntuar todo otra vez (la pestana «Canciones» del celular); lo demas sale igual
+            B2Hit[] ap = aparte >= 0 && !PruebaVieja ? new B2Hit[Math.Min(topAparte, nh)] : null; int nap = 0;
+            if (ap != null && cortoAparte.Length < ap.Length) cortoAparte = new int[ap.Length];
             int[] lista = null; if (todos) { if (todosBuf == null || todosBuf.Length < nh) todosBuf = new int[Math.Max(64, nh + nh / 2)]; lista = todosBuf; }
             for (int h = 0; h < nh; h++)
             {
@@ -494,6 +498,7 @@ namespace Rocola
                     byte tx = Tipo[hIt[h]];
                     if (tx == 2) r.Tipo2++; else if (tx == 1) r.Tipo1++; else r.Tipo0++;
                     if (top.Length > 0 && (soloTipo < 0 || tx == soloTipo)) InsertaN(cortoTop, top.Length, ref ntop, h);
+                    if (ap != null && tx == aparte && ap.Length > 0) InsertaN(cortoAparte, ap.Length, ref nap, h);
                     if (((hFlag[h] >> 1) & 63) > 0) { if (tx == 0) InsertaN(cortoArts, arts.Length, ref na, h); else InsertaN(cortoOtros, otros.Length, ref no, h); }
                     if (tx == 0 && hRel[h] >= 0.9 && (cerca < 0 || Mejor(hIt[h], hPts[h], hIt[cerca], hPts[cerca]))) cerca = h;
                     continue;
@@ -510,6 +515,7 @@ namespace Rocola
             if (!PruebaVieja)
             {
                 for (int i = 0; i < ntop; i++) top[i] = Hit(cortoTop[i]);
+                if (ap != null) { for (int i = 0; i < nap; i++) ap[i] = Hit(cortoAparte[i]); r.Aparte = Corta(ap, nap); r.AparteTipo = aparte; }
                 for (int i = 0; i < na; i++) arts[i] = Hit(cortoArts[i]);
                 for (int i = 0; i < no; i++) otros[i] = Hit(cortoOtros[i]);
                 if (cerca >= 0) { r.ArtistaCerca = Hit(cerca); r.HayArtistaCerca = true; }
@@ -552,7 +558,7 @@ namespace Rocola
         // (la 65) la lista corta de numeros: el mismo orden que Inserta (Mejor nunca empata: al final decide el numero de la cosa), buscando el lugar por
         // mitades (7 comparaciones y no 64: a puntos iguales se comparan los nombres). Bajo el Cerrojo de Busca, como todo lo de aqui
         internal static bool PruebaVieja;   // (--prueba-busca65 igual: la forma de antes, para compararlas)
-        private int[] cortoTop = new int[64];
+        private int[] cortoTop = new int[64], cortoAparte = new int[0];
         private readonly int[] cortoArts = new int[12], cortoOtros = new int[12];
         private void InsertaN(int[] l, int cap, ref int n, int h)
         {
