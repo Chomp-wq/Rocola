@@ -129,6 +129,7 @@ namespace Rocola
         {
             if (!RocolaOsCadenasNuevas.Suena || path == null) return null;
             // P3 (28-11-2026): la mejor copia de esta, si la hay (RocolaOs.CadenaNuevaCopias.cs); P10: con la rocola callada, esperar su medida
+            RocolaOsEsperaLasDelSonido(path);   // (la 67) la primera, con las tablas ya leidas (RocolaOs.Arranque67.cs)
             string copia = RocolaOsCopiaAlAbrir(path);
             RocolaOsEsperaLaMedida(path, copia ?? path);
             if (copia != null) { IAudioSource c = RocolaOsAbreCopia(path, copia); if (c != null) return c; }

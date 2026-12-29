@@ -84,5 +84,34 @@ namespace Rocola
             if (!rocolaOsResto || !statsDirty) return;
             try { statsDirty = false; SaveStats(false); WaitDataWrites(5000); } catch { }
         }
+
+        // LA PRIMERA CANCION NO EMPIEZA SIN SUS TABLAS. Lo que sonaba se reanuda en cuanto se publica la biblioteca, y las tablas de Rocola OS de las que sale como
+        // suena (copias, medidas, fichas) las lee otro hilo, de fondo: si aun no estaban, una cancion YA MEDIDA empezaba con la estimacion (14 dB mas baja en el
+        // banco). Pasaba a veces en la 66, y ahora que la biblioteca llega antes pasaria mas. Se espera en el hilo que ABRE la cancion (como P10,
+        // RocolaOs.CadenaNuevaEspera.cs), nunca en la pantalla, y con su mismo tope; ya leidas, no cuesta nada.
+        private void RocolaOsEsperaLasDelSonido(string ruta)
+        {
+            try
+            {
+                if (RocolaOs.EnLaPantalla || audioOpeningForMeasurement || RocolaOsEsperaMs <= 0 || !RocolaOsMedidaTrabajo.Trabaja || sonoAntes != null) return;
+                PlayItem np = nowPlaying;
+                if (np == null || np.IsVideo || np.Song == null || !string.Equals(np.Song.Path, ruta, StringComparison.Ordinal)) return;
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); string falta, primera = null;
+                while ((falta = RocolaOsFaltaDelSonido(ruta)) != null && RocolaOs.Ms(t0) < RocolaOsEsperaMs && ReferenceEquals(nowPlaying, np) && !startupClosing)
+                { if (primera == null) primera = falta; Thread.Sleep(10); }
+                if (primera != null) RocolaOsCadenasNuevas.Apunta("la primera cancion espero a que se leyeran " + primera + ": " + ((int)RocolaOs.Ms(t0)).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " ms" + (falta != null ? " (aun faltan " + falta + ": empieza con lo que hay)" : ""));
+            }
+            catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "esperar las tablas del sonido", ex); }
+        }
+        private string RocolaOsFaltaDelSonido(string ruta)
+        {
+            if (RocolaOsCopias.Va && !RocolaOsCopias.Leida) return "las copias";
+            if (!RocolaOsMedidaTabla.Cargada) return "las medidas";
+            if (!RocolaOsFichas.Cargada) return "las fichas";
+            char cad = localAuto ? 'B' : 'A';   // (una sin medir: lo aprendido de la biblioteca, por si no cabe medirla rapido)
+            if (RocolaOsMedidaTabla.Cuantas >= RocolaOsAprendida.Minimo && RocolaOsMedidaTabla.Valida(ruta, cad) == null && RocolaOsAprendidaDe(cad) == null && Volatile.Read(ref rocolaOsAprendidaCalculando) != 0) return "lo aprendido";
+            return null;
+        }
     }
 }
