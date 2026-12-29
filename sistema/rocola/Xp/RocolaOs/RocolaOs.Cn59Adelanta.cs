@@ -58,7 +58,7 @@ namespace Rocola
                 bool sigue = false;
                 try
                 {
-                    if (arranqueEnEspera && !startupClosing)
+                    if ((arranqueEnEspera || rocolaOsResto) && !startupClosing)
                     {
                         VigiaPantalla.Hace("el arranque: compilar los programas del cielo");
                         if (t0 == 0) { t0 = System.Diagnostics.Stopwatch.GetTimestamp(); RocolaOsCnDatos.Pide(); }
