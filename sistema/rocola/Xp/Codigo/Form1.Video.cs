@@ -1786,7 +1786,7 @@ namespace Rocola
             // la corriente de golpe y no corre NADA de esto: el archivo SOBREVIVE y, al volver la luz, la rocola
             // REANUDA (creditos + cola). Es decir, la sola presencia del archivo al arrancar delata que fue apagon.
             // Si ni siquiera publicamos los datos iniciales, conservar tambien el estado anterior.
-            if (!startupReadPending && (e == RazonCierre.WindowsShutDown || e == RazonCierre.UserClosing))   // EN LINUX: e.CloseReason == CloseReason.X -> e == RazonCierre.X (la razon llega tal cual)
+            if ((!startupReadPending || RocolaOs.Activo) && (e == RazonCierre.WindowsShutDown || e == RazonCierre.UserClosing))   // ROCOLA OS g3500: (XP) if (!startupReadPending && (e == RazonCierre.WindowsShutDown || e == RazonCierre.UserClosing)) — (la 67) el boton de encendido borra los creditos guardados tambien si se aprieta mientras se leen las tablas (como siempre; antes se quedaban) | EN LINUX: e.CloseReason == CloseReason.X -> e == RazonCierre.X (la razon llega tal cual)
                 BorraEstado();
             else WaitDataWrites(15000);   // cierre por otra causa: que el ultimo estado encargado llegue al disco
 #if ROCOLA_GPU
