@@ -74,7 +74,7 @@ namespace Rocola
         private void ScanLibraryCore(object sender, DoWorkEventArgs e)
         {
             List<string> roots = (List<string>)e.Argument;
-            lastFreshRootSig = null;
+            lastFreshRootSig = null; RocolaOsArr68Empieza(roots);   // ROCOLA OS g3980: (XP) lastFreshRootSig = null; — (la 68) la primera lectura de la sesion, y la tabla de archivos del disco leida de corrido (RocolaOs/RocolaOs.Arranque68.cs, RocolaOs.Mft68.cs)
             // CACHE DE BIBLIOTECA: si es valido, evita las DOS caminatas del disco (en HDD eran minutos).
             List<Track> ctk; List<string> cvd; Dictionary<string, string> ccv;
             string sigObservada;
