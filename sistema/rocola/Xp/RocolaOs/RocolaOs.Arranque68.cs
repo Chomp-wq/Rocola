@@ -1,10 +1,11 @@
 // ROCOLA OS (la 68, arranque) LA PARED SIN ESPERAR A MIRAR TODO EL DISCO. Con la biblioteca del bar, comprobar que la guardada sigue valiendo (un lstat por cada
-// uno de los 126 000 archivos) era casi todo el tiempo hasta poder pedir. En el hilo que lee la biblioteca:
+// uno de los 126 000 archivos) era casi todo el tiempo hasta poder pedir. Tres cosas, las tres en el hilo que lee la biblioteca:
 //   1. Antes de comprobar, la tabla de archivos del disco se lee de corrido (RocolaOs.Mft68.cs).
 //   2. LA PRIMERA LECTURA DE LA SESION: si las carpetas estan como la ultima vez que se comprobo todo (rocola_carpetas68.txt: ruta y fecha de cada una) y el disco
 //      es de un tipo que cambia la fecha de la carpeta al entrar o salir un archivo, se publica ya la biblioteca guardada y la comprobacion de cada archivo se hace
 //      despues, de fondo. Si alguna carpeta no cuadra, se comprueba antes, como siempre: la pared de ayer no se ensena. Si lo de fondo ve que solo cambio algun archivo
 //      por dentro, se guarda la firma nueva sin releer; si cambiaron los nombres o el numero, se lee otra vez cuando la rocola este libre.
+//   3. El dia que la musica cambio, la vuelta final del recorrido mira solo las fechas de las carpetas (la memoria del recorrido alcanza para todas, EscaneoMemo.cs).
 // Si lo que se reanuda tras un apagon es de Spotify, la publicacion espera a que Spotify este listo (como mucho hasta los 18 s de abrir, lo que tardaba antes).
 // ROCOLA_ARR68=0 quita lo de publicar antes (pruebas).
 using System;
@@ -44,6 +45,8 @@ namespace Rocola
         {
             if (!RocolaOs.Activo) return;
             rocolaOsCarpetasDeAntes = RocolaOsFirmaColectadas();
+            ScanDirectoryMemo m = scanDirectoryMemo;   // (lo que ocupa la memoria del recorrido; se suelta al acabar de leer la biblioteca, Scanner_DoWork)
+            if (m != null && m.Paths > 0) RocolaOs.Apunta("arr68", "memoria del recorrido: " + m.Paths + " rutas, unos " + (m.Bytes >> 20) + " MB, mientras se lee la biblioteca");
         }
 
         // g (TryLoadLibraryCache) la firma con la que se compara la guardada: la suya, si se puede publicar ya; si no, la del disco, como siempre
@@ -171,14 +174,21 @@ namespace Rocola
             catch (Exception ex) { RocolaOs.Falla("arr68", "esperar a Spotify", ex); }
         }
 
-        // g (ScanLibraryCore, la segunda firma del disco recien recorrido)
+        // g (ScanLibraryCore, la segunda firma del disco recien recorrido) si las carpetas siguen con las fechas de la primera, nada entro ni salio: es la misma
         private string RocolaOsFirmaFinal(List<string> roots, string sigAntes)
         {
             if (!RocolaOs.Activo) return RootsSig(roots);
             rocolaOsArr68PorVer = null; rocolaOsArr68Vistas = null; rocolaOsArr68Pronto = false;   // (se recorrio el disco: nada queda por comprobar)
-            rocolaOsCarpetasDeAntes = null;
-            RocolaOsFirmaColecta(); string sig = RootsSig(roots);
-            if (sig == sigAntes) RocolaOsCarpetasGuarda(sig, RocolaOsFirmaColectadas());
+            List<KeyValuePair<string, long>> l = rocolaOsCarpetasDeAntes; rocolaOsCarpetasDeAntes = null;
+            string sig = null; string por;
+            if (sigAntes != null && l != null && RocolaOsDiscosConFechas(roots, out por))
+            {
+                bool igual = true;
+                foreach (KeyValuePair<string, long> x in l) if (Directory.GetLastWriteTimeUtc(x.Key).Ticks != x.Value) { igual = false; break; }
+                if (igual) sig = sigAntes;
+            }
+            if (sig == null) { RocolaOsFirmaColecta(); sig = RootsSig(roots); l = RocolaOsFirmaColectadas(); }
+            if (sig == sigAntes) RocolaOsCarpetasGuarda(sig, l);
             return sig;
         }
 
