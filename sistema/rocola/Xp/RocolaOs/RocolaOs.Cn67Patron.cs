@@ -5,6 +5,7 @@
 // 105 mas brillantes», que caian amontonadas: de las que quedan a la vista se escogen pocas y separadas, y solo esas se mandan a la tarjeta.
 // Clave «cielo_patron» (1 de fabrica; 0: el cielo de la 66, igual). La perilla «patron» de XP dice cada cuanto: un minuto, tres o nunca.
 using System;
+using System.Runtime.Intrinsics;
 
 namespace Rocola
 {
@@ -72,20 +73,12 @@ namespace Rocola
             int tope = e.Length / 4, n = 0;
             if (mags.Length < tope) { mags = new float[tope]; xs = new float[tope]; ys = new float[tope]; quien = new int[tope]; }
             float[] g = u.In;
-            for (int i = 0; i < tope; i++)
+            if (fila.Length < tope) fila = new int[tope];   // (una vez; lo mas que se ha visto a la vista son 268)
+            int k = RocolaOsCnRumbos.De(e).AlaVista(g, cam, .03f, .97f, .38f, .97f, fila, xs, ys);
+            for (int q = 0; q < k; q++)
             {
-                float ra = e[i * 4], de = e[i * 4 + 1];
-                if (ra > 6.2832f) continue;
-                float dx = MathF.Cos(de) * MathF.Cos(ra), dy = MathF.Cos(de) * MathF.Sin(ra), dz = MathF.Sin(de);
-                float vy = g[1] * dx + g[4] * dy + g[7] * dz;
-                if (vy < .08f) continue;
-                float vx = g[0] * dx + g[3] * dy + g[6] * dz, vz = g[2] * dx + g[5] * dy + g[8] * dz, cz = vz * cam[3] + vy * cam[2];
-                if (cz < .05f) continue;
-                float qx = vx / cz / cam[0] + .5f, qy = (vy * cam[3] - vz * cam[2]) / cz / cam[1] + .5f;
-                if (qx < .03f || qx > .97f || qy < .38f || qy > .97f) continue;
-                mags[n] = e[i * 4 + 2]; xs[n] = qx * 1.25f; ys[n] = qy; quien[n] = n; n++;
-                // (la fila de cada una, junto a su lugar)
-                fila[n - 1 < fila.Length ? n - 1 : Crece(n)] = i;
+                int i = fila[q]; if (e[i * 4] > 6.2832f) continue;
+                mags[n] = e[i * 4 + 2]; xs[n] = xs[q] * 1.25f; ys[n] = ys[q]; quien[n] = n; fila[n] = i; n++;   // (la fila de cada una, junto a su lugar)
             }
             new Span<float>(mags, 0, n).Sort(new Span<int>(quien, 0, n), PorMagnitud);
             int ya = 0;
@@ -94,7 +87,7 @@ namespace Rocola
             u.N = ya; u.Subir = true;
         }
         private static int[] fila = new int[1024];
-        private static int Crece(int n) { Array.Resize(ref fila, Math.Max(n, fila.Length * 2)); return n - 1; }
+        internal static float[] Prueba(float[] e, float[] giro, float[] cam, out int n) { Uno u = new Uno(0); Array.Copy(giro, u.In, 9); Escoge(e, u, cam); n = u.N; return u.Sale; }   // (--prueba-cielo67)
         private static readonly Comparison<float> PorMagnitud = (p, q) => p.CompareTo(q);
         private static void Toma(float[] e, Uno u, int n, ref int ya, int hasta, float lejos, float suelo, float m0, float m1)
         {
@@ -120,5 +113,44 @@ namespace Rocola
         internal static double Lactea { get { return Queda(.72, .50); } }
         internal static double Pulso { get { return Queda(.45, .25); } }
         private static double Queda(double uno, double dos) { return Limpio <= 0 ? 1 : 1 + ((Limpio == 1 ? uno : dos) - 1) * Musica; }
+    }
+
+    // HACIA DONDE CAE CADA ESTRELLA CANDIDATA (el punto de la esfera de su rumbo y su altura): antes, cuatro o cinco senos por cada una de las 4 000, todas de una vez en
+    // el hilo de la pantalla, en el cuadro en que cambiaba el patron. Se hace una vez al leer los datos (hilo de fondo) y aqui solo se gira y se mira si queda a la
+    // vista, de cuatro en cuatro, con las mismas cuentas en float y en el mismo orden. (Escoger un patron: de 87 a 18 us aqui, de una vez en un cuadro)
+    internal sealed unsafe class RocolaOsCnRumbos
+    {
+        private float[] de; private float[] x, y, z; private int n;
+        private static volatile RocolaOsCnRumbos hecho;
+        internal static RocolaOsCnRumbos De(float[] e)
+        {
+            RocolaOsCnRumbos r = hecho; if (r != null && ReferenceEquals(r.de, e)) return r;
+            int n = e.Length / 4, m = RocolaOsCuentas.De4(n); r = new RocolaOsCnRumbos { de = e, n = n, x = new float[m], y = new float[m], z = new float[m] };
+            for (int i = 0; i < n; i++) { float ra = e[i * 4], d = e[i * 4 + 1]; r.x[i] = MathF.Cos(d) * MathF.Cos(ra); r.y[i] = MathF.Cos(d) * MathF.Sin(ra); r.z[i] = MathF.Sin(d); }
+            hecho = r; return r;
+        }
+        // las que caen en la pantalla entre x0..x1 y y0..y1: su lugar en la lista y donde quedan. (cual, sx y sy: con lugar para todas)
+        internal int AlaVista(float[] g, float[] cam, float x0, float x1, float y0, float y1, int[] cual, float[] sx, float[] sy)
+        {
+            int k = 0; if (cual.Length < n || sx.Length < n || sy.Length < n) throw new ArgumentException("no caben");
+            Vector128<float> g0 = Vector128.Create(g[0]), g1 = Vector128.Create(g[1]), g2 = Vector128.Create(g[2]), g3 = Vector128.Create(g[3]), g4 = Vector128.Create(g[4]), g5 = Vector128.Create(g[5]), g6 = Vector128.Create(g[6]), g7 = Vector128.Create(g[7]), g8 = Vector128.Create(g[8]);
+            Vector128<float> c0 = Vector128.Create(cam[0]), c1 = Vector128.Create(cam[1]), c2 = Vector128.Create(cam[2]), c3 = Vector128.Create(cam[3]), me = Vector128.Create(.5f), vMin = Vector128.Create(.08f), cMin = Vector128.Create(.05f);
+            Vector128<float> a0 = Vector128.Create(x0), a1 = Vector128.Create(x1), b0 = Vector128.Create(y0), b1 = Vector128.Create(y1);
+            float* qx = stackalloc float[4], qy = stackalloc float[4];
+            fixed (float* px = x, py = y, pz = z)
+                for (int i = 0; i < n; i += 4)
+                {
+                    Vector128<float> dx = Vector128.Load(px + i), dy = Vector128.Load(py + i), dz = Vector128.Load(pz + i);
+                    Vector128<float> vy = g1 * dx + g4 * dy + g7 * dz, no = Vector128.LessThan(vy, vMin);
+                    if (no.ExtractMostSignificantBits() == 15) continue;
+                    Vector128<float> vx = g0 * dx + g3 * dy + g6 * dz, vz = g2 * dx + g5 * dy + g8 * dz, cz = vz * c3 + vy * c2;
+                    Vector128<float> ex = vx / cz / c0 + me, ey = (vy * c3 - vz * c2) / cz / c1 + me;
+                    no |= Vector128.LessThan(cz, cMin) | Vector128.LessThan(ex, a0) | Vector128.GreaterThan(ex, a1) | Vector128.LessThan(ey, b0) | Vector128.GreaterThan(ey, b1);
+                    uint si = ~no.ExtractMostSignificantBits() & 15; if (si == 0) continue;
+                    ex.Store(qx); ey.Store(qy);
+                    for (int j = 0; j < 4 && i + j < n; j++) if ((si >> j & 1) != 0) { cual[k] = i + j; sx[k] = qx[j]; sy[k] = qy[j]; k++; }
+                }
+            return k;
+        }
     }
 }

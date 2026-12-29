@@ -65,7 +65,7 @@ namespace Rocola
                 d.Rizo = RizoDe(d.Mapa, d.MapaW, d.MapaH);
                 d.Lactea = Imagen("cn-lactea.webp", out d.LacteaW, out d.LacteaH);
                 EstrellasDe(d); d.Rumbos = RocolaOsCnLista.RumbosDe(d.Estrellas, d.Todas);
-                d.Grandes = RocolaOsCnGrandes.Arma(d.Estrellas, d.Catalogo);
+                d.Grandes = RocolaOsCnGrandes.Arma(d.Estrellas, d.Catalogo); RocolaOsCnRumbos.De(d.Grandes);   // (la 67: hacia donde cae cada una, aqui atras y no al cambiar de patron)
                 Listos = d;
             }
             catch (Exception ex) { Fallo = true; RocolaOs.Falla("cielo nuevo", "abrir sus datos (queda el cielo de antes)", ex); }
