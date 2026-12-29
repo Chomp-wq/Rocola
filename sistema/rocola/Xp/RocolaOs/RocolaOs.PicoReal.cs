@@ -141,6 +141,35 @@ namespace Rocola
         }
         // ¿ya se pidio medir esta? (una vez por cada cancion y huella)
         internal static bool PideMedir(string clave) { lock (cerrojo) return pedidas.Add(clave); }
+        // (la 67) LO QUE HOY HACE FALTA. Lo pedido espera su turno en el hilo de fondo (cada cancion son segundos de procesador): si mientras tanto las
+        // barras cambiaron o la cancion salio de la cola, ya no sirve y se suelta. Y con las barras moviendose no se pide nada: se espera a la mirada siguiente.
+        private static HashSet<string> vigentes;                                 // «ruta|huella» de la ultima mirada a la cola
+        private static Dictionary<string, string> vistas = new Dictionary<string, string>(StringComparer.Ordinal);   // ruta -> huella (solo el hilo de la pantalla)
+        private static int versionVista = -1;
+        // (en la pantalla) apunta la mirada; true: las barras y los ajustes estan quietos desde la anterior
+        internal static bool Mirada(List<KeyValuePair<string, string>> cola, int version)
+        {
+            bool quietas = versionVista < 0 || version == versionVista;
+            Dictionary<string, string> v = new Dictionary<string, string>(StringComparer.Ordinal);
+            HashSet<string> s = new HashSet<string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> c in cola)
+            {
+                string antes;
+                if (vistas.TryGetValue(c.Key, out antes) && antes != c.Value) quietas = false;
+                v[c.Key] = c.Value; s.Add(c.Key + "|" + c.Value);
+            }
+            vistas = v; versionVista = version;
+            Volatile.Write(ref vigentes, s);
+            return quietas;
+        }
+        // (en el hilo de fondo, antes de medir) false: ya no hace falta; se olvida que se pidio, para poder pedirla otra vez
+        internal static bool SigueVigente(string clave)
+        {
+            HashSet<string> s = Volatile.Read(ref vigentes);
+            if (s == null || s.Contains(clave)) return true;
+            lock (cerrojo) pedidas.Remove(clave);
+            return false;
+        }
         internal static int Pendientes { get { ConcurrentQueue<Action> q = trabajos; return q == null ? 0 : q.Count; } }
     }
 
@@ -168,6 +197,8 @@ namespace Rocola
             if (ahora - rocolaOsPicoMiradoMs < 5000) return;
             rocolaOsPicoMiradoMs = ahora;
             if (RocolaOsEqAutoDeNoche()) return;   // de noche no se usa
+            List<KeyValuePair<string, string>> cola = new List<KeyValuePair<string, string>>(8);
+            List<(string Ruta, string Huella, RocolaOsReceta R, int[] Eq)> van = new List<(string, string, RocolaOsReceta, int[])>(8);
             for (int i = 0; i < queue.Count && i < 8; i++)
             {
                 PlayItem it = queue[i];
@@ -175,10 +206,17 @@ namespace Rocola
                 RocolaOsReceta r = RocolaOsPicoReceta(it.Song.Path);
                 if (r == null) continue;
                 int[] eq = RocolaOsEqBarras(r);
-                string h = RocolaOsPicoReal.Huella(r, eq), ruta = it.Song.Path;
-                if (RocolaOsPicoReal.Hay(ruta, h) || !RocolaOsPicoReal.PideMedir(ruta + "|" + h)) continue;
+                string h = RocolaOsPicoReal.Huella(r, eq);
+                cola.Add(new KeyValuePair<string, string>(it.Song.Path, h)); van.Add((it.Song.Path, h, r, eq));
+            }
+            if (!RocolaOsPicoReal.Mirada(cola, RocolaOsVivo.Version)) return;   // (la 67) las barras se estan moviendo
+            foreach ((string ruta, string h, RocolaOsReceta r, int[] eq) in van)
+            {
+                string clave = ruta + "|" + h;
+                if (RocolaOsPicoReal.Hay(ruta, h) || !RocolaOsPicoReal.PideMedir(clave)) continue;
                 RocolaOsPicoReal.Pide(delegate
                 {
+                    if (!RocolaOsPicoReal.SigueVigente(clave)) return;   // (la 67) barras viejas o ya no esta en la cola
                     RocolaOsPicoReal.Carga();
                     if (RocolaOsPicoReal.Hay(ruta, h)) return;
                     double tp = RocolaOsPicoMide(ruta, r, eq);
