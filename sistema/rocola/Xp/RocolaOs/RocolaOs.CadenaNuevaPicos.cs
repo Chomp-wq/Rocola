@@ -89,6 +89,23 @@ namespace Rocola
             return Math.Max(1.0, suma);
         }
 
+        // LO QUE SOLO DEPENDE DE LA CURVA Y LA FRECUENCIA (L1 y la preganancia): las ultimas ocho, tal cual salieron. La cuenta de un disco las pedia dos
+        // veces por cada pista (15 000 muestras por 10 filtros). Se publica entera de una vez (la leen tambien otros hilos, sin cerrojo).
+        private sealed class CurvaContada { internal int[] M; internal int Tasa; internal double L1, Pre; }
+        private static readonly CurvaContada[] curvas = new CurvaContada[8];
+        private static int curvaSig;
+        private static void L1Pre(int[] medios, int tasa, out double l1, out double pre)
+        {
+            for (int i = 0; i < curvas.Length; i++)
+            {
+                CurvaContada c = System.Threading.Volatile.Read(ref curvas[i]);
+                if (c != null && c.Tasa == tasa && c.M.AsSpan().SequenceEqual(medios)) { l1 = c.L1; pre = c.Pre; return; }
+            }
+            int[] copia = medios == null ? new int[0] : (int[])medios.Clone();
+            l1 = L1(copia, tasa); pre = EcualizadorDueno.PreganDb(copia, tasa);
+            System.Threading.Volatile.Write(ref curvas[(System.Threading.Interlocked.Increment(ref curvaSig) & 0x7fffffff) % curvas.Length], new CurvaContada { M = copia, Tasa = tasa, L1 = l1, Pre = pre });
+        }
+
         // CUANTO SUBE (dB, 0 o mas) EL PICO REAL de una cancion con pico real tpDb con la curva 'medios' (medios de dB). 'picos': los de sus sondas
         // (dBFS, medidos con su pico real tpDb) o null; 'tipicos': los de la biblioteca, relativos a su pico real (dB), o null. Puro.
         internal static double SubeDb(int[] medios, int tasa, double tpDb, float[] picos, float[] tipicos)
@@ -96,7 +113,7 @@ namespace Rocola
             bool sube = false;
             if (medios != null) for (int b = 0; b < EcualizadorDueno.Bandas && b < medios.Length; b++) if (medios[b] > 0 && EcualizadorDueno.Vale(b, tasa)) { sube = true; break; }
             if (!sube) return 0.0;   // (solo bajar: como hasta hoy, no se le suma nada)
-            double l1 = Math.Min(20.0 * Math.Log10(L1(medios, tasa)), -EcualizadorDueno.PreganDb(medios, tasa) + MargenMaximoDb);
+            double l1, pre; L1Pre(medios, tasa, out l1, out pre); l1 = Math.Min(20.0 * Math.Log10(l1), -pre + MargenMaximoDb);
             double t = Math.Pow(10.0, tpDb / 20.0);
             bool conPicos = picos != null && picos.Length >= EcualizadorDueno.Bandas, conTipicos = !conPicos && tipicos != null && tipicos.Length >= EcualizadorDueno.Bandas;
             if (!(t > 0) || (!conPicos && !conTipicos)) return Math.Max(0.0, l1);

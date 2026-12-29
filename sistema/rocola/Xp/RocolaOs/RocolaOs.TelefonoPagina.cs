@@ -37,7 +37,7 @@ namespace Rocola
                         using (SKPaint p = new SKPaint { IsAntialias = true })
                         {
                             // la pastilla ambar de fondo, un disco negro con surcos y su etiqueta
-                            p.Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(lado, lado), new[] { new SKColor(255, 196, 107), new SKColor(224, 86, 43) }, null, SKShaderTileMode.Clamp);
+                            using (SKShader fondo = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(lado, lado), new[] { new SKColor(255, 196, 107), new SKColor(224, 86, 43) }, null, SKShaderTileMode.Clamp)) p.Shader = fondo;
                             c.DrawRoundRect(new SKRoundRect(new SKRect(6 * u, 6 * u, 94 * u, 94 * u), 22 * u), p);
                             p.Shader = null;
                             p.Color = new SKColor(24, 22, 36); c.DrawCircle(50 * u, 50 * u, 33 * u, p);

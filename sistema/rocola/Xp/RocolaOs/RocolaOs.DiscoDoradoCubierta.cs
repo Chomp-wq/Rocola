@@ -125,7 +125,10 @@ namespace Rocola
                 for (int i = 0; i < pos.Length; i++) pos[i] = i / (float)(pos.Length - 1);
                 // 1) el vinilo: el abanico de reflejos dorados (conico, girado 20 grados como el de la maqueta)
                 g.Save(); g.RotateDegrees(20f, cx, cy);
-                using (SKPaint p = new SKPaint { IsAntialias = true, Shader = SKShader.CreateSweepGradient(new SKPoint(cx, cy), conico, pos) })
+                // (la 67) cada sombreado en su using: SKPaint.Shader no lo sujeta mientras lo pone, y una limpieza de memoria justo ahi podia borrarlo antes de que
+                // el pincel lo tomara. Una prueba se cerro al arrancar en este hilo («dorado-hornea») dibujando con un sombreado ya borrado
+                using (SKShader abanico = SKShader.CreateSweepGradient(new SKPoint(cx, cy), conico, pos))
+                using (SKPaint p = new SKPaint { IsAntialias = true, Shader = abanico })
                     g.DrawCircle(cx, cy, R, p);
                 g.Restore();
                 // 2) los surcos: anillos finos y oscuros cada 3 px de la maqueta
@@ -137,7 +140,7 @@ namespace Rocola
                     SKColor[] haz = { new SKColor(255, 255, 255, 0), new SKColor(255, 255, 255, 120), new SKColor(255, 255, 255, 0), new SKColor(255, 255, 255, 0),
                         new SKColor(255, 255, 255, 90), new SKColor(255, 255, 255, 0), new SKColor(255, 255, 255, 0) };
                     float[] ph = { 0f, 0.09f, 0.18f, 0.5f, 0.59f, 0.68f, 1f };
-                    p.Shader = SKShader.CreateSweepGradient(new SKPoint(cx, cy), haz, ph);
+                    using (SKShader destellos = SKShader.CreateSweepGradient(new SKPoint(cx, cy), haz, ph)) p.Shader = destellos;
                     g.Save(); g.RotateDegrees(-58f, cx, cy);
                     g.DrawCircle(cx, cy, R, p);
                     g.Restore();
@@ -157,9 +160,9 @@ namespace Rocola
                     g.DrawRect(new SKRect(0, cinta.Top + 2f * u, s, cinta.Bottom + 4f * u), p);
                 using (SKPaint p = new SKPaint { IsAntialias = true })
                 {
-                    p.Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(s, 0),
+                    using (SKShader oro = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(s, 0),
                         new[] { new SKColor(0x8a, 0x64, 0x10), new SKColor(0xf4, 0xc5, 0x42), new SKColor(0xff, 0xf1, 0xb8), new SKColor(0xf4, 0xc5, 0x42), new SKColor(0x8a, 0x64, 0x10) },
-                        new[] { 0f, 0.3f, 0.5f, 0.7f, 1f }, SKShaderTileMode.Clamp);
+                        new[] { 0f, 0.3f, 0.5f, 0.7f, 1f }, SKShaderTileMode.Clamp)) p.Shader = oro;
                     g.DrawRect(new SKRect(0, cinta.Top, s, cinta.Bottom), p);
                 }
                 using (Rocola.Nativo.Letra f = Rocola.Nativo.Letra.EnPixeles(familia ?? "", Math.Max(8f, 15f * u), true))
@@ -241,7 +244,8 @@ namespace Rocola
                 {
                     g.Clear(SKColors.Transparent);
                     float cx = w / 2f, cy = h / 2f, R = Math.Min(w, h) / 2f - 0.75f;
-                    using (SKPaint p = new SKPaint { IsAntialias = true, Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, h), new[] { new SKColor(0xf4, 0xc5, 0x42), new SKColor(0xb8, 0x86, 0x0b) }, null, SKShaderTileMode.Clamp) })
+                    using (SKShader oro = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, h), new[] { new SKColor(0xf4, 0xc5, 0x42), new SKColor(0xb8, 0x86, 0x0b) }, null, SKShaderTileMode.Clamp))
+                    using (SKPaint p = new SKPaint { IsAntialias = true, Shader = oro })
                         g.DrawCircle(cx, cy, R, p);
                     using (SKPaint p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.2f, Color = new SKColor(0xff, 0xf1, 0xb8, 230) })
                         g.DrawCircle(cx, cy, R, p);

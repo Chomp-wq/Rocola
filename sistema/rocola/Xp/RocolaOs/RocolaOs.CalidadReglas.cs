@@ -69,7 +69,7 @@ namespace Rocola
             try
             {
                 if (ruta == null || !ruta.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) return r;
-                using (FileStream fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (Stream fs = RocolaOsLectorCorto.Abre(ruta))
                 {
                     long largo = fs.Length;
                     byte[] h = new byte[10]; long audio = 0;

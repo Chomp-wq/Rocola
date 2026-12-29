@@ -209,10 +209,10 @@ namespace Rocola
             {
                 if (source.WaveFormat.Channels == 2 && source.WaveFormat.SampleRate >= 8000)
                 {
-                    long arma0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    long arma0 = System.Diagnostics.Stopwatch.GetTimestamp(), armaCpu0 = RocolaOsProcesadorHiloNs(); int armaGc0 = GC.CollectionCount(0);
                     CadenaCancion armada = RocolaOsArmaNueva(t, source, saltadoSeg);
                     double armaMs = (System.Diagnostics.Stopwatch.GetTimestamp() - arma0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                    if (armaMs >= 20) RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "armar la cancion tardo " + (int)armaMs + " ms (la pantalla espera)" + RocolaOsArmaPasosTexto(arma0));   // (la 59: para ver los tirones en el bar)
+                    if (armaMs >= 20) RocolaOs.Apunta(RocolaOsCadenasNuevas.Nombre, "armar la cancion tardo " + (int)armaMs + " ms (la pantalla espera)" + RocolaOsArmaPasosTexto(arma0) + "; procesador " + ((RocolaOsProcesadorHiloNs() - armaCpu0) / 1000000) + " ms, limpiezas dentro " + (GC.CollectionCount(0) - armaGc0));   // (la 59: para ver los tirones en el bar; la 67: si fue cuenta o espera)
                     return armada;
                 }
                 porque = source.WaveFormat.Channels + " canales a " + source.WaveFormat.SampleRate + " Hz";
@@ -374,6 +374,9 @@ namespace Rocola
 
         // (la 59) en que se fue: hasta tener su medida, las barras del ecualizador automatico, la ganancia y las piezas (solo marcas de tiempo; el hilo de la pantalla)
         private long rocolaOsArmaP1, rocolaOsArmaP2, rocolaOsArmaP3;
+        // (la 67) el procesador de ESTE hilo (CLOCK_THREAD_CPUTIME_ID), para ese renglon
+        [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "clock_gettime")] private static extern unsafe int RocolaOsRelojHilo(int reloj, long* t);
+        private static unsafe long RocolaOsProcesadorHiloNs() { long* t = stackalloc long[2]; return RocolaOsRelojHilo(3, t) == 0 ? t[0] * 1000000000L + t[1] : 0; }
         private string RocolaOsArmaPasosTexto(long t0)
         {
             double k = 1000.0 / System.Diagnostics.Stopwatch.Frequency; long ya = System.Diagnostics.Stopwatch.GetTimestamp();

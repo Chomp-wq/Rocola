@@ -582,7 +582,7 @@ namespace Rocola
         {
             artistTag.Clear();
             if (libBuilding || discTag.Count == 0 || albums == null) return;   // 'albums' es del worker mientras se re-escanea   // ROCOLA OS g593: (XP) if (libBuilding || discTag.Count == 0 || albums == null) { ActualizaGenerosIa(false); return; }   // 'albums' es del worker mientras se re-escanea — sin los generos interpretados para la IA (la IA se borro el 28-11-2026)
-            Dictionary<string, Dictionary<string, int>> votos = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, Dictionary<string, int>> votos = RocolaOsVotos();   // ROCOLA OS g3053: (XP) Dictionary<string, Dictionary<string, int>> votos = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase); — (la 67) los diccionarios de votos se vacian y se vuelven a usar, sin pedirlos en cada llamada (RocolaOs/RocolaOs.Votos.cs)
             for (int i = 0; i < albums.Count; i++)
             {
                 Album a = albums[i];
@@ -591,7 +591,7 @@ namespace Rocola
                 if (!discTag.TryGetValue(a.Folder, out et) || string.IsNullOrEmpty(et)) continue;
                 int peso = (a.Tracks != null && a.Tracks.Count > 0) ? a.Tracks.Count : 1;
                 Dictionary<string, int> vv;
-                if (!votos.TryGetValue(a.Artist, out vv)) { vv = new Dictionary<string, int>(); votos[a.Artist] = vv; }
+                if (!votos.TryGetValue(a.Artist, out vv)) { vv = RocolaOsVotosDe(); votos[a.Artist] = vv; }   // ROCOLA OS g3054: (XP) if (!votos.TryGetValue(a.Artist, out vv)) { vv = new Dictionary<string, int>(); votos[a.Artist] = vv; } — (la 67) uno vaciado de los de antes: se llena en el mismo orden (RocolaOs/RocolaOs.Votos.cs)
                 int ya; vv.TryGetValue(et, out ya); vv[et] = ya + peso;
             }
             foreach (KeyValuePair<string, Dictionary<string, int>> kv in votos)

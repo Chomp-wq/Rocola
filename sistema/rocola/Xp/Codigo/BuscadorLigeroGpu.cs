@@ -29,7 +29,7 @@ namespace Rocola
         // de la ultima ventana si mide lo que hace falta.
         private void SubeUi(SKBitmap ub, GpuWin gw)   // EN LINUX: Bitmap -> SKBitmap: la imagen de la interfaz (uiOverlay, Form1.Video.cs), el mismo objeto que da GetUi; va tal cual a UpdateOverlayRegion y SubeReponiendo, como en XP
         {
-            if (ub == null) return;
+            if (ub == null || RocolaOsSubeFilas(ub)) return;   // ROCOLA OS g3055: (XP) if (ub == null) return; — (la 67) la franja de arriba: solo las filas que cambiaron (RocolaOs/RocolaOs.FilasUi.cs)
             if (uiTex != IntPtr.Zero && GetUiCambio != null && ub.Width == uiBmpW && ub.Height == uiBmpH)
             {
                 Rectangle zona = GetUiCambio(uiVer); if (!zona.IsEmpty && !RocolaOsSubeOtroTrozo(ub)) zona = Rectangle.Empty;   // ROCOLA OS g964: (XP) Rectangle zona = GetUiCambio(uiVer); — con la linea «Resultados de» en su propio trozo, se sube tambien ese trozo; si no se puede, la imagen entera (RocolaOs/RocolaOs.BuscadorLigero53.cs)
@@ -44,7 +44,7 @@ namespace Rocola
                 uiTex = winTex; uiBmpW = winBw; uiBmpH = winBh; uiU = winU; uiV = winV;
                 winTex = IntPtr.Zero; winLastBmp = null; winBw = winBh = 0;
             }
-            uiTex = SubeReponiendo(uiTex, ref uiBmpW, ref uiBmpH, ub, out uiU, out uiV);   // otra medida: del repuesto (RespuestaGpu.cs)
+            uiTex = RocolaOsUiSubida(ub, SubeReponiendo(uiTex, ref uiBmpW, ref uiBmpH, ub, out uiU, out uiV));   // otra medida: del repuesto (RespuestaGpu.cs)   // ROCOLA OS g3056: (XP) uiTex = SubeReponiendo(uiTex, ref uiBmpW, ref uiBmpH, ub, out uiU, out uiV);   // otra medida: del repuesto (RespuestaGpu.cs) — (la 67) lo subido entero queda copiado para comparar (RocolaOs/RocolaOs.FilasUi.cs)
         }
         private static bool VentanaEnUso(GpuWin gw) { return gw.Has && (gw.Bmp != null || gw.Robada); }
 
