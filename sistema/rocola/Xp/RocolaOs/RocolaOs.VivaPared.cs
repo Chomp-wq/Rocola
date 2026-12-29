@@ -166,7 +166,7 @@ namespace Rocola
         internal const double VpaReflejoCada = 9000, VpaReflejoDura = 1150;
         private void RocolaOsVpaReflejo()
         {
-            if (!RocolaOsViva.Brillo || gridN < 2) return;
+            if (!RocolaOsViva.Brillo || gridN < 2 || !(WallOpacity > 0f)) return;   // (la 68: con la pared transparente el reflejo salia con alfa cero)
             double ms = MueveMs();
             double t = ms % (VpaReflejoCada * RocolaOsVpa.Lento) / RocolaOsVpa.Lento;
             if (t > VpaReflejoDura) return;

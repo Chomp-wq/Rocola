@@ -2352,7 +2352,7 @@ namespace Rocola
             // de pagina, ya estan listas. El regulador comparte presupuesto de preparacion
             // y subidas, respetando el perfil elegido y el margen real del equipo.
             if (gpuEnabled && albumView != null && albumView.Visible && !attractOn && !searchOpen && !videoOn
-                && transMode == 0 && winMode == 0 && !albumView.Sliding && coverGovernor.BeginBackground(GpuPanel.AhoraMs()))
+                && transMode == 0 && winMode == 0 && !albumView.Sliding && !(gpuPanel != null && gpuPanel.RocolaOsParedCallada) && coverGovernor.BeginBackground(GpuPanel.AhoraMs()))   // ROCOLA OS g4103: (XP) && transMode == 0 && winMode == 0 && !albumView.Sliding && coverGovernor.BeginBackground(GpuPanel.AhoraMs())) — (la 68) ni se hornean en la imagen mientras la pared no se ve
                 albumView.BakeAheadGpu();
 #endif
             PrecalientaUnPoco();   // y las pantallas que al encender no se ven, horneadas antes de que hagan falta
