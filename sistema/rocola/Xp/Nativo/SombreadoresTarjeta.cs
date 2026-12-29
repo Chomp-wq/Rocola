@@ -45,6 +45,11 @@ namespace Rocola
         // TssModulate: MODULATE(TEXTURE, DIFFUSE) en el color y en el alfa
         internal const string FuenteTexturaPorColor = Cabecera +
             "  vec4 tx0 = texture2D(s0, vt0);\n  vec4 r0 = clamp(vec4((tx0).rgb * (vc).rgb, (tx0).a * (vc).a), 0.0, 1.0);\n  cur = r0;\n  gl_FragColor = cur;\n}\n";
+        // (la 67) LA MISMA, SIN ESCRIBIR LOS PUNTOS VACIOS: con las mezclas SRCALPHA/INVSRCALPHA y SRCALPHA/ONE un punto de alfa cero deja la
+        // pantalla como estaba (fondo * 1 + 0); la tarjeta lo leia, lo mezclaba y lo volvia a escribir. Con «discard» no toca la memoria. El 80 % de
+        // cada letrero de la pared (cinco pasadas por disco) es eso. Solo para esas dos mezclas (DispositivoTarjetaGl.cs, EligeTextura).
+        internal const string FuenteTexturaSinVacio = Cabecera +
+            "  vec4 tx0 = texture2D(s0, vt0);\n  vec4 r0 = clamp(vec4((tx0).rgb * (vc).rgb, (tx0).a * (vc).a), 0.0, 1.0);\n  cur = r0;\n  if (cur.a == 0.0) discard;\n  gl_FragColor = cur;\n}\n";
         // DibujaDosTexturas: etapa 0 MODULATE(TEXTURE, TEXTURE|ALPHAREPLICATE) y SELECTARG1(TEXTURE); etapa 1 MODULATE(TEXTURE|
         // ALPHAREPLICATE|COMPLEMENT, CURRENT) y ADDSMOOTH(TEXTURE, CURRENT), con su juego de coordenadas (TEXCOORDINDEX 1)
         internal const string FuenteDosTexturas = Cabecera +
@@ -52,7 +57,7 @@ namespace Rocola
             "  vec4 tx1 = texture2D(s1, vt1);\n  vec4 r1 = clamp(vec4((vec4(((1.0 - tx1)).a)).rgb * (cur).rgb, (tx1).a + (cur).a - (tx1).a * (cur).a), 0.0, 1.0);\n  cur = r1;\n  gl_FragColor = cur;\n}\n";
 
         internal sealed class Programa { internal uint Nombre; internal int LugarM; internal int Ancho = -1, Alto = -1; }
-        internal Programa Color, TexturaPorColor, DosTexturas;
+        internal Programa Color, TexturaPorColor, TexturaSinVacio, DosTexturas;
         private uint vertices;
         private Programa puesto;   // el que tiene OpenGL (null: no se sabe; otro pudo cambiarlo)
 
@@ -62,8 +67,8 @@ namespace Rocola
             SombreadoresTarjeta s = new SombreadoresTarjeta();
             s.vertices = Sombreador(GL.VERTEX_SHADER, FuenteVertices);
             if (s.vertices == 0) return null;
-            s.Color = s.Enlaza(FuenteColor); s.TexturaPorColor = s.Enlaza(FuenteTexturaPorColor); s.DosTexturas = s.Enlaza(FuenteDosTexturas);
-            if (s.Color == null || s.TexturaPorColor == null || s.DosTexturas == null) { s.Suelta(); return null; }
+            s.Color = s.Enlaza(FuenteColor); s.TexturaPorColor = s.Enlaza(FuenteTexturaPorColor); s.DosTexturas = s.Enlaza(FuenteDosTexturas); s.TexturaSinVacio = s.Enlaza(FuenteTexturaSinVacio);
+            if (s.Color == null || s.TexturaPorColor == null || s.TexturaSinVacio == null || s.DosTexturas == null) { s.Suelta(); return null; }
             s.puesto = null;
             return s;
         }
@@ -111,7 +116,7 @@ namespace Rocola
         }
         internal void Suelta()
         {
-            foreach (Programa p in new[] { Color, TexturaPorColor, DosTexturas }) if (p != null && p.Nombre != 0) { GlMas.DeleteProgram(p.Nombre); p.Nombre = 0; }
+            foreach (Programa p in new[] { Color, TexturaPorColor, TexturaSinVacio, DosTexturas }) if (p != null && p.Nombre != 0) { GlMas.DeleteProgram(p.Nombre); p.Nombre = 0; }
             if (vertices != 0) { GlMas.DeleteShader(vertices); vertices = 0; }
             puesto = null;
         }
@@ -120,7 +125,7 @@ namespace Rocola
         internal void Olvida() { puesto = null; }
         internal void Usa(Programa p)
         {
-            if (p == Color) TrazaColor(); else if (p == TexturaPorColor) TrazaTexturaPorColor(); else TrazaDosTexturas();
+            if (p == Color) TrazaColor(); else if (p == TexturaPorColor || p == TexturaSinVacio) TrazaTexturaPorColor(); else TrazaDosTexturas();
             if (puesto != p) { GL.UseProgram(p.Nombre); puesto = p; }
         }
         private static void Medida(Programa p, int ancho, int alto)

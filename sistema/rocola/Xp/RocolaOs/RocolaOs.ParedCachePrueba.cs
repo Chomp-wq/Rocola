@@ -13,6 +13,7 @@ namespace Rocola
     public partial class Form1
     {
         internal static string RocolaOsPgPruebaMiniatura(string ruta) { return Path.GetFileName(ThumbCachePath(ruta)); }
+        internal static long RocolaOsPgPruebaMiniaturaMayor { get { return ThumbPx * (long)(ThumbPx * 4 + 1) + 4096; } }   // (sin comprimir nada: 4 bytes por punto, el filtro de cada renglon y las cabeceras)
     }
 
     internal static class RocolaOsParedCachePrueba
@@ -106,6 +107,34 @@ namespace Rocola
                 Si("EscribeAtomico escribe solo el largo pedido", new FileInfo(dest).Length == 1234 && File.ReadAllBytes(dest)[1233] == unchecked((byte)1233));
                 Form1.RocolaOsPgDescarga.EscribeAtomico(dest, grande);
                 Si("EscribeAtomico de siempre escribe todo", new FileInfo(dest).Length == 5000);
+
+                // ---- (la 67) LA CARPETA SE RECORRE SOLO CUANDO PODRIA PASARSE: se llena hasta el tope tres veces con miniaturas (las que nadie suma al llegar), avisando
+                // como avisa XP (Actividad antes de cada una), y a cada vuelta del hilo que cuida el tope se suma la carpeta de verdad aparte
+                string llena = Path.Combine(raiz, "llena"), minis = Path.Combine(llena, "miniaturas"); Directory.CreateDirectory(minis);
+                Form1.RocolaOsPgPortadas.PruebaCarpeta(llena);
+                Environment.SetEnvironmentVariable("ROCOLA_PARED_PORTADAS_MB", "200");
+                const long Tope = 200 * MB, Meta = Tope * 85 / 100; const int PorVuelta = 32, Vueltas = 260; const long Una = 100 * 1024;   // (SetLength: no ocupan disco de verdad)
+                Form1.RocolaOsPgPortadas.Mide();
+                long medidas0 = Form1.RocolaOsPgPortadas.Medidas67, mayor = 0, de = 0; int recortes = 0, malRecorte = 0, pasadas = 0, lejos = 0, medidasLejos = 0;
+                for (int v = 0; v < Vueltas; v++)
+                {
+                    for (int i = 0; i < PorVuelta; i++) { Form1.RocolaOsPgPortadas.Actividad(); using (FileStream w = File.Create(Path.Combine(minis, (v * PorVuelta + i).ToString("D6", CultureInfo.InvariantCulture) + ".png"))) w.SetLength(Una); de += Una; }
+                    long m0 = Form1.RocolaOsPgPortadas.Medidas67;
+                    if (de > mayor) mayor = de;
+                    Form1.RocolaOsPgPortadas.PruebaVuelta(15000);
+                    long hay = 0; foreach (FileInfo f in new DirectoryInfo(llena).EnumerateFiles("*", SearchOption.AllDirectories)) hay += f.Length;
+                    if (de < Tope / 4) { lejos++; if (Form1.RocolaOsPgPortadas.Medidas67 != m0) medidasLejos++; }
+                    if (hay < de) { recortes++; if (de <= Tope || hay > Meta || hay < Meta - Una) malRecorte++; }
+                    if (hay > Tope) pasadas++;
+                    de = hay;
+                }
+                long medidas = Form1.RocolaOsPgPortadas.Medidas67 - medidas0;
+                Console.WriteLine("  " + (Vueltas * PorVuelta) + " miniaturas en " + Vueltas + " vueltas: " + medidas + " veces se recorrio, " + recortes + " recortes, lo mas que hubo " + (mayor / 1024) + " KB (tope " + (Tope / 1024) + ")");
+                Si("con la carpeta llena, a cada vuelta queda dentro del tope", recortes >= 3 && pasadas == 0 && mayor <= Tope + PorVuelta * Una);
+                Si("cada recorte la deja en el 85 % del tope", malRecorte == 0);
+                Si("lo que se supone por miniatura alcanza para la mas grande", Form1.RocolaOsPgPortadas.MiniaturaMax >= Form1.RocolaOsPgPruebaMiniaturaMayor);
+                Si("lejos del tope no se recorre (" + medidasLejos + " de " + lejos + " vueltas)", lejos > 10 && medidasLejos == 0);
+                Form1.RocolaOsPgPortadas.PruebaCarpeta(raiz); Directory.Delete(llena, true);
 
                 // ---- el medidor sin FileInfo con una cache grande (20 000 archivos)
                 string grandeDir = Path.Combine(raiz, "g"); Directory.CreateDirectory(grandeDir);
