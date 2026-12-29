@@ -242,15 +242,6 @@ namespace Rocola
             int salen = (int)Math.Min((long)B, leidos - p);
             if (salen <= 0) return false;
 
-            fft.Adelante(w, 0, re, im);
-            if (monoBandas != null)
-            {   // (55, TEA) la tecnica 3: lo que L + R anula, repuesto por bandas en el espectro del mono (antes del paso alto, la curva y el bajo virtual)
-                // (tecopt, 15-12-2026) si el lado de la ventana es cero (L = R, una mono), su FFT da puros ceros (con o sin signo) y Calcula
-                // solo usa sus cuadrados: se ponen en cero sin hacerla y sale lo mismo bit a bit
-                if (LadoCero()) { Array.Clear(sre); Array.Clear(sim); }
-                else fft.Adelante(ws, 0, sre, sim);
-                if (monoBandas.Calcula(re, im, sre, sim)) monoBandas.Aplica(re, im);
-            }
             // la mezcla de noche de este bloque (de la del anterior a la de ahora, en linea recta)
             double m1 = 0.0, m0 = 0.0;
             if (mezclaNoche != null)
@@ -261,6 +252,23 @@ namespace Rocola
                 m0 = mAntes < 0 ? m1 : mAntes;
             }
             bool conDia = m0 < 1.0 || m1 < 1.0, conNoche = yn != null && (m0 > 0.0 || m1 > 0.0);
+            // (D) lo que el dueno este comparando (null si nadie compara): una sola lectura por bloque
+            RocolaOsBillar2Diseno obj = sigueComparacion ? RocolaOsBocinasEscucha.Objetivo : null;
+            // (la 68, RocolaOs.Cache68.cs) lo de casi siempre: el espectro en una sola pasada y la salida directa; lo demas, por el camino de siempre
+            bool j68 = monoBandas == null && canales == 2 && !(union && fuePrimero) && conDia != conNoche && dHacia == null && obj == null
+                && RocolaOsBillar2Vectores.Puede && RocolaOsFft67.Puede(N / 2);
+            double nf68 = 1.0;
+            if (bajo != null) bajo.SinVuelta68 = j68;
+            if (j68) { fft.Ida68(w); if (bajo != null) fft.Separa68(re, im, bajo.Kx); }
+            else fft.Adelante(w, 0, re, im);
+            if (monoBandas != null)
+            {   // (55, TEA) la tecnica 3: lo que L + R anula, repuesto por bandas en el espectro del mono (antes del paso alto, la curva y el bajo virtual)
+                // (tecopt, 15-12-2026) si el lado de la ventana es cero (L = R, una mono), su FFT da puros ceros (con o sin signo) y Calcula
+                // solo usa sus cuadrados: se ponen en cero sin hacerla y sale lo mismo bit a bit
+                if (LadoCero()) { Array.Clear(sre); Array.Clear(sim); }
+                else fft.Adelante(ws, 0, sre, sim);
+                if (monoBandas.Calcula(re, im, sre, sim)) monoBandas.Aplica(re, im);
+            }
 
             // EL EMPALME con la anterior del mismo disco: lo que le falto en su ultimo cuadro (la mitad de delante del filtro con esta pista)
             if (union && fuePrimero)
@@ -301,14 +309,14 @@ namespace Rocola
                     try { g = gravesNoche(); } catch { }
                     double f = g > 0.0 && g <= 60.0 ? Math.Pow(10.0, -g / 20.0) : 1.0;   // (NaN, negativo o fuera de rango: sin tocar)
                     BajoNocheFactor = f;
-                    if (f != 1.0) { double[] ar = bajo.Ar, ai = bajo.Ai; for (int k = 0; k < ar.Length; k++) { ar[k] *= f; ai[k] *= f; } }
+                    nf68 = f;
+                    if (f != 1.0 && !j68) { double[] ar = bajo.Ar, ai = bajo.Ai; for (int k = 0; k < ar.Length; k++) { ar[k] *= f; ai[k] *= f; } }
                 }
             }
             // (D) ¿hay que pasar a otro diseno? (el dueno compara con o sin la correccion del celular; siempre null si nadie compara)
             double fa0 = 0.0, fa1 = 0.0;
             RocolaOsBillar2Diseno hacia = null;
             {
-                RocolaOsBillar2Diseno obj = sigueComparacion ? RocolaOsBocinasEscucha.Objetivo : null;
                 if (dHacia == null && obj != null && !object.ReferenceEquals(obj, dAct) && obj.Tasa == tasa && obj.K == K && obj.N == N && (obj.Noche != null) == (D.Noche != null) && !(obj.Noche == null && dAct.Noche != null))
                 { dHacia = obj; fadeA = 0.0; if (yd2 == null) { yd2 = new double[N]; if (yn != null) yn2 = new double[N]; } }
                 if (dHacia != null)
@@ -316,6 +324,11 @@ namespace Rocola
                     hacia = dHacia; fa0 = fadeA;
                     fadeA = Math.Min(1.0, fadeA + (double)salen / (tasa * PasoDisenoSeg)); fa1 = fadeA;
                 }
+            }
+            if (j68)
+            {   // (la 68) el filtro (de dia o de noche), la inversa y la salida a la cola
+                Final68(conNoche ? dAct.Noche : dAct.Dia, conNoche ? dAct.NocheRel : null, nf68, salen);
+                conDia = conNoche = false; hacia = null;
             }
             if (conDia) Producto(dAct.Dia, yd);
             if (conNoche) Producto(dAct.Noche, yn, dAct.NocheRel);
@@ -329,7 +342,7 @@ namespace Rocola
             double paso = salen > 1 ? (m1 - m0) / salen : 0.0;
             int un = unionN;
             double iu = un > 0 ? 1.0 / un : 0.0;
-            int van = un == 0 && hacia == null && canales == 2 && (!conNoche || !conDia) && RocolaOsBillar2Vectores.Puede ? RocolaOsBillar2Vectores.Doble(conNoche ? yn : yd, K, c, salen) : 0;   // (la 60) lo de casi siempre
+            int van = j68 ? salen : un == 0 && hacia == null && canales == 2 && (!conNoche || !conDia) && RocolaOsBillar2Vectores.Puede ? RocolaOsBillar2Vectores.Doble(conNoche ? yn : yd, K, c, salen) : 0;   // (la 60) lo de casi siempre
             for (int t = van, q = 2 * van; t < salen; t++)
             {
                 int i = K + t;
@@ -357,6 +370,17 @@ namespace Rocola
             emitidos += salen; colaI = 0; colaN = salen * canales;
             Bloques++;
             return true;
+        }
+
+        // (la 68) lo mismo que Producto y su salida, de una pasada (RocolaOs.Cache68.cs)
+        private unsafe void Final68(double[] fil, double[] rel, double nf, int salen)
+        {
+            RocolaOsBillar2Bajo.Banco bb = bajo != null ? bajo.B68 : null;
+            fixed (double* cn = fft.CosN, sn = fft.SinN, pf = fil, yr = bajo != null ? bajo.Yr68 : null, yi = bajo != null ? bajo.Yi68 : null,
+                cs = bb != null ? bb.Cs68 : null, uf = bb != null ? bb.Ufac : null, pl = bajo != null ? rel : null, qr = pr, qi = pi)
+                fft.Espectro68(pf, yr, yi, bb != null ? bb.M : 1, bajo != null ? bajo.S68 : 0, cs, uf, pl, qr, qi, nf);
+            fft.Vuelta68(pr, pi);
+            fixed (float* c = cola) fft.Sale68(K, salen, c);
         }
 
         // EL MODO EXACTO, al acabar el origen de esta: los primeros K cuadros de la siguiente (si ya se sabe cual es y se puede)
