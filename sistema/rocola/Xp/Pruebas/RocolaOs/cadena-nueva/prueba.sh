@@ -195,6 +195,7 @@ datos() {   # un disco con dos pistas seguidas (la media partida en dos, 12 s ca
   cp "$M/corto.mp3" "$d/musica/Grupo Prueba/Disco Prueba/01 media.mp3"; cp "$M/corto1b.mp3" "$d/musica/Grupo Prueba/Disco Prueba/02 media.mp3"
   cp "$M/corto2.mp3" "$d/musica/Grupo Fuerte/Disco Fuerte/01 fuerte.mp3"
   cp "$M/ruido.mp3" "$d/musica/Otro Grupo/Ruido/01 ruido.mp3"
+  printf 'medida_solo_callada=0\n' > "$d/rocola_os.txt"   # (la biblioteca medida ANTES de sonar; «solo libre» lo prueba `repaso`)
   echo "$d"
 }
 # escena NOMBRE DATOS SEGUNDOS [VAR=valor...]: cuatro monedas, a los 16 s las cuatro canciones (el doble calidad-prueba), la foto de vivo.txt a
@@ -267,7 +268,7 @@ fi
 if [[ " $partes " == *" sinros "* ]]; then
   echo "== sinros (sin ROCOLA_OS: la cadena nueva igual, es la unica desde el 28-11-2026; la de XP se borro)"
   # (sin ROCOLA_OS no hay ordenes de prueba: una moneda y PONER dos veces, el primer disco de la pared y su primera cancion, como un cliente)
-  d=$(datos sinros); escena sinros "$d" 62 env -u ROCOLA_OS ROCOLA_PULSA="7:67,7.5:67,16:13,17.5:13"
+  d=$(datos sinros); rm -f "$d/rocola_os.txt"; escena sinros "$d" 62 env -u ROCOLA_OS ROCOLA_PULSA="7:67,7.5:67,16:13,17.5:13"
   b="$d/rocola_os_bitacora.txt"
   si "escena sin ROCOLA_OS: sale con 0, con la medida nueva (rocola_medida_nueva.txt) y las canciones por la cadena nueva (la bitacora)" bash -c "[ \$(cat $W/sinros/salio) = 0 ] && [ -s '$d/rocola_medida_nueva.txt' ] && grep -F '[cadena_nueva]' '$b' | grep -q ': ganancia '"
   si "escena sin ROCOLA_OS: sin rocola_os.txt (lo de Rocola OS sigue apagado: solo el sonido)" test ! -e "$d/rocola_os.txt"
@@ -431,7 +432,7 @@ if [[ " $partes " == *" opciones "* ]]; then
   enc -i "$M/corto2.wav" -c:a libmp3lame -b:a 128k "$M/corto2_128.mp3"
   d=$(datos opciones); cp "$M/corto2_128.mp3" "$d/musica/Grupo Fuerte/Disco Fuerte/01 fuerte.mp3"
   h=$(date +%-H); printf 'noche=1\r\nnoche_desde=%d\r\nnoche_hasta=%d\r\nnoche_pct=80\r\nnoche_graves=0\r\nnoche_corte=0\r\nnoche_madrugada=0\r\n' "$h" $(( (h + 3) % 24 )) > "$d/rocola_config.txt"
-  printf 'agudos_mp3=1\nnoche_desde_min=0\n' > "$d/rocola_os.txt"
+  printf 'agudos_mp3=1\nnoche_desde_min=0\n' >> "$d/rocola_os.txt"
   escena opciones "$d" 62 ROCOLA_OS=cadena_nueva,medida_nueva,calidad-prueba,prueba-andamio
   o=$W/opciones; b="$d/rocola_os_bitacora.txt"
   grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep ': ganancia ' | sed 's/^/   bitacora: /' | cut -c1-300; grep '^cadena_nueva' "$o/vivo.txt" 2>/dev/null | sed 's/^/   vivo: /'
