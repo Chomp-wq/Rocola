@@ -117,7 +117,9 @@ namespace Rocola
         {
             lock (uso)
             {
-                uso.Foto(Proc("/proc/stat"), Proc("/proc/self/stat"), StatDeLosHilos());
+                List<KeyValuePair<string, string>> hs = new List<KeyValuePair<string, string>>(StatDeLosHilos());
+                uso.Foto(Proc("/proc/stat"), Proc("/proc/self/stat"), hs);
+                RocolaOsContadores68.Foto(hs);   // (la 68) lo que pasa dentro del procesador, a ratos
                 double[] c = uso.Cuentas();
                 if (c != null) System.Threading.Volatile.Write(ref usoVivo, string.Format(CultureInfo.InvariantCulture, "procesador=equipo:{0:0.0} de_fondo:{1:0.0} rocola:{2:0.0}\n", c[0], c[1], c[2]));
             }
@@ -125,9 +127,10 @@ namespace Rocola
         // cada hora (en el hilo «cada-hora»)
         private static void ApuntaUso()
         {
-            string t;
-            lock (uso) { uso.Foto(Proc("/proc/stat"), Proc("/proc/self/stat"), StatDeLosHilos()); t = uso.Texto(Environment.ProcessorCount); uso.OtraHora(); }
+            string t, den;
+            lock (uso) { uso.Foto(Proc("/proc/stat"), Proc("/proc/self/stat"), StatDeLosHilos()); t = uso.Texto(Environment.ProcessorCount); uso.OtraHora(); den = RocolaOsContadores68.Texto(); }
             if (t != null) avisos.Enqueue("procesador en la ultima hora: " + t);
+            if (den != null) avisos.Enqueue("procesador por dentro: " + den);
         }
 
         // EL AVISO FALSO DEL MARGEN (la 64): con la salida nueva el margen de XP (750 o 1000 ms) no manda en nada que suene, y el «atasco» que lo sube es el colchon
@@ -151,7 +154,7 @@ namespace Rocola
     internal static class RocolaOsPruebaUsoProcesador
     {
         [System.Runtime.CompilerServices.ModuleInitializer]
-        internal static void Registra() { RocolaOsOrdenes.ConHilos("--prueba-uso-procesador", Corre); }
+        internal static void Registra() { RocolaOsOrdenes.ConHilos("--prueba-uso-procesador", Corre); RocolaOsContadores68.Registra(); }
         private static string H(string nombre, int u, int s) { return "7 (" + nombre + ") S 1 1 1 0 -1 4194560 10 0 0 0 " + u + " " + s + " 0 0 39 19 1 0 100 0 0"; }
         private static Dictionary<string, string> Hs(params string[] p) { Dictionary<string, string> d = new Dictionary<string, string>(); for (int i = 0; i < p.Length; i += 2) d[p[i]] = p[i + 1]; return d; }
         private static int Corre(string[] a)
