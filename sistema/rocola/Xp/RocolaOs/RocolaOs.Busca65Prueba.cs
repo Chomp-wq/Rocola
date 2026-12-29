@@ -597,6 +597,48 @@ namespace Rocola
                 si("celular: un nombre se compara sin acentos ni mayusculas y sin lo de entre parentesis", C59Casi("María Bonita (En Vivo)", "maria bonita") == 0 && C59Casi("Maria Bonita Y Otras", "maria bonita") == 1 && C59Casi("Farolito", "maria bonita") == 2);
                 si("celular: lo repetido es el mismo nombre del mismo artista", C59Llave("Maria Bonita - Remasterizado", "Mijares") == C59Llave("Maria Bonita", "Mijares") && C59Llave("Exitos", "Various Artists") == C59Llave("Exitos", "Artistas Varios") && C59Llave("Maria Bonita", "Mijares") != C59Llave("Maria Bonita", "Agustin Lara"));
             }
+            // (la 67) la pestana «Canciones» del celular, y lo que se guarda entre dos preguntas iguales
+            {
+                P65 g = P65Arma(); Form1 f = g.F;
+                for (int i = 0; i < 60; i++) g.Disco("Grupo " + i, "Viento " + i, "Viento De Abril", "Viento", "Otra Cosa", "Viento " + i, "El Viento Aquel", "Viento Y Mar", "Lluvia");
+                P65Cierra(g);
+                Func<bool, List<SearchItem>> tel = solo => { f.rocolaOsO65Tel = null; return f.TfBuscaLocal("viento", "viento", solo); };
+                foreach (bool mejor in new[] { true, false })
+                {
+                    RocolaOsBusca65.PruebaMejor = mejor; RocolaOsBusca65.PruebaFiltros = mejor; f.tfYaBuscado = null;
+                    string con = mejor ? "" : " (sin «busca_mejor»)";
+                    List<SearchItem> mez = tel(false), can = tel(true), mez2 = tel(false), can2 = tel(true);
+                    int antes = mez.FindAll(x => x.Kind == 2).Count, ahora = can.FindAll(x => x.Kind == 2).Count;
+                    bool delante = can.Count >= mez.Count; for (int i = 0; delante && i < mez.Count; i++) delante = ReferenceEquals(can[i], mez[i]);
+                    si("celular, «Canciones»" + con + ": salen " + ahora + " y no " + antes + ", sin repetidas", ahora == RocolaOsO65PorFiltro && new HashSet<SearchItem>(can).Count == can.Count);
+                    si("celular, «Canciones»" + con + ": lo de antes, delante y en su orden; detras, solo canciones que casan", delante && can.FindIndex(mez.Count, x => x.Kind != 2 || !x.TrackRef.Title.Contains("Viento", StringComparison.Ordinal)) < 0);
+                    bool igual = mez.Count == mez2.Count && can.Count == can2.Count;
+                    for (int i = 0; igual && i < mez.Count; i++) igual = ReferenceEquals(mez[i], mez2[i]);
+                    for (int i = 0; igual && i < can.Count; i++) igual = ReferenceEquals(can[i], can2[i]);
+                    si("celular" + con + ": la misma pregunta otra vez contesta lo mismo, y «Todo» no cambia con la pestana", igual && mez.Count <= RocolaOsB2Mostrar);
+                }
+                RocolaOsBusca65.PruebaMejor = true; RocolaOsBusca65.PruebaFiltros = true;
+                // la falla vieja: las 40 mejores son todas discos y la pestana salia vacia
+                P65 h = P65Arma();
+                for (int i = 0; i < 60; i++) h.Disco("Trio " + i, "Cielo", "Bajo El Cielo Gris", "Lluvia");
+                P65Cierra(h);
+                List<SearchItem> h0 = h.F.TfBuscaLocal("cielo", "cielo"), h1 = h.F.TfBuscaLocal("cielo", "cielo", true);
+                int c0 = h0.FindAll(x => x.Kind == 2).Count, c1 = h1.FindAll(x => x.Kind == 2).Count;
+                si("celular, «Canciones» con 60 discos que se llaman justo asi: " + c0 + " canciones entre las mejores de todo y " + c1 + " en su pestana", h0.Count == RocolaOsB2Mostrar && c0 == 0 && c1 == 120);   // (120: tambien las que casan solo por su disco)
+                // esconder y devolver un disco entre dos preguntas iguales
+                List<Album> l0 = new List<Album>(f.C59Albumes()), l1 = new List<Album>(f.C59Albumes()); Album uno = f.albums[7];
+                bool puede = RocolaOsDueno.Esconder && RocolaOsAliasEsconder.Esconde('d', uno.Folder, uno.Name, uno.Artist, DateTime.Now);
+                List<Album> l2 = new List<Album>(f.C59Albumes()); if (puede) RocolaOsAliasEsconder.Devuelve('d', uno.Folder);
+                List<Album> l3 = new List<Album>(f.C59Albumes());
+                si("celular: un disco escondido entre dos preguntas iguales ya no sale, y devuelto vuelve a salir", puede && l0.Count == 60 && l1.Count == 60 && l2.Count == 59 && !l2.Contains(uno) && l3.Count == 60 && l3[7] == uno);
+                // se vuelve a leer la musica entre dos preguntas iguales: nada de la biblioteca de antes
+                HashSet<SearchItem> viejas = new HashSet<SearchItem>(g.Items); HashSet<Album> viejos = new HashSet<Album>(f.albums);
+                g.Items = new List<SearchItem>(); P65Pon(f, "albums", new List<Album>());
+                for (int i = 0; i < 60; i++) g.Disco("Grupo " + i, "Viento " + i, "Viento De Abril", "Viento", "Otra Cosa", "Viento " + i, "El Viento Aquel", "Viento Y Mar", "Lluvia");
+                P65Cierra(g);
+                List<SearchItem> n1 = tel(true), n2 = tel(false); List<Album> n3 = new List<Album>(f.C59Albumes());
+                si("celular: con la musica leida otra vez, todo es de la biblioteca nueva", n1.Count >= RocolaOsO65PorFiltro && n2.Count > 0 && n3.Count == 60 && !n1.Exists(viejas.Contains) && !n2.Exists(viejas.Contains) && !n3.Exists(viejos.Contains));
+            }
             RocolaOsBusca65.PruebaMejor = null; RocolaOsBusca65.PruebaFiltros = null;
             if (args.Length > 0) File.WriteAllText(args[0], doc.ToString());
             Console.WriteLine("\n" + casos.Count + " busquedas\nRESULTADO: " + bien + " BIEN, " + mal + " MAL");
