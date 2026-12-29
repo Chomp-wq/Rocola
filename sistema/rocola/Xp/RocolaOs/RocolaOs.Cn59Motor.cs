@@ -128,7 +128,7 @@ namespace Rocola
             if (vboE != 0) { uint b = vboE; GlMas.DeleteBuffers(1, &b); vboE = 0; }
             if (vboGr != 0) { uint b = vboGr; GlMas.DeleteBuffers(1, &b); vboGr = 0; }
             for (int i = 0; i < 2; i++) if (vboPat[i] != 0) { uint b = vboPat[i]; GlMas.DeleteBuffers(1, &b); vboPat[i] = 0; }
-            RocolaOsCnPatron.Olvida();
+            RocolaOsCnPatron.Olvida(); RocolaOsCnLista.Suelta();
             subidos = 0; libres = aplazado = 0; lunaVe = 0f;
         }
 
@@ -289,7 +289,7 @@ namespace Rocola
                     fixed (float* p = d.Grandes) GL.BufferData(GL.ARRAY_BUFFER, (IntPtr)(d.Grandes.Length * 4), p, GlMas.STATIC_DRAW);
                     nGrandes = d.Grandes.Length / 4; nCatalogo = d.Catalogo; RocolaOsCnGrandes.Olvida(); RocolaOsCnPatron.Olvida();
                     for (int i = 0; i < 2; i++) { uint q; GL.GenBuffers(1, &q); vboPat[i] = q; GL.BindBuffer(GL.ARRAY_BUFFER, q); GL.BufferData(GL.ARRAY_BUFFER, (IntPtr)(RocolaOsCnPatron.Tope * 16), null, GlMas.DYNAMIC_DRAW); }
-                    GL.BindBuffer(GL.ARRAY_BUFFER, 0);
+                    GL.BindBuffer(GL.ARRAY_BUFFER, 0); RocolaOsCnLista.Nace(d.Todas, d.Catalogo);
                     break;
                 default:
                     if (!Imagen(160, 128, out texGr, out fboGr)) { Falla("no se crea una imagen"); return; }
@@ -664,7 +664,7 @@ namespace Rocola
                 GlMas.Uniform4f(e.U("uAl"), c.LunaXy[0], c.LunaXy[1], c.LunaTapa, d.W / (float)d.H);
                 GL.BindBuffer(GL.ARRAY_BUFFER, vboE);
                 GL.VertexAttribPointer(0, 4, GL.FLOAT, 0, 16, IntPtr.Zero);
-                if (!RocolaOsCnPatron.Encendido) GL.DrawArrays(GlMas.POINTS, 0, nEstrellas);
+                if (!RocolaOsCnPatron.Encendido) RocolaOsCnLista.Polvo.Pinta(c.In, c.Cam, 0, nEstrellas);
                 else LasDelPatron(d, c, e, entra);
                 GL.BindBuffer(GL.ARRAY_BUFFER, 0);
                 if (RocolaOsCnGrandes.Encendido && progGr != null) { if (RocolaOsCnPatron.Encendido) LasEscogidas(d, c, entra); else LasGrandes(d, c, entra); }
@@ -691,12 +691,12 @@ namespace Rocola
         // (la 67) el polvo en su sitio; las del catalogo, con el giro de este minuto (y las de antes mientras se funden)
         private static void LasDelPatron(in Dado d, RocolaOsCnCuadro c, Prog e, float entra)
         {
-            GL.DrawArrays(GlMas.POINTS, nCatalogo, nEstrellas - nCatalogo);
+            RocolaOsCnLista.Polvo.Pinta(c.In, c.Cam, nCatalogo, nEstrellas);   // (solo las que quedan a la vista: RocolaOs.Cn67Lista.cs)
             RocolaOsCnPatron.Relevo = d.Relevo;
             RocolaOsCnPatron.Paso(RocolaOsCnDatos.Listos.Grandes, c.In, c.Cam, d.Dt);
             float k = RocolaOsCnPatron.Suave(RocolaOsCnPatron.Va), cf = RocolaOsCnCalma.Fina(c.Calma) * entra;
-            if (k < 1f) { M3(e, "uIn", RocolaOsCnPatron.Antes.In); GL.Uniform1f(e.U("uCf"), cf * (1f - k)); GL.DrawArrays(GlMas.POINTS, 0, nCatalogo); }
-            if (k > 0f) { M3(e, "uIn", RocolaOsCnPatron.Ahora.In); GL.Uniform1f(e.U("uCf"), cf * k); GL.DrawArrays(GlMas.POINTS, 0, nCatalogo); }
+            if (k < 1f) { M3(e, "uIn", RocolaOsCnPatron.Antes.In); GL.Uniform1f(e.U("uCf"), cf * (1f - k)); RocolaOsCnLista.Catalogo[RocolaOsCnPatron.Antes.Lugar].Pinta(RocolaOsCnPatron.Antes.In, c.Cam, 0, nCatalogo); }
+            if (k > 0f) { M3(e, "uIn", RocolaOsCnPatron.Ahora.In); GL.Uniform1f(e.U("uCf"), cf * k); RocolaOsCnLista.Catalogo[RocolaOsCnPatron.Ahora.Lugar].Pinta(RocolaOsCnPatron.Ahora.In, c.Cam, 0, nCatalogo); }
         }
         private static void LasEscogidas(in Dado d, RocolaOsCnCuadro c, float entra)
         {
