@@ -24,5 +24,21 @@ for m in "normal - 300" "clases - 300" "clases - 60" "bar - 300" "bar raro 60"; 
 done
 r=$(F_FLIP=200 corre 1 6 clases - 100); si "un cambio rechazado: vuelve solo al modo de antes" grep -q "no acepto un cambio" <<< "$r"
 r=$(F_AVISO=200 corre 1 6 clases - 100); si "un aviso perdido: vuelve solo al modo de antes" grep -q "no aviso de un cambio" <<< "$r"
+# UNA SEÑAL cada 3 ms al hilo que dibuja (en el bar, la de un programa que acaba): corta la espera del barrido y no debe contar como un aviso perdido.
+# La 34 es la que .NET siempre atiende. Con el Kms.cs de antes: 42 a 52 sin aviso, 84 a 86 cambios rechazados, y con 1 volvia solo al modo de antes
+senales() { python3 - "$BIN/Arnes.dll" <<'P'
+import ctypes, os, subprocess, sys, time
+time.sleep(1.5); c = ctypes.CDLL(None); ps = [int(x) for x in subprocess.run(['pgrep', '-x', 'dotnet'], capture_output=True, text=True).stdout.split()]
+ps = [p for p in ps if sys.argv[1] in open('/proc/%d/cmdline' % p).read().split('\0')]; t = time.time(); n = 0
+while ps and time.time() - t < 5:
+    for p in ps: n += c.syscall(234, p, p, 34) == 0
+    time.sleep(.003)
+print(n)
+P
+}
+for b in 0 1; do
+  senales > "$W/senales.txt" & r=$(corre $b 8 clases - 100); wait $!; echo "$r"
+  si "con $(cat "$W/senales.txt") señales, boton_ya=$b: ningun aviso perdido ni cambio rechazado" [ "$(val "$r" violaciones)$(val "$r" fallos)$(val "$r" sin_aviso)$([ "$(cat "$W/senales.txt")" -gt 500 ] && echo si)" = 000si ]
+done
 echo; [ $mal = 0 ] && echo "TODO BIEN ($bien comprobaciones)" || echo "$mal MAL y $bien bien"
 [ $mal = 0 ]
