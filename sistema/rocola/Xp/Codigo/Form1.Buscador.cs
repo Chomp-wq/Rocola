@@ -118,7 +118,7 @@ namespace Rocola
 
         private void BuildSearchPostings()
         {
-            searchPostings = null;
+            searchPostings = null; if (rocolaOsPerezoso) return;   // ROCOLA OS g4018: (XP) searchPostings = null; — (la 68) con el buscador nuevo, el texto y la clave se arman solo si alguien los pide (RocolaOs/RocolaOs.BuscadorPerezoso.cs): sin sus listas por letra, el de XP recorre todo y sale lo mismo
             int n = searchIndex.Count;
             if (n < 16000) return;
             int[] counts = new int[28];
@@ -1567,13 +1567,13 @@ namespace Rocola
             }
         }
 
-        private class SearchItem
+        private partial class SearchItem   // ROCOLA OS g4010: (XP) private class SearchItem — (la 68) con el buscador nuevo, el texto y la clave se arman solo si alguien los pide (RocolaOs/RocolaOs.BuscadorPerezoso.cs)
         {
             public int Kind;     // 0=artista, 1=album, 2=cancion
-            public string Display;
-            public string Key;
-            public int TitleAt, TitleLength; // titulo/artista principal dentro de Key, sin otra copia
-            public int Mask;    // que letras contiene Key (ver MarcaLetras)
+            // ROCOLA OS g4011: (XP) public string Display; — (la 68) con el buscador nuevo, el texto y la clave se arman solo si alguien los pide (RocolaOs/RocolaOs.BuscadorPerezoso.cs)
+            // ROCOLA OS g4012: (XP) public string Key; — (la 68) con el buscador nuevo, el texto y la clave se arman solo si alguien los pide (RocolaOs/RocolaOs.BuscadorPerezoso.cs)
+            // ROCOLA OS g4013: (XP) public int TitleAt, TitleLength; // titulo/artista principal dentro de Key, sin otra copia — (la 68) con el buscador nuevo, el texto y la clave se arman solo si alguien los pide (RocolaOs/RocolaOs.BuscadorPerezoso.cs)
+            // ROCOLA OS g4014: (XP) public int Mask;    // que letras contiene Key (ver MarcaLetras) — (la 68) con el buscador nuevo, el texto y la clave se arman solo si alguien los pide (RocolaOs/RocolaOs.BuscadorPerezoso.cs)
             public int Score;
             public Album AlbumRef;
             public Track TrackRef;

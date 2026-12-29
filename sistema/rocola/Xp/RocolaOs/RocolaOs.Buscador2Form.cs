@@ -42,6 +42,7 @@ namespace Rocola
         // g662: el indice de XP se esta rehaciendo
         private void RocolaOsBuscador2Invalida()
         {
+            RocolaOsBuscadorPerezosoMira();   // (la 68) se llama al empezar BuildSearchIndex: de aqui a su final, con textos al pedirlos o no (RocolaOs.BuscadorPerezoso.cs)
             lock (rocolaOsB2Lista)   // (el mismo cerrojo con el que el hilo de fondo publica el suyo: uno viejo no puede caer despues de esto)
             {
                 Interlocked.Increment(ref rocolaOsB2Ver);
