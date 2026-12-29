@@ -45,7 +45,7 @@ namespace Rocola
         {
             Dato d = new Dato { Luz = Form1.UnicaLuz.Ninguna, Texto = "Internet: sin dato" };
             // 1) sin tocar la red
-            string enlace = Enlace();
+            string enlace = EnlaceReciente();
             if (enlace != null) { d.Luz = Form1.UnicaLuz.Aviso; d.Texto = enlace; return d; }
             // 3) la prueba del hilo, si es fresca
             long ms; bool bien;
@@ -67,6 +67,23 @@ namespace Rocola
             catch { }
             lock (cerrojo) { if (hilo != null && !parar) d.Texto = "Internet: comprobando…"; }
             return d;
+        }
+
+        // (la 68) PARA LO QUE SE ENSENA (la luz de Ctrl+F3 y el estado del celular, que lo pide cada 2,5 s dos veces en el hilo de la pantalla: 24 repasos de las tarjetas y la ruta por
+        // minuto), lo mirado vale 5 s. El vigia y Spotify siguen mirando al momento (Enlace). ROCOLA_RED_SIN_GUARDAR=1 (las pruebas): como antes
+        private const long EnlaceValeMs = 5000;
+        private static string enlaceVisto; private static long enlaceMs = -EnlaceValeMs - 1;
+        private static readonly object cerrojoEnlace = new object();
+        private static readonly bool enlaceSinGuardar = Environment.GetEnvironmentVariable("ROCOLA_RED_SIN_GUARDAR") == "1";
+        internal static string EnlaceReciente()
+        {
+            if (enlaceSinGuardar) return Enlace();
+            lock (cerrojoEnlace)
+            {
+                long t = Environment.TickCount64;
+                if (t - enlaceMs > EnlaceValeMs) { enlaceVisto = Enlace(); enlaceMs = t; }
+                return enlaceVisto;
+            }
         }
 
         // (la 65) Lo mismo que File.ReadAllText para estos archivitos del sistema, sin sus ~16 KB de memoria por archivo: con un celular abierto esto se
