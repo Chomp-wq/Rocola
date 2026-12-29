@@ -106,7 +106,7 @@ namespace Rocola
         // la moneda que invita, el aviso «ya casi» y la ola de luz (lo llama RocolaOsFvPinta: encima de la franja y debajo de los avisos)
         private void RocolaOsVvPinta()
         {
-            double seg = AhoraMs() / 1000.0;
+            double seg = MueveMs() / 1000.0;
             float k = SafeMoonLevel(idleBlend), py = StatusTopY;
             if (k > .01f && RocolaOsViva.Moneda && RocolaOsRep59.MonedaLado > 0) VvMoneda(seg, k, py);
             if (k > .5f && RocolaOsViva.Relevo && RocolaOsVs.YaCasi)

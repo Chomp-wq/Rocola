@@ -45,7 +45,7 @@ namespace Rocola
 
         private static IBarrido b;            // la pantalla (se sabe al primer cuadro; null: fuera de pantalla o aun nada)
         private static bool activa, caida;    // boton_ya encendido; caida: ya no se usa hasta reabrir
-        private static bool rehaz, armado, manda;
+        private static bool rehaz, rehace;
         private static int throttle;
         private static double horaCuadro, atraso, piso;
         private static long pausaHasta, ventanaDesde, vistosPerdidos, sinAvisoAntes;
@@ -75,7 +75,7 @@ namespace Rocola
         // un cuadro quedo dibujado (dentro de Presenta): de ahora en adelante la hora es la de siempre
         internal static void Armado(IBarrido s)
         {
-            atraso = 0; armado = true;
+            atraso = 0;
             if (b != s) { b = s; vistosPerdidos = s.PerdidosTrasRehacer; }
             if (Va && Environment.TickCount64 >= pausaHasta) Kms.EsperaConTeclas = EsperaBarrido; else Kms.EsperaConTeclas = null;
         }
@@ -110,28 +110,27 @@ namespace Rocola
         // (en el hilo de la pantalla, despues de atender una pulsacion)
         internal static void Tecla() { rehaz = true; }
 
-        // ¿el barrido lleva el paso de los cuadros (y no el tope de 15 ms)? Solo si el cuadro anterior se entrego y los avisos llegan.
-        internal static bool Manda { get { return manda; } }
+        // el cuadro que toca es el rehecho: ocupa el lugar de uno que ya estaba en la agenda, asi que ni espera el tope de 15 ms ni aparta otro sitio
+        // (GpuPanel.OnIdle y AgendaCuadro). Los demas cuadros van con el tope de siempre.
+        internal static bool Rehace { get { return rehace; } }
 
         // EN EL BUCLE, ANTES DE CADA CUADRO: true si espero (hay que volver a mirar lo pendiente), false si toca dibujar ya.
         internal static bool Espera(int throttleMs)
         {
             throttle = throttleMs;
-            bool habia = armado; armado = false; manda = false; atraso = 0;
+            rehace = false; atraso = 0;
             if (b == null) { horaCuadro = GpuPanel.AhoraMs(); return false; }
             Vigila();
             bool va = Va && Environment.TickCount64 >= pausaHasta;
             if (!va) Kms.EsperaConTeclas = null;
             if (b.HayListo)
             {
-                if (va && rehaz && throttle <= 0) { rehaz = false; Rehechos++; atraso = GpuPanel.AhoraMs() - horaCuadro; manda = true; return false; }
+                if (va && rehaz && throttle <= 0) { rehaz = false; Rehechos++; atraso = GpuPanel.AhoraMs() - horaCuadro; rehace = true; return false; }
                 if (!va || EsperaBarrido(b)) b.PideListo();
-                armado = habia;
                 return true;
             }
             rehaz = false;
             horaCuadro = GpuPanel.AhoraMs();
-            manda = va && habia && b.UltimoBarridoUs > 0 && Kms.AhoraUs() - b.UltimoBarridoUs < SinAvisoMs * 1000L;
             return false;
         }
 

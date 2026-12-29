@@ -268,7 +268,7 @@ namespace Rocola
             if (gira) color = MezclaArgb(color, VivaColor(cs.Sel.CoverB), RocolaOsViva.Suave(cs.Sel.Fade));
             color &= 0xFFFFFFu;
             float cx = cs.Sel.X + cs.Sel.W * .5f, cy = cs.Sel.Y + cs.Sel.H * .5f, s = cs.Sel.H;
-            float luz = .42f + .06f * (float)Math.Sin(AhoraMs() / 1000.0 * 1.3);
+            float luz = .42f + .06f * (float)Math.Sin(MueveMs() / 1000.0 * 1.3);
             stars.GlowBatchBegin(2);
             stars.GlowBatchAdd(cx, cy, s * .93f, ((uint)(luz * va * 255f) << 24) | color);
             stars.GlowBatchAdd(cx, cy + s * .548f, s * .72f, s * .087f, ((uint)(.45f * va * 255f) << 24) | color);
@@ -300,7 +300,7 @@ namespace Rocola
             QuadUV(atrQuad, x, y, x + pw, y + ph, 0f, v0, pw / b.Width * vivaPastU, v1, Alfa(alfa));
             stars.DrawQuad(vivaPastTex, atrQuad);
             // un reflejo cruza la pastilla una vez por mensaje
-            float r = ((float)(AhoraMs() % Form1.MensajeMs) / 1000f - .5f) / 1.1f;
+            float r = ((float)(MueveMs() % Form1.MensajeMs) / 1000f - .5f) / 1.1f;
             if (r <= 0f || r >= 1f) return;
             float x0 = x + ph * .5f, x1 = x + pw - ph * .5f;
             float centro = x - pw * .6f + pw * 2.2f * r, medio = pw * .22f, sesgo = ph * .18f;
@@ -352,7 +352,7 @@ namespace Rocola
         private void RocolaOsVivaTop(GpuAtraccion a, float esc, int nb)
         {
             if (!RocolaOsViva.Top || a.Filas <= 0 || a.FilaA == null) return;
-            double ms = AhoraMs();
+            double ms = MueveMs();
             float t = (float)(ms % 100000.0) / 1000f;
             float r = ((float)(ms % 6000.0) / 1000f) / 1.1f;
             if (r < 1f && a.CabA > .003f)

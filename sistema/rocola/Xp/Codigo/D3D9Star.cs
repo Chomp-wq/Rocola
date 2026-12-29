@@ -2290,7 +2290,7 @@ namespace Rocola
                 int th = TopeMs();                        // el tope de la pantalla
                 if (ThrottleMs > th) th = ThrottleMs;      // con video a la vista se pide ir MAS lento todavia
                 if (RocolaOsBotonYa.Espera(ThrottleMs)) continue; double ahora = AhoraMs();   // ROCOLA OS g3902: (XP) double ahora = AhoraMs(); — si una tecla dejo un cuadro listo, rehacerlo o esperar el barrido (RocolaOs/RocolaOs.BotonYa.cs; sin ROCOLA_OS o con boton_ya=0 no hace nada)
-                if ((ThrottleMs > 0 || !RocolaOsBotonYa.Manda) && ahora + 0.6 < proxCuadroMs) { EsperaMensajes(MilisegundosEspera(proxCuadroMs - ahora)); continue; }   // ROCOLA OS g3903: (XP) if (ahora + 0.6 < proxCuadroMs) { EsperaMensajes(MilisegundosEspera(proxCuadroMs - ahora)); continue; } — con el barrido llevando el paso, el cuadro rehecho no espera el tope de 15 ms
+                if (!RocolaOsBotonYa.Rehace && ahora + 0.6 < proxCuadroMs) { EsperaMensajes(MilisegundosEspera(proxCuadroMs - ahora)); continue; }   // ROCOLA OS g3903: (XP) if (ahora + 0.6 < proxCuadroMs) { EsperaMensajes(MilisegundosEspera(proxCuadroMs - ahora)); continue; } — el cuadro rehecho por una tecla sale ya: ocupa el lugar del que sustituye (RocolaOs/RocolaOs.BotonYa.cs)
                 if (ShowFps)
                 {
                     double agendaInicio = AhoraMs();
@@ -2336,7 +2336,7 @@ namespace Rocola
             vistoMs = -1;
             periodoVistaMs = 0;
             if (!double.IsNaN(sig)) { proxCuadroMs = sig; periodoVistaMs = periodo; vistoMs = RelojPantalla.Despues(ahora, refresco, periodo); return; }
-            proxCuadroMs += th;
+            if (RocolaOsBotonYa.Rehace) return; proxCuadroMs += th;   // ROCOLA OS g3907: (XP) proxCuadroMs += th; — el cuadro rehecho por una tecla no aparta otro sitio en la agenda (si no, el siguiente salia hasta 15 ms tarde; RocolaOs/RocolaOs.BotonYa.cs)
             if (proxCuadroMs < ahora) proxCuadroMs = ahora + th;
         }
 
