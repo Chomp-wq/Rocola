@@ -139,7 +139,9 @@ case "$1" in
 		# (la 68) UNA MEMORIA O UN DISCO USB PUESTO AL PRENDER: el nucleo lo reconoce enseguida pero tarda ~1 s en dar su disco (delay_use). Ahora el arranque llega
 		# aqui antes: si hay uno reconocido y su disco aun no sale, se espera (tope 3 s). Sin ninguno puesto, no espera nada ni abre programas
 		i=0; while [ $i -lt 30 ]; do
-			falta=; for u in /sys/bus/usb/drivers/usb-storage/*:*; do [ -e "$u" ] || continue; for b in "$u"/host*/target*/*:*/block/*; do :; done; [ -e "$b" ] || falta=1; done
+			falta=; for u in /sys/bus/usb/drivers/usb-storage/*:*; do [ -e "$u" ] || continue; for b in "$u"/host*/target*/*:*/block/*; do :; done; [ -e "$b" ] && continue
+				# (lo que ya contesto y no es un disco -type que no es de los de sd, 0 7 14 20: un lector de CD, un modem- no dara ninguno: no se espera)
+				t=; for d in "$u"/host*/target*/*:*/type; do [ -e "$d" ] && read -r x < "$d" && case $x in 0|7|14|20) t=0 ;; *) t=${t:-otro} ;; esac; done; [ "$t" = otro ] || falta=1; done
 			[ -n "$falta" ] || break; sleep 0.1; i=$((i + 1)); done
 		# (y sus particiones: un disco USB con medio dentro y aun sin ellas, 0,3 s mas; un lector de tarjetas vacio mide 0 y no se espera)
 		[ $i = 0 ] || sleep 0.3
