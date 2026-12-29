@@ -4,14 +4,13 @@
 //   LA ESTIMACION (RocolaOsRepasoRitmo): sale del ritmo de VERDAD de las ultimas 6 horas de la rocola prendida: cuantas canciones midio el repaso de fondo
 //     (no las de la cola, que son otro trabajo y van siempre) y cuanto tiempo tuvo trabajo pendiente en ese rato (cada latido de 1 s en que habia algo
 //     por medir suma su segundo; un latido atrasado mas de 5 s -el equipo dormido, la rocola colgada- no cuenta). El ritmo es canciones medidas por hora de
-//     trabajo pendiente: cuenta TODO ese tiempo, con musica (mide menos: un solo medidor o dos, con pausa si se atrasa el sonido) y callada (todos los
-//     nucleos menos uno, sin pausa), y tambien las horas en que «solo con la rocola callada» lo dejo esperando; por eso es «con la rocola como va hoy»: si
-//     el bar queda callado mas horas, tardara menos de lo dicho, y si suena sin parar, mas. No se dice nada hasta tener al menos 5 canciones medidas y 3
-//     minutos de trabajo pendiente en la ventana («Aún no se sabe cuánto tardará.»); la memoria es la de esta apertura del programa (al reabrir empieza de
+//     trabajo pendiente: cuenta TODO ese tiempo, con musica (mide menos: un solo medidor o dos, con pausa si se atrasa el sonido) y libre (todos los
+//     nucleos), y tambien las horas en que «solo con la rocola libre» lo dejo esperando; por eso es «con la rocola como va hoy»: si
+//     el bar deja la rocola libre mas horas, tardara menos de lo dicho, y si suena sin parar, mas. No se dice nada hasta tener al menos 5 canciones medidas y 3
+//     minutos de trabajo pendiente en la ventana (30 con «solo libre») («Aún no se sabe cuánto tardará.»); la memoria es la de esta apertura del programa (al reabrir empieza de
 //     cero). Una cancion que el repaso salta por estar ya medida no cuenta como medida pero SI baja lo que falta: la cuenta sale algo pesimista.
-//   «MEDIR SOLO CON LA ROCOLA CALLADA» (medida_solo_callada=1, 0 de fabrica = como hoy): el repaso espera a que no suene nada ni haya nadie eligiendo (la
-//     misma «callada» del latido que lo pone a correr deprisa: nada sonando ni en la cola, sin video ni ventanas y 60 s sin tocar un boton). LO DE LA COLA
-//     SIGUE SIEMPRE (la cancion que va a sonar y las pedidas se miden como hoy: de eso depende su volumen).
+//   «MEDIR SOLO CON LA ROCOLA LIBRE» (medida_solo_callada=1, DE FABRICA 1 desde el 29-12-2026): el repaso espera a que la rocola este libre y se pausa a
+//     media cancion (RocolaOs.MedidaLibre.cs). LO DE LA COLA SE MIDE SIEMPRE (la cancion que va a sonar y las pedidas: de eso depende su volumen).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -69,6 +68,11 @@ namespace Rocola
                     if (cuboId[i] > 0 && cuboId[i] > k - Cubos && cuboId[i] <= k) { medidas += hechas[i]; activo += activoMs[i]; }
         }
 
+        // (29-12-2026) con «solo libre» el ritmo de un rato libre suelto engana (recien prendida y libre, 2 000 por hora; con musica, cero): se dice
+        // el tiempo cuando ya hay media hora de ventana con trabajo pendiente
+        internal const long MinActivoSoloMs = 30 * 60000;
+        internal static bool Vale(long activo, bool solo) { return !solo || activo >= MinActivoSoloMs; }
+
         // canciones por hora de trabajo; false si aun no hay datos que valgan
         internal static bool Ritmo(int medidas, long activo, out double porHora)
         {
@@ -102,7 +106,7 @@ namespace Rocola
             if (falta == 0) return "Todas medidas.";
             string faltan = (falta == 1 ? "Falta 1 canción por medir" : "Faltan " + Miles(falta) + " canciones por medir");
             if (porHora > 0) return faltan + ": " + Dura(falta / porHora) + " con la rocola como va hoy.";
-            if (sinAvance && soloCallada) return faltan + ": esperan a que la rocola esté callada.";
+            if (sinAvance && soloCallada) return faltan + ": esperan a que la rocola esté libre.";
             return faltan + ". Aún no se sabe cuánto tardará.";
         }
     }
@@ -117,14 +121,16 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = "medida-repaso", Que = "cuanto le falta al repaso de la medida de la biblioteca y «medir solo con la rocola callada»", DeFabrica = true, Siempre = true,
-                Claves = new[] { RocolaOsClave.SiNo(RocolaOsMedidaTrabajo.ClaveSoloCallada, false, true, "el repaso de fondo de la biblioteca espera a que no suene nada ni haya nadie eligiendo (1); lo de la cola se mide siempre") },
+                Claves = new[] { RocolaOsClave.SiNo(RocolaOsMedidaTrabajo.ClaveSoloCallada, true, true, "el repaso de fondo de la biblioteca solo mide con la rocola libre (nada sonando ni en la fila, 20 s sin tocar nada) y se pausa a media cancion (1); lo de la cola se mide siempre") },
                 Vivo = (f, sb) =>
                 {
                     int falta = RocolaOsMedidaTrabajo.FaltanPorMedir, med; long act; double ph = 0;
                     RocolaOsRepasoRitmo.Suma(Environment.TickCount64, out med, out act);
-                    bool hay = RocolaOsRepasoRitmo.Ritmo(med, act, out ph);
+                    bool hay = RocolaOsRepasoRitmo.Ritmo(med, act, out ph) && RocolaOsRepasoRitmo.Vale(act, RocolaOsMedidaTrabajo.SoloCallada);
                     sb.Append("repaso_faltan=").Append(falta).Append(" repaso_por_hora=").Append(hay ? ph.ToString("0.#", CultureInfo.InvariantCulture) : "-")
-                      .Append(" solo_callada=").Append(RocolaOsMedidaTrabajo.SoloCallada ? 1 : 0).Append('\n');
+                      .Append(" solo_callada=").Append(RocolaOsMedidaTrabajo.SoloCallada ? 1 : 0)
+                      .Append(" pausado=").Append(RocolaOsMedidaTrabajo.Pausado ? 1 : 0).Append(" pausas=").Append(System.Threading.Interlocked.Read(ref RocolaOsMedidaTrabajo.Pausas))
+                      .Append(" sueltas=").Append(System.Threading.Interlocked.Read(ref RocolaOsMedidaTrabajo.Sueltas)).Append(" urgentes=").Append(System.Threading.Interlocked.Read(ref RocolaOsMedidaTrabajo.Urgentes)).Append('\n');
                 },
             });
         }
@@ -142,7 +148,7 @@ namespace Rocola
         {
             int falta = RocolaOsMedidaTrabajo.FaltanPorMedir, med; long act; double ph;
             RocolaOsRepasoRitmo.Suma(Environment.TickCount64, out med, out act);
-            bool hay = RocolaOsRepasoRitmo.Ritmo(med, act, out ph);
+            bool hay = RocolaOsRepasoRitmo.Ritmo(med, act, out ph) && RocolaOsRepasoRitmo.Vale(act, RocolaOsMedidaTrabajo.SoloCallada);
             bool sinAvance = !hay && med == 0 && act >= 10 * 60000;
             return RocolaOsRepasoRitmo.Texto(falta, hay ? ph : 0, RocolaOsMedidaTrabajo.SoloCallada, sinAvance);
         }

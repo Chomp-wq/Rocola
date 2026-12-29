@@ -31,7 +31,7 @@
 #     diag        «Diagnóstico completo»: la ventana se cierra, empieza el diagnostico y una tecla lo corta (la ventana no vuelve)
 #     sonidonoche (U2, 2-12-2026) Sonido > De noche: «Otro horario viernes y sábado» se enciende (noche_finde=1), sus dos horas en «Graves y madrugada…» se
 #                 mueven y se guardan al momento, y con el interruptor apagado esas filas no salen; capturas de la pagina y de la hoja
-#     sonidobib   (U2, 2-12-2026) Sonido > La biblioteca: el renglon de cuanto falta por medir y «Medir canciones solo con la rocola callada» (medida_solo_callada=1)
+#     sonidobib   (U2, 2-12-2026) Sonido > La biblioteca: el renglon de cuanto falta por medir y «Medir tu música solo con la rocola libre» (de fabrica encendido; al apagarlo, medida_solo_callada=0)
 #   W (/root/rocola-trabajo/fase11/unica-e4b/prueba), DATOS0 (los de partida de las escenas de ventanas), CAPTURAS (donde se copian las capturas
 #   de cada escena, si se pide), MEDIR_TOPE (segundos que se espera a que vuelva la ventana tras medir; 300)
 # Los guiones del programa: ROCOLA_PULSA y ROCOLA_ESTADO_EN van por el reloj de la pantalla (segundos desde que arranca), no por el de la pared:
@@ -856,17 +856,17 @@ if [[ " $escenas " == *" sonidonoche "* ]]; then
 fi
 
 if [[ " $escenas " == *" sonidobib "* ]]; then
-  echo "== sonidobib (U2: cuanto falta por medir y «Medir canciones solo con la rocola callada»)"
+  echo "== sonidobib (U2: cuanto falta por medir y «Medir tu música solo con la rocola libre»)"
   d=$(datos sonidobib); nueva
   rm -f "$d/rocola_os.txt"
   paso $F3 2.5; mira abierta
   toca UnicaSeccion:sonido 1.2; toca "Unica:La biblioteca…" 1.5; foto biblioteca-apagado; mira apagado; espera apagado "${TIT}Sonido · "
-  toca "Unica:Medir canciones solo con la rocola callada" 1.2; foto biblioteca-encendido; mira encendido
+  toca "Unica:Medir tu música solo con la rocola libre" 1.2; foto biblioteca-encendido; mira encendido
   corre sonidobib "$d" KILL 90
   e=$W/sonidobib
   revisa_espera sonidobib
   si "sonidobib: la hoja trae el renglon de cuanto falta (volcado «apagado»)" tiene "$e/estado-apagado.txt" "Aún no se sabe cuánto falta por medir|Todas medidas|Faltan|Falta 1"
-  si "sonidobib: el interruptor quedo encendido en rocola_os.txt (medida_solo_callada=1)" test "$(valor "$d/rocola_os.txt" medida_solo_callada)" = 1
+  si "sonidobib: el interruptor (encendido de fabrica) quedo apagado en rocola_os.txt (medida_solo_callada=0)" test "$(valor "$d/rocola_os.txt" medida_solo_callada)" = 0
   limpia sonidobib "$d"
   guarda_captura "$e/biblioteca-apagado.png" biblioteca-apagado.png; guarda_captura "$e/biblioteca-encendido.png" biblioteca-encendido.png
 fi

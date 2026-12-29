@@ -106,9 +106,9 @@ namespace Rocola
                 if (rutas == null) { despierta.WaitOne(60000); continue; }
                 if (!leido) { leido = true; Lee(); Publica(); Leida = true; }
                 // (2-12-2026, F2) lo que suena y lo que espera en la cola, antes y publicado al momento (si no, hasta unos 650 archivos despues)
-                if (primero != null && Pasa(primero) > 0) Publica();
+                if (primero != null && Pasa(primero, false) > 0) Publica();
                 // (30-11-2026, rendimiento) si el repaso no midio ninguno nuevo o cambiado, el diccionario publicado ya es el mismo: no se rehace
-                if (Pasa(rutas) > 0) Publica();
+                if (Pasa(rutas, true) > 0) Publica();
                 Listo = true;
             }
         }
@@ -160,7 +160,9 @@ namespace Rocola
             Medidas = medidas; ConHuecosN = d.Count;
             Volatile.Write(ref conHuecos, d);
         }
-        private static int Pasa(List<string> rutas)
+        // 'deFondo': el repaso de toda la biblioteca (29-12-2026: con «medir solo con la rocola libre», entre archivo y archivo espera a que este libre;
+        // lo que suena y lo de la cola, 'primero', no espera)
+        private static int Pasa(List<string> rutas, bool deFondo)
         {
             StringBuilder nuevas = new StringBuilder();
             int vistas = 0, con = 0;
@@ -172,6 +174,7 @@ namespace Rocola
                 if (!RocolaOsSelloArchivo.Mira(r, out tam, out _, out fecha)) continue;
                 Entrada ya;
                 if (porRuta.TryGetValue(r, out ya) && ya.Tam == tam && ya.Fecha == fecha && ya.Alg == Algoritmo) continue;
+                if (deFondo && RocolaOsMedidaLibre.Aplaza()) { Escribe(nuevas); while (!parar && RocolaOsMedidaLibre.Aplaza()) Thread.Sleep(1000); if (parar) break; }
                 RocolaOsHuecosMp3 m = null;
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 try { m = MideArchivo(r); } catch { }

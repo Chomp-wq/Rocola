@@ -1,6 +1,6 @@
 // LA PRUEBA DE «CUANTO LE FALTA AL REPASO» (U2, 2-12-2026): `ROCOLA_OS=1 ROCOLA_DATOS=... ROCOLA_PANTALLA=fuera:64x64 rocola-xp --prueba-medida-repaso`.
 // Pura sobre los milisegundos que se le dan (no mira el reloj de la maquina): el ritmo de las ultimas 6 horas, la frase que lee el dueno y la clave del
-// mando. «Medir solo con la rocola callada» de verdad (con la rocola entera, la musica sonando y la cola) lo prueba la escena `repaso` de
+// mando. «Medir solo con la rocola libre» de verdad (con la rocola entera, la musica sonando y la cola) lo prueba la escena `repaso` de
 // Pruebas/RocolaOs/cadena-nueva/prueba.sh.
 using System;
 using System.Globalization;
@@ -18,7 +18,7 @@ namespace Rocola
         private static int Corre(string[] a)
         {
             bien = mal = 0;
-            try { Frases(); Ritmo(); Clave(); }
+            try { Frases(); Ritmo(); Libre(); Clave(); }
             catch (Exception ex) { Console.WriteLine("ERROR " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); return 1; }
             Console.WriteLine((mal == 0 ? "TODO BIEN" : "HAY FALLOS") + ": " + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
@@ -43,10 +43,17 @@ namespace Rocola
             Es(RocolaOsRepasoRitmo.Texto(-1, 0, false, false) == "Aún no se sabe cuánto falta por medir.", "la lista aun se arma: no se dice cuanto falta");
             Es(RocolaOsRepasoRitmo.Texto(1, 0, false, false) == "Falta 1 canción por medir. Aún no se sabe cuánto tardará.", "una sola: en singular y sin ritmo, «Aún no se sabe cuánto tardará.»");
             Es(RocolaOsRepasoRitmo.Texto(500, 0, false, false) == "Faltan 500 canciones por medir. Aún no se sabe cuánto tardará.", "sin ritmo conocido no se inventa un tiempo");
-            Es(RocolaOsRepasoRitmo.Texto(500, 0, true, true) == "Faltan 500 canciones por medir: esperan a que la rocola esté callada.", "con «solo callada», trabajo y ni una medida: lo dice");
+            Es(RocolaOsRepasoRitmo.Texto(500, 0, true, true) == "Faltan 500 canciones por medir: esperan a que la rocola esté libre.", "con «solo libre», trabajo y ni una medida: lo dice");
             Es(RocolaOsRepasoRitmo.Texto(500, 0, false, true) == "Faltan 500 canciones por medir. Aún no se sabe cuánto tardará.", "sin «solo callada» y sin avance: no se echa la culpa a la musica");
         }
 
+        private static void Libre()
+        {
+            Console.WriteLine("== con «solo libre», el tiempo no se dice antes de media hora de ventana");
+            Es(!RocolaOsRepasoRitmo.Vale(29 * 60000, true) && RocolaOsRepasoRitmo.Vale(30 * 60000, true), "solo libre: desde los 30 minutos");
+            Es(RocolaOsRepasoRitmo.Vale(3 * 60000, false), "sin solo libre, como antes (3 minutos)");
+            Es(RocolaOsMedidaTrabajo.HilosLibreDe(null, 2, 1) == 2 && RocolaOsMedidaTrabajo.HilosLibreDe("1", 2, 1) == 1 && RocolaOsMedidaTrabajo.HilosLibreDe(null, 4, 3) == 4 && RocolaOsMedidaTrabajo.HilosLibreDe("9", 2, 1) == 2, "libre: un hilo por nucleo (ROCOLA_CN_HILOS_LIBRE para las pruebas)");
+        }
         private static void Ritmo()
         {
             Console.WriteLine("== el ritmo de las ultimas 6 horas");
@@ -97,12 +104,12 @@ namespace Rocola
         {
             Console.WriteLine("== la clave del mando");
             RocolaOsClave c = RocolaOs.ClaveDe("medida_solo_callada");
-            Es(c != null && c.DeFabrica == "0" && c.EnVivo, "medida_solo_callada esta declarada, de fabrica 0 (como hoy) y vale en vivo");
+            Es(c != null && c.DeFabrica == "1" && c.EnVivo, "medida_solo_callada esta declarada, de fabrica 1 (decision del 29-12-2026) y vale en vivo");
             if (!RocolaOs.Activo) { Es(false, "esta parte necesita ROCOLA_OS=1"); return; }
-            Es(!RocolaOs.AjusteSiNo("medida_solo_callada"), "de fabrica el repaso corre siempre (como hoy)");
-            Es(RocolaOs.PonAjuste("medida_solo_callada", "1") && RocolaOs.AjusteSiNo("medida_solo_callada"), "se enciende con PonAjuste");
-            RocolaOs.PonAjuste("medida_solo_callada", "0");
-            Es(!RocolaOs.AjusteSiNo("medida_solo_callada") && !RocolaOs.PonAjuste("medida_solo_callada", "2"), "se apaga, y un valor que no es 1 ni 0 no vale");
+            Es(RocolaOs.AjusteSiNo("medida_solo_callada"), "de fabrica el repaso espera a la rocola libre");
+            Es(RocolaOs.PonAjuste("medida_solo_callada", "0") && !RocolaOs.AjusteSiNo("medida_solo_callada"), "se apaga con PonAjuste");
+            RocolaOs.PonAjuste("medida_solo_callada", "1");
+            Es(RocolaOs.AjusteSiNo("medida_solo_callada") && !RocolaOs.PonAjuste("medida_solo_callada", "2"), "se enciende, y un valor que no es 1 ni 0 no vale");
         }
     }
 }

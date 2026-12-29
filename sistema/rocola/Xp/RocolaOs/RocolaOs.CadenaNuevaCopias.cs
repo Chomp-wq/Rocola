@@ -201,6 +201,7 @@ namespace Rocola
                         Esperan(esp, sinF);
                         Interlocked.Increment(ref Pasadas);
                     }
+                    Retoma();   // (29-12-2026) las formas que esperaban a la rocola libre
                     FormasDeMedidasNuevas();   // (la 55, B6) las que esperaban su medida y ya la tienen
                     if (parar) break;
                     // 4) LAS PAREJAS (si algo cambio: los archivos y las formas de una pasada completa, las medidas, la cadena)
@@ -219,6 +220,7 @@ namespace Rocola
                         if (completa) selloRec.Clear();   // (la pasada completa vuelve a mirar todos los archivos)
                         Publica(grupos, cad, archivos, completa);
                     }
+                    if (aplazadas) espera = 10000;
                     if (Volatile.Read(ref estado).Pendientes > 0) espera = 2000;   // (alguna por medir: se mira otra vez pronto, pero solo si la medida cambio)
                     if (completa && renglones > 200 && renglones > recs.Count * 3 / 2) Compacta();
                 }

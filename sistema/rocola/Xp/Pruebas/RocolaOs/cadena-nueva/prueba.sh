@@ -10,7 +10,7 @@
 #   billar hoy sinros spotify relevo respaldo opciones (las del 28-11-2026, los arreglos de CADENA_NUEVA_A.md: eqdueno eqvivo convierte dsee noche
 #   relevo respaldo opciones) y las mejoras del 28-11-2026 (P3, P6, P9, P10; CADENA_NUEVA_A.md «Las mejoras»): a441 nochepareja copias (cuentas) y
 #   a441e noche2 espera copiase (escenas con la rocola de verdad); estimada (cuentas) y estimadae (escena) de la estimacion que aprende (4-12-2026, encargo N);
-#   repaso (U2, 2-12-2026: «medir solo con la rocola callada», escena con la rocola de verdad)
+#   repaso (U2, 2-12-2026; 29-12-2026 «medir solo con la rocola libre», de fabrica encendido; escena con la rocola de verdad)
 #   W (/root/rocola-trabajo/fase11/cadena-nueva/prueba; se rehace), DATOS0 (/root/rocola-trabajo/port/ventanas/datos0, se copia),
 #   FALSO (el Soloist falso compilado de spotify-xp, /root/rocola-trabajo/fase11/spotify-xp/falso; se compila si falta)
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
@@ -620,7 +620,7 @@ EOP
 fi
 
 if [[ " $partes " == *" repaso "* ]]; then
-  echo "== repaso (U2: «Medir canciones solo con la rocola callada»: con la musica sonando el repaso no avanza y la cola SI se mide; apagado, el repaso corre con musica)"
+  echo "== repaso («Medir tu música solo con la rocola libre»: con la musica sonando el repaso no avanza y la cola SI se mide; apagado, el repaso corre con musica)"
   enc -stream_loop 5 -i "$M/disco.wav" -t 125 -c:a libmp3lame -b:a 128k -metadata title="Larga" "$MJ/larga125.mp3"
   LOSR="ROCOLA_OS=cadena_nueva,medida_nueva,medida-repaso,calidad-prueba,prueba-andamio"
   # una larga que suena, una corta en la cola (las dos se miden SIEMPRE) y cinco que nadie pidio (las del repaso), todas de contenido distinto
@@ -628,7 +628,7 @@ if [[ " $partes " == *" repaso "* ]]; then
     cp "$MJ/larga125.mp3" "$d/musica/Grupo Largo/Disco Largo/01 larga.mp3"; cp "$M/corto.mp3" "$d/musica/Grupo Largo/Disco Largo/02 cola.mp3"
     cp "$M/fuerte.mp3" "$d/musica/Grupo Otras/Disco Otras/01 fuerte.mp3"; cp "$M/medio.mp3" "$d/musica/Grupo Otras/Disco Otras/02 medio.mp3"; cp "$M/ruido.mp3" "$d/musica/Grupo Otras/Disco Otras/03 ruido.mp3"
     cp "$M/rango.mp3" "$d/musica/Grupo Otras/Disco Otras/04 rango.mp3"; cp "$M/mpeg2.mp3" "$d/musica/Grupo Otras/Disco Otras/05 mpeg2.mp3"
-    if [ "$2" = 1 ]; then printf 'medida_solo_callada=1\n' > "$d/rocola_os.txt"; fi; echo "$d"; }
+    printf 'medida_solo_callada=%s\n' "$2" > "$d/rocola_os.txt"; echo "$d"; }
   # la rocola de verdad con la tarjeta de prueba y las 4 monedas de siempre, y una foto del estado vivo en cada segundo de SNAPS
   corre_repaso() {
     local n="$1" d="$2" seg="$3" snaps="$4"; local o="$W/$n"; mkdir -p "$o/run/rocola-xp/spotify"

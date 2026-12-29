@@ -133,6 +133,9 @@ namespace Rocola
         // ¿tiene medida en alguna cadena? (sin ella no se compara: su forma puede esperar)
         private static bool TieneMedida(Rec r) { return ValidaFn(r.Ruta, 'A') != null || ValidaFn(r.Ruta, 'B') != null; }
 
+        private static bool aplazadas;   // (29-12-2026, solo el hilo de las copias) alguna se dejo para cuando la rocola este libre
+        private static void Retoma() { if (aplazadas && !RocolaOsMedidaLibre.Aplaza()) { aplazadas = false; Volatile.Write(ref miraEsperan, 1); } }
+
         // LA FORMA QUE LE TOCA a una con pareja de nombre que aun no tiene: la que dejo su medida; ninguna todavia ('espera': no tiene medida en
         // ninguna cadena); o leida ahora, como antes ('leida'; null: no se pudo leer)
         internal static short[] FormaPara(Rec r, bool sinMedidaEspera, out bool espera, out bool leida)
@@ -141,8 +144,13 @@ namespace Rocola
             short[] f = TomaForma(r.Ruta, r.Largo, r.Creada, r.Escrita);
             if (f != null) return f;
             if (sinMedidaEspera && !TieneMedida(r)) { espera = true; return null; }
+            // (29-12-2026) leer una cancion entera que nadie pidio: solo con la rocola libre; si se usa a media lectura, se deja y se vuelve a intentar
+            if (RocolaOsMedidaLibre.Aplaza()) { espera = true; aplazadas = true; return null; }
             leida = true;
-            return LeeFormaFn(r.Ruta, delegate { return parar; });
+            bool cortada = false;
+            short[] l = LeeFormaFn(r.Ruta, delegate { return parar || (cortada = RocolaOsMedidaLibre.Aplaza()); });
+            if (l == null && cortada) { espera = true; aplazadas = true; leida = false; }
+            return l;
         }
         // le pone la forma (como el paso 3 de antes); true si se queda esperando su medida
         private static bool PonForma(Rec r, bool sinMedidaEspera)
@@ -185,8 +193,7 @@ namespace Rocola
                 Interlocked.Decrement(ref medidasNuevasN);
                 Rec r;
                 if (g == null || !g.Contains(ruta) || !recs.TryGetValue(ruta, out r) || r.Forma != null) { dejadas.TryRemove(ruta, out _); continue; }
-                PonForma(r, false);
-                Interlocked.Decrement(ref esperanN);
+                if (!PonForma(r, false)) Interlocked.Decrement(ref esperanN);
             }
             if (parar || Interlocked.Exchange(ref miraEsperan, 0) == 0) return;
             // la tabla de medidas cambio entera (se cargo, se compacto, se quitaron medidas) o la cola se lleno: todas las que esperan
@@ -195,7 +202,7 @@ namespace Rocola
             {
                 if (parar) return;
                 if (r.Forma != null || g == null || !g.Contains(r.Ruta)) continue;
-                if (TieneMedida(r)) { PonForma(r, false); continue; }
+                if (TieneMedida(r)) { if (PonForma(r, false)) siguen.Add(r); else Interlocked.Increment(ref VersionCopias); continue; }
                 siguen.Add(r);
             }
             esperan.Clear(); esperan.AddRange(siguen); Volatile.Write(ref esperanN, siguen.Count);
