@@ -219,7 +219,7 @@ namespace Rocola
                 Console.WriteLine("== la piden justo cuando el repaso la suelta");
                 RocolaOsMedidaTrabajo.SueltaMs = 400;
                 bool pedida = false;
-                RocolaOsMedidaTrabajo.AlSoltar = () => { if (Medida(N(3)) != null || libre) return; RocolaOsMedidaTrabajo.AlSoltar = null; pedida = true; RocolaOsMedidaTrabajo.PideYa(Pide(N(3))); Thread.Sleep(200); };
+                RocolaOsMedidaTrabajo.AlSoltar = () => { if (Medida(N(3)) != null || libre) return; RocolaOsMedidaTrabajo.AlSoltar = null; pedida = true; RocolaOsMedidaTrabajo.PideYa(Pide(N(3))); Espera(() => RocolaOsMedidaTrabajo.EnCola == 0, 3000); Thread.Sleep(700); };
                 PausaAMedias(N(3));
                 Es(Lista(N(3), 30000) && !libre && pedida, "se mide aunque no este libre");
                 RocolaOsMedidaTrabajo.AlSoltar = null;
