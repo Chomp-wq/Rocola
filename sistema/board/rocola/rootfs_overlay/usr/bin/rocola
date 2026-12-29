@@ -156,6 +156,9 @@ equipo_sistema() {
 		[ -n "$_dm" ] && umount /sys/kernel/debug 2>/dev/null
 		# (la 67) una vez, ya pintando: en que nucleo caen las interrupciones
 		case $1 in *pintando*) echo "/proc/interrupts:"; head -40 /proc/interrupts 2>/dev/null ;; esac
+		# (la 68) y a que hora acabo cada cosa del encendido (el disco, la tarjeta grafica, el sonido): el nucleo guarda la hora de cada renglon aunque no la ensene
+		case $1 in *pintando*) echo "el encendido, segun el nucleo (segundos):"; echo 1 > /sys/module/printk/parameters/time 2>/dev/null
+			dmesg 2>/dev/null | grep -iE 'Linux version|Run /init|\[drm|radeon|ata[0-9]+[.:]|sd [0-9]|ntfs3|EXT4-fs|r8169|snd|usb-storage|usb [0-9]+-[0-9.]+: new' | head -250 ;; esac
 	} >> "$_E" 2>/dev/null
 	# el renglon de la bitacora: lo que decide SISTEMA4 y SISTEMA5 (el resto esta en el archivo)
 	_r=; lee1 /sys/class/drm/card0/device/power_dpm_force_performance_level; _r=${_l1:-sin_nivel}

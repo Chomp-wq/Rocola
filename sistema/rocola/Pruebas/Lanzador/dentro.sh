@@ -620,6 +620,47 @@ musica)   # (2-12-2026, L3) S99rocola: sin ninguna carpeta de musica, hasta 2 in
 	ok "$(n 'rocola-discos: .* llamada')/$(grep -c 'otro intento' /run/rocola-arranque.txt)/$(si -e /run/rocola-sin-musica)" "3/2/si" "tres llamadas, dos avisos y el archivo /run/rocola-sin-musica"
 	ok "$(n 'ninguna carpeta de musica' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "1/1" "una linea en la bitacora y la rocola se abre igual"
 	ok "$(si $dt -ge 2000 -a $dt -le 3500)" si "espero 2 s (2 reintentos de 1 s) y abrio" ;;
+usb)   # (la 68) la espera de una memoria USB puesta al prender, con un /sys fingido: cada aparato es un directorio como el de usb-storage
+	discos_falso; datos_xp
+	U=/sys/bus/usb/drivers/usb-storage
+	# aparato N TIPO: un aparato N que ya contesto (TIPO 0 = disco, 5 = lector de CD; sin TIPO, aun no contesta)
+	aparato() { d=$U/$1:1.0/host$1/target$1:0:0/$1:0:0:0; mkdir -p $d; [ -z "$2" ] || echo $2 > $d/type; }
+	disco() { d=$U/$1:1.0/host$1/target$1:0:0/$1:0:0:0/block/sdz; mkdir -p $d/sdz1; echo 1000 > $d/size; : > $d/sdz1/partition; }
+	# corre: S99rocola de verdad; deja en ms lo que tardo de «S99rocola empieza» a «rocola-discos acabo»
+	corre() {
+		rm -f /run/rocola-arranque.txt /tmp/falso.log /tmp/falso.discos.n; echo siempre > /tmp/falso.discos
+		s99_arranca; hasta '[ "$(n arranca)" -ge 1 ]' 50
+		ms=$(awk '/S99rocola empieza/ {a = $1} /rocola-discos acabo/ {b = $1} END {printf "%d", (b - a) * 1000}' /run/rocola-arranque.txt)
+		echo "    tardo $ms ms"; killall rocola rocola-xp 2>/dev/null; sleep 1; rm -rf /sys/bus
+	}
+	corre; ok "$(si $ms -lt 250)" si "sin nada USB no se espera"
+	aparato 1 5; corre; ok "$(si $ms -lt 250)" si "un CD USB (o un modem que se presenta como CD) no alarga el encendido"
+	aparato 1 0; corre; ok "$(si $ms -ge 3000 -a $ms -le 4500)" si "un disco que contesto y nunca da su disco: se espera el tope (3 s) y sigue"
+	aparato 1 14; ( sleep 1; disco 1 ) & corre
+	ok "$(si $ms -ge 900 -a $ms -le 2500)" si "una memoria que se presenta con otro tipo de disco (14): tambien se espera"
+	aparato 1; ( sleep 1; echo 0 > $U/1:1.0/host1/target1:0:0/1:0:0:0/type; disco 1 ) & corre
+	ok "$(si $ms -ge 900 -a $ms -le 2500)" si "una memoria que tarda 1 s en dar su disco: se espera hasta que sale"
+	aparato 1 5; aparato 2 0; ( sleep 1; disco 2 ) & corre
+	ok "$(si $ms -ge 900 -a $ms -le 2500)" si "un CD junto a una memoria pendiente: se espera a la memoria"
+	rm -rf /sys/bus /usr/bin/rocola-discos ;;
+horas)   # (la 68) las horas del encendido: el filtro del dmesg de equipo_sistema, con renglones como los que escribe el nucleo del bar
+	cat > /usr/bin/dmesg <<'FIN'
+#!/bin/sh
+cat <<'L'
+[    0.950000] usb 3-2: new high-speed USB device number 2 using ehci-pci
+[    1.000000] usb 5-1.4: new full-speed USB device number 3 using xhci_hcd
+[    1.100000] usb-storage 3-1:1.0: USB Mass Storage device detected
+[    1.200000] snd_hda_intel 0000:00:01.1: enabling device (0000 -> 0002)
+[    1.300000] [drm] radeon kernel modesetting enabled.
+[    1.400000] un renglon que no dice nada del encendido
+L
+FIN
+	chmod 755 /usr/bin/dmesg
+	l=$(grep 'dmesg 2>/dev/null | grep -iE' /usr/bin/rocola); l=${l%;;*}; eval "$l" > /tmp/horas.txt; sed 's/^/    /' /tmp/horas.txt
+	ok "$(n 'new high-speed USB device' /tmp/horas.txt)/$(n 'new full-speed' /tmp/horas.txt)" "1/1" "dice cuando se reconocio cada aparato USB (el SU-1, una memoria)"
+	ok "$(n 'USB Mass Storage' /tmp/horas.txt)/$(n 'snd_hda_intel' /tmp/horas.txt)/$(n 'radeon' /tmp/horas.txt)" "1/1/1" "y la memoria, el sonido de la placa y la Radeon"
+	ok "$(n 'no dice nada' /tmp/horas.txt)" 0 "lo demas no entra"
+	rm -f /usr/bin/dmesg ;;
 equipo)   # (2-12-2026, U1) lo que el lanzador le da a la rocola para «Reabrir la rocola ahora» y «instalar el sistema nuevo de madrugada»
 	echo "  -- el lanzador le dice a rocola-xp que la vigila (ROCOLA_LANZADOR=1): sin eso, sus botones de reabrir y de reiniciar van en gris"
 	lanza; sleep 3
