@@ -362,7 +362,7 @@ namespace Rocola
             GL.UseProgram(p.P);
             Camara(p, c); V3(p, "uSol", c.Astro); V3(p, "uLa", c.LuzNube); V4(p, "uCl", c.Nube); GL.Uniform2f(p.U("uVi"), c.Vi[0], c.Vi[1]);
             GL.Uniform1f(p.U("uMo"), (float)(c.T * .012 % 4096));
-            GL.Uniform1f(p.U("uJ"), (float)(vueltaN * .61803 % 1));
+            GL.Uniform1f(p.U("uJ"), (float)(vueltaN * .61803 % 1)); GL.Uniform1f(p.U("uTo"), TopeNube(c.Nube[0], c.Nube[1]));
             GL.Uniform1f(p.U("uAl"), iN < 0 || nuevas == 0 ? 1f : Math.Max(NubeNueva, 1f / (nuevas + 1)));
             Corrida(p, c);
             GL.Enable(GL.SCISSOR_TEST);
@@ -376,6 +376,15 @@ namespace Rocola
                 Llena(); hechasN++; FranjasNube++;
             }
             GL.Disable(GL.SCISSOR_TEST);
+        }
+        // (la 67) LO MAS ALTO QUE LLEGA UNA NUBE, en partes del espesor, con esa cantidad de nube: las cuentas de «dens» con lo mas que puede dar el mapa (r y b
+        // en 1). De ahi para arriba «dens» da cero justo. Con el cielo despejado o pocas nubes es de la mitad para abajo; con mucha nube pasa de 1 (no corta)
+        internal static bool NubeCorta = true;   // (las pruebas: sin cortar)
+        internal static float TopeNube(float cu, float es)
+        {
+            if (!NubeCorta) return 9f;
+            float k = Math.Max(0f, Math.Min(1f, cu / (.36f + (.5f - .36f) * es))), f = .26f + .74f * (k * k * .6f + k * .4f);
+            return f + (1f - f) * es + .58f * (.10f + .24f * es) + .004f;
         }
         private const float MargenNube = 1.08f;
         private const float NubeNueva = .3f;   // cuanto pesa la vuelta nueva en el promedio
