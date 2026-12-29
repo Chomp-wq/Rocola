@@ -94,6 +94,7 @@ namespace Rocola
         }
 
         internal struct Resultado { internal long Bytes, Total; internal int Trozos; internal bool Entera; internal string Motivo; }
+        private const int TopeTiras = 100000, TopeLista = 1 << 20;
 
         internal static Resultado Lee(string disco, long topeBytes, int topeMs)
         {
@@ -105,9 +106,10 @@ namespace Rocola
                 using (SafeFileHandle h = File.OpenHandle(disco, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 {
                     try { antes = Llamada(IoprioGet, 1, 0, 0); Llamada(IoprioSet, 1, 0, (2L << 13) | 7); } catch { antes = -1; }   // (la mas baja de las normales, solo este hilo)
-                    List<KeyValuePair<long, long>> tiras = Tiras(h, out res.Motivo);
+                    long mide; List<KeyValuePair<long, long>> tiras = Tiras(h, out mide, out res.Motivo);
                     if (tiras == null) return res;
-                    foreach (KeyValuePair<long, long> x in tiras) res.Total += x.Value;
+                    long hallado = 0; foreach (KeyValuePair<long, long> x in tiras) hallado += x.Value;
+                    res.Total = Math.Max(mide, hallado);   // (lo que la propia ficha dice que mide, aunque no se sepa donde esta todo)
                     if (res.Total <= 0 || res.Total > topeBytes) { res.Motivo = "la tabla mide " + (res.Total >> 20) + " MB, mas del tope"; return res; }
                     long libre = Disponible();
                     if (libre < res.Total + MemoriaDeSobra) { res.Motivo = "poca memoria libre (" + (libre >> 20) + " MB) para " + (res.Total >> 20) + " MB"; return res; }
@@ -124,7 +126,8 @@ namespace Rocola
                             p += leidos; res.Bytes += leidos;
                         }
                     }
-                    res.Entera = true;
+                    res.Entera = res.Bytes >= res.Total;
+                    if (!res.Entera) res.Motivo = "la tabla esta muy partida y no se sabe donde esta toda";
                     return res;
                 }
             }
@@ -137,9 +140,11 @@ namespace Rocola
             }
         }
 
-        // las tiras (donde y cuanto, en bytes) del $DATA sin nombre de la ficha 0: la propia tabla. null: no es un NTFS que se entienda
-        internal static List<KeyValuePair<long, long>> Tiras(SafeFileHandle h, out string motivo)
+        // las tiras (donde y cuanto, en bytes) del $DATA sin nombre de la ficha 0 (la propia tabla) y cuanto dice que mide. Con la tabla muy partida, el resto de sus
+        // tiras esta en otras fichas, que nombra la lista de atributos (0x20). null: no es un NTFS que se entienda
+        internal static List<KeyValuePair<long, long>> Tiras(SafeFileHandle h, out long mide, out string motivo)
         {
+            mide = 0;
             motivo = "no es NTFS";
             byte[] b = new byte[512];
             if (RandomAccess.Read(h, b, 0) != b.Length || !b.AsSpan(3, 8).SequenceEqual("NTFS    "u8)) return null;
@@ -149,18 +154,10 @@ namespace Rocola
             long lcn = BitConverter.ToInt64(b, 0x30);
             int v = (sbyte)b[0x40]; long rs = v < 0 ? (v < -16 ? 0 : 1L << -v) : v * cl;
             if (rs < 512 || rs > 65536 || lcn <= 0 || lcn > long.MaxValue / cl) return null;
-            byte[] r = new byte[rs];
             motivo = "la ficha de la tabla no se entiende";
-            if (RandomAccess.Read(h, r, lcn * cl) != r.Length || r[0] != 'F' || r[1] != 'I' || r[2] != 'L' || r[3] != 'E') return null;
-            int usa = BitConverter.ToUInt16(r, 4), un = BitConverter.ToUInt16(r, 6);
-            if (un < 1 || usa + 2 * un > rs) return null;
-            for (int i = 1; i < un; i++)   // (la correccion de sectores: cada 512 bytes)
-            {
-                int p = i * 512 - 2;
-                if (p + 2 > rs || r[p] != r[usa] || r[p + 1] != r[usa + 1]) return null;
-                r[p] = r[usa + 2 * i]; r[p + 1] = r[usa + 2 * i + 1];
-            }
+            byte[] r = Ficha(h, lcn * cl, (int)rs); if (r == null) return null;
             List<KeyValuePair<long, long>> tiras = new List<KeyValuePair<long, long>>();
+            byte[] lista = null;
             long o = BitConverter.ToUInt16(r, 20);
             while (o + 24 <= rs)
             {
@@ -169,27 +166,106 @@ namespace Rocola
                 if (largo < 24 || o + largo > rs) return null;
                 if (tipo == 0x80 && r[o + 8] != 0 && r[o + 9] == 0 && largo >= 0x40)
                 {
-                    long q = o + BitConverter.ToUInt16(r, (int)o + 0x20), fin = o + largo, donde = 0;
-                    while (q < fin && r[q] != 0)
-                    {
-                        int nl = r[q] & 15, no = r[q] >> 4; q++;
-                        if (nl == 0 || nl > 8 || no > 8 || q + nl + no > fin) return null;
-                        long n = 0; for (int i = 0; i < nl; i++) n |= (long)r[q + i] << (8 * i);
-                        q += nl;
-                        long d = 0; for (int i = 0; i < no; i++) d |= (long)r[q + i] << (8 * i);
-                        if (no > 0 && no < 8 && (r[q + no - 1] & 0x80) != 0) d |= -1L << (8 * no);
-                        q += no;
-                        if (n <= 0 || n > long.MaxValue / cl) return null;
-                        if (no == 0) continue;   // (un hueco: nada en el disco)
-                        donde += d;
-                        if (donde < 0 || donde > long.MaxValue / cl) return null;
-                        tiras.Add(new KeyValuePair<long, long>(donde * cl, n * cl));
-                    }
+                    if (BitConverter.ToInt64(r, (int)o + 0x10) == 0) mide = BitConverter.ToInt64(r, (int)o + 0x30);
+                    if (!Pares(r, o, largo, cl, tiras)) return null;
                 }
+                else if (tipo == 0x20) lista = Lista(h, r, o, largo, cl);
                 o += largo;
             }
             motivo = "la tabla no dice donde esta";
-            return tiras.Count > 0 ? tiras : null;
+            if (tiras.Count == 0) return null;
+            // las demas partes, en el orden de la tabla (la lista ya viene asi): cada ficha cae en lo que ya se sabe donde esta
+            for (int p = 0; lista != null && p + 0x1a <= lista.Length;)
+            {
+                int largo = BitConverter.ToUInt16(lista, p + 4); if (largo < 0x1a) break;
+                long vcn = BitConverter.ToInt64(lista, p + 8), ficha = BitConverter.ToInt64(lista, p + 0x10) & 0xffffffffffffL;
+                if (BitConverter.ToUInt32(lista, p) == 0x80 && lista[p + 6] == 0 && vcn > 0 && ficha > 0 && ficha < (long.MaxValue / rs))
+                {
+                    long donde = Donde(tiras, ficha * rs, rs); if (donde < 0) break;
+                    byte[] x = Ficha(h, donde, (int)rs); if (x == null) break;
+                    long q = BitConverter.ToUInt16(x, 20);
+                    while (q + 24 <= rs)
+                    {
+                        uint tipo = BitConverter.ToUInt32(x, (int)q); if (tipo == 0xffffffff) break;
+                        long l = BitConverter.ToUInt32(x, (int)q + 4);
+                        if (l < 24 || q + l > rs) break;
+                        if (tipo == 0x80 && x[q + 8] != 0 && x[q + 9] == 0 && l >= 0x40 && BitConverter.ToInt64(x, (int)q + 0x10) == vcn)
+                        { if (!Pares(x, q, l, cl, tiras)) return null; break; }
+                        q += l;
+                    }
+                }
+                p += largo;
+            }
+            return tiras;
+        }
+        // una ficha, con su correccion de sectores (cada 512 bytes); null si no es una ficha
+        private static byte[] Ficha(SafeFileHandle h, long donde, int rs)
+        {
+            byte[] r = new byte[rs];
+            if (RandomAccess.Read(h, r, donde) != r.Length || r[0] != 'F' || r[1] != 'I' || r[2] != 'L' || r[3] != 'E') return null;
+            int usa = BitConverter.ToUInt16(r, 4), un = BitConverter.ToUInt16(r, 6);
+            if (un < 1 || usa + 2 * un > rs) return null;
+            for (int i = 1; i < un; i++)
+            {
+                int p = i * 512 - 2;
+                if (p + 2 > rs || r[p] != r[usa] || r[p + 1] != r[usa + 1]) return null;
+                r[p] = r[usa + 2 * i]; r[p + 1] = r[usa + 2 * i + 1];
+            }
+            return r;
+        }
+        // los pares (largo, donde) de un atributo no residente; el donde de cada atributo empieza de cero
+        private static bool Pares(byte[] r, long o, long largo, long cl, List<KeyValuePair<long, long>> tiras)
+        {
+            long q = o + BitConverter.ToUInt16(r, (int)o + 0x20), fin = o + largo, donde = 0;
+            while (q < fin && r[q] != 0)
+            {
+                int nl = r[q] & 15, no = r[q] >> 4; q++;
+                if (nl == 0 || nl > 8 || no > 8 || q + nl + no > fin) return false;
+                long n = 0; for (int i = 0; i < nl; i++) n |= (long)r[q + i] << (8 * i);
+                q += nl;
+                long d = 0; for (int i = 0; i < no; i++) d |= (long)r[q + i] << (8 * i);
+                if (no > 0 && no < 8 && (r[q + no - 1] & 0x80) != 0) d |= -1L << (8 * no);
+                q += no;
+                if (n <= 0 || n > long.MaxValue / cl) return false;
+                if (no == 0) continue;   // (un hueco: nada en el disco)
+                donde += d;
+                if (donde < 0 || donde > long.MaxValue / cl || tiras.Count >= TopeTiras) return false;
+                tiras.Add(new KeyValuePair<long, long>(donde * cl, n * cl));
+            }
+            return true;
+        }
+        // lo de dentro de la lista de atributos (dentro de la ficha o fuera de ella); null si no se entiende
+        private static byte[] Lista(SafeFileHandle h, byte[] r, long o, long largo, long cl)
+        {
+            if (r[o + 8] == 0)
+            {
+                long n = BitConverter.ToUInt32(r, (int)o + 0x10), d = BitConverter.ToUInt16(r, (int)o + 0x14);
+                return d + n <= largo ? r.AsSpan((int)(o + d), (int)n).ToArray() : null;
+            }
+            if (largo < 0x40) return null;
+            long mide = BitConverter.ToInt64(r, (int)o + 0x30);
+            List<KeyValuePair<long, long>> t = new List<KeyValuePair<long, long>>();
+            if (mide <= 0 || mide > TopeLista || !Pares(r, o, largo, cl, t)) return null;
+            long hay = 0; foreach (KeyValuePair<long, long> x in t) hay += x.Value;
+            if (hay < mide || hay > TopeLista * 2L) return null;
+            byte[] b = new byte[hay]; long p = 0;
+            foreach (KeyValuePair<long, long> x in t)
+            {
+                if (RandomAccess.Read(h, b.AsSpan((int)p, (int)x.Value), x.Key) != x.Value) return null;
+                p += x.Value;
+            }
+            return b.AsSpan(0, (int)mide).ToArray();
+        }
+        // donde cae en el disco el byte «dentro» de la tabla (n bytes seguidos); -1 si aun no se sabe
+        private static long Donde(List<KeyValuePair<long, long>> tiras, long dentro, long n)
+        {
+            foreach (KeyValuePair<long, long> x in tiras)
+            {
+                if (dentro + n <= x.Value) return x.Key + dentro;
+                if (dentro < x.Value) return -1;
+                dentro -= x.Value;
+            }
+            return -1;
         }
     }
 }
