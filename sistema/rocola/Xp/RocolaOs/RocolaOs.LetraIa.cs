@@ -1,12 +1,12 @@
 // LA LETRA A TIEMPO CON IA (la 64, 26-12-2026; decision del dueno: usar la IA de licencia MIT que ya se probo fuera). La IA es un programa aparte,
-// `rocola-letra` (en Rust: sistema/rocola/Xp/Letra/), que va DENTRO de rocola-xp como recurso: se saca una vez por arranque a la carpeta de RUN (RAM) y
-// se abre como PROCESO APARTE (asi su memoria y sus fallos no tocan a la rocola). Recibe la letra y el sonido por la entrada (su unico archivo: lo ya oido, en RUN)
+// `rocola-letra` (en Rust: sistema/rocola/Xp/Letra/), que va DENTRO de rocola-xp como recurso: se saca a la carpeta de RUN (RAM) para cada cancion que
+// se mide, se abre como PROCESO APARTE y se borra en cuanto corre (la 68: Linux lo guarda mientras corre y despues suelta sus 14 MB) (asi su memoria y sus fallos no tocan a la rocola). Recibe la letra y el sonido por la entrada (su unico archivo: lo ya oido, en RUN)
 // y contesta donde empieza cada palabra. Con la clave `letra_ia` (encendida de fabrica; necesita «Alinear la letra con la voz») apagada no se hace nada.
 //
 // EL PROTOCOLO
 //   rocola-letra --version   «rocola-letra N» (N sube cuando cambian los resultados: va en la tabla como algoritmo «3N»)
 //   rocola-letra --mide      ENTRADA: «LETRA1 TASA MUESTRAS RENGLONES USO», RENGLONES renglones «INI FIN TAB VERSO» y el sonido en float32 mono
-//                            SALIDA: «OK idioma= usa= seguridad= desfase= renglones=U/T cpu= memoria= porque=» y «I U SEG T0 ... Tn-1 FIN» por verso
+//                            SALIDA: «OK idioma= usa= seguridad= desfase= renglones=U/T cpu= memoria= mult= porque=» y «I U SEG T0 ... Tn-1 FIN» por verso
 // Aqui: los topes (deja de hacer falta, 5 minutos, se cierra la rocola: se mata; 3 fallos seguidos: ya no se intenta hasta reabrir), la comprobacion de
 // lo que contesta (si algo no cuadra, como si no fuera seguro) y como se arma la letra con ello. El orden de lo que se mide y lo que se publica esta en
 // RocolaOs.LetraAlinea.cs (su hilo «letra_alinea»: todo esto corre en el).
@@ -33,7 +33,9 @@ namespace Rocola
         internal static bool Va { get { return !imposible && !rendida && Pedida; } }
 
         private static volatile bool imposible, rendida, cerrado;
-        private static string programa;          // el que se abre (ya sacado)
+        private static string programa;          // el que se abre
+        private static bool propio;              // lo sacamos nosotros (en RUN): se borra en cuanto corre (el de las pruebas, no)
+        private static bool sinXop;              // se murio por una instruccion que no existe (132): hasta reabrir va sin XOP
         private static int version = -1;         // lo que dice --version
         private static int fallasSeguidas;
         // LAS QUE YA FALLARON (hasta reabrir): una cancion que tumba el programa o pasa del tope no se vuelve a intentar cada vez que suena, ni apaga la IA
@@ -78,28 +80,55 @@ namespace Rocola
             return false;
         }
 
+        internal static Func<string, string> PruebaVersion;   // (pruebas: en lugar de preguntarle su version al programa)
+
         // LISTO PARA USARSE (la primera vez: procesador, sacar el programa y preguntarle su version). En el hilo «letra_alinea»
         internal static bool Prepara()
         {
             if (!Va) return false;
             if (programa != null && version >= 0) return true;
+            string p = null;
+            bool listo = false;
             try
             {
                 if (!Procesador(Entorno("ROCOLA_LETRA_IA_CPUINFO") ?? "/proc/cpuinfo")) { Imposible("este procesador no tiene AVX y FMA"); return false; }
-                string p = Entorno("ROCOLA_LETRA_IA_PROGRAMA");
+                p = Entorno("ROCOLA_LETRA_IA_PROGRAMA");
+                propio = p == null;
                 if (p == null)
                 {
-                    p = Saca(RocolaOs.Run("rocola-xp"));
+                    // (con RUN llena no es una falla de la IA: esta cancion se queda sin ella y la siguiente lo vuelve a intentar)
+                    try { p = Saca(RocolaOs.Run("rocola-xp")); }
+                    catch (Exception ex) { Apunta("no se pudo sacar rocola-letra (" + ex.Message + "): esta cancion va sin IA"); return false; }
                     if (p == null) { Imposible("este programa se compilo sin rocola-letra"); return false; }
                 }
-                string v = Version(p);
+                string v = PruebaVersion != null ? PruebaVersion(p) : Version(p);
                 int n;
                 if (v == null || !v.StartsWith("rocola-letra ", StringComparison.Ordinal) || !int.TryParse(v.Substring(13).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out n))
                 { Falla("rocola-letra --version no contesto (" + (v ?? "nada") + ")"); return false; }
                 programa = p; version = n;
-                return true;
+                return listo = true;
             }
             catch (Exception ex) { Falla("no se pudo preparar rocola-letra: " + ex.Message); return false; }
+            // (sacado pero no quedo listo: no se queda en RUN, que Suelta() aun no sabe de el)
+            finally { if (!listo && propio && p != null) try { File.Delete(p); } catch { } }
+        }
+
+        // LA FECHA DEL PROGRAMA SACADO SALE DE LO QUE TRAE (la 68): rocola-letra mete la suya en la clave de lo ya oido (oido.rs). Con la fecha de cuando
+        // se saco, cada cancion volveria a oirse entera; con una igual para todos, un programa nuevo del mismo tamano usaria lo que oyo el de antes
+        private static DateTime fecha;
+        private static DateTime Fecha(Stream r, byte[] a)
+        {
+            if (fecha != default(DateTime)) return fecha;
+            ulong h = 0xcbf29ce484222325UL;
+            int n;
+            r.Position = 0;
+            while ((n = r.ReadAtLeast(a.AsSpan(0, 1 << 16), 1 << 16, false)) > 0)
+            {
+                foreach (ulong x in MemoryMarshal.Cast<byte, ulong>(a.AsSpan(0, n))) h = System.Numerics.BitOperations.RotateLeft((h ^ x) * 0x100000001b3UL, 29);
+                for (int i = n & ~7; i < n; i++) h = System.Numerics.BitOperations.RotateLeft((h ^ a[i]) * 0x100000001b3UL, 29);
+            }
+            r.Position = 0;
+            return fecha = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddTicks((long)(h % (ulong)(TimeSpan.TicksPerDay * 3650)));
         }
 
         // EL PROGRAMA DE DENTRO A RUN (0700, por un temporal; si ya esta y es igual, no se copia). Por pedazos de la vista mapeada del recurso: sus
@@ -116,6 +145,7 @@ namespace Rocola
                 try
                 {
                     bool igual = false;
+                    DateTime suya = Fecha(r, a);
                     try
                     {
                         if (File.Exists(d) && new FileInfo(d).Length == r.Length)
@@ -135,11 +165,16 @@ namespace Rocola
                             using (FileStream f = new FileStream(t, FileMode.Create, FileAccess.Write, FileShare.None, 1))
                             { int n; while ((n = r.Read(a, 0, 1 << 16)) > 0) f.Write(a, 0, n); }
                             File.SetUnixFileMode(t, Modo);
+                            File.SetLastWriteTimeUtc(t, suya);
                             File.Move(t, d, true);
                         }
                         catch { try { File.Delete(t); } catch { } throw; }   // (con RUN llena, lo copiado a medias no se queda ocupandola)
                     }
-                    else File.SetUnixFileMode(d, Modo);
+                    else
+                    {
+                        File.SetUnixFileMode(d, Modo);
+                        if (File.GetLastWriteTimeUtc(d) != suya) File.SetLastWriteTimeUtc(d, suya);
+                    }
                     return d;
                 }
                 finally { ArrayPool<byte>.Shared.Return(a); ArrayPool<byte>.Shared.Return(b); }
@@ -153,12 +188,24 @@ namespace Rocola
             x.StartInfo.ArgumentList.Add(orden);
             return x;
         }
+        // EL PROGRAMA SACADO YA NO HACE FALTA EN RUN (lo que corre sigue corriendo)
+        internal static void Suelta()
+        {
+            if (propio && programa != null) try { File.Delete(programa); } catch { }
+        }
+        // (recien escrito, otro hilo que este abriendo un programa a la vez puede tenerlo aun abierto para escribir: «Text file busy», 26)
+        private static void Abre(Process x)
+        {
+            for (int n = 0; ; n++)
+                try { x.Start(); return; }
+                catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 26 && n < 5) { Thread.Sleep(50); }
+        }
         private static void Mata(Process x) { try { if (!x.HasExited) x.Kill(); } catch { } }
         private static string Version(string p)
         {
             using (Process x = Nuevo(p, "--version"))
             {
-                x.Start();
+                Abre(x);
                 lock (cerrojo) { abierto = x; if (cerrado) Mata(x); }
                 try
                 {
@@ -183,6 +230,7 @@ namespace Rocola
                 cerrado = true;
                 if (abierto != null) { Mata(abierto); try { abierto.WaitForExit(1000); } catch { } }
                 if (programa != null) foreach (string f in new[] { ".oido", ".oido.t" }) try { File.Delete(programa + f); } catch { }   // (la 67: lo oido no se queda ocupando memoria)
+                Suelta();
             }
         }
 
@@ -198,6 +246,19 @@ namespace Rocola
         // otra cosa en este hilo. null: se dejo (no hace falta, se cierra) o fallo (ya apuntado). uso: el tope de por ciento de un nucleo
         internal static Respuesta Mide(string mp3, RocolaOsLetra l, int uso, Func<bool> sigue, Action entre)
         {
+            bool otraVez;
+            Respuesta r = MideUna(mp3, l, uso, sigue, entre, out otraVez);
+            // (la 68) se murio por una instruccion que no existe: la unica que puede no estar es XOP. Se abre otra vez sin ella, y no cuenta como falla
+            if (otraVez)
+            {
+                Apunta(Path.GetFileName(mp3) + ": rocola-letra salio con 132 (instruccion desconocida): se abre otra vez sin XOP, y asi hasta reabrir la rocola");
+                r = MideUna(mp3, l, uso, sigue, entre, out otraVez);
+            }
+            return r;
+        }
+        private static Respuesta MideUna(string mp3, RocolaOsLetra l, int uso, Func<bool> sigue, Action entre, out bool otraVez)
+        {
+            otraVez = false;
             if (cerrado || malas.Contains(mp3) || !Prepara()) return null;
             double libre = MemoriaLibreMb();
             // (una larga pide mas: medido, unos 22 MB por minuto; que a la rocola le queden siempre 300)
@@ -206,6 +267,12 @@ namespace Rocola
             List<int> con = new List<int>();
             for (int i = 0; i < l.Versos.Length; i++) if (RocolaOsLetraPalabras.Tokens(l.Versos[i]).Length > 0) con.Add(i);
             if (con.Count == 0 || !Cabe(l, con)) return null;
+            // (la 68: se saca para cada cancion. Si no se puede, esta va sin IA y no cuenta como falla)
+            if (propio)
+            {
+                try { if (Saca(Path.GetDirectoryName(programa)) == null) return null; }
+                catch (Exception ex) { Apunta(Path.GetFileName(mp3) + ": no se pudo sacar rocola-letra (" + ex.Message + "): va sin IA"); return null; }
+            }
             long t0 = Stopwatch.GetTimestamp();
             int tope = EntornoN("ROCOLA_LETRA_IA_TOPE_S", TopeS);
             string error = null, pasado = null, fallo = null;
@@ -229,9 +296,11 @@ namespace Rocola
                 x = Nuevo(programa, "--mide"); Trabajando = true;
                 // (la 67) lo que oye se queda en RUN (memoria) hasta la siguiente cancion: otra version de la letra de la misma no se vuelve a oir (oido.rs)
                 x.StartInfo.Environment["ROCOLA_LETRA_OIDO"] = programa + ".oido";
+                if (sinXop) x.StartInfo.Environment["ROCOLA_LETRA_SIN_XOP"] = "1";
                 StringBuilder err = new StringBuilder();
                 x.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (err) if (err.Length < 300) err.Append(e.Data).Append(' '); };
-                x.Start();
+                Abre(x);
+                Suelta();
                 lock (cerrojo) { abierto = x; if (cerrado) Mata(x); }
                 x.BeginErrorReadLine();
                 Process suyo = x;
@@ -288,6 +357,7 @@ namespace Rocola
                     int codigo = x.HasExited ? x.ExitCode : -1;
                     lock (err) error = err.ToString().Trim();
                     if (dejado || cerrado || !Pedida) return null;
+                    if (pasado == null && codigo == 132 && !sinXop) { sinXop = true; otraVez = true; return null; }
                     if (pasado != null) fallo = pasado;
                     else if (codigo != 0) fallo = "salio con " + codigo + (error.Length > 0 ? ": " + error : "");
                     else
@@ -308,6 +378,7 @@ namespace Rocola
             finally
             {
                 Trabajando = false;
+                Suelta();
                 if (x != null)
                 {
                     Mata(x);
@@ -372,7 +443,7 @@ namespace Rocola
             if (!d.TryGetValue("usa", out usa) || !d.TryGetValue("desfase", out des) || !Num(des, out desfase) || !d.TryGetValue("seguridad", out seg) || !Num(seg, out seguridad)) return null;
             string Dice(string k) { string v; return d.TryGetValue(k, out v) ? v : "?"; }
             Respuesta r = new Respuesta();
-            r.Resumen = "idioma " + Dice("idioma") + ", seguridad " + seg + ", desfase " + des + " s, renglones " + Dice("renglones") + ", procesador " + Dice("cpu") + " s, memoria " + Dice("memoria") + " MB";
+            r.Resumen = "idioma " + Dice("idioma") + ", seguridad " + seg + ", desfase " + des + " s, renglones " + Dice("renglones") + ", procesador " + Dice("cpu") + " s, memoria " + Dice("memoria") + " MB" + (d.ContainsKey("mult") ? ", cuentas " + d["mult"] : "");
             if (usa != "1") return No(r, "no la usa: " + Dice("porque"));
             if (lin.Length - 1 != con.Count) return No(r, "contesto " + (lin.Length - 1) + " renglones de " + con.Count);
             if (Math.Abs(desfase) > 60) return No(r, "desfase de " + des + " s");
@@ -554,7 +625,7 @@ namespace Rocola
         // (la prueba) como recien abierta
         internal static void Olvida()
         {
-            imposible = rendida = cerrado = false; programa = null; version = -1; fallasSeguidas = 0; malas.Clear(); Hechas = NoSeguras = Fallas = 0;
+            imposible = rendida = cerrado = false; programa = null; propio = sinXop = false; version = -1; fallasSeguidas = 0; malas.Clear(); Hechas = NoSeguras = Fallas = 0;
         }
         internal static bool Rendida { get { return rendida; } }
     }

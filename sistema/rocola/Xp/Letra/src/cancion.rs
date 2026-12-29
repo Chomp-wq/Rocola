@@ -300,14 +300,17 @@ fn seguida(v: &[Verso]) -> (Vec<usize>, Vec<usize>) {
     }
     (s, d)
 }
+/// cuantas muestras de la voz (22 050) tiene cada cuadro
+pub const PORC: usize = 768;
+/// lo fuerte que suena la voz en cada cuadro: es lo unico que hace falta de ella despues de las redes
+pub fn fuerza(voz: &[f32]) -> Vec<f64> {
+    debug_assert!(PORC == (RES * 22050.0).round() as usize);
+    voz.chunks(PORC).map(|x| (x.iter().map(|&s| (s * s) as f64).sum::<f64>() / x.len() as f64).sqrt()).collect()
+}
 
 /// Donde deja de oirse el ultimo sonido del verso: mientras la voz siga, hasta `tope` (s).
-pub fn acaba(voz: &[f32], primero: f64, ultimo: usize, tope: f64) -> f64 {
-    let porc = (RES * 22050.0).round() as usize;
-    let rms = |u: usize| {
-        let x = &voz[(u * porc).min(voz.len())..((u + 1) * porc).min(voz.len())];
-        if x.is_empty() { 0.0 } else { (x.iter().map(|&s| (s * s) as f64).sum::<f64>() / x.len() as f64).sqrt() }
-    };
+pub fn acaba(fuerza: &[f64], primero: f64, ultimo: usize, tope: f64) -> f64 {
+    let rms = |u: usize| fuerza.get(u).copied().unwrap_or(0.0);
     let mut nivel: Vec<f64> = ((primero / RES) as usize..=ultimo).map(rms).collect();
     nivel.sort_by(|a, b| a.total_cmp(b));
     let nivel = if nivel.is_empty() { 0.0 } else { nivel[nivel.len() * 3 / 4] };

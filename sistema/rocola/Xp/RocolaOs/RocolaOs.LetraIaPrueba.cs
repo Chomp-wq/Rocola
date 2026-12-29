@@ -221,6 +221,18 @@ namespace Rocola
             bool fallo = false; try { fallo = RocolaOsLetraIa.Saca(lleno) == null; } catch { fallo = true; }
             Si("si sacar el programa falla, no queda la copia a medias", fallo && !File.Exists(Path.Combine(lleno, RocolaOsLetraIa.Recurso + ".t")));
 
+            // 10d. (la 68) se muere por una instruccion que no existe (132): se abre otra vez sin XOP, no cuenta como falla y ya va asi
+            Limpia(true); Modo("ilegal"); m = Copia(); Suena(m);
+            bool sinXop = Espera(() => Actual != null && Actual.DeIa, 60); Quieto();
+            int dosVeces = Veces().Length;
+            string m2 = Copia(); Suena(m2);
+            bool sinXop2 = Espera(() => Actual != null && Actual.Ruta == m2 && Actual.DeIa, 60); Quieto();
+            Si("muere con 132: se abre otra vez sin XOP y sale la de la IA, sin fallas; la siguiente ya se abre sin XOP (" + dosVeces + " y " + (Veces().Length - dosVeces) + " veces)",
+                sinXop && sinXop2 && dosVeces == 2 && Veces().Length == 3 && RocolaOsLetraIa.Fallas == 0);
+            Limpia(true); Modo("ilegal-siempre"); m = Copia(); Suena(m);
+            bool dos132 = Espera(() => Veces().Length == 2 && RocolaOsLetraIa.Fallas == 1, 60); Quieto();
+            Si("con 132 tambien sin XOP: una sola vez mas y cuenta como una falla", dos132 && Veces().Length == 2 && RocolaOsLetraIa.Fallas == 1 && Actual != null && !Actual.DeIa);
+
             // 11. apagar la clave a la mitad
             Limpia(true); Modo("nunca"); m = Copia(); Suena(m);
             Espera(() => Veces().Length == 1, 40);
@@ -478,12 +490,46 @@ namespace Rocola
             long t0 = Environment.TickCount64;
             var r = RocolaOsLetraIa.Mide(m, Letra(m), 100, () => true, null);
             Si("mide la cancion y contesta algo que se entiende (" + (Environment.TickCount64 - t0) + " ms): " + (r != null ? (r.Segura ? "segura; " : r.Texto + "; ") + r.Resumen : "nada"), r != null);
+            // (la 68) entre canciones el programa no se queda en RUN; sacado otra vez lleva la misma fecha, y lo ya oido sirve
+            bool propio = Environment.GetEnvironmentVariable("ROCOLA_LETRA_IA_PROGRAMA") == null;
+            if (propio)
+            {
+                long ocupa = 0; foreach (string q in Directory.GetFiles(d, RocolaOsLetraIa.Recurso + "*")) ocupa += new FileInfo(q).Length;
+                Si("despues de medir el programa no queda en RUN; lo que queda de la letra ocupa " + (ocupa / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB",
+                    !File.Exists(p) && ocupa < 8 << 20);
+                t0 = Environment.TickCount64;
+                var r2 = RocolaOsLetraIa.Mide(m, Letra(m), 100, () => true, null);
+                Si("la misma otra vez: contesta lo mismo (" + (Environment.TickCount64 - t0) + " ms) " + (r2 != null ? r2.Resumen : "nada"), r != null && r2 != null && r2.Texto == r.Texto && !File.Exists(p));
+                Si("la bitacora dice con que cuentas la primera vez y «-» con lo ya oido", r != null && r2 != null
+                    && (r.Resumen.Contains("cuentas dos", StringComparison.Ordinal) || r.Resumen.Contains("cuentas xop", StringComparison.Ordinal)) && r2.Resumen.Contains("cuentas -", StringComparison.Ordinal));
+                Si("sacado otra vez, la misma fecha", RocolaOsLetraIa.Saca(d) == p && File.GetLastWriteTimeUtc(p) == f);
+                // RUN donde no se puede sacar (una carpeta en su sitio hace de RUN llena): sin IA y sin falla
+                File.Delete(p); Directory.CreateDirectory(p);
+                var r3 = RocolaOsLetraIa.Mide(m, Letra(m), 100, () => true, null);
+                Si("si no se puede sacar, esa cancion va sin IA y no cuenta como falla", r3 == null && RocolaOsLetraIa.Fallas == 0 && !File.Exists(p + ".t"));
+                Directory.Delete(p);
+            }
             // y por el camino de la rocola: suena, primero la de siempre y despues la IA
             string c = Copia(); t0 = Environment.TickCount64; Suena(c);
             bool de = Espera(() => (Actual != null && Actual.DeIa) || Tabla().Contains(c, StringComparison.Ordinal) && Tabla().Contains("\t" + RocolaOsLetraIa.Algoritmo + "\tN|", StringComparison.Ordinal), 120); Quieto();
             RocolaOsLetra x = Actual, o = Letra(c);
             double suma = 0; int n = 0; for (int i = 0; x != null && i < o.Versos.Length; i++) if (o.Versos[i].Length > 0) { suma += x.Tiempos[i] - o.Tiempos[i]; n++; }
             Si("por la rocola: " + (x != null && x.DeIa ? "la letra de la IA a los " + (Environment.TickCount64 - t0) + " ms; los versos se movieron " + (suma / Math.Max(1, n)).ToString("0.00", CultureInfo.InvariantCulture) + " s de media" : "sin IA (no segura)"), de);
+            // (la 68) sacado y sin quedar listo, o un error a media IA: tampoco se queda en RUN
+            if (propio)
+            {
+                Limpia(true); RocolaOsLetraIa.PruebaVersion = _ => null;
+                bool nada = true; for (int i = 0; i < 3; i++) nada &= !RocolaOsLetraIa.Prepara() && !File.Exists(p);
+                Si("--version no contesta 3 veces: la IA se rinde y el programa no se queda en RUN", nada && RocolaOsLetraIa.Rendida && !File.Exists(p));
+                Limpia(true); RocolaOsLetraIa.PruebaVersion = _ => throw new IOException("prueba");
+                Si("abrirlo lanza un error: tampoco se queda", !RocolaOsLetraIa.Prepara() && RocolaOsLetraIa.Fallas == 1 && !File.Exists(p));
+                RocolaOsLetraIa.PruebaVersion = null;
+                Limpia(true); bool lanzo = false;
+                RocolaOsLetraAlinea.PruebaHaceIa = () => { lanzo = File.Exists(p); throw new InvalidOperationException("prueba"); };
+                Suena(Copia());
+                Si("un error a media IA (con el programa recien sacado): no se queda", Espera(() => lanzo, 60) && Quieto() && Espera(() => !File.Exists(p), 5));
+                RocolaOsLetraAlinea.PruebaHaceIa = null;
+            }
             Console.WriteLine(bien + " bien y " + mal + " mal");
             return mal == 0 ? 0 : 1;
         }

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # UN rocola-letra DE MENTIRA para --prueba-letra-ia: habla el mismo protocolo (--version y --mide) y hace lo que diga $ROCOLA_MENTIRA_DIR/modo:
-#   bien (desfase -1,8 s; el tercer renglon con U=0), bien0 (sin desfase), nosegura, muere (a medias), nunca, basura, nocuadra, tarda (6 s y bien)
+#   bien (desfase -1,8 s; el tercer renglon con U=0), bien0 (sin desfase), nosegura, muere (a medias), nunca, basura, nocuadra, tarda (6 s y bien),
+#   ilegal (se mata con SIGILL mientras no venga ROCOLA_LETRA_SIN_XOP=1; con el, bien), ilegal-siempre
 # En $ROCOLA_MENTIRA_DIR/veces apunta un renglon por cada vez: «PID CABECERA».
-import os, sys, time
+import os, signal, sys, time
 if sys.argv[1:] == ["--version"]:
     v = os.path.join(os.environ["ROCOLA_MENTIRA_DIR"], "version")   # (la 65: un programa mas nuevo; sin el archivo, el 1)
     print("rocola-letra " + (open(v).read().strip() if os.path.exists(v) else "1"))
@@ -16,6 +17,9 @@ cab = e.readline().decode("ascii").split()
 assert cab[0] == "LETRA1" and len(cab) == 5, cab
 with open(os.path.join(d, "veces"), "a") as f:
     f.write("%d %s\n" % (os.getpid(), " ".join(cab)))
+if modo == "ilegal-siempre" or (modo == "ilegal" and os.environ.get("ROCOLA_LETRA_SIN_XOP") != "1"):
+    signal.signal(signal.SIGILL, signal.SIG_DFL)
+    os.kill(os.getpid(), signal.SIGILL)
 versos = []
 for _ in range(int(cab[3])):
     t, texto = e.readline().decode("utf-8").rstrip("\n").split("\t", 1)

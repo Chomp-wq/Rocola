@@ -412,13 +412,15 @@ namespace Rocola
                 if (l == null || !Sirve(l, t.Ruta, false)) return;
             }
             else if (!Sirve(l, t.Ruta, t.Sust)) return;
-            if (RocolaOsLetraIa.Va && RocolaOsLetraIa.Prepara()) HaceIa(t, l);
+            if (RocolaOsLetraIa.Va && RocolaOsLetraIa.Prepara()) { try { HaceIa(t, l); } finally { RocolaOsLetraIa.Suelta(); } }
             else DeSiempre(t, l, t0);
         }
 
         // LA 64, CON IA: lo que suena, primero la de siempre y despues la IA; la siguiente, la IA y, si no es segura, la de siempre
+        internal static Action PruebaHaceIa;   // (pruebas: un error a media IA)
         private static void HaceIa(Trabajo t, RocolaOsLetra l)
         {
+            PruebaHaceIa?.Invoke();
             ulong huella = t.Huella;
             string claveIa = ClaveDe(t.Ruta, huella, RocolaOsLetraIa.Algoritmo);
             if (claveIa == null) return;

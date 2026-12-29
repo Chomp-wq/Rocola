@@ -6,8 +6,8 @@ pub trait Vx: Copy {
     unsafe fn set(x: f32) -> Self;
     unsafe fn ld(p: *const f32) -> Self;
     unsafe fn st(self, p: *mut f32);
-    /// W enteros de 8 bits, en flotante
-    unsafe fn ld8(p: *const i8) -> Self;
+    /// cuatro vectores guardados por columnas: a[0][0] a[1][0] a[2][0] a[3][0] a[0][1] ...
+    unsafe fn cruza(a: [Self; 4], p: *mut f32);
     unsafe fn add(self, b: Self) -> Self;
     unsafe fn sub(self, b: Self) -> Self;
     unsafe fn mul(self, b: Self) -> Self;
@@ -25,6 +25,14 @@ pub trait Vx: Copy {
 #[inline(always)]
 unsafe fn p2i(n: __m128) -> __m128 {
     _mm_castsi128_ps(_mm_add_epi32(_mm_slli_epi32::<23>(_mm_cvtps_epi32(n)), _mm_set1_epi32(127 << 23)))
+}
+#[inline(always)]
+unsafe fn cruza4(a: __m128, b: __m128, c: __m128, d: __m128, p: *mut f32) {
+    let (x, y, z, w) = (_mm_unpacklo_ps(a, b), _mm_unpacklo_ps(c, d), _mm_unpackhi_ps(a, b), _mm_unpackhi_ps(c, d));
+    _mm_storeu_ps(p, _mm_movelh_ps(x, y));
+    _mm_storeu_ps(p.add(4), _mm_movehl_ps(y, x));
+    _mm_storeu_ps(p.add(8), _mm_movelh_ps(z, w));
+    _mm_storeu_ps(p.add(12), _mm_movehl_ps(w, z));
 }
 #[derive(Clone, Copy)]
 pub struct F4(pub __m128);
@@ -47,7 +55,7 @@ macro_rules! comun {
 }
 impl Vx for F4 {
     const W: usize = 4;
-    #[inline(always)] unsafe fn ld8(p: *const i8) -> Self { F4(_mm_cvtepi32_ps(_mm_cvtepi8_epi32(_mm_loadu_si32(p as *const _)))) }
+    #[inline(always)] unsafe fn cruza(a: [Self; 4], p: *mut f32) { cruza4(a[0].0, a[1].0, a[2].0, a[3].0, p) }
     comun!(F4, _mm_set1_ps, _mm_loadu_ps, _mm_add_ps, _mm_sub_ps, _mm_mul_ps, _mm_div_ps, _mm_max_ps, _mm_min_ps, _mm_sqrt_ps, _mm_and_ps, _mm_andnot_ps, _mm_or_ps);
     #[inline(always)] unsafe fn st(self, p: *mut f32) { _mm_storeu_ps(p, self.0) }
     #[inline(always)] unsafe fn round(self) -> Self { F4(_mm_round_ps::<8>(self.0)) }
@@ -59,7 +67,10 @@ impl Vx for F4 {
 }
 impl Vx for F8 {
     const W: usize = 8;
-    #[inline(always)] unsafe fn ld8(p: *const i8) -> Self { F8(_mm256_cvtepi32_ps(_mm256_insertf128_si256::<1>(_mm256_castsi128_si256(_mm_cvtepi8_epi32(_mm_loadu_si32(p as *const _))), _mm_cvtepi8_epi32(_mm_loadu_si32(p.add(4) as *const _))))) }
+    #[inline(always)] unsafe fn cruza(a: [Self; 4], p: *mut f32) {
+        cruza4(_mm256_castps256_ps128(a[0].0), _mm256_castps256_ps128(a[1].0), _mm256_castps256_ps128(a[2].0), _mm256_castps256_ps128(a[3].0), p);
+        cruza4(_mm256_extractf128_ps::<1>(a[0].0), _mm256_extractf128_ps::<1>(a[1].0), _mm256_extractf128_ps::<1>(a[2].0), _mm256_extractf128_ps::<1>(a[3].0), p.add(16));
+    }
     comun!(F8, _mm256_set1_ps, _mm256_loadu_ps, _mm256_add_ps, _mm256_sub_ps, _mm256_mul_ps, _mm256_div_ps, _mm256_max_ps, _mm256_min_ps, _mm256_sqrt_ps, _mm256_and_ps, _mm256_andnot_ps, _mm256_or_ps);
     #[inline(always)] unsafe fn st(self, p: *mut f32) {
         _mm_storeu_ps(p, _mm256_castps256_ps128(self.0));
@@ -89,13 +100,15 @@ pub unsafe fn exp<V: Vx>(x: V) -> V {
 pub unsafe fn sig<V: Vx>(x: V) -> V { V::set(1.0).div(V::set(1.0).add(exp(V::set(0.0).sub(x)))) }
 #[inline(always)]
 pub unsafe fn tanh<V: Vx>(x: V) -> V { V::set(1.0).sub(V::set(2.0).div(exp(x.add(x)).add(V::set(1.0)))) }
+/// x * (1 + erf(x / raiz de 2)) / 2, con erf(z) = 1 - (1 + a1 z + ... + a6 z^6)^-16 (Abramowitz y Stegun 7.1.28; error 9e-7)
 #[inline(always)]
 pub unsafe fn gelu<V: Vx>(x: V) -> V {
     let z = x.mul(V::set(std::f32::consts::FRAC_1_SQRT_2));
     let a = z.abs();
-    let t = V::set(1.0).div(V::set(1.0).fma(V::set(0.3275911), a));
-    let mut p = V::set(1.061405429);
-    for c in [-1.453152027, 1.421413741, -0.284496736, 0.254829592] { p = V::set(c).fma(p, t); }
-    let e = V::set(1.0).sub(p.mul(t).mul(exp(V::set(0.0).sub(a.mul(a))))).copysign(z);
-    x.mul(V::set(0.5)).mul(V::set(1.0).add(e))
+    let mut p = V::set(0.0000430638);
+    for c in [0.0002765672, 0.0001520143, 0.0092705272, 0.0422820123, 0.0705230784, 1.0] { p = V::set(c).fma(p, a); }
+    for _ in 0..4 { p = p.mul(p); }
+    let e = V::set(1.0).sub(V::set(1.0).div(p)).copysign(z);
+    let m = x.mul(V::set(0.5));
+    m.fma(m, e)
 }

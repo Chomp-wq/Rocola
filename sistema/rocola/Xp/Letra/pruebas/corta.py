@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Prueba corta sin datos de fuera (sonido hecho aqui mismo): el protocolo y el aguante. uso: python3 -I corta.py  -> BIEN o MAL"""
-import os, subprocess, sys, time
+import os, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comun import PROG, protocolo
 import numpy as np
@@ -83,6 +83,12 @@ for nombre, e in (('encabezado malo', b'HOLA\n'), ('entrada vacia', b''), ('tasa
 # cortada a la mitad de una muestra
 rc, o, err = crudo(b'LETRA1 44100 0 1 100\n1 2\thola\n' + tono(3).tobytes()[:100001])
 mira('sonido cortado', rc == 0 and o.startswith(b'OK '))
+# mult= dice con que se hicieron las cuentas; con lo ya oido no se hace ninguna: «-»
+with tempfile.TemporaryDirectory() as d:
+    env = {'ROCOLA_LETRA_OIDO': os.path.join(d, 'oido')}
+    a, b = protocolo(tono(10), V, env=env), protocolo(tono(10), V, env=env)
+    mira('mult con cuentas y sin ellas', a[1]['mult'] in ('dos', 'xop') and b[1]['mult'] == '-' and a[2] == b[2],
+         '%s, %s' % (a[1]['mult'], b[1]['mult']))
 # el tope de uso: el reloj de pared tiene que ser cerca del doble del procesador con USO 50
 t = time.time()
 rc, cab, R, err = protocolo(tono(20), [(1.0, 18.0, 'una canción que no está')], uso=50)

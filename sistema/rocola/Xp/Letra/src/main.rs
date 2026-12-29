@@ -1,6 +1,7 @@
 // rocola-letra: pone la hora a cada palabra de la letra oyendo la cancion (todo dentro del ejecutable; el unico archivo es el de oido.rs, si la rocola lo pide).
 mod alinea;
 mod cancion;
+mod ent16;
 mod entrada;
 mod fft;
 mod gemm;
@@ -69,7 +70,7 @@ fn memoria_mb() -> u64 {
     std::fs::read_to_string("/proc/self/status").unwrap_or_default().lines().find(|l| l.starts_with("VmHWM")).and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok()).unwrap_or(0) / 1024
 }
 
-struct Sale { usa: bool, porque: &'static str, idioma: texto::Idioma, desfase: f64, t: Vec<Vec<f64>>, fin: Vec<f64>, u: Vec<bool>, seg: Vec<f64> }
+struct Sale { mult: &'static str, usa: bool, porque: &'static str, idioma: texto::Idioma, desfase: f64, t: Vec<Vec<f64>>, fin: Vec<f64>, u: Vec<bool>, seg: Vec<f64> }
 
 #[cfg(feature = "pruebas")]
 fn de_prueba(n: &str) -> Option<String> { std::env::var(n).ok() }
@@ -88,9 +89,8 @@ unsafe fn redes<V: Vx>(x: Vec<f32>, v: &[Verso]) -> (Vec<f32>, Vec<f32>) {
         let p = pesos::Pesos::abre(pesos::VOZ);
         let r = red::Voz::new::<V>(&p);
         drop(p);
-        r.voz::<V>(&x, &quiere)
+        r.voz::<V>(x, &quiere)
     };
-    drop(x);
     let p = pesos::Pesos::abre(pesos::LETRA);
     let r = red::Letra::new::<V>(&p);
     drop(p);
@@ -119,7 +119,7 @@ fn trabaja(p: entrada::Pedido) -> String {
     let mut v: Vec<Verso> = p.versos.iter().zip(palabras).zip(cada).map(|((v, w), i)| Verso::nuevo(v.ini, v.fin, w, i)).collect();
     let llego: Vec<f64> = p.versos.iter().map(|q| q.ini).collect();
     cancion::arregla(&mut v);
-    let mut s = Sale { usa: false, porque: "bien", idioma, desfase: 0.0, t: Vec::new(), fin: Vec::new(), u: vec![false; n], seg: vec![0.0; n] };
+    let mut s = Sale { mult: "-", usa: false, porque: "bien", idioma, desfase: 0.0, t: Vec::new(), fin: Vec::new(), u: vec![false; n], seg: vec![0.0; n] };
     for q in &v {
         let (t, f) = cancion::estimado(q);
         s.t.push(t);
@@ -138,12 +138,12 @@ fn trabaja(p: entrada::Pedido) -> String {
 
 fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
     #[allow(unused_mut)]
-    let (mut lp, mut voz): (Vec<f32>, Vec<f32>) = (Vec::new(), Vec::new());
+    let (mut lp, mut fuerza): (Vec<f32>, Vec<f64>) = (Vec::new(), Vec::new());
     #[cfg(feature = "pruebas")]
     if let Some(f) = de_prueba("ROCOLA_LETRA_LP_LEE") {
         let lee = |f: &str| std::fs::read(f).map(|b| b.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect::<Vec<f32>>());
         lp = lee(&f).unwrap();
-        voz = lee(&format!("{f}.voz")).unwrap_or_else(|_| vec![0.0; audio.len() / 2]);
+        fuerza = cancion::fuerza(&lee(&format!("{f}.voz")).unwrap_or_else(|_| vec![0.0; audio.len() / 2]));
     }
     if lp.is_empty() {
         #[allow(unused_mut)]
@@ -153,16 +153,19 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
         // (lo mismo que la vez de antes: el mismo sonido y los mismos pedazos que oirian las dos redes; no se vuelven a correr)
         let clave = oido::clave(&audio, &cuadros_voz(audio.len(), v), &red::trozos_letra(audio.len() / 2, |t| hace(v, t as f64 * RES)));
         if let Some(x) = clave.as_ref().and_then(oido::lee) {
-            (lp, voz) = x;
+            (lp, fuerza) = x;
         } else {
             oido::quita();
+            let voz;
+            s.mult = ent16::escoge();   // (solo si de verdad se hacen cuentas: con lo ya oido queda «-»)
             (lp, voz) = unsafe { if ancho4 { redes4(audio, v) } else { redes8(audio, v) } };
-            if let Some(c) = &clave { oido::guarda(c, &lp, &voz); }
-        }
-        #[cfg(feature = "pruebas")]
-        if let Some(f) = de_prueba("ROCOLA_LETRA_LP_GUARDA") {
-            std::fs::write(format!("{f}.voz"), voz.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
-            std::fs::write(f, lp.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+            fuerza = cancion::fuerza(&voz);
+            if let Some(c) = &clave { oido::guarda(c, &lp, &fuerza); }
+            #[cfg(feature = "pruebas")]
+            if let Some(f) = de_prueba("ROCOLA_LETRA_LP_GUARDA") {
+                std::fs::write(format!("{f}.voz"), voz.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+                std::fs::write(f, lp.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+            }
         }
     }
     let mx = alinea::maximos(&lp);
@@ -226,7 +229,7 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
         let sig = (i + 1..v.len()).find_map(|k| primero(&s.t[k]));
         let (a, ultimo) = (primero(&s.t[i]).unwrap_or(v[i].ini), o[i].as_ref().unwrap().ultimo);
         let tope = sig.map_or(f64::MAX, |x| x);
-        let mut f = cancion::acaba(&voz, a, ultimo, tope);
+        let mut f = cancion::acaba(&fuerza, a, ultimo, tope);
         // (el que sigue, si no se oyo, puede venir con hora de despues del final de la cancion)
         if let Some(x) = sig { if x - f < 0.3 && x > a { f = x.min(mx.len() as f64 * RES).max(f); } }
         s.fin[i] = f;
@@ -244,8 +247,8 @@ fn escribe(s: &Sale, v: &[Verso], cantados: usize) -> String {
     let mut seg: Vec<f64> = s.seg.iter().cloned().filter(|&x| x > 0.0).collect();
     seg.sort_by(|a, b| a.total_cmp(b));
     let seguridad = if seg.is_empty() { 0.0 } else { seg[seg.len() / 2] };
-    let mut r = format!("OK idioma={} usa={} seguridad={:.3} desfase={:.2} renglones={}/{} cpu={:.2} memoria={} porque={}\n",
-        s.idioma.nombre(), s.usa as u8, seguridad, s.desfase, usados, cantados.max(v.len()), uso::cpu(), memoria_mb(), s.porque);
+    let mut r = format!("OK idioma={} usa={} seguridad={:.3} desfase={:.2} renglones={}/{} cpu={:.2} memoria={} mult={} porque={}\n",
+        s.idioma.nombre(), s.usa as u8, seguridad, s.desfase, usados, cantados.max(v.len()), uso::cpu(), memoria_mb(), s.mult, s.porque);
     for i in 0..v.len() {
         // las que no se cantan toman la hora de la que sigue (o de la anterior); y que siempre vayan creciendo
         let mut t = s.t[i].clone();
