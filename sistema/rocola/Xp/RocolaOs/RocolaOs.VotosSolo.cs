@@ -12,6 +12,8 @@ namespace Rocola
         private object rocolaOsVsDe; private int rocolaOsVsN; private Album rocolaOsVsFin;
         private Dictionary<string, int> rocolaOsVsCarpeta; private Dictionary<string, List<Album>> rocolaOsVsArtista;
         private void RocolaOsVsAnota(string carpeta) { if (RocolaOs.Activo && !votosSoloNo) rocolaOsVsNuevos.Add(carpeta); }
+        // con la biblioteca vieja se va lo contado de ella (guardaba sus discos y con ellos sus canciones: ~20 MB en el bar hasta otra tanda con genero nuevo)
+        private void RocolaOsVsSuelta() { rocolaOsVsDe = null; rocolaOsVsFin = null; rocolaOsVsCarpeta = null; rocolaOsVsArtista = null; }
         // true: hecho (solo los de esta tanda); false: hay que contar todo
         private bool RocolaOsVotosSolo()
         {

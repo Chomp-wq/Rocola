@@ -52,6 +52,7 @@ namespace Rocola
                 rocolaOsB2Ix = null; rocolaOsB2Items = null; rocolaOsB2PorRuta = null; rocolaOsB2PorArtista = null; rocolaOsB2FamaOtro = null; rocolaOsB2FamaDe = null; rocolaOsB2FamaHechaIx = null;
                 tfYaBuscado = null; c59Guardada = null; RocolaOsGemeloSuelta();   // (la 68) lo recordado del celular se va con la biblioteca vieja (DESPUES de quitar el indice: quien buscaba de fondo lo mira al acabar)
                 Volatile.Write(ref rocolaOsB2LugaresYa, null);   // (la 68) el orden por nombre de la biblioteca vieja, tambien
+                RocolaOsVsSuelta();   // (la 68) y lo contado para el genero de cada artista (RocolaOs.VotosSolo.cs)
             }
         }
 
