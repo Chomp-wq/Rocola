@@ -153,6 +153,8 @@ namespace Rocola
             else if (VinetaPuntos) { p = Vinetea(puntos, trisP); if (p == null) return false; }
             Pedidos++;
             Junta();   // (DrawFisico: lo grande va despues de lo que quedara pendiente)
+            // (la 67) lo que queda entero debajo de un vidrio opaco no se manda (los indices que quedan van de la memoria: ya no son los fijos)
+            if (!enMedia && RocolaOsTapada67.Indices(p, idx, tris, out ushort[] queda, out int quedan)) { idx = queda; tris = quedan; fijos = false; if (tris == 0) return true; }
             bool comprueba = idxComprobados < 3;
             try
             {

@@ -189,7 +189,7 @@ namespace Rocola
         // (antes de abrir la escena, tras HuecosDePortadas) que paneles de vidrio va a haber y que huecos dejan
         private void RocolaOsVidrio59Cuadro(GpuWin gw)
         {
-            v59N = 0; v59Copiar = v59Hornear = false; RocolaOsF6Ventana(gw);
+            v59N = 0; v59Copiar = v59Hornear = false; RocolaOsF6Ventana(gw); RocolaOsTapada67.Nada();
             if (!RocolaOsVidrio59.Va || stars == null) return;
             if (stars.V59NoPuede) { RocolaOsVidrio59.SinSoporte = true; RocolaOs.Apunta("cielo", "vidrio_nuevo: la tarjeta no pudo hacer la imagen borrosa; los paneles quedan como antes"); return; }
             double ahora = AhoraMs();
@@ -256,6 +256,7 @@ namespace Rocola
             nHuecos = RocolaOsVidrio59.Recorta(huecos, nHuecos, MaxCells + 1, v59, v59N,
                 v59Copiar ? v59Fx0 : 0, v59Copiar ? v59Fy0 : 0, v59Copiar ? v59Fx1 : 0, v59Copiar ? v59Fy1 : 0, Width, Height, (int)HuecoMinimo, out cambio);
             PixelesHueco += cambio;
+            RocolaOsTapada67Pon(!gw.Has);   // (la 67) lo que la aurora no necesita pintar (RocolaOs.Aurora67Tapada.cs)
         }
         private static readonly bool[] V59Dos = { false, true };
 
