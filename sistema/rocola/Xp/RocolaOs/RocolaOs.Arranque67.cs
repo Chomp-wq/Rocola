@@ -85,30 +85,44 @@ namespace Rocola
             try { statsDirty = false; SaveStats(false); WaitDataWrites(5000); } catch { }
         }
 
-        // LA PRIMERA CANCION NO EMPIEZA SIN SUS TABLAS. Lo que sonaba se reanuda en cuanto se publica la biblioteca, y las tablas de Rocola OS de las que sale como
-        // suena (copias, medidas, fichas) las lee otro hilo, de fondo: si aun no estaban, una cancion YA MEDIDA empezaba con la estimacion (14 dB mas baja en el
-        // banco). Pasaba a veces en la 66, y ahora que la biblioteca llega antes pasaria mas. Se espera en el hilo que ABRE la cancion (como P10,
-        // RocolaOs.CadenaNuevaEspera.cs), nunca en la pantalla, y con su mismo tope; ya leidas, no cuesta nada.
+        // LA PRIMERA CANCION NO EMPIEZA SIN SUS TABLAS. Lo que sonaba se reanuda en cuanto se publica la biblioteca, y las medidas y las fichas (de ellas salen su
+        // ganancia, sus barras y la tapa de sus tramos rotos) las lee otro hilo, de fondo: si aun no estaban, una cancion YA MEDIDA empezaba con la estimacion, unos
+        // 17 dB mas baja en el banco, y asi se quedaba entera. Pasaba a veces en la 66, y ahora que la biblioteca llega antes pasaria mas. Se espera en el hilo que ABRE
+        // la cancion (como P10, RocolaOs.CadenaNuevaEspera.cs), nunca en la pantalla; tambien al abrir por delante la que sigue. Ese lector siempre acaba (aunque la
+        // tabla este danada), asi que el tope es solo por si el disco no contesta. Las mejores copias no se esperan: no salen de su tabla sino de la primera pasada
+        // de su hilo por toda la biblioteca, que acaba mucho despues (las primeras canciones suenan desde su archivo, como en la 66).
+        private const int RocolaOsTopeTablasMs = 10000;
+        private static volatile bool rocolaOsSonidoLeido;   // ya estuvieron una vez: no se vuelve a mirar
         private void RocolaOsEsperaLasDelSonido(string ruta)
         {
             try
             {
-                if (RocolaOs.EnLaPantalla || audioOpeningForMeasurement || RocolaOsEsperaMs <= 0 || !RocolaOsMedidaTrabajo.Trabaja || sonoAntes != null) return;
-                PlayItem np = nowPlaying;
-                if (np == null || np.IsVideo || np.Song == null || !string.Equals(np.Song.Path, ruta, StringComparison.Ordinal)) return;
-                long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); string falta, primera = null;
-                while ((falta = RocolaOsFaltaDelSonido(ruta)) != null && RocolaOs.Ms(t0) < RocolaOsEsperaMs && ReferenceEquals(nowPlaying, np) && !startupClosing)
-                { if (primera == null) primera = falta; Thread.Sleep(10); }
-                if (primera != null) RocolaOsCadenasNuevas.Apunta("la primera cancion espero a que se leyeran " + primera + ": " + ((int)RocolaOs.Ms(t0)).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                if (RocolaOs.EnLaPantalla || audioOpeningForMeasurement || RocolaOsEsperaMs <= 0 || !RocolaOsMedidaTrabajo.Trabaja) return;
+                PlayItem np = nowPlaying; if (np == null) return;
+                bool suena = !np.IsVideo && np.Song != null && string.Equals(np.Song.Path, ruta, StringComparison.Ordinal);
+                bool primera = suena && sonoAntes == null;
+                if (rocolaOsSonidoLeido && !primera) return;
+                if (!suena) { MiraPorDelante<IAudioSource> m = lookahead; if (m == null || !string.Equals(m.Para, ruta, StringComparison.OrdinalIgnoreCase)) return; }
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); string falta, espero = null; double tope = RocolaOsTopeTablasMs; bool leidas = false;
+                while ((falta = RocolaOsFaltaDelSonido(ruta, primera)) != null && ReferenceEquals(nowPlaying, np) && !startupClosing)
+                {
+                    double van = RocolaOs.Ms(t0);
+                    if (rocolaOsSonidoLeido && !leidas) { leidas = true; tope = van + RocolaOsEsperaMs; }   // (ya solo falta lo aprendido: lo de P10)
+                    if (van >= tope) break;
+                    if (espero == null) espero = falta;
+                    Thread.Sleep(10);
+                }
+                if (espero != null && ReferenceEquals(nowPlaying, np)) RocolaOsCadenasNuevas.Apunta((suena ? "la primera cancion" : "la que sigue") + " espero a que se leyeran " + espero + ": " + ((int)RocolaOs.Ms(t0)).ToString(System.Globalization.CultureInfo.InvariantCulture)
                     + " ms" + (falta != null ? " (aun faltan " + falta + ": empieza con lo que hay)" : ""));
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Nombre, "esperar las tablas del sonido", ex); }
         }
-        private string RocolaOsFaltaDelSonido(string ruta)
+        private string RocolaOsFaltaDelSonido(string ruta, bool primera)
         {
-            if (RocolaOsCopias.Va && !RocolaOsCopias.Leida) return "las copias";
             if (!RocolaOsMedidaTabla.Cargada) return "las medidas";
             if (!RocolaOsFichas.Cargada) return "las fichas";
+            rocolaOsSonidoLeido = true;
+            if (!primera) return null;
             char cad = localAuto ? 'B' : 'A';   // (una sin medir: lo aprendido de la biblioteca, por si no cabe medirla rapido)
             if (RocolaOsMedidaTabla.Cuantas >= RocolaOsAprendida.Minimo && RocolaOsMedidaTabla.Valida(ruta, cad) == null && RocolaOsAprendidaDe(cad) == null && Volatile.Read(ref rocolaOsAprendidaCalculando) != 0) return "lo aprendido";
             return null;
