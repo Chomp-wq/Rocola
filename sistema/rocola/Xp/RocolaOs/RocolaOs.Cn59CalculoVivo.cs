@@ -65,6 +65,7 @@ namespace Rocola
             RocolaOsCnCuadro c = Cuadro;
             musica.Paso(hay ? bs : null, hay, reposo, dt);
             ritmo = latido = 0;
+            RocolaOsCnPatron.Suena(suena ? musica.W : 0, dt);   // (la 67: mas limpio con musica; aqui, para que valga igual sin las nebulosas de la musica)
             if (!prendidas) { Array.Clear(c.Musica); Array.Clear(c.GasA); Array.Clear(c.GasB); gp = 0; return; }
             double w = suena ? Math.Max(musica.W, 0) : 0;   // cuanto es de la cancion y cuanto de la fecha (sin escalones)
             double fz = 0; if (hay) for (int i = 0; i < 8; i++) fz += Lim(bs[i]) / 8;
@@ -93,7 +94,6 @@ namespace Rocola
             c.GasA[3] = (float)(Mez(.30, .55 + .75 * fz * r + .55 * golpe, w) * kg);
             c.GasB[3] = (float)(Mez(.22, .45 + .7 * fz * r + 1.05 * golpe, w) * kg);
             ritmo = 1.15 * (.42 + .58 * (1 - dia)) * calma;
-            RocolaOsCnPatron.Musica = (float)w;   // (la 67: mas limpio con musica)
             c.GasA[3] *= (float)RocolaOsCnPatron.Gas; c.GasB[3] *= (float)RocolaOsCnPatron.Gas;
             latido = .55 * golpe * calma * w * RocolaOsCnPatron.Pulso;
         }

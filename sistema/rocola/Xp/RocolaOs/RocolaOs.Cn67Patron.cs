@@ -133,6 +133,8 @@ namespace Rocola
 
         // ------------------------------------------------------------ mas limpio con musica: cuanto queda de cada cosa (w: cuanto es de la cancion)
         internal static float Musica;                         // lo deja RocolaOsCn.Musica
+        // al empezar la cancion «w» sube solo; al acabarse la ultima cae a cero de golpe, y la Via Lactea volvia entera en cuatro cuadros: aqui baja en segundo y medio
+        internal static void Suena(double w, double dt) { Musica = (float)Math.Max(Math.Max(0, w), Musica - Math.Max(0, Math.Min(.25, dt)) / 1.5); }
         internal static double Gas { get { return Queda(.45, .18); } }
         internal static double Lactea { get { return Queda(.72, .50); } }
         internal static double Pulso { get { return Queda(.45, .25); } }
