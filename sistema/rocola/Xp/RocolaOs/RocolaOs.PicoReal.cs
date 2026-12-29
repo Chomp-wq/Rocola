@@ -201,7 +201,7 @@ namespace Rocola
                 if (r.TonoDb != null) x = new RocolaOsTonoParejo(x, TonoParejoGanancias(r.TonoDb, r.Tasa));
                 RocolaOsGraveLimpio gl = RocolaOsGraveLimpio.Crea(x, r.GraveTercios); if (gl != null) x = gl;
                 x = new RocolaOsEqDuenoPieza(x, null, true, eq);
-                RocolaOsMedidor med = new RocolaOsMedidor(x.WaveFormat.SampleRate);
+                RocolaOsMedidor med = new RocolaOsMedidor(x.WaveFormat.SampleRate) { SoloPico = true };   // (la 67) solo el pico
                 float[] b = new float[RocolaOsMideBloque];
                 int n;
                 while ((n = x.Read(b, 0, b.Length)) > 0) med.Procesa(b, 0, n);
