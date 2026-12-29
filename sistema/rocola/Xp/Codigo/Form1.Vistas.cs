@@ -2384,7 +2384,7 @@ namespace Rocola
                 try
                 {
                     if (System.IO.Path.GetExtension(path).ToLowerInvariant() != ".mp3") return "";
-                    using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4096))
+                    using (Stream fs = RocolaOsLectorCorto.Abre(path))   // ROCOLA OS g3050: (XP) using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4096)) — (la 67) el genero de toda la biblioteca sin pedir 4 KB por archivo: el colchon es uno por hilo (RocolaOs/RocolaOs.LectorCorto.cs)
                         ReadGenreStream(fs, t);
                 }
                 catch { }

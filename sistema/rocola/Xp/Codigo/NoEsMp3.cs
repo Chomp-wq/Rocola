@@ -17,7 +17,7 @@ namespace Rocola
             try
             {
                 if (string.IsNullOrEmpty(ruta)) return null;
-                using (FileStream fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (Stream fs = RocolaOsLectorCorto.Abre(ruta))   // ROCOLA OS g3051: (XP) using (FileStream fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) — (la 67) mirar si es MP3 sin pedir 4 KB por archivo (RocolaOs/RocolaOs.LectorCorto.cs)
                 {
                     byte[] h = new byte[16];
                     if (Lee(fs, h, 16) < 10) return null;
@@ -44,7 +44,7 @@ namespace Rocola
         }
 
         // Recorre los bloques del WAV hasta «fmt »: 1, 3 o 0xFFFE = «WAV»; otro (0x55 = MP3 dentro) = null.
-        private static string FormatoWav(FileStream fs, long desde, long largo)
+        private static string FormatoWav(Stream fs, long desde, long largo)   // ROCOLA OS g3052: (XP) private static string FormatoWav(FileStream fs, long desde, long largo) — (la 67) recibe el lector de arriba (RocolaOs/RocolaOs.LectorCorto.cs)
         {
             byte[] b = new byte[8];
             long pos = desde;
