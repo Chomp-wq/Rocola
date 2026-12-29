@@ -59,19 +59,33 @@ namespace Rocola
             SearchItem[] foto = searchIndex.ToArray();
             int ver = Volatile.Read(ref rocolaOsB2Ver);
             // (la 68) la clave se hace AQUI, en el hilo que lee la biblioteca y antes de publicarla: en el otro hilo corria a la vez que la cancion reanudada leia su
-            // etiqueta, salia otra clave, se armaba el indice otra vez (y el del arranque siguiente tambien)
+            // etiqueta, salia otra clave, se armaba el indice otra vez (y el del arranque siguiente tambien). Y si el guardado no es de esta clave, AQUI MISMO se
+            // copian los textos: el indice se arma de la copia, que es la de la clave, y se puede guardar aunque la que suena cambie los suyos mientras
             string guardado = RocolaOsBuscador2.Sincrono ? null : RocolaOsBuscador2Musica.Archivo(); byte[] clave = null;
-            bool claveHecha = false;
-            if (!RocolaOs.EnLaPantalla) { claveHecha = true; try { if (guardado != null) clave = RocolaOsB2Clave(foto); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "la clave del indice guardado (se arma)", ex); } }
+            bool claveHecha = false; RocolaOsB2Textos[] textos = null;
+            if (!RocolaOs.EnLaPantalla)
+            {
+                claveHecha = true;
+                try
+                {
+                    if (guardado != null)
+                    {
+                        RocolaOsB2Textos[] copia = new RocolaOsB2Textos[foto.Length];
+                        clave = RocolaOsB2Clave(foto, copia);
+                        if (!RocolaOsBuscador2Musica.EsDe(guardado, clave)) textos = copia;   // (si el guardado sirve, la copia se suelta ya)
+                    }
+                }
+                catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "la clave del indice guardado (se arma)", ex); }
+            }
             RocolaOs.Hilo("buscador2-indice", delegate
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 Dictionary<string, int> porRuta, porArtista;
                 // (d60) el ya armado de ESTA biblioteca se lee del disco de la rocola (RocolaOs.Buscador2Musica.cs); si no hay o no es de lo mismo, se arma como siempre
-                if (!claveHecha) try { if (guardado != null) clave = RocolaOsB2Clave(foto); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "la clave del indice guardado (se arma)", ex); }
+                if (!claveHecha) try { if (guardado != null) clave = RocolaOsB2Clave(foto, null); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "la clave del indice guardado (se arma)", ex); }
                 B2Indice ix = RocolaOsBuscador2Musica.Lee(guardado, clave, foto.Length); bool leido = ix != null;
                 if (leido) RocolaOsB2Nombres(ix, foto, out porRuta, out porArtista);
-                else ix = RocolaOsB2Construye(foto, out porRuta, out porArtista);
+                else ix = RocolaOsB2Construye(foto, textos, out porRuta, out porArtista);
                 ix.ArmaSuyas();   // (la 59, rend-pantalla-3) aqui y no en la primera tecla
                 if (RocolaOsO65Va) { ix.Artista65("a", false); RocolaOsO65CuentaAutores(ix); }   // (la 65) los artistas por nombre, y la cancion de cada autor que mas hay
                 int[] marca = new int[foto.Length];
@@ -90,13 +104,16 @@ namespace Rocola
                 RocolaOsBuscador2Dic.Mira();   // (y de paso el catalogo, para que sugerir no espere al primer uso)
                 // (la 59, rend-pantalla-3) la fama, hecha antes de que alguien escriba (en la pantalla: es la que tiene las cuentas)
                 RocolaOs.Encarga("buscador2-fama", delegate { if (rocolaOsB2Listo && ReferenceEquals(rocolaOsB2Ix, ix)) RocolaOsB2Fama(ix, false); });
-                // (d60) y se guarda para la proxima vez (al final: ya se puede buscar), si la biblioteca es la misma con la que se armo (otro hilo pudo cambiar un texto entre medias)
-                if (!leido && clave != null && ver == Volatile.Read(ref rocolaOsB2Ver) && RocolaOsB2Clave(foto).AsSpan().SequenceEqual(clave)) RocolaOsBuscador2Musica.Guarda(guardado, clave, ix);
+                // (d60) y se guarda para la proxima vez (al final: ya se puede buscar). Armado de la copia, es el de su clave; armado de la biblioteca viva, solo si no cambio
+                bool copiado = textos != null; textos = null;
+                if (!leido && clave != null && ver == Volatile.Read(ref rocolaOsB2Ver) && (copiado || RocolaOsB2Clave(foto, null).AsSpan().SequenceEqual(clave))) RocolaOsBuscador2Musica.Guarda(guardado, clave, ix);
             });
         }
 
         // el indice del motor de XP (la foto de searchIndex): artistas, discos y canciones con su artista, su disco y su genero
         private static B2Indice RocolaOsB2Construye(SearchItem[] foto, out Dictionary<string, int> porRuta, out Dictionary<string, int> porArtista)
+        { return RocolaOsB2Construye(foto, null, out porRuta, out porArtista); }
+        private static B2Indice RocolaOsB2Construye(SearchItem[] foto, RocolaOsB2Textos[] copia, out Dictionary<string, int> porRuta, out Dictionary<string, int> porArtista)
         {
             B2Indice.Armador a = new B2Indice.Armador();
             // (la 55, P2) lo normalizado de un genero, un artista y un disco se recuerda: sale una vez por nombre y no una por cancion (Normaliza da siempre lo mismo para el
@@ -113,7 +130,8 @@ namespace Rocola
             // las cosas, en el orden del indice de XP (su numero es el de la cosa); el dueno (el artista) de cada disco y cancion se pone despues
             for (int i = 0; i < n; i++)
             {
-                c.De(foto[i]); int k = c.Clase;
+                if (copia == null) c.De(foto[i]); else c.Pon(copia[i]);
+                int k = c.Clase;
                 string f0 = c.F0 == null ? null : k == 1 ? memo(normDisco, c.F0) : MotorBusqueda.Normaliza(k == 2 ? RocolaOsB2QuitaPista(c.F0) : c.F0);
                 a.Agrega(k < 0 || k > 2 ? 2 : k, 0f, true, f0, memo(normArt, c.F1), memo(normDisco, c.F2), memo(normGen, c.F3));
                 duenos[i] = c.F1;
