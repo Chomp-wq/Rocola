@@ -3,7 +3,7 @@
 // tira sin verse. Sin teclas es el mismo camino de siempre. El cuadro rehecho sale en el mismo barrido que el que sustituye, asi que lo que se
 // mueve solo (cielo, estrellas, aurora, barras, cubos) se dibuja con la hora de aquel (GpuPanel.MueveMs); si no, daria un saltito al pulsar.
 // «boton_ya=0» en rocola_os.txt lo apaga. Vuelve solo al modo de antes: si el nucleo no acepta un cambio de cuadro o pasan 100 ms sin su aviso
-// (hasta reabrir), o si un cuadro rehecho llega tarde a su barrido (10 s; a la vigesima vez en media hora, hasta reabrir).
+// (hasta reabrir), o si un cuadro rehecho llega tarde a su barrido (2 s; y si en media hora son 20 o mas y pasan de 1 de cada 10 rehechos, hasta reabrir).
 using System;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -40,7 +40,7 @@ namespace Rocola
     internal static class RocolaOsBotonYa
     {
         internal const string Nombre = "boton_ya";
-        internal const int SinAvisoMs = 100, PausaMs = 10000, PerdidosTope = 20;
+        internal const int SinAvisoMs = 100, PausaMs = 2000, PerdidosTope = 20;   // (y ademas mas de 1 de cada 10 rehechos: abrir algo pesado tambien los retrasa, como antes)
         internal const long VentanaPerdidosMs = 30 * 60 * 1000;
 
         private static IBarrido b;            // la pantalla (se sabe al primer cuadro; null: fuera de pantalla o aun nada)
@@ -50,6 +50,7 @@ namespace Rocola
         private static double horaCuadro, atraso, piso;
         private static long pausaHasta, ventanaDesde, vistosPerdidos, sinAvisoAntes;
         private static int enVentana;
+        private static long rehechosVentana;
         internal static long Rehechos, Perdidos;
         private static int efd = -1;
 
@@ -89,9 +90,10 @@ namespace Rocola
             {
                 Vacia();
                 if (PantallaRocola.HayEntrada) return s.CambioHecho();
+                long antes = Environment.TickCount64;
                 int r = s.EsperaDos(efd, SinAvisoMs);
                 if (r == 1) return true;
-                if (r == -1) { Cae("pasaron " + SinAvisoMs + " ms sin el aviso del cambio de cuadro"); return true; }
+                if (r == -1 && Environment.TickCount64 - antes >= SinAvisoMs - 20) { Cae("pasaron " + SinAvisoMs + " ms sin el aviso del cambio de cuadro"); return true; }
             }
             return true;
         }
@@ -142,10 +144,10 @@ namespace Rocola
             long p = b.PerdidosTrasRehacer;
             if (p == vistosPerdidos) return;
             long ahora = Environment.TickCount64;
-            if (ahora - ventanaDesde > VentanaPerdidosMs) { ventanaDesde = ahora; enVentana = 0; }
+            if (ahora - ventanaDesde > VentanaPerdidosMs) { ventanaDesde = ahora; enVentana = 0; rehechosVentana = Rehechos - 1; }
             int nuevos = (int)(p - vistosPerdidos); vistosPerdidos = p;
             Perdidos += nuevos; enVentana += nuevos; pausaHasta = ahora + PausaMs;
-            if (enVentana >= PerdidosTope) Cae(PerdidosTope + " cuadros rehechos llegaron tarde a su barrido en media hora");
+            if (enVentana >= PerdidosTope && enVentana * 10L > Rehechos - rehechosVentana) Cae(enVentana + " cuadros rehechos llegaron tarde a su barrido en media hora");
         }
 
         internal static double Mueve(double ahoraMs)

@@ -233,7 +233,7 @@ namespace Rocola.Pantalla
         // dibujado, este hilo dormia (EsperaCambio) hasta el barrido, unos 14 de cada 16,7 ms, sin oir las teclas. Con EsperaConTeclas puesto, esa
         // espera (la misma, en el mismo sitio) acaba tambien con una tecla: el N+1 queda LISTO sin pedir su cambio (el nucleo solo admite uno a la
         // vez), se atiende la tecla y se rehace; el viejo se devuelve a GBM sin verse. Buffers: en pantalla, pedido, listo y el que se dibuja = los 4
-        // de Mesa. Sin EsperaConTeclas (sin Rocola OS o con boton_ya=0) es lo de siempre.
+        // de Mesa. Un cuadro ya rehecho no se vuelve a rehacer (con teclas muy seguidas no se veria nada nuevo). Sin EsperaConTeclas (sin Rocola OS o con boton_ya=0) es lo de siempre.
         internal static Func<IBarrido, bool> EsperaConTeclas;   // true: llego el barrido (pedir el cambio ya); false: hay una tecla que atender
         internal static Action<IBarrido> AlArmado;              // un cuadro quedo dibujado y entregado
         internal static Action AlDescartar;                     // un cuadro ya presentado se tiro sin verse
@@ -283,7 +283,7 @@ namespace Rocola.Pantalla
                 Action d = AlDescartar; if (d != null) d();
             }
             Func<IBarrido, bool> e = EsperaConTeclas;
-            if (e != null && puesto && UltimoBarridoUs > 0 && !CambioHecho()) { boListo = bo; if (e(this)) PideListo(); return; }
+            if (e != null && !listoRehecho && puesto && UltimoBarridoUs > 0 && !CambioHecho()) { boListo = bo; if (e(this)) PideListo(); return; }
             EsperaCambio();   // el cambio del cuadro anterior (si aun no llego el barrido)
             PideCambio(bo);
         }
