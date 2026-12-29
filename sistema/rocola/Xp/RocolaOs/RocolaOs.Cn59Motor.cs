@@ -608,7 +608,7 @@ namespace Rocola
         private static void Pantalla(in Dado d, uint de, uint a, float k, float horDe, float horA, float entra)
         {
             RocolaOsCnCuadro c = RocolaOsCn.Cuadro;
-            GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); GL.Viewport(0, 0, d.W, d.H);
+            GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); GL.Viewport(0, 0, d.W, d.H); (Dueno as DispositivoTarjeta)?.RocolaOsHuecoPon();   // (la 68)
             GlMas.ColorMask(1, 1, 1, 0);
             float mx = 2f / d.W, my = 2f / d.H;
             // el cielo estirado, opaco, con los huecos de las portadas

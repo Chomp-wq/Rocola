@@ -253,9 +253,29 @@ namespace Rocola
             RocolaOsVidrioFondo(0, fichaCuadro.X + 1f, fichaCuadro.Y + 1f, w - 3f, h - 3f, 16f * u, al, 0f, 0u);
             RocolaOsVidrio.Anota(RocolaOsVidrio.Ficha, fichaCuadro.X + 1f, fichaCuadro.Y + 1f, w - 3f, h - 3f, 16f * u, al);
         }
+        // (la 68) antes de abrir el cuadro: si el vidrio de «ahora suena» va a reusar su imagen borrosa tal cual y va opaco, lo de detras no se pinta
+        // (RocolaOs/RocolaOs.Hueco68.cs). Las condiciones son las de abajo y que nada vaya a leer esos puntos. (Con 8 ms de sobra: la hora de rehacerla no se corre)
+        private void RocolaOsVidrioQuieto()
+        {
+            RocolaOsCieloFoto f = RocolaOsCielo.Foto;
+            if (v59N > 0 || f == null || !f.VI2 || RocolaOsVidrio.SinDesenfoque || idleBlend < 1f || idleTex == IntPtr.Zero || EstadoOpacoListo
+                || fichaCuadro.Has || RocolaOsVidrioConLista(f) || stars == null || Width <= 0 || !stars.RocolaOsHuecoSePuede) return;
+            float py = StatusTopY; int y0 = (int)Math.Ceiling(py) + 3, y1 = Math.Min(Height, (int)Math.Floor(py + idleH) - 3);
+            int zx = 0, zy = (int)Math.Floor(py), zw = Width, zh = (int)Math.Ceiling(py + idleH) - zy;   // (las cuentas de RocolaOsVidrioFondo con x = 0)
+            if (y0 < 0 || y1 - y0 < 16 || !stars.RocolaOsVidrioFija(1, zx, zy, zw, zh, AhoraMs() + 8, RocolaOsVidrio.CadaMs)) return;
+            stars.RocolaOsHuecoPide(3, y0, Width - 6, y1 - y0);
+        }
+        // la lista de un disco va de vidrio (desenfoca lo que tiene detras, que puede caer en la franja)
+        private bool RocolaOsVidrioConLista(RocolaOsCieloFoto f)
+        {
+            if (!f.VI4 || RocolaOsVidrio59.Va || RocolaOsVidrio.SinDesenfoque || !GlassPieces || GetPiezaRect == null || PiezasN <= 0) return false;
+            Rectangle r = GetPiezaRect(0);   // la pieza 0: el cristal de la lista (BakeSongGlassTint)
+            return r.Width >= 40 && r.Height >= 40;
+        }
         // VI2 (capa AntesDelEstado): la franja «AHORA SUENA» del reposo con musica
         internal void RocolaOsVidrioEstado()
         {
+            if (stars != null) stars.RocolaOsHuecoQuita();   // (la 68) lo de detras ya esta: desde aqui se pinta todo
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             if (f == null || !f.VI2 || RocolaOsVidrio.SinDesenfoque) return;
             if (!(idleBlend > 0.004f && idleTex != IntPtr.Zero) || EstadoOpacoListo) return;
@@ -269,10 +289,9 @@ namespace Rocola
             RocolaOsCieloFoto f = RocolaOsCielo.Foto;
             if (f == null) return;
             float alUi = ControlsOpacity * SceneAlpha() * PaletteAlpha();
-            if (f.VI4 && !RocolaOsVidrio59.Va && !RocolaOsVidrio.SinDesenfoque && GlassPieces && GetPiezaRect != null && PiezasN > 0)
+            if (RocolaOsVidrioConLista(f))
             {
-                Rectangle r = GetPiezaRect(0);   // la pieza 0: el cristal de la lista (BakeSongGlassTint)
-                if (r.Width >= 40 && r.Height >= 40)
+                Rectangle r = GetPiezaRect(0);
                 {
                     float al = SceneAlpha() * ControlsOpacity;
                     uint ac = GlassTint;

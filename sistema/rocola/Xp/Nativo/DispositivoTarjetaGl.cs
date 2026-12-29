@@ -58,6 +58,7 @@ namespace Rocola
             fondoAncho = bufAncho; fondoAlto = bufAlto;
             destinoFbo = fondoFbo; destAncho = fondoAncho; destAlto = fondoAlto;
             TexturasGl.AlBorrar += OlvidaTextura;
+            RocolaOsHuecoHay();   // (la 68: la prueba del hueco, al arrancar y no en el primer reposo)
             return (IntPtr)fondoFbo;
         }
         // Reset: el fondo a la medida pedida si cambio (lo de dentro, como Direct3D, solo se conserva si no cambia), el destino otra vez el
@@ -105,6 +106,7 @@ namespace Rocola
         // SetRenderTarget: el framebuffer, la vista entera (como Direct3D al cambiar de destino) y la medida para los programas.
         private void PonDestino(uint fbo, int ancho, int alto)
         {
+            if (fbo != fondoFbo) RocolaOsHuecoFuera();   // (la 68: el hueco es solo del fondo)
             GL.BindFramebuffer(GL.FRAMEBUFFER, fbo);
             GL.Viewport(0, 0, ancho, alto);
             destinoFbo = fbo; destAncho = ancho; destAlto = alto;
@@ -115,6 +117,7 @@ namespace Rocola
         private bool EmpiezaEscena()
         {
             TexturasGl.BorraPendientes();
+            RocolaOsHuecoQuita();   // (la 68: un cuadro abandonado)
             TrazaTarjeta.Cuadro(PantallaTarjeta.AhoraMs);
             if (generacionVista != PantallaTarjeta.Generacion) RestauraGl();
             if (pruebaSinPintar) { GL.ClearColor(1f, 0f, 1f, 1f); GL.Clear(0x4000); }
@@ -208,6 +211,7 @@ namespace Rocola
         private void PresentaFondo()
         {
             if (erroresGl) { uint e = GlMas.GetError(); if (e != 0) { cuadrosConError++; Console.WriteLine("tarjeta: error de OpenGL 0x" + e.ToString("x") + " (" + cuadrosConError + " cuadros con error)"); while (GlMas.GetError() != 0) { } } }
+            RocolaOsHuecoFinDeCuadro();   // (la 68)
             TrazaTarjeta.Presenta();
             PantallaTarjeta.Presenta(ventana, fondoTex, fondoAncho, fondoAlto, presentaSinEspera);
             TexturasGl.BorraPendientes();
