@@ -104,7 +104,7 @@ namespace Rocola
             Dictionary<string, string> covs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             // La cache rechazada ya hizo el recorrido previo. Sigue habiendo firma
             // antes y despues del escaneo para detectar cambios concurrentes.
-            string sigAntes = sigObservada;
+            string sigAntes = RocolaOsFirmaPrestada(sigObservada);   // ROCOLA OS g3988: (XP) string sigAntes = sigObservada; — (la 68) si se iba a publicar antes y la guardada no se pudo leer, su firma no es la del disco (RocolaOs/RocolaOs.Arranque68.cs)
             if (sigAntes == null) try { sigAntes = RootsSigForScan(roots); } catch { }
             carpetasSaltadas = null;
             for (int r = 0; r < roots.Count; r++) ScanFolders(roots[r], audio, vids, covs);

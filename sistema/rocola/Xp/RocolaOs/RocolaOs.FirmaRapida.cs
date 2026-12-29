@@ -29,7 +29,7 @@ namespace Rocola
         // (las pruebas) cuantas carpetas hizo lo de ahora y cuantas paso a lo de antes
         internal static long RocolaOsFirmaHechas, RocolaOsFirmaDevueltas;
         internal static List<string> RocolaOsFirmaDevueltasDonde;   // (las pruebas) cuales, y por que (null: no se apunta)
-        private static void RocolaOsFirmaDevuelve(string dir, string por) { rocolaOsFirmaCarpetasMal = true; RocolaOsFirmaDevueltas++; List<string> l = RocolaOsFirmaDevueltasDonde; if (l != null) lock (l) l.Add(dir + " (" + por + ")"); }
+        private static void RocolaOsFirmaDevuelve(string dir, string por) { RocolaOsFirmaAparte(dir); RocolaOsFirmaDevueltas++; List<string> l = RocolaOsFirmaDevueltasDonde; if (l != null) lock (l) l.Add(dir + " (" + por + ")"); }
 
         // lo de un archivo: donde esta su nombre en el bufer de letras, su tamano y su fecha (ticks UTC)
         private struct RocolaOsFirmaArchivo { internal int Ini, Largo; internal long Bytes, Ticks; }
@@ -87,21 +87,45 @@ namespace Rocola
         // la fecha que da .NET cuando no pudo mirar el archivo (DateTime.FromFileTimeUtc(0), 1-1-1601): lo de ahi para abajo no se fia
         private static readonly long RocolaOsFirmaSinFecha = DateTime.FromFileTimeUtc(0).Ticks;
 
-        // (la 68) LAS CARPETAS QUE VE UNA FIRMA, con su fecha, para quien la pida en su hilo (RocolaOs.Arranque68.cs). Si alguna va por FirmaCarpeta, la lista no vale
+        // (la 68) LAS CARPETAS QUE VE UNA FIRMA, con su fecha, y UN RESUMEN SOLO DE LOS NOMBRES (carpetas y archivos), para quien las pida en su hilo
+        // (RocolaOs.Arranque68.cs). El resumen es una suma: no depende del orden. Una carpeta que pasa a FirmaCarpeta se apunta igual (RocolaOsFirmaAparte)
         [ThreadStatic] private static List<KeyValuePair<string, long>> rocolaOsFirmaCarpetas;
         [ThreadStatic] private static bool rocolaOsFirmaCarpetasMal;
-        private static void RocolaOsFirmaColecta() { rocolaOsFirmaCarpetas = new List<KeyValuePair<string, long>>(9000); rocolaOsFirmaCarpetasMal = false; }
-        private static List<KeyValuePair<string, long>> RocolaOsFirmaColectadas()
+        [ThreadStatic] private static ulong rocolaOsFirmaNombres;
+        private static void RocolaOsFirmaColecta() { rocolaOsFirmaCarpetas = new List<KeyValuePair<string, long>>(9000); rocolaOsFirmaCarpetasMal = false; rocolaOsFirmaNombres = 0; }
+        private static List<KeyValuePair<string, long>> RocolaOsFirmaColectadas(out ulong nombres)
         {
-            List<KeyValuePair<string, long>> l = rocolaOsFirmaCarpetas; rocolaOsFirmaCarpetas = null;
+            List<KeyValuePair<string, long>> l = rocolaOsFirmaCarpetas; rocolaOsFirmaCarpetas = null; nombres = rocolaOsFirmaNombres;
             return rocolaOsFirmaCarpetasMal || l == null || l.Count == 0 ? null : l;
+        }
+        // el resumen de un nombre dentro de su carpeta (letra por letra: cambiar solo una mayuscula tambien es otro nombre)
+        private static ulong RocolaOsFirmaNombre(ulong carpeta, ReadOnlySpan<char> nombre)
+        {
+            ulong h = carpeta;
+            for (int i = 0; i < nombre.Length; i++) { h ^= nombre[i]; h *= 1099511628211UL; }
+            h ^= 0xff; return h * 1099511628211UL;
+        }
+        // una carpeta que hace FirmaCarpeta: su fecha y sus nombres tambien van (lo que no se deja listar, sin nombres: igual las dos veces)
+        private static void RocolaOsFirmaAparte(string dir)
+        {
+            if (rocolaOsFirmaCarpetas == null) return;
+            try
+            {
+                long stamp = Directory.GetLastWriteTimeUtc(dir).Ticks;
+                ulong c = RocolaOsFirmaNombre(1469598103934665603UL, dir), suma = c;
+                try { foreach (string x in Directory.GetFiles(dir)) suma += RocolaOsFirmaNombre(c, Path.GetFileName(x.AsSpan())); }
+                catch (Exception) { }
+                rocolaOsFirmaNombres += suma;
+                rocolaOsFirmaCarpetas.Add(new KeyValuePair<string, long>(dir, stamp));
+            }
+            catch { rocolaOsFirmaCarpetasMal = true; }
         }
 
         // LO DE UNA CARPETA EN LA FIRMA, como FirmaCarpeta. true: hecho (h, filesN, la memoria y lo que se apila, al dia); false: no se toco nada (hazlo
         // con FirmaCarpeta)
         private static bool RocolaOsFirmaCarpeta(string dir, ScanDirectoryMemo memo, bool metadataEnumerada, Stack<string> pendientes, ref ulong h, ref long filesN)
         {
-            if (!metadataEnumerada || RocolaOsFirmaDeAntes) { rocolaOsFirmaCarpetasMal = true; return false; }
+            if (!metadataEnumerada || RocolaOsFirmaDeAntes) { RocolaOsFirmaAparte(dir); return false; }
             RocolaOsFirmaBufer b = rocolaOsFirmaBufer ?? (rocolaOsFirmaBufer = new RocolaOsFirmaBufer());
             b.N = 0; b.NLetras = 0; b.Raiz = null; b.Mal = false; b.Subs.Clear();
             try
@@ -142,7 +166,13 @@ namespace Rocola
                 for (int i = subs.Length - 1; i >= 0; i--)
                     if (!EsAtajo(subs[i]) && !EsCarpetaDelSistema(subs[i])) pendientes.Push(subs[i]);
                 RocolaOsFirmaHechas++;
-                if (rocolaOsFirmaCarpetas != null) rocolaOsFirmaCarpetas.Add(new KeyValuePair<string, long>(dir, stamp));
+                if (rocolaOsFirmaCarpetas != null)
+                {
+                    rocolaOsFirmaCarpetas.Add(new KeyValuePair<string, long>(dir, stamp));
+                    ulong c = RocolaOsFirmaNombre(1469598103934665603UL, dir), suma = c;
+                    for (int i = 0; i < n; i++) suma += RocolaOsFirmaNombre(c, b.Nombre(i));
+                    rocolaOsFirmaNombres += suma;
+                }
                 return true;
             }
             catch (Exception ex) { RocolaOsFirmaDevuelve(dir, ex.GetType().Name); return false; }

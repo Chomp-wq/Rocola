@@ -6,7 +6,8 @@
 //      despues, de fondo. Si alguna carpeta no cuadra, se comprueba antes, como siempre: la pared de ayer no se ensena. Si lo de fondo ve que solo cambio algun archivo
 //      por dentro, se guarda la firma nueva sin releer; si cambiaron los nombres o el numero, se lee otra vez cuando la rocola este libre.
 //   3. El dia que la musica cambio, la vuelta final del recorrido mira solo las fechas de las carpetas (la memoria del recorrido alcanza para todas, EscaneoMemo.cs).
-// Si lo que se reanuda tras un apagon es de Spotify, la publicacion espera a que Spotify este listo (como mucho hasta los 18 s de abrir, lo que tardaba antes).
+// La pared, los creditos y poder pedir no esperan a Spotify. Solo tras prender el equipo, si lo que se reanuda es de Spotify y aun no hay sesion, ESA cancion
+// conserva su turno hasta los 18 s de abrir (lo que tardaba antes en salir todo): tu musica de la fila no se le adelanta.
 // ROCOLA_ARR68=0 quita lo de publicar antes (pruebas).
 using System;
 using System.Collections.Generic;
@@ -20,13 +21,15 @@ namespace Rocola
     public partial class Form1
     {
         private static readonly long rocolaOsArr68Desde = Environment.TickCount64;
-        private const int RocolaOsArr68EsperaSpotifyMs = 18000;
+        private const int RocolaOsArr68TurnoSpotifyMs = 18000, RocolaOsArr68RecienPrendidoS = 150;
         private static int rocolaOsArr68Lecturas;          // cuantas lecturas de la biblioteca se han empezado en la sesion
         private bool rocolaOsArr68Primera;                 // (hilo de la biblioteca) esta es la primera
         private string rocolaOsArr68PorVer;                // con que firma se publico, aun sin comprobar
         private List<KeyValuePair<string, long>> rocolaOsArr68Vistas;    // las fechas con que se publico
         private List<KeyValuePair<string, long>> rocolaOsCarpetasDeAntes;   // (hilo de la biblioteca) las de la firma de antes de recorrer
         private bool rocolaOsArr68Pronto;                  // la biblioteca se publico antes de comprobarla (la primera letra)
+        private ulong rocolaOsNombresDeAntes, rocolaOsArr68Nombres;   // el resumen de los nombres de esas dos listas
+        private bool rocolaOsArr68Turno;                   // (hilo de la pantalla) la de Spotify que se reanuda conserva su turno
 
         private static string RocolaOsCarpetasArchivo() { return RocolaOs.Datos("rocola_carpetas68.txt"); }
 
@@ -44,7 +47,7 @@ namespace Rocola
         private void RocolaOsCarpetasAcaba()
         {
             if (!RocolaOs.Activo) return;
-            rocolaOsCarpetasDeAntes = RocolaOsFirmaColectadas();
+            rocolaOsCarpetasDeAntes = RocolaOsFirmaColectadas(out rocolaOsNombresDeAntes);
             ScanDirectoryMemo m = scanDirectoryMemo;   // (lo que ocupa la memoria del recorrido; se suelta al acabar de leer la biblioteca, Scanner_DoWork)
             if (m != null && m.Paths > 0) RocolaOs.Apunta("arr68", "memoria del recorrido: " + m.Paths + " rutas, unos " + (m.Bytes >> 20) + " MB, mientras se lee la biblioteca");
         }
@@ -57,10 +60,17 @@ namespace Rocola
             if (!pronto)
             {
                 sig = RootsSigForScan(roots);
-                if (RocolaOs.Activo && sig == RocolaOsFirmaEnElArchivo(f)) RocolaOsCarpetasGuarda(sig, rocolaOsCarpetasDeAntes);
+                if (RocolaOs.Activo && sig == RocolaOsFirmaEnElArchivo(f)) RocolaOsCarpetasGuarda(sig, rocolaOsCarpetasDeAntes, rocolaOsNombresDeAntes);
             }
-            if (rocolaOsArr68Primera) RocolaOsEsperaSpotify();
             return sig;
+        }
+        // g (ScanLibraryCore) la lista guardada no sirvio (cortada): si la firma era la prestada, no es la del disco; se toma la del disco antes de recorrerlo
+        private string RocolaOsFirmaPrestada(string observada)
+        {
+            if (!rocolaOsArr68Pronto) return observada;
+            rocolaOsArr68Pronto = false; rocolaOsArr68PorVer = null; rocolaOsArr68Vistas = null;
+            RocolaOs.Apunta("arr68", "la biblioteca guardada no se pudo leer: se lee el disco");
+            return null;
         }
         private static string RocolaOsFirmaEnElArchivo(string f)
         {
@@ -95,26 +105,30 @@ namespace Rocola
         // la firma guardada, si las carpetas estan como cuando se comprobo; null: comprobar antes, como siempre
         private string RocolaOsPublicaYa(string f, List<string> roots)
         {
-            if (!RocolaOs.Activo || Environment.GetEnvironmentVariable("ROCOLA_ARR68") == "0") return null;
+            if (!RocolaOs.Activo) return null;
+            if (Environment.GetEnvironmentVariable("ROCOLA_ARR68") == "0") { RocolaOs.Apunta("arr68", "se comprueba antes de ensenar la pared: ROCOLA_ARR68=0"); return null; }
             try
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                string sig = RocolaOsFirmaEnElArchivo(f); if (sig == null) return null;
-                List<KeyValuePair<string, long>> l = RocolaOsCarpetasLee(sig);
-                if (l == null) return null;
+                string sig = RocolaOsFirmaEnElArchivo(f);
+                if (sig == null) { RocolaOs.Apunta("arr68", "se comprueba antes de ensenar la pared: no hay biblioteca guardada"); return null; }
+                ulong nombres; List<KeyValuePair<string, long>> l = RocolaOsCarpetasLee(sig, out nombres);
+                if (l == null) { RocolaOs.Apunta("arr68", "se comprueba antes de ensenar la pared: no hay fechas de carpetas guardadas de esta biblioteca"); return null; }
                 string por;
                 if (!RocolaOsDiscosConFechas(roots, out por)) { RocolaOs.Apunta("arr68", "se comprueba antes de ensenar la pared: " + por); return null; }
                 foreach (KeyValuePair<string, long> x in l)
                     if (Directory.GetLastWriteTimeUtc(x.Key).Ticks != x.Value) { RocolaOs.Apunta("arr68", "se comprueba antes de ensenar la pared: cambio una carpeta"); return null; }
                 RocolaOs.Apunta("arr68", l.Count + " carpetas con la fecha de siempre (" + (int)RocolaOs.Ms(t0) + " ms): la biblioteca se publica ya y se comprueba despues");
-                rocolaOsArr68Vistas = l; rocolaOsArr68Pronto = true;
+                rocolaOsArr68Vistas = l; rocolaOsArr68Nombres = nombres; rocolaOsArr68Pronto = true;
+                rocolaOsArr68Turno = RocolaOsArr68RecienPrendido();
                 return rocolaOsArr68PorVer = sig;
             }
-            catch { return null; }
+            catch (Exception ex) { RocolaOs.Falla("arr68", "publicar antes de comprobar", ex); return null; }
         }
 
-        private static List<KeyValuePair<string, long>> RocolaOsCarpetasLee(string sig)
+        private static List<KeyValuePair<string, long>> RocolaOsCarpetasLee(string sig, out ulong nombres)
         {
+            nombres = 0;
             try
             {
                 string f = RocolaOsCarpetasArchivo(); if (!File.Exists(f)) return null;
@@ -122,6 +136,8 @@ namespace Rocola
                 using (StreamReader sr = new StreamReader(f))
                 {
                     if (sr.ReadLine() != "sig=" + sig) return null;
+                    string nn = sr.ReadLine();
+                    if (nn == null || !nn.StartsWith("nombres=", StringComparison.Ordinal) || !ulong.TryParse(nn.AsSpan(8), NumberStyles.Integer, CultureInfo.InvariantCulture, out nombres)) return null;
                     string s; bool fin = false;
                     while ((s = sr.ReadLine()) != null)
                     {
@@ -138,16 +154,18 @@ namespace Rocola
         }
 
         // con la comprobacion entera hecha: las fechas de sus carpetas, y solo si cambiaron (en /rocola/datos, nunca en el disco de la musica)
-        private static void RocolaOsCarpetasGuarda(string sig, List<KeyValuePair<string, long>> l)
+        private static void RocolaOsCarpetasGuarda(string sig, List<KeyValuePair<string, long>> l, ulong nombres)
         {
-            if (sig == null || l == null || sig.Contains(":0:")) return;   // (una carpeta sin un solo archivo: el disco sin montar; no se apunta)
+            if (sig == null) return;
+            string no = l == null ? "no se pudo mirar la fecha de alguna carpeta" : RocolaOsSinArchivos(sig) ? "ninguna carpeta de musica tiene archivos (el disco sin montar)" : null;
+            if (no != null) { RocolaOs.Apunta("arr68", "no se guardan las fechas de las carpetas: " + no); return; }
             try
             {
                 StringBuilder sb = new StringBuilder(l.Count * 100 + 64);
-                sb.Append("sig=").Append(sig).Append('\n');
+                sb.Append("sig=").Append(sig).Append('\n').Append("nombres=").Append(nombres.ToString(CultureInfo.InvariantCulture)).Append('\n');
                 foreach (KeyValuePair<string, long> x in l)
                 {
-                    if (x.Key.IndexOf('\n') >= 0 || x.Key.IndexOf('\r') >= 0) return;
+                    if (x.Key.IndexOf('\n') >= 0 || x.Key.IndexOf('\r') >= 0) { RocolaOs.Apunta("arr68", "no se guardan las fechas de las carpetas: una tiene un salto de linea en el nombre"); return; }
                     sb.Append(x.Value.ToString(CultureInfo.InvariantCulture)).Append('|').Append(x.Key).Append('\n');
                 }
                 sb.Append("fin\n");
@@ -159,19 +177,42 @@ namespace Rocola
             catch (Exception ex) { RocolaOs.Falla("arr68", "guardar las fechas de las carpetas", ex); }
         }
 
-        // lo que se reanuda es de Spotify y aun no esta listo: se publica cuando lo este (o a los 18 s de abrir, como antes)
-        private void RocolaOsEsperaSpotify()
+        // «carpetas:archivos:resumen» de cada carpeta de musica: true si NINGUNA tiene un archivo
+        private static bool RocolaOsSinArchivos(string sig)
         {
+            foreach (string x in sig.Split('|')) { string[] p = x.Split(':'); if (p.Length < 3 || p[1] != "0") return false; }
+            return true;
+        }
+
+        // el equipo se acaba de prender (no es la rocola que se reabre con todo ya andando). ROCOLA_ARR68_FRIO=1 o 0 lo fuerza (pruebas)
+        private static bool RocolaOsArr68RecienPrendido()
+        {
+            string v = Environment.GetEnvironmentVariable("ROCOLA_ARR68_FRIO"); if (v != null) return v == "1";
             try
             {
-                if (!RocolaOs.Activo || !RocolaOs.Encendida("spotify") || !RocolaOsSpotify.Encendido || RocolaOsSpotify.Listo) return;
-                string e = StateFile(); if (!File.Exists(e)) e += ".bak";
-                if (!File.Exists(e) || File.ReadAllText(e).IndexOf("|spotify:", StringComparison.Ordinal) < 0) return;
-                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                while (!RocolaOsSpotify.Listo && !RocolaOsRedVigila.SinInternet && !startupClosing && Environment.TickCount64 - rocolaOsArr68Desde < RocolaOsArr68EsperaSpotifyMs) Thread.Sleep(100);
-                RocolaOs.Apunta("arr68", "lo que se reanuda es de Spotify: se espero " + (int)RocolaOs.Ms(t0) + " ms (" + (RocolaOsSpotify.Listo ? "ya listo" : "sigue sin estar") + ")");
+                string u = File.ReadAllText("/proc/uptime"); double s;
+                return double.TryParse(u.AsSpan(0, u.IndexOf(' ')), NumberStyles.Float, CultureInfo.InvariantCulture, out s) && s < RocolaOsArr68RecienPrendidoS;
             }
-            catch (Exception ex) { RocolaOs.Falla("arr68", "esperar a Spotify", ex); }
+            catch { return false; }
+        }
+        // (hilo de la pantalla) la cabeza de la fila es de Spotify, aun no puede y el turno sigue: nadie se le adelanta (RocolaOsSpEsperaPrimero)
+        private bool RocolaOsArr68SuTurno()
+        {
+            if (!rocolaOsArr68Turno || queue.Count == 0 || !SpEsDeSpotify(queue[0])) return false;
+            string no;
+            if (!RocolaOs.Encendida("spotify") || RocolaOsRedVigila.SinInternet || Environment.TickCount64 - rocolaOsArr68Desde >= RocolaOsArr68TurnoSpotifyMs || RocolaOsSpotify.PuedePedir(out no))
+            { rocolaOsArr68Turno = false; return false; }
+            return true;
+        }
+        // (cada latido) se acabo el turno: sigue la fila como siempre
+        private void RocolaOsArr68TurnoMira()
+        {
+            if (!rocolaOsArr68Turno || !spParada) return;
+            if (nowPlaying != null) { rocolaOsArr68Turno = false; return; }
+            if (RocolaOsArr68SuTurno()) return;
+            rocolaOsArr68Turno = false; spParada = false;
+            RocolaOs.Apunta("arr68", "la de Spotify que se reanuda: sigue la fila (" + (Environment.TickCount64 - rocolaOsArr68Desde) + " ms desde que se abrio)");
+            PlayNext();
         }
 
         // g (ScanLibraryCore, la segunda firma del disco recien recorrido) si las carpetas siguen con las fechas de la primera, nada entro ni salio: es la misma
@@ -187,8 +228,9 @@ namespace Rocola
                 foreach (KeyValuePair<string, long> x in l) if (Directory.GetLastWriteTimeUtc(x.Key).Ticks != x.Value) { igual = false; break; }
                 if (igual) sig = sigAntes;
             }
-            if (sig == null) { RocolaOsFirmaColecta(); sig = RootsSig(roots); l = RocolaOsFirmaColectadas(); }
-            if (sig == sigAntes) RocolaOsCarpetasGuarda(sig, l);
+            ulong nombres = rocolaOsNombresDeAntes;
+            if (sig == null) { RocolaOsFirmaColecta(); sig = RootsSig(roots); l = RocolaOsFirmaColectadas(out nombres); }
+            if (sig == sigAntes) RocolaOsCarpetasGuarda(sig, l, nombres);
             return sig;
         }
 
@@ -210,21 +252,24 @@ namespace Rocola
         // g (Scanner_RunWorkerCompleted, al publicar; hilo de la pantalla) la comprobacion de fondo
         private void RocolaOsCompruebaLuego()
         {
+            rocolaOsCarpetasDeAntes = null;   // (publicada: la lista ya no sirve a nadie; el hilo que la lleno ya acabo)
             string esperada = rocolaOsArr68PorVer; rocolaOsArr68PorVer = null;
+            ulong vistos = rocolaOsArr68Nombres;
             List<KeyValuePair<string, long>> vistas = rocolaOsArr68Vistas; rocolaOsArr68Vistas = null;
+            if (rocolaOsArr68Primera) RocolaOs.Apunta("arr68", "publicada: las listas de carpetas del arranque quedan con " + ((rocolaOsCarpetasDeAntes == null ? 0 : rocolaOsCarpetasDeAntes.Count) + (rocolaOsArr68Vistas == null ? 0 : rocolaOsArr68Vistas.Count)) + " en memoria");
             if (esperada == null || scanRoots == null) return;
             List<string> roots = new List<string>(scanRoots); object esta = scanner; string archivo = LibCacheFile();
             RocolaOs.Hilo("comprueba-musica", delegate
             {
-                long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); string sig = null; List<KeyValuePair<string, long>> ahora = null;
-                try { RocolaOsFirmaColecta(); sig = RootsSig(roots); ahora = RocolaOsFirmaColectadas(); }
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); string sig = null; List<KeyValuePair<string, long>> ahora = null; ulong nombres = 0;
+                try { RocolaOsFirmaColecta(); sig = RootsSig(roots); ahora = RocolaOsFirmaColectadas(out nombres); }
                 catch (Exception ex) { RocolaOs.Falla("arr68", "comprobar la musica de fondo", ex); }
                 if (sig == null || startupClosing) return;
-                bool mismas = ahora != null && RocolaOsMismasCarpetas(vistas, ahora) && RocolaOsMismoNumero(esperada, sig);
+                bool mismas = ahora != null && nombres == vistos && RocolaOsMismasCarpetas(vistas, ahora) && RocolaOsMismoNumero(esperada, sig);
                 string que = sig == esperada ? "vale" : mismas ? "vale: algun archivo cambio por dentro, pero son los mismos nombres" : "ya no es la del disco";
                 RocolaOs.Apunta("arr68", "la biblioteca publicada " + que + ": comprobada de fondo en " + (int)RocolaOs.Ms(t0) + " ms");
-                if (sig == esperada) RocolaOsCarpetasGuarda(sig, ahora);
-                else if (mismas) { if (RocolaOsFirmaNueva(archivo, esperada, sig)) RocolaOsCarpetasGuarda(sig, ahora); }
+                if (sig == esperada) RocolaOsCarpetasGuarda(sig, ahora, nombres);
+                else if (mismas) { if (RocolaOsFirmaNueva(archivo, esperada, sig)) RocolaOsCarpetasGuarda(sig, ahora, nombres); }
                 else RocolaOs.Encarga("arr68", delegate
                 {
                     if (!ReferenceEquals(esta, scanner) || startupClosing) return;   // (ya se leyo otra vez)
