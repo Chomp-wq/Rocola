@@ -43,13 +43,7 @@ namespace Rocola
             RocolaOsF6Vtx[] v = RocolaOsF6.V; alfa = Math.Min(1f, alfa * salida);
             // a puntos de la pantalla (menos medio: asi los pide el sombreador), los colores en el orden de la rocola (B, G, R, A) y la transparencia del tramo
             float k = K; uint m = (uint)(alfa * 256f + .5f);
-            for (int i = 0; i < nV; i++)
-            {
-                ref RocolaOsF6Vtx q = ref v[i]; q.X = q.X * k - .5f; q.Y = q.Y * k - .5f;
-                uint c = q.C, rb = c & 0x00FF00FFu, ga = (c >> 8) & 0x00FF00FFu;
-                if (m < 256) { rb = (rb * m >> 8) & 0x00FF00FFu; ga = (ga * m >> 8) & 0x00FF00FFu; }
-                q.C = rb >> 16 | rb << 16 | ga << 8;
-            }
+            RocolaOsF6Malla.Malla(v, nV, k, m);
             nI = Poda(v, RocolaOsF6.I, nI);
             st.RocolaOsF6(RocolaOsF6Carga.Textura, v, nV, RocolaOsF6.I, nI, corteAbajo >= escena.Alto ? int.MaxValue : (int)Math.Ceiling(corteAbajo));
             if (nV > MaxV) MaxV = nV; Tramos++; VerticesCuadro += nV;
@@ -59,18 +53,10 @@ namespace Rocola
         private static bool bajoGuia;
         private static int Poda(RocolaOsF6Vtx[] v, ushort[] idx, int nI)
         {
-            float w = escena.Ancho, h = escena.Alto, gx0 = 1, gy0 = 1, gx1 = 0, gy1 = 0; int n = 0;
+            float w = escena.Ancho, h = escena.Alto, gx0 = 1, gy0 = 1, gx1 = 0, gy1 = 0;
             RocolaOsGuiaTarjeta g = RocolaOsFv3.Guia;
             if (bajoGuia && g != null && g.Has && g.Env > .999f) { gx0 = g.Px + 8 * g.S; gy0 = g.Py + 8 * g.S; gx1 = g.Px + (RocolaOsGuia.PW - 8) * g.S; gy1 = g.Py + (RocolaOsGuia.PH - 8) * g.S; }
-            for (int i = 0; i + 2 < nI; i += 3)
-            {
-                ref RocolaOsF6Vtx p = ref v[idx[i]]; ref RocolaOsF6Vtx q = ref v[idx[i + 1]]; ref RocolaOsF6Vtx r = ref v[idx[i + 2]];
-                float x0 = Math.Min(p.X, Math.Min(q.X, r.X)), x1 = Math.Max(p.X, Math.Max(q.X, r.X)), y0 = Math.Min(p.Y, Math.Min(q.Y, r.Y)), y1 = Math.Max(p.Y, Math.Max(q.Y, r.Y));
-                if (x1 < 0 || y1 < 0 || x0 > w || y0 > h || x0 >= gx0 && x1 <= gx1 && y0 >= gy0 && y1 <= gy1) continue;
-                if (n != i) { idx[n] = idx[i]; idx[n + 1] = idx[i + 1]; idx[n + 2] = idx[i + 2]; }
-                n += 3;
-            }
-            return n;
+            return RocolaOsF6Malla.Poda(v, idx, nI, w, h, gx0, gy0, gx1, gy1);
         }
         // algo lanzo dentro de un tramo: se apunta UNA vez y las fechas nuevas se apagan toda la sesion (vuelven los adornos de la 59)
         internal static void Falla(string donde, Exception ex)
