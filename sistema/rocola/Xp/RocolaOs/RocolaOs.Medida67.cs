@@ -1,7 +1,8 @@
 // (la 67, solo rendimiento) LAS CUENTAS EN SERIE DE MEDIR UNA CANCION, JUNTAS Y CON VECTORES DE 128. Todo da lo mismo BIT A BIT que las de antes, que
 // siguen en su sitio para lo que aqui no entra (mono, un cuadro partido, numeros que no son de -8 a 8): el analisis de la ficha con el pre-eco, lo crudo con
-// el zumbido, el lector de Huffman (tambien el del relleno de agudos al sonar) y la sonoridad con las diez sondas.
-// (--prueba-medida-menos piezas y canciones, --prueba-medida-ligera medidor y renglon, --prueba-vec59, contra el programa de antes)
+// el zumbido, y el lector de Huffman (tambien el del relleno de agudos al sonar).
+// (La sonoridad y las diez sondas juntas se probaron y en NativeAOT iban un 7 % mas lentas: no estan.)
+// (--prueba-medida-menos piezas y canciones, --prueba-medida-ligera renglon, --prueba-vec59, contra el programa de antes)
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
@@ -331,77 +332,6 @@ namespace Rocola
             }
             bitPos = p;
             return true;
-        }
-    }
-
-    internal sealed partial class RocolaOsMedidor
-    {
-        // LA SONORIDAD Y LAS DIEZ SONDAS EN UN SOLO RECORRIDO (un canal), por tramos en los que no se cierra nada
-        private unsafe bool ProcesaUnoJunto(float[] x, int o, int fin)
-        {
-            const int B = EcualizadorDueno.Bandas;
-            if (!ConVectores || B != 10) return false;   // (con las sondas en la escalar, la prueba: todo por el camino de antes)
-            ArmaSondaV();
-            fixed (float* px = x, ph = hL, pf = fL) fixed (double* cv = sondaV, sv = sondaVSt)
-            {
-                double x1 = sondaSt[0], x2 = sondaSt[1];
-                Vector256<double> c0a = Avx.LoadVector256(cv), c1a = Avx.LoadVector256(cv + 4), c2a = Avx.LoadVector256(cv + 8), d1a = Avx.LoadVector256(cv + 12), d2a = Avx.LoadVector256(cv + 16);
-                Vector256<double> c0b = Avx.LoadVector256(cv + 20), c1b = Avx.LoadVector256(cv + 24), c2b = Avx.LoadVector256(cv + 28), d1b = Avx.LoadVector256(cv + 32), d2b = Avx.LoadVector256(cv + 36);
-                Vector128<double> c0c = Sse2.LoadVector128(cv + 40), c1c = Sse2.LoadVector128(cv + 44), c2c = Sse2.LoadVector128(cv + 48), d1c = Sse2.LoadVector128(cv + 52), d2c = Sse2.LoadVector128(cv + 56);
-                Vector256<double> y1a = Avx.LoadVector256(sv), y1b = Avx.LoadVector256(sv + 4), y2a = Avx.LoadVector256(sv + 12), y2b = Avx.LoadVector256(sv + 16);
-                Vector128<double> y1c = Sse2.LoadVector128(sv + 8), y2c = Sse2.LoadVector128(sv + 20);
-                Vector256<double> pa = Vector256<double>.Zero, pb = pa, abs = Vector256.Create(0x7FFFFFFFFFFFFFFFL).AsDouble(); Vector128<double> pc = Vector128<double>.Zero;
-                Vector256<double> v1 = Avx.BroadcastScalarToVector256(&x1), v2 = Avx.BroadcastScalarToVector256(&x2);
-                double B0 = b0, B1 = b1, B2 = b2, A1 = a1, A2 = a2, R1 = r1, R2 = r2;
-                Vector128<float> pk = Vector128.CreateScalar(pico), absf = Vector128.Create(0x7FFFFFFF).AsSingle();
-                int i = o;
-                while (i < fin)
-                {
-                    bool capta = cuadros >= hastaFft;
-                    int k = Math.Min((fin - i) >> 1, TpTrozo - hN); if (finSub - cuadros < k) k = (int)(finSub - cuadros);
-                    if (capta) k = Math.Min(k, FftN - fN); else if (hastaFft - cuadros < k) k = (int)(hastaFft - cuadros);
-                    float* h = ph + TpFase - 1 + hN, q = px + i, z = q + 2 * k; if (capta) { float* f = pf + fN; for (int j = 0; j < k; j++) f[j] = q[2 * j]; }
-                    double l1 = lx1, l2 = lx2, s1 = ls1, s2 = ls2, t1 = lt1, t2 = lt2, e2 = subE;
-                    for (; q < z; q += 2)
-                    {
-                        float l = *q; *h++ = l;
-                        pk = Sse.MaxScalar(Sse.And(Vector128.CreateScalarUnsafe(l), absf), pk);
-                        double v = l;
-                        double s = B0 * v + B1 * l1 + B2 * l2 - A1 * s1 - A2 * s2;
-                        double t = s - 2.0 * s1 + s2 - R1 * t1 - R2 * t2;
-                        l2 = l1; l1 = v; s2 = s1; s1 = s; t2 = t1; t1 = t;
-                        double e = t * t; e2 += e + e;
-                        Vector256<double> vv = Avx.BroadcastScalarToVector256(&v);
-                        Vector256<double> ya = M(c0a, vv, c1a, v1, c2a, v2, d1a, y1a, d2a, y2a), yb = M(c0b, vv, c1b, v1, c2b, v2, d1b, y1b, d2b, y2b);
-                        Vector128<double> yc = Sse2.Subtract(Sse2.Subtract(Sse2.Add(Sse2.Add(Sse2.Multiply(c0c, vv.GetLower()), Sse2.Multiply(c1c, v1.GetLower())), Sse2.Multiply(c2c, v2.GetLower())), Sse2.Multiply(d1c, y1c)), Sse2.Multiply(d2c, y2c));
-                        y2a = y1a; y1a = ya; y2b = y1b; y1b = yb; y2c = y1c; y1c = yc;
-                        pa = Avx.Max(pa, Avx.And(ya, abs)); pb = Avx.Max(pb, Avx.And(yb, abs)); pc = Sse2.Max(pc, Sse2.And(yc, abs.GetLower()));
-                        v2 = v1; v1 = vv;
-                    }
-                    lx1 = l1; lx2 = l2; ls1 = s1; ls2 = s2; lt1 = t1; lt2 = t2; subE = e2;
-                    subN += k; i += 2 * k; hN += k; if (hN == TpTrozo) Trozo();
-                    cuadros += k;
-                    if (capta && (fN += k) == FftN) { Fft(); fN = 0; hastaFft = cuadros - 1 + FftCada - FftN; }
-                    if (cuadros == finSub) CierraSub();
-                }
-                pico = pk.ToScalar();
-                x1 = v1.ToScalar(); x2 = v2.ToScalar();
-                Avx.Store(sv, y1a); Avx.Store(sv + 4, y1b); Sse2.Store(sv + 8, y1c); Avx.Store(sv + 12, y2a); Avx.Store(sv + 16, y2b); Sse2.Store(sv + 20, y2c);
-                for (int b = 0; b < B; b++)
-                {
-                    sondaSt[b * 4] = x1; sondaSt[b * 4 + 1] = x2;
-                    double p = b < 4 ? pa.GetElement(b) : b < 8 ? pb.GetElement(b - 4) : pc.GetElement(b - 8);
-                    if (sondaVale[b] && p > sondaPico[b]) sondaPico[b] = p;
-                    int g = (b / 4) * 4 + (b % 4);
-                    if (Math.Abs(sv[g]) < 1e-25 && Math.Abs(sv[g + 12]) < 1e-25) { sv[g] = 0; sv[g + 12] = 0; }
-                }
-            }
-            return true;
-        }
-        private void ArmaSondaV()   // los coeficientes por grupos de cuatro: [g][coef][4]
-        {
-            if (sondaVLista) return; sondaVLista = true;
-            for (int b = 0; b < 12; b++) for (int k = 0; k < 5; k++) sondaV[(b / 4) * 20 + k * 4 + (b % 4)] = b < EcualizadorDueno.Bandas && sondaVale[b] ? sonda[b * 5 + k] : 0.0;
         }
     }
 }

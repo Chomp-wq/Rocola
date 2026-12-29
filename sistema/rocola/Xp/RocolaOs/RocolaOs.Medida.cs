@@ -27,7 +27,7 @@ using System.Runtime.Intrinsics;
 
 namespace Rocola
 {
-    internal sealed partial class RocolaOsMedidor
+    internal sealed class RocolaOsMedidor
     {
         internal const int TpFase = 20;                 // coeficientes por fase del sobremuestreo (plano hasta 0,4 de la tasa: 17,6 kHz a 44,1)
         internal static readonly int Sobre = Environment.GetEnvironmentVariable("ROCOLA_TP_SOBRE") == "4" ? 4 : 8;   // el sobremuestreo del pico real (era 4 hasta el 28-11-2026; 4 solo para medir lo que cuesta)
@@ -209,7 +209,6 @@ namespace Rocola
         // lo mismo con un canal (R = L): las mismas cuentas del izquierdo en el mismo orden; lo del derecho, que daria lo mismo, no se hace
         private void ProcesaUno(float[] x, int o, int fin)
         {
-            if (ProcesaUnoJunto(x, o, fin)) return;   // (la 67: la sonoridad y las sondas en un recorrido, RocolaOs.Medida67.cs)
             Sondas(x, o, fin, 1);
             double B0 = b0, B1 = b1, B2 = b2, A1 = a1, A2 = a2, R1 = r1, R2 = r2;
             float pk = pico;
@@ -247,7 +246,13 @@ namespace Rocola
         private unsafe void SondasV(float[] x, int o, int fin, int canales)
         {
             const int B = EcualizadorDueno.Bandas;
-            ArmaSondaV();
+            if (!sondaVLista)
+            {   // los coeficientes por grupos de cuatro: [g][coef][4]
+                sondaVLista = true;
+                for (int b = 0; b < 12; b++)
+                    for (int k = 0; k < 5; k++)
+                        sondaV[(b / 4) * 20 + k * 4 + (b % 4)] = b < B && sondaVale[b] ? sonda[b * 5 + k] : 0.0;
+            }
             ref double cv = ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(sondaV);
             ref double sv = ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(sondaVSt);
             for (int ch = 0; ch < canales; ch++)
