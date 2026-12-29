@@ -436,7 +436,7 @@ namespace Rocola
         private static bool Cerrada(RocolaOsCnCuadro c, RocolaOsCnCuadro f) { return (variante & 3) == 3 && c.SinSol && f.Sol[1] < -.25f && Cero(f.TS) && Cero(f.CS) && Cero(f.Az) && Cero(f.Ah); }
         private static bool Cero(float[] v) { return v[0] == 0f && v[1] == 0f && v[2] == 0f; }
         private static void Copia(float[] de, float[] a) { Array.Copy(de, a, de.Length); }
-        private static void Todo(int franja)   // (una de las `partes` franjas del cielo entero)
+        private static void Todo(int franja, int cuantas = 1)   // (`cuantas` de las `partes` franjas del cielo entero, seguidas)
         {
             RocolaOsCnCuadro c = foto;
             CompilaUno(3 + variante);
@@ -457,8 +457,8 @@ namespace Rocola
             GL.Uniform1f(p.U("uT"), (float)(c.T % 10000));   // (10000: todos los movimientos repiten sin salto)
             GL.Uniform1f(p.U("uHo"), c.Horizonte); GL.Uniform1f(p.U("uAsp"), anchoHecho / (float)altoHecho);
             int alto = (ch + partes - 1) / partes;
-            GL.Enable(GL.SCISSOR_TEST); GL.Scissor(0, franja * alto, cw, alto);
-            Llena(); FranjasC++;
+            GL.Enable(GL.SCISSOR_TEST);
+            for (int i = 0; i < cuantas; i++) { GL.Scissor(0, (franja + i) * alto, cw, alto); Llena(); FranjasC++; }
             GL.Disable(GL.SCISSOR_TEST);
         }
 
@@ -514,7 +514,13 @@ namespace Rocola
             // a) las nubes
             // (la primera, dos franjas por cuadro; de prisa tras un salto, o si la camara subio y arriba falta nube: cuatro; si no, una. Acabada, espera a que la estrenen)
             bool falta = iN >= 0 && c.Cam[2] > fotoN[iN].Cam[2] + .02f;
-            if (hechasN < Niveles[nivelHecho].Fr) Nubes(c, iN < 0 ? 2 : prisa > 0 || falta ? 4 : 1);
+            // (la 68) Cambiar de imagen y de programa cuesta mas que la franja: con el cielo ya puesto, en vez de una franja de nube en cada cuadro van DOS en
+            // los pasos impares de la vuelta y, con la vuelta de 4, DOS del cielo en los pares. La imagen que se ensena es la misma en todos los cuadros: las
+            // nubes se estrenan en el mismo (el numero de franjas es par) y la del cielo no se ensena hasta estar entera. La primera (iCur < 0), como siempre.
+            bool parejas = iCur >= 0 && (Niveles[nivelHecho].Fr & 1) == 0;
+            int van = iN < 0 ? 2 : prisa > 0 || falta ? 4 : 1;
+            if (van == 1 && parejas) van = (paso & 1) == 1 ? 2 : 0;
+            if (van > 0 && hechasN < Niveles[nivelHecho].Fr) Nubes(c, van);
             if (iN < 0) { EstrenaNubes(); if (iN < 0) return Vieja(d, pinta); }
             // b) los rayos entre las nubes (solo al empezar la vuelta del cielo, como las nubes: a media vuelta partian el resplandor en dos)
             // c) todo junto, repartido en la vuelta
@@ -530,7 +536,8 @@ namespace Rocola
             else
             {
                 if (paso == 0) { vuelta = d.Modo == 2 ? 12 : nivelHecho == 0 ? 8 : 4; partes = Math.Min(8, vuelta); franjas = 0; EstrenaNubes(); if (vuelta >= 8 || (Vueltas & 1) == 0) Rayos(c); Foto(c); horC[iSig] = foto.Horizonte; }
-                if (franjas < partes && paso >= franjas * vuelta / partes) { Todo(franjas++); if (noPuede) return false; }
+                if (vuelta == 4 && (paso & 1) == 0 && (franjas & 1) == 0 && franjas < partes) { Todo(franjas, 2); franjas += 2; if (noPuede) return false; }   // (la 68: ver arriba)
+                else if (vuelta != 4 && franjas < partes && paso >= franjas * vuelta / partes) { Todo(franjas++); if (noPuede) return false; }
                 paso++;
             }
             float k = Math.Min(1f, paso / (float)vuelta);
