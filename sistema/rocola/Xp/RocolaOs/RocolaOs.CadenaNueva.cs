@@ -377,7 +377,7 @@ namespace Rocola
         private long rocolaOsArmaP1, rocolaOsArmaP2, rocolaOsArmaP3;
         // (la 67) el procesador de ESTE hilo (CLOCK_THREAD_CPUTIME_ID), para ese renglon
         [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "clock_gettime")] private static extern unsafe int RocolaOsRelojHilo(int reloj, long* t);
-        private static unsafe long RocolaOsProcesadorHiloNs() { long* t = stackalloc long[2]; return RocolaOsRelojHilo(3, t) == 0 ? t[0] * 1000000000L + t[1] : 0; }
+        internal static unsafe long RocolaOsProcesadorHiloNs() { long* t = stackalloc long[2]; return RocolaOsRelojHilo(3, t) == 0 ? t[0] * 1000000000L + t[1] : 0; }
         private string RocolaOsArmaPasosTexto(long t0)
         {
             double k = 1000.0 / System.Diagnostics.Stopwatch.Frequency; long ya = System.Diagnostics.Stopwatch.GetTimestamp();

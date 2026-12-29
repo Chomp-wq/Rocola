@@ -439,7 +439,7 @@ namespace Rocola
                 if (s != null && s.AlCerrar != null) { try { s.AlCerrar(this); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "cerrar la seccion «" + sid + "»", ex); } }
             }
             telAjCache.Clear(); telAjSecciones.Clear();
-            if (telAjHubo) { telAjHubo = false; try { SaveConfigPrefs(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar los ajustes del telefono", ex); } }
+            if (telAjHubo) { telAjHubo = false; try { SaveConfigPrefsDetras(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar los ajustes del telefono", ex); } }
         }
 
         // ---------------------------------------------------------------- las ordenes (hilo de la pantalla)
@@ -501,7 +501,7 @@ namespace Rocola
                     val = Math.Max(min, Math.Min(max, min + (int)Math.Round((val - min) / (double)paso) * paso));
                 }
                 telAjConfirma = (a, b2, c2) => false;
-                try { mando.Establece(val); telAjHubo = true; if (mando.ClaveConfig != null) SaveConfigPrefs(); }   // (lo de rocola_config.txt lo guarda la ventana al cerrarse: aqui, al momento)
+                try { mando.Establece(val); telAjHubo = true; if (mando.ClaveConfig != null) SaveConfigPrefsDetras(); }   // (lo de rocola_config.txt lo guarda la ventana al cerrarse: aqui, al momento)
                 finally { telAjConfirma = null; }
                 RocolaOs.Apunta(RocolaOsTelefono.Nombre, quien + " › " + mando.Nombre + " = " + val);
                 if (v.Recon) v = TelAjVistaDe(sid, p, h, true, out m) ?? v;

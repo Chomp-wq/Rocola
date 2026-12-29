@@ -139,11 +139,12 @@ namespace Rocola
                 return null;
             }
             private static string noSePuedeMemo; private static long noSePuedeMs = -100000;
-            // (revision 51, A8) lo que lee Ctrl+F3 cada 0,5 s en el hilo de la pantalla: recorrer el PATH no hace falta tan seguido (2 s)
+            // (revision 51, A8) lo que lee Ctrl+F3 cada 0,5 s en el hilo de la pantalla: recorrer el PATH no hace falta tan seguido (la 68: 30 s en lugar de 2; el celular lo pide
+            // cada 2,5 s y con 2 s lo recorria cada vez: 12 busquedas por todas las carpetas del PATH por minuto, y el guion es parte del sistema, no aparece solo)
             internal static string NoSePuedeCache()
             {
                 long t = Environment.TickCount64;
-                if (t - noSePuedeMs > 2000) { noSePuedeMemo = NoSePuede(); noSePuedeMs = t; }
+                if (t - noSePuedeMs > 30000) { noSePuedeMemo = NoSePuede(); noSePuedeMs = t; }
                 return noSePuedeMemo;
             }
             internal static string NoSePuede()

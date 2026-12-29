@@ -127,7 +127,7 @@ namespace Rocola
             int preguntas = C59Preguntas; bool quiso = false;
             telAjConfirma = (a, b2, c2) => { quiso = true; return false; };   // (nada se abre en la pantalla de la rocola)
             c59Regresando = true;
-            try { m.Establece(c.Antes); if (m.ClaveConfig != null) SaveConfigPrefs(); }
+            try { m.Establece(c.Antes); if (m.ClaveConfig != null) SaveConfigPrefsDetras(); }
             finally { telAjConfirma = null; c59Regresando = false; }
             if (quiso || preguntas != C59Preguntas || m.Valor() != c.Antes) { c.Puede = false; C59CambiosGuarda(); return p.No(409, "No se pudo regresar solo: hazlo desde Ajustes."); }
             c59Cambios.Remove(c); C59CambiosGuarda();

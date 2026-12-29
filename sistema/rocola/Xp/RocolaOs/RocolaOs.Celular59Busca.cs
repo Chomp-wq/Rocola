@@ -140,6 +140,7 @@ namespace Rocola
             else
             {
                 tfRes[id] = new TfResultado { Dato = new SearchItem { Kind = 2, TrackRef = c.Pista, AlbumRef = c.Album }, Hasta = hasta, Tel = tel, Vez = vez };
+                RocolaOsTelPreLee.Cancion(id, c.Pista.Path);   // (la 68)
                 titulo = TelTitulo(c.Pista.Title, c.Pista.Path); artista = RocolaOsD59bQuien(c.Album, c.Pista, c.Pista.Artist); disco = !string.IsNullOrEmpty(c.Pista.Album) || c.Album == null ? c.Pista.Album : c.Album.Name; seg = (int)Math.Round(SegundosDe(c.Pista.Path));
                 tapa = C59TapaLocal(c.Album);
             }
@@ -157,6 +158,7 @@ namespace Rocola
         }
         private void C59PonDiscoLocal(StringBuilder s, Album a, List<Track> l)
         {
+            RocolaOsTelPreLee.Disco(C59ClaveDisco(a), l.ConvertAll(t => t.Path));   // (la 68)
             s.Append("{\"clave\":\"").Append(C59ClaveDisco(a)).Append("\",\"disco\":").Append(C59Q(a.Name)).Append(",\"artista\":").Append(C59Q(a.Artist))
                 .Append(",\"anio\":").Append(C59Anio(l)).Append(",\"canciones\":").Append(l.Count).Append(",\"seg\":").Append(C59Segundos(l))
                 .Append(",\"spotify\":0,\"tapa\":").Append(RocolaOsTelefonoServidor.Q(C59TapaLocal(a))).Append('}');

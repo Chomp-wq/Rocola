@@ -305,7 +305,7 @@ namespace Rocola
             if (p.Noche) nochePct = Math.Max(NochePctMin, Math.Min(NochePctMax, p.NochePct));
             localAuto = p.Billar;
             UnicaAhora();
-            try { SaveConfigPrefs(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar el perfil puesto", ex); }
+            try { SaveConfigPrefsDetras(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar el perfil puesto", ex); }
             RocolaOsPerfiles.Ultimo(p.K, RocolaOsGuardaDetras);
             RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + quien + "»: perfil «" + p.Nombre + "» puesto (volumen " + p.Vol + " %" + (p.Mudo ? ", en silencio" : "") + ", noche " + (p.Noche ? p.NochePct + " %" : "no") + ", billar " + (p.Billar ? "si" : "no") + ")");
         }

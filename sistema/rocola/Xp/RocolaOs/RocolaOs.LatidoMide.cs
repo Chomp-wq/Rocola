@@ -14,7 +14,7 @@ namespace Rocola
         internal const long EncargoBytes = 1L << 20;
         private sealed class De { internal string Nombre; internal double Max; internal long Largas; }
         private static readonly Dictionary<string, De> todas = new Dictionary<string, De>(StringComparer.Ordinal);
-        private static long encargoMs = long.MinValue / 2;
+        private static long encargoMs = long.MinValue / 2, ordenMs = long.MinValue / 2;
 
         internal static void Funcion(string nombre, double ms)
         {
@@ -27,12 +27,16 @@ namespace Rocola
             }
         }
         // el renglon de la bitacora de un encargo pesado, o null
-        internal static string Encargo(string nombre, double ms, long bytes, long ahora)
+        // (la 68) con el procesador del hilo y las limpiezas de memoria que cayeron dentro, como «armar la cancion tardo»: un encargo lento con poco procesador fue ESPERA (disco, memoria, una
+        // limpieza). Las ordenes del celular, una cada 5 s como mucho y con su propio turno (con el minuto de los demas casi ninguna salia)
+        internal static string Encargo(string nombre, double ms, long bytes, long ahora, long procesadorNs = -1, int limpiezas = -1)
         {
             if (ms <= EncargoMs && bytes <= EncargoBytes) return null;
-            if (ahora - encargoMs < 60000) return null;
-            encargoMs = ahora;
-            return "encargo pesado en la pantalla: " + nombre + ", " + ms.ToString("0", CultureInfo.InvariantCulture) + " ms, pidio " + (bytes >> 10).ToString(CultureInfo.InvariantCulture) + " KB";
+            bool orden = nombre.StartsWith("telefono:", StringComparison.Ordinal);
+            if (ahora - (orden ? ordenMs : encargoMs) < (orden ? 5000 : 60000)) return null;
+            if (orden) ordenMs = ahora; else encargoMs = ahora;
+            return "encargo pesado en la pantalla: " + nombre + ", " + ms.ToString("0", CultureInfo.InvariantCulture) + " ms, pidio " + (bytes >> 10).ToString(CultureInfo.InvariantCulture) + " KB"
+                + (procesadorNs < 0 ? "" : "; procesador " + (procesadorNs / 1000000).ToString(CultureInfo.InvariantCulture) + " ms, limpiezas dentro " + limpiezas.ToString(CultureInfo.InvariantCulture));
         }
         // «latido_peor=nombre:peor_ms:veces_de_mas_de_8ms,...» (las 5 peores)
         internal static void Renglon(StringBuilder sb)
@@ -46,7 +50,7 @@ namespace Rocola
                 sb.Append(i > 0 ? "," : "").Append(l[i].Nombre).Append(':').Append(l[i].Max.ToString("0.0", CultureInfo.InvariantCulture)).Append(':').Append(l[i].Largas.ToString(CultureInfo.InvariantCulture));
             sb.Append('\n');
         }
-        internal static void Reinicia() { lock (todas) todas.Clear(); encargoMs = long.MinValue / 2; }
+        internal static void Reinicia() { lock (todas) todas.Clear(); encargoMs = ordenMs = long.MinValue / 2; }
     }
 
     // rocola-xp --prueba-latido-mide
@@ -70,6 +74,10 @@ namespace Rocola
             si("uno de 30 ms si: " + r, r != null && r.Contains("lista") && r.Contains("30 ms"));
             si("otro antes del minuto no", RocolaOsLatidoMide.Encargo("y", 100, 0, 159999) == null);
             si("pasado el minuto, el que pide mas de 1 MB", RocolaOsLatidoMide.Encargo("z", 1, 2 << 20, 160000) != null);
+            r = RocolaOsLatidoMide.Encargo("telefono:api/noche", 45, 100, 160001, 1500000, 2);
+            si("una orden del celular lenta, con su propio turno, el procesador y las limpiezas: " + r, r != null && r.EndsWith("; procesador 1 ms, limpiezas dentro 2", StringComparison.Ordinal));
+            si("otra orden antes de 5 s no", RocolaOsLatidoMide.Encargo("telefono:api/estado", 45, 100, 165000, 0, 0) == null);
+            si("a los 5 s si", RocolaOsLatidoMide.Encargo("telefono:api/estado", 45, 100, 165001, 0, 0) != null);
             RocolaOsLatidoMide.Reinicia();
             Console.WriteLine("\nresumen: " + bien + " bien y " + mal + " mal");
             return mal == 0 ? 0 : 1;

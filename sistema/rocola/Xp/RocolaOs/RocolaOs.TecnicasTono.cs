@@ -112,33 +112,98 @@ namespace Rocola
         private static readonly Dictionary<string, Ent> tabla = new Dictionary<string, Ent>(StringComparer.Ordinal);
         private static readonly object cerrojo = new object();
         private static bool cargada;
+        // (la 68) LA SUMA DE LAS FORMAS DE TODA LA TABLA, SIEMPRE AL DIA (con el cerrojo): cada renglon que entra suma su forma y el que se cambia la resta. Asi el objetivo es dividir ocho
+        // numeros: antes recorria las 38 000 en el hilo de la pantalla al empezar una cancion, cada 10 minutos. Los sumandos son float de decimas de dB: su suma en double es exacta y da
+        // igual el orden (sale el mismo objetivo, bit a bit; --prueba-tono68 lo compara contra la cuenta entera)
+        private static readonly double[] suma = new double[8]; private static readonly int[] enSuma = new int[8];
+        private static readonly object alDisco = new object();   // (la 68) escribir su renglon ya no es con el cerrojo que pide la pantalla
+        private static void Cuenta(Ent e, int signo)
+        {
+            float[] f; bool[] v;
+            if (!Forma(e.Datos(), 0f, out f, out v)) return;
+            for (int b = 0; b < 8; b++) if (v[b]) { suma[b] += signo * (double)f[b]; enSuma[b] += signo; }
+        }
+        private static void Pon(string ruta, Ent e)
+        {
+            Ent antes; if (tabla.TryGetValue(ruta, out antes)) Cuenta(antes, -1);
+            tabla[ruta] = e; Cuenta(e, 1);
+        }
+        // (la 68) en el hilo de fondo que lee la tabla de las medidas (RocolaOsMedidaTabla.Carga): leida ANTES de la primera cancion y no en la pantalla al armarla
+        internal static void Adelanta() { if (RocolaOsTecnicas.TonoNuevo) Carga(); }
         internal static string RutaArchivo { get { return RocolaOs.Datos(Archivo); } }
         private static void Carga()
         {
             if (cargada) return;
-            lock (cerrojo)
+            // (la 68) QUIEN LA LEE TIENE «cerrojo», y la pantalla lo pide al armar una cancion (al reabrirse con una puesta): leida por un hilo de fondo (nice 10) con la maquina
+            // ocupada, la pantalla esperaba hasta 1,7 s. Mientras la lee va a la prioridad del programa (antes de pedir el candado) y al acabar vuelve a la suya
+            int suya = SinSubir ? int.MinValue : RocolaOs.SubeANormal();
+            try
             {
-                if (cargada) return;
-                try
+                lock (cerrojo)
                 {
-                    if (File.Exists(RutaArchivo))
-                        foreach (string l in File.ReadLines(RutaArchivo))
-                        {
-                            string[] c = l.Split('\t');
-                            if (c.Length < 5) continue;
-                            string[] d = c[4].Split(';'); if (d.Length != 8) continue;
-                            long lg = 0, cr = 0, es = 0; float[] v = new float[8];
-                            bool ok = long.TryParse(c[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out lg) && long.TryParse(c[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out cr)
-                                && long.TryParse(c[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out es);
-                            for (int b = 0; b < 8 && ok; b++) ok = float.TryParse(d[b], NumberStyles.Float, CultureInfo.InvariantCulture, out v[b]) && !float.IsNaN(v[b]);
-                            if (ok) tabla[RocolaOsRutas.De(c[0])] = Ent.De(lg, cr, es, v);
-                        }
+                    if (cargada) return;
+                    AlLeer?.Invoke();
+                    try
+                    {
+                        if (File.Exists(RutaArchivo)) LeeRenglones();
+                    }
+                    catch (Exception ex) { RocolaOs.Falla("tecnicas", "leer " + Archivo, ex); }
+                    cargada = true;
                 }
-                catch (Exception ex) { RocolaOs.Falla("tecnicas", "leer " + Archivo, ex); }
-                cargada = true;
             }
+            finally { RocolaOs.VuelveA(suya); }
         }
-        internal static void Reinicia() { lock (cerrojo) { tabla.Clear(); cargada = false; objetivo = null; objN = -1; } }   // (las pruebas)
+        internal static Action AlLeer; internal static bool SinSubir;   // (--prueba-tono68: que se esta leyendo; y «como antes», para ver la diferencia)
+        // (la 68) LOS RENGLONES SIN PARTIRLOS: antes cada uno daba su cadena, el arreglo de sus trozos, los ocho del tono y sus ocho numeros (58 a 63 MB con 38 000: limpiezas
+        // de memoria que tambien paraban la pantalla, aunque se lea de fondo). Aqui se lee a un bloque prestado y cada campo es un pedazo de el; la ruta es la misma cadena que la de la
+        // biblioteca (RocolaOsRutas.De del trozo). Los mismos renglones se aceptan: fin de renglon \n, \r o los dos, 5 campos o mas y 8 datos
+        private static void LeeRenglones()
+        {
+            char[] b = System.Buffers.ArrayPool<char>.Shared.Rent(16384);
+            try
+            {
+                using (StreamReader sr = new StreamReader(RutaArchivo, Encoding.UTF8, true, 16384))
+                {
+                    int n = 0; bool fin = false;
+                    while (!fin)
+                    {
+                        if (n == b.Length)   // (un renglon mas largo que el bloque)
+                        {
+                            char[] g = System.Buffers.ArrayPool<char>.Shared.Rent(b.Length * 2); Array.Copy(b, g, n);
+                            System.Buffers.ArrayPool<char>.Shared.Return(b); b = g;
+                        }
+                        int k = sr.Read(b, n, b.Length - n);
+                        if (k == 0) fin = true; else n += k;
+                        int ini = 0;
+                        while (ini < n)
+                        {
+                            int q = b.AsSpan(ini, n - ini).IndexOfAny('\n', '\r');
+                            if (q < 0) { if (!fin) break; q = n - ini; }
+                            Renglon(b.AsSpan(ini, q));
+                            ini += q + 1;
+                        }
+                        if (ini >= n) n = 0; else if (ini > 0) { n -= ini; Array.Copy(b, ini, b, 0, n); }
+                    }
+                }
+            }
+            finally { System.Buffers.ArrayPool<char>.Shared.Return(b); }
+        }
+        private static void Renglon(ReadOnlySpan<char> l)
+        {
+            Span<Range> c = stackalloc Range[6];
+            int nc = l.Split(c, '\t');   // (el sexto pedazo es lo que sobre, que no se mira)
+            if (nc < 5) return;
+            ReadOnlySpan<char> datos = l[c[4]];
+            Span<Range> d = stackalloc Range[9];
+            if (datos.Split(d, ';') != 8) return;
+            long lg, cr, es;
+            if (!long.TryParse(l[c[1]], NumberStyles.Integer, CultureInfo.InvariantCulture, out lg) || !long.TryParse(l[c[2]], NumberStyles.Integer, CultureInfo.InvariantCulture, out cr)
+                || !long.TryParse(l[c[3]], NumberStyles.Integer, CultureInfo.InvariantCulture, out es)) return;
+            float[] v = new float[8];
+            for (int i = 0; i < 8; i++) if (!float.TryParse(datos[d[i]], NumberStyles.Float, CultureInfo.InvariantCulture, out v[i]) || float.IsNaN(v[i])) return;
+            Pon(RocolaOsRutas.De(l[c[0]]), Ent.De(lg, cr, es, v));
+        }
+        internal static void Reinicia() { lock (cerrojo) { tabla.Clear(); Array.Clear(suma); Array.Clear(enSuma); cargada = false; objetivo = null; objN = -1; } }   // (las pruebas)
         internal static int Cuantas { get { Carga(); lock (cerrojo) return tabla.Count; } }
         // el tono (dB por banda) de una cancion si su archivo sigue siendo el que se midio; null si no hay
         internal static float[] De(string ruta)
@@ -166,9 +231,9 @@ namespace Rocola
             sb.Append(ruta.Replace('\t', ' ').Replace('\n', ' ')).Append('\t').Append(largo).Append('\t').Append(creada).Append('\t').Append(escrita).Append('\t');
             for (int b = 0; b < 8; b++) { if (b > 0) sb.Append(';'); sb.Append(d[b].ToString("0.0", CultureInfo.InvariantCulture)); }
             sb.Append('\n');
-            lock (cerrojo)
+            lock (alDisco)   // (el orden de la tabla y el del archivo, el mismo; la pantalla solo pide «cerrojo», que no se tiene mientras se escribe)
             {
-                tabla[RocolaOsRutas.De(ruta)] = Ent.De(largo, creada, escrita, d);
+                lock (cerrojo) Pon(RocolaOsRutas.De(ruta), Ent.De(largo, creada, escrita, d));
                 try { RocolaOsMedidaTabla.AnexaSeguro(RutaArchivo, sb.ToString()); }
                 catch (Exception ex) { RocolaOs.Falla("tecnicas", "escribir " + Archivo, ex); }
             }
@@ -191,6 +256,56 @@ namespace Rocola
             return true;
         }
 
+        // (--prueba-tono68) la cuenta de siempre, recorriendo toda la tabla
+        internal static float[] ObjetivoEntero()
+        {
+            Carga();
+            lock (cerrojo)
+            {
+                if (tabla.Count < Minimo) return null;
+                double[] sum = new double[8]; int[] cuenta = new int[8];
+                foreach (KeyValuePair<string, Ent> kv in tabla)
+                {
+                    float[] f; bool[] v;
+                    if (!Forma(kv.Value.Datos(), 0f, out f, out v)) continue;
+                    for (int b = 0; b < 8; b++) if (v[b]) { sum[b] += f[b]; cuenta[b]++; }
+                }
+                float[] o = new float[8]; bool alguna = false;
+                for (int b = 0; b < 8; b++) { if (cuenta[b] >= Minimo) { o[b] = (float)(sum[b] / cuenta[b]); alguna = true; } else o[b] = float.NaN; }
+                return alguna ? o : null;
+            }
+        }
+        internal static void OlvidaObjetivo() { lock (cerrojo) { objN = -1; } }   // (--prueba-tono68)
+        internal static List<string> Volcado()   // (--prueba-tono68) cada renglon guardado, en texto
+        {
+            Carga();
+            List<string> l = new List<string>();
+            lock (cerrojo) foreach (KeyValuePair<string, Ent> kv in tabla) l.Add(kv.Key + "|" + kv.Value.Largo + "|" + kv.Value.Creada + "|" + kv.Value.Escrita + "|" + kv.Value.T0 + "|" + kv.Value.T1);
+            l.Sort(StringComparer.Ordinal); return l;
+        }
+        // (--prueba-tono68) el lector de antes (partiendo cada renglon), para comparar lo que acepta
+        internal static List<string> VolcadoDeAntes(out long pide)
+        {
+            long m0 = GC.GetAllocatedBytesForCurrentThread();
+            Dictionary<string, Ent> t = new Dictionary<string, Ent>(StringComparer.Ordinal);
+            foreach (string l in File.ReadLines(RutaArchivo))
+            {
+                string[] c = l.Split('\t');
+                if (c.Length < 5) continue;
+                string[] d = c[4].Split(';'); if (d.Length != 8) continue;
+                long lg = 0, cr = 0, es = 0; float[] v = new float[8];
+                bool ok = long.TryParse(c[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out lg) && long.TryParse(c[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out cr)
+                    && long.TryParse(c[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out es);
+                for (int b = 0; b < 8 && ok; b++) ok = float.TryParse(d[b], NumberStyles.Float, CultureInfo.InvariantCulture, out v[b]) && !float.IsNaN(v[b]);
+                if (ok) t[RocolaOsRutas.De(c[0])] = Ent.De(lg, cr, es, v);
+            }
+            pide = GC.GetAllocatedBytesForCurrentThread() - m0;
+            List<string> r = new List<string>();
+            foreach (KeyValuePair<string, Ent> kv in t) r.Add(kv.Key + "|" + kv.Value.Largo + "|" + kv.Value.Creada + "|" + kv.Value.Escrita + "|" + kv.Value.T0 + "|" + kv.Value.T1);
+            r.Sort(StringComparer.Ordinal); return r;
+        }
+        internal static int Cargados { get { lock (cerrojo) return cargada ? tabla.Count : -1; } }   // (--prueba-tono68; sin leer)
+
         // EL OBJETIVO: el promedio de la forma de todas, banda por banda (con 30 canciones o mas); se rehace si la tabla crecio un 10 % o cada 10 minutos
         private static float[] objetivo; private static int objN = -1; private static long objT;
         internal static float[] Objetivo()
@@ -202,13 +317,7 @@ namespace Rocola
                 if (objN >= 0 && (tabla.Count < objN * 1.1 + 1 && ahora - objT < 600000)) return objetivo;
                 objN = tabla.Count; objT = ahora; objetivo = null;
                 if (tabla.Count < Minimo) return null;
-                double[] sum = new double[8]; int[] cuenta = new int[8];
-                foreach (KeyValuePair<string, Ent> kv in tabla)
-                {
-                    float[] f; bool[] v;
-                    if (!Forma(kv.Value.Datos(), 0f, out f, out v)) continue;
-                    for (int b = 0; b < 8; b++) if (v[b]) { sum[b] += f[b]; cuenta[b]++; }
-                }
+                double[] sum = suma; int[] cuenta = enSuma;   // (la 68) ya sumadas
                 float[] o = new float[8]; bool alguna = false;
                 for (int b = 0; b < 8; b++) { if (cuenta[b] >= Minimo) { o[b] = (float)(sum[b] / cuenta[b]); alguna = true; } else o[b] = float.NaN; }
                 objetivo = alguna ? o : null;

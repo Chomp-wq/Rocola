@@ -222,6 +222,8 @@ namespace Rocola
         // los topes del celular: en la fiesta, el del dueno es mas grande
         private static bool RocolaOsFiestaDueno { get { return RocolaOsFiestaVa && !TelCuerpoEncargado; } }
         private static int TfFilaMax { get { return RocolaOsFiestaDueno ? RocolaOsFiestaFilaDueno : RocolaOsTelefonoPedir.FilaMaxima; } }
+        // (la 68) las de un disco que pueden llegar a entrar: la fila mas la que se pone a sonar (la mira el hilo del servidor, que no sabe de quien es la orden: en fiesta, la del dueno)
+        internal static int RocolaOsTelEntranDeUnDisco { get { return (RocolaOsFiestaVa ? RocolaOsFiestaFilaDueno : RocolaOsTelefonoPedir.FilaMaxima) + 1; } }
         // (la 65, el dueno, 28-12-2026: «Quita ese limite...») su celular pone canciones y discos sin tope por minuto (0); el de un encargado sigue con el suyo
         private static int TfMinutoMax { get { return TelCuerpoEncargado ? RocolaOsTelefonoPedir.PorMinuto : 0; } }
 

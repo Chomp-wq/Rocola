@@ -204,6 +204,8 @@ namespace Rocola
         // toda la tabla con la pantalla parada (con 118 000 medidas, cientos de ms). Aqui, en el hilo que acaba de leer la tabla; los mismos numeros
         private static void AlCargar()
         {
+            try { RocolaOsTonoTabla.Adelanta(); }   // (la 68) la tabla del tono, leida aqui, tambien con pocas medidas
+            catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "la tabla del tono por adelantado (se lee al pedirla)", ex); }
             if (tabla.Count < 2000) return;   // (con pocas no cuesta nada contarlo al pedirlo, y asi entran las recien medidas: como antes)
             try { RocolaOsPicosEq.Adelanta('B'); RocolaOsPicosEq.Adelanta('A'); Form1.RocolaOsDiferenciaBAdelanta(); }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "lo tipico de la biblioteca por adelantado (se cuenta al pedirlo)", ex); }
