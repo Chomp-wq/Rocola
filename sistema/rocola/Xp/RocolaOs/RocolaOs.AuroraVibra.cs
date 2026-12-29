@@ -167,7 +167,7 @@ namespace Rocola
                 if (RocolaOsAuroraVibra.Armados == 200) RocolaOs.Apunta(RocolaOsAuroraVibra.Funcion, "armadas 200 mallas: " + (RocolaOsAuroraVibra.TotalMs / 200.0).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ms de media");
                 if (RocolaOsAuroraVibra.Armados == 1) RocolaOs.Apunta(RocolaOsAuroraVibra.Funcion, "la primera malla de G: " + (vibN + vibBrN) + " vertices, armada en " + RocolaOsAuroraVibra.UltimoArmadoMs.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ms");
             }
-            if (vibBrN >= 3) { int br = vibBrN / 3; Tarjeta.Vtx[] q = RocolaOsTapada67.Lista(vibBr, ref br); if (br > 0) stars.DrawMeshAdd(q, br); }   // (la 67) sin lo tapado
+            if (vibBrN >= 3) stars.DrawMeshAdd(vibBr, vibBrN / 3);
             RocolaOsVibraIndices.Cuadro();
             if (vibN >= 3)
             {
