@@ -185,7 +185,7 @@ namespace Rocola
             if (!RocolaOsCnLz.Va || stars == null || !stars.Ok) return;
             cnN = 0;
             RocolaOsCnLuz z = RocolaOsCn.Luz;
-            double T = (AhoraMs() / 1000.0) % 100000.0;
+            double T = (MueveMs() / 1000.0) % 100000.0;
             bool nevada = RocolaOsF6BarraVestida;   // (la 60) la barra y «ahora suena» con la orilla de la fecha encima: su raya de luz quedaba pintada sobre la nieve
             for (int k = 0; k < cnPzN; k++) if (!(nevada && cnPz[k].X <= 2f && cnPz[k].W >= Width - 4f)) CnCanto(cnPz[k], k);   // (con memoria, RocolaOs.MemoMallas60.cs)
             CnManda(false);
@@ -275,7 +275,7 @@ namespace Rocola
             RocolaOsCnLuz z = RocolaOsCn.Luz;
             float y0 = RocolaOsCielo.Escena.Horizonte;
             if (y0 < 100f) y0 = Height * .7f;
-            double T = (AhoraMs() / 1000.0) % 100000.0;
+            double T = (MueveMs() / 1000.0) % 100000.0;
             if (z.Rayo > .03f && RocolaOsCn.Cuadro.Lluvia > .5f) { CnCentella(y0, z.Rayo, T); CnManda(true); }
             else if (z.Rayo <= .03f) cnRayoAlto = -1;
             CnPajaros(y0, T);

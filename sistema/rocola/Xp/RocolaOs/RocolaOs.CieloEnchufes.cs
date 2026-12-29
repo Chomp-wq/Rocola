@@ -301,7 +301,7 @@ namespace Rocola
         {
             RocolaOsF6Vista.Va = false; RocolaOsCn.Va = false; cnQuiere = false;   // (la 59) si el cielo vivo se cae o se apaga, vuelve el de antes
             if (!RocolaOs.Activo || stars == null) return;
-            double ms = AhoraMs();
+            double ms = MueveMs();   // (la 67: en el cuadro rehecho por una tecla, la hora del que sustituye)
             RocolaOsCielo.TomaReloj(lastFrameWork, ms);   // (pruebas: ROCOLA_CIELO_RELOJ; tambien con las cuatro funciones apagadas, para comparar)
             if (!RocolaOsCielo.Va) return;
             // (lo del nucleo no tiene quien lo apague como a los clientes: si lanza, el cielo vivo se cae en esta sesion y vuelve el de XP, en vez

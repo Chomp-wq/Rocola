@@ -35,7 +35,7 @@ namespace Rocola
         private GpuTrans sampledTransit;
         private bool transitWasPresent;
         private void BeginCubeFrame()
-        { cubeStep = cubeCadence.Step(AhoraMs(), CubosFps, false); }
+        { cubeStep = cubeCadence.Step(MueveMs(), CubosFps, false); }   // ROCOLA OS g3904: (XP) { cubeStep = cubeCadence.Step(AhoraMs(), CubosFps, false); } — el paso de los cubos, con la hora del cuadro sustituido (RocolaOs/RocolaOs.BotonYa.cs)
         private void SampleCubePose(ref GpuCubeInfo cube, int slot)
         {
             GpuCubeInfo old = sampledCubes[slot];
@@ -58,7 +58,7 @@ namespace Rocola
             transitWasPresent = flight.Has;
         }
         private bool SampleWave(ref GpuAurora wave)
-        { return SampleWaveAt(ref wave, AhoraMs()); }
+        { return SampleWaveAt(ref wave, MueveMs()); }   // ROCOLA OS g3905: (XP) { return SampleWaveAt(ref wave, AhoraMs()); } — el paso de las barras y la aurora, igual
         private bool SampleWaveAt(ref GpuAurora wave, double now)
         {
             bool force = sampledWave.Has != wave.Has || waveWidth != Width || waveHeight != Height ||

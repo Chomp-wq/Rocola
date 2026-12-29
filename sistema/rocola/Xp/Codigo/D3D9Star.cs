@@ -1131,7 +1131,7 @@ namespace Rocola
             if (!Ok) return false;
             if (!gpu.BeginFrame()) return false;
             int nowMs = Environment.TickCount;      // para las esperas LARGAS (entrecruzado de patron, proxima fugaz)
-            double finoMs = GpuPanel.AhoraMs();     // y el reloj FINO para el paso de cada cuadro (ver mas abajo)
+            double finoMs = GpuPanel.MueveMs();     // y el reloj FINO para el paso de cada cuadro (ver mas abajo)   // ROCOLA OS g3901: (XP) double finoMs = GpuPanel.AhoraMs();     // y el reloj FINO para el paso de cada cuadro (ver mas abajo) — la hora de estrellas y deriva: en el cuadro rehecho por una tecla, la del que sustituye (RocolaOs/RocolaOs.BotonYa.cs)
             if (campoRelojOk)
             {
                 double dtc = (finoMs - campoFinoAnt) / 1000.0;
@@ -2289,8 +2289,8 @@ namespace Rocola
             {
                 int th = TopeMs();                        // el tope de la pantalla
                 if (ThrottleMs > th) th = ThrottleMs;      // con video a la vista se pide ir MAS lento todavia
-                double ahora = AhoraMs();
-                if (ahora + 0.6 < proxCuadroMs) { EsperaMensajes(MilisegundosEspera(proxCuadroMs - ahora)); continue; }
+                if (RocolaOsBotonYa.Espera(ThrottleMs)) continue; double ahora = AhoraMs();   // ROCOLA OS g3902: (XP) double ahora = AhoraMs(); — si una tecla dejo un cuadro listo, rehacerlo o esperar el barrido (RocolaOs/RocolaOs.BotonYa.cs; sin ROCOLA_OS o con boton_ya=0 no hace nada)
+                if ((ThrottleMs > 0 || !RocolaOsBotonYa.Manda) && ahora + 0.6 < proxCuadroMs) { EsperaMensajes(MilisegundosEspera(proxCuadroMs - ahora)); continue; }   // ROCOLA OS g3903: (XP) if (ahora + 0.6 < proxCuadroMs) { EsperaMensajes(MilisegundosEspera(proxCuadroMs - ahora)); continue; } — con el barrido llevando el paso, el cuadro rehecho no espera el tope de 15 ms
                 if (ShowFps)
                 {
                     double agendaInicio = AhoraMs();

@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 
 namespace Rocola.Pantalla
 {
-    internal sealed unsafe class Kms : ISuperficie, IModosPantalla
+    internal sealed unsafe class Kms : ISuperficie, IModosPantalla, IBarrido
     {
         private const string Drm = "libdrm.so.2", Gbm = "libgbm.so.1", C = "libc";
         [StructLayout(LayoutKind.Sequential)] private struct Res { public int count_fbs; public uint* fbs; public int count_crtcs; public uint* crtcs; public int count_connectors; public uint* connectors; public int count_encoders; public uint* encoders; public uint min_width, max_width, min_height, max_height; }
@@ -216,7 +216,10 @@ namespace Rocola.Pantalla
             if (r > 0) visto = HoraDelCambio(ev, (long)read(fd, ev, (IntPtr)1024));
             else if (System.Threading.Interlocked.Increment(ref CambiosSinAviso) == 1)
                 try { Console.Error.WriteLine("Pantalla: la tarjeta no aviso del cambio de cuadro en " + CambioMaxMs + " ms; se sigue sin esperar"); } catch { }
-            if (AlVerse != null) Visto(visto > 0 ? visto : AhoraUs());
+            long barrido = visto > 0 ? visto : AhoraUs();
+            if (pendienteRehecho && UltimoBarridoUs > 0 && barrido - UltimoBarridoUs > PeriodoUs * 1.5) PerdidosTrasRehacer++;   // (la 67)
+            pendienteRehecho = false; UltimoBarridoUs = barrido;
+            if (AlVerse != null) Visto(barrido);
             pendiente = false;
             if (boActual != IntPtr.Zero) gbm_surface_release_buffer(superficie, boActual);
             boActual = boPendiente; boPendiente = IntPtr.Zero;
@@ -226,13 +229,67 @@ namespace Rocola.Pantalla
             if (boActual != IntPtr.Zero && boActual != bo) gbm_surface_release_buffer(superficie, boActual);
             boActual = bo;
         }
+        // (la 67) EL CUADRO LISTO QUE SE PUEDE REHACER (RocolaOs/RocolaOs.BotonYa.cs). Hasta aqui, con el cambio del cuadro N pedido y el N+1 ya
+        // dibujado, este hilo dormia (EsperaCambio) hasta el barrido, unos 14 de cada 16,7 ms, sin oir las teclas. Con EsperaConTeclas puesto, esa
+        // espera (la misma, en el mismo sitio) acaba tambien con una tecla: el N+1 queda LISTO sin pedir su cambio (el nucleo solo admite uno a la
+        // vez), se atiende la tecla y se rehace; el viejo se devuelve a GBM sin verse. Buffers: en pantalla, pedido, listo y el que se dibuja = los 4
+        // de Mesa. Sin EsperaConTeclas (sin Rocola OS o con boton_ya=0) es lo de siempre.
+        internal static Func<IBarrido, bool> EsperaConTeclas;   // true: llego el barrido (pedir el cambio ya); false: hay una tecla que atender
+        internal static Action<IBarrido> AlArmado;              // un cuadro quedo dibujado y entregado
+        internal static Action AlDescartar;                     // un cuadro ya presentado se tiro sin verse
+        private IntPtr boListo;
+        private bool listoRehecho, pendienteRehecho;
+        public long UltimoBarridoUs { get; private set; }       // el del ultimo cambio visto (us de CLOCK_MONOTONIC; 0 = ninguno)
+        public long FallosDeCambio { get; private set; }        // cambios de pagina que el nucleo no acepto
+        public long PerdidosTrasRehacer { get; private set; }   // un cuadro rehecho que llego tarde a su barrido
+        public double PeriodoUs { get { return modo.htotal > 0 && modo.vtotal > 0 && modo.clock > 0 ? modo.htotal * (double)modo.vtotal * 1000.0 / modo.clock : 1000000.0 / 60; } }
+        public bool HayListo { get { return boListo != IntPtr.Zero; } }
+        // recoge, SIN ESPERAR, el aviso del cambio pedido; true si ya no hay ninguno en camino
+        public bool CambioHecho()
+        {
+            if (!pendiente) return true;
+            PollFd pf = new PollFd { fd = fd, events = 1 };
+            if (poll(&pf, 1, 0) > 0) EsperaCambio();
+            return !pendiente;
+        }
+        // duerme hasta el aviso del cambio o hasta que se escriba en fdTecla (un eventfd): 1 = llego (y se recogio), 0 = tecla, -1 = paso el tope
+        public int EsperaDos(int fdTecla, int ms)
+        {
+            if (!pendiente) return 1;
+            PollFd* pf = stackalloc PollFd[2];
+            pf[0] = new PollFd { fd = fd, events = 1 }; pf[1] = new PollFd { fd = fdTecla, events = 1 };
+            int r = poll(pf, 2, ms);
+            if (r <= 0) return r == 0 ? -1 : 0;
+            if (pf[0].revents != 0) { EsperaCambio(); return 1; }
+            return 0;
+        }
+        public void PideListo()
+        {
+            if (boListo == IntPtr.Zero) return;
+            IntPtr bo = boListo; boListo = IntPtr.Zero;
+            EsperaCambio();
+            PideCambio(bo);
+        }
         public void Presenta()
         {
             EGL.SwapBuffers(egl, eglSup);
             IntPtr bo = gbm_surface_lock_front_buffer(superficie);
             if (bo == IntPtr.Zero) { if (AlVerse != null) Visto(-1); return; }
-            uint fb = FbDe(bo);
+            Action<IBarrido> ar = AlArmado; if (ar != null) ar(this);
+            listoRehecho = false;
+            if (boListo != IntPtr.Zero)
+            {
+                gbm_surface_release_buffer(superficie, boListo); boListo = IntPtr.Zero; listoRehecho = true;
+                Action d = AlDescartar; if (d != null) d();
+            }
+            Func<IBarrido, bool> e = EsperaConTeclas;
+            if (e != null && puesto && UltimoBarridoUs > 0 && !CambioHecho()) { boListo = bo; if (e(this)) PideListo(); return; }
             EsperaCambio();   // el cambio del cuadro anterior (si aun no llego el barrido)
+            PideCambio(bo);
+        }
+        private void PideCambio(IntPtr bo)
+        {
+            uint fb = FbDe(bo);
             if (!puesto)
             {
                 uint con = conector; Modo m = modo;
@@ -244,10 +301,10 @@ namespace Rocola.Pantalla
             }
             else if (drmModePageFlip(fd, crtc, fb, PAGE_FLIP_EVENT, IntPtr.Zero) == 0)
             {
-                pendiente = true; boPendiente = bo;
+                pendiente = true; boPendiente = bo; pendienteRehecho = listoRehecho;
                 if (esperaAlMomento) EsperaCambio();
             }
-            else { PonEnPantalla(bo); if (AlVerse != null) Visto(AhoraUs()); }   // no se pudo pedir el cambio (como antes: se da por puesto y se suelta el anterior)
+            else { FallosDeCambio++; PonEnPantalla(bo); if (AlVerse != null) Visto(AhoraUs()); }   // no se pudo pedir el cambio (como antes: se da por puesto y se suelta el anterior)
         }
 
         // ======== ROCOLA OS (fase 11, la hoja Pantalla de Ctrl+F4, RocolaOs/RocolaOs.Pantalla.cs): los modos del monitor, cambiar de modo y
@@ -340,7 +397,7 @@ namespace Rocola.Pantalla
         private Superficies Guarda() { return new Superficies { Gbm = superficie, Egl = eglSup, Bo = boActual, Fbs = fbs, Modo = modo }; }
         private void CambiaSuperficie(Modo nuevo, bool sueltaLaVieja)
         {
-            EsperaCambio();
+            PideListo(); EsperaCambio();
             Superficies v = Guarda();
             if (nuevo.hdisplay != modo.hdisplay || nuevo.vdisplay != modo.vdisplay)
             {
@@ -366,7 +423,7 @@ namespace Rocola.Pantalla
         {
             error = null;
             if (modos == null || indice < 0 || indice >= modos.Length) { error = "ese modo no es del monitor"; return false; }
-            EsperaCambio();
+            PideListo(); EsperaCambio();
             Superficies v = Guarda();
             bool otraMedida = modos[indice].hdisplay != modo.hdisplay || modos[indice].vdisplay != modo.vdisplay;
             try { CambiaSuperficie(modos[indice], false); }
@@ -497,12 +554,12 @@ namespace Rocola.Pantalla
 
         // CEDER LA PANTALLA (a mpv, para un video) y recuperarla: se suelta el mando de la tarjeta (DRM master) y, al volver, se toma
         // otra vez y el siguiente cuadro vuelve a poner el modo.
-        public void Suelta() { EsperaCambio(); drmDropMaster(fd); }
+        public void Suelta() { PideListo(); EsperaCambio(); drmDropMaster(fd); }
         public void Recupera() { drmSetMaster(fd); puesto = false; }
 
         public void Dispose()
         {
-            EsperaCambio();
+            PideListo(); EsperaCambio();
             if (gammaTocada) try { string e; QuitaColores(out e); } catch { }   // (Rocola OS) la consola, con los colores de fabrica
             if (antes != null)
             {
@@ -517,6 +574,19 @@ namespace Rocola.Pantalla
             gbm_surface_destroy(superficie); gbm_device_destroy(gbm);
             close(fd);
         }
+    }
+
+    // (la 67) lo que hace falta para esperar el barrido fuera de Presenta (RocolaOs/RocolaOs.BotonYa.cs)
+    internal interface IBarrido
+    {
+        long UltimoBarridoUs { get; }
+        double PeriodoUs { get; }
+        bool HayListo { get; }          // un cuadro dibujado cuyo cambio aun no se pide
+        long FallosDeCambio { get; }
+        long PerdidosTrasRehacer { get; }
+        bool CambioHecho();
+        int EsperaDos(int fdTecla, int ms);
+        void PideListo();
     }
 
     // Lo que necesita el dibujo: medida y presentar el cuadro.

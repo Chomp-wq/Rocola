@@ -116,12 +116,19 @@ namespace Rocola
             lock (candado) { cuantas = 0; presentados = 0; vistos = 0; }
             encendida = true;
             CompositorPantalla.AlPresentar = AlPresentar;
-            Kms.AlVerse = AlVerse;
+            Kms.AlVerse = AlVerse; Kms.AlDescartar = AlDescartar;
+        }
+        // (la 67) el cuadro anterior se tiro sin verse porque una tecla lo rehizo: sus teclas van en el que acaba de presentarse
+        internal static void AlDescartar()
+        {
+            if (!encendida) return;
+            lock (candado) { if (presentados <= vistos) return; for (int i = 0; i < cuantas; i++) if (cuadro[i] == presentados) cuadro[i] = presentados - 1; presentados--; }
         }
         internal static void Apaga()
         {
             encendida = false;
             if (CompositorPantalla.AlPresentar == (Action<bool>)AlPresentar) CompositorPantalla.AlPresentar = null;
+            if (Kms.AlDescartar == (Action)AlDescartar) Kms.AlDescartar = null;
             if (Kms.AlVerse == (Action<long>)AlVerse) Kms.AlVerse = null;
         }
         // (pruebas) todo a cero y apagada

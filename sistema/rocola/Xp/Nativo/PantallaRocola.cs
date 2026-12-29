@@ -101,7 +101,11 @@ namespace Rocola
             return e;
         }
         // La entrada (teclas y raton) la mandan los hilos de evdev y de las pruebas.
-        internal static void Entrada(Action a) { lock (cerrojo) entrada.Enqueue(a); senal.Set(); }
+        internal static void Entrada(Action a) { lock (cerrojo) entrada.Enqueue(a); senal.Set(); Action b = AlEntrar; if (b != null) b(); }
+        // (la 67, el boton un cuadro antes) lo pone quien corre la rocola (RocolaOs/RocolaOs.BotonYa.cs): avisar de que llego una tecla a quien espera
+        // el barrido fuera de este bucle, y mandar el cuadro que quedo listo antes de dormirse
+        internal static Action AlEntrar = null, AntesDeDormir = null;
+        internal static bool HayEntrada { get { lock (cerrojo) return entrada.Count > 0; } }
         // Que el bucle mire otra vez (un cuadro nuevo del video, Sal...).
         internal static void Despierta() { senal.Set(); }
 
@@ -327,6 +331,7 @@ namespace Rocola
         private static void Espera()
         {
             if (HayPendientes) return;
+            Action listo = AntesDeDormir; if (listo != null) listo();
             double hasta = Math.Min(ProximoReloj(), AhoraMs + 100);
             Func<double> pp = ProximoPintado;
             if (pp != null) hasta = Math.Min(hasta, pp());

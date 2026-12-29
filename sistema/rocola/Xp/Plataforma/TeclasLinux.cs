@@ -71,7 +71,7 @@ namespace Rocola
             {
                 if (cuenta) RocolaOsMonedasCierre.Atendida();
                 Form1 f = RocolaOs.LaRocola;
-                if (pm == null) { HoraDeLaTecla = us; try { PantallaRocola.LlegaTecla(t, abajo, repetida); } finally { HoraDeLaTecla = 0; } if (us > 0) RocolaOsLatenciaBotones.Atendida(us); return; }
+                if (pm == null) { HoraDeLaTecla = us; try { PantallaRocola.LlegaTecla(t, abajo, repetida); } finally { HoraDeLaTecla = 0; } if (us > 0) { RocolaOsLatenciaBotones.Atendida(us); RocolaOsBotonYa.Tecla(); } return; }
                 if (abajo)
                 {
                     pm.Antes = f != null ? f.RocolaOsCreditos() : -1;
@@ -82,7 +82,7 @@ namespace Rocola
                         pm.Motivo = f.RocolaOsMotivoSinCredito();
                         if (repetida != true && pm.Antes >= 0 && f.RocolaOsMonedaDeRespaldo()) { pm.Respaldo = pm.Motivo; pm.Despues = f.RocolaOsCreditos(); }
                     }
-                    if (us > 0) RocolaOsLatenciaBotones.Atendida(us);
+                    if (us > 0) { RocolaOsLatenciaBotones.Atendida(us); RocolaOsBotonYa.Tecla(); }
                 }
                 else
                 {
@@ -152,7 +152,7 @@ namespace Rocola
         {
             lock (candado) pruebaAbajo[(int)t & 0xFF] = abajo;
             long us = abajo ? Rocola.Pantalla.Kms.AhoraUs() : 0;   // (la 55, B27) la de una tecla de prueba: cuando el hilo de las pruebas la manda
-            PantallaRocola.Entrada(delegate { HoraDeLaTecla = us; try { PantallaRocola.LlegaTecla(t, abajo); } finally { HoraDeLaTecla = 0; } if (us > 0) RocolaOsLatenciaBotones.Atendida(us); });
+            PantallaRocola.Entrada(delegate { HoraDeLaTecla = us; try { PantallaRocola.LlegaTecla(t, abajo); } finally { HoraDeLaTecla = 0; } if (us > 0) { RocolaOsLatenciaBotones.Atendida(us); RocolaOsBotonYa.Tecla(); } });
         }
 
         internal static void Arranca(string carpeta)
