@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
@@ -189,11 +190,104 @@ namespace Rocola
             P68Si("genero de cada artista contando solo la tanda: " + tandas + " tandas (" + solas + " sin contar todo), " + malas + " distintas; " + f.artistTag.Count + " artistas con genero", malas == 0 && solas > tandas / 2 && f.artistTag.Count > 100);
         }
 
+        // MEDIDA: procesador del hilo (ns de /proc/thread-self/schedstat), 101 000 cosas; ROCOLA_SIN_PEREZA=1 para la memoria de antes
+        [StructLayout(LayoutKind.Sequential)] private struct P68Tiempo { internal long S, Ns; }
+        [DllImport("libc", EntryPoint = "clock_gettime")] private static extern int P68Reloj(int cual, out P68Tiempo t);
+        private static long P68Ns() { P68Tiempo t; P68Reloj(3, out t); return t.S * 1000000000L + t.Ns; }   // (CLOCK_THREAD_CPUTIME_ID)
+        private static double P68Ms(Action a) { long t = P68Ns(); a(); return (P68Ns() - t) / 1e6; }
+        private static double P68Med(List<double> l) { l.Sort(); return l[l.Count / 2]; }
+        private static int P68Medir()
+        {
+            Form1 f = P68Forma(); List<Album> discos = P68Discos(1, 8400);
+            long m0 = GC.GetTotalMemory(true); P65Pon(f, "albums", discos); double armar = P68Ms(f.BuildSearchIndex); long m1 = GC.GetTotalMemory(true);
+            Console.WriteLine("BuildSearchIndex (hilo de la pantalla): " + armar.ToString("0") + " ms; queda ocupado " + ((m1 - m0) / 1048576.0).ToString("0.0") + " MB (perezoso=" + rocolaOsPerezoso + ")");
+            B2Indice ix = P68Arma(f, discos); List<string> q = P68Consultas(discos, 5, 200);
+            Func<int[]> ya = ix.LugaresYa;
+            for (int v = 0; v < 3; v++)
+            {
+                List<double> con = new List<double>(), sin = new List<double>();
+                foreach (string s in q)
+                {
+                    B2Consulta c = RocolaOsBuscador2.Prepara(s); if (c.Vacio) continue;
+                    ix.LugaresYa = ya; con.Add(P68Ms(() => ix.Busca(c, RocolaOsB2Pide, true)));
+                    ix.LugaresYa = null; sin.Add(P68Ms(() => ix.Busca(c, RocolaOsB2Pide, true)));
+                }
+                ix.LugaresYa = ya;
+                double tc = 0, ts = 0; foreach (double d in con) tc += d; foreach (double d in sin) ts += d;
+                Console.WriteLine("una busqueda (" + ix.N + " cosas, " + con.Count + " escritas), vuelta " + v + ": comparando nombres media " + (ts / sin.Count).ToString("0.00") + " mediana " + P68Med(sin).ToString("0.00") + " max " + sin[sin.Count - 1].ToString("0.0") + " ms; ya ordenados media " + (tc / con.Count).ToString("0.00") + " mediana " + P68Med(con).ToString("0.00") + " max " + con[con.Count - 1].ToString("0.0") + " ms");
+            }
+            f.RocolaOsB2Fama(f.rocolaOsB2Ix, false);
+            for (int v = 0; v < 3; v++)
+            {
+                double sin = 0, con = 0, servidor = 0; int n = 0;
+                foreach (string s in q.GetRange(0, 100))
+                {
+                    var d = new Dictionary<string, string> { { "q", s }, { "tipo", "todo" } };
+                    Func<object, double> pantalla = a => P68Ms(() => { f.TfAdelantoPon(a); f.tfYaBuscado = null; try { f.C59Buscar(new RocolaOsC59Pide { Nombre = "Teléfono del Dueño", Orden = "buscar", Q = d }); } finally { f.TfAdelantoPon(null); } });
+                    sin += pantalla(null); object o = null; servidor += P68Ms(() => o = f.TfAdelanta68("GET api/c59/buscar", d)); con += pantalla(o); n++;
+                }
+                Console.WriteLine("busqueda del celular, vuelta " + v + " (" + n + "): en la pantalla antes " + (sin / n).ToString("0.00") + " ms, ahora " + (con / n).ToString("0.00") + " ms (el servidor pone " + (servidor / n).ToString("0.00") + " ms en su hilo)");
+            }
+            for (int v = 0; v < 3; v++) Console.WriteLine("tus artistas para Spotify: " + P68Ms(() => { HashSet<string> h; Dictionary<string, HashSet<string>> dd; RocolaOsSpTuyosCuenta(discos, out h, out dd); RocolaOsSpClavesDe(h); }).ToString("0.0") + " ms (ya no en la pantalla)");
+            // generos por artista
+            P65Pon(f, "artistTag", new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)); P65Pon(f, "discTag", new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+            P65Pon(f, "letterTag", new Dictionary<char, string>()); P65Pon(f, "rocolaOsVsNuevos", new List<string>());
+            P65Pon(f, "rocolaOsVotos", new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase)); P65Pon(f, "rocolaOsVotosDe", new List<Dictionary<string, int>>());
+            Random r = new Random(4); string[] gen = { "Banda", "Balada", "Rock", "Pop", "Cumbia" };
+            foreach (Album a in discos) if (r.Next(5) != 0) f.discTag[a.Folder] = gen[r.Next(gen.Length)];
+            f.RecalculaGenerosArtista(); f.RocolaOsVotosSolo();
+            for (int v = 0; v < 3; v++)
+            {
+                double solo = 0, todo = 0;
+                for (int t = 0; t < 100; t++)
+                {
+                    string[] d = new string[4], e = new string[4]; for (int i = 0; i < 4; i++) { d[i] = discos[r.Next(discos.Count)].Folder; e[i] = gen[r.Next(gen.Length)]; }
+                    if (!f.AplicaTintesNuevos(new char[0], new string[0], d, e)) continue;
+                    solo += P68Ms(() => f.RocolaOsVotosSolo()); todo += P68Ms(f.RecalculaGenerosArtista);
+                }
+                Console.WriteLine("genero por artista, por tanda, vuelta " + v + ": todo " + (todo / 100).ToString("0.00") + " ms, solo la tanda " + (solo / 100).ToString("0.000") + " ms");
+            }
+            P68Adelanto(ix);
+            return 0;
+        }
+
+        // ADELANTAR LA LETRA BAJO EL CURSOR (tirones-1; NO SE PUSO, esta es la cuenta de por que): con las flechas se pasa por teclas que no se van a apretar; si en cada una el cursor
+        // para ~250 ms, cada una se buscaria de fondo y solo la ultima sirve. Aqui se anda el teclado QWERTY de una letra a la siguiente y se cobra, en procesador del hilo, lo
+        // que costaria cada busqueda (la biblioteca y «Interpreta»): lo tirado (teclas de paso) contra lo que se le quitaria a la pantalla (la tecla apretada)
+        private static void P68Adelanto(B2Indice ix)
+        {
+            string[] filas = { "qwertyuiop", "asdfghjklñ", "zxcvbnm" };
+            Func<char, int> fila = ch => filas[0].IndexOf(ch) >= 0 ? 0 : filas[1].IndexOf(ch) >= 0 ? 1 : 2;
+            string[] palabras = { "amor", "mijares", "bukis", "gabriel", "selena", "luismiguel", "corazon", "querida", "noche", "vicente", "timbiriche", "recodo", "tigres", "cielo", "olvido", "lluvia" };
+            for (int v = 0; v < 2; v++)
+            {
+                double tirado = 0, util = 0; int paso = 0, letras = 0;
+                Func<string, double> cuesta = s => P68Ms(() => { B2Consulta c = RocolaOsBuscador2.Prepara(s); if (!c.Vacio) ix.Busca(c, RocolaOsB2Pide, true); if (s.Length >= 3) RocolaOsBuscador2.Interpreta(s + (v == 0 ? "" : " ")); });
+                foreach (string w in palabras)
+                {
+                    int f = 0, col = 0;   // (se empieza en la q)
+                    for (int i = 0; i < w.Length; i++)
+                    {
+                        int fd = fila(w[i]), cd = filas[fd].IndexOf(w[i]); string antes = w.Substring(0, i);
+                        while (f != fd || col != cd)
+                        {
+                            if (f != fd) { int nf = f + Math.Sign(fd - f); double x = col + (f == 2 ? 1.5 : 0); col = Math.Max(0, Math.Min(filas[nf].Length - 1, (int)Math.Round(x - (nf == 2 ? 1.5 : 0)))); f = nf; }
+                            else col += Math.Sign(cd - col);
+                            if (f != fd || col != cd) { tirado += cuesta(antes + filas[f][col]); paso++; }
+                        }
+                        util += cuesta(antes + w[i]); letras++;
+                    }
+                }
+                Console.WriteLine("adelantar la letra, vuelta " + v + ": " + letras + " letras, " + paso + " teclas de paso (" + ((double)paso / letras).ToString("0.0") + " por letra); la pantalla se ahorraria " + (util / letras).ToString("0.00") + " ms por letra; de paso se tirarian " + (tirado / letras).ToString("0.00") + " ms por letra (" + (tirado / util).ToString("0.0") + " veces lo ahorrado)");
+            }
+        }
+
         internal static int RocolaOsBus68Probar(string[] args)
         {
             RocolaOsBuscador2Apodos.SinArchivo = true;
             Directory.CreateDirectory(RocolaOs.Run("rocola-xp/spotify/portadas"));
             RocolaOsBusca65.PruebaMejor = true; RocolaOsBusca65.PruebaFiltros = true;
+            if (args.Length > 0 && args[0] == "medir") return P68Medir();
             P68Perezoso();
             P68Votos();
             Form1 f = P68Forma(); List<Album> discos = P68Discos(1, 2500);
