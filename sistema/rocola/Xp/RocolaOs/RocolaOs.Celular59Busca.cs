@@ -59,7 +59,24 @@ namespace Rocola
         private static string C59ClaveArtista(string norm) { return "a" + C59Hash(norm); }
 
         // los discos de la rocola que se ensenan (ni los TOP, ni los de Spotify, ni lo escondido)
+        // (la 67) LA LISTA SE GUARDA: cada pregunta del celular recorria los 8 400 discos dos veces (discos y artistas) mirando cada uno, en el hilo de la pantalla. Vale
+        // mientras la biblioteca y lo escondido sean los mismos, y como mucho 20 s
+        // (referencia debil: con otra biblioteca, la de antes no se queda viva hasta la siguiente busqueda del celular)
+        private sealed class C59Guardada { internal List<Album> Lista; internal object De, Esc, Fin; internal int N; internal long Ms; }
+        private WeakReference<C59Guardada> c59Guardada;
         private IEnumerable<Album> C59Albumes()
+        {
+            if (libBuilding || albums == null) return Array.Empty<Album>();
+            object esc = RocolaOsAliasEsconder.Cual, fin = albums.Count > 0 ? albums[albums.Count - 1] : null;
+            C59Guardada g = null; if (c59Guardada != null) c59Guardada.TryGetTarget(out g);
+            if (g == null || !ReferenceEquals(g.De, albums) || g.N != albums.Count || !ReferenceEquals(g.Fin, fin) || !ReferenceEquals(g.Esc, esc) || Environment.TickCount64 - g.Ms > 20000)
+            {
+                g = new C59Guardada { Lista = new List<Album>(C59AlbumesUnoAUno()), De = albums, N = albums.Count, Fin = fin, Esc = esc, Ms = Environment.TickCount64 };
+                c59Guardada = new WeakReference<C59Guardada>(g);
+            }
+            return g.Lista;
+        }
+        private IEnumerable<Album> C59AlbumesUnoAUno()
         {
             if (libBuilding || albums == null) yield break;
             foreach (Album a in albums)

@@ -138,6 +138,7 @@ namespace Rocola
             return f.Alias.TryGetValue(RocolaOsDueno.ClaveArtista(a), out n) ? n : a;
         }
         internal static bool HayEscondidas { get { return RocolaOsDueno.Esconder && F().Escondidas.Count > 0; } }
+        internal static object Cual { get { return RocolaOsDueno.Esconder ? F() : null; } }   // (la 67) la lista de lo escondido que vale ahora (otra: cambio algo)
         internal static bool Cancion(string ruta) { if (ruta == null || !RocolaOsDueno.Esconder) return false; Foto f = F(); return f.Canciones.Count > 0 && f.Canciones.Contains(ruta); }
         internal static bool Disco(string carpeta) { if (carpeta == null || !RocolaOsDueno.Esconder) return false; Foto f = F(); return f.Discos.Count > 0 && f.Discos.Contains(carpeta); }
         internal static bool Spotify(string uri, string discoUri)

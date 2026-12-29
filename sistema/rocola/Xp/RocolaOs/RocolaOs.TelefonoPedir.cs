@@ -407,6 +407,8 @@ namespace Rocola
         private static string TfToken() { byte[] b = System.Security.Cryptography.RandomNumberGenerator.GetBytes(6); return Convert.ToBase64String(b).Replace('+', 'x').Replace('/', 'y').TrimEnd('='); }
 
         // lo que casa con lo escrito, de mejor a peor: el motor nuevo si su indice esta listo; si no, todas las palabras dentro del nombre (sin tocar el estado del buscador de la pantalla)
+        private sealed class TfYaBuscado { internal string Texto; internal B2Indice Ix; internal int Gen; internal long Fama, Ms; internal bool O65, Mejor; internal object PlanRocola; internal RocolaOsPlan65 Plan; internal SearchItem[] Lista; }
+        private WeakReference<TfYaBuscado> tfYaBuscado;   // (solo en el hilo de la pantalla; debil: no deja viva la biblioteca de antes)
         private List<SearchItem> TfBuscaLocal(string texto, string norm)
         {
             List<SearchItem> r = new List<SearchItem>();
@@ -420,10 +422,16 @@ namespace Rocola
                     if (!c.Vacio)
                     {
                         RocolaOsB2Fama(ix, false);
+                        // (la 67) LA MISMA PREGUNTA NO SE BUSCA OTRA VEZ: la pagina repite la suya hasta 8 veces mientras Spotify contesta. Vale con el mismo indice, la misma
+                        // fama, los mismos ajustes, lo mismo escrito en la rocola y el mismo catalogo y lo aprendido de Spotify (Generacion), y como mucho 20 s
+                        TfYaBuscado yb = null; if (tfYaBuscado != null) tfYaBuscado.TryGetTarget(out yb); int gen67 = RocolaOsBuscador2.Generacion; bool o65 = RocolaOsO65Va, mejor65 = RocolaOsBusca65.VaMejor; long ahora67 = Environment.TickCount64;
+                        if (yb != null && yb.Texto == texto && yb.Gen == gen67 && ReferenceEquals(yb.Ix, ix) && yb.Fama == rocolaOsB2FamaHuella && yb.O65 == o65 && yb.Mejor == mejor65
+                            && ReferenceEquals(yb.PlanRocola, rocolaOsO65Plan) && ahora67 - yb.Ms < 20000) { rocolaOsO65Tel = yb.Plan; return new List<SearchItem>(yb.Lista); }
                         B2Analisis an = ix.Busca(c, RocolaOsB2Pide, true);
                         int artista; int[] orden = RocolaOsBuscador2.ListaFinal(ix, c, an, RocolaOsB2Mostrar, out artista);
                         for (int i = 0; i < orden.Length; i++) r.Add(items[orden[i]]);
                         if (RocolaOsO65Va) RocolaOsO65Telefono(texto, ix, items, c, an, r);   // (la 65) el mismo orden que en la rocola
+                        tfYaBuscado = new WeakReference<TfYaBuscado>(new TfYaBuscado { Texto = texto, Ix = ix, Gen = gen67, Fama = rocolaOsB2FamaHuella, O65 = o65, Mejor = mejor65, PlanRocola = rocolaOsO65Plan, Plan = o65 ? rocolaOsO65Tel : null, Lista = r.ToArray(), Ms = ahora67 });
                         return r;
                     }
                 }
