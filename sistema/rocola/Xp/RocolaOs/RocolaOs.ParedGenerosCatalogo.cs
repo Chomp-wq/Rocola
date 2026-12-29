@@ -1283,6 +1283,8 @@ namespace Rocola
             }
             // (solo la prueba --prueba-pared-cache) la carpeta de la cache sin arrancar los hilos
             internal static void PruebaCarpeta(string dir) { Volatile.Write(ref carpeta, dir); Volatile.Write(ref carpetaBarra, dir.TrimEnd('/') + "/"); Interlocked.Exchange(ref topeMirado, long.MinValue / 2); }
+            // (la 67, prueba) una vuelta del hilo que cuida el tope, sin esperar: medir si toca y recortar si se paso
+            internal static void PruebaVuelta(long desdeMs) { if (TocaMedir(desdeMs)) Mide(); if (BytesEnDisco > TopeBytes) Recorta(); }
             internal static void PruebaUsada(string mbid) { lock (cerrojo) { usadas.Add(mbid); enDisco.Add(mbid); } }
             internal static bool PruebaEnDisco(string mbid) { lock (cerrojo) return enDisco.Contains(mbid); }
         }
