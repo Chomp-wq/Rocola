@@ -240,38 +240,37 @@ namespace Rocola
         }
         internal void RocolaOsRevisaPide() { duenoRevisaYa = true; }
 
-        // LA FOTO (hilo de la pantalla: rapido, sin leer archivos) y la revision en su hilo a nice 19
+        // LA FOTO y la revision en su hilo a nice 19. (la 68) LA FOTO, DE POCO EN POCO: la biblioteca solo se toca en el hilo de la pantalla, y de una vez eran
+        // 116 a 120 ms en el A4 (siete cuadros parados, una vez al dia o al pedir «Revisar ahora»). Ahora son trozos de milisegundo y medio, con un respiro entre uno y otro.
         private void RocolaOsRevisaEmpieza()
         {
             if (!RocolaOsRevisa.Empieza()) return;
             duenoRevisadoDia = RocolaOsDueno.Dia(DateTime.Now);
-            List<RocolaOsRevisa.Pista> pistas = new List<RocolaOsRevisa.Pista>();
-            List<RocolaOsRevisa.DiscoFoto> discos = new List<RocolaOsRevisa.DiscoFoto>();
+            List<Album> foto; int total = 0;
+            HashSet<string> malas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                HashSet<string> malas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string p in new List<string>(danadas.Keys)) if (EstaDanada(p)) malas.Add(p);
-                HashSet<string> vistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (Album al in albums)
-                {
-                    if (al == null || al.IsTop || al.Tracks == null || al.Tracks.Count == 0) continue;
-                    discos.Add(new RocolaOsRevisa.DiscoFoto { Carpeta = al.Folder, Artista = al.Artist, Nombre = al.Name, Portada = RocolaOsRevisa.PortadaPropia(al.CoverPath), Canciones = al.Tracks.Count });
-                    string nd = string.IsNullOrEmpty(al.Name) ? (al.Artist ?? "") : (al.Artist ?? "") + " - " + al.Name;
-                    foreach (Track t in al.Tracks)
-                    {
-                        if (t == null || t.Path == null || !vistas.Add(t.Path)) continue;
-                        string mal = malas.Contains(t.Path) ? "No se pudo abrir: el archivo está dañado." : incompatibleLogged.Contains(t.Path) ? "La rocola no lo puede tocar (formato incompatible)."
-                            : RocolaOsDanadasMedida.Esta(t.Path) ? "No se pudo abrir al medirlo: el archivo está dañado." : null;   // (ARR55 E4: lo que la medida de fondo no pudo abrir)
-                        pistas.Add(new RocolaOsRevisa.Pista { Ruta = t.Path, Titulo = t.Title ?? "", Artista = t.Artist ?? "", Carpeta = al.Folder, Disco = nd, Seg = SegundosDe(t.Path), Danada = mal });
-                    }
-                }
+                foto = new List<Album>(albums);
+                foreach (Album al in foto) if (al != null && al.Tracks != null) total += al.Tracks.Count;
             }
             catch (Exception ex) { RocolaOsRevisa.Acaba(); RocolaOs.Falla(RocolaOsDueno.Bitacora, "la foto de la biblioteca para revisarla", ex); return; }
-            RocolaOs.Apunta(RocolaOsDueno.Bitacora, "revision de la biblioteca: empieza (" + discos.Count + " discos, " + pistas.Count + " canciones)");
             RocolaOs.Hilo("dueno:revisa", delegate
             {
                 try
                 {
+                    List<RocolaOsRevisa.Pista> pistas = new List<RocolaOsRevisa.Pista>(total);
+                    List<RocolaOsRevisa.DiscoFoto> discos = new List<RocolaOsRevisa.DiscoFoto>(foto.Count);
+                    HashSet<string> vistas = new HashSet<string>(total, StringComparer.OrdinalIgnoreCase);
+                    for (int i = 0; i < foto.Count; )
+                    {
+                        Exception mal = null; ManualResetEventSlim ya = new ManualResetEventSlim(false);
+                        PantallaRocola.Encola(this, delegate { try { i = RocolaOsRevisaFoto(foto, i, malas, vistas, pistas, discos); } catch (Exception ex) { mal = ex; } finally { ya.Set(); } });
+                        if (!ya.Wait(30000)) { RocolaOs.Apunta(RocolaOsDueno.Bitacora, "revision de la biblioteca: se abandona (la pantalla no contesto en 30 s)"); return; }   // (o la rocola se esta cerrando)
+                        if (mal != null) throw mal;
+                        Thread.Sleep(12);
+                    }
+                    RocolaOs.Apunta(RocolaOsDueno.Bitacora, "revision de la biblioteca: empieza (" + discos.Count + " discos, " + pistas.Count + " canciones)");
                     RocolaOsRevisa.Resultado r = RocolaOsRevisa.Analiza(pistas, discos, DateTime.Now);
                     RocolaOsRevisa.Pon(r);
                     RocolaOs.Apunta(RocolaOsDueno.Bitacora, "revision de la biblioteca: " + r.NParecidos + " artistas parecidos, " + r.NRepetidas + " repetidas, " + r.NSinPortada + " discos sin portada, " + r.NDanados + " danados");
@@ -279,6 +278,27 @@ namespace Rocola
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsDueno.Bitacora, "revisar la biblioteca", ex); }
                 finally { RocolaOsRevisa.Acaba(); }
             });
+        }
+        // (en la pantalla) los discos desde 'i' hasta que se acaba el rato; devuelve el que sigue. Lo mismo y en el mismo orden que de una vez
+        private int RocolaOsRevisaFoto(List<Album> foto, int i, HashSet<string> malas, HashSet<string> vistas, List<RocolaOsRevisa.Pista> pistas, List<RocolaOsRevisa.DiscoFoto> discos)
+        {
+            long hasta = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency * 3 / 2000;
+            for (; i < foto.Count; i++)
+            {
+                if (System.Diagnostics.Stopwatch.GetTimestamp() > hasta) return i;
+                Album al = foto[i];
+                if (al == null || al.IsTop || al.Tracks == null || al.Tracks.Count == 0) continue;
+                discos.Add(new RocolaOsRevisa.DiscoFoto { Carpeta = al.Folder, Artista = al.Artist, Nombre = al.Name, Portada = RocolaOsRevisa.PortadaPropia(al.CoverPath), Canciones = al.Tracks.Count });
+                string nd = string.IsNullOrEmpty(al.Name) ? (al.Artist ?? "") : (al.Artist ?? "") + " - " + al.Name;
+                foreach (Track t in al.Tracks)
+                {
+                    if (t == null || t.Path == null || !vistas.Add(t.Path)) continue;
+                    string mal = malas.Contains(t.Path) ? "No se pudo abrir: el archivo está dañado." : incompatibleLogged.Contains(t.Path) ? "La rocola no lo puede tocar (formato incompatible)."
+                        : RocolaOsDanadasMedida.Esta(t.Path) ? "No se pudo abrir al medirlo: el archivo está dañado." : null;   // (ARR55 E4: lo que la medida de fondo no pudo abrir)
+                    pistas.Add(new RocolaOsRevisa.Pista { Ruta = t.Path, Titulo = t.Title ?? "", Artista = t.Artist ?? "", Carpeta = al.Folder, Disco = nd, Seg = SegundosDe(t.Path), Danada = mal });
+                }
+            }
+            return i;
         }
     }
 }
