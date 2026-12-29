@@ -83,6 +83,26 @@ namespace Rocola
                 }
             }
             Di(distintos == 0, "FFT del billar: " + casos + " casos de 8 a 8192 puntos, " + distintos + " distintos de etapa por etapa");
+            // (la 67) ida y vuelta con la entrada real: barajando con las dos primeras etapas, contra barajar y despues etapa por etapa
+            casos = 0; distintos = 0;
+            for (int h = 8; h <= 8192; h <<= 1)
+            {
+                RocolaOsBillar2Fft f = new RocolaOsBillar2Fft(2 * h);
+                for (int v = 0; v < 60; v++)
+                {
+                    double[] en = new double[2 * h], r = new double[h + 1], m = new double[h + 1], r2 = new double[h + 1], m2 = new double[h + 1];
+                    double[] sa = new double[2 * h], sa2 = new double[2 * h];
+                    Llena(az, en, v % 5);
+                    f.Adelante(en, 0, r, m);
+                    RocolaOsFftVectores.UnaEnUna = true; f.Adelante(en, 0, r2, m2); RocolaOsFftVectores.UnaEnUna = false;
+                    casos++; if (!Igual(r, r2) || !Igual(m, m2)) distintos++;
+                    Llena(az, r, v % 5); Llena(az, m, v % 5);
+                    f.Atras(r, m, sa, 0);
+                    RocolaOsFftVectores.UnaEnUna = true; f.Atras(r, m, sa2, 0); RocolaOsFftVectores.UnaEnUna = false;
+                    casos++; if (!Igual(sa, sa2)) distintos++;
+                }
+            }
+            Di(distintos == 0, "FFT del billar, entrada real ida y vuelta: " + casos + " casos, " + distintos + " distintos de etapa por etapa");
             RocolaOsBillar2Fft g = new RocolaOsBillar2Fft(8192);
             double[] a = new double[4096], b = new double[4096], x = new double[4096], y = new double[4096];
             Llena(az, a, 0); Llena(az, b, 0);
