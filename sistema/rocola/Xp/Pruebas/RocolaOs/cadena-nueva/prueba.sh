@@ -513,7 +513,8 @@ escena3() {
   ( sleep 40; kill -KILL $p 2>/dev/null ) & local v=$!
   wait $p; echo $? > "$o/salio"; kill $v 2>/dev/null; wait $v 2>/dev/null
 }
-datos3() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d/musica"; cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"; echo "$d"; }
+# (estas escenas necesitan la biblioteca medida ANTES de sonar, sin esperar 20 s de rocola libre: medida_solo_callada=0; «solo libre» lo prueba `repaso`)
+datos3() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d/musica"; cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"; printf 'medida_solo_callada=0\n' > "$d/rocola_os.txt"; echo "$d"; }
 LOS="ROCOLA_OS=cadena_nueva,medida_nueva,copias,calidad-prueba,prueba-andamio"
 if [[ " $partes " == *" a441e "* ]]; then
   echo "== a441e (P6: la rocola de verdad con una de 22,05 kHz partida en dos pistas de un disco y una de 48 kHz: todo sale a 44,1)"
@@ -535,7 +536,7 @@ if [[ " $partes " == *" noche2 "* ]]; then
   d=$(datos3 noche2); mkdir -p "$d/musica/Grupo Cumbia/Cumbias" "$d/musica/Trio/Boleros" "$d/musica/Grupo Prueba/Disco Prueba"
   cp "$MJ/aplastada.mp3" "$d/musica/Grupo Cumbia/Cumbias/01 aplastada.mp3"; cp "$MJ/bolero.mp3" "$d/musica/Trio/Boleros/01 bolero.mp3"; cp "$M/corto.mp3" "$d/musica/Grupo Prueba/Disco Prueba/01 media.mp3"
   h=$(date +%-H); printf 'noche=1\r\nnoche_desde=%d\r\nnoche_hasta=%d\r\nnoche_pct=80\r\nnoche_graves=8\r\nnoche_corte=80\r\nnoche_madrugada=0\r\n' "$h" $(( (h + 3) % 24 )) > "$d/rocola_config.txt"
-  printf 'noche_desde_min=0\n' > "$d/rocola_os.txt"
+  printf 'noche_desde_min=0\n' >> "$d/rocola_os.txt"
   escena3 noche2 "$d" 64 '18:pon Cumbias/01 aplastada.mp3\npon Boleros/01 bolero.mp3\n' -- $LOS
   o=$W/noche2; b="$d/rocola_os_bitacora.txt"
   grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep ': ganancia ' | sed 's/^/   bitacora: /' | cut -c1-340

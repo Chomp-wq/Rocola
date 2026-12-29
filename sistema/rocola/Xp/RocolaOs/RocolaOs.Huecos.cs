@@ -75,6 +75,13 @@ namespace Rocola
             }
             despierta.Set();
         }
+        // lo que suena y la fila, mientras el repaso espera a que la rocola este libre
+        internal static void Primero(List<string> rutas)
+        {
+            if (rutas == null || rutas.Count == 0) return;
+            lock (cerrojo) primeras = rutas;
+            despierta.Set();
+        }
         // LA REGLA DE LAS COPIAS pregunta «¿trae huecos?» cuando la ficha no lo dice. Con el repaso en marcha, lo de siempre (lo publicado); sin
         // el, se mide ESE archivo ahora (desde el hilo de las copias; 85 ms, una vez por archivo y sello) y el veredicto es el mismo que daria el repaso.
         private sealed class DeDemanda { internal long Tam, Fecha; internal bool Trae; }
@@ -103,7 +110,11 @@ namespace Rocola
             {
                 List<string> rutas, primero;
                 lock (cerrojo) { rutas = pendiente; pendiente = null; primero = primeras; primeras = null; }
-                if (rutas == null) { despierta.WaitOne(60000); continue; }
+                if (rutas == null)
+                {
+                    if (leido && primero != null && Pasa(primero, false) > 0) Publica();
+                    despierta.WaitOne(60000); continue;
+                }
                 if (!leido) { leido = true; Lee(); Publica(); Leida = true; }
                 // (2-12-2026, F2) lo que suena y lo que espera en la cola, antes y publicado al momento (si no, hasta unos 650 archivos despues)
                 if (primero != null && Pasa(primero, false) > 0) Publica();
@@ -174,7 +185,20 @@ namespace Rocola
                 if (!RocolaOsSelloArchivo.Mira(r, out tam, out _, out fecha)) continue;
                 Entrada ya;
                 if (porRuta.TryGetValue(r, out ya) && ya.Tam == tam && ya.Fecha == fecha && ya.Alg == Algoritmo) continue;
-                if (deFondo && RocolaOsMedidaLibre.Aplaza()) { Escribe(nuevas); while (!parar && RocolaOsMedidaLibre.Aplaza()) Thread.Sleep(1000); if (parar) break; }
+                if (deFondo && RocolaOsMedidaLibre.Aplaza())
+                {
+                    Escribe(nuevas);
+                    while (!parar && RocolaOsMedidaLibre.Aplaza())
+                    {   // mientras espera, lo que suena y la fila se atienden
+                        List<string> primero; lock (cerrojo) { primero = primeras; primeras = null; }
+                        if (primero != null && Pasa(primero, false) > 0) Publica();
+                        despierta.WaitOne(1000);
+                    }
+                    if (parar) break;
+                    // pudieron pasar horas: el archivo se mira otra vez
+                    if (!RocolaOsSelloArchivo.Mira(r, out tam, out _, out fecha)) continue;
+                    if (porRuta.TryGetValue(r, out ya) && ya.Tam == tam && ya.Fecha == fecha && ya.Alg == Algoritmo) continue;
+                }
                 RocolaOsHuecosMp3 m = null;
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 try { m = MideArchivo(r); } catch { }
@@ -403,11 +427,30 @@ namespace Rocola
         private long rocolaOsHuecosFotoMs;
         private List<string> rocolaOsHuecosUltima;
         private int rocolaOsHuecosEnFondo;
+        private string rocolaOsHuecosSuena, rocolaOsHuecosSigue;
+        // los MP3 de lo que suena y de la fila
+        private List<string> RocolaOsHuecosDeAhora()
+        {
+                List<string> primero = new List<string>(); HashSet<string> vistas = new HashSet<string>(StringComparer.Ordinal);
+                PlayItem np = nowPlaying;
+                if (np != null && !np.IsVideo && np.Song != null && np.Song.Path != null && np.Song.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && vistas.Add(np.Song.Path)) primero.Add(np.Song.Path);
+                for (int i = 0; i < queue.Count && i < 16; i++)
+                {
+                    PlayItem it = queue[i];
+                    if (it == null || it.IsVideo || it.Song == null || it.Song.Path == null || !it.Song.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (vistas.Add(it.Song.Path)) primero.Add(it.Song.Path);
+                }
+                return primero;
+        }
         private void RocolaOsHuecosLatido()
         {
             bool sirve = RocolaOsHuecos.Sirve;
             RocolaOsHuecos.Repaso = sirve;
             if (!sirve) { rocolaOsHuecosActivo = false; return; }
+            // con el repaso esperando a la rocola libre, lo que entra a sonar o a la fila se mira ya
+            string suena = nowPlaying?.Song?.Path, sigue = queue.Count > 0 ? queue[queue.Count - 1].Song?.Path : null;
+            if (rocolaOsHuecosActivo && RocolaOsMedidaLibre.Aplaza() && (suena != rocolaOsHuecosSuena || sigue != rocolaOsHuecosSigue)) RocolaOsHuecos.Primero(RocolaOsHuecosDeAhora());
+            rocolaOsHuecosSuena = suena; rocolaOsHuecosSigue = sigue;
             if (libBuilding) { rocolaOsHuecosArmando = true; return; }
             if (Volatile.Read(ref rocolaOsHuecosEnFondo) != 0) return;   // (la 53, Q2) la lista se esta armando de fondo
             long ahora = Environment.TickCount64;
@@ -420,18 +463,7 @@ namespace Rocola
             bool arranca = !rocolaOsHuecosActivo;
             rocolaOsHuecosActivo = true; rocolaOsHuecosArmando = false; rocolaOsHuecosCuenta = searchIndex.Count; rocolaOsHuecosFotoMs = ahora;
             List<string> primero = null;
-            if (arranca)
-            {
-                primero = new List<string>(); HashSet<string> vistas = new HashSet<string>(StringComparer.Ordinal);
-                PlayItem np = nowPlaying;
-                if (np != null && !np.IsVideo && np.Song != null && np.Song.Path != null && np.Song.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && vistas.Add(np.Song.Path)) primero.Add(np.Song.Path);
-                for (int i = 0; i < queue.Count && i < 16; i++)
-                {
-                    PlayItem it = queue[i];
-                    if (it == null || it.IsVideo || it.Song == null || it.Song.Path == null || !it.Song.Path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (vistas.Add(it.Song.Path)) primero.Add(it.Song.Path);
-                }
-            }
+            if (arranca) primero = RocolaOsHuecosDeAhora();
             // (la 53, Q2) la pantalla solo toma la foto del indice; la lista de rutas la arma el hilo de fondo
             SearchItem[] foto = searchIndex.ToArray();
             Volatile.Write(ref rocolaOsHuecosEnFondo, 1);

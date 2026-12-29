@@ -34,11 +34,13 @@ namespace Rocola
 
         internal static void Reinicia() { lock (c) { Array.Clear(cuboId, 0, Cubos); Array.Clear(activoMs, 0, Cubos); Array.Clear(hechas, 0, Cubos); ultimoLatido = -1; } }
 
-        private static int Cubo(long ms)
+        // (+Cubos+1: el cubo 0 de las tablas vacias no es ninguno, y lo guardado de antes de prender cae en un numero positivo)
+        private static long Numero(long ms) { return ms / CuboMs + Cubos + 1; }
+        private static int Cubo(long ms) { return Cubo(Numero(ms), true); }
+        private static int Cubo(long k, bool limpia)
         {
-            long k = ms / CuboMs + 1;   // (+1: el cubo 0 de las tablas vacias no es el del primer cubo)
             int i = (int)(k % Cubos);
-            if (cuboId[i] != k) { cuboId[i] = k; activoMs[i] = 0; hechas[i] = 0; }
+            if (cuboId[i] != k && limpia) { cuboId[i] = k; activoMs[i] = 0; hechas[i] = 0; }
             return i;
         }
 
@@ -62,15 +64,44 @@ namespace Rocola
         internal static void Suma(long ahora, out int medidas, out long activo)
         {
             medidas = 0; activo = 0;
-            long k = ahora / CuboMs + 1;
+            long k = Numero(ahora);
             lock (c)
                 for (int i = 0; i < Cubos; i++)
                     if (cuboId[i] > 0 && cuboId[i] > k - Cubos && cuboId[i] <= k) { medidas += hechas[i]; activo += activoMs[i]; }
         }
 
         // (29-12-2026) con «solo libre» el ritmo de un rato libre suelto engana (recien prendida y libre, 2 000 por hora; con musica, cero): se dice
-        // el tiempo cuando ya hay media hora de ventana con trabajo pendiente
-        internal const long MinActivoSoloMs = 30 * 60000;
+        // el tiempo cuando ya hay 5 horas PRENDIDA con trabajo pendiente (casi un dia del bar), y la ventana se guarda de un dia para otro
+        internal const long MinActivoSoloMs = 5 * 3600000;
+        internal const string Archivo = "rocola_repaso_ritmo.txt";
+
+        // la ventana para guardarla: un renglon por cubo, con su edad en cubos (de rocola prendida; apagada no envejece)
+        internal static string Guarda(long ahora)
+        {
+            StringBuilder sb = new StringBuilder();
+            long k = Numero(ahora);
+            lock (c)
+                for (int i = 0; i < Cubos; i++)
+                    if (cuboId[i] > 0 && cuboId[i] > k - Cubos && cuboId[i] <= k)
+                        sb.Append(k - cuboId[i]).Append('\t').Append(activoMs[i].ToString(CultureInfo.InvariantCulture)).Append('\t').Append(hechas[i]).Append('\n');
+            return sb.ToString();
+        }
+        internal static void Carga(string texto, long ahora)
+        {
+            long k = Numero(ahora);
+            lock (c)
+                foreach (string l in (texto ?? "").Split('\n'))
+                {
+                    string[] p = l.Trim().Split('\t');
+                    int edad, h; long a;
+                    if (p.Length != 3 || !int.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out edad) || edad >= Cubos
+                        || !long.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out a) || a > CuboMs + 5000
+                        || !int.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out h)) continue;
+                    long n = k - edad; int i = Cubo(n, false);
+                    if (cuboId[i] != n) { if (cuboId[i] > n) continue; Cubo(n, true); }
+                    activoMs[i] += a; hechas[i] += h;
+                }
+        }
         internal static bool Vale(long activo, bool solo) { return !solo || activo >= MinActivoSoloMs; }
 
         // canciones por hora de trabajo; false si aun no hay datos que valgan
@@ -96,6 +127,14 @@ namespace Rocola
             return "más de dos meses";
         }
 
+        // con «solo libre» el ritmo es por hora PRENDIDA: en dias de 24 h seria mentira (el bar la prende unas 6): se dice en horas
+        internal static string DuraPrendida(double horas)
+        {
+            if (horas < 36) return Dura(horas);
+            if (horas >= 2000) return "más de " + Miles(2000) + " horas";
+            return "unas " + Miles((int)Math.Round(horas / 5.0) * 5) + " horas";
+        }
+
         private static string Miles(int n) { return n.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' '); }
 
         // EL RENGLON de «La biblioteca»: falta < 0 = no se sabe cuanto falta (la biblioteca se esta repasando o armando, o el repaso no corre); porHora <= 0 = sin
@@ -105,6 +144,7 @@ namespace Rocola
             if (falta < 0) return "Aún no se sabe cuánto falta por medir.";
             if (falta == 0) return "Todas medidas.";
             string faltan = (falta == 1 ? "Falta 1 canción por medir" : "Faltan " + Miles(falta) + " canciones por medir");
+            if (porHora > 0 && soloCallada) return faltan + ": " + DuraPrendida(falta / porHora) + " de rocola prendida, como va hoy.";
             if (porHora > 0) return faltan + ": " + Dura(falta / porHora) + " con la rocola como va hoy.";
             if (sinAvance && soloCallada) return faltan + ": esperan a que la rocola esté libre.";
             return faltan + ". Aún no se sabe cuánto tardará.";
@@ -120,8 +160,9 @@ namespace Rocola
         {
             RocolaOs.Registra(new RocolaOsFuncion
             {
-                Nombre = "medida-repaso", Que = "cuanto le falta al repaso de la medida de la biblioteca y «medir solo con la rocola callada»", DeFabrica = true, Siempre = true,
-                Claves = new[] { RocolaOsClave.SiNo(RocolaOsMedidaTrabajo.ClaveSoloCallada, true, true, "el repaso de fondo de la biblioteca solo mide con la rocola libre (nada sonando ni en la fila, 20 s sin tocar nada) y se pausa a media cancion (1); lo de la cola se mide siempre") },
+                Nombre = "medida-repaso", Que = "cuanto le falta al repaso de la medida de la biblioteca y «medir solo con la rocola libre»", DeFabrica = true, Siempre = true,
+                Claves = new[] { RocolaOsClave.SiNo(RocolaOsMedidaTrabajo.ClaveSoloCallada, true, true, "el repaso de fondo de la biblioteca solo mide con la rocola libre (nada sonando ni en la fila, 20 s sin tocar nada) y se pausa a media cancion (1); lo de la cola se mide siempre"),
+                    RocolaOsClave.Entero(RocolaOsMedidaTrabajo.ClaveHilosLibre, 2, 1, 2, true, "cuantos miden con la rocola libre: 2 = uno por nucleo; 1 = uno solo (si el reposo se ve a tirones)") },
                 Vivo = (f, sb) =>
                 {
                     int falta = RocolaOsMedidaTrabajo.FaltanPorMedir, med; long act; double ph = 0;
@@ -141,7 +182,23 @@ namespace Rocola
             RocolaOsMedidaTrabajo.Callada = callada;
             RocolaOsMedidaTrabajo.SoloCallada = RocolaOs.AjusteSiNo(RocolaOsMedidaTrabajo.ClaveSoloCallada);
             RocolaOsRepasoRitmo.Latido(ahoraMs, RocolaOsMedidaTrabajo.FaltanPorMedir > 0);
+            // la ventana del ritmo, de un dia para otro (solo con «solo libre»): se lee una vez y se guarda cada 5 minutos, detras
+            if (!RocolaOsMedidaTrabajo.SoloCallada) return;
+            if (rocolaOsRitmoGuardadoMs == 0)
+            {
+                rocolaOsRitmoGuardadoMs = ahoraMs;
+                string ruta = RocolaOs.Datos(RocolaOsRepasoRitmo.Archivo);
+                System.Threading.ThreadPool.QueueUserWorkItem(_ => { try { if (System.IO.File.Exists(ruta)) RocolaOsRepasoRitmo.Carga(System.IO.File.ReadAllText(ruta), ahoraMs); } catch (Exception ex) { RocolaOs.Falla("medida-repaso", "leer " + RocolaOsRepasoRitmo.Archivo, ex); } });
+            }
+            else if (ahoraMs - rocolaOsRitmoGuardadoMs >= RocolaOsRitmoCadaMs)
+            {
+                rocolaOsRitmoGuardadoMs = ahoraMs;
+                string ruta = RocolaOs.Datos(RocolaOsRepasoRitmo.Archivo), texto = RocolaOsRepasoRitmo.Guarda(ahoraMs);
+                if (texto.Length > 0) RocolaOsEscribeDetras.Guarda(RocolaOsGuardaDetras, ruta, () => RocolaOsEscribeSeguro(ruta, texto), ex => RocolaOs.Falla("medida-repaso", "guardar " + RocolaOsRepasoRitmo.Archivo, ex));
+            }
         }
+        private long rocolaOsRitmoGuardadoMs;
+        private static readonly long RocolaOsRitmoCadaMs = long.TryParse(Environment.GetEnvironmentVariable("ROCOLA_CN_RITMO_CADA_MS"), out long ritmoCada) && ritmoCada > 0 ? ritmoCada : 300000;   // (las pruebas)
 
         // el renglon de «La biblioteca» (hoja de Ctrl+F3 -> Sonido)
         internal static string RocolaOsRepasoTexto()

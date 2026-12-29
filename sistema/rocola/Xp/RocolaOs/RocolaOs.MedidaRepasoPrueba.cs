@@ -49,8 +49,33 @@ namespace Rocola
 
         private static void Libre()
         {
-            Console.WriteLine("== con «solo libre», el tiempo no se dice antes de media hora de ventana");
-            Es(!RocolaOsRepasoRitmo.Vale(29 * 60000, true) && RocolaOsRepasoRitmo.Vale(30 * 60000, true), "solo libre: desde los 30 minutos");
+            Console.WriteLine("== con «solo libre», el tiempo no se dice antes de 5 horas prendida");
+            Es(!RocolaOsRepasoRitmo.Vale(5 * 3600000 - 1000, true) && RocolaOsRepasoRitmo.Vale(5 * 3600000, true), "solo libre: desde las 5 horas");
+            // media hora libre midiendo a 1 370 por hora y despues musica (nada): lo de la primera media hora solo, no se dice
+            long t0 = 70L * 3600000, h = 3600000, t; int med; long act; double ph;
+            RocolaOsRepasoRitmo.Reinicia();
+            for (t = t0; t < t0 + h / 2; t += 1000) { RocolaOsRepasoRitmo.Latido(t, true); for (int i = 0; i < ((t - t0) / 1000 % 3 == 0 ? 2 : 0); i++) RocolaOsRepasoRitmo.Mide(t); }
+            RocolaOsRepasoRitmo.Suma(t, out med, out act);
+            Es(med == 1200 && !RocolaOsRepasoRitmo.Vale(act, true), "tras media hora libre no se dice tiempo (saldria «unos 2 dias» y es como un mes)", med + " medidas en " + act / 60000 + " min");
+            for (; t < t0 + 4 * h; t += 1000) RocolaOsRepasoRitmo.Latido(t, true);
+            RocolaOsRepasoRitmo.Suma(t, out med, out act);
+            Es(!RocolaOsRepasoRitmo.Vale(act, true), "con 4 horas prendida, todavia no", act / 60000 + " min");
+            // se guarda, se cierra, se prende al otro dia (otro reloj) y sigue la cuenta
+            string guardado = RocolaOsRepasoRitmo.Guarda(t);
+            RocolaOsRepasoRitmo.Reinicia();
+            long t1 = 40000;   // recien prendido
+            RocolaOsRepasoRitmo.Carga(guardado + "basura\n99\t1\t1\n-1\t5\t5\n", t1);
+            int med2; long act2;
+            RocolaOsRepasoRitmo.Suma(t1, out med2, out act2);
+            Es(med2 == med && act2 == act, "lo guardado se lee igual al volver a prender (los renglones raros se saltan)", med2 + " medidas, " + act2 / 1000 + " s");
+            for (t = t1; t < t1 + h + 600000; t += 1000) RocolaOsRepasoRitmo.Latido(t, true);
+            RocolaOsRepasoRitmo.Suma(t, out med, out act);
+            bool hay = RocolaOsRepasoRitmo.Ritmo(med, act, out ph) && RocolaOsRepasoRitmo.Vale(act, true);
+            Es(hay && ph > 180 && ph < 280, "al otro dia ya se dice, contando la musica: unas 230 por hora y no 1 370", ph.ToString("0", CultureInfo.InvariantCulture) + " por hora, " + act / 60000 + " min");
+            string frase = RocolaOsRepasoRitmo.Texto(81923, 229, true, false);
+            Es(frase == "Faltan 81 923 canciones por medir: unas 360 horas de rocola prendida, como va hoy.", "se dice en horas prendida, no en dias de 24 h", frase);
+            Es(RocolaOsRepasoRitmo.DuraPrendida(0.5) == "unos 30 minutos" && RocolaOsRepasoRitmo.DuraPrendida(9) == "unas 9 horas" && RocolaOsRepasoRitmo.DuraPrendida(9000) == "más de 2 000 horas", "horas prendida: poco, horas y muchisimo");
+            RocolaOsRepasoRitmo.Reinicia();
             Es(RocolaOsRepasoRitmo.Vale(3 * 60000, false), "sin solo libre, como antes (3 minutos)");
             Es(RocolaOsMedidaTrabajo.HilosLibreDe(null, 2, 1) == 2 && RocolaOsMedidaTrabajo.HilosLibreDe("1", 2, 1) == 1 && RocolaOsMedidaTrabajo.HilosLibreDe(null, 4, 3) == 4 && RocolaOsMedidaTrabajo.HilosLibreDe("9", 2, 1) == 2, "libre: un hilo por nucleo (ROCOLA_CN_HILOS_LIBRE para las pruebas)");
         }
@@ -105,6 +130,8 @@ namespace Rocola
             Console.WriteLine("== la clave del mando");
             RocolaOsClave c = RocolaOs.ClaveDe("medida_solo_callada");
             Es(c != null && c.DeFabrica == "1" && c.EnVivo, "medida_solo_callada esta declarada, de fabrica 1 (decision del 29-12-2026) y vale en vivo");
+            RocolaOsClave d = RocolaOs.ClaveDe("medida_hilos_libre");
+            Es(d != null && d.DeFabrica == "2" && d.EnVivo && d.Vale("1") && !d.Vale("3") && !d.Vale("0"), "medida_hilos_libre: 1 o 2, de fabrica 2, vale en vivo");
             if (!RocolaOs.Activo) { Es(false, "esta parte necesita ROCOLA_OS=1"); return; }
             Es(RocolaOs.AjusteSiNo("medida_solo_callada"), "de fabrica el repaso espera a la rocola libre");
             Es(RocolaOs.PonAjuste("medida_solo_callada", "0") && !RocolaOs.AjusteSiNo("medida_solo_callada"), "se apaga con PonAjuste");

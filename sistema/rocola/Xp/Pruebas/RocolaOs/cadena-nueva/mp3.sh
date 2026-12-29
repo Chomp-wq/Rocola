@@ -1,6 +1,6 @@
 #!/bin/bash
 # LA PRUEBA DE «EL MP3 AL MAXIMO» (la medida nueva ampliada: P1 cuadros rotos, P2 la ficha, P4 des-enfasis, P5 mono, P10 la estimacion, P11 la
-# clave del contenido, el paso alto de 20 Hz y el pico real 8x; el repaso de fondo mas deprisa con la rocola callada. CADENA_NUEVA_A.md,
+# clave del contenido, el paso alto de 20 Hz y el pico real 8x; el repaso de fondo mas deprisa con la rocola libre. CADENA_NUEVA_A.md,
 # «El MP3 al maximo»; RocolaOs/RocolaOs.Medida*.cs). Senales INVENTADAS (senales.py) y MP3 armados aqui (mp3danos.py: LAME por ctypes con su
 # CRC, su enfasis y su etiqueta; ffmpeg para shine y MPEG-2/2.5); cuadros rotos como exp/e1 de la investigacion. Nada se oyo: son cuentas.
 #   bash mp3.sh PROGRAMA [partes...]
@@ -318,15 +318,16 @@ EOP
   si "escena2: la limpia con otra etiqueta paso sin medir (el mismo contenido) y ninguna se volvio a medir (ninguna ficha nueva)" bash -c "grep -F '[medida_nueva]' '$b2' | grep -q '01 limpia.mp3: el mismo contenido' && ! grep -F '[medida_nueva]' '$b2' | tail -n +\$((\$(grep -cF '[medida_nueva]' '$b') + 1)) | grep -q '] ficha de '"
 fi
 if [[ " $partes " == *" callada "* ]]; then
-  echo "== callada (la rocola sin musica ni botones un minuto: el repaso de fondo deprisa, con todos los nucleos menos uno)"
+  echo "== callada (la rocola libre: sin musica ni botones 20 s, el repaso de fondo deprisa, un hilo por nucleo)"
   d="$W/datos-callada"; rm -rf "$d"; mkdir -p "$d/musica/Grupo Uno/Disco Uno"
   cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"
   for k in 1 2 3; do cp "$M/corto_limpio.mp3" "$d/musica/Grupo Uno/Disco Uno/0$k cancion.mp3"; done
-  escena callada "$d" 80 "10:67" "" ROCOLA_OS=cadena_nueva,medida_nueva,prueba-andamio
+  # la primera foto (a los 50 s) con una moneda a los 40: hace menos de 20 s; la segunda (a los 80), libre
+  escena callada "$d" 80 "40:67" "" ROCOLA_OS=cadena_nueva,medida_nueva,prueba-andamio
   o=$W/callada
   grep -E '^medida_nueva' "$o/vivo.txt" "$o/vivo2.txt" 2>/dev/null | sed 's/^/   vivo: /'
-  si "callada: a los 50 s (una moneda a los 10: hace menos de un minuto) aun despacio; a los 80, deprisa con $(nproc) nucleos ($(grep -h '^medida_nueva' "$o/vivo2.txt" | sed -n 's/.*\(deprisa=[^ ]* hilos=[^ ]*\).*/\1/p'))" bash -c "grep -q '^medida_nueva.* deprisa=0' '$o/vivo.txt' && grep -q '^medida_nueva.* deprisa=1 hilos=$(( $(nproc) > 1 ? $(nproc) - 1 : 1 ))' '$o/vivo2.txt'"
-  # (30-11-2026, A10) con la moneda hace menos de un minuto (alguien eligiendo): DOS con 4 nucleos o mas (ROCOLA_CN_CON_MUSICA=1|2 lo fija), uno con menos
+  si "callada: a los 50 s (una moneda a los 40: hace menos de 20 s) aun despacio; a los 80, libre y deprisa con un hilo por nucleo ($(grep -h '^medida_nueva' "$o/vivo2.txt" | sed -n 's/.*\(deprisa=[^ ]* hilos=[^ ]*\).*/\1/p'))" bash -c "grep -q '^medida_nueva.* deprisa=0' '$o/vivo.txt' && grep -q '^medida_nueva.* deprisa=1 hilos=$(nproc) ' '$o/vivo2.txt'"
+  # (30-11-2026, A10) con la moneda hace menos de 20 s (alguien eligiendo): DOS con 4 nucleos o mas (ROCOLA_CN_CON_MUSICA=1|2 lo fija), uno con menos
   con_musica=$(( ${ROCOLA_CN_CON_MUSICA:-$(( $(nproc) >= 4 ? 2 : 1 ))} )); [ "$con_musica" -gt $(( $(nproc) > 1 ? $(nproc) - 1 : 1 )) ] && con_musica=$(( $(nproc) > 1 ? $(nproc) - 1 : 1 ))
   si "callada: con alguien eligiendo (a los 50 s) miden $con_musica a la vez" bash -c "grep -q '^medida_nueva.* deprisa=0 hilos=$con_musica ' '$o/vivo.txt'"
 fi

@@ -35,8 +35,8 @@ namespace Rocola
             Func<bool> p = Prueba;
             if (p != null) return p();
             Form1 f = RocolaOs.LaRocola;
-            if (f == null) return true;   // (sin la rocola -las ordenes de prueba- nadie la usa)
             long ahora = Environment.TickCount64;
+            if (f == null) return ahora - Interlocked.Read(ref tocoMs) >= QuietaMs;   // (sin la rocola -las ordenes de prueba- solo cuenta Toco)
             if (f.RocolaOsOcupadaParaMedir()) { Interlocked.Exchange(ref ocupadaMs, ahora); return false; }
             // un boton, una moneda o el celular: 20 s desde ahi (sin sumarles la espera de despues de la musica)
             if (f.RocolaOsTocadaHace(QuietaMs) || ahora - Interlocked.Read(ref tocoMs) < QuietaMs) return false;
@@ -70,12 +70,18 @@ namespace Rocola
             internal volatile bool Urgente;   // la quiere la cola: no se pausa por uso ni por la cola
             internal bool Subido;             // ya con la prioridad de la cola
             internal bool Soltada;            // se dejo a medias (60 s de pausa o cambio la curva): vuelve a ser la primera
+            internal bool PorCurva;           // se solto porque cambio la curva de la B (no cuenta como que no cabe)
+            internal bool EnLista;            // la lista de ahora (una nueva, armada mientras) la trae otra vez mas adelante
         }
         [ThreadStatic] private static Trozo mio;
         private static readonly object cerrojoPausa = new object();
         private static readonly Dictionary<string, Trozo> delRepaso = new Dictionary<string, Trozo>(StringComparer.OrdinalIgnoreCase);   // por «cadena|ruta»
         private static readonly Dictionary<string, Trozo> porClave = new Dictionary<string, Trozo>(StringComparer.Ordinal);             // por contenido
         private static volatile int colaMidiendo;
+        internal const string ClaveHilosLibre = "medida_hilos_libre";
+        internal static volatile bool UnoSolo;
+        // los que miden con la rocola libre y «solo libre»: 1, o uno por nucleo
+        internal static int LibrePuestos(int clave) { UnoSolo = clave == 1; return clave == 1 ? 1 : HilosLibre; }
         private static int pausados;
         internal static long Pausas, Sueltas, Urgentes;
         internal static bool Pausado { get { return Volatile.Read(ref pausados) > 0 || (SoloCallada && FaltanPorMedir > 0 && !RocolaOsMedidaLibre.Ahora()); } }
@@ -90,6 +96,7 @@ namespace Rocola
             if (RocolaOsMedidaRapida.Pausada) return true;
             if (t.Urgente) return false;
             if (colaMidiendo != 0 || !cola.IsEmpty) return true;
+            if (SoloCallada && UnoSolo && t.Cual > 0) return true;   // (medida_hilos_libre=1: el segundo se detiene tambien a media cancion)
             if (SoloCallada && !RocolaOsMedidaLibre.Ahora()) return true;
             // el segundo hilo (mas de los de la 67): solo libre y sin freno
             return t.Cual >= Hilos && (!SoloCallada || Environment.TickCount64 < Interlocked.Read(ref FrenoHastaMs));
@@ -110,7 +117,7 @@ namespace Rocola
                 {
                     if (!DebeEsperar(t)) break;
                     if (!t.Urgente && Environment.TickCount64 - desde >= SueltaMs) { t.Soltada = true; break; }
-                    if (t.P.Cadena == 'B' && RocolaOsCadenaB.HuellaAhora != t.Huella0 && !t.Urgente) { t.Soltada = true; break; }
+                    if (t.P.Cadena == 'B' && RocolaOsCadenaB.HuellaAhora != t.Huella0 && !t.Urgente) { t.Soltada = true; t.PorCurva = true; break; }
                     lock (cerrojoPausa) { if (!parar && DebeEsperar(t)) Monitor.Wait(cerrojoPausa, RocolaOsMedidaRapida.Pausada ? 100 : 1000); }
                 }
             }
@@ -147,13 +154,71 @@ namespace Rocola
             }
         }
 
+        // LAS QUE TIENE UN HILO ENTRE MANOS (midiendo o en pausa), con el 'cerrojo': cuentan como que faltan («Todas medidas.» con una a medias, no)
+        private static readonly List<Trozo> enMano = new List<Trozo>(4);
+        internal static long Vueltas;                       // (las pruebas: cuantas veces han despertado los hilos del repaso)
+        internal static Action AlTomar, AlSoltar;           // (las pruebas: en el hueco entre apuntar la cancion y poder marcarla urgente)
+        private static bool Misma(Pedido a, Pedido b) { return a.Cadena == b.Cadena && string.Equals(a.Ruta, b.Ruta, StringComparison.OrdinalIgnoreCase); }
+        private static bool HayPendiente() { lock (cerrojo) return sinFiltrar != null || fondoI < fondo.Count || devueltas.Count > 0; }
+        // (dentro del cerrojo)
+        private static Trozo Toma(Pedido p, int cual)
+        {
+            Trozo t = new Trozo { P = p, Cual = cual, Huella0 = p.Cadena == 'B' ? RocolaOsCadenaB.HuellaAhora : "-" };
+            enMano.Add(t);
+            return t;
+        }
+        private static int EnLaMano()
+        {
+            int n = 0;
+            foreach (Trozo t in enMano) if (!t.EnLista && (fondo.Count == 0 || fondo[0].Cadena == t.P.Cadena)) n++;
+            return n;
+        }
+        private static int DondeSigue(Pedido p)
+        {
+            for (int i = fondoI; i < fondo.Count; i++) if (Misma(fondo[i], p)) return i;
+            return -1;
+        }
+        // (al poner una lista nueva) las soltadas ya van primero: no se quedan tambien en la lista (contarian dos veces)
+        private static void MarcaEnLista()
+        {
+            foreach (Pedido d in devueltas) { int i = DondeSigue(d); if (i >= 0) fondo.RemoveAt(i); }
+            foreach (Trozo t in enMano) t.EnLista = DondeSigue(t.P) >= 0;
+        }
+        // el hilo deja su cancion: medida o soltada, sale de la lista (si venia otra vez) y la soltada vuelve a la fila
+        private static void Deja(Trozo t, bool hecho)
+        {
+            lock (cerrojo)
+            {
+                enMano.Remove(t);
+                if (t.EnLista && (hecho || t.Soltada)) { int i = DondeSigue(t.P); if (i >= 0) fondo.RemoveAt(i); }
+                if (t.Soltada && !hecho) Devuelve(t.P, t.PorCurva);
+            }
+        }
+
+        // LA QUE NO CABE EN UN RATO LIBRE: a la tercera vez soltada se va al final de la lista (no se pierde); si no, una de 90 minutos al principio
+        // empezaba de cero en cada rato y las demas no avanzaban
+        internal const int SueltasAlFinal = 3;
+        private static readonly Dictionary<string, int> vecesSuelta = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private static bool NoCabe(Pedido p) { int v; lock (vecesSuelta) return vecesSuelta.TryGetValue(p.Cadena + "|" + p.Ruta, out v) && v >= SueltasAlFinal; }
+        internal static bool VaAlFinal(string ruta, char cadena = 'A') { return NoCabe(new Pedido { Ruta = ruta, Cadena = cadena }); }
+        private static void AlFinal(List<Pedido> lista)
+        {
+            lock (vecesSuelta) if (vecesSuelta.Count == 0) return;
+            List<Pedido> largas = lista.FindAll(NoCabe);
+            if (largas.Count == 0) return;
+            lista.RemoveAll(NoCabe);
+            lista.AddRange(largas);
+        }
+
         // LAS SOLTADAS vuelven a ser las primeras de la lista (si la lista cambio de cadena, se olvidan: ya no se miden con esa)
         private static readonly LinkedList<Pedido> devueltas = new LinkedList<Pedido>();
-        private static void Devuelve(Pedido p)
+        private static void Devuelve(Pedido p, bool porCurva)
         {
             lock (cerrojo)
             {
                 if (fondo.Count > 0 && fondo[0].Cadena != p.Cadena) return;
+                if (!porCurva) lock (vecesSuelta) { string k = p.Cadena + "|" + p.Ruta; int v; vecesSuelta.TryGetValue(k, out v); vecesSuelta[k] = v + 1; }
+                if (NoCabe(p) && fondoI < fondo.Count) { fondo.Add(p); return; }
                 foreach (Pedido q in devueltas) if (q.Cadena == p.Cadena && string.Equals(q.Ruta, p.Ruta, StringComparison.OrdinalIgnoreCase)) return;
                 devueltas.AddLast(p);
             }
@@ -167,7 +232,14 @@ namespace Rocola
                 if (fondo.Count > 0 && fondo[0].Cadena != d.Cadena) continue;
                 return d;
             }
-            return fondoI < fondo.Count ? fondo[fondoI++] : null;
+            while (fondoI < fondo.Count)
+            {
+                Pedido q = fondo[fondoI++];
+                Trozo otro = enMano.Find(t => Misma(t.P, q));
+                if (otro == null) return q;
+                otro.EnLista = false;   // (ya la tiene un hilo: cuenta por el)
+            }
+            return null;
         }
     }
 }

@@ -351,13 +351,14 @@ namespace Rocola
         private static List<Pedido> sinFiltrar; private static int generacion;
         private static readonly object cerrojo = new object();
         private static readonly HashSet<string> enCurso = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private static readonly AutoResetEvent hayCola = new AutoResetEvent(false), hayFondo = new AutoResetEvent(false);
+        private static readonly AutoResetEvent hayCola = new AutoResetEvent(false);
+        private static AutoResetEvent[] hayFondo;           // uno por hilo del repaso: con uno solo, el aviso lo podia gastar el hilo que no filtra
         private static volatile bool parar, arrancado;
         internal static volatile bool Pedida;               // (la comparacion ciega: medir aunque la cadena nueva no suene)
         // (28-11-2026, «lo mas rapido posible aunque este en segundo plano»: CADENA_NUEVA_A.md, «El repaso de fondo»)
-        internal static volatile bool Deprisa;              // la rocola callada (lo pone el latido): sin pausa y todos los nucleos menos uno
-        // (2-12-2026, U2: RocolaOs.MedidaRepaso.cs) «medir solo con la rocola libre» (antes «callada»): Callada = lo que mira el latido (nada sonando ni en la cola, sin video ni
-        // ventanas, 60 s sin tocar nada; no cuenta el freno); SoloCallada = la clave medida_solo_callada. Con las dos puestas el repaso espera; la COLA no.
+        internal static volatile bool Deprisa;              // la rocola libre (lo pone el latido): sin pausa y todos los nucleos
+        // (2-12-2026, U2: RocolaOs.MedidaRepaso.cs) «medir solo con la rocola libre»: Callada = lo que mira el latido (con «solo libre», libre: nada sonando ni en la cola, sin video ni
+        // ventanas y 20 s sin tocar nada; con la clave en 0, como en la 67: un minuto; no cuenta el freno); SoloCallada = la clave medida_solo_callada. Con las dos puestas el repaso espera; la COLA no.
         internal const string ClaveSoloCallada = "medida_solo_callada";
         internal static volatile bool Callada, SoloCallada = true;   // (de fabrica 1 desde el 29-12-2026; el latido pone la del mando)
         internal static readonly int Hilos = Math.Max(1, Environment.ProcessorCount - 1);   // los que puede haber (A4: 1; A10: 3)
@@ -389,7 +390,7 @@ namespace Rocola
         private static volatile bool repasoListo;           // (U2) la lista del repaso ya esta filtrada por sello: «Pendientes» dice lo que de verdad falta
         // cuantas faltan por medir, o -1 si no se sabe (la biblioteca se esta armando o filtrando, o el repaso aun no empezo): mientras el hilo del fondo filtra la
         // lista (un stat por cancion) «Pendientes» cuenta la biblioteca entera y la lista de verdad esta vacia: ni una cosa ni la otra es lo que falta
-        internal static int FaltanPorMedir { get { lock (cerrojo) return repasoListo && sinFiltrar == null ? Math.Max(0, fondo.Count - fondoI) + devueltas.Count : -1; } }
+        internal static int FaltanPorMedir { get { lock (cerrojo) return repasoListo && sinFiltrar == null ? Math.Max(0, fondo.Count - fondoI) + devueltas.Count + EnLaMano() : -1; } }
         internal static int Pendientes { get { lock (cerrojo) return Math.Max(0, fondo.Count - fondoI) + (sinFiltrar != null ? sinFiltrar.Count : 0); } }
         internal static bool Trabaja { get { return RocolaOsCadenasNuevas.Suena || Pedida; } }
         // (las pruebas de P10: sin el repaso de fondo, para ver la espera de la medida al abrir) ROCOLA_CN_SIN_REPASO=1
@@ -400,17 +401,20 @@ namespace Rocola
         {
             if (arrancado) return;
             arrancado = true;
+            AutoResetEvent[] ev = new AutoResetEvent[Math.Max(1, HilosLibre)];
+            for (int k = 0; k < ev.Length; k++) ev[k] = new AutoResetEvent(false);
+            hayFondo = ev;
             RocolaOs.Hilo(RocolaOsCadenasNuevas.Medida + "-fondo", delegate { Fondo(0); });
             for (int k = 1; k < HilosLibre; k++) { int cual = k; RocolaOs.Hilo(RocolaOsCadenasNuevas.Medida + "-fondo" + (k + 1), delegate { Fondo(cual); }); }
             RocolaOs.Hilo(RocolaOsCadenasNuevas.Medida + "-cola", ThreadPriority.BelowNormal, Cola);
         }
-        internal static void Para() { parar = true; hayCola.Set(); hayFondo.Set(); Avisa(); }
+        internal static void Para() { parar = true; hayCola.Set(); DespiertaFondo(); Avisa(); }
         internal static void Despierta() { hayCola.Set(); }
-        internal static void DespiertaFondo() { hayFondo.Set(); }
+        internal static void DespiertaFondo() { AutoResetEvent[] h = hayFondo; if (h != null) foreach (AutoResetEvent e in h) e.Set(); }
         internal static void PideYa(Pedido p) { if (p != null && p.Ruta != null) { cola.Enqueue(p); hayCola.Set(); } }
         // (30-11-2026, revision) 'lista': todas las canciones, sin mirar sus archivos (se llama desde el hilo de la pantalla); el fondo deja las
         // que no tienen medida y ficha VALIDAS (con el sello del archivo: uno re-etiquetado, cambiado o copiado a otro disco se vuelve a medir)
-        internal static void Repasa(List<Pedido> lista) { lock (cerrojo) { fondo = new List<Pedido>(); fondoI = 0; sinFiltrar = lista; generacion++; repasoListo = false; } hayFondo.Set(); }
+        internal static void Repasa(List<Pedido> lista) { lock (cerrojo) { fondo = new List<Pedido>(); fondoI = 0; sinFiltrar = lista; generacion++; repasoListo = false; } DespiertaFondo(); }
         private static void FiltraFondo(List<Pedido> todas, int gen)
         {
             List<Pedido> faltan = new List<Pedido>();
@@ -424,7 +428,8 @@ namespace Rocola
                 if (q.Cadena == 'B' && q.Arreglos == null) q.Arreglos = RocolaOsMedidaTabla.Busca(q.Ruta, 'A');
                 faltan.Add(q);
             }
-            lock (cerrojo) { if (generacion != gen) return; fondo = faltan; fondoI = 0; repasoListo = true; }
+            AlFinal(faltan);   // (las que no caben en un rato libre, al final: RocolaOs.MedidaLibre.cs)
+            lock (cerrojo) { if (generacion != gen) return; fondo = faltan; fondoI = 0; repasoListo = true; MarcaEnLista(); }
             RocolaOs.Apunta(RocolaOsCadenasNuevas.Medida, "repaso de fondo (cadena " + cadena + "): " + faltan.Count + " de " + todas.Count + " canciones por medir");
         }
 
@@ -465,30 +470,32 @@ namespace Rocola
             if (cual >= Hilos) { try { setpriority(0, PrioridadHilo.Este(), NiceDelRepaso(cual)); } catch { } }   // (el de mas cede del todo a la pantalla)
             while (!parar)
             {
-                if (cual >= Permitidos) { RocolaOsMesaMedida.Suelta(); hayFondo.WaitOne(1000); continue; }   // (los demas, solo con la rocola libre o, el segundo, con 4 nucleos o mas)
+                Interlocked.Increment(ref Vueltas);
+                if (cual >= Permitidos) { RocolaOsMesaMedida.Suelta(); hayFondo[cual].WaitOne(30000); continue; }   // (los demas, solo con la rocola libre o, el segundo, con 4 nucleos o mas)
                 if (!cola.IsEmpty || colaMidiendo != 0) { lock (cerrojoPausa) { if (!cola.IsEmpty || colaMidiendo != 0) Monitor.Wait(cerrojoPausa, 1000); } continue; }   // (la cola va primero)
                 if (RocolaOsLetraIa.Trabajando) { Thread.Sleep(500); continue; }   // (la 64: y la IA de la letra, unos segundos por cancion)
                 if (RocolaOsMedidaRapida.Pausada) { RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); continue; }   // (la 55, MR: y la medida rapida antes)
-                Pedido p = null;
+                Pedido p = null; Trozo t = null;
                 // (U2; 29-12-2026) «medir solo con la rocola libre»: el repaso no toma canciones si no esta libre (la cola no: la mide su hilo); filtrar la
                 // lista (un stat por cancion) si sigue, para que «cuanto falta» se sepa
                 bool espera = SoloCallada && !RocolaOsMedidaLibre.Ahora();
-                if (cual >= Hilos && (espera || !SoloCallada)) { hayFondo.WaitOne(1000); continue; }
+                if (cual >= Hilos && (espera || !SoloCallada)) { hayFondo[cual].WaitOne(HayPendiente() ? 1000 : 30000); continue; }
                 if (Trabaja && !SinRepaso)
                 {
                     List<Pedido> porFiltrar = null; int gen = 0;
                     lock (cerrojo) { if (sinFiltrar != null) { porFiltrar = sinFiltrar; sinFiltrar = null; gen = generacion; } }
                     if (porFiltrar != null) FiltraFondo(porFiltrar, gen);
-                    lock (cerrojo) { if (!espera) p = Siguiente(); }
+                    lock (cerrojo) { if (!espera) { p = Siguiente(); if (p != null) t = Toma(p, cual); } }
                 }
-                if (p == null) { RocolaOsMesaMedida.Suelta(); hayFondo.WaitOne(espera ? 1000 : cual > 0 ? 5000 : 30000); continue; }
+                // sin nada por medir se duerme 30 s (una lista nueva o una soltada despiertan a todos); con algo y sin estar libre, se mira cada segundo
+                if (p == null) { RocolaOsMesaMedida.Suelta(); hayFondo[cual].WaitOne(!HayPendiente() ? 30000 : espera ? 1000 : cual > 0 ? 5000 : 30000); continue; }
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                Trozo t = new Trozo { P = p, Cual = cual, Huella0 = p.Cadena == 'B' ? RocolaOsCadenaB.HuellaAhora : "-" };
                 mio = t;
                 Interlocked.Increment(ref Trabajando);
                 bool hecho;
                 try { hecho = Uno(p, false); } finally { Interlocked.Decrement(ref Trabajando); mio = null; Baja(t); Avisa(); }
-                if (t.Soltada && !hecho) { RocolaOsMesaMedida.Suelta(); Devuelve(p); continue; }
+                Deja(t, hecho);
+                if (t.Soltada && !hecho) { RocolaOsMesaMedida.Suelta(); DespiertaFondo(); continue; }
                 if (!hecho) continue; RocolaOsSueltaCache.De(p.Ruta);
                 RocolaOsRepasoRitmo.Mide(Environment.TickCount64);   // (U2) el ritmo del repaso, para decir cuanto falta (RocolaOs.MedidaRepaso.cs)
                 // callada o sonando: sin pausa (nice 19 cede solo al sonido y a la pantalla); frenado (se atrasaron): el doble de lo que tardo esta
@@ -534,13 +541,13 @@ namespace Rocola
             Trozo t = deLaCola ? null : mio;
             while (true)
             {
-                lock (enCurso) { if (enCurso.Add(k)) break; }
+                // (las dos cosas con el mismo candado: entre una y otra, la cola veia la cancion tomada sin poder marcarla urgente y la daba por atendida)
+                lock (enCurso) { if (enCurso.Add(k)) { if (t != null) { AlTomar?.Invoke(); lock (cerrojoPausa) delRepaso[k] = t; } break; } }
                 // la tiene otro: la cola, si es del repaso, la hace seguir enseguida y la espera (la medida queda en la tabla como hoy)
                 if (!deLaCola || !Urge(delRepaso, k)) return false;
                 while (!parar) { lock (enCurso) { if (!enCurso.Contains(k)) break; } Thread.Sleep(20); }
                 if (parar || (RocolaOsMedidaTabla.Cruda(p.Ruta, p.Cadena) is RocolaOsMedidaNueva yaLa && yaLa.Alg == RocolaOsMedidaNueva.Algoritmo && RocolaOsFichas.Valida(p.Ruta) != null)) return false;
             }
-            if (t != null) lock (cerrojoPausa) delRepaso[k] = t;
             try
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -617,7 +624,7 @@ namespace Rocola
                 finally { if (claveTomada != null) { lock (cerrojoPausa) porClave.Remove(claveTomada); ClaveSuelta(claveTomada); } }
             }
             catch (Exception ex) { Interlocked.Increment(ref Fallidas); RocolaOs.Falla(RocolaOsCadenasNuevas.Medida, "medir " + Path.GetFileName(p.Ruta), ex); return false; }
-            finally { if (t != null) lock (cerrojoPausa) delRepaso.Remove(k); lock (enCurso) enCurso.Remove(k); }
+            finally { lock (enCurso) { if (t != null) { lock (cerrojoPausa) delRepaso.Remove(k); AlSoltar?.Invoke(); } enCurso.Remove(k); } }
         }
     }
 
@@ -924,7 +931,7 @@ namespace Rocola
             RocolaOsRepasoLatido(ahoraL, callada);   // (U2) lo que el repaso necesita: callada, el mando y el ritmo
             if (atraso && RocolaOsMedidaTrabajo.Trabajando > 0) { Interlocked.Exchange(ref RocolaOsMedidaTrabajo.FrenoHastaMs, ahoraL + 30000); Interlocked.Increment(ref RocolaOsMedidaTrabajo.Frenos); }
             bool frenado = ahoraL < Interlocked.Read(ref RocolaOsMedidaTrabajo.FrenoHastaMs);
-            int permitidos = frenado ? 1 : callada ? (solo ? RocolaOsMedidaTrabajo.HilosLibre : RocolaOsMedidaTrabajo.Hilos) : RocolaOsMedidaTrabajo.ConMusica;   // (30-11-2026, A10: con musica, ConMusica)
+            int permitidos = frenado ? 1 : callada ? (solo ? RocolaOsMedidaTrabajo.LibrePuestos(RocolaOs.AjusteEntero(RocolaOsMedidaTrabajo.ClaveHilosLibre)) : RocolaOsMedidaTrabajo.Hilos) : RocolaOsMedidaTrabajo.ConMusica;   // (30-11-2026, A10: con musica, ConMusica)
             if (callada != RocolaOsMedidaTrabajo.Deprisa || permitidos != RocolaOsMedidaTrabajo.Permitidos)
             {
                 RocolaOsMedidaTrabajo.Deprisa = callada && !frenado; RocolaOsMedidaTrabajo.Permitidos = permitidos;

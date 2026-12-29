@@ -167,7 +167,7 @@ namespace Rocola
                 Es(Espera(() => RocolaOsMedidaTrabajo.Sueltas == s0 + 1, 5000) && Espera(() => RocolaOsMedidaTrabajo.EnPausa == 0, 2000) && RocolaOsMedidaTrabajo.Fallidas == fallidas, "la suelta, sin contarla como fallida");
                 Repasa(S(11), S(10));   // la lista cambio mientras
                 Thread.Sleep(1200);
-                Es(Medida(S(10)) == null && Medida(S(11)) == null && RocolaOsMedidaTrabajo.FaltanPorMedir == 3, "sigue pendiente (no se pierde)", "faltan " + RocolaOsMedidaTrabajo.FaltanPorMedir);
+                Es(Medida(S(10)) == null && Medida(S(11)) == null && RocolaOsMedidaTrabajo.FaltanPorMedir == 2, "sigue pendiente (no se pierde) y se cuenta una sola vez", "faltan " + RocolaOsMedidaTrabajo.FaltanPorMedir);
                 h0 = RocolaOsMedidaTrabajo.Hechas; libre = true;
                 Es(Lista(S(10)) && Medida(S(11)) == null, "al volver a estar libre, la primera es la que habia soltado");
                 Es(Lista(S(11)) && Sin(Medida(S(10))) == r[10] && Sin(Medida(S(11))) == r[11] && Espera(() => RocolaOsMedidaTrabajo.Trabajando == 0, 3000) && RocolaOsMedidaTrabajo.Hechas == h0 + 2, "las dos igual bit a bit, sin repetirse", "hechas +" + (RocolaOsMedidaTrabajo.Hechas - h0));
@@ -198,6 +198,92 @@ namespace Rocola
                 libre = true; RocolaOsMedidaTrabajo.Avisa();
                 Es(Lista(S(13)) && Lista(S(14)) && Lista(S(15)) && Sin(Medida(S(13))) == r[13] && Sin(Medida(S(14))) == r[14] && Sin(Medida(S(15))) == r[15], "las tres igual bit a bit");
                 RocolaOsMedidaTrabajo.Permitidos = 1;
+
+                string N(int i) => Path.Combine(carpeta, "n" + i + ".mp3");
+                RocolaOsMedidaTrabajo.Permitidos = 1; RocolaOsMedidaTrabajo.SueltaMs = 60000;
+
+                Console.WriteLine("== la ultima, a medias: no dice «Todas medidas.»");
+                PausaAMedias(N(1));
+                Es(RocolaOsMedidaTrabajo.EnPausa == 1 && RocolaOsMedidaTrabajo.FaltanPorMedir == 1, "en pausa a media cancion, falta 1", "faltan " + RocolaOsMedidaTrabajo.FaltanPorMedir);
+                libre = true; RocolaOsMedidaTrabajo.Avisa();
+                Es(Lista(N(1)) && Espera(() => RocolaOsMedidaTrabajo.FaltanPorMedir == 0, 3000), "y medida, ninguna");
+
+                Console.WriteLine("== la piden justo cuando el repaso la toma");
+                ManualResetEventSlim tomada = new ManualResetEventSlim(false);
+                RocolaOsMedidaTrabajo.AlTomar = () => { RocolaOsMedidaTrabajo.AlTomar = null; libre = false; tomada.Set(); Thread.Sleep(200); };
+                libre = true; Repasa(N(2)); RocolaOsMedidaTrabajo.DespiertaFondo();
+                bool sono = tomada.Wait(5000);
+                RocolaOsMedidaTrabajo.PideYa(Pide(N(2)));
+                Es(sono && Lista(N(2), 30000) && !libre, "en el hueco entre tomarla y poder marcarla urgente: se mide igual");
+
+                Console.WriteLine("== la piden justo cuando el repaso la suelta");
+                RocolaOsMedidaTrabajo.SueltaMs = 400;
+                bool pedida = false;
+                RocolaOsMedidaTrabajo.AlSoltar = () => { if (Medida(N(3)) != null || libre) return; RocolaOsMedidaTrabajo.AlSoltar = null; pedida = true; RocolaOsMedidaTrabajo.PideYa(Pide(N(3))); Thread.Sleep(200); };
+                PausaAMedias(N(3));
+                Es(Lista(N(3), 30000) && !libre && pedida, "se mide aunque no este libre");
+                RocolaOsMedidaTrabajo.AlSoltar = null;
+
+                Console.WriteLine("== una que no cabe en un rato libre no estorba siempre");
+                libre = false; Thread.Sleep(300); RocolaOsMedidaTrabajo.SueltaMs = 200;
+                RocolaOsMedidaTrabajo.Repasa(new List<RocolaOsMedidaTrabajo.Pedido> { Pide(N(4)), Pide(N(5)) });
+                int ratos = 0;
+                for (int i = 0; i < 3; i++)
+                {
+                    long s1 = RocolaOsMedidaTrabajo.Sueltas; libre = true; RocolaOsMedidaTrabajo.DespiertaFondo(); RocolaOsMedidaTrabajo.Avisa();
+                    Espera(() => RocolaOsMedidaTrabajo.Trabajando > 0, 5000); Thread.Sleep(150); libre = false;
+                    if (Espera(() => RocolaOsMedidaTrabajo.Sueltas == s1 + 1, 5000)) ratos++;
+                }
+                Es(ratos == 3 && Medida(N(4)) == null && Medida(N(5)) == null && RocolaOsMedidaTrabajo.FaltanPorMedir == 2, "tres ratos cortos: soltada tres veces, no se pierde", "ratos " + ratos + ", faltan " + RocolaOsMedidaTrabajo.FaltanPorMedir);
+                libre = true; RocolaOsMedidaTrabajo.DespiertaFondo();
+                Es(Lista(N(5)) && Medida(N(4)) == null, "a la tercera se va al final: la siguiente rato mide la otra primero");
+                Es(Lista(N(4)), "y despues ella");
+                // con una lista nueva (la de cada hora) tambien va al final
+                Es(RocolaOsMedidaTrabajo.VaAlFinal(N(4)), "en las listas nuevas tambien va al final");
+                RocolaOsMedidaTrabajo.SueltaMs = 60000;
+
+                if (RocolaOsMedidaTrabajo.HilosLibre >= 2)
+                {
+                    Console.WriteLine("== medida_hilos_libre: 1 a media cancion, y de vuelta a 2");
+                    RocolaOsMedidaTrabajo.Permitidos = 2; libre = true; Repasa(N(6), N(7)); RocolaOsMedidaTrabajo.DespiertaFondo();
+                    Espera(() => RocolaOsMedidaTrabajo.Trabajando == 2, 5000); Thread.Sleep(150);
+                    int uno = RocolaOsMedidaTrabajo.LibrePuestos(1);
+                    Es(uno == 1 && Espera(() => RocolaOsMedidaTrabajo.EnPausa == 1 && RocolaOsMedidaTrabajo.Trabajando == 1, 1000), "con 1, el segundo se detiene y el primero sigue", "trabajando " + RocolaOsMedidaTrabajo.Trabajando + ", en pausa " + RocolaOsMedidaTrabajo.EnPausa);
+                    int dos = RocolaOsMedidaTrabajo.LibrePuestos(2); RocolaOsMedidaTrabajo.Avisa();
+                    Es(dos == RocolaOsMedidaTrabajo.HilosLibre && Lista(N(6)) && Lista(N(7)), "con 2 otra vez, acaban las dos");
+                }
+
+                Console.WriteLine("== con todo medido no despiertan cada segundo");
+                Espera(() => RocolaOsMedidaTrabajo.FaltanPorMedir == 0 && RocolaOsMedidaTrabajo.Trabajando == 0, 5000); libre = false; Thread.Sleep(1500);
+                long v0 = RocolaOsMedidaTrabajo.Vueltas; Thread.Sleep(2500); libre = true; Thread.Sleep(2500);
+                Es(RocolaOsMedidaTrabajo.Vueltas - v0 <= 1, "en 5 s, con y sin estar libre, ni una vuelta", (RocolaOsMedidaTrabajo.Vueltas - v0) + " vueltas");
+                w = Stopwatch.StartNew(); Repasa(N(8));
+                Es(Lista(N(8), 8000), "una lista nueva los despierta", w.ElapsedMilliseconds + " ms");
+
+                Console.WriteLine("== huecos esperando: lo que suena se mira, y el archivo se mira otra vez al volver");
+                string[] hu = new string[4];
+                for (int i = 0; i < 4; i++) { hu[i] = Path.Combine(carpeta, "h" + i + ".mp3"); File.Copy(N(i + 1), hu[i], true); }
+                libre = false; int m0 = Volatile.Read(ref RocolaOsHuecos.Mirados);
+                RocolaOsHuecos.Repasa(new List<string> { hu[0], hu[1], hu[2] }); Thread.Sleep(1500);
+                Es(Volatile.Read(ref RocolaOsHuecos.Mirados) == m0, "no libre: el repaso de huecos espera");
+                RocolaOsHuecos.Primero(new List<string> { hu[2] });
+                Es(Espera(() => Volatile.Read(ref RocolaOsHuecos.Mirados) == m0 + 1, 4000), "mientras espera, la que suena se mira");
+                File.SetLastWriteTimeUtc(hu[0], DateTime.UtcNow.AddDays(-3));
+                libre = true;
+                Es(Espera(() => Volatile.Read(ref RocolaOsHuecos.Mirados) == m0 + 3, 8000), "libre: las otras dos, sin repetir la que ya se miro");
+                long tam, fecha; RocolaOsSelloArchivo.Mira(hu[0], out tam, out _, out fecha);
+                string tabla = RocolaOs.Datos("rocola_huecos.txt");
+                Es(Espera(() => File.Exists(tabla) && File.ReadAllLines(tabla).Any(l => l.StartsWith(hu[0] + "\t" + tam + "\t" + fecha + "\t", StringComparison.Ordinal)), 3000), "la apuntada lleva la fecha de despues de esperar");
+                libre = false;
+                RocolaOsHuecos.Primero(new List<string> { hu[3] });
+                Es(Espera(() => Volatile.Read(ref RocolaOsHuecos.Mirados) == m0 + 4, 4000), "con el repaso ya acabado, la que entra tambien se mira");
+                RocolaOsHuecos.Para();
+
+                Console.WriteLine("== un boton de volumen o el celular (Toco): no esta libre");
+                RocolaOsMedidaLibre.Prueba = null;
+                bool antes = RocolaOsMedidaLibre.Ahora(); RocolaOsMedidaLibre.Toco();
+                Es(antes && !RocolaOsMedidaLibre.Ahora(), "Toco cuenta");
+                RocolaOsMedidaLibre.Prueba = () => libre;
 
                 Console.WriteLine("== cerrar con una en pausa");
                 PausaAMedias(S(16));
