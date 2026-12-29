@@ -43,7 +43,7 @@ namespace Rocola
     // UN TRAMO QUE SE PUEDE CAMBIAR MIENTRAS SUENA (ver arriba). 'arma(entrada, primera)': primera = true, al armar la cancion (en el hilo de la
     // pantalla: puede anotar en la receta); false, en el hilo de fondo con los ajustes nuevos (no anota nada). 'firma': un texto corto con los ajustes
     // que usa el tramo; si no cambia, no se arma nada.
-    internal sealed class RocolaOsVivoTramo : ISampleProvider
+    internal sealed class RocolaOsVivoTramo : ILeeArreglo
     {
         private readonly ISampleProvider src;
         private readonly int ch, tasa;
@@ -67,7 +67,7 @@ namespace Rocola
         internal bool HayLista { get { return lista != null; } }
         internal void Mira() { MiraCambio(); }   // (las pruebas)
 
-        internal sealed class Lector : ISampleProvider
+        internal sealed class Lector : ILeeArreglo
         {
             private readonly RocolaOsVivoTramo w;
             internal long Pos;

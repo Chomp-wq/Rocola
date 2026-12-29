@@ -121,7 +121,7 @@ namespace Rocola
     }
 
     // LO QUE SUENA, para la salida de la rocola: la senal entera, en estereo con el mismo en los dos (como suena la B), sin pasar por ninguna cadena
-    internal sealed class RocolaOsBocinasSenalSuena : NAudio.Wave.ISampleProvider
+    internal sealed class RocolaOsBocinasSenalSuena : ILeeArreglo
     {
         private readonly float[] x = RocolaOsBocinasSenal.Todo();
         private readonly NAudio.Wave.WaveFormat formato = NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(RocolaOsBocinasSenal.Tasa, 2);

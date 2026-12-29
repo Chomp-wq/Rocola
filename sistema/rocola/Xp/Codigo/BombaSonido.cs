@@ -37,7 +37,7 @@ using NAudio.Wave;
 
 namespace Rocola
 {
-    internal sealed class BombaSonido : ISampleProvider, IDisposable
+    internal sealed class BombaSonido : ILeeArreglo, IDisposable   // ROCOLA OS g3070: (XP) internal sealed class BombaSonido : ISampleProvider, IDisposable — la lectura de la rocola sobre el mismo arreglo, sin la copia del puente (Plataforma/NAudioXp.cs, ILeeArreglo)
     {
         internal const int ColchonMs = 200;     // lo que el hilo deja hecho por delante
         internal const int TrozoMs = 25;        // lo que lee de una vez

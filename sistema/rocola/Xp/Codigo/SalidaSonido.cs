@@ -116,7 +116,7 @@ namespace Rocola
         }
     }
 
-    internal sealed class FuenteLatenciaAudio : ISampleProvider
+    internal sealed class FuenteLatenciaAudio : ILeeArreglo   // ROCOLA OS g3072: (XP) internal sealed class FuenteLatenciaAudio : ISampleProvider — la lectura de la rocola sobre el mismo arreglo, sin la copia del puente (Plataforma/NAudioXp.cs, ILeeArreglo)
     {
         private readonly ISampleProvider src;
         private readonly PerfilLatenciaAudio perfil;

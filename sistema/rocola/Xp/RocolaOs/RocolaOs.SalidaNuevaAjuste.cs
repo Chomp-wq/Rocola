@@ -15,7 +15,7 @@ using NAudio.Wave;
 
 namespace Rocola
 {
-    internal sealed class SalidaNuevaAjusteAmp : ISampleProvider
+    internal sealed class SalidaNuevaAjusteAmp : ILeeArreglo
     {
         internal const int Tasa = 44100;
         internal const double CicloSeg = 8.0, RafagaSeg = 0.5, Rafaga1En = 3.5, Rafaga2En = 7.5, BordeSeg = 0.01, DuraSeg = 180.0;

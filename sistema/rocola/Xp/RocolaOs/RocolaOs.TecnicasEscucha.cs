@@ -133,7 +133,7 @@ namespace Rocola
             }
             return 0;
         }
-        private sealed class RocolaOsEscuchaOrigen : ISampleProvider
+        private sealed class RocolaOsEscuchaOrigen : ILeeArreglo
         {
             private readonly float[] d; private int p; private readonly WaveFormat f;
             internal RocolaOsEscuchaOrigen(float[] datos, int tasa) { d = datos; f = WaveFormat.CreateIeeeFloatWaveFormat(tasa, 2); }

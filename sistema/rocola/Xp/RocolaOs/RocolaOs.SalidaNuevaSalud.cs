@@ -86,7 +86,7 @@ namespace Rocola
 
     // LA SONORIDAD DE SALIDA DE UNA CANCION (una pieza de paso de la cadena nueva, despues del ecualizador del dueno y antes de la ganancia: lo
     // que sale es lo de aqui mas su ganancia fija; el modo noche, el fundido y el volumen del dueno no cuentan). Solo mide.
-    internal sealed class SalidaNuevaSaludTap : ISampleProvider
+    internal sealed class SalidaNuevaSaludTap : ILeeArreglo
     {
         internal const double MinimoSeg = 30.0, EnteraFraccion = 0.9;
         private readonly ISampleProvider src;
