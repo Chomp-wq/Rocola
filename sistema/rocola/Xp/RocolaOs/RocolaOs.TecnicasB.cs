@@ -220,12 +220,16 @@ namespace Rocola
             {
                 int k = Math.Min(mono.Length, cuadros - c0);
                 int p = offset + 2 * c0;
-                for (int i = 0; i < k; i++) { double v = 0.5 * ((double)buffer[p + 2 * i] + buffer[p + 2 * i + 1]); mono[i] = double.IsFinite(v) ? v : 0.0; }
+                int va = RocolaOsSonVectores.Puede ? Junta(buffer, p, k) : 0;   // (la 67) de dos en dos (RocolaOs.Son67.cs)
+                for (int i = va; i < k; i++) { double v = 0.5 * ((double)buffer[p + 2 * i] + buffer[p + 2 * i + 1]); mono[i] = double.IsFinite(v) ? v : 0.0; }
                 Proceso(mono, k);
-                for (int i = 0; i < k; i++) { float f = (float)mono[i]; buffer[p + 2 * i] = f; buffer[p + 2 * i + 1] = f; }
+                va = RocolaOsSonVectores.Puede ? Reparte(buffer, p, k) : 0;
+                for (int i = va; i < k; i++) { float f = (float)mono[i]; buffer[p + 2 * i] = f; buffer[p + 2 * i + 1] = f; }
             }
             return n;
         }
+        private unsafe int Junta(float[] b, int p, int k) { fixed (float* f = &System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(b)) fixed (double* m = mono) return RocolaOsSonVectores.Junta(f + p, m, k); }
+        private unsafe int Reparte(float[] b, int p, int k) { fixed (float* f = &System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(b)) fixed (double* m = mono) return RocolaOsSonVectores.Reparte(m, f + p, k); }
         // procesa 'n' muestras de mono EN SU LUGAR
         protected abstract void Proceso(double[] x, int n);
         // toma el estado de la pieza de la pista anterior del mismo disco (si cuadra)
