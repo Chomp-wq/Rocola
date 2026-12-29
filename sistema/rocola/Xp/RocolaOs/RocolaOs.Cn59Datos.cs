@@ -16,6 +16,7 @@ namespace Rocola
         internal byte[] Rizo;                                    // RGBA, como el mapa: (R, R sin cuestas, B, B sin cuestas), para rizar las nubes sin doblarlas
         internal byte[] Lactea; internal int LacteaW, LacteaH;   // RGBA
         internal float[] Estrellas; internal int Catalogo, Todas;              // (rumbo, altura, magnitud, color) x estrella; primero las del catalogo
+        internal float[] Rumbos;                                                 // (la 67) hacia donde esta cada una (x, y, z), para saber cuales quedan a la vista
         internal float[] Grandes;                                                // las candidatas a grande o mediana
 
         internal static volatile RocolaOsCnDatos Listos;
@@ -63,8 +64,8 @@ namespace Rocola
                 d.Mapa = Imagen("cn-mapa.png", out d.MapaW, out d.MapaH);
                 d.Rizo = RizoDe(d.Mapa, d.MapaW, d.MapaH);
                 d.Lactea = Imagen("cn-lactea.webp", out d.LacteaW, out d.LacteaH);
-                EstrellasDe(d);
-                d.Grandes = RocolaOsCnGrandes.Arma(d.Estrellas, d.Catalogo);
+                EstrellasDe(d); d.Rumbos = RocolaOsCnLista.RumbosDe(d.Estrellas, d.Todas);
+                d.Grandes = RocolaOsCnGrandes.Arma(d.Estrellas, d.Catalogo); RocolaOsCnRumbos.De(d.Grandes);   // (la 67: hacia donde cae cada una, aqui atras y no al cambiar de patron)
                 Listos = d;
             }
             catch (Exception ex) { Fallo = true; RocolaOs.Falla("cielo nuevo", "abrir sus datos (queda el cielo de antes)", ex); }

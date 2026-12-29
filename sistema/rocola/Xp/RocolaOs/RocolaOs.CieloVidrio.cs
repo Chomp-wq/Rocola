@@ -23,6 +23,7 @@
 //     calmar aqui.
 // Sin ROCOLA_OS o con las seis claves en 0, no se llama a nada de esto y el alfa es el de XP (cintas iguales).
 using System;
+using System.Runtime.Intrinsics;
 using System.Collections.Generic;
 using System.Drawing;
 using SkiaSharp;
@@ -68,9 +69,32 @@ namespace Rocola
 
         // ---- la geometria: un rectangulo de esquinas redondas como contorno (puntos en orden, de la esquina de arriba a la izquierda)
         internal const int SegEsquina = 7;
-        internal static int Contorno(float x, float y, float w, float h, float r, float[] px, float[] py)
+        // (la 67) el coseno y el seno de cada punto de las esquinas: siempre los mismos 32
+        private static readonly float[] esqC = Esquinas(true), esqS = Esquinas(false);
+        private static float[] Esquinas(bool cos)
+        {
+            float[] v = new float[MaxPuntos];
+            for (int e = 0, n = 0; e < 4; e++) for (int k = 0; k <= SegEsquina; k++) { double a0 = Math.PI * (1.0 + e * 0.5), a = a0 + (Math.PI * 0.5) * k / SegEsquina; v[n++] = cos ? (float)Math.Cos(a) : (float)Math.Sin(a); }
+            return v;
+        }
+        internal static unsafe int Contorno(float x, float y, float w, float h, float r, float[] px, float[] py)
         {
             r = Math.Min(r, Math.Min(w, h) * 0.5f);
+            if (r >= 1.2f && px.Length >= MaxPuntos && py.Length >= MaxPuntos)
+            {
+                Vector128<float> vr = Vector128.Create(r);
+                fixed (float* ox = px, oy = py, c = esqC, s = esqS)
+                    for (int e = 0; e < 4; e++)
+                    {
+                        var cx = Vector128.Create((e == 0 || e == 3) ? x + r : x + w - r); var cy = Vector128.Create((e == 0 || e == 1) ? y + r : y + h - r);
+                        for (int k = e * 8; k < e * 8 + 8; k += 4)
+                        {
+                            Vector128.Store(cx + Vector128.Load(c + k) * vr, ox + k);
+                            Vector128.Store(cy + Vector128.Load(s + k) * vr, oy + k);
+                        }
+                    }
+                return MaxPuntos;
+            }
             int seg = r < 1.2f ? 0 : SegEsquina, n = 0;
             for (int esq = 0; esq < 4; esq++)
             {
@@ -208,7 +232,8 @@ namespace Rocola
                 VidrioVtx(ref v[t++], RocolaOsVidrioX[i], RocolaOsVidrioY[i], fx0, fy0, zW, zH, c);
                 VidrioVtx(ref v[t++], RocolaOsVidrioX[j], RocolaOsVidrioY[j], fx0, fy0, zW, zH, c);
             }
-            st.DrawTexturedBatch(tex, v, t / 3);
+            // (la 67) del todo opaca (el reposo asentado): se escribe sin leer lo de abajo. Los mismos puntos y la mitad de memoria de la tarjeta
+            if (c >> 24 == 255) st.RocolaOsVidrioOpaco(tex, v, t / 3); else st.DrawTexturedBatch(tex, v, t / 3);
             return true;
         }
         private static void VidrioVtx(ref Tarjeta.Vtx v, float x, float y, float fx0, float fy0, float zW, float zH, uint c)

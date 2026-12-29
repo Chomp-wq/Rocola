@@ -104,6 +104,13 @@ namespace Rocola
             }
         }
 
+        // (la 67) un vidrio del todo opaco: se escribe sin leer lo que tiene debajo (los mismos puntos y la mitad de memoria de la tarjeta)
+        internal void RocolaOsVidrioOpaco(IntPtr tex, Tarjeta.Vtx[] v, int tris)
+        {
+            if (CintaTarjeta.Graba && CintaTarjeta.Fuera) { DrawQuads(tex, v, tris); return; }
+            if (dev == IntPtr.Zero || lost || tris <= 0) return;
+            Tex(tex); TssModulate(); Blend(1); Draw(v, tris);
+        }
         // DESENFOCA la zona (x, y, w, h) de lo ya pintado en el fondo, en la ranura n. Devuelve la textura desenfocada (cuadrada exacta al 1/4 de la
         // zona; U, V de 0 a 1 son la zona entera), o false si no se puede (sin tarjeta, fuera de la escena, sin memoria: el pintor no pinta el vidrio de
         // detras y la pieza queda como la de XP). Reusa lo hecho si la zona es la misma y hace menos de cadaMs.
@@ -180,6 +187,7 @@ namespace Rocola
             tex = IntPtr.Zero;
             return Ok && gpu.RocolaOsVidrioDesenfoca(n, x, y, w, h, ahoraMs, cadaMs, out tex);
         }
+        internal void RocolaOsVidrioOpaco(IntPtr tex, Tarjeta.Vtx[] v, int tris) { if (Ok && tex != IntPtr.Zero) gpu.RocolaOsVidrioOpaco(tex, v, tris); }
         internal bool RocolaOsVidrioNoPuede { get { return gpu != null && gpu.RocolaOsVidrioNoPuede; } }
         internal string RocolaOsVidrioMotivo { get { return gpu != null ? gpu.RocolaOsVidrioMotivo : ""; } }
     }

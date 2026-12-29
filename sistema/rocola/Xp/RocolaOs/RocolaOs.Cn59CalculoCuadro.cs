@@ -156,7 +156,7 @@ namespace Rocola
             Pon4(c.Ex, Ex, noche, Lk, x.Oscuro);
             Pon4(c.W, C.Ci, C.Ne, C.Ha, ta);
             c.Fase = (float)(2 * a.Fase - 1);
-            Pon4(c.Fa, a.Crece ? 1 : -1, x.Agua, lunaOn * Mez(.55 * Su(5, 16, gl), 1, noche), noche * (1 - .45 * lunaOn * a.Fase));
+            Pon4(c.Fa, a.Crece ? 1 : -1, x.Agua, lunaOn * Mez(.55 * Su(5, 16, gl), 1, noche), noche * (1 - .45 * lunaOn * a.Fase) * RocolaOsCnPatron.Lactea);
             double es_ = Su(.25, 1, noche);
             c.Estrellas = (float)(es_ * (1 - .26 * lunaOn * a.Fase) * (1 - .5 * C.Ne) * (1 + x.Latido));
             c.LunaTapa = lunaOn > 0 ? .052f : 0f;

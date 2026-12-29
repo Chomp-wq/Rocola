@@ -23,22 +23,28 @@ float hb(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fr
 ";
         // (LA y LR: el primer paso hacia la luz y cuanto crece; con 3 pasos tienen que llegar tan lejos como con 4, si no la nube sale gris y sin panza)
         internal static string Fn(int pasos, int luces) { return Ini + Prec + "#define PASOS " + pasos + "\n#define LUCES " + luces + "\n#define LA " + (luces <= 3 ? ".08" : ".05") + "\n#define LR " + (luces <= 3 ? "2.3" : "1.95") + "\n" + Comun + @"
-uniform sampler3D uF,uD;uniform sampler2D uM;uniform vec3 uSol,uLa;uniform vec4 uCl;uniform vec2 uVi;uniform float uJ,uMo,uAl;uniform sampler2D uN;
+uniform sampler3D uF,uD;uniform sampler2D uM;uniform vec3 uSol,uLa;uniform vec4 uCl;uniform vec2 uVi;uniform float uJ,uMo,uAl,uTo;uniform sampler2D uN;
 const float R0=6360.;
-float dens(vec3 p,float h,float lej){vec4 m=textureLod(uM,(p.xz+uVi)/21.,lej*2.);float k=clamp((m.r-(1.-uCl.x))/mix(.36,.5,uCl.y),0.,1.);if(k<=0.)return 0.;
- float y=(h-(m.b-.42)*mix(.10,.34,uCl.y))/mix(mix(.26,1.,k*k*.6+k*.4),1.,uCl.y);if(y>=1.||y<=0.)return 0.;float cu=smoothstep(0.,.07,y)*pow(1.-y,.55),es=smoothstep(0.,.22,y)*smoothstep(1.,.55,y),pr=mix(cu,es,uCl.y);
+// (la 67) lo que no cambia en toda la nube, una vez: el mapa desde donde hay nube (MN), su cuesta y lo que ondula la panza. El paso sin nube en el mapa (casi todos
+// con el cielo despejado) sale en 11 grupos y no en 27: ni mira a que altura va
+float MN,KN,ON;
+float densm(vec3 p,float h,float lej,vec4 m){float k=clamp((m.r-MN)/KN,0.,1.);
+ float y=(h-(m.b-.42)*ON)/mix(mix(.26,1.,k*k*.6+k*.4),1.,uCl.y);if(y>=1.||y<=0.)return 0.;float cu=smoothstep(0.,.07,y)*pow(1.-y,.55),es=smoothstep(0.,.22,y)*smoothstep(1.,.55,y),pr=mix(cu,es,uCl.y);
  float s=texture(uF,vec3((p.xz+uVi*1.06)/4.6,p.y/2.3).xzy).r;float d=s-mix(1.02,mix(.30,.06,uCl.y),sqrt(k)*pr);if(d<=0.)return 0.;
  if(lej<1.){float e=texture(uD,(p+vec3(uVi.x*1.12,-uMo,uVi.y))/vec3(.82)).r;d-=(1.-lej)*mix(e,1.-e,clamp(y*2.6,0.,1.))*.24*(1.-.5*uCl.y);}
  return clamp(d*3.4,0.,1.);}
+float dens(vec3 p,float h,float lej){vec4 m=textureLod(uM,(p.xz+uVi)/21.,lej*2.);if(m.r<=MN)return 0.;return densm(p,h,lej,m);}
 float alto(float r2,float s){return r2/(R0*s+sqrt(R0*R0*s*s+r2));}
 void main(){vec3 v=mira(uv);if(v.y<.004){o=vec4(0);return;}
  float b=uCl.w,g=uCl.z,t0=alto(b*(b+2.*R0),v.y),t1=alto((b+g)*(b+g+2.*R0),v.y);float L=min(t1-t0,mix(9.,15.,uCl.y));if(t0>95.){o=vec4(0);return;}
  float c=dot(v,uSol),f0=mix(hg(c,.72),hg(c,-.18),.32),f1=mix(hg(c,.36),hg(c,-.09),.32),f2=hg(c,.12),st=L/float(PASOS),t=t0+st*fract(hb(gl_FragCoord.xy)+uJ),T=1.,S=0.,A=0.,B=0.,Z=0.;
- vec3 lu=uLa;
- for(int i=0;i<PASOS;i++){vec3 p=v*t;float h=p.y+dot(p.xz,p.xz)/(2.*R0)-b,y=h/g;float d=dens(vec3(p.x,h,p.z),y,clamp((t-14.)/26.,0.,1.));
+ vec3 lu=uLa;MN=1.-uCl.x;KN=mix(.36,.5,uCl.y);ON=mix(.10,.34,uCl.y);
+ // (la 67) con pocas nubes ninguna pasa de uTo del espesor (RocolaOsCnMotor.TopeNube): los pasos de mas arriba daban cero, y no se dan
+ int nn=PASOS;if(uTo<1.){float ba=b+g*uTo;nn=min(PASOS,int(max(0.,alto(ba*(ba+2.*R0),v.y)-t)/st)+2);}
+ for(int i=0;i<nn;i++){vec3 p=v*t;float h=p.y+dot(p.xz,p.xz)/(2.*R0)-b,y=h/g,lj=clamp((t-14.)/26.,0.,1.);vec4 m=textureLod(uM,(p.xz+uVi)/21.,lj*2.);if(m.r>MN){float d=densm(vec3(p.x,h,p.z),y,lj,m);
   if(d>.002){float ta=0.,a=LA,q=0.;for(int j=0;j<LUCES;j++){float w=a*1.15;q+=w*.5;vec3 r=vec3(p.x,h,p.z)+lu*q;ta+=dens(r,r.y/g,1.)*w;q+=w*.5;a*=LR;}
    ta*=26.;float E=f0*exp(-ta)+.55*f1*exp(-ta*.38)+.34*f2*exp(-ta*.13);float ex=d*26.*st,tr=exp(-ex),w=T*(1.-tr);
-   S+=w*E*(1.-.55*exp(-d*9.)*(1.-smoothstep(.2,.95,c)));A+=w*mix(.30,1.,smoothstep(-.05,.8,y))*mix(1.12,.55,d);B+=w*(1.-smoothstep(0.,.35,y));Z+=w*t;T*=tr;if(T<.012){T=0.;break;}}
+   S+=w*E*(1.-.55*exp(-d*9.)*(1.-smoothstep(.2,.95,c)));A+=w*mix(.30,1.,smoothstep(-.05,.8,y))*mix(1.12,.55,d);B+=w*(1.-smoothstep(0.,.35,y));Z+=w*t;T*=tr;if(T<.012){T=0.;break;}}}
   t+=st;}
  float al=1.-T,le=exp(-max(0.,t0-26.)/34.);float ia=1./max(al,1e-4);o=vec4(sqrt(clamp(S*ia/6.,0.,1.)),sqrt(clamp(A*ia,0.,1.)),sqrt(clamp(B*ia,0.,1.)),1.)*al*le;
  // el promedio con la imagen anterior, corrida: cada punto de la nube, donde estaba entonces (lo que no salia en ella, solo lo nuevo)

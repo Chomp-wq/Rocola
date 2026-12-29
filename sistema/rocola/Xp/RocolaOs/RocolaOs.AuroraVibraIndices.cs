@@ -287,17 +287,7 @@ namespace Rocola
                     RocolaOsCuentas.Canales(Vector128.Load(pie + j), out r, out g, out bl); RocolaOsCuentas.Canales(Vector128.Load(punta + j), out r1, out g1, out bl1);
                     r.Store(r0 + j); g.Store(g0 + j); bl.Store(b0 + j); (r1 - r).Store(dr + j); (g1 - g).Store(dg + j); (bl1 - bl).Store(db + j);
                 }
-                for (int b = 0; b < 8; b++)
-                {
-                    Vector128<float> vk = Vector128.Create(k2[b]), vf = Vector128.Create(fase[b]); double* sb = sinT + b * m, cb = cosT + b * m;
-                    for (int j = 0; j < m; j += 4)
-                    {
-                        Vector128<float> a = vk * Vector128.Load(xf + j) + vf;   // (en float, como k2*x + fase)
-                        Vector128<double> s, c;
-                        RocolaOsCuentas.Seno2(Vector128.WidenLower(a), out s, out c); s.Store(sb + j); c.Store(cb + j);
-                        RocolaOsCuentas.Seno2(Vector128.WidenUpper(a), out s, out c); s.Store(sb + j + 2); c.Store(cb + j + 2);
-                    }
-                }
+                VibraSenos(xf, m, segs, paso, k2, fase, sinT, cosT);   // (la 67: con tabla)
                 float nucleoBlanco = RocolaOsCieloFiestas.NucleoBlanco(), calmaL = calma >= 1f ? 1f : calma;
                 Vector128<float> uno = Vector128<float>.One, v255 = Vector128.Create(255f);
                 Vector128<double> margen = Vector128.Create(RocolaOsCuentas.Margen);
@@ -314,7 +304,6 @@ namespace Rocola
                     float luzL = luzArriba < 0f ? luz : luz + (luzArriba - luz) * f;
                     // la onda de esta linea: la suma de las ocho bandas, en su orden
                     double* sd = sdl0 + li * 8, cd = cdl0 + li * 8;
-                    bool duda = false;
                     for (int j = 0; j < m; j += 4)
                     {
                         Vector128<float> sw = Vector128<float>.Zero, malo = Vector128<float>.Zero;
@@ -327,10 +316,9 @@ namespace Rocola
                             malo |= fa ^ fb;
                             sw += Vector128.Create(amp[b]) * fa;
                         }
-                        if (malo.AsInt32() != Vector128<int>.Zero) duda = true;
                         sw.Store(w + j);
+                        if (malo.AsInt32() != Vector128<int>.Zero) RocolaOsVibraOndaExacta(w, j, Math.Min(j + 3, segs), li, amp, fase, k2, paso);   // (la 67: solo esas cuatro columnas)
                     }
-                    if (duda) RocolaOsVibraOndaExacta(w, segs, li, amp, fase, k2, paso);
                     float bn = blanco * nucleoBlanco; if (bn > 1f) bn = 1f;
                     Vector128<float> vF0 = Vector128.Create(f), eje1 = Vector128.Create(ejeY - 1f), eje3 = Vector128.Create(ejeY - 3f), vAm = Vector128.Create(amL), vOnd = Vector128.Create(ond), vBn = Vector128.Create(bn);
                     Vector128<float> vAl = Vector128.Create(al), vCal = Vector128.Create(calmaL), vLuz = Vector128.Create(luzL), vHalo = Vector128.Create(haloA0), vCore = Vector128.Create(coreA0);
@@ -368,10 +356,41 @@ namespace Rocola
         }
         // la onda de una linea con Math.Sin y Math.Cos (la cuenta de la 59): solo si alguna de sus sumas cae justo entre dos floats
         internal static int VibraExactas;   // (pruebas)
-        private static unsafe void RocolaOsVibraOndaExacta(float* w, int segs, int li, float[] amp, float[] fase, float[] k2, int paso)
+        // (la 67) EL SENO Y EL COSENO DE LAS OCHO ONDAS, CON TABLA. El angulo es el FLOAT a = k2*x + fase; k2*x (tambien float) no cambia mientras no cambie la malla: su
+        // seno y su coseno se guardan. Con la fase del cuadro: sen(p + f) por la suma de angulos, y lo que se perdio al redondear a (e = a - p - f, exacto; menos de
+        // una cienmilesima) por su serie: el tercer termino ya no llega a 1e-16. El error queda en 1e-15, como el de Seno2, y cabe en el margen que se comprueba despues.
+        [ThreadStatic] private static double[] vTabS, vTabC; [ThreadStatic] private static float[] vTabP; [ThreadStatic] private static int vTabM, vTabSegs, vTabPaso;
+        private static unsafe void VibraSenos(float* xf, int m, int segs, int paso, float[] k2, float[] fase, double* sinT, double* cosT)
+        {
+            if (vTabP == null || vTabM != m || vTabSegs != segs || vTabPaso != paso)
+            {
+                if (vTabP == null || vTabM != m) { vTabP = new float[8 * m]; vTabS = new double[8 * m]; vTabC = new double[8 * m]; }
+                for (int b = 0; b < 8; b++) for (int j = 0; j < m; j++) { float p = k2[b] * xf[j]; vTabP[b * m + j] = p; vTabS[b * m + j] = Math.Sin((double)p); vTabC[b * m + j] = Math.Cos((double)p); }
+                vTabM = m; vTabSegs = segs; vTabPaso = paso;
+            }
+            Vector128<double> me = Vector128.Create(0.5);
+            fixed (float* p0 = vTabP) fixed (double* s0 = vTabS, c0 = vTabC)
+                for (int b = 0; b < 8; b++)
+                {
+                    (double sf, double cf) = Math.SinCos((double)fase[b]);
+                    Vector128<double> vs = Vector128.Create(sf), vc = Vector128.Create(cf), fd = Vector128.Create((double)fase[b]); Vector128<float> vf = Vector128.Create(fase[b]);
+                    float* pp = p0 + b * m; double* ps = s0 + b * m, pc = c0 + b * m, sb = sinT + b * m, cb = cosT + b * m;
+                    for (int j = 0; j < m; j += 4)
+                    {
+                        Vector128<float> p = Vector128.Load(pp + j), a = p + vf;   // (en float, como k2*x + fase)
+                        Vector128<double> e = (Vector128.WidenLower(a) - Vector128.WidenLower(p)) - fd, s = Vector128.Load(ps + j), c = Vector128.Load(pc + j), h = e * me;
+                        Vector128<double> s1 = s * vc + c * vs, c1 = c * vc - s * vs;
+                        (s1 + e * (c1 - h * s1)).Store(sb + j); (c1 - e * (s1 + h * c1)).Store(cb + j);
+                        e = (Vector128.WidenUpper(a) - Vector128.WidenUpper(p)) - fd; s = Vector128.Load(ps + j + 2); c = Vector128.Load(pc + j + 2); h = e * me;
+                        s1 = s * vc + c * vs; c1 = c * vc - s * vs;
+                        (s1 + e * (c1 - h * s1)).Store(sb + j + 2); (c1 - e * (s1 + h * c1)).Store(cb + j + 2);
+                    }
+                }
+        }
+        private static unsafe void RocolaOsVibraOndaExacta(float* w, int desde, int segs, int li, float[] amp, float[] fase, float[] k2, int paso)
         {
             VibraExactas++;
-            for (int j = 0; j <= segs; j++)
+            for (int j = desde; j <= segs; j++)
             {
                 float x = -8f + j * paso, s = 0f;
                 for (int b = 0; b < 8; b++) { double th = (double)(k2[b] * x + fase[b]); s += amp[b] * (float)(Math.Sin(th) * vCdl[li * 8 + b] + Math.Cos(th) * vSdl[li * 8 + b]); }

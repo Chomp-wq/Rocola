@@ -161,7 +161,7 @@ namespace Rocola
             RocolaOsCieloEscena es = RocolaOsCielo.Escena;
             // (pared, buscador y disco; en el buscador empieza mas arriba, por el renglon de ayuda)
             d.Base = sceneMode >= 1 && sceneMode <= 3 && es.EstadoArriba > h * .5f && es.EstadoArriba < h ? 1f - es.EstadoArriba / h + (sceneMode == 2 ? .045f : 0f) : -1f;
-            d.Modo = sceneMode; d.Dt = (float)RocolaOsCielo.Escena.Dt; d.EnVivo = cnCambio == 1;
+            d.Modo = sceneMode; d.Relevo = RelevoPatron; d.Dt = (float)RocolaOsCielo.Escena.Dt; d.EnVivo = cnCambio == 1;
             if (f != null && !RocolaOsCnMotor.Cubre) { double al, az; RocolaOsAstro.Sol(f.Utc, f.Lat, f.Lon, out al, out az); d.Dia0 = (float)RocolaOsCnAire.Su(-8, 8, al); }
             d.LetrerosK = 0f;
             if (sceneMode == 4)   // la columna de «EN ESTA ROCOLA» (con las mas pedidas en pantalla no)

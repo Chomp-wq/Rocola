@@ -46,14 +46,16 @@ namespace Rocola
             return true;
         }
 
+        private static readonly RocolaOsTablaSenos tabla = new RocolaOsTablaSenos(1.7, 2.9, 17.9, 9.3, 3.7, 1.3, 2.3);   // (la 67) lo que multiplica a la x en cada seno: RocolaOs.AuroraTabla67.cs
         // LA CUENTA. f: 10 filas de m floats (al acabar, las cinco primeras: rayo, altura, alfa, filo y raya); c: las siete franjas, cinco para el suelo y el pie
         private static void Columnas(in GpuAurora au, int puntos, int m, float t, float* fx, double* x, float* v, uint* bas, uint* basPie, uint* flujo, float mezcla, int altoPanel, float* f, uint* c)
         {
             float* rayo = f, altura = f + m, alfa = f + 2 * m, filo = f + 3 * m, raya = f + 4 * m, s0 = f + 5 * m, s1 = f + 6 * m, s2 = f + 7 * m, s3 = f + 8 * m, s4 = f + 9 * m;
             Vector128<float> uno = Vector128<float>.One;
+            tabla.De(x, m);
             if (au.Calma > 0f)   // en reposo manda la forma lenta (AurCalma)
             {
-                RocolaOsCuentas.SenosF(x, 1.7, t * 0.11, s0, m); RocolaOsCuentas.SenosF(x, 2.9, -(t * 0.07), s1, m);
+                tabla.F(x, 0, t * 0.11, s0); tabla.F(x, 1, -(t * 0.07), s1);
                 for (int j = 0; j < m; j++)
                 {
                     float vc = 0.30f + 0.13f * s0[j] + 0.09f * s1[j];
@@ -63,8 +65,7 @@ namespace Rocola
             }
             for (int j = 0; j < m; j++) if (v[j] > 1f) v[j] = 1f;
             // AurOndas
-            RocolaOsCuentas.SenosF(x, 17.9, t * 0.44, s0, m); RocolaOsCuentas.SenosF(x, 9.3, -(t * 0.31), s1, m); RocolaOsCuentas.SenosF(x, 3.7, t * 0.55, s2, m);
-            RocolaOsCuentas.SenosF(x, 1.3, t * 0.13, s3, m); RocolaOsCuentas.SenosF(x, 2.3, -(t * 0.29), s4, m);
+            tabla.F(x, 2, t * 0.44, s0); tabla.F(x, 3, -(t * 0.31), s1); tabla.F(x, 4, t * 0.55, s2); tabla.F(x, 5, t * 0.13, s3); tabla.F(x, 6, -(t * 0.29), s4);
             Vector128<float> vAlto = Vector128.Create(au.Alto), vBase = Vector128.Create(au.BaseY), vFilas = Vector128.Create((float)AurFilas), vPanel = Vector128.Create((float)Math.Max(1, altoPanel));
             Vector128<float> vDim = Vector128.Create(au.Dim), vFiloD = Vector128.Create(au.DimFilo), yPie = Vector128.Create(au.BaseY / Math.Max(1, altoPanel));
             uint* pie = c + (AurFilas + 1 + AurSuelo + 1) * m;
