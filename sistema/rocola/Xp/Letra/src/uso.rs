@@ -23,3 +23,11 @@ pub fn respira() {
     std::thread::sleep(std::time::Duration::from_nanos((hecho * (100 - u) / u).min(60_000_000_000)));
     MARCA.store(cpu_ns(), Relaxed);
 }
+
+extern "C" { fn madvise(p: *mut u8, n: usize, que: i32) -> i32; }
+/// devuelve al sistema las paginas enteras de `x`: ya no se va a leer (quedan ceros)
+pub fn suelta(x: &mut [f32]) {
+    let r = x.as_mut_ptr_range();
+    let (a, z) = ((r.start as usize).next_multiple_of(4096), r.end as usize / 4096 * 4096);
+    if z > a { unsafe { madvise(a as *mut u8, z - a, 4); } } // MADV_DONTNEED
+}

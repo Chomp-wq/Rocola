@@ -17,7 +17,8 @@ si se compila desde aqui (si no, `build.rs` para la compilacion). Sin paquetes d
 - Falla: codigo distinto de 0 y un renglon en el error estandar. Si la entrada calla 2 minutos, sale.
 - Los renglones cuentan en `USADOS/TODOS` por todos los que llegaron.
 
-- `ROCOLA_LETRA_OIDO=ARCHIVO` (lo pone la rocola, en RUN): guarda ahi lo que oyeron las dos redes de la ultima cancion (unos 20 MB) y, si la
+- `ROCOLA_LETRA_OIDO=ARCHIVO` (lo pone la rocola, en RUN): guarda ahi lo que oyeron las dos redes de la ultima cancion (unos 2 MB: las probabilidades y lo
+  fuerte que suena la voz en cada cuadro, no la voz) y, si la
   siguiente vez llegan el mismo sonido y los mismos pedazos, no las vuelve a correr. Sale bit a bit lo mismo. Sin la variable, nada.
 
 ## Que hace
@@ -28,6 +29,11 @@ si se compila desde aqui (si no, `build.rs` para la compilacion). Sin paquetes d
 3. La alinea otra vez, cada verso cerca de su hora ya corrida, y compara cada uno contra otros pedazos de la misma letra; si casi ninguno
    gana, no toca la cancion. Un verso que se va muy lejos no se da (los demas si).
 4. El final de cada renglon se alarga mientras la voz siga sonando.
+
+## Las cuentas
+Las redes corren con los pesos en 8 bits, como vienen, y la entrada en 16 (`src/ent16.rs`): sumas exactas en enteros de 32. En un AMD con XOP (el A4)
+multiplica y suma en una instruccion (`vpmadcswd`); si no la hay, en dos, y sale bit a bit lo mismo. Con `--features pruebas`, `ROCOLA_LETRA_MULT=0|1|2`:
+dos instrucciones, XOP o AVX-VNNI (la misma cuenta que XOP, para probarla en un Intel nuevo).
 
 ## Pruebas
 - `python3 -I pruebas/corta.py` (sin datos de fuera): protocolo y aguante. Dice BIEN o MAL.

@@ -4,8 +4,8 @@
 // bit a bit lo mismo.
 use std::io::{Read, Write};
 
-/// una cancion de unos 8 minutos; las mas largas no se guardan
-const TOPE: usize = 48 << 20;
+/// (20 minutos, lo mas largo que se oye, son 10 MB)
+const TOPE: usize = 12 << 20;
 
 fn mete(h: &mut u64, x: u64) { *h = (*h ^ x).wrapping_mul(0x100_0000_01b3).rotate_left(29); }
 fn sitio() -> Option<std::ffi::OsString> { std::env::var_os("ROCOLA_LETRA_OIDO").filter(|s| !s.is_empty()) }
@@ -26,23 +26,25 @@ pub fn clave(audio: &[f32], voz: &[bool], letra: &[bool]) -> Option<[u64; 4]> {
     Some([audio.len() as u64, voz.len() as u64, a, b])
 }
 
-fn cuantos(f: &mut impl Read, n: usize) -> Option<Vec<f32>> {
-    let mut b = vec![0u8; n * 4];
+fn cuantos(f: &mut impl Read, n: usize) -> Option<Vec<u8>> {
+    let mut b = vec![0u8; n];
     f.read_exact(&mut b).ok()?;
-    Some(b.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
+    Some(b)
 }
 
-/// (probabilidades, voz) si es lo mismo que la vez de antes
-pub fn lee(c: &[u64; 4]) -> Option<(Vec<f32>, Vec<f32>)> {
+/// (probabilidades, lo fuerte que suena la voz en cada cuadro) si es lo mismo que la vez de antes
+pub fn lee(c: &[u64; 4]) -> Option<(Vec<f32>, Vec<f64>)> {
     let mut f = std::fs::File::open(sitio()?).ok()?;
     let mut cab = [0u8; 48];
     f.read_exact(&mut cab).ok()?;
     let n = |i: usize| u64::from_le_bytes(cab[i * 8..i * 8 + 8].try_into().unwrap());
     if (0..4).any(|i| n(i) != c[i]) { return None; }
-    let (nl, nv) = (n(4) as usize, n(5) as usize);
-    // (los tamanos que salen de ese sonido: 72 probabilidades por cuadro y la voz a la mitad)
-    if nv != c[0] as usize / 2 || nl != (nv / 256 + 1) / 3 * 72 || (nl + nv) * 4 > TOPE || f.metadata().ok()?.len() != 48 + 4 * (nl + nv) as u64 { return None; }
-    Some((cuantos(&mut f, nl)?, cuantos(&mut f, nv)?))
+    let (nl, nf) = (n(4) as usize, n(5) as usize);
+    // (los tamanos que salen de ese sonido, con la voz a la mitad: 72 probabilidades por cuadro y una fuerza)
+    let nv = c[0] as usize / 2;
+    if nf != nv.div_ceil(crate::cancion::PORC) || nl != (nv / 256 + 1) / 3 * 72 || nl * 4 + nf * 8 > TOPE || f.metadata().ok()?.len() != 48 + (nl * 4 + nf * 8) as u64 { return None; }
+    let (l, z) = (cuantos(&mut f, nl * 4)?, cuantos(&mut f, nf * 8)?);
+    Some((l.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect(), z.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect()))
 }
 
 /// el de paso
@@ -50,14 +52,15 @@ fn paso(s: &std::ffi::OsStr) -> std::ffi::OsString { let mut t = s.to_owned(); t
 /// no era lo mismo: lo de antes (y uno a medias, si lo cortaron al escribir) se quita ANTES de oir, para no ocupar memoria mientras corren las redes
 pub fn quita() { if let Some(s) = sitio() { for f in [&paso(&s), &s] { let _ = std::fs::remove_file(f); } } }
 
-pub fn guarda(c: &[u64; 4], lp: &[f32], voz: &[f32]) {
+pub fn guarda(c: &[u64; 4], lp: &[f32], fuerza: &[f64]) {
     let Some(s) = sitio() else { return };
-    if (lp.len() + voz.len()) * 4 > TOPE { return; }
+    if lp.len() * 4 + fuerza.len() * 8 > TOPE { return; }
     let t = paso(&s);
     let escribe = || -> std::io::Result<()> {
         let mut f = std::io::BufWriter::with_capacity(1 << 16, std::fs::File::create(&t)?);
-        for x in c.iter().copied().chain([lp.len() as u64, voz.len() as u64]) { f.write_all(&x.to_le_bytes())?; }
-        for x in lp.iter().chain(voz) { f.write_all(&x.to_le_bytes())?; }
+        for x in c.iter().copied().chain([lp.len() as u64, fuerza.len() as u64]) { f.write_all(&x.to_le_bytes())?; }
+        for x in lp { f.write_all(&x.to_le_bytes())?; }
+        for x in fuerza { f.write_all(&x.to_le_bytes())?; }
         f.flush()?;
         std::fs::rename(&t, &s)
     };

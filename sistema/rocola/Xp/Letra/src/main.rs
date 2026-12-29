@@ -1,6 +1,7 @@
 // rocola-letra: pone la hora a cada palabra de la letra oyendo la cancion (todo dentro del ejecutable; el unico archivo es el de oido.rs, si la rocola lo pide).
 mod alinea;
 mod cancion;
+mod ent16;
 mod entrada;
 mod fft;
 mod gemm;
@@ -88,9 +89,8 @@ unsafe fn redes<V: Vx>(x: Vec<f32>, v: &[Verso]) -> (Vec<f32>, Vec<f32>) {
         let p = pesos::Pesos::abre(pesos::VOZ);
         let r = red::Voz::new::<V>(&p);
         drop(p);
-        r.voz::<V>(&x, &quiere)
+        r.voz::<V>(x, &quiere)
     };
-    drop(x);
     let p = pesos::Pesos::abre(pesos::LETRA);
     let r = red::Letra::new::<V>(&p);
     drop(p);
@@ -138,31 +138,34 @@ fn trabaja(p: entrada::Pedido) -> String {
 
 fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
     #[allow(unused_mut)]
-    let (mut lp, mut voz): (Vec<f32>, Vec<f32>) = (Vec::new(), Vec::new());
+    let (mut lp, mut fuerza): (Vec<f32>, Vec<f64>) = (Vec::new(), Vec::new());
     #[cfg(feature = "pruebas")]
     if let Some(f) = de_prueba("ROCOLA_LETRA_LP_LEE") {
         let lee = |f: &str| std::fs::read(f).map(|b| b.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect::<Vec<f32>>());
         lp = lee(&f).unwrap();
-        voz = lee(&format!("{f}.voz")).unwrap_or_else(|_| vec![0.0; audio.len() / 2]);
+        fuerza = cancion::fuerza(&lee(&format!("{f}.voz")).unwrap_or_else(|_| vec![0.0; audio.len() / 2]));
     }
     if lp.is_empty() {
         #[allow(unused_mut)]
         let mut ancho4 = angosto();
+        ent16::escoge();
         #[cfg(feature = "pruebas")]
         if let Some(a) = de_prueba("ROCOLA_LETRA_ANCHO") { ancho4 = a == "4"; }
         // (lo mismo que la vez de antes: el mismo sonido y los mismos pedazos que oirian las dos redes; no se vuelven a correr)
         let clave = oido::clave(&audio, &cuadros_voz(audio.len(), v), &red::trozos_letra(audio.len() / 2, |t| hace(v, t as f64 * RES)));
         if let Some(x) = clave.as_ref().and_then(oido::lee) {
-            (lp, voz) = x;
+            (lp, fuerza) = x;
         } else {
             oido::quita();
+            let voz;
             (lp, voz) = unsafe { if ancho4 { redes4(audio, v) } else { redes8(audio, v) } };
-            if let Some(c) = &clave { oido::guarda(c, &lp, &voz); }
-        }
-        #[cfg(feature = "pruebas")]
-        if let Some(f) = de_prueba("ROCOLA_LETRA_LP_GUARDA") {
-            std::fs::write(format!("{f}.voz"), voz.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
-            std::fs::write(f, lp.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+            fuerza = cancion::fuerza(&voz);
+            if let Some(c) = &clave { oido::guarda(c, &lp, &fuerza); }
+            #[cfg(feature = "pruebas")]
+            if let Some(f) = de_prueba("ROCOLA_LETRA_LP_GUARDA") {
+                std::fs::write(format!("{f}.voz"), voz.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+                std::fs::write(f, lp.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+            }
         }
     }
     let mx = alinea::maximos(&lp);
@@ -226,7 +229,7 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
         let sig = (i + 1..v.len()).find_map(|k| primero(&s.t[k]));
         let (a, ultimo) = (primero(&s.t[i]).unwrap_or(v[i].ini), o[i].as_ref().unwrap().ultimo);
         let tope = sig.map_or(f64::MAX, |x| x);
-        let mut f = cancion::acaba(&voz, a, ultimo, tope);
+        let mut f = cancion::acaba(&fuerza, a, ultimo, tope);
         // (el que sigue, si no se oyo, puede venir con hora de despues del final de la cancion)
         if let Some(x) = sig { if x - f < 0.3 && x > a { f = x.min(mx.len() as f64 * RES).max(f); } }
         s.fin[i] = f;
