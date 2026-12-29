@@ -36,6 +36,34 @@ if [ -f "$F" ]; then
 fi
 # LA TARJETA DEL HDMI, ENTERA (7-11-2026: en el A4 se eligio «HDA ATI HDMI»: con el controlador generico su salida no se llama «HDMI»):
 # se reconoce tambien por el nombre de la tarjeta (/proc/asound/cards), su id, su codec o sus ELD (solo las salidas HDMI/DP los tienen)
+# (la 67, arranque) EL CASO DEL BAR SIN ABRIR PROGRAMAS: una tarjeta USB sin nada de HDMI (ni en su nombre, ni en /proc/asound/cards, ni codec#* ni eld#*): la
+# primera por numero, y de ella la primera salida cuyo «info» no diga HDMI. Es lo mismo que contesta «primera usb» de abajo (que abria 38 procesos: unos 0,15 s del A4 al
+# prender y en cada reapertura); ante cualquier otra cosa no contesta y decide lo de abajo, como siempre.
+con_hdmi() { case "$1" in *[Hh][Dd][Mm][Ii]*|*[Dd][Ii][Ss][Pp][Ll][Aa][Yy][Pp][Oo][Rr][Tt]*) return 0 ;; esac; return 1; }
+usb_facil() {
+	t=0; while [ $t -lt 10 ]; do   # (de 10 en adelante, lo de abajo)
+		if [ -e "$R/card$t/usbid" ]; then
+			i=; { read -r i < "$R/card$t/id"; } 2>/dev/null; con_hdmi "$i" && return 1
+			while IFS= read -r l; do case "$l" in " $t ["*) con_hdmi "$l" && return 1 ;; esac; :; done 2>/dev/null < "$R/cards" || return 1
+			for x in "$R/card$t"/codec#* "$R/card$t"/eld#*; do [ -e "$x" ] && return 1; done
+			p=0; while [ $p -lt 10 ]; do
+				if [ -e "$R/card$t/pcm${p}p" ]; then
+					m=; while IFS= read -r l; do con_hdmi "$l" && m=1; :; done 2>/dev/null < "$R/card$t/pcm${p}p/info" || return 1
+					[ -n "$m" ] || sale "$1" "$t" "$p"
+				fi
+				p=$((p + 1))
+			done
+			return 1
+		elif [ -e "$R/card$t" ]; then
+			# (una USB sin «usbid»: las de abajo la reconocen por su nombre)
+			i=; { read -r i < "$R/card$t/id"; } 2>/dev/null; case "$i" in *[Uu][Ss][Bb]*) return 1 ;; esac
+			while IFS= read -r l; do case "$l" in " $t ["*[Uu][Ss][Bb]*) return 1 ;; esac; :; done 2>/dev/null < "$R/cards" || return 1
+		fi
+		t=$((t + 1))
+	done
+	return 1
+}
+[ "$NUEVA" = 1 ] && [ -r "$R/cards" ] && usb_facil "$1"
 es_hdmi() {
 	grep -qiE "^ *$1 \[.*(HDMI|DisplayPort)" "$R/cards" 2>/dev/null && return 0
 	grep -qiE 'HDMI|DisplayPort' "$R/card$1/id" 2>/dev/null && return 0
