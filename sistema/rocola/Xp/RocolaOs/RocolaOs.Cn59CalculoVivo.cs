@@ -93,7 +93,9 @@ namespace Rocola
             c.GasA[3] = (float)(Mez(.30, .55 + .75 * fz * r + .55 * golpe, w) * kg);
             c.GasB[3] = (float)(Mez(.22, .45 + .7 * fz * r + 1.05 * golpe, w) * kg);
             ritmo = 1.15 * (.42 + .58 * (1 - dia)) * calma;
-            latido = .55 * golpe * calma * w;
+            RocolaOsCnPatron.Musica = (float)w;   // (la 67: mas limpio con musica)
+            c.GasA[3] *= (float)RocolaOsCnPatron.Gas; c.GasB[3] *= (float)RocolaOsCnPatron.Gas;
+            latido = .55 * golpe * calma * w * RocolaOsCnPatron.Pulso;
         }
 
         // EL CUADRO (una vez por cuadro, en el hilo de la pantalla, despues de RocolaOsCielo.Cuadro)

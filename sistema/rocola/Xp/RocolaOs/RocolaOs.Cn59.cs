@@ -83,7 +83,9 @@ namespace Rocola
                     RocolaOsClave.SiNo(Clave, true, true, "estilo del cielo (1: el nuevo; 0: el anterior)"),
                     RocolaOsClave.SiNo(ClaveLuz, true, true, "la luz del cielo sobre los discos, el vidrio, la estrella y los adornos"),
                     RocolaOsClave.Entero(ClaveNivel, 0, 0, 3, true, "que tan detallado: 0 el que mide la rocola, 1 ligero, 2 medio, 3 alto"),
-                    RocolaOsClave.SiNo(RocolaOsCnGrandes.Clave, true, true, "estrellas grandes que siguen la musica (solo con el estilo nuevo)") },
+                    RocolaOsClave.SiNo(RocolaOsCnGrandes.Clave, true, true, "estrellas grandes que siguen la musica (solo con el estilo nuevo)"),
+                    RocolaOsClave.SiNo(RocolaOsCnPatron.Clave, true, true, "otras estrellas cada minuto, con pocas grandes y separadas (solo con el estilo nuevo)"),
+                    RocolaOsClave.Entero(RocolaOsCnPatron.ClaveLimpio, 1, 0, 2, true, "el cielo mientras suena musica: 0 como en la 66, 1 mas limpio, 2 el mas limpio") },
                 Latido = f => Lee(),
             });
         }
@@ -93,6 +95,7 @@ namespace Rocola
             Leido = RocolaOs.Activo;
             Encendido = RocolaOs.Activo && RocolaOs.AjusteSiNo(Clave); LuzEncendida = RocolaOs.AjusteSiNo(ClaveLuz); NivelPedido = RocolaOs.AjusteEntero(ClaveNivel);
             RocolaOsCnGrandes.Encendido = RocolaOs.AjusteSiNo(RocolaOsCnGrandes.Clave);
+            RocolaOsCnPatron.Encendido = RocolaOs.AjusteSiNo(RocolaOsCnPatron.Clave); RocolaOsCnPatron.Limpio = RocolaOs.AjusteEntero(RocolaOsCnPatron.ClaveLimpio);
         }
     }
 }

@@ -25,7 +25,7 @@ namespace Rocola
             internal uint Fondo; internal int W, H;                     // el fondo (framebuffer) y su medida
             internal Tarjeta.Vtx[] Trozos; internal int Vertices;       // la pantalla menos las portadas
             internal uint LunaTex; internal float LunaU, LunaV, LunaEscala, Oro;
-            internal int Modo; internal float Dt;
+            internal int Modo, Relevo; internal float Dt;
             internal float Base;   // (uv desde abajo) por debajo van las letras sin vidrio: el cielo se oscurece; -1 nada
             internal float Dia0;   // cuanto es de dia (0 a 1), para el degradado del arranque
             internal bool EnVivo;  // se viene del estilo anterior con la rocola andando: sin degradado (el anterior se sigue viendo hasta que este lista)
@@ -50,7 +50,8 @@ namespace Rocola
         private static bool sinLetras;                 // ni el de estirar con letras: ese cielo se estira entero con el programa completo
         internal const int Programas = 3 + NVariantes + 8;
         private static uint vboGr;
-        private static int nGrandes;
+        private static int nGrandes, nCatalogo;
+        private static readonly uint[] vboPat = new uint[2];   // (la 67) las escogidas del patron de ahora y del de antes
         private static uint texF, texD, texM, texRz, texVL, vboE, texGr, fboGr;
         private static readonly uint[] texN = new uint[2], fboN = new uint[2];   // la imagen de nubes que se ve (iN) y la que se esta pintando
         private static readonly uint[] texB = new uint[4], texC = new uint[3], fboC = new uint[3];
@@ -126,6 +127,8 @@ namespace Rocola
             for (int i = 0; i < 4; i++) { Borra(ref texB[i]); verB[i] = 0; }
             if (vboE != 0) { uint b = vboE; GlMas.DeleteBuffers(1, &b); vboE = 0; }
             if (vboGr != 0) { uint b = vboGr; GlMas.DeleteBuffers(1, &b); vboGr = 0; }
+            for (int i = 0; i < 2; i++) if (vboPat[i] != 0) { uint b = vboPat[i]; GlMas.DeleteBuffers(1, &b); vboPat[i] = 0; }
+            RocolaOsCnPatron.Olvida();
             subidos = 0; libres = aplazado = 0; lunaVe = 0f;
         }
 
@@ -284,7 +287,8 @@ namespace Rocola
                     fixed (float* p = d.Estrellas) GL.BufferData(GL.ARRAY_BUFFER, (IntPtr)(d.Todas * 16), p, GlMas.STATIC_DRAW);
                     uint g; GL.GenBuffers(1, &g); vboGr = g; GL.BindBuffer(GL.ARRAY_BUFFER, g);
                     fixed (float* p = d.Grandes) GL.BufferData(GL.ARRAY_BUFFER, (IntPtr)(d.Grandes.Length * 4), p, GlMas.STATIC_DRAW);
-                    nGrandes = d.Grandes.Length / 4; RocolaOsCnGrandes.Olvida();
+                    nGrandes = d.Grandes.Length / 4; nCatalogo = d.Catalogo; RocolaOsCnGrandes.Olvida(); RocolaOsCnPatron.Olvida();
+                    for (int i = 0; i < 2; i++) { uint q; GL.GenBuffers(1, &q); vboPat[i] = q; GL.BindBuffer(GL.ARRAY_BUFFER, q); GL.BufferData(GL.ARRAY_BUFFER, (IntPtr)(RocolaOsCnPatron.Tope * 16), null, GlMas.DYNAMIC_DRAW); }
                     GL.BindBuffer(GL.ARRAY_BUFFER, 0);
                     break;
                 default:
@@ -660,9 +664,10 @@ namespace Rocola
                 GlMas.Uniform4f(e.U("uAl"), c.LunaXy[0], c.LunaXy[1], c.LunaTapa, d.W / (float)d.H);
                 GL.BindBuffer(GL.ARRAY_BUFFER, vboE);
                 GL.VertexAttribPointer(0, 4, GL.FLOAT, 0, 16, IntPtr.Zero);
-                GL.DrawArrays(GlMas.POINTS, 0, nEstrellas);
+                if (!RocolaOsCnPatron.Encendido) GL.DrawArrays(GlMas.POINTS, 0, nEstrellas);
+                else LasDelPatron(d, c, e, entra);
                 GL.BindBuffer(GL.ARRAY_BUFFER, 0);
-                if (RocolaOsCnGrandes.Encendido && progGr != null) LasGrandes(d, c, entra);
+                if (RocolaOsCnGrandes.Encendido && progGr != null) { if (RocolaOsCnPatron.Encendido) LasEscogidas(d, c, entra); else LasGrandes(d, c, entra); }
             }
             GL.Disable(GL.BLEND);
         }
@@ -682,6 +687,39 @@ namespace Rocola
             GL.VertexAttribPointer(0, 4, GL.FLOAT, 0, 16, IntPtr.Zero);
             GL.DrawArrays(GlMas.POINTS, 0, nGrandes);
             GL.BindBuffer(GL.ARRAY_BUFFER, 0);
+        }
+        // (la 67) el polvo en su sitio; las del catalogo, con el giro de este minuto (y las de antes mientras se funden)
+        private static void LasDelPatron(in Dado d, RocolaOsCnCuadro c, Prog e, float entra)
+        {
+            GL.DrawArrays(GlMas.POINTS, nCatalogo, nEstrellas - nCatalogo);
+            RocolaOsCnPatron.Relevo = d.Relevo;
+            RocolaOsCnPatron.Paso(RocolaOsCnDatos.Listos.Grandes, c.In, c.Cam, d.Dt);
+            float k = RocolaOsCnPatron.Suave(RocolaOsCnPatron.Va), cf = RocolaOsCnCalma.Fina(c.Calma) * entra;
+            if (k < 1f) { M3(e, "uIn", RocolaOsCnPatron.Antes.In); GL.Uniform1f(e.U("uCf"), cf * (1f - k)); GL.DrawArrays(GlMas.POINTS, 0, nCatalogo); }
+            if (k > 0f) { M3(e, "uIn", RocolaOsCnPatron.Ahora.In); GL.Uniform1f(e.U("uCf"), cf * k); GL.DrawArrays(GlMas.POINTS, 0, nCatalogo); }
+        }
+        private static void LasEscogidas(in Dado d, RocolaOsCnCuadro c, float entra)
+        {
+            Prog g = progGr;
+            GL.UseProgram(g.P); Camara(g, c); Corrida(g, c);
+            GlMas.Uniform4f(g.U("uS"), (float)(c.T % 4096), c.Estrellas, d.W / 1280f, d.Base);
+            GL.Uniform1f(g.U("uTop"), modo == 1 ? 1f : 0f); Letreros(g, d); GL.Uniform1f(g.U("uTa"), c.W[3]);
+            GlMas.Uniform4f(g.U("uAl"), c.LunaXy[0], c.LunaXy[1], c.LunaTapa, d.W / (float)d.H);
+            GlMas.Uniform4f(g.U("uMs"), RocolaOsCnGrandes.Graves, RocolaOsCnGrandes.Agudos * (float)RocolaOsCnPatron.Pulso, RocolaOsCnPatron.CorteG, RocolaOsCnPatron.CorteM);
+            V4(g, "uGe", RocolaOsCnGrandes.Genero); V4(g, "uPo", RocolaOsCnGrandes.Portada);
+            float k = RocolaOsCnPatron.Suave(RocolaOsCnPatron.Va);
+            if (k < 1f) Escogidas(g, RocolaOsCnPatron.Antes, c.Calma * entra * (1f - k));
+            if (k > 0f) Escogidas(g, RocolaOsCnPatron.Ahora, c.Calma * entra * k);
+            GL.BindBuffer(GL.ARRAY_BUFFER, 0);
+        }
+        private static void Escogidas(Prog g, RocolaOsCnPatron.Uno u, float cf)
+        {
+            if (u.N == 0) return;
+            M3(g, "uIn", u.In); GL.Uniform1f(g.U("uCf"), cf);
+            GL.BindBuffer(GL.ARRAY_BUFFER, vboPat[u.Lugar]);
+            if (u.Subir) { u.Subir = false; fixed (float* p = u.Sale) GL.BufferData(GL.ARRAY_BUFFER, (IntPtr)(RocolaOsCnPatron.Tope * 16), p, GlMas.DYNAMIC_DRAW); }
+            GL.VertexAttribPointer(0, 4, GL.FLOAT, 0, 16, IntPtr.Zero);
+            GL.DrawArrays(GlMas.POINTS, 0, u.N);
         }
         private static void Cuadrito(float* q, float x0, float y0, float x1, float y1)
         {
