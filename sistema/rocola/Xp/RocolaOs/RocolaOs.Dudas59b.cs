@@ -257,6 +257,7 @@ namespace Rocola
         }
 
         private int rocolaOsD59bCuantos; private Album rocolaOsD59bPrimero, rocolaOsD59bUltimo;
+        private Thread rocolaOsD59bHilo;   // (la 68) el que limpia los titulos de esta biblioteca: el orden del buscador lo espera
         // si la biblioteca es otra, se copia la LISTA de discos; los nombres se sacan y se limpian en un hilo de fondo
         internal void RocolaOsD59bTitulos()
         {
@@ -265,7 +266,7 @@ namespace Rocola
             if (n == 0 || (n == rocolaOsD59bCuantos && ReferenceEquals(albums[0], rocolaOsD59bPrimero) && ReferenceEquals(albums[n - 1], rocolaOsD59bUltimo))) return;
             rocolaOsD59bCuantos = n; rocolaOsD59bPrimero = albums[0]; rocolaOsD59bUltimo = albums[n - 1];
             Album[] copia = albums.ToArray();
-            RocolaOs.Hilo("dudas59-titulos", delegate
+            rocolaOsD59bHilo = RocolaOs.Hilo("dudas59-titulos", delegate
             {
                 var discos = new List<string[]>(copia.Length * 2);
                 foreach (Album a in copia)

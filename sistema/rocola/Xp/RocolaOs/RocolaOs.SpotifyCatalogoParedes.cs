@@ -162,7 +162,7 @@ namespace Rocola
             if (!RocolaOs.Encendida("spotify")) return;
             HashSet<string> h; Dictionary<string, HashSet<string>> dd; RocolaOsSpTuyosCuenta(foto, out h, out dd);
             Dictionary<string, string> d = RocolaOsSpClavesDe(h);
-            RocolaOs.Encarga("spotify_catalogo:tuyos", delegate
+            (RocolaOsB2Encarga ?? RocolaOs.Encarga)("spotify_catalogo:tuyos", delegate
             {
                 if (libBuilding || !ReferenceEquals(albums, de) || de.Count != foto.Length) return;
                 if (rocolaOsSpTuyos != null && rocolaOsSpTuyosDe == de.Count && ReferenceEquals(rocolaOsSpTuyosLista, de)) return;

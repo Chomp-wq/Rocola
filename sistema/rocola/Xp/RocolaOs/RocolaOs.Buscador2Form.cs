@@ -62,7 +62,7 @@ namespace Rocola
             if (!RocolaOs.Activo || !RocolaOsBuscador2.Activa) return;
             SearchItem[] foto = searchIndex.ToArray();
             int ver = Volatile.Read(ref rocolaOsB2Ver);
-            List<Album> tusDiscos = albums; Album[] fotoDiscos = libBuilding || tusDiscos == null ? null : tusDiscos.ToArray();   // (la 68) para contar tus artistas de fondo
+            List<Album> tusDiscos = albums; Album[] fotoDiscos = tusDiscos == null ? null : tusDiscos.ToArray();   // (la 68) para contar tus artistas de fondo (aqui la lista es de este hilo: al prender libBuilding sigue puesto)
             RocolaOs.Hilo("buscador2-indice", delegate
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -93,10 +93,10 @@ namespace Rocola
                 RocolaOs.Encarga("buscador2-fama", delegate { if (rocolaOsB2Listo && ReferenceEquals(rocolaOsB2Ix, ix)) RocolaOsB2Fama(ix, false); });
                 // (d60) y se guarda para la proxima vez (al final: ya se puede buscar), si la biblioteca es la misma con la que se armo (otro hilo pudo cambiar un texto entre medias)
                 if (!leido && clave != null && ver == Volatile.Read(ref rocolaOsB2Ver) && RocolaOsB2Clave(foto).AsSpan().SequenceEqual(clave)) RocolaOsBuscador2Musica.Guarda(guardado, clave, ix);
+                // (la 68) tus artistas para lo de Spotify, ya contados (con el indice listo y sin retrasarlo); la pantalla los toma cuando las listas ya estan publicadas
+                try { if (fotoDiscos != null && RocolaOsB2EsperaListas(ver)) RocolaOsSpTuyosAdelanta(fotoDiscos, tusDiscos); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "contar tus artistas de antemano (se cuentan al pedirlos)", ex); }
                 // (la 68) y al final de todo, el desempate por nombre ya ordenado (mientras tanto se comparan los nombres, como antes)
                 try { RocolaOsB2Ordena(ix, foto, porRuta, ver); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "ordenar los nombres (se comparan al buscar)", ex); }
-                // (la 68) tus artistas para lo de Spotify, ya contados (con el indice listo y sin retrasarlo)
-                try { if (fotoDiscos != null) RocolaOsSpTuyosAdelanta(fotoDiscos, tusDiscos); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "contar tus artistas de antemano (se cuentan al pedirlos)", ex); }
             });
         }
 
