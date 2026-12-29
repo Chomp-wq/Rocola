@@ -33,7 +33,7 @@ namespace Rocola
         private TfAdelanto68 tfAdelanto68;                 // (solo el hilo de la pantalla: lo pone y lo quita la orden que corre)
         internal void TfAdelantoPon(object a) { tfAdelanto68 = a as TfAdelanto68; }
         internal static long TfAdelantosUsados, TfAdelantosNo;   // (pruebas y medidas) cuantas busquedas trajo hechas el servidor y cuantas hizo la pantalla
-        private readonly object tfGemeloCj = new object(); private B2Indice tfGemelo, tfGemeloDe;   // (con tfGemeloCj) el del celular
+        private static readonly object tfGemeloCj = new object(); private B2Indice tfGemelo, tfGemeloDe;   // (con tfGemeloCj) el del celular
         private TfAdelanto68 tfAdelantoAntes;   // (con tfGemeloCj) la misma pregunta otra vez, mientras Spotify contesta
 
         // en el hilo del servidor del telefono. null: nada que adelantar (o no se pudo): la pantalla busca como siempre
