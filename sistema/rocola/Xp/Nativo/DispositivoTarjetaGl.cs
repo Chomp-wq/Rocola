@@ -117,7 +117,7 @@ namespace Rocola
         private bool EmpiezaEscena()
         {
             TexturasGl.BorraPendientes();
-            RocolaOsHuecoQuita();   // (la 68: un cuadro abandonado)
+            RocolaOsHuecoFuera();   // (la 68: un cuadro abandonado. Solo se quita de OpenGL: lo PEDIDO para este cuadro llega de antes de abrirlo)
             TrazaTarjeta.Cuadro(PantallaTarjeta.AhoraMs);
             if (generacionVista != PantallaTarjeta.Generacion) RestauraGl();
             if (pruebaSinPintar) { GL.ClearColor(1f, 0f, 1f, 1f); GL.Clear(0x4000); }
