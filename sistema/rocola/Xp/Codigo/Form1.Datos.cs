@@ -1257,7 +1257,7 @@ namespace Rocola
         {
             if (gen != durScanGen) return;
             bool cambia = AplicaTintesNuevos(letras, etiquetas, discos, etDiscos);
-            if (cambia) RecalculaGenerosArtista();   // no reconstruir filtros con votos repetidos
+            if (cambia && !RocolaOsVotosSolo()) RecalculaGenerosArtista();   // ROCOLA OS g4001: (XP) if (cambia) RecalculaGenerosArtista();   // no reconstruir filtros con votos repetidos — (la 68) solo se vuelven a contar los artistas de los discos que cambiaron (RocolaOs.VotosSolo.cs)
             if (ultimo) { tintesPend = false; GuardaTintes(firma); }   // el paseo termino   // ROCOLA OS g599: (XP) if (ultimo) { tintesPend = false; GuardaTintes(firma); ActualizaGenerosIa(true); }   // el paseo termino: los generos interpretados, ya completos, para la IA — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
             if (cambia) RecalculaLetras();
         }

@@ -162,12 +162,40 @@ namespace Rocola
             P68Si("textos y claves al pedirlos: " + lista.Count + " cosas en 3 hilos a la vez, " + malas + " distintas de la cuenta de siempre", malas == 0 && lista.Count > 10000);
         }
 
+        // los generos de cada artista contando solo lo de cada tanda = contando todo (artistas con muchos discos, con mayusculas distintas, carpetas sin artista)
+        private static void P68Votos()
+        {
+            string[] gen = { "Banda", "Balada", "Rock", "Pop", "Cumbia", "Salsa", "" };
+            Random r = new Random(21); Form1 f = P68Forma(); List<Album> discos = P68Discos(7, 3000);
+            foreach (Album a in discos) { if (r.Next(9) == 0) a.Artist = a.Artist.ToUpperInvariant(); else if (r.Next(40) == 0) a.Artist = ""; }
+            P65Pon(f, "albums", discos); P65Pon(f, "artistTag", new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)); P65Pon(f, "discTag", new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+            P65Pon(f, "letterTag", new Dictionary<char, string>()); P65Pon(f, "rocolaOsVsNuevos", new List<string>());
+            P65Pon(f, "rocolaOsVotos", Activator.CreateInstance(typeof(Dictionary<string, Dictionary<string, int>>), StringComparer.OrdinalIgnoreCase)); P65Pon(f, "rocolaOsVotosDe", new List<Dictionary<string, int>>());
+            int tandas = 0, solas = 0, malas = 0;
+            for (int v = 0; v < 600; v++)
+            {
+                int n = 1 + r.Next(v < 20 ? 200 : 12);
+                string[] d = new string[n], e = new string[n];
+                for (int i = 0; i < n; i++) { d[i] = r.Next(30) == 0 ? "/m/no esta " + i : discos[r.Next(v % 7 == 0 ? 60 : discos.Count)].Folder; e[i] = gen[r.Next(gen.Length)]; }
+                if (!f.AplicaTintesNuevos(new char[0], new string[0], d, e)) continue;
+                tandas++;
+                if (f.RocolaOsVotosSolo()) solas++; else f.RecalculaGenerosArtista();
+                Dictionary<string, string> solo = new Dictionary<string, string>(f.artistTag, StringComparer.OrdinalIgnoreCase);
+                f.RecalculaGenerosArtista();
+                bool igual = solo.Count == f.artistTag.Count; if (igual) foreach (KeyValuePair<string, string> kv in f.artistTag) { string x; if (!solo.TryGetValue(kv.Key, out x) || x != kv.Value) { igual = false; break; } }
+                if (!igual) malas++;
+                f.artistTag.Clear(); foreach (KeyValuePair<string, string> kv in solo) f.artistTag[kv.Key] = kv.Value;   // (se sigue con lo que dejo la de solo)
+            }
+            P68Si("genero de cada artista contando solo la tanda: " + tandas + " tandas (" + solas + " sin contar todo), " + malas + " distintas; " + f.artistTag.Count + " artistas con genero", malas == 0 && solas > tandas / 2 && f.artistTag.Count > 100);
+        }
+
         internal static int RocolaOsBus68Probar(string[] args)
         {
             RocolaOsBuscador2Apodos.SinArchivo = true;
             Directory.CreateDirectory(RocolaOs.Run("rocola-xp/spotify/portadas"));
             RocolaOsBusca65.PruebaMejor = true; RocolaOsBusca65.PruebaFiltros = true;
             P68Perezoso();
+            P68Votos();
             Form1 f = P68Forma(); List<Album> discos = P68Discos(1, 2500);
             f.artistCounts["Mijares"] = 40; foreach (Album a in discos) if (a.Tracks[0].Path.Length % 7 == 0) f.songCounts[a.Tracks[0].Path] = a.Tracks.Count;
             B2Indice ix = P68Arma(f, discos);

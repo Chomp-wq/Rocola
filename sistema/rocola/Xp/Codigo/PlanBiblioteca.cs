@@ -183,7 +183,7 @@ namespace Rocola
             {
                 string antes;
                 if (discTag.TryGetValue(discos[i], out antes) && antes == etDiscos[i]) continue;
-                discTag[discos[i]] = etDiscos[i]; cambio = true;
+                discTag[discos[i]] = etDiscos[i]; cambio = true; RocolaOsVsAnota(discos[i]);   // ROCOLA OS g4003: (XP) discTag[discos[i]] = etDiscos[i]; cambio = true; — (la 68) que disco cambio (RocolaOs.VotosSolo.cs)
             }
             return cambio;
         }
