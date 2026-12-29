@@ -274,9 +274,14 @@ namespace Rocola
         {
             HashSet<string> tuyos = RocolaOsSpotifyTuyos();
             if (rocolaOsSpTuyosClaves != null && ReferenceEquals(rocolaOsSpTuyosClavesDe, tuyos)) return rocolaOsSpTuyosClaves;
+            Dictionary<string, string> d = RocolaOsSpClavesDe(tuyos);
+            rocolaOsSpTuyosClaves = d; rocolaOsSpTuyosClavesDe = tuyos;
+            return d;
+        }
+        private static Dictionary<string, string> RocolaOsSpClavesDe(HashSet<string> tuyos)
+        {
             Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string nn in tuyos) { string k = RocolaOsSpClaveArtista(nn); if (k.Length > 0 && !d.ContainsKey(k)) d[k] = nn; }
-            rocolaOsSpTuyosClaves = d; rocolaOsSpTuyosClavesDe = tuyos;
             return d;
         }
 
