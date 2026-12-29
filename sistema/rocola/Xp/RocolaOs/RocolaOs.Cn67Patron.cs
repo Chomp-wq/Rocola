@@ -21,6 +21,7 @@ namespace Rocola
         internal sealed class Uno
         {
             internal readonly float[] R = new float[9], In = new float[9];      // el giro (por columnas) y la camara ya girada
+            internal readonly float[] De = new float[9]; internal float Cam;    // como estaba el cielo cuando se escogieron, y a que altura miraba la camara
             internal readonly float[] Sale = new float[Tope * 4]; internal int N; internal bool Subir;
             internal readonly int Lugar; internal Uno(int lugar) { Lugar = lugar; }
         }
@@ -36,18 +37,41 @@ namespace Rocola
             lleva += dt;
             // («nunca»: el mismo giro, pero cada diez minutos se vuelven a escoger las que quedan a la vista: el cielo va dando la vuelta)
             double cada = Relevo >= 2 ? 60 : Relevo == 1 ? 180 : 600;
-            if (!Hay || lleva >= cada)
+            // (el dia entero sin dibujarlas, o el reloj que se corrige: las escogidas ya no caen en la pantalla. Otras de una vez, sin fundir con las que se fueron)
+            if (Hay && Lejos(giro, Ahora.De) > Salto) Hay = false;
+            Por(giro, Ahora.R, Ahora.In);
+            // (al entrar al reposo el horizonte sube y se salian por arriba tres de las siete, hasta un minuto -o diez, en «nunca»-: ya quieta la camara, se escogen otra vez
+            // con el mismo giro. Las finas ni se mueven y las que siguen a la vista tampoco: solo se funden las que faltaban)
+            bool otra = Hay && Va >= 1f && lleva < cada - 2 * Cruce && cam[2] == camAntes && cam[2] != Ahora.Cam && Faltan(Ahora, cam); camAntes = cam[2];
+            if (!Hay || lleva >= cada || otra)
             {
                 Uno v = Antes; Antes = Ahora; Ahora = v;
-                if (Relevo > 0 || !Hay) vez++;
-                Giro(Ahora.R, vez); Por(giro, Ahora.R, Ahora.In);
+                if (!otra && (Relevo > 0 || vez == 0)) vez++;
+                Giro(Ahora.R, vez); Por(giro, Ahora.R, Ahora.In); Array.Copy(giro, Ahora.De, 9); Ahora.Cam = cam[2];
                 Escoge(estrellas, Ahora, cam);
-                Va = Hay ? 0f : 1f; Hay = true; lleva = 0;
+                Va = Hay ? 0f : 1f; Hay = true; if (!otra) lleva = 0;
             }
-            else Por(giro, Ahora.R, Ahora.In);
             if (Va < 1f) { Va = Math.Min(1f, Va + (float)(dt / Cruce)); Por(giro, Antes.R, Antes.In); }
         }
+        private static float camAntes = -9f;
+        // con la camara de ahora, ya no se ven dos de las grandes o seis de las medianas? (una vez por cada altura en que se queda quieta)
+        private static bool Faltan(Uno u, float[] cam)
+        {
+            u.Cam = cam[2]; int g = 0, m = 0; float x, y;
+            for (int i = 0; i < u.N; i++) if (Donde(u.Sale, i, u.In, cam, out x, out y)) { if (u.Sale[i * 4 + 2] < CorteG) g++; else m++; }
+            return g < Grandes - 1 || m < Medianas - 5;
+        }
+        // donde cae la estrella i de una lista (0 a 1, desde abajo) con ese giro: false si no se ve
+        internal static bool Donde(float[] e, int i, float[] g, float[] cam, out float x, out float y)
+        {
+            float ra = e[i * 4], d = e[i * 4 + 1], dx = MathF.Cos(d) * MathF.Cos(ra), dy = MathF.Cos(d) * MathF.Sin(ra), dz = MathF.Sin(d), vy = g[1] * dx + g[4] * dy + g[7] * dz;
+            float vx = g[0] * dx + g[3] * dy + g[6] * dz, vz = g[2] * dx + g[5] * dy + g[8] * dz, cz = vz * cam[3] + vy * cam[2]; x = y = 0f; if (vy < .03f || cz < .05f) return false;
+            x = vx / cz / cam[0] + .5f; y = (vy * cam[3] - vz * cam[2]) / cz / cam[1] + .5f; return x > 0f && x < 1f && y > 0f && y < 1f;
+        }
         internal static float Suave(float k) { return k * k * (3f - 2f * k); }
+        // cuanto ha girado el cielo entre dos camaras (la norma de la diferencia: 1,4 por radian). En diez minutos, 0,1; Salto son unos veinte
+        private const float Salto = .2f;
+        private static float Lejos(float[] a, float[] b) { float s = 0f; for (int i = 0; i < 9; i++) { float d = a[i] - b[i]; s += d * d; } return MathF.Sqrt(s); }
 
         // un giro parejo en todas direcciones (cuaternion al azar), siempre el mismo para la misma vez
         internal static void Giro(float[] r, int n)
@@ -60,7 +84,7 @@ namespace Rocola
             r[3] = (float)(2 * (x * y - z * w)); r[4] = (float)(1 - 2 * (x * x + z * z)); r[5] = (float)(2 * (y * z + x * w));
             r[6] = (float)(2 * (x * z + y * w)); r[7] = (float)(2 * (y * z - x * w)); r[8] = (float)(1 - 2 * (x * x + y * y));
         }
-        private static void Por(float[] a, float[] b, float[] s)
+        internal static void Por(float[] a, float[] b, float[] s)
         {
             for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) s[j * 3 + i] = a[i] * b[j * 3] + a[3 + i] * b[j * 3 + 1] + a[6 + i] * b[j * 3 + 2];
         }
