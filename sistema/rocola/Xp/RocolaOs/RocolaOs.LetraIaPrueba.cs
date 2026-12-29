@@ -278,6 +278,29 @@ namespace Rocola
             Si("de vuelta con el de antes: lo suyo, sin medir ni tocar la tabla", Espera(() => Actual != null && Actual.DeIa, 5) && Quieto() && Veces().Length == 2 && Tabla() == nuevaT);
             File.Delete(Path.Combine(mentiraDir, "version"));
 
+            // 12e. (la 67) la misma letra con sus palabras llega con la IA a medias: no se corta ni se vuelve a medir, y se pone sobre ella
+            void Llega(string r, RocolaOsLetra l) { RocolaOsLetraSuena.PonEnMemoria(r, l); RocolaOsLetraSuena.Quita(); RocolaOsLetraSuena.Pide(Ped(r)); }
+            Limpia(true); Modo("tarda"); m = Copia(); Suena(m);
+            Espera(() => Veces().Length == 1, 40);
+            Llega(m, ConPalabras(Letra(m), 0));
+            bool puesta = Espera(() => Actual != null && Actual.DeIa, 60); Quieto();
+            Si("la letra con palabras a media IA: una sola medida, puesta sobre ella, y la de siempre de las dos", puesta && Veces().Length == 1 && EnTabla(m, "31") == 1 && EnTabla(m, "2") == 2);
+            // y despues de medida, cualquiera de las dos sale sin medir (la memoria y la tabla)
+            RocolaOsLetraAlinea.Olvida(); RocolaOsLetraIa.Olvida(); RocolaOsLetraAlineaTabla.Olvida();
+            Llega(m, ConPalabras(Letra(m), 0));
+            Si("medida sin palabras: con ellas no se vuelve a medir", Espera(() => Actual != null && Actual.DeIa, 20) && Quieto() && Veces().Length == 1);
+            // 12f. otro tiempo de renglon (10 ms) es otra entrada: se corta y se mide la que llego
+            Limpia(true); Modo("tarda"); m = Copia(); Suena(m);
+            Espera(() => Veces().Length == 1, 40);
+            Llega(m, ConPalabras(Letra(m), 0.01));
+            bool otra = Espera(() => Veces().Length == 2 && Actual != null && Actual.DeIa, 60); Quieto();
+            Si("un renglon 10 ms movido: otra medida (la primera se corta)", otra && EnTabla(m, "31") == 1);
+            // 12g. lo que midio la 66 con palabras (su clave) no se vuelve a medir
+            Limpia(true); Modo("bien"); m = Copia(); RocolaOsLetra conP = ConPalabras(Letra(m), 0);
+            RocolaOsLetraAlineaTabla.Pon(RocolaOsLetraAlinea.ClaveDe(m, RocolaOsAlineaCalcula.Huella(conP), "31"), "N|lo de la 66");
+            Llega(m, conP); RocolaOsLetraAlinea.Suena(m);
+            Si("lo que midio la 66 con palabras: no se vuelve a medir", Espera(() => EnTabla(m, "2") == 1, 40) && Quieto() && Veces().Length == 0);
+
             // 13. cerrar la rocola a la mitad (la ultima: el hilo ya no vuelve)
             Limpia(true); Modo("nunca"); m = Copia(); Suena(m);
             Espera(() => Veces().Length == 1 && Vivo(Veces()[0]), 40);
@@ -305,6 +328,21 @@ namespace Rocola
                 for (int q = 0; q <= n; q++) sb.Append((long)Math.Round((o.Tiempos[i] + mueve + q * 0.2) * 1000)).Append(q < n ? ',' : ';');
             }
             return sb.ToString();
+        }
+
+        // la misma letra como la da LRCLIB con palabras (mueve: el primer renglon, en s)
+        private static RocolaOsLetra ConPalabras(RocolaOsLetra l, double mueve)
+        {
+            double[] t = (double[])l.Tiempos.Clone(); t[0] += mueve;
+            RocolaOsLetra r = new RocolaOsLetra(l.Ruta, "LRCLIB", true, t, l.Versos) { Palabras = new RocolaOsLetraPal[l.Versos.Length] };
+            for (int i = 0; i < t.Length; i++)
+            {
+                int n = RocolaOsLetraPalabras.Tokens(l.Versos[i]).Length; if (n == 0) continue;
+                double[] a = new double[n], b = new double[n];
+                for (int q = 0; q < n; q++) { a[q] = t[i] + q * 0.2; b[q] = a[q] + 0.2; }
+                r.Palabras[i] = new RocolaOsLetraPal(a, b);
+            }
+            return r;
         }
 
         // LO QUE CONTESTA, comprobado (sin procesos)

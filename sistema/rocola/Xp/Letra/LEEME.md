@@ -1,7 +1,7 @@
 # rocola-letra
 
 Pone la hora a cada palabra de la letra oyendo la cancion. Un solo ejecutable, con los pesos (8 bits) y el diccionario dentro;
-no lee ni escribe archivos. Se abre como proceso aparte; baja su prioridad (nice 19, disco en reposo) y muere con quien lo abrio.
+no lee ni escribe archivos (salvo el de abajo). Se abre como proceso aparte; baja su prioridad (nice 19, disco en reposo) y muere con quien lo abrio.
 
 ## Compilar (desde ESTA carpeta)
 `cargo build --release` -> `target/release/rocola-letra` (13 MB). `.cargo/config.toml` pide AVX y FMA sin AVX2; cargo solo lo lee
@@ -16,6 +16,9 @@ si se compila desde aqui (si no, `build.rs` para la compilacion). Sin paquetes d
   letra-no-coincide. `seguridad` y `SEG`: de 0 a 1.
 - Falla: codigo distinto de 0 y un renglon en el error estandar. Si la entrada calla 2 minutos, sale.
 - Los renglones cuentan en `USADOS/TODOS` por todos los que llegaron.
+
+- `ROCOLA_LETRA_OIDO=ARCHIVO` (lo pone la rocola, en RUN): guarda ahi lo que oyeron las dos redes de la ultima cancion (unos 20 MB) y, si la
+  siguiente vez llegan el mismo sonido y los mismos pedazos, no las vuelve a correr. Sale bit a bit lo mismo. Sin la variable, nada.
 
 ## Que hace
 1. Lleva el sonido a 44 100 Hz; separa la voz (solo donde hay letra, con 5 s de margen) y saca la probabilidad de cada sonido.

@@ -6,6 +6,8 @@ pub trait Vx: Copy {
     unsafe fn set(x: f32) -> Self;
     unsafe fn ld(p: *const f32) -> Self;
     unsafe fn st(self, p: *mut f32);
+    /// W enteros de 8 bits, en flotante
+    unsafe fn ld8(p: *const i8) -> Self;
     unsafe fn add(self, b: Self) -> Self;
     unsafe fn sub(self, b: Self) -> Self;
     unsafe fn mul(self, b: Self) -> Self;
@@ -45,6 +47,7 @@ macro_rules! comun {
 }
 impl Vx for F4 {
     const W: usize = 4;
+    #[inline(always)] unsafe fn ld8(p: *const i8) -> Self { F4(_mm_cvtepi32_ps(_mm_cvtepi8_epi32(_mm_loadu_si32(p as *const _)))) }
     comun!(F4, _mm_set1_ps, _mm_loadu_ps, _mm_add_ps, _mm_sub_ps, _mm_mul_ps, _mm_div_ps, _mm_max_ps, _mm_min_ps, _mm_sqrt_ps, _mm_and_ps, _mm_andnot_ps, _mm_or_ps);
     #[inline(always)] unsafe fn st(self, p: *mut f32) { _mm_storeu_ps(p, self.0) }
     #[inline(always)] unsafe fn round(self) -> Self { F4(_mm_round_ps::<8>(self.0)) }
@@ -56,6 +59,7 @@ impl Vx for F4 {
 }
 impl Vx for F8 {
     const W: usize = 8;
+    #[inline(always)] unsafe fn ld8(p: *const i8) -> Self { F8(_mm256_cvtepi32_ps(_mm256_insertf128_si256::<1>(_mm256_castsi128_si256(_mm_cvtepi8_epi32(_mm_loadu_si32(p as *const _))), _mm_cvtepi8_epi32(_mm_loadu_si32(p.add(4) as *const _))))) }
     comun!(F8, _mm256_set1_ps, _mm256_loadu_ps, _mm256_add_ps, _mm256_sub_ps, _mm256_mul_ps, _mm256_div_ps, _mm256_max_ps, _mm256_min_ps, _mm256_sqrt_ps, _mm256_and_ps, _mm256_andnot_ps, _mm256_or_ps);
     #[inline(always)] unsafe fn st(self, p: *mut f32) {
         _mm_storeu_ps(p, _mm256_castps256_ps128(self.0));

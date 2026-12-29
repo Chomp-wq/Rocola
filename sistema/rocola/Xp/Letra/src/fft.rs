@@ -17,24 +17,31 @@ impl Fft {
     unsafe fn complejo<V: Vx>(&self, re: &mut [V], im: &mut [V], inv: bool) {
         let h = self.n / 2;
         for i in 0..h { let j = self.rev[i]; if j > i { re.swap(i, j); im.swap(i, j); } }
-        let (mut m, mut base) = (2, 0);
-        while m <= h {
-            let half = m / 2;
+        // las primeras vueltas, por pedazos de 256 (caben en la L1 de 16 KB del A4) y seguidas; las demas, sobre todo. Las mismas cuentas en otro orden
+        let bl = h.min(256);
+        for d in (0..h).step_by(bl) {
+            let (mut m, mut base) = (2, 0);
+            while m <= bl { self.vuelta(re, im, d, d + bl, m, base, inv); base += m / 2; m *= 2; }
+        }
+        let (mut m, mut base) = (2 * bl, bl - 1);
+        while m <= h { self.vuelta(re, im, 0, h, m, base, inv); base += m / 2; m *= 2; }
+    }
+    #[inline(always)]
+    unsafe fn vuelta<V: Vx>(&self, re: &mut [V], im: &mut [V], de: usize, a: usize, m: usize, base: usize, inv: bool) {
+        let half = m / 2;
+        assert!(a <= re.len() && a <= im.len() && base + half <= self.tw.len() && (a - de) % m == 0);
+        let (re, im, tw) = (re.as_mut_ptr(), im.as_mut_ptr(), self.tw.as_ptr().add(base));
+        for k0 in (de..a).step_by(m) {
             for j in 0..half {
-                let (c, s) = self.tw[base + j];
+                let (c, s) = *tw.add(j);
                 let (c, s) = (V::set(c), V::set(if inv { -s } else { s }));
-                let mut k = j;
-                while k < h {
-                    let l = k + half;
-                    let tr = re[l].mul(c).sub(im[l].mul(s));
-                    let ti = im[l].mul(c).fma(re[l], s);
-                    re[l] = re[k].sub(tr); im[l] = im[k].sub(ti);
-                    re[k] = re[k].add(tr); im[k] = im[k].add(ti);
-                    k += m;
-                }
+                let (k, l) = (k0 + j, k0 + j + half);
+                let (rk, ik, rl, il) = (*re.add(k), *im.add(k), *re.add(l), *im.add(l));
+                let tr = rl.mul(c).sub(il.mul(s));
+                let ti = il.mul(c).fma(rl, s);
+                *re.add(l) = rk.sub(tr); *im.add(l) = ik.sub(ti);
+                *re.add(k) = rk.add(tr); *im.add(k) = ik.add(ti);
             }
-            base += half;
-            m *= 2;
         }
     }
     /// x: n vectores reales -> xr, xi con n/2+1 casillas. re, im: n/2 de trabajo

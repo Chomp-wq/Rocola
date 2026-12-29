@@ -79,7 +79,7 @@ namespace Rocola
         internal static readonly int FrenoRedMs = FrenoDe(Environment.GetEnvironmentVariable("ROCOLA_LETRA_FRENO_MS"));   // (2 min; las pruebas lo acortan)
         private static int FrenoDe(string e) { int ms; return int.TryParse(e, NumberStyles.None, CultureInfo.InvariantCulture, out ms) && ms > 0 ? ms : 120000; }
         internal const int RunMax = 400, RunQueda = 300;   // (/run es memoria: con mas de 400 letras se borran las mas viejas hasta 300)
-        internal sealed class Pedido { internal string Ruta, Titulo, Artista, Disco, Mp3; internal int Duracion; internal bool DeSpotify, Sustituida; }   // (Sustituida: una tuya que suena desde Spotify; la 55, la letra alineada no se le pone)
+        internal sealed class Pedido { internal string Ruta, Titulo, Artista, Disco, Mp3; internal int Duracion; internal float Fundido = -1; internal bool DeSpotify, Sustituida; }   // (Sustituida: una tuya que suena desde Spotify; la 55, la letra alineada no se le pone)
         private static readonly Dictionary<string, RocolaOsLetra> cache = new Dictionary<string, RocolaOsLetra>(StringComparer.Ordinal);
         private static readonly Queue<string> orden = new Queue<string>();
         private static readonly HashSet<string> sinLetra = new HashSet<string>(StringComparer.Ordinal);   // (la sesion: LRCLIB contesto que no y el MP3 tampoco)
@@ -924,7 +924,8 @@ namespace Rocola
             Track t = s.Song;
             string artista = !string.IsNullOrEmpty(t.Artist) ? t.Artist : s.Disc != null ? s.Disc.Artist ?? "" : "";
             string disco = !string.IsNullOrEmpty(t.Album) ? t.Album : s.Disc != null && !RocolaOsEsSpotify(s.Disc) ? s.Disc.Name ?? "" : "";
-            RocolaOsLetraAlinea.Siguiente(new RocolaOsLetraSuena.Pedido { Ruta = ruta, Titulo = TituloSinPista(t.Title ?? ""), Artista = artista, Disco = disco, Mp3 = ruta });
+            RocolaOsLetraAlinea.Siguiente(new RocolaOsLetraSuena.Pedido { Ruta = ruta, Titulo = TituloSinPista(t.Title ?? ""), Artista = artista, Disco = disco, Mp3 = ruta,
+                Fundido = saltaSilencios ? crossfadeSec : -1f });   // (la 67: dura lo que va a durar al sonar, sin el silencio del final)
         }
     }
 }

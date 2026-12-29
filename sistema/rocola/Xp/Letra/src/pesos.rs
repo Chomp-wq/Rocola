@@ -40,4 +40,13 @@ impl Pesos {
         }
         v
     }
+    /// tal como estan: los enteros por filas y la escala de cada fila
+    pub fn crudos(&self, n: &str) -> (&'static [i8], Vec<f32>) {
+        let (p, s) = &self.t[n];
+        assert!(self.b[*p] == 1);
+        let (p, c) = (*p + 1, s.iter().product::<usize>());
+        let e = (0..s[0]).map(|r| f32::from_le_bytes(self.b[p + 4 * r..p + 4 * r + 4].try_into().unwrap()) / 127.0).collect();
+        let d = &self.b[p + 4 * s[0]..p + 4 * s[0] + c];
+        (unsafe { std::slice::from_raw_parts(d.as_ptr() as *const i8, d.len()) }, e)
+    }
 }
