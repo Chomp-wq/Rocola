@@ -35,10 +35,18 @@ namespace Rocola
         internal static long TfAdelantosUsados, TfAdelantosNo;   // (pruebas y medidas) cuantas busquedas trajo hechas el servidor y cuantas hizo la pantalla
         private static readonly object tfGemeloCj = new object(); private B2Indice tfGemelo, tfGemeloDe;   // (con tfGemeloCj) el del celular
         private TfAdelanto68 tfAdelantoAntes;   // (con tfGemeloCj) la misma pregunta otra vez, mientras Spotify contesta
+        // (la 68) lo del celular (el gemelo del indice y los nombres de los discos, ~5 MB en el bar) no se queda toda la noche: a los 5 minutos sin buscar desde un telefono, se suelta
+        internal const long TfGemeloViveMs = 5 * 60000; private long tfGemeloUsadoMs;
+        internal Action TfPruebaDentro;   // (pruebas) con el candado puesto, ya leido todo lo de ahora
+        internal void RocolaOsGemeloLate(long ahora)   // (el latido del telefono; sin esperar a nadie)
+        {
+            if (tfGemelo != null && ahora - Volatile.Read(ref tfGemeloUsadoMs) >= TfGemeloViveMs) RocolaOsGemeloSuelta();
+        }
 
         // en el hilo del servidor del telefono. null: nada que adelantar (o no se pudo): la pantalla busca como siempre
         internal object TfAdelanta68(string orden, Dictionary<string, string> q)
         {
+            B2Indice visto = null;
             try
             {
                 if (rocolaOsAdelantoNo) return null;
@@ -52,11 +60,14 @@ namespace Rocola
                 if (!rocolaOsB2Listo || !RocolaOsBuscador2.Activa || ix == null || items == null || items.Length != ix.N) return null;
                 B2Consulta c = RocolaOsBuscador2.Prepara(texto); if (c.Vacio) return null;
                 TfAdelanto68 sale;
+                visto = ix;
                 lock (tfGemeloCj)
                 {
+                    Volatile.Write(ref tfGemeloUsadoMs, Environment.TickCount64);
                     TfAdelanto68 a = new TfAdelanto68 { Texto = texto, Consulta = c.Texto, Limpio = c.Limpio, Filtros = RocolaOsBusca65.VaFiltros, SoloBib = RocolaOsBuscador2.SoloBiblioteca, Textos = RocolaOsVista59.Textos, Limpios = RocolaOsD59b.Limpios, Solo = c59 && tipo == "musica", O65 = o65, Mejor = mejor, Ix = ix, Items = items, Gen = RocolaOsBuscador2.Generacion, Titulos = Volatile.Read(ref rocolaOsB2Titulos),
                         Fama = Volatile.Read(ref rocolaOsB2FamaHuella), PlanRocola = Volatile.Read(ref rocolaOsO65Plan) };
                     a.FamaDe = Volatile.Read(ref ix.Fama);
+                    TfPruebaDentro?.Invoke();
                     TfAdelanto68 w = tfAdelantoAntes; if (w != null && w.Vale(texto, a.Solo, c, ix, items, a.Gen, a.Fama, o65, mejor, a.PlanRocola) && ReferenceEquals(w.G, c59Guardada)) return w;
                     B2Indice g = tfGemelo; if (g == null || !ReferenceEquals(tfGemeloDe, ix)) { tfGemelo = g = ix.Gemelo(); tfGemeloDe = ix; }
                     g.Fama = a.FamaDe;
@@ -66,10 +77,11 @@ namespace Rocola
                     if (c59) TfAdelantaDiscos(a, MotorBusqueda.Normaliza(texto));
                     tfAdelantoAntes = a; sale = a;
                 }
-                if (!ReferenceEquals(Volatile.Read(ref rocolaOsB2Ix), ix)) RocolaOsGemeloSuelta();   // (se solto la biblioteca mientras tanto)
                 return sale;
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "adelantar la busqueda del telefono", ex); return null; }
+            // por TODAS las salidas y ya fuera del candado: si la biblioteca se solto mientras se tenia (y quien la rehacia no pudo entrar), lo viejo se suelta aqui
+            finally { if (visto != null && !ReferenceEquals(Volatile.Read(ref rocolaOsB2Ix), visto)) RocolaOsGemeloSuelta(); }
         }
 
         // los discos y artistas del celular: los nombres de los 8 400 discos, ya limpios (una vez por lista), y cuales casan. La lista la arma la pantalla (C59Albumes) y no cambia por dentro
