@@ -981,12 +981,20 @@ namespace Rocola
                     if (!DatosGrandes.Contenida) Directory.CreateDirectory(Path.Combine(carpeta, "miniaturas"));
                     long total = 0;
                     List<string> nombres = new List<string>();
-                    foreach (FileInfo f in new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories))
                     {
-                        if (RocolaOsPgDescarga.EsTemporal(f.Name)) { try { f.Delete(); } catch { } continue; }
-                        if (f.DirectoryName == carpeta && f.Name.EndsWith(".jpg", StringComparison.Ordinal) && (f.Length < 4 || (f.Length < 4096 && !RocolaOsPortadaBytes.ArchivoEsImagen(f.FullName)))) { try { f.Delete(); } catch { } continue; }   // (la 53, L2) vacia o sin cabecera de imagen: se rehace (solo se abren las de menos de 4 KB, donde cae una pagina de error: abrir las decenas de miles de portadas en cada arranque costaba disco)   // (revision 52, P3: sin fsync, un corte de luz puede dejar una vacia: se rehace)
-                        total += f.Length;
-                        if (f.DirectoryName == carpeta && f.Name.EndsWith(".jpg", StringComparison.Ordinal)) nombres.Add(Path.GetFileNameWithoutExtension(f.Name));
+                        // (la 67) lo mismo con la entrada que ya da el sistema: sin un FileInfo ni tres textos por archivo
+                        string raiz = carpeta; List<string> quitar = new List<string>();
+                        var e = new System.IO.Enumeration.FileSystemEnumerable<long>(raiz, (ref System.IO.Enumeration.FileSystemEntry x) =>
+                        {
+                            if (RocolaOsPgDescarga.EsTemporal(x.FileName.ToString())) { quitar.Add(x.ToFullPath()); return 0; }
+                            long len = x.Length; bool portada = x.Directory.SequenceEqual(raiz) && x.FileName.EndsWith(".jpg", StringComparison.Ordinal);
+                            if (portada && (len < 4 || (len < 4096 && !RocolaOsPortadaBytes.ArchivoEsImagen(x.ToFullPath())))) { quitar.Add(x.ToFullPath()); return 0; }
+                            if (portada) nombres.Add(x.FileName.Slice(0, x.FileName.Length - 4).ToString());
+                            return len;
+                        }, new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = 0, MatchType = MatchType.Win32 })
+                        { ShouldIncludePredicate = (ref System.IO.Enumeration.FileSystemEntry x) => !x.IsDirectory };
+                        foreach (long n in e) total += n;
+                        foreach (string f in quitar) { try { File.Delete(f); } catch { } }
                     }
                     lock (cerrojo) { foreach (string n in nombres) enDisco.Add(n); }
                     Interlocked.Exchange(ref bytesEnDisco, total);
@@ -1004,13 +1012,23 @@ namespace Rocola
                 {
                     Thread.Sleep(15000);
                     long ahora = Environment.TickCount64;
-                    if (ahora - Interlocked.Read(ref ultimaActividad) < 60000 || ahora - ultimaMedida >= 300000) { Mide(); ultimaMedida = ahora; }
+                    if (TocaMedir(ahora - ultimaMedida)) { Mide(); ultimaMedida = ahora; }
                     if (BytesEnDisco > TopeBytes) Recorta();
                 }
             }
-            // (30-11-2026, rendimiento) el reloj (Environment.TickCount64) de lo ultimo que pudo cambiar lo que ocupa la carpeta
-            private static long ultimaActividad = long.MinValue / 2;
-            internal static void Actividad() { Interlocked.Exchange(ref ultimaActividad, Environment.TickCount64); }
+            internal static void Actividad() { Interlocked.Increment(ref movimientos); }
+            // (la 67) RECORRER LA CARPETA SOLO CUANDO PUEDE CAMBIAR ALGO. Medirla es mirar cada archivo (en el bar, decenas de miles), y con alguien hojeando o con el
+            // relleno bajando portadas se hacia cada 15 s y otra vez cada 64 bajadas. Las portadas que llegan ya se suman al llegar; lo unico que se suma solo al
+            // medir son las miniaturas de XP, y de esas se sabe cuantas pudo hacer como mucho (una por movimiento) y lo mas que ocupa una (256x256 a 4 bytes, mas la
+            // orilla del PNG). Asi que se mide si con ese tope PODRIA pasarse del limite; si no, cada 5 min si hubo movimiento y cada hora si no lo hubo.
+            internal const long MiniaturaMax = 272L * 1024;
+            private static long movimientos, movimientosAlMedir; internal static long Medidas67;
+            internal static bool PodriaPasarse(long bytes, long nuevos, long tope) { return bytes + nuevos * MiniaturaMax > tope; }
+            private static bool TocaMedir(long desdeMs)
+            {
+                long nuevos = Interlocked.Read(ref movimientos) - Interlocked.Read(ref movimientosAlMedir);
+                return (nuevos > 0 && PodriaPasarse(BytesEnDisco, nuevos, TopeBytes)) || desdeMs >= (nuevos > 0 ? 300000 : 3600000);
+            }
             // (solo la prueba --prueba-pared-armado, sin pantalla ni carpeta) esas portadas cuentan como a la mano
             internal static void PruebaALaMano(IEnumerable<string> mbids) { lock (cerrojo) foreach (string m in mbids) enDisco.Add(m); Interlocked.Increment(ref ManoSigValor); }
             internal static string Ruta(string mbid) { return Path.Combine(carpeta, mbid + ".jpg"); }
@@ -1179,7 +1197,7 @@ namespace Rocola
                     string mbid = p.Mbid;
                     RocolaOs.Encarga("pared_generos:portada", delegate { Form1 f = RocolaOs.LaRocola; if (f != null) f.RocolaOsPgLlegoPortada(mbid); });
                     // el tope: con las miniaturas de XP (g43 las trae aqui), se vuelve a medir cada 64 bajadas
-                    if (Interlocked.Increment(ref desdeQueSeMidio) % 64 == 0) Mide();
+                    if (Interlocked.Increment(ref desdeQueSeMidio) % 64 == 0 && TocaMedir(0)) Mide();
                     if (BytesEnDisco > TopeBytes) Recorta();
                 }
             }
@@ -1207,7 +1225,7 @@ namespace Rocola
             internal static void Mide()
             {
                 if (Interlocked.CompareExchange(ref midiendo, 1, 0) != 0) return;
-                try { Interlocked.Exchange(ref bytesEnDisco, SumaCarpeta(carpeta)); }
+                try { long m = Interlocked.Read(ref movimientos); Interlocked.Exchange(ref bytesEnDisco, SumaCarpeta(carpeta)); Interlocked.Exchange(ref movimientosAlMedir, m); Interlocked.Increment(ref Medidas67); }
                 catch { }
                 finally { Volatile.Write(ref midiendo, 0); }
             }
