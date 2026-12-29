@@ -153,7 +153,7 @@ namespace Rocola
                     if (!(v > 0f)) v = 0f; else if (v > 1f) v = 1f;
                     vibE[b] = v * (1f - rep) + RocolaOsAuroraVibra.Quieta[b] * 0.5f * rep;
                 }
-                double ts = AhoraMs() / 1000.0;
+                double ts = MueveMs() / 1000.0;
                 // de dia (la regla 3: el texto blanco a 4,5:1) las lineas suman .15 de la luz y el cuerpo no sube; de noche, entera
                 // (5-12-2026, la 52) `aurora_dia` cambia ese .15 de dia (0 = como hoy, bit a bit); de noche siempre 1
                 float luz = RocolaOsAuroraDia.Luz(RocolaOsCielo.NocheCuadro, false), luzArriba = RocolaOsAuroraDia.Luz(RocolaOsCielo.NocheCuadro, true);

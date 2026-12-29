@@ -167,7 +167,7 @@ namespace Rocola
         private void RocolaOsVpaReflejo()
         {
             if (!RocolaOsViva.Brillo || gridN < 2) return;
-            double ms = AhoraMs();
+            double ms = MueveMs();
             double t = ms % (VpaReflejoCada * RocolaOsVpa.Lento) / RocolaOsVpa.Lento;
             if (t > VpaReflejoDura) return;
             int i = (int)(RocolaOsVpa.Azar((int)(ms / (VpaReflejoCada * RocolaOsVpa.Lento))) * gridN) % gridN;
