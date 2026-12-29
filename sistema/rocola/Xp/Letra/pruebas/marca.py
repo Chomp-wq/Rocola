@@ -6,22 +6,28 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from raro import compara
 import numpy as np
 
-# contesta el protocolo y guarda lo que se le diga: GUARDA = que archivos (lp, voz, los dos o ninguno), LP = los numeros de las probabilidades
+# contesta el protocolo y guarda lo que se le diga: GUARDA = que archivos (lp, voz, los dos o ninguno), LP y VOZ = sus numeros
+# (n = las veces que ya se corrio), RC = el codigo con que sale
 MENTIRA = '''#!%s
 import os, sys, array
 sys.stdin.buffer.read()
+nan, inf = float('nan'), float('inf')
+cuenta = sys.argv[0] + '.veces'
+n = os.path.getsize(cuenta) if os.path.exists(cuenta) else 0
+open(cuenta, 'ab').write(b'.')
 f = os.environ['ROCOLA_LETRA_LP_GUARDA']
-for que, s, v in (('lp', '', [%s]), ('voz', '.voz', [0.5, 0.25])):
+for que, s, v in (('lp', '', [%s]), ('voz', '.voz', [%s])):
     if que in '%s':
         array.array('f', v).tofile(open(f + s, 'wb'))
 print('OK usa=0')
+sys.exit(%d)
 '''
 
 
-def mentira(d, nombre, guarda, lp='-1.0, -2.0'):
+def mentira(d, nombre, guarda, lp='-1.0, -2.0', voz='0.5, 0.25', rc=0):
     f = os.path.join(d, nombre)
     with open(f, 'w') as h:
-        h.write(MENTIRA % (sys.executable, lp.replace('nan', "float('nan')"), guarda))
+        h.write(MENTIRA % (sys.executable, lp, voz, guarda, rc))
     os.chmod(f, 0o755)
     return f
 
@@ -36,7 +42,13 @@ with tempfile.TemporaryDirectory() as d:
             ('solo guarda uno', con, sin, 1),
             ('sin probabilidades', mentira(d, 'v', 'voz'), mentira(d, 'v2', 'voz'), 1),
             ('sin voz', mentira(d, 'p', 'lp'), mentira(d, 'p2', 'lp'), 1),
-            ('NaN de un solo lado', con, mentira(d, 'nan', 'lp voz', '-1.0, nan'), 1)):
+            ('NaN de un solo lado', con, mentira(d, 'nan', 'lp voz', '-1.0, nan'), 1),
+            ('infinito en toda la voz de un lado', con, mentira(d, 'iv', 'lp voz', voz='inf, inf'), 1),
+            ('infinito en todas las probabilidades de un lado', con, mentira(d, 'il', 'lp voz', 'inf, inf'), 1),
+            ('infinito en el de antes', mentira(d, 'ia', 'lp voz', voz='inf, inf'), con, 1),
+            ('+inf contra -inf', mentira(d, 'mas', 'lp voz', voz='inf, inf'), mentira(d, 'menos', 'lp voz', voz='-inf, -inf'), 1),
+            ('los dos salen con codigo 3', mentira(d, 'r', 'lp voz', rc=3), mentira(d, 'r2', 'lp voz', rc=3), 1),
+            ('a 128 bits no da lo mismo dos veces', con, mentira(d, 'dos', 'lp voz', '-1.0 - n * 1e-3, -2.0'), 1)):
         o = io.StringIO()
         with redirect_stdout(o):
             r = compara(nombre, caso, a, b)

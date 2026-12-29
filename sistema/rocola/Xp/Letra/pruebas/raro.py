@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SONIDO RARO, contra otro rocola-letra (el de antes de tocar las redes), sin datos de fuera. Los dos compilados con `--features pruebas` (guardan las
 probabilidades). uso: python3 -I raro.py ANTES [AHORA] [semilla]  -> BIEN o MAL. Mira que las horas sean las mismas, que las probabilidades cambien muy
-poco y, con AHORA, que 128 bits den lo mismo dos veces."""
+poco, que los dos acaben con codigo 0 y que a 128 bits AHORA (o el de aqui), corrido dos veces, de lo mismo."""
 import os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comun import PROG, protocolo
@@ -39,10 +39,13 @@ def dif(a, b, prob):
         return 9.0
     if not len(a):
         return 0.0
-    if (np.isnan(a) != np.isnan(b)).any():   # (un NaN de un solo lado: nanmax se lo saltaba y decia BIEN)
+    if prob:
+        a, b = np.exp(a), np.exp(b)
+    # (NaN o infinito de un solo lado, o de distinta clase: restandolos salia NaN o «todo infinito» y decia BIEN)
+    fin = np.isfinite(a)
+    if (fin != np.isfinite(b)).any() or not np.array_equal(a[~fin], b[~fin], equal_nan=True):
         return 9.0
-    d = np.abs(np.exp(a) - np.exp(b)) if prob else np.abs(a - b)
-    return float(np.nanmax(d)) if np.isfinite(d).any() else 0.0
+    return float(np.abs(a[fin] - b[fin]).max()) if fin.any() else 0.0
 
 
 def compara(nombre, casos, antes, ahora):
@@ -51,13 +54,15 @@ def compara(nombre, casos, antes, ahora):
     with tempfile.TemporaryDirectory() as tmp:
         for que, x, versos, ancho in casos:
             a, b = corre(antes, x, versos, ancho, tmp), corre(ahora, x, versos, ancho, tmp)
+            otra = corre(ahora, x, versos, ancho, tmp) if ancho == '4' else b
+            doble = otra[:2] == b[:2] and all(np.array_equal(otra[i], b[i], equal_nan=True) for i in (2, 3))
             dp, dv = dif(a[2], b[2], True), dif(a[3], b[3], False)
             mp, mv = max(mp, dp), max(mv, dv)
             hubo_p += bool(len(a[2]) and len(b[2]))
             hubo_v += bool(len(a[3]) and len(b[3]))
-            if a[0] != b[0] or a[1] != b[1] or dp > PROB or dv > VOZ:
+            if a[0] or b[0] or a[1] != b[1] or dp > PROB or dv > VOZ or not doble:
                 mal += 1
-                print('MAL ', que, 'codigo', a[0], b[0], 'horas iguales', a[1] == b[1], 'prob %.4f voz %.2g' % (dp, dv), flush=True)
+                print('MAL ', que, 'codigo', a[0], b[0], 'horas iguales', a[1] == b[1], 'prob %.4f voz %.2g' % (dp, dv), '' if doble else 'DOS VECES DISTINTO', flush=True)
     print('%s: %d casos, prob max %.5f, voz max %.2g' % (nombre, len(casos), mp, mv))
     if not (hubo_p and hubo_v):   # (sin la marca no guardan nada: comparar dos listas vacias daba 0 y BIEN)
         print('MAL: no hubo %s que comparar (compila los dos con --features pruebas)' % ('probabilidades' if not hubo_p else 'voz'))
