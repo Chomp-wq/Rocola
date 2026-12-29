@@ -811,16 +811,24 @@ gobernador)   # (la 55, SF6 y SF3) cpu_gobernador= y mesa_glthread= de rocola_os
 gcclaves)   # (la 55, SF2) gc_gen0_mb=, gc_conserve= y gc_heaps= de rocola_os.txt ponen DOTNET_GCgen0size / GCConserveMemory / GCHeapCount (hexadecimal) a la rocola; sin ellas, nada
 	mkdir -p $XPD
 	lanza; hasta '[ -s /tmp/falso.gc ]' 100; sleep 1
-	ok "$(cat /tmp/falso.gc)" "- - -" "sin las claves, la rocola no recibe ningun ajuste de la limpieza de memoria"
+	ok "$(cat /tmp/falso.gc)" "- - 2 800000 400000" "sin las claves, (la 67) los topes de fabrica: 8 MB lo nuevo, 4 MB la generacion 1 y 2 montones"
 	killall rocola rocola-xp 2>/dev/null; sleep 1; rm -f /tmp/falso.gc
 	printf 'gc_gen0_mb=64\ngc_conserve=5\ngc_heaps=2\n' > $XPD/rocola_os.txt
 	lanza; hasta '[ -s /tmp/falso.gc ]' 100; sleep 1
-	ok "$(cat /tmp/falso.gc)" "4000000 5 2" "64 MB = 0x4000000, conserve 5, 2 hilos"
-	ok "$(n '\[gc\] la limpieza de memoria con ajustes' /rocola/datos/rocola_actualizaciones.txt)" 1 "la bitacora los dice"
+	ok "$(cat /tmp/falso.gc)" "4000000 5 2 800000 400000" "64 MB = 0x4000000, conserve 5, 2 hilos"
+	ok "$(n '\[gc\] la limpieza de memoria con ajustes' /rocola/datos/rocola_actualizaciones.txt)" 2 "la bitacora los dice (el renglon de fabrica y este)"
 	killall rocola rocola-xp 2>/dev/null; sleep 1; rm -f /tmp/falso.gc
 	printf 'gc_gen0_mb=abc\ngc_conserve=12\ngc_heaps=-3\n' > $XPD/rocola_os.txt
 	lanza; hasta '[ -s /tmp/falso.gc ]' 100; sleep 1
-	ok "$(cat /tmp/falso.gc)" "- - -" "valores que no valen se ignoran" ;;
+	ok "$(cat /tmp/falso.gc)" "- - 2 800000 400000" "valores que no valen se ignoran"
+	killall rocola rocola-xp 2>/dev/null; sleep 1; rm -f /tmp/falso.gc
+	printf 'gc_tope_mb=0\n' > $XPD/rocola_os.txt
+	lanza; hasta '[ -s /tmp/falso.gc ]' 100; sleep 1
+	ok "$(cat /tmp/falso.gc)" "- - - - -" "(la 67) gc_tope_mb=0: como antes, sin ningun ajuste"
+	killall rocola rocola-xp 2>/dev/null; sleep 1; rm -f /tmp/falso.gc
+	printf 'gc_tope_mb=16\n' > $XPD/rocola_os.txt
+	lanza; hasta '[ -s /tmp/falso.gc ]' 100; sleep 1
+	ok "$(cat /tmp/falso.gc)" "- - 2 1000000 400000" "(la 67) gc_tope_mb=16 cambia el de lo nuevo" ;;
 arranquerenglon)   # (la 55, SF5) UN renglon [arranque] en la bitacora con lo que tardo cada paso (de /run/rocola-arranque.txt)
 	printf '1.50 S99rocola empieza\nRocola OS: buscando la musica\n3.25 rocola-discos acabo\n3.40 el lanzador (rocola) empieza\n' > /run/rocola-arranque.txt
 	lanza; sleep 9

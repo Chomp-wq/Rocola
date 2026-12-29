@@ -17,7 +17,7 @@
 #          escribe nada.
 # escenas: la rocola entera (moneda a los 7 s): sin la variable y con «0» (ni latido ni nada de Rocola OS), con «1» (el latido, solo, y la
 #          traza IGUAL a la de sin la variable quitando lo de RocolaOs: con compara_trazas.py --ignora), y con la funcion de prueba:
-#          el arranque, sus ajustes, el hilo de fondo (nice 19), el encargo, los latidos, los renglones de vivo.txt (ROCOLA_RUN), el
+#          el arranque, sus ajustes, el hilo de fondo (nice 10), el encargo, los latidos, los renglones de vivo.txt (ROCOLA_RUN), el
 #          envoltorio del cierre con SIGTERM (WindowsShutDown), SIGUSR1 (TaskManagerClosing) y Alt+F4 (UserClosing), ANTES de que XP guarde
 #          (rocola_estado.txt sigue ahi), rocola_os.txt guardado con lo desconocido en su sitio, su respaldo, un latido y un hilo que
 #          lanzan (la rocola sigue; rocola_error.txt), el plazo comun del cierre (4 s) y el apagon (kill -9: no corre nada).
@@ -191,7 +191,7 @@ if [[ " $partes " == *" escenas "* ]]; then
   si "lista: sale con 0" test "$(cat $W/lista/salio)" = 0
   si "lista: arranca con la de prueba encendida" contiene "$b" "encendidas: prueba-andamio"
   si "lista: su arranque en el hilo de la pantalla, con lo de fabrica" contiene "$b" "arranque: numero=7 texto=hola contador=0 encendida=si en la pantalla=si"
-  si "lista: su hilo de fondo con nice 19 (por debajo del repaso de XP, 4), de fondo y con su nombre" contiene "$b" "hilo de fondo: nice=19 nombre=RocolaOs:prueba-andamio de fondo=si en la pantalla=no"
+  si "lista: su hilo de fondo con nice 10 (por debajo del repaso de XP, 4), de fondo y con su nombre" contiene "$b" "hilo de fondo: nice=10 nombre=RocolaOs:prueba-andamio de fondo=si en la pantalla=no"
   si "lista: el encargo corre en el hilo de la pantalla" contiene "$b" "encargo: en la pantalla=si"
   si "lista: y en la traza se nombra «RocolaOs:prueba-andamio»" contiene "$t" "	encargo RocolaOs:prueba-andamio"
   si "lista: el latido en el hilo de la pantalla" contiene "$b" "primer latido: en la pantalla=si"

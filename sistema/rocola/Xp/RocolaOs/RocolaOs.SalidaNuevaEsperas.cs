@@ -1,7 +1,7 @@
 // POR QUE SE TARDA UNA LIMPIEZA DE MEMORIA (la 59, rendimiento): solo APUNTAR; nada cambia en como corre la rocola. Cuando el motor del sonido
 // se tarda, se apuntan los hilos que mas esperaron procesador desde la foto anterior (cada 30 s, /proc/self/task/N/schedstat) y lo que el nucleo
 // anduvo buscando memoria; y cada hora, las pausas de la limpieza y esas cuentas del nucleo (/proc/vmstat y /proc/pressure/memory).
-// La clave nice_fondo (19 de fabrica, como siempre) deja comparar noches con otra prioridad. `rocola-xp --prueba-esperas` comprueba las cuentas.
+// La clave nice_fondo (10 de fabrica desde la 67) deja comparar noches con otra prioridad. `rocola-xp --prueba-esperas` comprueba las cuentas.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -153,7 +153,7 @@ namespace Rocola
             Dictionary<string, long> a1 = new Dictionary<string, long> { { "/proc/self/task/1", 5000000 }, { "/proc/self/task/2", 9000000 } };
             string s = SalidaNueva.LosQueMasEsperaron(a0, a1);
             es(s.IndexOf("9 ms", StringComparison.Ordinal) >= 0 && s.IndexOf("9 ms", StringComparison.Ordinal) < s.IndexOf("5 ms", StringComparison.Ordinal), "los que mas esperaron, primero: " + s);
-            es(RocolaOs.NiceDeFondo == 19, "nice de fondo de fabrica: " + RocolaOs.NiceDeFondo);
+            es(RocolaOs.NiceDeFondo == 10, "nice de fondo de fabrica: " + RocolaOs.NiceDeFondo);
             Console.WriteLine(mal == 0 ? "TODO BIEN" : "HAY FALLOS: " + mal);
             return mal == 0 ? 0 : 1;
         }

@@ -44,14 +44,14 @@ namespace Rocola
     internal static partial class RocolaOs
     {
         // ---------- los hilos ----------
-        // (la 59) la clave nice_fondo, 19 de fabrica; solo se mira con rocola_os.txt ya leido: un hilo que nace antes no lo lee a deshora
+        // (la 59) la clave nice_fondo, 10 de fabrica desde la 67 (en 19, una limpieza de memoria con los 2 nucleos ocupados tardaba 454 ms en vez de 21); solo se mira con rocola_os.txt ya leido: un hilo que nace antes no lo lee a deshora
         internal static int NiceDeFondo
         {
             get
             {
-                if (Volatile.Read(ref foto) == null) return 19;
+                if (Volatile.Read(ref foto) == null) return 10;
                 int n = AjusteEntero(SalidaNueva.ClaveNiceFondo);
-                return n >= 5 && n <= 19 ? n : 19;
+                return n >= 5 && n <= 19 ? n : 10;
             }
         }
         [DllImport("libc", SetLastError = true)] private static extern int setpriority(int cual, uint quien, int nice);

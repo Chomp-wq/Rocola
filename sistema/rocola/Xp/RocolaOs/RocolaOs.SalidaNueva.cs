@@ -57,7 +57,7 @@ namespace Rocola
                     RocolaOsClave.Entero(ClaveBufer, 300, 60, 500, false, "el bufer de la tarjeta con la salida nueva, en ms (lo que tarda en oirse un cambio)"),   // (la 55, decision del dueno del 7-12-2026: de 200 a 300 ms; las paradas de la limpieza de .NET de 120-190 ms del bar ya no cortan la musica; volumen, pausa y saltar hasta 0,1 s mas tarde)
                     RocolaOsClave.SiNo(ClaveVideos, true, false, "el sonido de los videos por la rocola (1) o mpv directo a la tarjeta, que la salida nueva le suelta mientras dura el video (0)"),
                     RocolaOsClave.Entero(ClaveVideoLufs, -18, -30, -6, false, "la sonoridad a la que suenan los videos medidos con la salida nueva (LUFS); sin cambiarla, la de la cadena que suena"),
-                    RocolaOsClave.Entero(ClaveNiceFondo, 19, 5, 19, false, "la prioridad de lo de fondo (19: la mas baja, como siempre); solo para comparar las pausas de memoria de dos noches, vale al volver a arrancar"),
+                    RocolaOsClave.Entero(ClaveNiceFondo, 10, 5, 19, false, "la prioridad de lo de fondo (la 67: 10 de fabrica, para que la limpieza de memoria no espere a esos hilos; 19 como hasta la 66), vale al volver a arrancar"),
                 },
                 Arranca = f => ArrancaFuncion(f),
                 Latido = f => LatidoFuncion(f),
