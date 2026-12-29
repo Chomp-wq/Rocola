@@ -279,6 +279,7 @@ namespace Rocola
                         {
                             archivos[i] = ts[i] != null && ts[i].Path != null ? System.IO.Path.GetFileNameWithoutExtension(ts[i].Path) : "";
                             titulos[i] = ts[i] != null ? ts[i].Title ?? "" : "";
+                            if (archivos[i] == titulos[i]) archivos[i] = titulos[i];   // (la 68) si dicen lo mismo, la cadena que ya tiene la cancion, no otra igual
                         }
                         discos.Add(archivos); discos.Add(titulos);
                     }
