@@ -337,6 +337,7 @@ namespace Rocola
                     {
                         int j = (i + 1) % n;
                         VidrioMalla(ref v[t++], cx, cy, pz, alto, 0.09f); VidrioMalla(ref v[t++], cX[i], cY[i], pz, alto, 0.09f); VidrioMalla(ref v[t++], cX[j], cY[j], pz, alto, 0.09f);
+                        if ((v[t - 1].Color | v[t - 2].Color | v[t - 3].Color) >> 24 == 0) t -= 3;   // (la 68) las tres esquinas sin alfa: no cambia ningun punto y se mezclaba igual
                     }
                     st.DrawMesh(v, t / 3);
                 }
