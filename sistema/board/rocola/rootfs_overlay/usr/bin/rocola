@@ -224,7 +224,7 @@ gc_claves() {
 	# (la 67) LIMPIEZAS CHICAS Y SEGUIDAS: de fabrica .NET dejaba llenar 128 MB o mas antes de limpiar y lo que sobrevivia (10 a 75 MB) se copiaba de un jalon, con todo parado.
 	# Con topes por monton de 8 MB (lo nuevo; con 4, el doble de limpiezas y no baja la mayor) y 4 MB (la generacion 1) y los 2 montones fijos, cada pausa copia poco.
 	# `gc_tope_mb=N` cambia el de lo nuevo (0: como antes); GCGen* va con G mayuscula.
-	clave_os gc_tope_mb 8; case $CLAVE in ''|*[!0-9]*|0) ;; *) [ "$CLAVE" -le 256 ] && { _gt=$(printf '%x' $((CLAVE * 1048576))); GC_TOPE=" DOTNET_GCGen0MaxBudget=$_gt DOTNET_GCGen1MaxBudget=400000"
+	clave_os gc_tope_mb 8; case $CLAVE in ''|*[!0-9]*|0*) ;; *) [ "$CLAVE" -le 256 ] && { _gt=$(printf '%x' $((CLAVE * 1048576))); GC_TOPE=" DOTNET_GCGen0MaxBudget=$_gt DOTNET_GCGen1MaxBudget=400000"
 		case $GC_ENV in *GCHeapCount*) ;; *) GC_TOPE="$GC_TOPE DOTNET_GCHeapCount=2" ;; esac; } ;; esac
 	[ -n "$GC_ENV$GC_TOPE" ] && [ -n "$PRIMERA" ] && apunta_fondo "[gc] la limpieza de memoria con ajustes:$GC_ENV$GC_TOPE"
 	return 0

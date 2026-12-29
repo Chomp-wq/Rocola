@@ -4,8 +4,8 @@
 // atrapar en otro hilo cierra el programa (Codigo/Program.cs solo la apunta) y el lanzador lo cuenta como caida. Su prioridad se pone al
 // empezar, en el propio hilo (en Linux cada hilo nace con el nice del que lo crea: uno creado desde la pantalla correria a -6, por delante del
 // repaso de XP; Nativo/PrioridadHilo.cs):
-//   Hilo(nombre, trabajo)              LO DE FONDO: por debajo del repaso de XP (que va en la minima de la rocola, nice 4): nice 19, el
-//                                      «Prioridad.Fondo» del programa anterior. Para emparejar, indexar, convertir, entrenar, mirar la red...
+//   Hilo(nombre, trabajo)              LO DE FONDO: por debajo del repaso de XP (que va en la minima de la rocola, nice 4): nice 10 desde la
+//                                      67 (NiceDeFondo; hasta la 66, 19: donde un comentario diga «nice 19» de un hilo, es este). Para emparejar, indexar, convertir, entrenar, mirar la red...
 //   Hilo(nombre, prioridad, trabajo)   un nivel de XP (PrioridadHilo.Pon: el nice de ese nivel), para lo poco que no puede ir al fondo
 //                                      (lo que alimenta al sonido). Nunca por delante de la salida de sonido de XP (la mas alta).
 // Un hilo de Rocola OS no toca el estado de XP (se lee en el hilo de la pantalla: a los hilos, una copia), ni OpenGL, ni la pantalla, y nada
@@ -56,7 +56,7 @@ namespace Rocola
         }
         [DllImport("libc", SetLastError = true)] private static extern int setpriority(int cual, uint quien, int nice);
 
-        // LO DE FONDO: por debajo del repaso de XP (nice 19)
+        // LO DE FONDO: por debajo del repaso de XP (NiceDeFondo)
         internal static Thread Hilo(string nombre, Action trabajo) { return NuevoHilo(nombre, ThreadPriority.Lowest, true, trabajo); }
         // UN NIVEL DE XP (Nativo/PrioridadHilo.cs)
         internal static Thread Hilo(string nombre, ThreadPriority prioridad, Action trabajo) { return NuevoHilo(nombre, prioridad, false, trabajo); }

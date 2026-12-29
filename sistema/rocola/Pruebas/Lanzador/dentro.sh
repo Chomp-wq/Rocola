@@ -828,7 +828,11 @@ gcclaves)   # (la 55, SF2) gc_gen0_mb=, gc_conserve= y gc_heaps= de rocola_os.tx
 	killall rocola rocola-xp 2>/dev/null; sleep 1; rm -f /tmp/falso.gc
 	printf 'gc_tope_mb=16\n' > $XPD/rocola_os.txt
 	lanza; hasta '[ -s /tmp/falso.gc ]' 100; sleep 1
-	ok "$(cat /tmp/falso.gc)" "- - 2 1000000 400000" "(la 67) gc_tope_mb=16 cambia el de lo nuevo" ;;
+	ok "$(cat /tmp/falso.gc)" "- - 2 1000000 400000" "(la 67) gc_tope_mb=16 cambia el de lo nuevo"
+	killall rocola rocola-xp 2>/dev/null; sleep 1; rm -f /tmp/falso.gc
+	printf 'gc_tope_mb=08\n' > $XPD/rocola_os.txt
+	lanza; hasta '[ -s /tmp/falso.gc ]' 100; sleep 1
+	ok "$(cat /tmp/falso.gc)" "- - - - -" "(la 67) gc_tope_mb=08 (ash lo toma por octal y no vale): sin ajuste, no uno vacio" ;;
 arranquerenglon)   # (la 55, SF5) UN renglon [arranque] en la bitacora con lo que tardo cada paso (de /run/rocola-arranque.txt)
 	printf '1.50 S99rocola empieza\nRocola OS: buscando la musica\n3.25 rocola-discos acabo\n3.40 el lanzador (rocola) empieza\n' > /run/rocola-arranque.txt
 	lanza; sleep 9
