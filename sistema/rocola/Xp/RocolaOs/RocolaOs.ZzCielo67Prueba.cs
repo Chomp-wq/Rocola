@@ -1,5 +1,7 @@
 // rocola-xp --prueba-cielo67 QUE [clima] [hora] [modo] [cuadros]: los ahorros del cielo de la 67 dan LO MISMO que antes.
 // QUE: lista (las estrellas a la vista) o nube (la tira de nubes cortada): el cielo solo, dos veces con los mismos numeros, y cuantos puntos cambian;
+//      fundido: el cambio de patron cuadro a cuadro, que se funde y no parpadea;
+//      patron (sin tarjeta): 2 000 patrones, cuantas grandes y medianas quedan a la vista y que tan separadas; la perilla de cada cuanto, y el cielo que salta de hora;
 //      cuentas (las estrellas que caen en la pantalla, el contorno de los vidrios, la malla de los adornos, bit por bit, contra la cuenta de antes escrita aqui) y lo que cuesta cada una.
 //      La aurora: --prueba-aurora-idx y --prueba-aurora-cuentas
 #if ROCOLA_GPU
@@ -40,8 +42,12 @@ namespace Rocola
             for (int k = 0; k < cuadros; k++)
             {
                 if (k % 10 == 0) f = FotoDe(hora, k, clima);
+                // (y lo que puede pasar en medio: otro detalle, del estilo nuevo al anterior y de vuelta -o la tarjeta que se pierde: se suelta todo igual-, la hora que salta)
+                int nivel = k / 70 % 3; if (k >= 230) f = FotoDe(hora, k + 5400, clima);
+                if (k == 150) { RocolaOsCnMotor.Cuadro(dado, -1, true); while (RocolaOsCnMotor.Adelanta(2)) { } }
+                if (k == 150 || k % 70 == 0) for (int q = 0; q < 900 && (q < 4 || !RocolaOsCnMotor.Lista || RocolaOsCnMotor.NivelHecho != nivel); q++) RocolaOsCnMotor.Cuadro(quieto, nivel, true);
                 e.Modo = k / 100 % 2 == 0 ? 1 : 4; e.Horizonte = k / 100 % 2 == 0 ? 417 : 300; dado.Modo = quieto.Modo = e.Modo; e.Dt = .0166; e.Ms = ms += 16.6;
-                RocolaOsCn.CalculaCon(null, e, f); RocolaOsCnLista.Encendida = true; RocolaOsCnMotor.Cuadro(dado, 0, true);
+                RocolaOsCn.CalculaCon(null, e, f); RocolaOsCnLista.Encendida = true; RocolaOsCnMotor.Cuadro(dado, nivel, true);
                 RocolaOsCnLista.Vertices = RocolaOsCnLista.Dibujos = 0; RocolaOsCnLista.Encendida = false; RocolaOsCnMotor.EstiraPrueba(quieto, 0, 0); Lee(x); int a = RocolaOsCnLista.Vertices;
                 RocolaOsCnLista.Vertices = 0; RocolaOsCnLista.Encendida = true; RocolaOsCnMotor.EstiraPrueba(quieto, 0, 0); Lee(y); int b = RocolaOsCnLista.Vertices;
                 todas += a; lista += b; if (b == a) sin++; else { conLista++; minimo = Math.Min(minimo, b); maximo = Math.Max(maximo, b); }
@@ -51,12 +57,36 @@ namespace Rocola
             Console.WriteLine("  las estrellas, " + clima + " " + hora + " h, " + cuadros + " cuadros (" + cuadros + " s de cielo, un patron cada 60): puntos distintos " + malos + " de " + tot + " (el mayor " + peor + "); vertices por cuadro " + todas / cuadros + " -> " + lista / cuadros + " (con lista de " + minimo + " a " + maximo + "; " + sin + " cuadros con alguna entera, estrellas " + c.Estrellas.ToString("0.00") + "); error de GL " + GlMas.GetError());
             return malos == 0 ? 0 : 1;
         }
+        // EL CAMBIO DE PATRON, CUADRO A CUADRO (60 por segundo): cuanta luz de estrellas hay (con ellas menos sin ellas) antes, mientras se funden y despues, y lo mas que
+        // cambia un punto de un cuadro al siguiente. Un fundido: ni baja a oscuras ni brinca mas de lo que ya titilan
+        private static int Fundido(RocolaOsCnMotor.Dado dado, string clima, int hora)
+        {
+            RocolaOsCnMotor.Cuadro(dado, -1, true); while (RocolaOsCnMotor.Adelanta(2)) { }
+            RocolaOsCieloFoto f = FotoDe(hora, 0, clima); RocolaOsCnCuadro c = RocolaOsCn.Cuadro; double ms = 100000;
+            var e = new RocolaOsCieloEscena { Ancho = W, Alto = H, Horizonte = 417, Modo = 1, Calma = 1, Dt = .25, Ms = ms };
+            for (int k = 0; k < 6000 && !c.Listo; k++) { RocolaOsCn.CalculaCon(null, e, f); Thread.Sleep(1); }
+            for (int k = 0; k < 900 && !RocolaOsCnMotor.Lista; k++) { RocolaOsCn.CalculaCon(null, e, f); RocolaOsCnMotor.Cuadro(dado, 0, true); }
+            byte[] x = new byte[W * H * 4], y = new byte[W * H * 4], sin = new byte[W * H * 4]; double[] luz = new double[2], menos = { 1e18, 1e18 }, mas = new double[2]; int[] n = new int[2], brinco = new int[2]; double[] mueve = new double[2];
+            float es = c.Estrellas; c.Estrellas = 0; dado.Dt = 1f / 60; RocolaOsCnMotor.EstiraPrueba(dado, 0, 0); Lee(sin); c.Estrellas = es;
+            RocolaOsCnPatron.Olvida(); bool hay = false; var largo = dado; largo.Dt = 1f; for (int k = 0; k < 57; k++) RocolaOsCnMotor.EstiraPrueba(largo, 0, 0);
+            for (int k = 0; k < 420; k++)   // siete segundos: tres antes, dos y medio de fundido y lo que sigue
+            {
+                c.T += 1.0 / 60; RocolaOsCnMotor.EstiraPrueba(dado, 0, 0); Lee(y); int cual = RocolaOsCnPatron.Va < 1f ? 1 : 0; double s = 0, m = 0; int p = 0;
+                for (int z = 0; z < y.Length; z += 4) { for (int q = 0; q < 3; q++) { s += y[z + q] - sin[z + q]; int d = Math.Abs(y[z + q] - x[z + q]); m += d; if (d > p) p = d; } }
+                luz[cual] += s; n[cual]++; menos[cual] = Math.Min(menos[cual], s); mas[cual] = Math.Max(mas[cual], s); if (hay) { brinco[cual] = Math.Max(brinco[cual], p); mueve[cual] = Math.Max(mueve[cual], m / s); }
+                byte[] t = x; x = y; y = t; hay = true;
+            }
+            double q0 = luz[0] / n[0], q1 = luz[1] / Math.Max(1, n[1]);
+            Console.WriteLine("  el cambio de patron: " + n[1] + " cuadros de fundido de " + (n[0] + n[1]) + "; la luz de las estrellas, " + (q1 / q0).ToString("0.00") + " de la de siempre (de " + (menos[1] / q0).ToString("0.00") + " a " + (mas[1] / q0).ToString("0.00") + "; sin cambio, de " + (menos[0] / q0).ToString("0.00") + " a " + (mas[0] / q0).ToString("0.00") + "); de un cuadro al siguiente se mueve como mucho el " + (mueve[1] * 100).ToString("0.0") + " % de la luz (titilando, " + (mueve[0] * 100).ToString("0.0") + ") y un punto " + brinco[1] + " niveles (" + brinco[0] + ")");
+            bool bien = n[1] > 140 && n[1] < 160 && menos[1] > .8 * menos[0] && mas[1] < 1.2 * mas[0] && mueve[1] < .035 && brinco[1] <= brinco[0] + 12; Console.WriteLine(bien ? "  BIEN" : "  MAL"); return bien ? 0 : 1;
+        }
         private static void Lee(byte[] d) { GL.BindFramebuffer(GL.FRAMEBUFFER, fondo); fixed (byte* b = d) GL.ReadPixels(0, 0, W, H, GL.RGBA, GL.UNSIGNED_BYTE, b); }
 
         private static int Prueba(string[] a)
         {
             string que = a.Length > 0 ? a[0] : "nube", clima = a.Length > 1 ? a[1] : "despejado"; int hora = a.Length > 2 ? int.Parse(a[2]) : 22, modo = a.Length > 3 ? int.Parse(a[3]) : 1, cuadros = a.Length > 4 ? int.Parse(a[4]) : 320;
             if (que == "cuentas") return Cuentas();
+            if (que == "patron") return Patron();
             using FueraDePantalla p = new FueraDePantalla(W, H);
             int id = 0; GL.GetIntegerv(0x8CA6, &id); fondo = (uint)id;
             RocolaOsCnDatos.Pide(); while (RocolaOsCnDatos.Listos == null && !RocolaOsCnDatos.Fallo) Thread.Sleep(20);
@@ -65,6 +95,7 @@ namespace Rocola
             var dado = new RocolaOsCnMotor.Dado { Fondo = fondo, W = W, H = H, Trozos = q, Vertices = 6, LunaU = 1, LunaV = 1, LunaEscala = 1, Modo = modo, Relevo = 2, Dt = .25f, Base = -1 };
             RocolaOsCnMotor.LentoMs = 1e9;
             if (que == "lista") return Lista(dado, clima, hora, cuadros);
+            if (que == "fundido") return Fundido(dado, clima, hora);
             return Nubes(dado, clima, hora, modo, cuadros);
         }
         // LAS NUBES: el cielo entero dos veces desde cero, con los numeros quietos (la misma hora, el mismo viento): sin cortar y cortada
@@ -91,6 +122,96 @@ namespace Rocola
             }
             Console.WriteLine("  las nubes, " + clima + " " + hora + " h, modo " + modo + ": nube " + c.Nube[0].ToString("0.000") + ", tope " + RocolaOsCnMotor.TopeNube(c.Nube[0], c.Nube[1]).ToString("0.00") + "; puntos distintos " + malos + " de " + tot + " (el mayor " + peor + "; de una foto a la otra cambian " + movidos + "); vueltas " + RocolaOsCnMotor.Vueltas + ", error de GL " + GlMas.GetError());
             return malos == 0 ? 0 : 1;
+        }
+
+        // ------------------------------------------------------------ EL PATRON: cuantas quedan a la vista, separadas, y que pasa cuando el cielo salta
+        private static readonly float[] aqui = new float[2];
+        private static bool Donde(float[] s, int i, float[] g, float[] cam) { return RocolaOsCnPatron.Donde(s, i, g, cam, out aqui[0], out aqui[1]); }
+        private static bool Grande(float[] s, int i) { return s[i * 4 + 2] < RocolaOsCnPatron.CorteG; }
+        private static void Cuantas(float[] s, int n, float[] g, float[] cam, out int gr, out int me) { gr = me = 0; for (int i = 0; i < n; i++) if (Donde(s, i, g, cam)) { if (Grande(s, i)) gr++; else me++; } }
+        private static DateTime utcCielo;
+        private static readonly double[] suelos = { .905, .68, .80, .84 };   // el horizonte: la pared, el reposo con su franja, y otros dos
+        private static void Cielo(ref RocolaOsCieloEscena e, DateTime utc, int suelo, bool grande)
+        {
+            RocolaOsCieloFoto f = FotoDe(22, 0, "despejado"); f.Utc = utcCielo = utc; e.Ancho = grande ? 1280 : 1024; e.Alto = grande ? 1024 : 768; e.Horizonte = (float)(e.Alto * suelos[suelo]); e.Modo = 1; e.Calma = 1; e.Dt = .25;
+            for (int k = 0; k < 9; k++) { e.Ms += 250; RocolaOsCn.CalculaCon(null, e, f); }
+        }
+        private static int Patron()
+        {
+            malas = 0; Random az = new Random(67); RocolaOsCnCuadro c = RocolaOsCn.Cuadro; RocolaOsCieloEscena e = new RocolaOsCieloEscena { Ms = 100000 }; DateTime ini = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            RocolaOsCnDatos.Pide(); while (RocolaOsCnDatos.Listos == null && !RocolaOsCnDatos.Fallo) Thread.Sleep(20);
+            if (RocolaOsCnDatos.Listos == null) { Di(false, "los datos no abren"); return 1; }
+            for (int k = 0; k < 6000 && !c.Listo; k++) { Cielo(ref e, ini, 0, true); Thread.Sleep(1); }
+            float[] est = RocolaOsCnDatos.Listos.Grandes, r = new float[9], g = new float[9], g2 = new float[9];
+            // (1) 2 000 patrones: cuantas y que tan separadas, en cualquier noche del ano, en las dos pantallas y con los cuatro horizontes
+            int pocasG = 0, pocasM = 0, fuera = 0, luna = 0, conLuna = 0; double cercaG = 9, cercaT = 9, sumaM = 0; int menosM = 99; int[] queda = new int[8], peor = { 99, 99, 99, 99, 99, 99, 99, 99 }; double[] t = { 1, 3, 10 };
+            for (int i = 0; i < 2000; i++)
+            {
+                DateTime u = ini.AddDays(az.Next(365)).AddHours(1 + az.NextDouble() * 11); int su = i % 4; bool gr = i / 4 % 2 == 0;
+                Cielo(ref e, u, su, gr); RocolaOsCnPatron.Giro(r, 1 + az.Next(100000)); RocolaOsCnPatron.Por(c.In, r, g);
+                int n, nG = 0, nM = 0; float[] s = RocolaOsCnPatron.Prueba(est, g, c.Cam, out n); double asp = e.Ancho / (double)e.Alto; float[] px = new float[n], py = new float[n];
+                for (int j = 0; j < n; j++)
+                {
+                    if (!Donde(s, j, g, c.Cam) || aqui[1] < (Grande(s, j) ? .5f : .38f) - .001f) fuera++;
+                    px[j] = aqui[0]; py[j] = aqui[1]; if (Grande(s, j)) nG++; else nM++;
+                    for (int q = 0; q < j; q++) { double d = Math.Sqrt((px[j] - px[q]) * (px[j] - px[q]) * asp * asp + (py[j] - py[q]) * (py[j] - py[q])); cercaT = Math.Min(cercaT, d); if (Grande(s, j)) cercaG = Math.Min(cercaG, d); }
+                    if (c.LunaTapa > 0 && Grande(s, j)) { conLuna++; double lx = (px[j] - c.LunaXy[0]) * asp, ly = py[j] - c.LunaXy[1]; if (lx * lx + ly * ly < c.LunaTapa * c.LunaTapa * 2.1) luna++; }
+                }
+                if (nG != RocolaOsCnPatron.Grandes) pocasG++; if (nM < RocolaOsCnPatron.Medianas) pocasM++; menosM = Math.Min(menosM, nM); sumaM += nM;
+                // lo que queda a la vista al minuto, a los tres y a los diez, y al pasar de una pantalla a otra
+                for (int q = 0; q < 5; q++)
+                {
+                    if (q < 3) Cielo(ref e, u.AddMinutes(t[q]), su, gr); else Cielo(ref e, u, q == 3 ? 0 : 1, gr);
+                    if (q >= 3 && su != (q == 3 ? 1 : 0)) continue;
+                    int a, b; RocolaOsCnPatron.Por(c.In, r, g2); Cuantas(s, n, g2, c.Cam, out a, out b); queda[q] += a; peor[q] = Math.Min(peor[q], a);
+                }
+            }
+            Console.WriteLine("  2000 patrones: con menos de 7 grandes " + pocasG + "; con menos de 24 medianas " + pocasM + " (la que menos, " + menosM + "; de media " + (sumaM / 2000).ToString("0.0") + "); fuera de su sitio " + fuera + "; las grandes mas juntas a " + cercaG.ToString("0.000") + " del alto de la pantalla y las demas a " + cercaT.ToString("0.000"));
+            Console.WriteLine("  grandes que siguen a la vista: al minuto " + (queda[0] / 2000.0).ToString("0.00") + " (la peor " + peor[0] + "), a los 3 " + (queda[1] / 2000.0).ToString("0.00") + " (" + peor[1] + "), a los 10 " + (queda[2] / 2000.0).ToString("0.00") + " (" + peor[2] + "); del reposo a la pared " + (queda[3] / 500.0).ToString("0.00") + " (" + peor[3] + "), de la pared al reposo " + (queda[4] / 500.0).ToString("0.00") + " (" + peor[4] + "); con luna, tapadas " + luna + " de " + conLuna);
+            Di(pocasG == 0 && fuera == 0 && menosM >= 18 && cercaG > .15 && cercaT > .05, "siempre 7 grandes y unas 24 medianas, separadas y en su sitio");
+            // (1c) mas limpio con musica: sube con la cancion y, al acabarse la ultima, baja en segundo y medio y no de golpe; entera sin musica
+            float musAntes = RocolaOsCnPatron.Musica, musSalta = 0, musVa; int musTarda = 0; RocolaOsCnPatron.Musica = 0;
+            for (int k = 0; k <= 60; k++) RocolaOsCnPatron.Suena(k / 60.0, 1.0 / 60);
+            bool musSube = RocolaOsCnPatron.Musica == 1f;
+            for (musVa = 1f; RocolaOsCnPatron.Musica > 0f && musTarda < 600; musTarda++) { RocolaOsCnPatron.Suena(0, 1.0 / 60); musSalta = Math.Max(musSalta, musVa - RocolaOsCnPatron.Musica); musVa = RocolaOsCnPatron.Musica; }
+            RocolaOsCnPatron.Musica = musAntes;
+            Di(musSube && musSalta < .012f && musTarda >= 89 && musTarda <= 92, "mas limpio con musica: al acabarse la ultima cancion el cielo vuelve en " + musTarda + " cuadros, lo mas " + (musSalta * 100).ToString("0.0") + " % en uno");
+            // (1b) de la pared al reposo y de vuelta, con el patron andando: a los tres segundos, otra vez las siete (con el mismo giro) y sin adelantar el minuto
+            int peorAntes = 99, peorLuego = 99, peorM = 99, giros = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                RocolaOsCnPatron.Olvida(); RocolaOsCnPatron.Relevo = i % 3; Cielo(ref e, ini.AddDays(az.Next(365)).AddHours(1 + az.NextDouble() * 11), 0, i % 2 == 0);
+                for (int k = 0; k < 100; k++) RocolaOsCnPatron.Paso(est, c.In, c.Cam, .1);
+                float r0 = RocolaOsCnPatron.Ahora.R[0]; int a, b;
+                for (int v = 0; v < 2; v++)
+                {
+                    Cielo(ref e, utcCielo, v == 0 ? 1 : 0, i % 2 == 0); RocolaOsCnPatron.Uno u = RocolaOsCnPatron.Ahora; RocolaOsCnPatron.Paso(est, c.In, c.Cam, .1);
+                    Cuantas(u.Sale, u.N, RocolaOsCnPatron.Ahora == u ? u.In : RocolaOsCnPatron.Antes.In, c.Cam, out a, out b); if (v == 0) peorAntes = Math.Min(peorAntes, a);
+                    for (int k = 0; k < 30; k++) RocolaOsCnPatron.Paso(est, c.In, c.Cam, .1);
+                    u = RocolaOsCnPatron.Ahora; Cuantas(u.Sale, u.N, u.In, c.Cam, out a, out b); peorLuego = Math.Min(peorLuego, a); peorM = Math.Min(peorM, b); if (u.R[0] != r0 || RocolaOsCnPatron.Va < 1f) giros++;
+                }
+            }
+            Di(peorLuego >= 6 && peorM >= 19 && giros == 0, "de la pared al reposo y de vuelta, 300 veces: recien subida la camara quedan como poco " + peorAntes + " grandes; tres segundos despues, " + peorLuego + " y " + peorM + " medianas; con otro patron, " + giros);
+            // (2) el cielo que salta: estrellas escogidas hace horas (el dia entero sin dibujarlas, el reloj que se corrige)
+            foreach (int rel in new[] { 2, 1, 0 })
+            {
+                RocolaOsCnPatron.Olvida(); RocolaOsCnPatron.Relevo = rel; int cambios = 0, menos = 99, malos = 0; double dt = .1;
+                DateTime u = ini.AddDays(40).AddHours(3); Cielo(ref e, u, 0, true); RocolaOsCnPatron.Uno va = null;
+                for (int k = 0; k < 13000; k++)   // 21 minutos de cielo quieto en su hora
+                {
+                    if (k % 100 == 0) Cielo(ref e, u.AddSeconds(k * dt), 0, true);
+                    RocolaOsCnPatron.Paso(est, c.In, c.Cam, dt); if (!ReferenceEquals(va, RocolaOsCnPatron.Ahora)) { va = RocolaOsCnPatron.Ahora; cambios++; }
+                }
+                foreach (double h in new[] { 13.0, 5, .7, -4, 48.5, 2400 })
+                {
+                    u = u.AddHours(h); Cielo(ref e, u, 0, true); RocolaOsCnPatron.Paso(est, c.In, c.Cam, dt); int a, b; Cuantas(RocolaOsCnPatron.Ahora.Sale, RocolaOsCnPatron.Ahora.N, RocolaOsCnPatron.Ahora.In, c.Cam, out a, out b);
+                    menos = Math.Min(menos, a); if (a < 6) malos++;
+                    for (int k = 0; k < 40; k++) RocolaOsCnPatron.Paso(est, c.In, c.Cam, dt);   // (cuatro segundos despues)
+                }
+                int esperados = rel == 2 ? 22 : rel == 1 ? 8 : 3;
+                Di(cambios == esperados && malos == 0, "la perilla en " + rel + ": en 21,7 minutos escoge " + cambios + " veces (debe ser " + esperados + "); tras un salto de horas quedan como poco " + menos + " grandes a la vista (saltos con menos de 6: " + malos + " de 6)");
+            }
+            Console.WriteLine(malas == 0 ? "TODO BIEN" : "FALLAN " + malas); return malas == 0 ? 0 : 1;
         }
 
         // ------------------------------------------------------------ LAS CUENTAS, contra la de antes
