@@ -27,21 +27,21 @@ namespace Rocola
             return RocolaOsTelPreLee.Leidas - antes;
         }
         // dos ordenes seguidas: la primera tarda 300 ms en leer antes de encargar; la segunda llega 100 ms despues y no lee nada. Devuelve en que orden entraron a la cola
-        private static string Entran(bool conTurno)
+        private static string Entran(bool conTurno, string ordenA = "api/c59/pon-disco", string ordenB = "api/pedir/poner")
         {
             string cola = ""; object c = new object();
-            Thread Orden(string que, int leeMs)
+            Thread Orden(string que, string orden, int leeMs)
             {
-                RocolaOsTelTurno t = conTurno ? RocolaOsTelTurno.Toma() : null;
+                RocolaOsTelTurno t = conTurno && RocolaOsTelefonoMando.ConTurno(orden) ? RocolaOsTelTurno.Toma() : null;
                 Thread h = new Thread(() =>
                 {
                     Thread.Sleep(leeMs);
-                    RocolaOsTelefonoMando.CorrePrueba("tel\n" + que + conTurno + "\n", que2 => { lock (c) cola += que; que2(); return true; }, () => "ok", null, out _, out _, out _, null, t);
+                    RocolaOsTelefonoMando.CorrePrueba("tel\n" + que + conTurno + ordenB + "\n", que2 => { lock (c) cola += que; que2(); return true; }, () => "ok", null, out _, out _, out _, null, t);
                     t?.Suelta();
                 });
                 h.Start(); return h;
             }
-            Thread a = Orden("A", 300); Thread.Sleep(100); Thread b = Orden("B", 0); a.Join(); b.Join();
+            Thread a = Orden("A", ordenA, 300); Thread.Sleep(100); Thread b = Orden("B", ordenB, 0); a.Join(); b.Join();
             return cola;
         }
 
@@ -49,17 +49,39 @@ namespace Rocola
         {
             string dir = Path.Combine(Environment.GetEnvironmentVariable("ROCOLA_DATOS"), "prelee68"); Directory.CreateDirectory(dir);
             List<string> rutas = new List<string>();
-            for (int i = 0; i < 70; i++) { string f = Path.Combine(dir, i + ".mp3"); File.WriteAllBytes(f, new byte[i == 1 ? 50 : 40000]); rutas.Add(f); }
+            for (int i = 0; i < 100; i++) { string f = Path.Combine(dir, i + ".mp3"); File.WriteAllBytes(f, new byte[i == 1 ? 50 : 40000]); rutas.Add(f); }
             RocolaOsTelPreLee.Cancion("uno", rutas[0]); RocolaOsTelPreLee.Cancion("corta", rutas[1]); RocolaOsTelPreLee.Cancion("borrada", Path.Combine(dir, "no.mp3"));
             RocolaOsTelPreLee.Disco("d", rutas);
+            int caben = Form1.RocolaOsTelEntranDeUnDisco;
             Si("poner: lee la pedida", Lee("api/pedir/poner", "id", "uno") == 1);
             Si("poner: una de menos de 128 bytes tambien, sin fallar", Lee("api/pedir/poner", "id", "corta") == 1);
             Si("poner: una que ya no esta, nada (la pantalla dira que no esta)", Lee("api/pedir/poner", "id", "borrada") == 0);
             Si("poner: un id que no se conoce, nada", Lee("api/pedir/poner", "id", "otro") == 0);
             int f0 = RocolaOsTelPreLee.Fechas, d = Lee("api/c59/pon-disco", "clave", "d"), fe = RocolaOsTelPreLee.Fechas - f0;
-            Si("poner un disco: lee la primera (" + d + ") y de las demas mira la fecha (" + fe + " de 69, tope 59)", d == 1 && fe == 59);
-            d = Lee("api/c59/pon-disco", "clave", "d", "1");
-            Si("poner un disco revuelto: cualquiera puede sonar primero, las lee todas (" + d + " de 70, tope 60)", d == 60);
+            Si("poner un disco: lee la primera (" + d + ") y de las demas mira la fecha (" + fe + " de 99, tope " + (caben - 1) + ": la fila mas una)", caben == RocolaOsTelefonoPedir.FilaMaxima + 1 && d == 1 && fe == caben - 1);
+            // revuelto: el servidor escoge el orden, lo manda con la orden y mira justo las que van a entrar. Un disco con huecos (las impares no estan) para saber cuales miro
+            List<string> huecos = new List<string>(); for (int i = 0; i < 100; i++) huecos.Add(i % 2 == 0 ? rutas[i] : Path.Combine(dir, "no" + i + ".mp3"));
+            RocolaOsTelPreLee.Disco("h", huecos);
+            bool igual = true, otro = false; string antes = null;
+            for (int v = 0; v < 8; v++)
+            {
+                Dictionary<string, string> q = new Dictionary<string, string> { { "clave", "h" }, { "revuelto", "1" }, { RocolaOsTelPreLee.Semilla, "puesta por el telefono" } };
+                int l0 = RocolaOsTelPreLee.Leidas, f1 = RocolaOsTelPreLee.Fechas;
+                RocolaOsTelPreLee.Antes("api/c59/pon-disco", q);
+                string s; int sem; if (!q.TryGetValue(RocolaOsTelPreLee.Semilla, out s) || !int.TryParse(s, out sem)) { igual = false; break; }
+                List<string> pantalla = new List<string>(huecos); RocolaOsTelPreLee.Revuelve(pantalla, sem);   // (lo que hace la pantalla con la semilla)
+                int primera = File.Exists(pantalla[0]) ? 1 : 0, demas = 0; for (int i = 1; i < caben; i++) if (File.Exists(pantalla[i])) demas++;
+                igual &= RocolaOsTelPreLee.Leidas - l0 == primera && RocolaOsTelPreLee.Fechas - f1 == demas;
+                if (antes != null && antes != s) otro = true; antes = s;
+            }
+            Si("poner un disco revuelto: el servidor escoge el orden y mira las que van a entrar en el orden de la pantalla (8 veces)", igual && otro);
+            f0 = RocolaOsTelPreLee.Fechas; d = Lee("api/c59/pon-disco", "clave", "d", "1"); fe = RocolaOsTelPreLee.Fechas - f0;
+            Si("poner un disco revuelto: lee una (" + d + ") y de las demas mira la fecha (" + fe + ", tope " + (caben - 1) + ")", d == 1 && fe == caben - 1);
+            string hasta = RocolaOs.Ajuste(Form1.RocolaOsFiestaClaveHasta) ?? "";
+            RocolaOs.PonAjuste(Form1.RocolaOsFiestaClaveHasta, DateTime.Now.AddHours(2).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+            f0 = RocolaOsTelPreLee.Fechas; d = Lee("api/c59/pon-disco", "clave", "d", "1"); fe = RocolaOsTelPreLee.Fechas - f0;
+            Si("en fiesta caben 80: mira 81 (" + (d + fe) + ")", Form1.RocolaOsFiestaVa && d == 1 && fe == 80);
+            RocolaOs.PonAjuste(Form1.RocolaOsFiestaClaveHasta, hasta);
             // lo del revisor: mas de 200 discos ensenados (con «Clear» el de antes se perdia y la pantalla volvia a esperar)
             List<string> una = new List<string> { rutas[0] };
             foreach (int cuantos in new[] { 199, 250, RocolaOsTelPreLee.TopeDiscos - 1 })
@@ -75,6 +97,12 @@ namespace Rocola
             Si("las canciones igual: tras " + (RocolaOsTelPreLee.TopeCanciones - 1) + " mas, la de antes sigue", Lee("api/pedir/poner", "id", "vieja") == 1);
             string sin = Entran(false), con = Entran(true);
             Si("sin turno la segunda se colaba (" + sin + "); con turno entran como llegaron (" + con + ")", sin == "BA" && con == "AB");
+            foreach (string o in new[] { "api/c59/aleatorio", "api/c59/repetir", "api/c59/inf/sube", "api/c59/inf/quita", "api/c59/inf/esta-no" })
+            {
+                string e = Entran(true, "api/c59/pon-disco", o);
+                Si("«" + o + "» no se adelanta al disco (" + e + ") y sigue sin ser de las de la fila", e == "AB" && RocolaOsTelefonoMando.ConTurno(o) && !RocolaOsTelefonoMando.EsDeLaFila(o));
+            }
+            Si("el volumen no toma turno", !RocolaOsTelefonoMando.ConTurno("api/volumen") && Entran(true, "api/c59/pon-disco", "api/volumen") == "BA");
             RocolaOsTelTurno atorada = RocolaOsTelTurno.Toma(), sigue = RocolaOsTelTurno.Toma();
             long t0 = Environment.TickCount64; sigue.Espera(); long ms = Environment.TickCount64 - t0;
             atorada.Suelta(); sigue.Suelta();

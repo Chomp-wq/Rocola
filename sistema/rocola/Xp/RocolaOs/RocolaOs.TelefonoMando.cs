@@ -345,10 +345,12 @@ namespace Rocola
             }
             return false;
         }
+        // (la 68) las que esperan su turno: las de la fila y las que la revuelven o la mueven
+        internal static bool ConTurno(string orden) { return EsDeLaFila(orden) || orden == "api/c59/aleatorio" || orden == "api/c59/repetir" || (orden != null && orden.StartsWith("api/c59/inf/", StringComparison.Ordinal)); }
         private static string ClaveDe(string nombre, string orden, Dictionary<string, string> q)
         {
             List<string> l = new List<string>();
-            if (q != null) foreach (KeyValuePair<string, string> x in q) if (x.Key != "tq" && x.Key != "sabe") l.Add(x.Key + "=" + x.Value);
+            if (q != null) foreach (KeyValuePair<string, string> x in q) if (x.Key != "tq" && x.Key != "sabe" && x.Key != RocolaOsTelPreLee.Semilla) l.Add(x.Key + "=" + x.Value);
             l.Sort(StringComparer.Ordinal);
             return nombre + "\n" + orden + "\n" + string.Join("\n", l);
         }
@@ -359,7 +361,7 @@ namespace Rocola
             codigo = 503; mal = "La rocola no contesta."; despues = null;
             Form1 f = RocolaOs.LaRocola;
             if (f == null) return null;
-            RocolaOsTelTurno turno = cuenta && EsDeLaFila(orden) ? RocolaOsTelTurno.Toma() : null;   // (la 68) lo que cambia la fila entra en el orden en que llego
+            RocolaOsTelTurno turno = cuenta && ConTurno(orden) ? RocolaOsTelTurno.Toma() : null;   // (la 68) lo que cambia la fila entra en el orden en que llego
             try
             {
             RocolaOsTelPreLee.Antes(orden, q);   // (la 68) en este hilo (el del servidor), lo que la pantalla va a mirar del disco

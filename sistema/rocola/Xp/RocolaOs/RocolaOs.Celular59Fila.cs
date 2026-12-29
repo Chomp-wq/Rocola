@@ -147,7 +147,7 @@ namespace Rocola
             if (!C59DiscoDe(p.Dato("clave"), out d, out no)) return p.No(404, no);
             if (d.Buscando) return p.No(409, "Ese disco todavía está llegando de Spotify. Prueba en un momento.");
             if (d.Canciones.Count == 0) return p.No(409, "Ese disco no tiene canciones que se puedan poner.");
-            if (p.Dato("revuelto") == "1") C59Revuelve(d.Canciones);
+            if (p.Dato("revuelto") == "1") { int sem; if (int.TryParse(p.Dato(RocolaOsTelPreLee.Semilla), NumberStyles.None, CultureInfo.InvariantCulture, out sem)) RocolaOsTelPreLee.Revuelve(d.Canciones, sem); else C59Revuelve(d.Canciones); }   // (la 68) el mismo orden que ya miro el hilo del servidor
             int entraron = 0; List<long> ids = new List<long>(); PlayItem primera = null; string porque = null;
             foreach (C59Cancion c in d.Canciones)
             {

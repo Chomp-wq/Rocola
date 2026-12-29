@@ -23,7 +23,13 @@ namespace Rocola
             internal void Pon(string k, T v) { lock (c) { if (nueva.Count >= tope && !nueva.ContainsKey(k)) { Dictionary<string, T> x = vieja; vieja = nueva; x.Clear(); nueva = x; } nueva[k] = v; } }
             internal T De(string k) { T v; lock (c) return nueva.TryGetValue(k, out v) || vieja.TryGetValue(k, out v) ? v : null; }
         }
-        internal const int TopeCanciones = 2000, TopeDiscos = 500, TopeDeUnDisco = 60;
+        internal const int TopeCanciones = 2000, TopeDiscos = 500, TopeMs = 700;   // (TopeMs: por debajo del tope del turno)
+        internal const string Semilla = " semilla";   // (con espacio: la pone el servidor)
+        internal static void Revuelve<T>(IList<T> l, int semilla)
+        {
+            Random r = new Random(semilla);
+            for (int i = l.Count - 1; i > 0; i--) { int j = r.Next(i + 1); T t = l[i]; l[i] = l[j]; l[j] = t; }
+        }
         private static readonly Tandas<string> canciones = new Tandas<string>(TopeCanciones);
         private static readonly Tandas<string[]> discos = new Tandas<string[]>(TopeDiscos);
         internal static int Leidas, Fechas;   // (las pruebas: cuantas se leyeron y de cuantas solo se miro la fecha)
@@ -34,7 +40,7 @@ namespace Rocola
         }
         internal static void Disco(string clave, List<string> rutas)
         {
-            if (clave != null && rutas != null) discos.Pon(clave, rutas.GetRange(0, Math.Min(rutas.Count, TopeDeUnDisco)).ToArray());
+            if (clave != null && rutas != null) discos.Pon(clave, rutas.ToArray());
         }
         // en el hilo del servidor (cualquiera menos el de la pantalla)
         internal static void Antes(string orden, Dictionary<string, string> q)
@@ -42,13 +48,20 @@ namespace Rocola
             try
             {
                 if (q == null) return;
+                q.Remove(Semilla);
                 string v, ruta; string[] l;
                 if (orden == "api/pedir/poner") { if (q.TryGetValue("id", out v) && v != null && (ruta = canciones.De(v)) != null) Lee(ruta); }
                 else if (orden == "api/c59/pon-disco" && q.TryGetValue("clave", out v) && v != null && (l = discos.De(v)) != null)
                 {
-                    // de un disco solo se lee la etiqueta de la primera (la que puede ponerse a sonar); de las demas la pantalla solo mira la fecha. Revuelto: cualquiera puede ser la primera
-                    bool todas = q.TryGetValue("revuelto", out v) && v == "1";
-                    for (int i = 0; i < l.Length; i++) if (i == 0 || todas) Lee(l[i]); else if (File.Exists(l[i])) Interlocked.Increment(ref Fechas);
+                    // el servidor escoge el orden de «revuelto» (la semilla va con la orden): asi mira justo las que van a entrar, en su orden. De la primera se lee la etiqueta; de las demas, la fecha
+                    if (q.TryGetValue("revuelto", out v) && v == "1")
+                    {
+                        int sem = Random.Shared.Next(1, int.MaxValue); q[Semilla] = sem.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        l = (string[])l.Clone(); Revuelve(l, sem);
+                    }
+                    long hasta = Environment.TickCount64 + TopeMs;   // (lo que falte lo mira la pantalla, como antes)
+                    int tope = Form1.RocolaOsTelEntranDeUnDisco;   // (lo que cabe en la fila, mas la que se pone a sonar)
+                    for (int i = 0; i < l.Length && i < tope && Environment.TickCount64 < hasta; i++) if (i == 0) Lee(l[i]); else if (File.Exists(l[i])) Interlocked.Increment(ref Fechas);
                 }
             }
             catch (Exception ex) { RocolaOs.Falla("telefono", "leer por adelantado lo pedido (lo lee la pantalla)", ex); }
