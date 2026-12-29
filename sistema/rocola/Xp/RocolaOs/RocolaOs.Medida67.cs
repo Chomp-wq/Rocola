@@ -137,7 +137,7 @@ namespace Rocola
         private unsafe bool ProcesaJunto(float[] x, int o, int fin)
         {
             if (fin <= o) return true;
-            if (!Sse2.IsSupported || !zumbido.EnPar) return false;
+            if (!Sse2.IsSupported || !zumbido.EnPar || o < 0 || fin > x.Length) return false;   // (fuera del arreglo: que falle el de antes, como siempre)
             double a1, a2, a3, en; zumbido.Toma(out a1, out a2, out a3, out en);
             double id = zumbido.Id; int cada = zumbido.Cada;
             Vector128<double> s = Vector128.Create(sL, sR), e2 = Vector128.Create(eL, eR), v1 = Vector128.Create(l1, r1), v2 = Vector128.Create(l2, r2), y1 = Vector128.Create(ly1, ry1), y2 = Vector128.Create(ly2, ry2), be = Vector128.Create(bLL, bRR);
