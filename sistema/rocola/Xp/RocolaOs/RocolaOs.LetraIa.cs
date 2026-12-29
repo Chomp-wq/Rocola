@@ -182,6 +182,7 @@ namespace Rocola
             {
                 cerrado = true;
                 if (abierto != null) { Mata(abierto); try { abierto.WaitForExit(1000); } catch { } }
+                if (programa != null) foreach (string f in new[] { ".oido", ".oido.t" }) try { File.Delete(programa + f); } catch { }   // (la 67: lo oido no se queda ocupando memoria)
             }
         }
 

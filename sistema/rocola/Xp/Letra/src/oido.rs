@@ -40,17 +40,20 @@ pub fn lee(c: &[u64; 4]) -> Option<(Vec<f32>, Vec<f32>)> {
     let n = |i: usize| u64::from_le_bytes(cab[i * 8..i * 8 + 8].try_into().unwrap());
     if (0..4).any(|i| n(i) != c[i]) { return None; }
     let (nl, nv) = (n(4) as usize, n(5) as usize);
-    if nl > TOPE / 4 || nv > TOPE / 4 || f.metadata().ok()?.len() != 48 + 4 * (nl + nv) as u64 { return None; }
+    // (los tamanos que salen de ese sonido: 72 probabilidades por cuadro y la voz a la mitad)
+    if nv != c[0] as usize / 2 || nl != (nv / 256 + 1) / 3 * 72 || (nl + nv) * 4 > TOPE || f.metadata().ok()?.len() != 48 + 4 * (nl + nv) as u64 { return None; }
     Some((cuantos(&mut f, nl)?, cuantos(&mut f, nv)?))
 }
 
+/// el de paso
+fn paso(s: &std::ffi::OsStr) -> std::ffi::OsString { let mut t = s.to_owned(); t.push(".t"); t }
+/// no era lo mismo: lo de antes (y uno a medias, si lo cortaron al escribir) se quita ANTES de oir, para no ocupar memoria mientras corren las redes
+pub fn quita() { if let Some(s) = sitio() { for f in [&paso(&s), &s] { let _ = std::fs::remove_file(f); } } }
+
 pub fn guarda(c: &[u64; 4], lp: &[f32], voz: &[f32]) {
     let Some(s) = sitio() else { return };
-    // primero se quita lo de antes: no hay dos a la vez ocupando memoria
-    let _ = std::fs::remove_file(&s);
     if (lp.len() + voz.len()) * 4 > TOPE { return; }
-    let mut t = s.clone();
-    t.push(".t");
+    let t = paso(&s);
     let escribe = || -> std::io::Result<()> {
         let mut f = std::io::BufWriter::with_capacity(1 << 16, std::fs::File::create(&t)?);
         for x in c.iter().copied().chain([lp.len() as u64, voz.len() as u64]) { f.write_all(&x.to_le_bytes())?; }

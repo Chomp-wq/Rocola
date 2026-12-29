@@ -152,6 +152,7 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
         if let Some(x) = clave.as_ref().and_then(oido::lee) {
             (lp, voz) = x;
         } else {
+            oido::quita();
             (lp, voz) = unsafe { if ancho4 { redes4(audio, v) } else { redes8(audio, v) } };
             if let Some(c) = &clave { oido::guarda(c, &lp, &voz); }
         }
