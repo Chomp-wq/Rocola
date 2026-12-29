@@ -69,7 +69,7 @@ namespace Rocola
                         float u = lado / 104f;
                         using (SKPaint p = new SKPaint { IsAntialias = true })
                         {
-                            p.Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(lado, lado), new[] { new SKColor(0x5a, 0x3d, 0xf0), new SKColor(0x0c, 0x14, 0x40) }, null, SKShaderTileMode.Clamp);
+                            using (SKShader degradado = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(lado, lado), new[] { new SKColor(0x5a, 0x3d, 0xf0), new SKColor(0x0c, 0x14, 0x40) }, null, SKShaderTileMode.Clamp)) p.Shader = degradado;   // (la 67) sujeto hasta que el pincel lo toma: RocolaOs.DiscoDoradoCubierta.cs
                             c.DrawRect(new SKRect(0, 0, lado, lado), p);
                             p.Shader = null;
                             p.Color = new SKColor(0x07, 0x08, 0x18); c.DrawCircle(52 * u, 57 * u, 35 * u, p);

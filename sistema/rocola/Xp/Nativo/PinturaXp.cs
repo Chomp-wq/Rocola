@@ -26,7 +26,7 @@ namespace Rocola
         internal static SKPaint Degradado(Rectangle caja, Color c1, Color c2, bool vertical)
         {
             SKPaint p = new SKPaint();
-            p.Shader = Rocola.Nativo.Degradado.Lineal((RectangleF)caja, c1, c2, vertical ? Rocola.Nativo.Degradado.Vertical : Rocola.Nativo.Degradado.Horizontal, true);
+            SKShader degradado = Rocola.Nativo.Degradado.Lineal((RectangleF)caja, c1, c2, vertical ? Rocola.Nativo.Degradado.Vertical : Rocola.Nativo.Degradado.Horizontal, true); p.Shader = degradado; System.GC.KeepAlive(degradado);   // (la 67) sujeto hasta que el pincel lo toma: RocolaOs.DiscoDoradoCubierta.cs
             p.Color = SKColors.Black;
             return p;
         }

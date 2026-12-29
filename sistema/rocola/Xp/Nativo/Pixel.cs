@@ -53,7 +53,7 @@ namespace Rocola.Nativo
             if (pincel.Shader == null) { p.Shader = null; p.Color = pincel.Color; return; }
             p.Color = SKColors.Black;
             SKShader s = Compensa(c, pincel.Shader, medio, corrido);
-            p.Shader = s ?? pincel.Shader;
+            p.Shader = s ?? pincel.Shader; System.GC.KeepAlive(s);   // (la 67) sujeto hasta que el pincel lo toma: RocolaOs.DiscoDoradoCubierta.cs
         }
 
         // ---- lo que se le pone al pincel para pintar y se le quita despues (el pincel del codigo queda como estaba)
