@@ -69,7 +69,7 @@ namespace Rocola
             x = vx / cz / cam[0] + .5f; y = (vy * cam[3] - vz * cam[2]) / cz / cam[1] + .5f; return x > 0f && x < 1f && y > 0f && y < 1f;
         }
         internal static float Suave(float k) { return k * k * (3f - 2f * k); }
-        // cuanto ha girado el cielo entre dos camaras (la norma de la diferencia: 1,4 por radian). En diez minutos, 0,1; Salto son unos veinte
+        // cuanto ha girado el cielo entre dos camaras (la norma de la diferencia: 1,4 por radian). En diez minutos, 0,06; Salto son ocho grados, media hora
         private const float Salto = .2f;
         private static float Lejos(float[] a, float[] b) { float s = 0f; for (int i = 0; i < 9; i++) { float d = a[i] - b[i]; s += d * d; } return MathF.Sqrt(s); }
 
