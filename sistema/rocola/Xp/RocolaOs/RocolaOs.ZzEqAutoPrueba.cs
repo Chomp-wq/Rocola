@@ -490,6 +490,7 @@ namespace Rocola
                 string otra = RocolaOsPicoReal.Huella(r, new int[10]);
                 Si("con otras barras el dato no sirve", double.IsNaN(RocolaOsPicoReal.Busca(wav, otra)));
                 Si("queda en su archivo", File.Exists(RocolaOs.Datos(RocolaOsPicoReal.Archivo)));
+                EnCola(f, d, x);
 
                 // MOVER UNA BARRA: subir 1,5 dB de 2k a 8k a media cancion
                 double[] sin = Barra(f, wav, x, false), con = Barra(f, wav, x, true);
@@ -501,6 +502,25 @@ namespace Rocola
                 Si("el reparto: apagado la cancion baja (" + N(sin[0]) + " dB, golpes " + N(sin[1]) + "); con pico_real los golpes cubren (" + N(con[0]) + " dB, golpes " + N(con[1]) + ")",
                     con[1] > sin[1] + 0.05 && Math.Abs(con[0] + con[1] - (sin[0] + sin[1])) > 0.05);
                 RocolaOsPicoReal.Forzar = null;
+            }
+            // (la 67) la cola de verdad: se mide lo que hace falta; con las barras moviendose no, y quietas otra vez si
+            private static void EnCola(Form1 f, string d, float[] x)
+            {
+                string otra = Path.Combine(d, "cola.wav");
+                using (WaveFileWriter w = new WaveFileWriter(otra, new WaveFormat(44100, 16, 2))) w.WriteSamples(x, 0, 44100 * 2 * 5);
+                Medida(otra, Tercios(2, 0), -26, 2);
+                long antes = RocolaOsPicoReal.Medidas;
+                Func<long, bool> llega = n => { for (int i = 0; i < 200 && RocolaOsPicoReal.Medidas < antes + n; i++) System.Threading.Thread.Sleep(50); return RocolaOsPicoReal.Medidas == antes + n; };
+                f.queue.Add(new PlayItem { Song = new Track { Path = otra } });
+                f.RocolaOsPicoRealMira(10000);
+                Si("la de la cola se mide", llega(1));
+                int guardada = eqDuenoBillar[6]; eqDuenoBillar[6] += 3;
+                f.RocolaOsPicoRealMira(20000);
+                System.Threading.Thread.Sleep(600);
+                Si("con las barras moviendose no se mide", RocolaOsPicoReal.Medidas == antes + 1 && RocolaOsPicoReal.Pendientes == 0);
+                f.RocolaOsPicoRealMira(30000);
+                Si("con las barras quietas, con las nuevas", llega(2));
+                eqDuenoBillar[6] = guardada; f.queue.Clear(); f.RocolaOsPicoRealMira(40000);
             }
             private static double[] Barra(Form1 f, string wav, float[] x, bool reparte)
             {
