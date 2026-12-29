@@ -205,7 +205,7 @@ namespace Rocola
                     if (q.TryGetValue("pct", out v) && int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out x)) { nochePct = Math.Max(NochePctMin, Math.Min(NochePctMax, x)); cambio += " noche_pct=" + nochePct; }
                     if (cambio.Length == 0) { codigo = 400; mal = "Falta lo que cambiar."; return null; }
                     UnicaAhora();
-                    try { SaveConfigPrefs(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar el modo noche", ex); }
+                    try { SaveConfigPrefsDetras(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "guardar el modo noche", ex); }
                     RocolaOs.Apunta(RocolaOsTelefono.Nombre, "«" + nombre + "»: modo noche:" + cambio);
                     break;
                 }
