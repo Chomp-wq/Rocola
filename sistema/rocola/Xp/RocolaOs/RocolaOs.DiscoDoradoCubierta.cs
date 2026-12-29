@@ -247,7 +247,8 @@ namespace Rocola
                 {
                     g.Clear(SKColors.Transparent);
                     float cx = w / 2f, cy = h / 2f, R = Math.Min(w, h) / 2f - 0.75f;
-                    using (SKPaint p = new SKPaint { IsAntialias = true, Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, h), new[] { new SKColor(0xf4, 0xc5, 0x42), new SKColor(0xb8, 0x86, 0x0b) }, null, SKShaderTileMode.Clamp) })
+                    using (SKShader degradado = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, h), new[] { new SKColor(0xf4, 0xc5, 0x42), new SKColor(0xb8, 0x86, 0x0b) }, null, SKShaderTileMode.Clamp))   // (la 67) sujeto, como los demas
+                    using (SKPaint p = new SKPaint { IsAntialias = true, Shader = degradado })
                         g.DrawCircle(cx, cy, R, p);
                     using (SKPaint p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.2f, Color = new SKColor(0xff, 0xf1, 0xb8, 230) })
                         g.DrawCircle(cx, cy, R, p);

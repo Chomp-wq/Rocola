@@ -211,7 +211,9 @@ namespace Rocola.Pantalla
             if (!pendiente) return;
             byte* ev = stackalloc byte[1024];
             PollFd pf = new PollFd { fd = fd, events = 1 /* POLLIN */ };
-            int r = poll(&pf, 1, CambioMaxMs);
+            // (la 67) una señal (acaba un programa que lanzo la rocola) corta poll con -1: se sigue esperando lo que falte; antes contaba como «la tarjeta no aviso»
+            long hasta = AhoraUs() + CambioMaxMs * 1000L; int r, veces = 0;
+            do r = poll(&pf, 1, (int)Math.Max(0, (hasta - AhoraUs() + 999) / 1000)); while (r < 0 && ++veces < 50 && AhoraUs() < hasta);
             long visto = -1;
             if (r > 0) visto = HoraDelCambio(ev, (long)read(fd, ev, (IntPtr)1024));
             else if (System.Threading.Interlocked.Increment(ref CambiosSinAviso) == 1)
