@@ -154,6 +154,8 @@ equipo_sistema() {
 			[ -r "$_i" ] || continue; echo "radeon_pm_info ($_i):"; head -20 "$_i" 2>/dev/null | sed 's/^/  /'
 		done
 		[ -n "$_dm" ] && umount /sys/kernel/debug 2>/dev/null
+		# (la 67) una vez, ya pintando: en que nucleo caen las interrupciones
+		case $1 in *pintando*) echo "/proc/interrupts:"; head -40 /proc/interrupts 2>/dev/null ;; esac
 	} >> "$_E" 2>/dev/null
 	# el renglon de la bitacora: lo que decide SISTEMA4 y SISTEMA5 (el resto esta en el archivo)
 	_r=; lee1 /sys/class/drm/card0/device/power_dpm_force_performance_level; _r=${_l1:-sin_nivel}

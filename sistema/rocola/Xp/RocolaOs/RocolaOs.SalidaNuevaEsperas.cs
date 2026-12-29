@@ -15,12 +15,12 @@ namespace Rocola
     {
         private static Dictionary<string, long> esperasFoto;   // hilo -> ns esperando procesador, en la foto de cada 30 s
         private static long[] nucleoHora;                      // las cuentas del nucleo de la ultima hora apuntada
-        private static readonly string[] NombresNucleo = { "esperas por memoria", "paginas buscadas a la fuerza", "compactaciones", "paginas del programa releidas", "ms con todo parado por memoria" };
+        private static readonly string[] NombresNucleo = { "esperas por memoria", "paginas buscadas a la fuerza", "compactaciones", "paginas del programa releidas", "ms con lo que corria parado por memoria", "ms con algo esperando memoria" };
 
-        // (con los textos que se le den: la prueba) las cinco cuentas; 0 lo que no este
+        // (con los textos que se le den: la prueba) las seis cuentas; 0 lo que no este
         internal static long[] CuentasDelNucleo(string vmstat, string presion)
         {
-            long[] c = new long[5];
+            long[] c = new long[6];
             foreach (string l in (vmstat ?? "").Split('\n'))
             {
                 int i = l.IndexOf(' '); long v;
@@ -34,7 +34,9 @@ namespace Rocola
             foreach (string l in (presion ?? "").Split('\n'))
             {
                 int i = l.IndexOf("total=", StringComparison.Ordinal); long us;
-                if (l.StartsWith("full ", StringComparison.Ordinal) && i > 0 && long.TryParse(l.AsSpan(i + 6).Trim(), out us)) c[4] = us / 1000;
+                if (i <= 0 || !long.TryParse(l.AsSpan(i + 6).Trim(), out us)) continue;
+                if (l.StartsWith("full ", StringComparison.Ordinal)) c[4] = us / 1000;
+                else if (l.StartsWith("some ", StringComparison.Ordinal)) c[5] = us / 1000;   // (la 67) «full» es todo lo que CORRIA; con «some» se ve cuanto esperaba alguno
             }
             return c;
         }
@@ -106,7 +108,7 @@ namespace Rocola
         // cada 30 s, en el hilo de fondo que ya mira los hilos de la limpieza
         private static void FotoDeCadaRato()
         {
-            if (nucleoHora == null) nucleoHora = CuentasDelNucleoYa();
+            if (nucleoHora == null) { nucleoHora = CuentasDelNucleoYa(); FotoDelEquipo(); }   // (la 67: y la primera foto de los demas procesos)
             Volatile.Write(ref esperasFoto, FotoDeEsperas());
             FotoDelUso();   // (la 64) cuanto procesador se usa: RocolaOs.UsoProcesador.cs
         }
@@ -130,6 +132,8 @@ namespace Rocola
                 long[] a = nucleoHora, c = CuentasDelNucleoYa();
                 nucleoHora = c;
                 ApuntaUso();
+                string demas = FotoDelEquipo();   // (la 67, RocolaOs.Cn67Equipo.cs)
+                if (demas != null) avisos.Enqueue("en la ultima hora, " + demas);
                 avisos.Enqueue("cada hora: la limpieza de memoria lleva " + (long)GC.GetTotalPauseDuration().TotalMilliseconds + " ms de pausas en la sesion; hueco mayor del motor "
                     + HuecoMaxMs + " ms (" + HuecoMaxGcMs + " de limpieza); el nucleo en esa hora: " + (a != null ? RestaDelNucleo(a, c) : "primera cuenta"));
             });
@@ -145,10 +149,10 @@ namespace Rocola
             int mal = 0;
             Action<bool, string> es = (ok, que) => { if (!ok) mal++; Console.WriteLine((ok ? "BIEN " : "MAL  ") + que); };
             long[] x = SalidaNueva.CuentasDelNucleo("allocstall_normal 2\nallocstall_movable 3\npgscan_direct 10\npgscan_direct_throttle 99\ncompact_stall 1\nworkingset_refault_file 7\nnr_free_pages 5\n",
-                "some avg10=0.00 total=9\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=4000\n");
-            es(string.Join(",", x) == "5,10,1,7,4", "las cuentas del nucleo: " + string.Join(",", x));
-            es(string.Join(",", SalidaNueva.CuentasDelNucleo(null, null)) == "0,0,0,0,0", "sin archivos, ceros");
-            es(SalidaNueva.RestaDelNucleo(new long[] { 1, 1, 1, 1, 1 }, x).StartsWith("4 esperas por memoria, 9 paginas", StringComparison.Ordinal), "la resta");
+                "some avg10=0.00 total=8000\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=4000\n");
+            es(string.Join(",", x) == "5,10,1,7,4,8", "las cuentas del nucleo: " + string.Join(",", x));
+            es(string.Join(",", SalidaNueva.CuentasDelNucleo(null, null)) == "0,0,0,0,0,0", "sin archivos, ceros");
+            es(SalidaNueva.RestaDelNucleo(new long[] { 1, 1, 1, 1, 1, 1 }, x).StartsWith("4 esperas por memoria, 9 paginas", StringComparison.Ordinal), "la resta");
             Dictionary<string, long> a0 = new Dictionary<string, long> { { "/proc/self/task/1", 0 }, { "/proc/self/task/2", 0 } };
             Dictionary<string, long> a1 = new Dictionary<string, long> { { "/proc/self/task/1", 5000000 }, { "/proc/self/task/2", 9000000 } };
             string s = SalidaNueva.LosQueMasEsperaron(a0, a1);
