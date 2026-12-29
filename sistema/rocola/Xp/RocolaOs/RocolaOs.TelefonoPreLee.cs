@@ -73,4 +73,19 @@ namespace Rocola
             finally { ArrayPool<byte>.Shared.Return(b); }
         }
     }
+
+    // (la 68) EL ORDEN DE LLEGADA. Leer antes en el hilo del servidor abria una ventana: «pon un disco» (60 archivos) y, 0,15 s despues, «pon una cancion» entraban al reves. Cada orden
+    // que cambia la fila toma su turno al llegar y no se encarga a la pantalla hasta que las de antes ya estan encargadas; con tope: si una se atora en el disco, las demas siguen.
+    internal sealed class RocolaOsTelTurno
+    {
+        internal const int TopeMs = 1000;
+        private static readonly List<RocolaOsTelTurno> cola = new List<RocolaOsTelTurno>();
+        internal static RocolaOsTelTurno Toma() { RocolaOsTelTurno t = new RocolaOsTelTurno(); lock (cola) cola.Add(t); return t; }
+        internal void Espera()
+        {
+            long hasta = Environment.TickCount64 + TopeMs, falta;
+            lock (cola) while (cola.IndexOf(this) > 0 && (falta = hasta - Environment.TickCount64) > 0) Monitor.Wait(cola, (int)falta);
+        }
+        internal void Suelta() { lock (cola) if (cola.Remove(this)) Monitor.PulseAll(cola); }   // (se puede llamar dos veces)
+    }
 }

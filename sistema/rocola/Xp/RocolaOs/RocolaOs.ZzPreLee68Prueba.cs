@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 
 namespace Rocola
 {
@@ -25,6 +26,25 @@ namespace Rocola
             RocolaOsTelPreLee.Antes(orden, q);
             return RocolaOsTelPreLee.Leidas - antes;
         }
+        // dos ordenes seguidas: la primera tarda 300 ms en leer antes de encargar; la segunda llega 100 ms despues y no lee nada. Devuelve en que orden entraron a la cola
+        private static string Entran(bool conTurno)
+        {
+            string cola = ""; object c = new object();
+            Thread Orden(string que, int leeMs)
+            {
+                RocolaOsTelTurno t = conTurno ? RocolaOsTelTurno.Toma() : null;
+                Thread h = new Thread(() =>
+                {
+                    Thread.Sleep(leeMs);
+                    RocolaOsTelefonoMando.CorrePrueba("tel\n" + que + conTurno + "\n", que2 => { lock (c) cola += que; que2(); return true; }, () => "ok", null, out _, out _, out _, null, t);
+                    t?.Suelta();
+                });
+                h.Start(); return h;
+            }
+            Thread a = Orden("A", 300); Thread.Sleep(100); Thread b = Orden("B", 0); a.Join(); b.Join();
+            return cola;
+        }
+
         private static int Corre(string[] a)
         {
             string dir = Path.Combine(Environment.GetEnvironmentVariable("ROCOLA_DATOS"), "prelee68"); Directory.CreateDirectory(dir);
@@ -53,6 +73,12 @@ namespace Rocola
             RocolaOsTelPreLee.Cancion("vieja", rutas[0]);
             for (int i = 0; i < RocolaOsTelPreLee.TopeCanciones - 1; i++) RocolaOsTelPreLee.Cancion("c" + i, rutas[0]);
             Si("las canciones igual: tras " + (RocolaOsTelPreLee.TopeCanciones - 1) + " mas, la de antes sigue", Lee("api/pedir/poner", "id", "vieja") == 1);
+            string sin = Entran(false), con = Entran(true);
+            Si("sin turno la segunda se colaba (" + sin + "); con turno entran como llegaron (" + con + ")", sin == "BA" && con == "AB");
+            RocolaOsTelTurno atorada = RocolaOsTelTurno.Toma(), sigue = RocolaOsTelTurno.Toma();
+            long t0 = Environment.TickCount64; sigue.Espera(); long ms = Environment.TickCount64 - t0;
+            atorada.Suelta(); sigue.Suelta();
+            Si("una atorada no detiene a las demas mas de " + RocolaOsTelTurno.TopeMs + " ms (" + ms + ")", ms >= RocolaOsTelTurno.TopeMs - 50 && ms < RocolaOsTelTurno.TopeMs + 2000);
             Si("las demas ordenes no leen nada", Lee("api/pedir/saltar", "id", "uno") == 0 && Lee("api/volumen", "id", "uno") == 0);
             RocolaOsTelPreLee.Antes("api/pedir/poner", null);
             Console.WriteLine("\nresumen: " + bien + " bien y " + mal + " mal");

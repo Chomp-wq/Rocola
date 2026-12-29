@@ -359,20 +359,25 @@ namespace Rocola
             codigo = 503; mal = "La rocola no contesta."; despues = null;
             Form1 f = RocolaOs.LaRocola;
             if (f == null) return null;
+            RocolaOsTelTurno turno = cuenta && EsDeLaFila(orden) ? RocolaOsTelTurno.Toma() : null;   // (la 68) lo que cambia la fila entra en el orden en que llego
+            try
+            {
             RocolaOsTelPreLee.Antes(orden, q);   // (la 68) en este hilo (el del servidor), lo que la pantalla va a mirar del disco
             return Corre(ClaveDe(nombre, orden, q), que => RocolaOs.Encarga("telefono:" + orden, que), delegate (Corrida c)
             {
                 try { Form1.TelCuerpoEncargado = RocolaOsDueno.EsEncargado(nombre); c.R = f.RocolaOsTelefonoOrden(nombre, orden, q, out c.Cod, out c.M, out c.D); Form1.TelCuerpoEncargado = false; if (c.R != null && cuenta) RocolaOsTelefonoServidor.Refresca(f); }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "la orden «" + orden + "» del telefono", ex); c.R = null; c.Cod = 500; c.M = "Algo falló en la rocola."; }
                 finally { Form1.TelCuerpoEncargado = false; }
-            }, cuenta ? () => Pasa(nombre) : null, toque, out codigo, out mal, out despues);
+            }, cuenta ? () => Pasa(nombre) : null, toque, out codigo, out mal, out despues, turno);
+            }
+            finally { turno?.Suelta(); }
         }
         // (para las pruebas: la cola y lo que hace la orden los da quien prueba)
-        internal static string CorrePrueba(string clave, Func<Action, bool> encarga, Func<string> hace, RocolaOsC59Toque toque, out int codigo, out string mal, out Action despues, Action luego = null)
+        internal static string CorrePrueba(string clave, Func<Action, bool> encarga, Func<string> hace, RocolaOsC59Toque toque, out int codigo, out string mal, out Action despues, Action luego = null, RocolaOsTelTurno turno = null)
         {
-            return Corre(clave, encarga, c => { c.R = hace(); c.Cod = 200; c.M = null; c.D = luego; }, () => true, toque, out codigo, out mal, out despues);
+            return Corre(clave, encarga, c => { c.R = hace(); c.Cod = 200; c.M = null; c.D = luego; }, () => true, toque, out codigo, out mal, out despues, turno);
         }
-        private static string Corre(string clave, Func<Action, bool> encarga, Action<Corrida> hace, Func<bool> pasa, RocolaOsC59Toque toque, out int codigo, out string mal, out Action despues)
+        private static string Corre(string clave, Func<Action, bool> encarga, Action<Corrida> hace, Func<bool> pasa, RocolaOsC59Toque toque, out int codigo, out string mal, out Action despues, RocolaOsTelTurno turno = null)
         {
             codigo = 503; mal = "La rocola no contesta."; despues = null;
             long t0 = Environment.TickCount64; bool orden = pasa != null;
@@ -384,7 +389,7 @@ namespace Rocola
                         if (t0 - c.Desde < MismaMs || (c.HuboOtra && !DeUnaVez(clave))) c = null;
                         else { c.Esperan++; if (toque != null) c.Toques.Add(toque); empezada = c.Estado == 1; }
                     }
-            if (c != null) { if (empezada && toque != null) toque.Empieza(); }
+            if (c != null) { turno?.Suelta(); if (empezada && toque != null) toque.Empieza(); }   // (la repetida no encarga nada: no hace esperar a las que siguen)
             else
             {
                 if (orden && !pasa()) { codigo = 429; mal = "Demasiado rápido. Espera un momento."; return null; }
@@ -397,6 +402,7 @@ namespace Rocola
                         foreach (Corrida x in corridas.Values) if (x.Clave != clave && x.Clave.StartsWith(tel, StringComparison.Ordinal)) x.HuboOtra = true;
                         corridas[clave] = c;
                     }   // (dos iguales antes de 1,5 s: vale la ultima; cada una acaba por su cuenta)
+                turno?.Espera();
                 bool puesto = encarga(delegate
                 {
                     RocolaOsC59Toque[] ts;
@@ -417,6 +423,7 @@ namespace Rocola
                     }
                     if (solo != null) ThreadPool.QueueUserWorkItem(delegate { try { solo(); } catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "lo que sigue a una orden del telefono", ex); } });
                 });
+                turno?.Suelta();   // (ya esta en la cola de la pantalla)
                 if (!puesto) { lock (corridas) { n.Estado = 2; Corrida v; if (corridas.TryGetValue(clave, out v) && ReferenceEquals(v, n)) corridas.Remove(clave); } n.Ev.Set(); return null; }
             }
             c.Ev.Wait((int)Math.Max(0, Math.Min(EsperaMs, c.Desde + EsperaMs - Environment.TickCount64)));
