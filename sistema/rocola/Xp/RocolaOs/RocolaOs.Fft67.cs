@@ -15,7 +15,7 @@ namespace Rocola
         internal static bool Puede(int n) { return n >= 64 && Avx.IsSupported && !RocolaOsFftVectores.UnaEnUna; }
         // las dos primeras etapas de cuatro puntos ya barajados (x0..x3), dos grupos a la vez; w = el giro de la segunda mariposa de la segunda etapa
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void Cuatro(ref V r0, ref V m0, ref V r1, ref V m1, ref V r2, ref V m2, ref V r3, ref V m3, V wr, V wi, V z)
+        internal static void Cuatro(ref V r0, ref V m0, ref V r1, ref V m1, ref V r2, ref V m2, ref V r3, ref V m3, V wr, V wi, V z)
         {
             Uno1(ref r0, ref m0, ref r1, ref m1, z); Uno1(ref r2, ref m2, ref r3, ref m3, z); Uno1(ref r0, ref m0, ref r2, ref m2, z);
             V tr = Sse2.Subtract(Sse2.Multiply(r3, wr), Sse2.Multiply(m3, wi)), ti = Sse2.Add(Sse2.Multiply(r3, wi), Sse2.Multiply(m3, wr));
@@ -29,7 +29,7 @@ namespace Rocola
             br = Sse2.Subtract(ar, tr); bi = Sse2.Subtract(ai, ti); ar = Sse2.Add(ar, tr); ai = Sse2.Add(ai, ti);
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void Deja(double* p, double* q, V r0, V r1, V r2, V r3)
+        internal static void Deja(double* p, double* q, V r0, V r1, V r2, V r3)
         {
             Sse2.Store(p, Sse2.UnpackLow(r0, r1)); Sse2.Store(p + 2, Sse2.UnpackLow(r2, r3)); Sse2.Store(q, Sse2.UnpackHigh(r0, r1)); Sse2.Store(q + 2, Sse2.UnpackHigh(r2, r3));
         }

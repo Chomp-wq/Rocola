@@ -375,9 +375,12 @@ namespace Rocola
                 bool impares = b.Impares;
                 for (int banda = 0; banda < b.Bandas; banda++)
                 {
-                    Array.Clear(zr, 0, M); Array.Clear(zi, 0, M);
                     double[] gp = b.Gp[banda], gn = b.Gn[banda];
-                    if (RocolaOsBillar2Vectores.Puede)
+                    // (la 68) lo de casi siempre: los puntos de la banda son todos (menos el M/2, que es 0): sin limpiar antes, y con las dos primeras etapas al llenar
+                    bool junta = b.KP == M / 2 - 1 && b.KN == M / 2 - 1 && RocolaOsBillar2Vectores.Puede && RocolaOsFft67.Puede(M);
+                    if (!junta) { Array.Clear(zr, 0, M); Array.Clear(zi, 0, M); }
+                    if (junta) fC.Banda68(cr, ci, gp, gn, zr, zi);
+                    else if (RocolaOsBillar2Vectores.Puede)
                     {   // (la 60) cada punto directo a su sitio barajado: son unos pocos, lo demas son ceros
                         int[] br = fC.Baraja;
                         for (int k = 0; k <= b.KP; k++) { double g = gp[k]; int j = br[k]; zr[j] = cr[k] * g; zi[j] = ci[k] * g; }

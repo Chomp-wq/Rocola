@@ -73,6 +73,25 @@ namespace Rocola
                 Sse2.Store(pr + k, re); Sse2.Store(pi + k, im);
             }
         }
+        // UNA BANDA DEL BAJO VIRTUAL (RocolaOsBillar2Bajo.Estado.Bloque): +k = cr*gp, ci*gp (k = 0..M/2-1); -k, en M-k = cr*gn, -ci*gn (k = 1..M/2-1); en M/2, 0. Los
+        // cuatro puntos n, n+M/2, n+M/4 y n+3M/4 juntos, con sus dos primeras etapas (RocolaOsFft67.Dos), a su sitio barajado
+        internal static void Banda(double* cr, double* ci, double* gp, double* gn, int* br, double* zr, double* zi, int M, double cw, double sw, double z0)
+        {
+            V wr = Vector128.Create(cw), wi = Vector128.Create(sw), z = Vector128.Create(z0), sg = Vector128.Create(0x8000000000000000UL).AsDouble(); int q = M / 4, h = M / 2;
+            for (int n = 0; n < q; n += 2)
+            {
+                V g = Sse2.LoadVector128(gp + n), r0 = Sse2.Multiply(Sse2.LoadVector128(cr + n), g), m0 = Sse2.Multiply(Sse2.LoadVector128(ci + n), g);
+                g = Sse2.LoadVector128(gp + n + q); V r2 = Sse2.Multiply(Sse2.LoadVector128(cr + n + q), g), m2 = Sse2.Multiply(Sse2.LoadVector128(ci + n + q), g), r1, m1;
+                int k = h - n - 1;   // (M - k = n + M/2: k y k + 1, al reves)
+                if (n == 0) { double g1 = gn[k]; r1 = Vector128.Create(0.0, cr[k] * g1); m1 = Vector128.Create(0.0, -ci[k] * g1); }
+                else { g = Sse2.LoadVector128(gn + k); r1 = Sse2.Multiply(Sse2.LoadVector128(cr + k), g); m1 = Sse2.Multiply(Sse2.Xor(Sse2.LoadVector128(ci + k), sg), g); r1 = Sse2.Shuffle(r1, r1, 1); m1 = Sse2.Shuffle(m1, m1, 1); }
+                k = q - n - 1; g = Sse2.LoadVector128(gn + k);
+                V r3 = Sse2.Multiply(Sse2.LoadVector128(cr + k), g), m3 = Sse2.Multiply(Sse2.Xor(Sse2.LoadVector128(ci + k), sg), g); r3 = Sse2.Shuffle(r3, r3, 1); m3 = Sse2.Shuffle(m3, m3, 1);
+                RocolaOsFft67.Cuatro(ref r0, ref m0, ref r1, ref m1, ref r2, ref m2, ref r3, ref m3, wr, wi, z);
+                int j = br[n], l = br[n + 1];
+                RocolaOsFft67.Deja(zr + j, zr + l, r0, r1, r2, r3); RocolaOsFft67.Deja(zi + j, zi + l, m0, m1, m2, m3);
+            }
+        }
         // LA SALIDA DIRECTA: los cuadros K .. K + salen de lo que salio de la FFT (y[2n] = zr[n]/h, y[2n+1] = zi[n]/h), a float y a los dos lados
         internal static void Sale(double* zr, double* zi, int h, int K, int salen, float* c)
         {

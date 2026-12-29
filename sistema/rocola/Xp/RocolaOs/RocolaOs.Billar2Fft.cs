@@ -88,6 +88,15 @@ namespace Rocola
         {
             fixed (double* ar = zr, ai = zi, cn = t.CosN, sn = t.SinN) RocolaOsCache68.Espectro(ar, ai, cn, sn, fil, yr, yi, M, s, cs, uf, rel, pr, pi, t.H, nf);
         }
+        // (la 68) una banda del bajo virtual: llenarla y las dos primeras etapas de una pasada, y las demas (hacia atras)
+        internal unsafe void Banda68(double[] cr, double[] ci, double[] gp, double[] gn, double[] re, double[] im)
+        {
+            fixed (double* a = cr, b = ci, p = gp, m = gn, r = re, i = im) fixed (int* br = t.Bits)
+            {
+                RocolaOsCache68.Banda(a, b, p, m, br, r, i, t.H, t.CosE[2], t.SinVuelta[2], t.SinVuelta[0]);
+                RocolaOsFft67.Resto(r, i, t.CosE, t.SinVuelta, t.H);
+            }
+        }
         internal unsafe void Vuelta68(double[] re, double[] im)
         {
             fixed (double* pc = t.CosN, ps = t.SinN, qr = re, qi = im, pr = zr, pi = zi) fixed (int* br = t.Bits)
