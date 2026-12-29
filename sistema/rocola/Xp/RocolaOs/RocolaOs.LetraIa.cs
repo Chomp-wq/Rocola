@@ -6,7 +6,7 @@
 // EL PROTOCOLO
 //   rocola-letra --version   «rocola-letra N» (N sube cuando cambian los resultados: va en la tabla como algoritmo «3N»)
 //   rocola-letra --mide      ENTRADA: «LETRA1 TASA MUESTRAS RENGLONES USO», RENGLONES renglones «INI FIN TAB VERSO» y el sonido en float32 mono
-//                            SALIDA: «OK idioma= usa= seguridad= desfase= renglones=U/T cpu= memoria= porque=» y «I U SEG T0 ... Tn-1 FIN» por verso
+//                            SALIDA: «OK idioma= usa= seguridad= desfase= renglones=U/T cpu= memoria= mult= porque=» y «I U SEG T0 ... Tn-1 FIN» por verso
 // Aqui: los topes (deja de hacer falta, 5 minutos, se cierra la rocola: se mata; 3 fallos seguidos: ya no se intenta hasta reabrir), la comprobacion de
 // lo que contesta (si algo no cuadra, como si no fuera seguro) y como se arma la letra con ello. El orden de lo que se mide y lo que se publica esta en
 // RocolaOs.LetraAlinea.cs (su hilo «letra_alinea»: todo esto corre en el).
@@ -80,15 +80,19 @@ namespace Rocola
             return false;
         }
 
+        internal static Func<string, string> PruebaVersion;   // (pruebas: en lugar de preguntarle su version al programa)
+
         // LISTO PARA USARSE (la primera vez: procesador, sacar el programa y preguntarle su version). En el hilo «letra_alinea»
         internal static bool Prepara()
         {
             if (!Va) return false;
             if (programa != null && version >= 0) return true;
+            string p = null;
+            bool listo = false;
             try
             {
                 if (!Procesador(Entorno("ROCOLA_LETRA_IA_CPUINFO") ?? "/proc/cpuinfo")) { Imposible("este procesador no tiene AVX y FMA"); return false; }
-                string p = Entorno("ROCOLA_LETRA_IA_PROGRAMA");
+                p = Entorno("ROCOLA_LETRA_IA_PROGRAMA");
                 propio = p == null;
                 if (p == null)
                 {
@@ -97,14 +101,16 @@ namespace Rocola
                     catch (Exception ex) { Apunta("no se pudo sacar rocola-letra (" + ex.Message + "): esta cancion va sin IA"); return false; }
                     if (p == null) { Imposible("este programa se compilo sin rocola-letra"); return false; }
                 }
-                string v = Version(p);
+                string v = PruebaVersion != null ? PruebaVersion(p) : Version(p);
                 int n;
                 if (v == null || !v.StartsWith("rocola-letra ", StringComparison.Ordinal) || !int.TryParse(v.Substring(13).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out n))
                 { Falla("rocola-letra --version no contesto (" + (v ?? "nada") + ")"); return false; }
                 programa = p; version = n;
-                return true;
+                return listo = true;
             }
             catch (Exception ex) { Falla("no se pudo preparar rocola-letra: " + ex.Message); return false; }
+            // (sacado pero no quedo listo: no se queda en RUN, que Suelta() aun no sabe de el)
+            finally { if (!listo && propio && p != null) try { File.Delete(p); } catch { } }
         }
 
         // LA FECHA DEL PROGRAMA SACADO SALE DE LO QUE TRAE (la 68): rocola-letra mete la suya en la clave de lo ya oido (oido.rs). Con la fecha de cuando
