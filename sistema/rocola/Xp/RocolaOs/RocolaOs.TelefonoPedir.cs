@@ -408,7 +408,7 @@ namespace Rocola
 
         // lo que casa con lo escrito, de mejor a peor: el motor nuevo si su indice esta listo; si no, todas las palabras dentro del nombre (sin tocar el estado del buscador de la pantalla)
         private sealed class TfYaBuscado { internal string Texto; internal bool Solo; internal B2Indice Ix; internal int Gen; internal long Fama, Ms; internal bool O65, Mejor; internal object PlanRocola; internal RocolaOsPlan65 Plan; internal SearchItem[] Lista; }
-        private WeakReference<TfYaBuscado> tfYaBuscado;   // (solo en el hilo de la pantalla; debil: no deja viva la biblioteca de antes)
+        private volatile TfYaBuscado tfYaBuscado;   // (lo lee el hilo de la pantalla; la 68: ya no es debil -la primera recogida de memoria se lo llevaba y se buscaba otra vez-: se suelta en RocolaOsBuscador2Invalida)
         private List<SearchItem> TfBuscaLocal(string texto, string norm, bool soloCanciones = false)
         {
             List<SearchItem> r = new List<SearchItem>();
@@ -424,15 +424,14 @@ namespace Rocola
                         RocolaOsB2Fama(ix, false);
                         // (la 67) LA MISMA PREGUNTA NO SE BUSCA OTRA VEZ: la pagina repite la suya hasta 8 veces mientras Spotify contesta. Vale con el mismo indice, la misma
                         // fama, los mismos ajustes, lo mismo escrito en la rocola y el mismo catalogo y lo aprendido de Spotify (Generacion), y como mucho 20 s
-                        TfYaBuscado yb = null; if (tfYaBuscado != null) tfYaBuscado.TryGetTarget(out yb); int gen67 = RocolaOsBuscador2.Generacion; bool o65 = RocolaOsO65Va, mejor65 = RocolaOsBusca65.VaMejor; long ahora67 = Environment.TickCount64;
+                        TfYaBuscado yb = tfYaBuscado; int gen67 = RocolaOsBuscador2.Generacion; bool o65 = RocolaOsO65Va, mejor65 = RocolaOsBusca65.VaMejor; long ahora67 = Environment.TickCount64;
                         if (yb != null && yb.Texto == texto && yb.Solo == soloCanciones && yb.Gen == gen67 && ReferenceEquals(yb.Ix, ix) && yb.Fama == rocolaOsB2FamaHuella && yb.O65 == o65 && yb.Mejor == mejor65
                             && ReferenceEquals(yb.PlanRocola, rocolaOsO65Plan) && ahora67 - yb.Ms < 20000) { rocolaOsO65Tel = yb.Plan; return new List<SearchItem>(yb.Lista); }
-                        B2Analisis an = ix.Busca(c, RocolaOsB2Pide, true, -1, soloCanciones ? 2 : -1, RocolaOsO65PorFiltro);   // (la 67) con «Canciones», tambien las 300 mejores canciones, de una vez
-                        int artista; int[] orden = RocolaOsBuscador2.ListaFinal(ix, c, an, RocolaOsB2Mostrar, out artista);
-                        for (int i = 0; i < orden.Length; i++) r.Add(items[orden[i]]);
-                        if (RocolaOsO65Va) RocolaOsO65Telefono(texto, ix, items, ref c, ref an, r);   // (la 65) el mismo orden que en la rocola
-                        if (soloCanciones) TfSoloCanciones(ix, items, c, an, r);
-                        tfYaBuscado = new WeakReference<TfYaBuscado>(new TfYaBuscado { Texto = texto, Solo = soloCanciones, Ix = ix, Gen = gen67, Fama = rocolaOsB2FamaHuella, O65 = o65, Mejor = mejor65, PlanRocola = rocolaOsO65Plan, Plan = o65 ? rocolaOsO65Tel : null, Lista = r.ToArray(), Ms = ahora67 });
+                        // (la 68) ya lo busco el hilo del servidor con ESTO MISMO (RocolaOs.TelefonoAdelanta.cs): se toma; si algo cambio, se busca aqui como siempre
+                        TfAdelanto68 ad = tfAdelanto68;
+                        if (ad != null && ad.Vale(texto, soloCanciones, c, ix, items, gen67, rocolaOsB2FamaHuella, o65, mejor65, rocolaOsO65Plan)) { if (mejor65 && o65) rocolaOsO65Tel = ad.Plan; r.AddRange(ad.Lista); TfAdelantosUsados++; }
+                        else { RocolaOsPlan65 pt = rocolaOsO65Tel; TfBuscaCuentas(texto, soloCanciones, ix, items, c, r, ref pt); rocolaOsO65Tel = pt; TfAdelantosNo++; }
+                        tfYaBuscado = new TfYaBuscado { Texto = texto, Solo = soloCanciones, Ix = ix, Gen = gen67, Fama = rocolaOsB2FamaHuella, O65 = o65, Mejor = mejor65, PlanRocola = rocolaOsO65Plan, Plan = o65 ? rocolaOsO65Tel : null, Lista = r.ToArray(), Ms = ahora67 };
                         return r;
                     }
                 }
@@ -453,12 +452,12 @@ namespace Rocola
         // (la 67) LA PESTANA «CANCIONES» DEL CELULAR, LLENA CON CANCIONES: de las 40 mejores cosas de TODO (discos y artistas incluidos) solo quedaban las canciones que
         // hubiera entre ellas, a veces ninguna habiendo miles. Lo de antes se queda igual y en su orden; detras van las demas canciones, en el orden del mismo buscador
         // con su filtro «Canciones» (hasta 300, como en la rocola). «Todo» y las otras pestanas no cambian.
-        private void TfSoloCanciones(B2Indice ix, SearchItem[] items, B2Consulta c, B2Analisis an, List<SearchItem> r)
+        private void TfSoloCanciones(B2Indice ix, SearchItem[] items, B2Consulta c, B2Analisis an, List<SearchItem> r, RocolaOsPlan65 tel)
         {
             HashSet<SearchItem> ya = new HashSet<SearchItem>(r);
             int n = 0; foreach (SearchItem si in r) if (si.Kind == 2) n++;
-            if (RocolaOsO65Va && RocolaOsBusca65.VaMejor && rocolaOsO65Tel != null)
-                foreach (C65 x in RocolaOsO65Locales(rocolaOsO65Tel, ix, items, c, an, 2, null)) { if (n >= RocolaOsO65PorFiltro) break; if (ya.Add(x.It)) { r.Add(x.It); n++; } }
+            if (RocolaOsO65Va && RocolaOsBusca65.VaMejor && tel != null)
+                foreach (C65 x in RocolaOsO65Locales(tel, ix, items, c, an, 2, null)) { if (n >= RocolaOsO65PorFiltro) break; if (ya.Add(x.It)) { r.Add(x.It); n++; } }
             else
                 foreach (B2Hit h in an.Aparte ?? ix.Busca(c, RocolaOsO65PorFiltro, false, 2).Top) { if (n >= RocolaOsO65PorFiltro) break; if (items[h.It].Kind == 2 && ya.Add(items[h.It])) { r.Add(items[h.It]); n++; } }
         }

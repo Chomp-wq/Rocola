@@ -50,6 +50,7 @@ namespace Rocola
                 if (RocolaOs.Activo) RocolaOsBuscador2.PonLocal(null);
                 // LA 53 (B3): lo viejo se suelta YA, para que no convivan el viejo y el nuevo mientras se arma (quien lo lea lo tiene en una variable local)
                 rocolaOsB2Ix = null; rocolaOsB2Items = null; rocolaOsB2PorRuta = null; rocolaOsB2PorArtista = null; rocolaOsB2FamaOtro = null; rocolaOsB2FamaDe = null; rocolaOsB2FamaHechaIx = null;
+                tfYaBuscado = null; c59Guardada = null; RocolaOsGemeloSuelta();   // (la 68) lo recordado del celular se va con la biblioteca vieja (DESPUES de quitar el indice: quien buscaba de fondo lo mira al acabar)
                 Volatile.Write(ref rocolaOsB2LugaresYa, null);   // (la 68) el orden por nombre de la biblioteca vieja, tambien
             }
         }

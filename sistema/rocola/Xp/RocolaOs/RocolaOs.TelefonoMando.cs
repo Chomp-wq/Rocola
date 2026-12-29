@@ -359,11 +359,12 @@ namespace Rocola
             codigo = 503; mal = "La rocola no contesta."; despues = null;
             Form1 f = RocolaOs.LaRocola;
             if (f == null) return null;
+            object ad68 = f.TfAdelanta68(orden, q);   // (la 68) lo pesado de buscar se hace aqui, en el hilo del servidor (RocolaOs.TelefonoAdelanta.cs)
             return Corre(ClaveDe(nombre, orden, q), que => RocolaOs.Encarga("telefono:" + orden, que), delegate (Corrida c)
             {
-                try { Form1.TelCuerpoEncargado = RocolaOsDueno.EsEncargado(nombre); c.R = f.RocolaOsTelefonoOrden(nombre, orden, q, out c.Cod, out c.M, out c.D); Form1.TelCuerpoEncargado = false; if (c.R != null && cuenta) RocolaOsTelefonoServidor.Refresca(f); }
+                try { f.TfAdelantoPon(ad68); Form1.TelCuerpoEncargado = RocolaOsDueno.EsEncargado(nombre); c.R = f.RocolaOsTelefonoOrden(nombre, orden, q, out c.Cod, out c.M, out c.D); Form1.TelCuerpoEncargado = false; if (c.R != null && cuenta) RocolaOsTelefonoServidor.Refresca(f); }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsTelefono.Nombre, "la orden «" + orden + "» del telefono", ex); c.R = null; c.Cod = 500; c.M = "Algo falló en la rocola."; }
-                finally { Form1.TelCuerpoEncargado = false; }
+                finally { f.TfAdelantoPon(null); Form1.TelCuerpoEncargado = false; }
             }, cuenta ? () => Pasa(nombre) : null, toque, out codigo, out mal, out despues);
         }
         // (para las pruebas: la cola y lo que hace la orden los da quien prueba)

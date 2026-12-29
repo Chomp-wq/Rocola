@@ -49,10 +49,10 @@ namespace Rocola
             return -1;
         }
 
-        private RocolaOsPlan65 RocolaOsO65Planea(string escrito, B2Indice ix, ref B2Consulta c, ref B2Analisis an, bool delCelular = false)
+        private RocolaOsPlan65 RocolaOsO65Planea(string escrito, B2Indice ix, ref B2Consulta c, ref B2Analisis an, bool delCelular = false, RocolaOsPlan65 deLaRocola = null)
         {
             RocolaOsPlan65 p = new RocolaOsPlan65 { Escrito = escrito, Q = c.Texto, Mejor = RocolaOsBusca65.VaMejor, Filtros = RocolaOsBusca65.VaFiltros };
-            RocolaOsPlan65 antes = rocolaOsO65Plan;
+            RocolaOsPlan65 antes = deLaRocola ?? rocolaOsO65Plan;   // (la 68) deLaRocola: el que tomo el hilo del servidor
             if (!delCelular)
             {
                 if (antes == null || antes.Escrito != escrito)
@@ -481,11 +481,11 @@ namespace Rocola
         private RocolaOsPlan65 rocolaOsO65Tel;
 
         // el celular (TfBuscaLocal): el mismo orden
-        private void RocolaOsO65Telefono(string texto, B2Indice ix, SearchItem[] items, ref B2Consulta c, ref B2Analisis an, List<SearchItem> r)
+        private void RocolaOsO65Telefono(string texto, B2Indice ix, SearchItem[] items, ref B2Consulta c, ref B2Analisis an, List<SearchItem> r, ref RocolaOsPlan65 tel, RocolaOsPlan65 deLaRocola = null)
         {
             if (!RocolaOsBusca65.VaMejor) return;
-            RocolaOsPlan65 p = RocolaOsO65Planea(texto, ix, ref c, ref an, true);
-            rocolaOsO65Tel = p;
+            RocolaOsPlan65 p = RocolaOsO65Planea(texto, ix, ref c, ref an, true, deLaRocola);
+            tel = p;   // (la 68) antes el campo rocolaOsO65Tel: lo pone quien llama, en el hilo de la pantalla
             List<C65> l = RocolaOsO65Locales(p, ix, items, c, an, -1, null);
             r.Clear();
             for (int i = 0; i < l.Count && i < RocolaOsB2Mostrar; i++) r.Add(l[i].It);
