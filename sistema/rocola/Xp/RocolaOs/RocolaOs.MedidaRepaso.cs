@@ -1,4 +1,4 @@
-// CUANTO LE FALTA AL REPASO DE LA BIBLIOTECA Y «MEDIR SOLO CON LA ROCOLA CALLADA» (U2, 2-12-2026; REVISION_MEJORAS_2026-12-02.md §3 numero 13, «Haz todo
+// CUANTO LE FALTA AL REPASO DE LA BIBLIOTECA Y «MEDIR SOLO CON LA ROCOLA LIBRE» (U2, 2-12-2026; REVISION_MEJORAS_2026-12-02.md §3 numero 13, «Haz todo
 // excepto el 12»). La medida de las canciones (RocolaOs.MedidaTabla.cs, RocolaOsMedidaTrabajo) va de fondo y en una biblioteca grande dura dias; el
 // dueno no sabia cuanto le queda.
 //   LA ESTIMACION (RocolaOsRepasoRitmo): sale del ritmo de VERDAD de las ultimas 6 horas de la rocola prendida: cuantas canciones midio el repaso de fondo

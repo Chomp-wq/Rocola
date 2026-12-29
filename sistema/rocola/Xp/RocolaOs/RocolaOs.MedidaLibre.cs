@@ -37,8 +37,10 @@ namespace Rocola
             Form1 f = RocolaOs.LaRocola;
             if (f == null) return true;   // (sin la rocola -las ordenes de prueba- nadie la usa)
             long ahora = Environment.TickCount64;
-            if (f.RocolaOsOcupadaParaMedir(QuietaMs) || ahora - Interlocked.Read(ref tocoMs) < QuietaMs) { Interlocked.Exchange(ref ocupadaMs, ahora); return false; }
-            return ahora - Interlocked.Read(ref ocupadaMs) >= QuietaMs;
+            if (f.RocolaOsOcupadaParaMedir()) { Interlocked.Exchange(ref ocupadaMs, ahora); return false; }
+            // un boton, una moneda o el celular: 20 s desde ahi (sin sumarles la espera de despues de la musica)
+            if (f.RocolaOsTocadaHace(QuietaMs) || ahora - Interlocked.Read(ref tocoMs) < QuietaMs) return false;
+            return ahora - Interlocked.Read(ref ocupadaMs) >= QuietaMs;   // y 20 s desde que se vio sonando o con fila
         }
 
         // lo de fondo que descomprime canciones que nadie pidio (las copias y los huecos): ¿ahora no le toca?
@@ -48,10 +50,8 @@ namespace Rocola
     public partial class Form1
     {
         // lecturas sueltas (desde el hilo que mide): campos que solo cambia la pantalla; a lo peor se ve un instante despues
-        internal bool RocolaOsOcupadaParaMedir(int quietaMs)
-        {
-            return nowPlaying != null || queue.Count != 0 || videoOn || maintMode || unchecked(Environment.TickCount - lastInputTick) < quietaMs;
-        }
+        internal bool RocolaOsOcupadaParaMedir() { return nowPlaying != null || queue.Count != 0 || videoOn || maintMode; }
+        internal bool RocolaOsTocadaHace(int ms) { return unchecked(Environment.TickCount - lastInputTick) < ms; }
     }
 
     internal static partial class RocolaOsMedidaTrabajo
