@@ -29,13 +29,14 @@ namespace Rocola
             s.Write(System.Text.Encoding.ASCII.GetBytes("P6\n" + w + " " + h + "\n255\n")); s.Write(q);
         }
 
-        // --prueba-cn-fotos CARPETA [filtro] [nivel] [cuantas]: el cielo solo (sin pared ni adornos), con las cuentas de verdad, a 1280x1024. Una foto por hora
+        // --prueba-cn-fotos CARPETA [filtro] [nivel] [cuantas] [66]: el cielo solo (sin pared ni adornos), con las cuentas de verdad, a 1280x1024. Una foto por hora
         // y clima (y mas, corriendo las nubes, con cuantas). filtro: solo las que lo lleven en el nombre («nublado», «12-», «noche»...). Para comparar cambios
         private static int Fotos(string[] a)
         {
             const int w = 1280, h = 1024;
             string carpeta = a.Length > 0 ? a[0] : "."; string filtro = a.Length > 1 ? a[1] : ""; int nivel = a.Length > 2 ? int.Parse(a[2]) : 1, cuantas = a.Length > 3 ? int.Parse(a[3]) : 1;
             Directory.CreateDirectory(carpeta);
+            if (a.Length > 4 && a[4] == "66") { RocolaOsCnPatron.Encendido = false; RocolaOsCnPatron.Limpio = 0; }   // (cielo_patron=0 y cielo_limpio=0: sale igual que la 66)
             using FueraDePantalla p = new FueraDePantalla(w, h);
             int id = 0; GL.GetIntegerv(0x8CA6, &id); fondo = (uint)id;
             RocolaOsCnDatos.Pide(); while (RocolaOsCnDatos.Listos == null && !RocolaOsCnDatos.Fallo) Thread.Sleep(20);
@@ -301,7 +302,7 @@ namespace Rocola
             Ve(!Cuadro(-1) && !RocolaOsCnMotor.Tiene && Vivas() == sinNada, "estilo anterior: se suelta todo (" + sinNada + " / " + Vivas() + ")");
             Ve(Hasta(1) > 0, "y vuelve el nuevo");
             for (int i = 0; i < 80 || (i < 3000 && !RocolaOsCnMotor.Completo); i++) Cuadro(1);   // (y con todos los programas ya compilados)
-            Ve(Vivas() == en1, "ida y vuelta de estilo: en la tarjeta hay lo mismo (" + Vivas() + ")");
+            Ve(Vivas() == en1, "ida y vuelta de estilo: en la tarjeta hay lo mismo (" + en1 + " / " + Vivas() + ")");
             // sin memoria por cuadro
             Pon(0, 1);
             for (int i = 0; i < 40; i++) Cuadro(1);
