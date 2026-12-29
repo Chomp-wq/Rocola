@@ -208,7 +208,8 @@ namespace Rocola
                 VidrioVtx(ref v[t++], RocolaOsVidrioX[i], RocolaOsVidrioY[i], fx0, fy0, zW, zH, c);
                 VidrioVtx(ref v[t++], RocolaOsVidrioX[j], RocolaOsVidrioY[j], fx0, fy0, zW, zH, c);
             }
-            st.DrawTexturedBatch(tex, v, t / 3);
+            // (la 67) del todo opaca (el reposo asentado): se escribe sin leer lo de abajo. Los mismos puntos y la mitad de memoria de la tarjeta
+            if (c >> 24 == 255) st.RocolaOsVidrioOpaco(tex, v, t / 3); else st.DrawTexturedBatch(tex, v, t / 3);
             return true;
         }
         private static void VidrioVtx(ref Tarjeta.Vtx v, float x, float y, float fx0, float fy0, float zW, float zH, uint c)
