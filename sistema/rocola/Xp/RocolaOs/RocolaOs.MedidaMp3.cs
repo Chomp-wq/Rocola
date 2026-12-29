@@ -228,7 +228,7 @@ namespace Rocola
     }
 
     // ------------------------------------------------------------------ lo que sale del descompresor (la medida, primera pasada)
-    internal sealed class RocolaOsAnalisisMp3
+    internal sealed partial class RocolaOsAnalisisMp3
     {
         internal const int Granulo = 576;
         internal const int FftN = 1024, FftCada = 4096;      // (la cuarta parte de la cancion: el espectro medio y los huecos no necesitan mas)
@@ -277,6 +277,7 @@ namespace Rocola
         internal void Procesa(float[] x, int o, int n)
         {
             if (n <= 0) return;
+            if (ProcesaJunto(x, o, n)) return;   // (la 67: con el pre-eco en un recorrido, RocolaOs.Medida67.cs)
             if (completo) { try { preEco.Procesa(x, o, n); } catch { } }
             int ch = canales, fin = o + n - (n % ch);
             double[] c = sbc;

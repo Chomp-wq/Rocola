@@ -5,6 +5,7 @@
 // que dos etapas en dos hilos (la que suena y la que se mide de fondo) no se pisan.
 // Sin nada de NAudio ni de Form1: solo cuentas (la prueba --prueba-billar2 la mide contra la DFT directa).
 using System;
+using System.Runtime.Intrinsics.X86;
 using System.Collections.Generic;
 
 namespace Rocola
@@ -83,6 +84,11 @@ namespace Rocola
         internal void Mariposas(double[] r, double[] m, bool inversa)
         {
             int h = t.H;
+            if (RocolaOsFft67.Puede(h) && r.Length >= h && m.Length >= h)   // (la 67: RocolaOs.Fft67.cs)
+            {
+                unsafe { fixed (double* pr = r, pi = m) { RocolaOsFft67.Dos(pr, pi, h, t.CosE, inversa ? t.SinVuelta : t.SinIda); RocolaOsFft67.Resto(pr, pi, t.CosE, inversa ? t.SinVuelta : t.SinIda, h); } }
+                return;
+            }
             double[] tc = t.CosE, ts = inversa ? t.SinVuelta : t.SinIda;   // (30-11-2026, rendimiento) giros contiguos por etapa, la decision ida/vuelta fuera del bucle
             for (int size = 2; size <= h; size <<= 1)
             {
@@ -113,8 +119,12 @@ namespace Rocola
                 {
                     fixed (double* px = &x[desde], pr = zr, pi = zi, pc = cn, ps = sn, qr = re, qi = im) fixed (int* br = t.Bits)
                     {
-                        RocolaOsBillar2Vectores.Entra(px, br, pr, pi, h);
-                        Mariposas(zr, zi, false);
+                        if (RocolaOsFft67.Puede(h)) { RocolaOsFft67.EntraDos(px, br, pr, pi, h, t.CosE, t.SinIda); RocolaOsFft67.Resto(pr, pi, t.CosE, t.SinIda, h); }
+                        else
+                        {
+                            RocolaOsBillar2Vectores.Entra(px, br, pr, pi, h);
+                            Mariposas(zr, zi, false);
+                        }
                         qr[0] = pr[0] + pi[0]; qi[0] = 0.0; qr[h] = pr[0] - pi[0]; qi[h] = 0.0;
                         RocolaOsBillar2Vectores.Separa(pr, pi, pc, ps, qr, qi, h);
                     }
@@ -149,8 +159,12 @@ namespace Rocola
                 {
                     fixed (double* py = &y[desde], pr = zr, pi = zi, pc = cn, ps = sn, qr = re, qi = im) fixed (int* br = t.Bits)
                     {
-                        RocolaOsBillar2Vectores.Junta(qr, qi, pc, ps, br, pr, pi, h);
-                        Mariposas(zr, zi, true);
+                        if (RocolaOsFft67.Puede(h)) { RocolaOsFft67.JuntaDos(qr, qi, pc, ps, br, pr, pi, h, t.CosE, t.SinVuelta); RocolaOsFft67.Resto(pr, pi, t.CosE, t.SinVuelta, h); }
+                        else
+                        {
+                            RocolaOsBillar2Vectores.Junta(qr, qi, pc, ps, br, pr, pi, h);
+                            Mariposas(zr, zi, true);
+                        }
                         RocolaOsBillar2Vectores.Sale(pr, pi, py, h);
                     }
                 }

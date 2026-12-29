@@ -22,7 +22,7 @@ using NAudio.Wave;
 
 namespace Rocola
 {
-    internal sealed class MedidorZumbido
+    internal sealed partial class MedidorZumbido   // ROCOLA OS g3001: (XP) internal sealed class MedidorZumbido — (la 67) partial: lo crudo y el zumbido en un recorrido (RocolaOs/RocolaOs.Medida67.cs)
     {
         internal const double VentanaS = 2.0, VecinoHz = 4.0, TasaBaja = 1400.0;
         internal static readonly int[] Fundamentales = { 50, 60 };

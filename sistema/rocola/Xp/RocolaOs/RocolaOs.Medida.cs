@@ -534,7 +534,7 @@ namespace Rocola
     // BANDA el lado gana al centro: la suma de l*r de la cancion entera es NEGATIVA (E_lado > E_centro <=> eLR < 0, porque lado = (l - r)/2
     // y centro = (l + r)/2). La ficha guarda lo mismo como LadoDb (> 0 <=> eLR < 0): una marca vieja con LadoDb <= 0 se revisa
     // (RocolaOsInvertidoRevisa).
-    internal sealed class RocolaOsCrudo
+    internal sealed partial class RocolaOsCrudo
     {
         internal const double MudoDb = 30.0;            // un canal 30 dB o mas por debajo de la cancion entera
         internal const double InvertidoR = -0.6;        // la correlacion del grave, de -0,6 o menos
@@ -556,6 +556,7 @@ namespace Rocola
         internal void Procesa(float[] x, int o, int cuantos)
         {
             int fin = o + (cuantos & ~1);
+            if (ProcesaJunto(x, o, fin)) return;   // (la 67: con el zumbido en un recorrido, RocolaOs.Medida67.cs)
             for (int i = o; i < fin; i += 2)
             {
                 double l = x[i], r = x[i + 1];
@@ -661,6 +662,11 @@ namespace Rocola
             int[] ca = pl.Cambios;
             for (int c = 0; c + 1 < ca.Length; c += 2) { int i = ca[c], j = ca[c + 1]; double a = re[i]; re[i] = re[j]; re[j] = a; a = im[i]; im[i] = im[j]; im[j] = a; }   // (la 60) los mismos cambios, ya apuntados: sin preguntar punto por punto
             double[] cs = pl.Cos, sn = inversa ? pl.SenVuelta : pl.SenIda;
+            if (RocolaOsFft67.Puede(n) && im.Length >= n)   // (la 67: RocolaOs.Fft67.cs)
+            {
+                unsafe { fixed (double* pr = re, pi = im) { RocolaOsFft67.Dos(pr, pi, n, cs, sn); RocolaOsFft67.Resto(pr, pi, cs, sn, n); } }
+            }
+            else
             for (int size = 2; size <= n; size <<= 1)
             {
                 int half = size >> 1, o = half - 1;

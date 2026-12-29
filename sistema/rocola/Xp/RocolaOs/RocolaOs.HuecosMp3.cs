@@ -34,7 +34,7 @@ using System.Runtime.Intrinsics;
 
 namespace Rocola
 {
-    internal sealed class RocolaOsHuecosMp3
+    internal sealed partial class RocolaOsHuecosMp3
     {
         internal const double DesdeHz = 3000.0;            // los huecos de mas abajo casi no existen (menos del 1 % entre 0,5 y 2 kHz) y se oirian
         internal const double NivelBajoVecinasDb = 6.0;    // el relleno, por debajo de la media de sus vecinas
@@ -188,7 +188,7 @@ namespace Rocola
                     if (bitFin < ini) bitFin = ini;
                     if (lsf) LeeFactores2(c, intensidad && c == 1); else LeeFactores(gr, c);
                     if (bitPos > ini + part23[gr, c]) Error |= ErrFactores;   // los factores de escala ya no caben
-                    if (DeAntes) LeeHuffman(gr, c); else LeeHuffmanRapido(gr, c);
+                    if (DeAntes) LeeHuffman(gr, c); else if (!LeeHuffman67(gr, c)) LeeHuffmanRapido(gr, c);
                     pos = ini + part23[gr, c];
                     if (tipo[gr, c] == 2) GranulosCortos++;
                     if (ventanaSw[gr, c]) GranulosVentana++;
@@ -602,9 +602,9 @@ namespace Rocola
                 int[] L = sfLarga[c], cuantos = conAlgo[c];
                 double[] en = energia[c], pa = paso2[c];
                 fixed (int* o = v)
-                fixed (double* p86 = pot86)
+                fixed (double* p86 = pot86, lin = lin67[c])
                 {
-                    int tope = 576;
+                    int tope = 576; double[] cruda = cruda67[c];
                     while (tope > 0 && o[tope - 1] == 0) tope--;
                     ultima[c] = tope;
                     for (int sfb = primera; sfb < 22; sfb++)
@@ -614,9 +614,11 @@ namespace Rocola
                         {
                             int a = o[i], signo = a >> 31;
                             a = (a ^ signo) - signo;
-                            e += p86[a];                 // (una linea a cero suma 0)
+                            double el = p86[a]; lin[i] = el;
+                            e += el;                 // (una linea a cero suma 0)
                             n += (-a) >>> 31;
                         }
+                        cruda[sfb] = e;
                         double g = cuartos[1024 + gan - mult * (L[sfb] + (pre ? RocolaOsHuecosTablas.Pretab[sfb] : 0))];
                         en[sfb] = e * g * g; pa[sfb] = g * g; cuantos[sfb] = n;
                     }
@@ -679,6 +681,7 @@ namespace Rocola
             for (int c = 0; c < ch; c++)
             {
                 int[] v = valor[c]; float[] x = xr[c];
+                double[] eLin = DeAntes ? this.eLin : lin67[c];   // (la 67: cada linea, ya al cuadrado desde que se recuantizo)
                 int fin = ultima[c];
                 if (fin <= 0)
                 {
@@ -699,8 +702,7 @@ namespace Rocola
                     double eSum = 0;
                     if (DeAntes)
                         for (int i = a; i < z; i++) { int av = v[i]; double el = av == 0 ? 0.0 : (double)pot43[av < 0 ? -av : av] * pot43[av < 0 ? -av : av]; eLin[i] = el; eSum += el; }
-                    else
-                        for (int i = a; i < z; i++) { int av = v[i], signo = av >> 31; double el = pot86[(av ^ signo) - signo]; eLin[i] = el; eSum += el; }   // (pot86[0] = 0)
+                    else eSum = cruda67[c][sfb];   // (ya sumada al recuantizar: las mismas lineas en el mismo orden)
                     double eBanda = eSum / ancho, cuatro = 4.0 * eBanda;
                     bool hayTonal = false;
                     for (int i = a; i < z; i++)

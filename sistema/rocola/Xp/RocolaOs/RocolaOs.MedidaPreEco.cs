@@ -7,7 +7,7 @@ using System;
 
 namespace Rocola
 {
-    internal sealed class RocolaOsPreEcoMedidor
+    internal sealed partial class RocolaOsPreEcoMedidor
     {
         internal const double CorteHz = 3000.0, CaidaDb = 12.0, ContrasteDb = 15.0;
         internal const int SubidaMax = 40, GolpesMin = 8, VentanaPico = 10, FondoDesde = 60, FondoHasta = 40, Refractario = 40;
