@@ -35,7 +35,7 @@ namespace Rocola
         internal FormatoSinLector(string mensaje) : base(mensaje) { }
     }
 
-    internal sealed class LectorAudio : WaveStream, ISampleProvider
+    internal sealed class LectorAudio : WaveStream, ILeeArreglo
     {
         private WaveStream lector;                 // (readerStream de NAudio) el que da las posiciones
         private readonly SampleChannel canal;      // (sampleChannel)

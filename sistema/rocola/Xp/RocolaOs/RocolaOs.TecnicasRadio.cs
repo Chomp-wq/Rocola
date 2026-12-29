@@ -24,7 +24,7 @@ using System;
 
 namespace Rocola
 {
-    internal sealed class RocolaOsRadio : RocolaOsPiezaMonoB
+    internal sealed partial class RocolaOsRadio : RocolaOsPiezaMonoB
     {
         internal const int Trozo = 32;
         internal const double SinDatosSeg = 0.25;
@@ -131,6 +131,9 @@ namespace Rocola
             {
                 if (!trozoVivo) { Prepara(); trozoVivo = true; }
                 int k = Math.Min(Trozo - fase, n - o);
+                if (!estantes && RocolaOsSonVectores.Puede) DeDosEnDos(x, o, k);   // (la 67) por parejas (RocolaOs.Son67.cs)
+                else
+                {
                 // (tecopt, 15-12-2026) las mismas cuentas en el mismo orden, con el estado y lo fijo del trozo en variables (no en campos ni arreglos)
                 RocolaOsBq dHp = hpDet, bl1a = l1a, bl1b = l1b, bh1a = h1a, bh1b = h1b, bl2a = l2a, bl2b = l2b, bh2a = h2a, bh2b = h2b, bap = ap;
                 double pRa = pRapida, pLe = pLenta, aRa = aRapida, aLe = aLenta;
@@ -162,6 +165,7 @@ namespace Rocola
                 hpDet = dHp; l1a = bl1a; l1b = bl1b; h1a = bh1a; h1b = bh1b; l2a = bl2a; l2b = bl2b; h2a = bh2a; h2b = bh2b; ap = bap;
                 pRapida = pRa; pLenta = pLe; pb[0] = p0; pb[1] = p1; pb[2] = p2; Recortadas += rec; sg = eg; sa = ea;
                 if (rec != 0) System.Threading.Interlocked.Add(ref RecortadasDeTodas, rec);
+                }
                 o += k; fase += k; vistos += k;
                 if (fase >= Trozo) { fase = 0; trozoVivo = false; Limpia(); FinDeTrozo(); }
             }

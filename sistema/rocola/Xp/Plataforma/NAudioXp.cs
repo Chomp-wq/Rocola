@@ -12,6 +12,8 @@ using NAudio.Wave;
 
 namespace Rocola
 {
+    // (la 67) una fuente de la rocola que ya sabe leer sobre un arreglo (Read(float[], int, int))
+    internal interface ILeeArreglo : ISampleProvider { int Read(float[] buffer, int offset, int count); }
     internal static class Puente
     {
         // Una lectura con Span hecha con la lectura de siempre, sobre un arreglo de apoyo del hilo. UNO POR NIVEL: una etapa lee de la de
@@ -53,7 +55,8 @@ namespace Rocola
             finally { nivelBytes = k; }
         }
         // La lectura de siempre sobre cualquier ISampleProvider / IWaveProvider de NAudio 3.
-        internal static int Read(this ISampleProvider p, float[] buffer, int offset, int count) { return p.Read(buffer.AsSpan(offset, count)); }
+        // (la 67) lo de la rocola lee sobre el mismo arreglo, sin la copia del puente
+        internal static int Read(this ISampleProvider p, float[] buffer, int offset, int count) { ILeeArreglo a = p as ILeeArreglo; if (a != null) return a.Read(buffer, offset, count); return p.Read(buffer.AsSpan(offset, count)); }
         internal static int Read(this IWaveProvider p, byte[] buffer, int offset, int count) { return p.Read(buffer.AsSpan(offset, count)); }
     }
 

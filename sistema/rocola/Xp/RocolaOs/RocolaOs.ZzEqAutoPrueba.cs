@@ -17,7 +17,7 @@ namespace Rocola
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void RocolaOsRegistraEqAutoPrueba() { RocolaOsOrdenes.ConHilos("--prueba-eq-auto", RocolaOsPruebaEqAuto.Corre); RocolaOsOrdenes.ConHilos("--prueba-eq-auto-huella", RocolaOsPruebaEqAuto.Huella); }
+        internal static void RocolaOsRegistraEqAutoPrueba() { RocolaOsOrdenes.ConHilos("--prueba-eq-auto", RocolaOsPruebaEqAuto.Corre); RocolaOsOrdenes.ConHilos("--prueba-eq-auto-huella", RocolaOsPruebaEqAuto.Huella); RocolaOsOrdenes.ConHilos("--prueba-eq-auto-cuesta", RocolaOsPruebaEqAuto.Cuesta); }
 
         private static class RocolaOsPruebaEqAuto
         {
@@ -453,6 +453,57 @@ namespace Rocola
                 }
             }
 
+            // LO QUE CUESTA QUE SUENE (--prueba-eq-auto-cuesta CANCION...; la 67), con los ajustes de rocola_os.txt: la cadena entera de la B, armada como al sonar y leida de 25 en
+            // 25 ms, en ms de procesador de su hilo por segundo de musica (lo mejor de 5), la huella de lo que sale (para compararla con otro programa) y medir su pico.
+            // Tuya, y de Spotify la primera, la segunda y la tercera vez
+            internal static int Cuesta(string[] a)
+            {
+                bool local = localAuto, noche = nocheOn;
+                try
+                {
+                    localAuto = true; nocheOn = false; RocolaOsNocheAhora = 1f; RocolaOsGolpes.ForzarCerca = false;
+                    RocolaOsMedidaTabla.Carga(); RocolaOsPicoReal.Carga();
+                    float[] b = new float[2 * 1102];
+                    foreach (string mp3 in a)
+                    {
+                        if (!File.Exists(mp3)) continue;
+                        Form1 f = Rocola(); string nombre = Path.GetFileNameWithoutExtension(mp3);
+                        float[] x; IAudioSource s = RocolaOsAbreParaMedir(mp3, null, null); using (s) x = Saca(s, 2 * 44100 * 60);
+                        Medida(mp3, Tercios(2, 0), -14, 0.5);
+                        foreach (string que in new[] { "tuya", "spotify-1", "spotify-2", "spotify-3" })
+                        {
+                            string ruta = que == "tuya" ? mp3 : "spotify:track:" + nombre; double mejor = double.MaxValue; string h = null; RocolaOsArmada arm = null; long antes = RocolaOsPicoReal.Medidas;
+                            for (int v = 0; v < 5; v++)
+                            {
+                                CadenaCancion c = Arma(f, ruta, x); arm = RocolaOsArmadaDe(c);
+                                using (System.Security.Cryptography.IncrementalHash sha = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256))
+                                {
+                                    long gasta = 0; int n;
+                                    for (int k = 0; k < x.Length / b.Length; k++)   // (sin llegar al final: lo medido no se guarda y las cinco van iguales)
+                                    {
+                                        long t0 = RocolaOsCartasFirma.CpuNs(); n = c.Salida.Read(b, 0, b.Length); gasta += RocolaOsCartasFirma.CpuNs() - t0;
+                                        if (n > 0 && v == 0) sha.AppendData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(b.AsSpan(0, n)));
+                                    }
+                                    mejor = Math.Min(mejor, gasta / 1e6 / (x.Length / 88200.0));
+                                    if (v == 0) h = Convert.ToHexString(sha.GetHashAndReset(), 0, 6);
+                                }
+                            }
+                            Console.WriteLine("CUESTA " + nombre + " " + que + " " + mejor.ToString("0.000", CultureInfo.InvariantCulture) + " ms/s, sale " + h + ", ganancia " + arm.Ganancia.ArmadaDb.ToString("R", CultureInfo.InvariantCulture) + (arm.Pico != null ? ", con medidor del pico" : ""));
+                            if (que == "tuya") continue;
+                            // y ahora entera, para que quede medida como al sonar
+                            bool lleva = arm.Pico != null; Saca(Arma(f, ruta, x).Salida, x.Length + 88200);
+                            RocolaOsMedidaNueva m; while (RocolaOsMedidaTrabajo.Vivas.TryDequeue(out m)) RocolaOsMedidaTabla.Pon(m);
+                            for (int i = 0; lleva && i < 200 && RocolaOsPicoReal.Medidas == antes; i++) System.Threading.Thread.Sleep(20);
+                        }
+                        RocolaOsReceta r = f.RocolaOsPicoReceta(mp3); int[] eq = RocolaOsEqBarras(r); double tp = 0, cpu = double.MaxValue;
+                        for (int v = 0; v < 2; v++) { long t0 = RocolaOsCartasFirma.CpuNs(); tp = RocolaOsPicoMide(mp3, r, eq); cpu = Math.Min(cpu, (RocolaOsCartasFirma.CpuNs() - t0) / 1e6); }
+                        Console.WriteLine("CUESTA " + nombre + " medir su pico " + cpu.ToString("0", CultureInfo.InvariantCulture) + " ms, " + tp.ToString("R", CultureInfo.InvariantCulture) + " dBTP");
+                    }
+                    return 0;
+                }
+                finally { localAuto = local; nocheOn = noche; RocolaOsGolpes.ForzarCerca = null; }
+            }
+
             // el pico real de un WAV de 16 bits en la cadena, y lo que la rocola hace con el
             private static void Pico(string d)
             {
@@ -490,6 +541,8 @@ namespace Rocola
                 string otra = RocolaOsPicoReal.Huella(r, new int[10]);
                 Si("con otras barras el dato no sirve", double.IsNaN(RocolaOsPicoReal.Busca(wav, otra)));
                 Si("queda en su archivo", File.Exists(RocolaOs.Datos(RocolaOsPicoReal.Archivo)));
+                EnCola(f, d, x);
+                TresVeces(f, x);
 
                 // MOVER UNA BARRA: subir 1,5 dB de 2k a 8k a media cancion
                 double[] sin = Barra(f, wav, x, false), con = Barra(f, wav, x, true);
@@ -501,6 +554,46 @@ namespace Rocola
                 Si("el reparto: apagado la cancion baja (" + N(sin[0]) + " dB, golpes " + N(sin[1]) + "); con pico_real los golpes cubren (" + N(con[0]) + " dB, golpes " + N(con[1]) + ")",
                     con[1] > sin[1] + 0.05 && Math.Abs(con[0] + con[1] - (sin[0] + sin[1])) > 0.05);
                 RocolaOsPicoReal.Forzar = null;
+            }
+            // (la 67) la cola de verdad: se mide lo que hace falta; con las barras moviendose no, y quietas otra vez si
+            private static void EnCola(Form1 f, string d, float[] x)
+            {
+                string otra = Path.Combine(d, "cola.wav");
+                using (WaveFileWriter w = new WaveFileWriter(otra, new WaveFormat(44100, 16, 2))) w.WriteSamples(x, 0, 44100 * 2 * 5);
+                Medida(otra, Tercios(2, 0), -26, 2);
+                long antes = RocolaOsPicoReal.Medidas;
+                Func<long, bool> llega = n => { for (int i = 0; i < 200 && RocolaOsPicoReal.Medidas < antes + n; i++) System.Threading.Thread.Sleep(50); return RocolaOsPicoReal.Medidas == antes + n; };
+                f.queue.Add(new PlayItem { Song = new Track { Path = otra } });
+                f.RocolaOsPicoRealMira(10000);
+                Si("la de la cola se mide", llega(1));
+                int guardada = eqDuenoBillar[6]; eqDuenoBillar[6] += 3;
+                f.RocolaOsPicoRealMira(20000);
+                System.Threading.Thread.Sleep(600);
+                Si("con las barras moviendose no se mide", RocolaOsPicoReal.Medidas == antes + 1 && RocolaOsPicoReal.Pendientes == 0);
+                f.RocolaOsPicoRealMira(30000);
+                Si("con las barras quietas, con las nuevas", llega(2));
+                eqDuenoBillar[6] = guardada; f.queue.Clear(); f.RocolaOsPicoRealMira(40000);
+            }
+            // (la 67) la misma de Spotify cuatro veces, entera y de dia: la primera va con la curva fija, la segunda con sus barras (otra huella: se mide otra vez) y desde
+            // la tercera ya tiene su dato: no lleva medidor, y suena y sale con la misma ganancia que con el (la huella es para compararla con el programa de antes)
+            private static void TresVeces(Form1 f, float[] x)
+            {
+                RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "1");
+                const string ruta = "spotify:track:laMismaCuatroVeces";
+                bool[] lleva = new bool[4]; double[] g = new double[4]; string[] h = new string[4];
+                for (int v = 0; v < 4; v++)
+                {
+                    long antes = RocolaOsPicoReal.Medidas;
+                    CadenaCancion c = Arma(f, ruta, x); RocolaOsArmada a = RocolaOsArmadaDe(c);
+                    lleva[v] = a.Pico != null; g[v] = a.Ganancia.ArmadaDb;
+                    h[v] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(Saca(c.Salida, x.Length + 88200).AsSpan())), 0, 6);
+                    RocolaOsMedidaNueva m; while (RocolaOsMedidaTrabajo.Vivas.TryDequeue(out m)) RocolaOsMedidaTabla.Pon(m);   // (lo que hace el hilo de la medida)
+                    for (int i = 0; lleva[v] && i < 200 && RocolaOsPicoReal.Medidas == antes; i++) System.Threading.Thread.Sleep(20);
+                    Console.WriteLine("HUELLA spotify vez " + (v + 1) + ": " + h[v] + " ganancia " + g[v].ToString("R", CultureInfo.InvariantCulture) + " barras " + T(a.Receta.BarrasAuto) + (lleva[v] ? " con" : " sin") + " medidor del pico");
+                }
+                Si("la misma de Spotify: medidor del pico las dos primeras veces y desde la tercera ya no; desde ahi suena igual y con la misma ganancia (" + N(g[2]) + " dB)",
+                    lleva[0] && lleva[1] && !lleva[2] && !lleva[3] && g[2] == g[3] && h[2] == h[3]);
+                RocolaOs.PonAjuste(RocolaOsEqAuto.Clave, "0");
             }
             private static double[] Barra(Form1 f, string wav, float[] x, bool reparte)
             {

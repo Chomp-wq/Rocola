@@ -260,13 +260,28 @@ static size_t escribible(pa_stream *s)
 }
 
 /* ---- el reloj del flujo: latido, inodo, started, underflow, drenar ---- */
+static int drenando(pa_stream *s)
+{
+    for (pa_operation *o = s->c->ops; o; o = o->sig)
+        if (o->s == s && o->tipo == O_DRENA && o->estado == PA_OPERATION_RUNNING)
+            return 1;
+    return 0;
+}
+
 static uint64_t intervalo_us(pa_stream *s)
 {
     if (s->tapado)
         return 250000;
     if (!hay_lector(s))
         return 100000;
-    return 10000;
+    /* (la 67) Soloist mira el sitio por su cuenta (writable_size): este reloj solo
+     * avisa started, underflow y drain. Mientras se espera uno de esos, 10 ms; con
+     * musica por delante no puede pasar nada antes de que se gaste: la mitad de lo
+     * que queda, hasta 50 ms. Con aviso de escritura (otros clientes), como antes. */
+    if (s->esperando_inicio || s->cola_n > 0 || s->escribe_cb || drenando(s))
+        return 10000;
+    uint64_t us = pend_anillo(s) * PA_USEC_PER_SEC / s->ss.rate / 2;
+    return us < 10000 ? 10000 : us > 50000 ? 50000 : us;
 }
 
 static void programa_reloj(pa_stream *s, uint64_t us)
@@ -992,6 +1007,7 @@ EXPORTA pa_operation *pa_stream_flush(pa_stream *s, pa_stream_success_cb_t cb, v
         s->esperando_inicio = 1;
         pthread_mutex_unlock(&g_mx);
         actualiza_tiempos(s);
+        programa_reloj(s, s->tapado ? 250000 : 10000);
         TRAZA("pa_stream_flush(%p): %llu cuadros fuera", (void *)s, (unsigned long long)pend);
     }
     TRAZA("pa_stream_flush(%p) = %p", (void *)s, (void *)o);

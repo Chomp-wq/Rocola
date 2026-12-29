@@ -17,6 +17,8 @@
  *             cabecera pisada (sin la magia) se rehace por renombre.
  *   consumo   el hilo del bucle: cuantas veces despierta por segundo y cuanto
  *             procesador gasta sin flujo, tapado, sin lector y sonando.
+ *   avisos    vaciar y drenar a media musica: started y drain llegan a tiempo
+ *             aunque el reloj del flujo este espaciado (la 67).
  *
  *   hilos [caso]   (sin caso: todos). La carpeta, PRUEBA_DIR. */
 #include "comun.h"
@@ -597,6 +599,93 @@ static void caso_consumo(void)
            d[0], p[0], d[1], p[1], d[2], p[2], d[3], p[3]);
 }
 
+/* ---- los avisos con el reloj a 50 ms (la 67) ----
+ * Con musica por delante el reloj del flujo se espacia. Aqui se vacia y se drena
+ * a media musica: started y drain tienen que llegar como con el reloj a 10 ms. */
+static double av_empezo, av_dreno;
+static void av_empezo_cb(pa_stream *s, void *u) { (void)s; (void)u; av_empezo = ahora_s(); }
+static void av_dreno_cb(pa_stream *s, int ok, void *u) { (void)s; (void)ok; (void)u; av_dreno = ahora_s(); }
+
+static void av_escribe(cli_t *c, int cuadros)
+{
+    static float buf[2 * 9600];
+    for (int i = 0; i < cuadros; i++) {
+        buf[2 * i] = (float)(c->k + (uint64_t)i);
+        buf[2 * i + 1] = -buf[2 * i];
+    }
+    if (pa_stream_write(c->s, buf, (size_t)cuadros * 8, NULL, 0, PA_SEEK_RELATIVE) == 0)
+        c->k += (uint64_t)cuadros;
+}
+
+static void caso_avisos(void)
+{
+    ruta_caso("avisos");
+    const int vueltas = 40;
+    lector_t L;
+    memset(&L, 0, sizeof L);
+    L.ruta = anillo_ruta();
+    pthread_t tl;
+    pthread_create(&tl, NULL, lector, &L);
+    duerme_ms(50);
+    cli_t c;
+    cli_abre(&c, 1, 0);
+    pa_threaded_mainloop_lock(c.m);
+    pa_stream_set_started_callback(c.s, av_empezo_cb, NULL);
+    pa_threaded_mainloop_unlock(c.m);
+    anillo a;
+    int abierto = anillo_abre(&a, L.ruta) == 0;
+    double si = 0, sd = 0, mi = 0, md = 0;
+    int ni = 0, nd = 0;
+    for (int v = 0; abierto && v < vueltas; v++) {
+        pa_threaded_mainloop_lock(c.m);
+        av_escribe(&c, 9600); /* 200 ms */
+        pa_threaded_mainloop_unlock(c.m);
+        duerme_us(60000 + (v * 7919) % 50000); /* el reloj, en cualquier punto de su espera */
+        pa_threaded_mainloop_lock(c.m);
+        pa_operation_unref(pa_stream_flush(c.s, NULL, NULL));
+        av_empezo = 0;
+        av_escribe(&c, 7200); /* 150 ms */
+        double t0 = ahora_s();
+        pa_threaded_mainloop_unlock(c.m);
+        duerme_us(70000 + (v * 6007) % 45000);
+        pa_threaded_mainloop_lock(c.m);
+        if (av_empezo > 0) {
+            double d = av_empezo - t0;
+            si += d; ni++;
+            if (d > mi) mi = d;
+        }
+        av_dreno = 0;
+        pa_operation_unref(pa_stream_drain(c.s, av_dreno_cb, NULL));
+        pa_threaded_mainloop_unlock(c.m);
+        double vacio = 0, fin = ahora_s() + 1.0;
+        while (ahora_s() < fin) {
+            if (vacio == 0 && anillo_pendientes(a.cab) == 0)
+                vacio = ahora_s();
+            pa_threaded_mainloop_lock(c.m);
+            int ya = av_dreno > 0;
+            pa_threaded_mainloop_unlock(c.m);
+            if (ya)
+                break;
+            duerme_us(300);
+        }
+        if (av_dreno > 0) {
+            double d = vacio > 0 ? av_dreno - vacio : 0;
+            sd += d; nd++;
+            if (d > md) md = d;
+        }
+    }
+    /* la media, no el maximo: con la maquina cargada uno suelto puede tardar */
+    COMPRUEBA(ni == vueltas && si / ni < 0.018, "avisos: started tras vaciar, %d de %d, media %.1f ms", ni, vueltas, 1000 * si / (ni ? ni : 1));
+    COMPRUEBA(nd == vueltas && sd / nd < 0.012, "avisos: drain, %d de %d, media %.1f ms", nd, vueltas, 1000 * sd / (nd ? nd : 1));
+    printf("  avisos con musica por delante: started tras vaciar %.1f ms de media (el mayor %.1f); drain %.1f ms despues de vaciarse (el mayor %.1f)\n",
+           1000 * si / (ni ? ni : 1), 1000 * mi, 1000 * sd / (nd ? nd : 1), 1000 * md);
+    if (abierto)
+        anillo_cierra(&a);
+    cli_cierra(&c, 1);
+    __atomic_store_n(&L.fin, 1, __ATOMIC_RELEASE);
+    pthread_join(tl, NULL);
+}
+
 /* ---- la cabecera estropeada y el latido del futuro ---- */
 static size_t escribible_con_lock(cli_t *c)
 {
@@ -670,8 +759,10 @@ int main(int argc, char **argv)
     CASO("rehace", caso_carrera)(corto ? 4 : 6, 1);
     CASO("ciclos", caso_ciclos)(corto ? 50 : 200);
     CASO("cabecera", caso_cabecera)();
-    if (!corto)
+    if (!corto) { /* (miden tiempos) */
+        CASO("avisos", caso_avisos)();
         CASO("consumo", caso_consumo)();
+    }
     printf("hilos: comprobaciones %d bien, %d mal\n", bien_n, mal_n);
     return mal_n ? 1 : 0;
 }

@@ -25,7 +25,7 @@ using NAudio.Wave;
 namespace Rocola
 {
     // UNA PIEZA DE LAS CADENAS NUEVAS (ademas de ISampleProvider): el disco continuo.
-    internal interface IRocolaOsPieza : ISampleProvider
+    internal interface IRocolaOsPieza : ILeeArreglo
     {
         // La pista que acaba entera, sin fundido, y la que entra es la siguiente de su disco: 'anterior' es la MISMA pieza (el mismo tipo, en el
         // mismo puesto de la receta) de la cadena que acaba. Se llama en el hilo de la pantalla ANTES de la primera lectura; la pieza la toma en

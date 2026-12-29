@@ -87,8 +87,10 @@ Del codigo de Soloist v1.3.10 (desensamblado; no se ejecuto nunca):
   de 2 canales, FRONT_LEFT y FRONT_RIGHT segun el mapa (con el mapa de
   fabrica de 6 canales, AIFF, son los canales 0 y 3), si no SIDE, si no MONO o
   FRONT_CENTER, si no 0 y 1. Un NaN o infinito se vuelve 0 (que no llegue a la
-  cadena de la rocola). Un reloj del flujo (10 ms con lector y destapado;
-  100 ms sin lector; 250 ms tapado) da el latido, mira el inodo cada segundo,
+  cadena de la rocola). Un reloj del flujo (con lector y destapado, 10 ms
+  mientras se espera algo —inicio, cola local, `drain` o aviso de escritura— y, con
+  musica por delante, la mitad de lo que queda en el anillo, de 10 a 50 ms, desde
+  la 67; 100 ms sin lector; 250 ms tapado) da el latido, mira el inodo cada segundo,
   pasa la cola local al anillo, avisa `started` y `underflow`, actualiza los
   tiempos y acaba los `drain`.
 - `anillo.c`: abrir, validar, crear o rehacer por renombre (I1).

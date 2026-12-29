@@ -173,10 +173,26 @@ namespace Rocola
             Array.Copy(sondaSt, 0, sondaSt, B * 4, B * 4);            // las sondas: la escalar (x1 x2 y1 y2 por banda)
             Array.Copy(sondaVSt, 0, sondaVSt, 24, 24);                // y la de vectores (y1 y2 por grupo de cuatro)
         }
+        // (la 67) SOLO EL PICO REAL (pico_real, RocolaOs.PicoReal.cs, no mira nada mas): sin la ponderacion K, las sondas del ecualizador ni el espectro
+        internal bool SoloPico;
+        private void ProcesaPico(float[] x, int o, int fin)
+        {
+            float pk = pico; bool dos = !soloUno;
+            for (int i = o; i < fin;)
+            {
+                int k = Math.Min(TpTrozo - hN, (fin - i) / 2), h = TpFase - 1 + hN;
+                for (int j = 0; j < k; j++) { float l = x[i + 2 * j]; hL[h + j] = l; if (l < 0) l = -l; if (l > pk) pk = l; }
+                if (dos) for (int j = 0; j < k; j++) { float r = x[i + 2 * j + 1]; hR[h + j] = r; if (r < 0) r = -r; if (r > pk) pk = r; }
+                i += 2 * k; hN += k; cuadros += k;
+                if (hN == TpTrozo) Trozo();
+            }
+            pico = pk;
+        }
         // cuadros estereo entrelazados (n = muestras, par)
         internal void Procesa(float[] x, int o, int n)
         {
             int fin = o + (n & ~1);
+            if (SoloPico) { if (soloUno && !Iguales(x, o, fin)) PasaADos(); ProcesaPico(x, o, fin); return; }
             if (soloUno)
             {
                 if (Iguales(x, o, fin)) { ProcesaUno(x, o, fin); return; }
