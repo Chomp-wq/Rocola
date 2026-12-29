@@ -3,7 +3,8 @@
 //   1) textos y claves al pedirlos = los de la cuenta de siempre, tambien si las canciones cambian de titulo despues;
 //   2) el orden por nombre ya ordenado = comparando los nombres (analisis entero, cientos de busquedas, tambien con titulos cambiados);
 //   3) el celular: la respuesta entera (JSON) de api/c59/buscar con lo adelantado = sin adelantar;
-//   aguante: el hilo del «servidor» buscando sin parar mientras se rehace la biblioteca, cambian titulos y se aprende; luego, otra vez igual.
+//   aguante: hilos del «servidor» buscando sin parar y dejando lo suyo en una cola que la pantalla usa despues de rehacer la biblioteca, cambiar titulos y aprender.
+//   Ademas, una prueba por cada falla de la revision: la biblioteca vieja se va, el primer orden vale, lo del celular se suelta y las dos salidas con candado.
 #if ROCOLA_GPU
 using System;
 using System.Collections.Generic;
@@ -282,6 +283,155 @@ namespace Rocola
             }
         }
 
+        // AGUANTE, CON LOS DOS HILOS CRUZADOS: el «servidor» calcula sin parar y deja lo suyo en una cola; la pantalla lo usa DESPUES de haber cambiado titulos, lo mas pedido,
+        // lo escrito en la rocola, lo aprendido y la biblioteca entera. Cada respuesta se compara con la de siempre, hecha en ese momento
+        private static void P68Aguante(Form1 f, List<Album> discos, List<string> q, int segundos)
+        {
+            List<Album>[] bibliotecas = { discos, P68Discos(2, 2200), P68Discos(4, 1800) };
+            P68Arma(f, discos);
+            object cj = new object(); Queue<KeyValuePair<Dictionary<string, string>, object>> cola = new Queue<KeyValuePair<Dictionary<string, string>, object>>();
+            bool fin = false; int comparadas = 0, distintas = 0, conAdelanto = 0, rehechas = 0, repetidas = 0, k = 0; long usados = TfAdelantosUsados, tarde = TfAdelantosNo; Exception mala = null; Random r = new Random(5);
+            Thread[] servidores = new Thread[3];
+            for (int h = 0; h < servidores.Length; h++)
+            {
+                int semilla = 100 + h;
+                servidores[h] = new Thread(() =>
+                {
+                    Random s = new Random(semilla);
+                    while (!Volatile.Read(ref fin))
+                    {
+                        try
+                        {
+                            lock (cj) if (cola.Count > 6) { Monitor.Wait(cj, 5); continue; }
+                            var d = new Dictionary<string, string> { { "q", q[s.Next(s.Next(2) == 0 ? 12 : q.Count)] }, { "tipo", s.Next(2) == 0 ? "todo" : "musica" } };
+                            object o = f.TfAdelanta68("GET api/c59/buscar", d); lock (cj) cola.Enqueue(new KeyValuePair<Dictionary<string, string>, object>(d, o));
+                        }
+                        catch (Exception ex) { mala = ex; }
+                    }
+                });
+                servidores[h].Start();
+            }
+            Func<Dictionary<string, string>, object, string> responde = (d, o) =>
+            {
+                f.TfAdelantoPon(o); f.tfYaBuscado = null;
+                try { var p = new RocolaOsC59Pide { Nombre = "Teléfono del Dueño", Orden = "buscar", Q = d }; string s = f.C59Buscar(p); return p.Codigo + " " + s; }
+                finally { f.TfAdelantoPon(null); }
+            };
+            long hasta = Environment.TickCount64 + segundos * 1000L, otra = Environment.TickCount64 + 2500;
+            while (Environment.TickCount64 < hasta)
+            {
+                KeyValuePair<Dictionary<string, string>, object> x; lock (cj) { if (cola.Count == 0) { Monitor.Wait(cj, 1); continue; } x = cola.Dequeue(); Monitor.PulseAll(cj); }
+                k++; if (x.Value != null) conAdelanto++;
+                // el indice (y lo aprendido) los publica otro hilo en cualquier momento: si algo se publica ENTRE las dos respuestas, son de momentos distintos y se repite la pareja
+                // (con lo mismo que trajo el servidor)
+                string con = null, sin = null;
+                for (int vez = 0; vez < 20; vez++)
+                {
+                    int gen = RocolaOsBuscador2.Generacion; bool listo = f.rocolaOsB2Listo;
+                    con = responde(x.Key, x.Value); sin = responde(x.Key, null);
+                    if (gen == RocolaOsBuscador2.Generacion && listo == f.rocolaOsB2Listo) break;
+                    repetidas++;
+                }
+                comparadas++;
+                if (con != sin && distintas++ == 0) Console.WriteLine("   distinta: «" + x.Key["q"] + "» " + x.Key["tipo"] + "\n   " + sin + "\n   " + con);
+                if (k % 60 == 0) { Track t = f.albums[r.Next(f.albums.Count)].Tracks[0]; t.Title = P68Nom[r.Next(P68Nom.Length)] + " " + k; RocolaOsB2TituloNuevo(t.Path); }
+                if (k % 110 == 0) { f.songCounts[f.albums[r.Next(f.albums.Count)].Tracks[0].Path] = r.Next(40); f.RocolaOsB2Fama(f.rocolaOsB2Ix, true); }
+                if (k % 170 == 0) f.RocolaOsBuscador2Calcula(q[r.Next(q.Count)], new List<SearchItem>());
+                if (k % 90 == 0) RocolaOsBuscador2.Aprende(new List<B2Aprendido> { new B2Aprendido { Tipo = 0, Nombre = "Artista " + r.Next(500) } });
+                if (k % 250 == 0) f.RocolaOsGemeloLate(Environment.TickCount64 + TfGemeloViveMs);
+                if (Environment.TickCount64 > otra) { bool espera = r.Next(3) != 0; P68Arma(f, bibliotecas[r.Next(bibliotecas.Length)], espera); rehechas++; if (!espera) Thread.Sleep(r.Next(60)); otra = Environment.TickCount64 + 2000; }
+            }
+            Volatile.Write(ref fin, true); foreach (Thread t in servidores) t.Join();
+            usados = TfAdelantosUsados - usados;
+            P68Si("aguante " + segundos + " s con 3 hilos buscando a la vez: biblioteca rehecha " + rehechas + " veces, " + comparadas + " respuestas usadas despues de los cambios (" + conAdelanto + " con busqueda del servidor, " + usados + " tomadas, " + (TfAdelantosNo - tarde) + " buscadas otra vez, " + repetidas + " parejas repetidas por publicarse algo en medio), " + distintas + " distintas" + (mala != null ? "; " + mala : ""),
+                mala == null && distintas == 0 && usados > 500 && rehechas > 2);
+        }
+
+        // ---------- lo que hallo el revisor, una prueba por falla ----------
+        private static Form1 P68FormaGeneros()
+        {
+            Form1 f = P68Forma();
+            P65Pon(f, "artistTag", new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)); P65Pon(f, "discTag", new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+            P65Pon(f, "letterTag", new Dictionary<char, string>()); P65Pon(f, "rocolaOsVsNuevos", new List<string>());
+            P65Pon(f, "rocolaOsVotos", new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase)); P65Pon(f, "rocolaOsVotosDe", new List<Dictionary<string, int>>());
+            return f;
+        }
+        private static void P68Gc() { for (int i = 0; i < 4; i++) { GC.Collect(2, GCCollectionMode.Forced, true); GC.WaitForPendingFinalizers(); } }
+        // (aparte y sin meter en quien llama: que no quede una referencia en la pila)
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference P68Tandas(Form1 f, out int solas)
+        {
+            List<Album> l = P68Discos(1, 3000); P68Arma(f, l); solas = 0;
+            for (int v = 0; v < 6; v++)
+            {
+                if (!f.AplicaTintesNuevos(new char[0], new string[0], new[] { l[v].Folder, l[v + 9].Folder }, new[] { v % 2 == 0 ? "Rock" : "Pop", "Banda" })) continue;
+                if (f.RocolaOsVotosSolo()) solas++; else f.RecalculaGenerosArtista();
+            }
+            var d = new Dictionary<string, string> { { "q", "amor" }, { "tipo", "todo" } };
+            P68Json(f, "amor", "todo", true); P68Json(f, "amor", "todo", true);
+            return new WeakReference(l[50].Tracks[1]);
+        }
+        private static void P68ViejaSeVa()
+        {
+            Form1 f = P68FormaGeneros(); int solas; WeakReference vieja = P68Tandas(f, out solas);
+            f.discTag.Clear(); f.artistTag.Clear();
+            P68Arma(f, P68Discos(2, 300)); Thread.Sleep(500); P68Gc();
+            P68Si("la biblioteca vieja se va al rehacerla (con " + solas + " tandas de genero contadas de una en una y el celular usado antes)", solas > 0 && !vieja.IsAlive);
+        }
+
+        private static void P68PrimerOrden()
+        {
+            Form1 f = P68FormaGeneros(); List<Album> l = P68Discos(8, 1500);
+            foreach (Album a in l) for (int i = 0; i < a.Tracks.Count; i++) a.Tracks[i].Title = (i + 1).ToString("00") + " " + P68Nom[(i + a.Name.Length) % P68Nom.Length] + " " + a.Name;
+            RocolaOsB2Encarga = (nombre, que) => { que(); return true; };   // (la pantalla de la prueba)
+            try
+            {
+                object antes = RocolaOsD59b.Limpios; int ordenes = Volatile.Read(ref RocolaOsB2Ordenes);
+                P65Pon(f, "libBuilding", true); P65Pon(f, "albums", l); f.BuildSearchIndex();   // como al prender: las listas todavia son del hilo que lee
+                for (int i = 0; i < 6000 && !f.rocolaOsB2Listo; i++) Thread.Sleep(5);
+                Thread.Sleep(700);
+                int mientras = Volatile.Read(ref RocolaOsB2Ordenes) - ordenes;
+                P65Pon(f, "libBuilding", false);
+                for (int i = 0; i < 2000 && Volatile.Read(ref RocolaOsB2Ordenes) == ordenes; i++) Thread.Sleep(5);
+                Thread.Sleep(700);
+                B2Indice ix = f.rocolaOsB2Ix;
+                bool alaPrimera = ix.LugaresYa?.Invoke() != null;
+                f.RocolaOsBuscador2Calcula("amor", new List<SearchItem>()); Thread.Sleep(500);
+                int n = Volatile.Read(ref RocolaOsB2Ordenes) - ordenes;
+                P68Si("el primer orden vale: mientras se lee la biblioteca " + mientras + " ordenes, despues " + n + " (la primera busqueda ya con el puesto: " + alaPrimera + "; tabla de titulos nueva: " + (RocolaOsD59b.Limpios != null && !ReferenceEquals(antes, RocolaOsD59b.Limpios)) + ")",
+                    mientras == 0 && n == 1 && alaPrimera && RocolaOsD59b.Limpios != null && !ReferenceEquals(antes, RocolaOsD59b.Limpios));
+                P68Si("tus artistas ya contados al prender (antes no: libBuilding puesto y se saltaba): " + (f.rocolaOsSpTuyos == null ? 0 : f.rocolaOsSpTuyos.Count), !RocolaOs.Encendida("spotify") || (f.rocolaOsSpTuyos != null && f.rocolaOsSpTuyos.Count > 0 && ReferenceEquals(f.rocolaOsSpTuyosLista, l)));
+            }
+            finally { RocolaOsB2Encarga = null; }
+        }
+
+        private static void P68Gemelo()
+        {
+            Form1 f = P68Forma(); List<Album> l = P68Discos(1, 8400); P68Arma(f, l); List<string> q = P68Consultas(l, 5, 100);
+            P68Json(f, "amor", "todo", false); P68Gc(); long sinEl = GC.GetTotalMemory(true);
+            string antes = null; foreach (string s in q) antes = P68Json(f, s, "todo", true);
+            P68Gc(); long conEl = GC.GetTotalMemory(true); long ahora = Environment.TickCount64;
+            f.RocolaOsGemeloLate(ahora + TfGemeloViveMs - 60000); bool sigue = f.tfGemelo != null && f.tfNormas != null;
+            f.RocolaOsGemeloLate(ahora + TfGemeloViveMs + 1); bool suelto = f.tfGemelo == null && f.tfNormas == null && f.tfAdelantoAntes == null;
+            P68Gc(); long despues = GC.GetTotalMemory(true);
+            string otra = P68Json(f, q[q.Count - 1], "todo", true);
+            P68Si("lo del celular se suelta a los 5 minutos sin buscar (ocupa " + ((conEl - sinEl) / 1048576.0).ToString("0.0") + " MB; soltado quedan " + ((despues - sinEl) / 1048576.0).ToString("0.0") + "), y la siguiente busqueda sale igual", sigue && suelto && despues - sinEl < (conEl - sinEl) / 2 && otra == antes && f.tfGemelo != null);
+        }
+
+        private static void P68Salidas()
+        {
+            Form1 f = P68Forma(); List<Album> l = P68Discos(1, 600);
+            foreach (bool revienta in new[] { false, true })
+            {
+                P68Arma(f, l); var d = new Dictionary<string, string> { { "q", "amor" } };
+                object primero = f.TfAdelanta68("api/pedir/buscar", d), igual = null;
+                f.TfPruebaDentro = () => { Thread t = new Thread(() => f.RocolaOsBuscador2Invalida()); t.Start(); t.Join(); if (revienta) throw new InvalidOperationException("(prueba)"); };
+                try { igual = f.TfAdelanta68("api/pedir/buscar", d); } finally { f.TfPruebaDentro = null; }
+                bool salida = revienta ? igual == null : ReferenceEquals(primero, igual);
+                P68Si("la biblioteca se suelta con el candado puesto y se sale por " + (revienta ? "el fallo" : "la respuesta ya hecha") + ": no queda nada de la vieja", primero != null && salida && f.tfGemelo == null && f.tfGemeloDe == null && f.tfAdelantoAntes == null);
+            }
+        }
+
         internal static int RocolaOsBus68Probar(string[] args)
         {
             RocolaOsBuscador2Apodos.SinArchivo = true;
@@ -290,6 +440,10 @@ namespace Rocola
             if (args.Length > 0 && args[0] == "medir") return P68Medir();
             P68Perezoso();
             P68Votos();
+            P68ViejaSeVa();
+            P68PrimerOrden();
+            P68Gemelo();
+            P68Salidas();
             Form1 f = P68Forma(); List<Album> discos = P68Discos(1, 2500);
             f.artistCounts["Mijares"] = 40; foreach (Album a in discos) if (a.Tracks[0].Path.Length % 7 == 0) f.songCounts[a.Tracks[0].Path] = a.Tracks.Count;
             B2Indice ix = P68Arma(f, discos);
@@ -302,43 +456,7 @@ namespace Rocola
             P68Celular(f, q, "(recien armado)");
             if (args.Length > 0 && args[0] == "aguante")
             {
-                int segundos = args.Length > 1 ? int.Parse(args[1]) : 60; bool fin = false; long servidas = 0, hechasServidor = 0, rehechas = 0, comparadas = 0, distintas = 0; Exception mala = null;
-                List<Album>[] bibliotecas = { discos, P68Discos(2, 2200), P68Discos(4, 1800) };
-                Thread servidor = new Thread(() =>
-                {
-                    Random s = new Random(11);
-                    while (!Volatile.Read(ref fin))
-                    {
-                        try
-                        {
-                            string tipo = s.Next(2) == 0 ? "todo" : "musica"; string que = q[s.Next(q.Count)];
-                            object o = f.TfAdelanta68("GET api/c59/buscar", new Dictionary<string, string> { { "q", que }, { "tipo", tipo } });
-                            Interlocked.Increment(ref servidas); if (o != null) Interlocked.Increment(ref hechasServidor);
-                        }
-                        catch (Exception ex) { mala = ex; }
-                    }
-                });
-                servidor.Start();
-                long hasta = Environment.TickCount64 + segundos * 1000L;
-                while (Environment.TickCount64 < hasta)
-                {
-                    int b = r.Next(bibliotecas.Length); bool espera = r.Next(3) != 0;
-                    P68Arma(f, bibliotecas[b], espera); rehechas++;
-                    if (!espera) { Thread.Sleep(r.Next(60)); continue; }
-                    for (int i = 0; i < 40; i++)
-                    {
-                        Album a = bibliotecas[b][r.Next(bibliotecas[b].Count)]; Track t = a.Tracks[r.Next(a.Tracks.Count)];
-                        t.Title = P68Nom[r.Next(P68Nom.Length)] + " " + i; RocolaOsB2TituloNuevo(t.Path);
-                        if (i % 13 == 0) RocolaOsBuscador2.Aprende(new List<B2Aprendido> { new B2Aprendido { Tipo = 0, Nombre = "Artista " + r.Next(500) } });
-                        if (i % 11 == 0) { f.songCounts[t.Path] = r.Next(30); f.RocolaOsB2Fama(f.rocolaOsB2Ix, true); }
-                        string que = q[r.Next(q.Count)], tipo = r.Next(2) == 0 ? "todo" : "musica";
-                        // la del telefono (con lo que traiga el servidor, propio de ahora) contra la de siempre
-                        string con = P68Json(f, que, tipo, true), antes = P68Json(f, que, tipo, false);
-                        comparadas++; if (con != antes) { if (distintas++ == 0) Console.WriteLine("   distinta: «" + que + "»\n   " + antes + "\n   " + con); }
-                    }
-                }
-                Volatile.Write(ref fin, true); servidor.Join();
-                P68Si("aguante " + segundos + " s: biblioteca rehecha " + rehechas + " veces, " + servidas + " preguntas al servidor a la vez (" + hechasServidor + " con busqueda hecha), " + comparadas + " respuestas comparadas, " + distintas + " distintas" + (mala != null ? "; " + mala : ""), mala == null && distintas == 0 && hechasServidor > 500);
+                P68Aguante(f, discos, q, args.Length > 1 ? int.Parse(args[1]) : 60);
                 ix = P68Arma(f, discos);
                 P68Puestos(ix, q, "(tras el aguante)");
                 P68Celular(f, q.GetRange(0, 60), "(tras el aguante)");
