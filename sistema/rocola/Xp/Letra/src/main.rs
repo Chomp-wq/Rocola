@@ -148,7 +148,6 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
     if lp.is_empty() {
         #[allow(unused_mut)]
         let mut ancho4 = angosto();
-        s.mult = ent16::escoge();
         #[cfg(feature = "pruebas")]
         if let Some(a) = de_prueba("ROCOLA_LETRA_ANCHO") { ancho4 = a == "4"; }
         // (lo mismo que la vez de antes: el mismo sonido y los mismos pedazos que oirian las dos redes; no se vuelven a correr)
@@ -158,6 +157,7 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
         } else {
             oido::quita();
             let voz;
+            s.mult = ent16::escoge();   // (solo si de verdad se hacen cuentas: con lo ya oido queda «-»)
             (lp, voz) = unsafe { if ancho4 { redes4(audio, v) } else { redes8(audio, v) } };
             fuerza = cancion::fuerza(&voz);
             if let Some(c) = &clave { oido::guarda(c, &lp, &fuerza); }
