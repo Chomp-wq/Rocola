@@ -1,6 +1,6 @@
 // LA LETRA A TIEMPO CON IA (la 64, 26-12-2026; decision del dueno: usar la IA de licencia MIT que ya se probo fuera). La IA es un programa aparte,
 // `rocola-letra` (en Rust: sistema/rocola/Xp/Letra/), que va DENTRO de rocola-xp como recurso: se saca una vez por arranque a la carpeta de RUN (RAM) y
-// se abre como PROCESO APARTE (asi su memoria y sus fallos no tocan a la rocola). No lee ni escribe archivos: recibe la letra y el sonido por la entrada
+// se abre como PROCESO APARTE (asi su memoria y sus fallos no tocan a la rocola). Recibe la letra y el sonido por la entrada (su unico archivo: lo ya oido, en RUN)
 // y contesta donde empieza cada palabra. Con la clave `letra_ia` (encendida de fabrica; necesita «Alinear la letra con la voz») apagada no se hace nada.
 //
 // EL PROTOCOLO
@@ -182,6 +182,7 @@ namespace Rocola
             {
                 cerrado = true;
                 if (abierto != null) { Mata(abierto); try { abierto.WaitForExit(1000); } catch { } }
+                if (programa != null) foreach (string f in new[] { ".oido", ".oido.t" }) try { File.Delete(programa + f); } catch { }   // (la 67: lo oido no se queda ocupando memoria)
             }
         }
 
@@ -226,6 +227,8 @@ namespace Rocola
                        .Append(Palabras(l.Versos[i])).Append('\n');
                 }
                 x = Nuevo(programa, "--mide"); Trabajando = true;
+                // (la 67) lo que oye se queda en RUN (memoria) hasta la siguiente cancion: otra version de la letra de la misma no se vuelve a oir (oido.rs)
+                x.StartInfo.Environment["ROCOLA_LETRA_OIDO"] = programa + ".oido";
                 StringBuilder err = new StringBuilder();
                 x.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (err) if (err.Length < 300) err.Append(e.Data).Append(' '); };
                 x.Start();

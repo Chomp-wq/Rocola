@@ -63,6 +63,9 @@ namespace Rocola
             // (d60) la huella de su letra (se saca una vez) y si se dejo a medias para medir lo que suena
             private ulong huella; private bool conHuella; internal bool Cedido;
             internal ulong Huella { get { if (!conHuella) { huella = RocolaOsAlineaCalcula.Huella(Letra); conHuella = true; } return huella; } }
+            // (la 67) la de lo que recibe la IA, y si ahora mismo esta oyendo
+            private ulong deIa; private bool conDeIa; internal volatile bool EnIa;
+            internal ulong DeIa { get { if (!conDeIa) { deIa = HuellaIa(Letra); conDeIa = true; } return deIa; } }
         }
         // LO MEDIDO DE UNA CANCION (con una letra: su huella): el renglon de la tabla y, ya armada, la letra alineada de la ultima letra que se uso
         private sealed class Hecha
@@ -83,7 +86,7 @@ namespace Rocola
         // LO DE LA IA de una cancion con una letra (la 64): como Hecha, sobre lo que deje la de siempre en los versos que no da por buenos
         private sealed class HechaIa
         {
-            internal string Ruta, Texto; internal ulong Huella; internal bool Segura;
+            internal string Ruta, Texto; internal ulong Huella, Oyo; internal bool Segura;   // (la 67) Oyo: la huella de lo que recibio (HuellaIa)
             internal RocolaOsLetra Orig, Alin;
             internal RocolaOsLetra De(RocolaOsLetra l, Hecha deSiempre)
             {
@@ -97,6 +100,13 @@ namespace Rocola
         }
         private static readonly List<HechaIa> hechasIa = new List<HechaIa>();   // (las ultimas 8)
         private static bool pedidaIa;                  // lo ultimo que se pidio al sonar, ¿ya contaba con la IA?
+        // (la 67) LA HUELLA DE LO QUE LA IA RECIBE (tiempos de renglon y texto, sin las palabras con tiempo de LRCLIB). Solo dice si la IA ya oyo eso mismo: la
+        // misma letra con palabras y sin ellas es una sola medida. Lo suyo se guarda, se busca y se pone con la huella entera, como siempre: en los versos
+        // que la IA no da por buenos queda la de siempre de ESA letra
+        private static ulong HuellaIa(RocolaOsLetra l)
+        {
+            return RocolaOsAlineaCalcula.Huella(l.Palabras == null ? l : new RocolaOsLetra(l.Ruta, l.Proveedor, l.Sincronizada, l.Tiempos, l.Versos));
+        }
         // (con el cerrojo) lo de la IA que ya esta en memoria
         private static HechaIa EnMemoriaIa(string ruta, ulong huella)
         {
@@ -104,10 +114,10 @@ namespace Rocola
             return null;
         }
         // (con el cerrojo)
-        private static HechaIa GuardaIa(string ruta, ulong huella, string texto)
+        private static HechaIa GuardaIa(string ruta, ulong huella, ulong oyo, string texto)
         {
             for (int i = hechasIa.Count - 1; i >= 0; i--) if (hechasIa[i].Ruta == ruta && hechasIa[i].Huella == huella) hechasIa.RemoveAt(i);
-            HechaIa h = new HechaIa { Ruta = ruta, Huella = huella, Texto = texto, Segura = texto != null && texto.StartsWith("S|", StringComparison.Ordinal) };
+            HechaIa h = new HechaIa { Ruta = ruta, Huella = huella, Oyo = oyo, Texto = texto, Segura = texto != null && texto.StartsWith("S|", StringComparison.Ordinal) };
             hechasIa.Add(h);
             while (hechasIa.Count > 8) hechasIa.RemoveAt(0);
             return h;
@@ -241,7 +251,7 @@ namespace Rocola
         {
             string ruta = p != null ? p.Ruta : null;
             if (ruta == rutaSiguiente) return;
-            rutaSiguiente = ruta;
+            abiertaRuta = null; rutaSiguiente = ruta;
             if (p == null || !Va || p.Mp3 == null || RocolaOsCopias.MejorDe(p.Ruta) != null) return;
             lock (cerrojo) siguiente = new Trabajo { Ruta = p.Ruta, Mp3 = p.Mp3, Pedido = p, Siguiente = true };   // (d60: si ya esta medida lo ve el hilo, con SU letra: puede ser otra que la de antes)
             Arranca();
@@ -352,10 +362,28 @@ namespace Rocola
             lock (cerrojo)
             {
                 if (ahora == null) return false;
-                if (ahora.Ruta != t.Ruta || t.Letra == null || ahora.Huella != t.Huella) { t.Cedido = true; return true; }
-                ahora = null;
-                return false;
+                if (ahora.Ruta == t.Ruta && t.Letra != null)
+                {
+                    if (ahora.Huella == t.Huella) { ahora = null; return false; }
+                    // (la 67) la IA esta oyendo y la otra letra le daria la misma entrada (llegaron las palabras): no se corta. Se queda pendiente: la atiende
+                    // HaceIa mientras espera, o el hilo al acabar (y vale lo que la IA contesto)
+                    if (t.EnIa && ahora.DeIa == t.DeIa) return false;
+                }
+                t.Cedido = true; return true;
             }
+        }
+        // (la 67) CUANTO VA A DURAR LA SIGUIENTE AL SONAR: lo que dura el lector que el calentador ya abrio para ella (es el que va a sonar, con el silencio del
+        // final cortado o no, segun hubiera medida al abrirlo). Con otra duracion LRCLIB puede contestar otro registro, y la IA media la cancion dos veces. Se
+        // espera a que este abierto (unos segundos), con tope; si no, se calcula (RocolaOsLetraAlineaDuracion)
+        private const int EsperaAbiertaMs = 60000;
+        private static volatile string abiertaRuta; private static volatile int abiertaDura;
+        internal static void Abierta(string ruta, int dura) { abiertaDura = dura; abiertaRuta = ruta; }   // (el latido; 0: no se va a abrir su MP3)
+        internal static bool FaltaAbierta(string ruta) { return ruta == rutaSiguiente && ruta != abiertaRuta; }
+        private static int EsperaAbierta(Trabajo t)
+        {
+            for (long fin = Environment.TickCount64 + EsperaAbiertaMs; t.Ruta != abiertaRuta; Thread.Sleep(250))
+                if (Environment.TickCount64 >= fin || t.Ruta == rutaAhora || !Sigue(t)) return 0;
+            return abiertaDura;
         }
 
         private static void Hace(Trabajo t)
@@ -369,9 +397,16 @@ namespace Rocola
                 if (l == null) l = t.Letra = RocolaOsLetraSuena.DeMemoria(t.Ruta);   // (d60: la que ya se tiene, sin abrir el MP3)
                 if (l == null)
                 {
-                    double dur = Form1.RocolaOsLetraAlineaDuracion(t.Mp3);
-                    if (dur <= 0 || !Sigue(t)) return;
-                    t.Pedido.Duracion = (int)Math.Round(dur);
+                    int dura = 0;
+                    if (t.Pedido.Fundido >= 0)
+                    {
+                        midiendo = null; dura = EsperaAbierta(t); midiendo = t.Ruta;   // (esperando no se mide nada)
+                        if (t.Ruta == rutaAhora) return;   // (ya suena: su letra se pide con la duracion de verdad y se mide como la que suena)
+                    }
+                    if (!Sigue(t)) return;
+                    if (dura <= 0) dura = (int)Math.Round(Form1.RocolaOsLetraAlineaDuracion(t.Mp3, t.Pedido.Fundido));
+                    if (dura <= 0 || !Sigue(t)) return;
+                    t.Pedido.Duracion = dura;
                     l = t.Letra = RocolaOsLetraSuena.BuscaAdelantada(t.Pedido);
                 }
                 if (l == null || !Sirve(l, t.Ruta, false)) return;
@@ -392,7 +427,7 @@ namespace Rocola
             if (hi == null)
             {
                 string g = RocolaOsLetraAlineaTabla.Lee(claveIa);
-                if (g != null) lock (cerrojo) hi = GuardaIa(t.Ruta, huella, g);
+                if (g != null) lock (cerrojo) hi = GuardaIa(t.Ruta, huella, t.DeIa, g);
             }
             if (hi != null)
             {
@@ -402,22 +437,52 @@ namespace Rocola
             bool siempre = false;   // ¿ya se hizo la de siempre en este trabajo?
             if (!t.Siguiente) { siempre = true; DeSiempre(t, l, Stopwatch.GetTimestamp()); }
             if (!Sigue(t)) return;
+            // (la 67) ¿la IA ya oyo esto mismo con la otra version de la letra (con palabras o sin ellas)? Contestaria lo mismo: vale lo que contesto
+            string igual = null;
+            lock (cerrojo) foreach (HechaIa h in hechasIa) if (h.Ruta == t.Ruta && h.Oyo == t.DeIa) igual = h.Texto;
+            if (igual == null && t.DeIa != huella) igual = RocolaOsLetraAlineaTabla.Lee(ClaveDe(t.Ruta, t.DeIa, RocolaOsLetraIa.Algoritmo));
+            if (igual != null)
+            {
+                if (!AnotaIa(t, igual) && !siempre && Sigue(t)) DeSiempre(t, l, Stopwatch.GetTimestamp());
+                return;
+            }
             midiendo = t.Ruta;
-            RocolaOsLetraIa.Respuesta r = RocolaOsLetraIa.Mide(t.Mp3, l, t.Siguiente && t.Ruta != rutaAhora ? 60 : 100, () => Sigue(t), delegate
-            {   // (la siguiente empezo a sonar con la IA a medias: mientras, la de siempre)
-                RocolaOsLetra puesta = RocolaOsLetraSuena.Actual;
-                if (siempre || rutaAhora != t.Ruta || puesta == null || puesta.Ruta != t.Ruta) return;
-                siempre = true; DeSiempre(t, l, Stopwatch.GetTimestamp()); midiendo = t.Ruta;
-            });
+            Trabajo otra = null;   // (la 67) la misma letra con sus palabras, si llego con la IA a medias
+            RocolaOsLetraIa.Respuesta r;
+            t.EnIa = true;
+            try
+            {
+                r = RocolaOsLetraIa.Mide(t.Mp3, l, t.Siguiente && t.Ruta != rutaAhora ? 60 : 100, () => Sigue(t), delegate
+                {   // (la 67: llego: la de siempre con ella, sin cortar la IA)
+                    Trabajo o = null;
+                    lock (cerrojo) if (ahora != null && ahora.Ruta == t.Ruta && ahora.Huella != t.Huella && ahora.DeIa == t.DeIa) { o = ahora; ahora = null; }
+                    if (o != null && Sirve(o.Letra, o.Ruta, o.Sust)) { otra = o; siempre = true; DeSiempre(o, o.Letra, Stopwatch.GetTimestamp()); midiendo = t.Ruta; }
+                    // (la siguiente empezo a sonar con la IA a medias: mientras, la de siempre)
+                    RocolaOsLetra puesta = RocolaOsLetraSuena.Actual;
+                    if (siempre || rutaAhora != t.Ruta || puesta == null || puesta.Ruta != t.Ruta) return;
+                    siempre = true; DeSiempre(t, l, Stopwatch.GetTimestamp()); midiendo = t.Ruta;
+                });
+            }
+            finally { t.EnIa = false; }
             if (r != null)
             {
-                RocolaOsLetraAlineaTabla.Pon(claveIa, r.Texto);
                 RocolaOs.Apunta(RocolaOsLetraIa.Nombre, Path.GetFileName(t.Ruta) + (!t.Siguiente ? " (la que suena)" : t.Ruta == rutaAhora ? " (la siguiente, ya sonando)" : " (la siguiente)") + ": "
                     + (r.Segura ? "alineada con IA" : "SIN CAMBIOS (" + r.Texto.Substring(2) + ")") + "; " + r.Resumen);
-                lock (cerrojo) hi = GuardaIa(t.Ruta, huella, r.Texto);
-                if (hi.Segura) { PublicaIa(t.Ruta, huella, hi); return; }
+                bool puesta = AnotaIa(t, r.Texto);
+                if (otra != null) AnotaIa(otra, r.Texto);
+                if (puesta) return;
             }
             if (!siempre && Sigue(t)) DeSiempre(t, l, Stopwatch.GetTimestamp());
+        }
+        // LO QUE CONTESTO LA IA para la letra de este trabajo: a la tabla, a la memoria y, si es seguro, a la pantalla (true)
+        private static bool AnotaIa(Trabajo t, string texto)
+        {
+            string clave = ClaveDe(t.Ruta, t.Huella, RocolaOsLetraIa.Algoritmo);
+            if (clave != null) RocolaOsLetraAlineaTabla.Pon(clave, texto);
+            HechaIa hi;
+            lock (cerrojo) hi = GuardaIa(t.Ruta, t.Huella, t.DeIa, texto);
+            if (hi.Segura) PublicaIa(t.Ruta, t.Huella, hi);
+            return hi.Segura;
         }
 
         private static void DeSiempre(Trabajo t, RocolaOsLetra l, long t0)
@@ -647,14 +712,28 @@ namespace Rocola
     public partial class Form1
     {
         // LA DURACION DE UN MP3 como la abre la cadena nueva (coma flotante y sin huecos): la que se le manda a LRCLIB para la siguiente. 0 si no se puede
-        internal static double RocolaOsLetraAlineaDuracion(string mp3)
+        internal static double RocolaOsLetraAlineaDuracion(string mp3, float fundido = -1f)
         {
             IAudioSource s = null;
             try
             {
                 s = ComoEstereo(new RocolaOsFuenteFlotante(mp3, false, false));
                 string como; s = RocolaOsSinHuecos(mp3, s, out como);
-                return s.TotalTime.TotalSeconds;
+                // (la 67) SIN EL SILENCIO DEL FINAL si al sonar se le quita (SinSilencios): se le preguntaba a LRCLIB con una duracion aqui y con otra al empezar;
+                // contestaba otro registro (otra huella) y la IA media la cancion dos veces
+                double total = s.TotalTime.TotalSeconds; MapaSilencios m;
+                if (fundido >= 0 && RocolaOsMapaNuevo(mp3, out m))
+                {
+                    FuenteSinRelleno sr = s as FuenteSinRelleno;
+                    if (m.DeEsteArchivo(sr != null ? sr.SegundosCrudos : total))
+                    {
+                        if (sr != null) m = sr.MapaMusica(m);
+                        int tasa = Math.Max(1, s.WaveFormat.SampleRate);
+                        PlanSilencios p = PlanSilencios.De(m, tasa, fundido);
+                        if (p != null && p.Fin >= 0) total = Math.Min(total, TimeSpan.FromTicks((long)Math.Round((double)p.Fin * TimeSpan.TicksPerSecond / tasa)).TotalSeconds);   // (la cuenta de FuenteSinSilencios.TotalTime)
+                    }
+                }
+                return total;
             }
             catch { return 0; }
             finally { if (s != null) { try { s.Dispose(); } catch { } } }

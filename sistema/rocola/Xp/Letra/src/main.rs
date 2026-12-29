@@ -1,15 +1,17 @@
-// rocola-letra: pone la hora a cada palabra de la letra oyendo la cancion (todo dentro del ejecutable; no lee ni escribe archivos).
+// rocola-letra: pone la hora a cada palabra de la letra oyendo la cancion (todo dentro del ejecutable; el unico archivo es el de oido.rs, si la rocola lo pide).
 mod alinea;
 mod cancion;
 mod entrada;
 mod fft;
 mod gemm;
+mod oido;
 mod pesos;
 mod red;
 mod sonidos;
 mod texto;
 mod uso;
 mod vx;
+mod wino;
 
 use alinea::RES;
 use cancion::{Oido, Verso};
@@ -69,13 +71,16 @@ struct Sale { usa: bool, porque: &'static str, idioma: texto::Idioma, desfase: f
 #[cfg(feature = "pruebas")]
 fn de_prueba(n: &str) -> Option<String> { std::env::var(n).ok() }
 
+/// ¿se oye en el segundo s? Solo donde hay letra, con margen para correrla
+fn hace(v: &[Verso], s: f64) -> bool {
+    (cfg!(feature = "pruebas") && std::env::var_os("ROCOLA_LETRA_TODO").is_some()) || v.iter().any(|q| s >= q.ini - CON_MARGEN && s <= q.fin + CON_MARGEN)
+}
+/// los cuadros de la red de la voz que hacen falta
+fn cuadros_voz(n: usize, v: &[Verso]) -> Vec<bool> { (0..n / red::HOP + 1).map(|t| hace(v, t as f64 * red::HOP as f64 / 44100.0)).collect() }
+
 /// Las dos redes: de la cancion (mono, 44 100) a las probabilidades de cada sonido, y la voz separada (22 050)
 unsafe fn redes<V: Vx>(x: Vec<f32>, v: &[Verso]) -> (Vec<f32>, Vec<f32>) {
-    // solo donde hay letra, con margen para correrla
-    let todo = cfg!(feature = "pruebas") && std::env::var("ROCOLA_LETRA_TODO").is_ok();
-    let hace = |s: f64| todo || v.iter().any(|q| s >= q.ini - CON_MARGEN && s <= q.fin + CON_MARGEN);
-    let tt = x.len() / red::HOP + 1;
-    let quiere: Vec<bool> = (0..tt).map(|t| hace(t as f64 * red::HOP as f64 / 44100.0)).collect();
+    let quiere = cuadros_voz(x.len(), v);
     let voz = {
         let p = pesos::Pesos::abre(pesos::VOZ);
         let r = red::Voz::new::<V>(&p);
@@ -86,7 +91,7 @@ unsafe fn redes<V: Vx>(x: Vec<f32>, v: &[Verso]) -> (Vec<f32>, Vec<f32>) {
     let p = pesos::Pesos::abre(pesos::LETRA);
     let r = red::Letra::new::<V>(&p);
     drop(p);
-    let (lp, _) = r.corre::<V>(&voz, |t| hace(t as f64 * RES));
+    let (lp, _) = r.corre::<V>(&voz, |t| hace(v, t as f64 * RES));
     (lp, voz)
 }
 #[target_feature(enable = "avx")]
@@ -142,7 +147,15 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
         let mut ancho4 = angosto();
         #[cfg(feature = "pruebas")]
         if let Some(a) = de_prueba("ROCOLA_LETRA_ANCHO") { ancho4 = a == "4"; }
-        (lp, voz) = unsafe { if ancho4 { redes4(audio, v) } else { redes8(audio, v) } };
+        // (lo mismo que la vez de antes: el mismo sonido y los mismos pedazos que oirian las dos redes; no se vuelven a correr)
+        let clave = oido::clave(&audio, &cuadros_voz(audio.len(), v), &red::trozos_letra(audio.len() / 2, |t| hace(v, t as f64 * RES)));
+        if let Some(x) = clave.as_ref().and_then(oido::lee) {
+            (lp, voz) = x;
+        } else {
+            oido::quita();
+            (lp, voz) = unsafe { if ancho4 { redes4(audio, v) } else { redes8(audio, v) } };
+            if let Some(c) = &clave { oido::guarda(c, &lp, &voz); }
+        }
         #[cfg(feature = "pruebas")]
         if let Some(f) = de_prueba("ROCOLA_LETRA_LP_GUARDA") {
             std::fs::write(format!("{f}.voz"), voz.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
