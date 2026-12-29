@@ -53,7 +53,7 @@ def dif(a, b, prob):
 
 def compara(nombre, casos, antes, ahora):
     mal, mp, mv = 0, 0.0, 0.0
-    hubo_p = hubo_v = 0   # casos en que los DOS programas guardaron algo que comparar (los de menos de 3 cuadros no traen probabilidades)
+    hubo_p = hubo_v = 0   # casos en que los DOS programas guardaron algun numero de verdad que comparar (los de menos de 3 cuadros no traen probabilidades)
     with tempfile.TemporaryDirectory() as tmp:
         for que, x, versos, ancho in casos:
             a, b = corre(antes, x, versos, ancho, tmp), corre(ahora, x, versos, ancho, tmp)
@@ -61,8 +61,8 @@ def compara(nombre, casos, antes, ahora):
             doble = otra[:2] == b[:2] and all(np.array_equal(otra[i], b[i], equal_nan=True) for i in (2, 3))
             dp, dv = dif(a[2], b[2], True), dif(a[3], b[3], False)
             mp, mv = max(mp, dp), max(mv, dv)
-            hubo_p += bool(len(a[2]) and len(b[2]))
-            hubo_v += bool(len(a[3]) and len(b[3]))
+            hubo_p += bool(np.isfinite(a[2]).any() and np.isfinite(b[2]).any())
+            hubo_v += bool(np.isfinite(a[3]).any() and np.isfinite(b[3]).any())
             if a[0] or b[0] or a[1] != b[1] or dp > PROB or dv > VOZ or not doble:
                 mal += 1
                 print('MAL ', que, 'codigo', a[0], b[0], 'horas iguales', a[1] == b[1], 'prob %.4f voz %.2g' % (dp, dv), '' if doble else 'DOS VECES DISTINTO', flush=True)
