@@ -475,7 +475,7 @@ namespace Rocola
                 Interlocked.Increment(ref Trabajando);
                 bool hecho;
                 try { hecho = Uno(p, false); } finally { Interlocked.Decrement(ref Trabajando); }
-                if (!hecho) continue;
+                if (!hecho) continue; RocolaOsSueltaCache.De(p.Ruta);
                 RocolaOsRepasoRitmo.Mide(Environment.TickCount64);   // (U2) el ritmo del repaso, para decir cuanto falta (RocolaOs.MedidaRepaso.cs)
                 // callada o sonando: sin pausa (nice 19 cede solo al sonido y a la pantalla); frenado (se atrasaron): el doble de lo que tardo esta
                 if (Environment.TickCount64 < Interlocked.Read(ref FrenoHastaMs)) Thread.Sleep((int)Math.Max(PausaFondoMs, Math.Min(20000.0, 2.0 * RocolaOs.Ms(t0))));
@@ -900,6 +900,7 @@ namespace Rocola
             RocolaOsMedidaMiraHuella(cadena, ahoraL);   // (la 59, sonido-1)
             // LA COLA (y lo que suena): las tuyas sin medida valida, ya
             PlayItem np = nowPlaying;
+            RocolaOsSueltaCache.Guarda(np != null && np.Song != null ? np.Song.Path : null, queue.Count > 0 && queue[0].Song != null ? queue[0].Song.Path : null);   // (la 67) las que el repaso no suelta de la cache
             if (np != null) RocolaOsMedidaMira(np, cadena);
             for (int i = 0; i < queue.Count && i < 16; i++) RocolaOsMedidaMira(queue[i], cadena);
             if (cadena == 'B' && RocolaOsPicoReal.Puesto) RocolaOsPicoRealMira(ahoraL);   // (la 59) el pico de verdad de las de la cola
@@ -937,10 +938,13 @@ namespace Rocola
                 finally { Volatile.Write(ref rocolaOsMedidaEnFondo, 0); }
             });
         }
-        // la lista del repaso: todas las canciones (sin repetir ruta, sin mirar mayusculas), las mas pedidas y recientes primero
+        // la lista del repaso: todas las canciones (sin repetir ruta, sin mirar mayusculas), las mas pedidas y recientes primero, (la 67) luego las demas
+        // canciones de los artistas pedidos (el mas pedido primero) y al final el resto, en el orden de la biblioteca
         private static List<RocolaOsMedidaTrabajo.Pedido> RocolaOsMedidaArma(SearchItem[] foto, Dictionary<string, int> songCounts, Dictionary<string, long> songSeq, char cadena, Func<string, int> zumbidoDe)
         {
             List<KeyValuePair<string, long>> rutas = new List<KeyValuePair<string, long>>();
+            List<KeyValuePair<string, string>> sinPedir = new List<KeyValuePair<string, string>>();   // (la 67) ruta y artista, en el orden de la biblioteca
+            Dictionary<string, long> artistas = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);   // los pedidos: cuanto
             HashSet<string> vistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < foto.Length; i++)
             {
@@ -950,9 +954,18 @@ namespace Rocola
                 if (!vistas.Add(p)) continue;
                 int veces; songCounts.TryGetValue(p, out veces);
                 long seq; songSeq.TryGetValue(p, out seq);
+                string artista = RocolaOsArtistaDelRepaso(si.TrackRef.Artist);
+                if (veces <= 0 && seq <= 0) { sinPedir.Add(new KeyValuePair<string, string>(p, artista)); continue; }
                 rutas.Add(new KeyValuePair<string, long>(p, (long)veces * 1000000000000L + seq));
+                if (artista != null) { long ya; artistas.TryGetValue(artista, out ya); artistas[artista] = ya + Math.Max(1, veces); }
             }
             rutas.Sort((a, b) => b.Value.CompareTo(a.Value));
+            // (la 67) de los artistas pedidos: cada artista junto, el mas pedido primero; los demas, detras. Ninguna se pierde ni se repite
+            List<KeyValuePair<long, int>> deArtista = new List<KeyValuePair<long, int>>();
+            for (int i = 0; i < sinPedir.Count; i++) { long n; if (sinPedir[i].Value != null && artistas.TryGetValue(sinPedir[i].Value, out n)) deArtista.Add(new KeyValuePair<long, int>(n, i)); }
+            deArtista.Sort((a, b) => a.Key != b.Key ? b.Key.CompareTo(a.Key) : a.Value.CompareTo(b.Value));
+            foreach (KeyValuePair<long, int> d in deArtista) rutas.Add(new KeyValuePair<string, long>(sinPedir[d.Value].Key, 0));
+            for (int i = 0; i < sinPedir.Count; i++) if (sinPedir[i].Value == null || !artistas.ContainsKey(sinPedir[i].Value)) rutas.Add(new KeyValuePair<string, long>(sinPedir[i].Key, 0));
             List<RocolaOsMedidaTrabajo.Pedido> l = new List<RocolaOsMedidaTrabajo.Pedido>(rutas.Count);
             // (30-11-2026, revision) TODAS, sin filtrar: lo ya medido se descarta en el hilo del fondo CON el sello del archivo (aqui, en el hilo de
             // la pantalla, no se mira ningun archivo: un stat por cancion con miles). El zumbido sin mirar el archivo (ZumbidoDe); si la ficha vale,
@@ -960,6 +973,13 @@ namespace Rocola
             foreach (KeyValuePair<string, long> kv in rutas)
                 l.Add(new RocolaOsMedidaTrabajo.Pedido { Ruta = kv.Key, Cadena = cadena, ZumbidoHz = zumbidoDe(kv.Key), Arreglos = cadena == 'B' ? RocolaOsMedidaTabla.Busca(kv.Key, 'A') : null });
             return l;
+        }
+        // (la 67) el artista para el orden del repaso; null: sin artista, o un disco de varios (no es «un artista pedido»)
+        internal static string RocolaOsArtistaDelRepaso(string a)
+        {
+            if (a == null) return null;
+            a = a.Trim();
+            return a.Length == 0 || a.StartsWith("Varios", StringComparison.OrdinalIgnoreCase) || a.StartsWith("Various", StringComparison.OrdinalIgnoreCase) || a.Equals("VA", StringComparison.OrdinalIgnoreCase) ? null : a;
         }
         // (P10, 28-11-2026) la medida de esa ruta YA, por la cola (la pide quien espera la medida al abrir: RocolaOs.CadenaNuevaEspera.cs)
         private void RocolaOsMedidaPideRuta(string p, char cadena)

@@ -108,7 +108,26 @@ namespace Rocola
                 bool igual = x.Count == y.Count; int mal = -1;
                 for (int i = 0; igual && i < x.Count; i++)
                     if (x[i].Ruta != y[i].Ruta || x[i].Cadena != y[i].Cadena || x[i].ZumbidoHz != y[i].ZumbidoHz || !ReferenceEquals(x[i].Arreglos, y[i].Arreglos)) { igual = false; mal = i; }
-                LEs(igual, "la lista del repaso de la medida (cadena " + cadena + "): la misma, en el mismo orden (" + x.Count + " canciones)", mal >= 0 ? "distinta en " + mal : "");
+                if (cadena == 'A') LEs(!igual, "(la 67) la lista del repaso ya no es la de antes: los artistas pedidos van delante", "");
+                // (la 67) las mismas canciones; las pedidas y recientes, primero y en el mismo orden; despues las de sus artistas y al final el resto
+                Dictionary<string, Track> porRuta = new Dictionary<string, Track>(StringComparer.Ordinal);
+                foreach (SearchItem si in indice) if (si != null && si.TrackRef != null && !porRuta.ContainsKey(si.TrackRef.Path)) porRuta[si.TrackRef.Path] = si.TrackRef;
+                Func<string, bool> pedida = r => (cuentas.TryGetValue(r, out int v) && v > 0) || (secs.TryGetValue(r, out long s) && s > 0);
+                HashSet<string> artistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (RocolaOsMedidaTrabajo.Pedido q in y) if (pedida(q.Ruta) && RocolaOsArtistaDelRepaso(porRuta[q.Ruta].Artist) is string ar) artistas.Add(ar);
+                List<string> ox = x.ConvertAll(q => q.Ruta), oy = y.ConvertAll(q => q.Ruta);
+                ox.Sort(StringComparer.Ordinal); oy.Sort(StringComparer.Ordinal);
+                bool mismas = ox.Count == oy.Count; for (int i = 0; mismas && i < ox.Count; i++) mismas = ox[i] == oy[i];
+                LEs(mismas, "la lista del repaso (cadena " + cadena + "): las mismas canciones, ninguna perdida ni repetida (" + y.Count + ")", "");
+                int tramo = 0, fuera = 0, delArtista = 0, pedidas = 0;
+                for (int i = 0; i < y.Count; i++)
+                {
+                    int t = pedida(y[i].Ruta) ? 0 : RocolaOsArtistaDelRepaso(porRuta[y[i].Ruta].Artist) is string ar && artistas.Contains(ar) ? 1 : 2;
+                    if (t < tramo) fuera++; else tramo = t;
+                    if (t == 0) { pedidas++; if (x[i].Ruta != y[i].Ruta) fuera++; } else if (t == 1) delArtista++;
+                    if (y[i].Cadena != cadena || y[i].ZumbidoHz != zumbido(y[i].Ruta) || !ReferenceEquals(y[i].Arreglos, cadena == 'B' ? RocolaOsMedidaTabla.Busca(y[i].Ruta, 'A') : null)) fuera++;
+                }
+                LEs(fuera == 0, "  y en orden: " + pedidas + " pedidas (como antes), " + delArtista + " mas de sus artistas y el resto", fuera + " fuera de sitio");
             }
             {
                 List<RocolaOsCopias.Pista> x = CopiasAntes(indice), y = RocolaOsCopiasArma(indice.ToArray());

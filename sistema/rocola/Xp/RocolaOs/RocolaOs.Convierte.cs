@@ -170,7 +170,7 @@ namespace Rocola
         }
 
         // La copia que le toca a este original (exista o no); null si el original no se puede leer.
-        private static string Clave(string ruta)
+        internal static string Clave(string ruta)
         {
             try
             {
@@ -182,7 +182,7 @@ namespace Rocola
             }
             catch { return null; }
         }
-        private static string RutaDe(string clave) { return Path.Combine(Carpeta, clave + ".wav"); }
+        internal static string RutaDe(string clave) { return Path.Combine(Carpeta, clave + ".wav"); }
 
         internal static string Lista(string ruta)
         {

@@ -1,8 +1,8 @@
 # El sistema y el fondo (la 55, encargo SF): lo que se puede probar en el A4
 
-Nada de esto cambia lo que se ve ni lo que se oye. Las cuatro claves van en `/rocola/datos/xp/rocola_os.txt` (sin mando en pantalla; se escriben a mano desde la consola de
+Nada de esto cambia lo que se ve ni lo que se oye. Las claves van en `/rocola/datos/xp/rocola_os.txt` (sin mando en pantalla; se escriben a mano desde la consola de
 mantenimiento o con la pagina del telefono -Archivos-), las lee el LANZADOR (`usr/bin/rocola`) cada vez que abre la rocola, la bitacora dice lo puesto, y valen al reabrir la
-rocola (Ctrl+F3 -> Equipo -> «Reabrir la rocola ahora»). De fabrica no cambia nada.
+rocola (Ctrl+F3 -> Equipo -> «Reabrir la rocola ahora»). De fabrica no cambian nada salvo `gc_tope_mb` y `nice_fondo` (desde la 67).
 
 | clave | que hace | de fabrica |
 |---|---|---|
@@ -10,7 +10,9 @@ rocola (Ctrl+F3 -> Equipo -> «Reabrir la rocola ahora»). De fabrica no cambia 
 | `mesa_glthread=1` | el controlador de la tarjeta de Mesa en otro hilo (variable `mesa_glthread=true`) | 0 |
 | `gc_gen0_mb=N` (1 a 512) | `DOTNET_GCgen0size`: el presupuesto de la generacion 0 de la limpieza de memoria | sin poner |
 | `gc_conserve=N` (1 a 9) | `DOTNET_GCConserveMemory`: compacta mas para ocupar menos | sin poner |
-| `gc_heaps=N` (1 a 16) | `DOTNET_GCHeapCount`: los hilos de la limpieza (el A4 tiene 2 nucleos) | sin poner |
+| `gc_heaps=N` (1 a 16) | `DOTNET_GCHeapCount`: los hilos de la limpieza (el A4 tiene 2 nucleos) | 2 con `gc_tope_mb` puesto (desde la 67) |
+| `gc_tope_mb=N` (1 a 256; 0 = como hasta la 66) | (la 67) `DOTNET_GCGen0MaxBudget` = N MB por monton y `DOTNET_GCGen1MaxBudget` = 4 MB: limpiezas chicas y seguidas en vez de pocas y largas. Con el puesto, un `gc_gen0_mb` mayor que N no hace nada | 8 |
+| `nice_fondo=N` (5 a 19) | (la lee rocola-xp) la prioridad de los hilos de fondo; en 19 una limpieza de memoria podia esperarlos cientos de ms con los nucleos ocupados | 10 (hasta la 66, 19) |
 | `loop_directo=0` | apaga la E/S directa de los loop (`RocolaOs.LoopDirecto.cs`, de fabrica ENCENDIDA) | encendida |
 
 ## Como probarlas en el A4

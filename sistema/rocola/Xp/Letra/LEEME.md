@@ -1,7 +1,7 @@
 # rocola-letra
 
 Pone la hora a cada palabra de la letra oyendo la cancion. Un solo ejecutable, con los pesos (8 bits) y el diccionario dentro;
-no lee ni escribe archivos (salvo el de abajo). Se abre como proceso aparte; baja su prioridad (nice 19, disco en reposo) y muere con quien lo abrio.
+no lee ni escribe archivos (salvo el de abajo). Se abre como proceso aparte; va al fondo (la prioridad del hilo de fondo de la rocola que lo abre, `nice_fondo`; 19 si lo abre otro; disco en reposo) y muere con quien lo abrio.
 
 ## Compilar (desde ESTA carpeta)
 `cargo build --release` -> `target/release/rocola-letra` (13 MB). `.cargo/config.toml` pide AVX y FMA sin AVX2; cargo solo lo lee

@@ -154,6 +154,8 @@ equipo_sistema() {
 			[ -r "$_i" ] || continue; echo "radeon_pm_info ($_i):"; head -20 "$_i" 2>/dev/null | sed 's/^/  /'
 		done
 		[ -n "$_dm" ] && umount /sys/kernel/debug 2>/dev/null
+		# (la 67) una vez, ya pintando: en que nucleo caen las interrupciones
+		case $1 in *pintando*) echo "/proc/interrupts:"; head -40 /proc/interrupts 2>/dev/null ;; esac
 	} >> "$_E" 2>/dev/null
 	# el renglon de la bitacora: lo que decide SISTEMA4 y SISTEMA5 (el resto esta en el archivo)
 	_r=; lee1 /sys/class/drm/card0/device/power_dpm_force_performance_level; _r=${_l1:-sin_nivel}
@@ -215,11 +217,16 @@ mesa_glthread_clave() {
 # compacta mas para ocupar menos) y `gc_heaps=N` (DOTNET_GCHeapCount: los hilos de la limpieza; el A4 tiene 2). Las variables DOTNET_GC* son hexadecimales. Un valor que no
 # sea un numero se ignora. La bitacora dice lo puesto; la medida (pausas y memoria) se lee en la bitacora y en rocola-vivo.txt: Pruebas/RocolaOs/sistema-fondo/LEEME.md.
 gc_claves() {
-	GC_ENV=
+	GC_ENV=; GC_TOPE=
 	clave_os gc_gen0_mb 0; case $CLAVE in ''|*[!0-9]*) ;; *) [ "$CLAVE" -gt 0 ] && [ "$CLAVE" -le 512 ] && GC_ENV="$GC_ENV DOTNET_GCgen0size=$(printf '%x' $((CLAVE * 1048576)))" ;; esac
 	clave_os gc_conserve 0; case $CLAVE in [1-9]) GC_ENV="$GC_ENV DOTNET_GCConserveMemory=$CLAVE" ;; esac
 	clave_os gc_heaps 0; case $CLAVE in ''|*[!0-9]*) ;; *) [ "$CLAVE" -gt 0 ] && [ "$CLAVE" -le 16 ] && GC_ENV="$GC_ENV DOTNET_GCHeapCount=$(printf '%x' "$CLAVE")" ;; esac
-	[ -n "$GC_ENV" ] && [ -n "$PRIMERA" ] && apunta_fondo "[gc] la limpieza de memoria con ajustes de rocola_os.txt:$GC_ENV"
+	# (la 67) LIMPIEZAS CHICAS Y SEGUIDAS: de fabrica .NET dejaba llenar 128 MB o mas antes de limpiar y lo que sobrevivia (10 a 75 MB) se copiaba de un jalon, con todo parado.
+	# Con topes por monton de 8 MB (lo nuevo; con 4, el doble de limpiezas y no baja la mayor) y 4 MB (la generacion 1) y los 2 montones fijos, cada pausa copia poco.
+	# `gc_tope_mb=N` cambia el de lo nuevo (0: como antes); GCGen* va con G mayuscula.
+	clave_os gc_tope_mb 8; case $CLAVE in ''|*[!0-9]*|0*) ;; *) [ "$CLAVE" -le 256 ] && { _gt=$(printf '%x' $((CLAVE * 1048576))); GC_TOPE=" DOTNET_GCGen0MaxBudget=$_gt DOTNET_GCGen1MaxBudget=400000"
+		case $GC_ENV in *GCHeapCount*) ;; *) GC_TOPE="$GC_TOPE DOTNET_GCHeapCount=2" ;; esac; } ;; esac
+	[ -n "$GC_ENV$GC_TOPE" ] && [ -n "$PRIMERA" ] && apunta_fondo "[gc] la limpieza de memoria con ajustes:$GC_ENV$GC_TOPE"
 	return 0
 }
 # (la 55, B23) LA MEMORIA DE RESERVA COMPRIMIDA (zram): un disco en la memoria, comprimido con lz4 (gasta poco procesador), que el nucleo usa
@@ -1109,7 +1116,7 @@ while :; do
 		export MESA_SHADER_CACHE_DIR="$MESA_CARPETA" MESA_SHADER_CACHE_MAX_SIZE=32M
 		echo "--- cache de sombreadores de Mesa: $MESA_CARPETA ($(ls -A "$MESA_CARPETA" 2>/dev/null | wc -l) entradas)"
 	  fi
-	  [ -n "$GC_ENV" ] && export $GC_ENV   # (la 55, SF2: sin los ajustes de gc_*, nada)
+	  [ -n "$GC_ENV$GC_TOPE" ] && export $GC_ENV $GC_TOPE   # (la 55, SF2: sin los ajustes de gc_*, nada)
 	  [ -n "$MESA_GLT" ] && export mesa_glthread=true   # (la 55, SF3: la clave mesa_glthread=1 de rocola_os.txt; apagada, Mesa como siempre)
 	  MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=1048576 \
 	  ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS ROCOLA_LANZADOR=1 exec "$XPBIN" ) >> "$REGISTRO" 2>&1
