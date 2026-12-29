@@ -234,9 +234,13 @@ namespace Rocola.Pantalla
         // espera (la misma, en el mismo sitio) acaba tambien con una tecla: el N+1 queda LISTO sin pedir su cambio (el nucleo solo admite uno a la
         // vez), se atiende la tecla y se rehace; el viejo se devuelve a GBM sin verse. Buffers: en pantalla, pedido, listo y el que se dibuja = los 4
         // de Mesa. Un cuadro ya rehecho no se vuelve a rehacer (con teclas muy seguidas no se veria nada nuevo). Sin EsperaConTeclas (sin Rocola OS o con boton_ya=0) es lo de siempre.
+        // Turno: mientras este hilo atiende la tecla y rehace el cuadro, el guardia de RocolaOs.BotonYa.cs puede mandar el listo si se acaba el
+        // tiempo; todo lo que toca los cuadros en camino va con ese candado (nadie espera por el: el guardia solo lo toma con este hilo fuera de aqui).
         internal static Func<IBarrido, bool> EsperaConTeclas;   // true: llego el barrido (pedir el cambio ya); false: hay una tecla que atender
         internal static Action<IBarrido> AlArmado;              // un cuadro quedo dibujado y entregado
         internal static Action AlDescartar;                     // un cuadro ya presentado se tiro sin verse
+        private readonly object turno = new object();
+        public object Turno { get { return turno; } }
         private IntPtr boListo;
         private bool listoRehecho, pendienteRehecho;
         public long UltimoBarridoUs { get; private set; }       // el del ultimo cambio visto (us de CLOCK_MONOTONIC; 0 = ninguno)
@@ -247,10 +251,13 @@ namespace Rocola.Pantalla
         // recoge, SIN ESPERAR, el aviso del cambio pedido; true si ya no hay ninguno en camino
         public bool CambioHecho()
         {
-            if (!pendiente) return true;
-            PollFd pf = new PollFd { fd = fd, events = 1 };
-            if (poll(&pf, 1, 0) > 0) EsperaCambio();
-            return !pendiente;
+            lock (turno)
+            {
+                if (!pendiente) return true;
+                PollFd pf = new PollFd { fd = fd, events = 1 };
+                if (poll(&pf, 1, 0) > 0) EsperaCambio();
+                return !pendiente;
+            }
         }
         // duerme hasta el aviso del cambio o hasta que se escriba en fdTecla (un eventfd): 1 = llego (y se recogio), 0 = tecla, -1 = paso el tope
         public int EsperaDos(int fdTecla, int ms)
@@ -265,14 +272,21 @@ namespace Rocola.Pantalla
         }
         public void PideListo()
         {
-            if (boListo == IntPtr.Zero) return;
-            IntPtr bo = boListo; boListo = IntPtr.Zero;
-            EsperaCambio();
-            PideCambio(bo);
+            lock (turno)
+            {
+                if (boListo == IntPtr.Zero) return;
+                IntPtr bo = boListo; boListo = IntPtr.Zero;
+                EsperaCambio();
+                PideCambio(bo);
+            }
         }
         public void Presenta()
         {
             EGL.SwapBuffers(egl, eglSup);
+            lock (turno) PresentaCuadro();
+        }
+        private void PresentaCuadro()
+        {
             IntPtr bo = gbm_surface_lock_front_buffer(superficie);
             if (bo == IntPtr.Zero) { if (AlVerse != null) Visto(-1); return; }
             Action<IBarrido> ar = AlArmado; if (ar != null) ar(this);
@@ -283,7 +297,7 @@ namespace Rocola.Pantalla
                 Action d = AlDescartar; if (d != null) d();
             }
             Func<IBarrido, bool> e = EsperaConTeclas;
-            if (e != null && !listoRehecho && puesto && UltimoBarridoUs > 0 && !CambioHecho()) { boListo = bo; if (e(this)) PideListo(); return; }
+            if (e != null && !listoRehecho && puesto && UltimoBarridoUs > 0 && !CambioHecho()) { FbDe(bo); boListo = bo; if (e(this)) PideListo(); return; }
             EsperaCambio();   // el cambio del cuadro anterior (si aun no llego el barrido)
             PideCambio(bo);
         }
@@ -581,6 +595,7 @@ namespace Rocola.Pantalla
     {
         long UltimoBarridoUs { get; }
         double PeriodoUs { get; }
+        object Turno { get; }           // el candado de los cuadros en camino
         bool HayListo { get; }          // un cuadro dibujado cuyo cambio aun no se pide
         long FallosDeCambio { get; }
         long PerdidosTrasRehacer { get; }
