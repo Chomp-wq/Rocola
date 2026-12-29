@@ -412,7 +412,7 @@ namespace Rocola
                 if (l == null || !Sirve(l, t.Ruta, false)) return;
             }
             else if (!Sirve(l, t.Ruta, t.Sust)) return;
-            if (RocolaOsLetraIa.Va && RocolaOsLetraIa.Prepara()) HaceIa(t, l);
+            if (RocolaOsLetraIa.Va && RocolaOsLetraIa.Prepara()) { HaceIa(t, l); RocolaOsLetraIa.Suelta(); }
             else DeSiempre(t, l, t0);
         }
 
