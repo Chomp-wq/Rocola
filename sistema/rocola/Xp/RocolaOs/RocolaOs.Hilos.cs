@@ -92,9 +92,10 @@ namespace Rocola
                 PantallaRocola.EncolaDesde(r, delegate
                 {
                     long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), m0 = GC.GetAllocatedBytesForCurrentThread();   // (la 59, rend-pantalla-8)
+                    long p0 = Form1.RocolaOsProcesadorHiloNs(); int g0 = GC.CollectionCount(0);   // (la 68)
                     try { que(); }
                     catch (Exception ex) { Falla(nombre, "encargo", ex); }
-                    string pesado = RocolaOsLatidoMide.Encargo(nombre, Ms(t0), GC.GetAllocatedBytesForCurrentThread() - m0, Environment.TickCount64);
+                    string pesado = RocolaOsLatidoMide.Encargo(nombre, Ms(t0), GC.GetAllocatedBytesForCurrentThread() - m0, Environment.TickCount64, Form1.RocolaOsProcesadorHiloNs() - p0, GC.CollectionCount(0) - g0);
                     if (pesado != null) Apunta("andamio", pesado);
                 }, "RocolaOs:" + nombre, false);
                 return true;
