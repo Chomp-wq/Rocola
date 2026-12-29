@@ -808,7 +808,7 @@ namespace Rocola
                 List<float> lotd = new List<float>(128);
                 MedidorVideo medidorVideo = null;   // el reproductor con el que se miden los videos (de este hilo)   // EN LINUX: el medidor de Nativo/MedidorVideo.cs (ffmpeg), no un reproductor de Windows suelto
                 VotosTinte<char> votos = new VotosTinte<char>(EqualityComparer<char>.Default);
-                VotosTinte<string> votosD = new VotosTinte<string>(StringComparer.OrdinalIgnoreCase);
+                VotosTinte<string> votosD = new VotosTinte<string>(StringComparer.OrdinalIgnoreCase); Dictionary<string, string> etiquetas = new Dictionary<string, string>(StringComparer.Ordinal);   // ROCOLA OS g4019: (XP) VotosTinte<string> votosD = new VotosTinte<string>(StringComparer.OrdinalIgnoreCase); — (la 68) el genero de cada archivo se saca una vez por texto distinto en este paso (GenreLabel hace ~30 arreglos por llamada)
                 int durHechas = 0, genHechas = 0;
                 try
                 {
@@ -870,7 +870,7 @@ namespace Rocola
                             try
                             {
                                 string gg = Track.SoloGenero(v.Ruta);   // como mucho 32 KB, no la etiqueta entera
-                                if (gg.Length > 0) et = GenreLabel(gg);
+                                if (gg.Length > 0) { string de; if (!etiquetas.TryGetValue(gg, out de)) etiquetas[gg] = de = GenreLabel(gg); et = de; }   // ROCOLA OS g4020: (XP) if (gg.Length > 0) et = GenreLabel(gg); — (la 68) el genero de cada archivo se saca una vez por texto distinto en este paso (GenreLabel hace ~30 arreglos por llamada)
                             }
                             catch { }
                             for (int k = 0; k < v.Gen.Count; k++)
