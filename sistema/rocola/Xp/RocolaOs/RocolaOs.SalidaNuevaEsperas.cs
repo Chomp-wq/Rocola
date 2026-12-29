@@ -15,7 +15,7 @@ namespace Rocola
     {
         private static Dictionary<string, long> esperasFoto;   // hilo -> ns esperando procesador, en la foto de cada 30 s
         private static long[] nucleoHora;                      // las cuentas del nucleo de la ultima hora apuntada
-        private static readonly string[] NombresNucleo = { "esperas por memoria", "paginas buscadas a la fuerza", "compactaciones", "paginas del programa releidas", "ms con lo que corria parado por memoria", "ms con algo esperando memoria" };
+        private static readonly string[] NombresNucleo = { "esperas por memoria", "paginas buscadas a la fuerza", "compactaciones", "paginas de archivos releidas (de todo el equipo: musica, discos, tablas)", "ms con lo que corria parado por memoria", "ms con algo esperando memoria" };
 
         // (con los textos que se le den: la prueba) las seis cuentas; 0 lo que no este
         internal static long[] CuentasDelNucleo(string vmstat, string presion)
