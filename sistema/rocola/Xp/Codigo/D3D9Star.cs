@@ -480,7 +480,7 @@ namespace Rocola
             Junta(); Cambios++;
             try
             {
-                sombreadores.Usa(sombreadores.TexturaPorColor);   // EN LINUX: MODULATE(TEXTURE, DIFFUSE) en color y alfa = el programa fijo «textura por color»
+                ;   // ROCOLA OS g3950: (XP) sombreadores.Usa(sombreadores.TexturaPorColor); — (la 67) el programa de textura lo pone cada dibujo (EligeTextura), que ya sabe la mezcla: un cambio de programa y no dos
                 stArg2Difuso = true;
                 stTss = 2;
             }

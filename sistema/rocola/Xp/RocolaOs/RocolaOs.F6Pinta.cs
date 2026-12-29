@@ -39,6 +39,7 @@ namespace Rocola
             Pedidos++;
             if (CuentaArea) AreaPx += F6Area(v, idx, nI, recorta ? corte : destAlto);
             GL.Enable(GL.BLEND); GL.BlendFunc(GL.ONE, GL.ONE_MINUS_SRC_ALPHA);
+            stBlend = 0; sombreadores.Usa(sombreadores.TexturaPorColor);   // (la 67) con esta mezcla un punto de alfa cero puede sumar luz: el programa de siempre
             if (recorta) { GL.Enable(GL.SCISSOR_TEST); GL.Scissor(0, 0, destAncho, corte); }   // (la fila 0 es la de arriba: Nativo/DispositivoTarjetaGl.cs)
             try
             {

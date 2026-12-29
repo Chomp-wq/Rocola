@@ -127,16 +127,19 @@ namespace Rocola
             GL.Disable(GlMas.DEPTH_TEST); GL.Disable(GlMas.CULL_FACE);   // (lo que InitStates pone antes de EstadoGl: ZENABLE 0, CULLMODE NONE)
             EstadoGl();
             if (stTss == 1) sombreadores.Usa(sombreadores.Color);
-            else if (stTss == 2) sombreadores.Usa(sombreadores.TexturaPorColor);
+            else if (stTss == 2) EligeTextura();
             if (stBlend == 1) GL.Disable(GL.BLEND);
             else if (stBlend > 1) { GL.Enable(GL.BLEND); GL.BlendFunc(GL.SRC_ALPHA, stBlend == 2 ? GL.ONE : GL.ONE_MINUS_SRC_ALPHA); }
         }
 
         // ---- dibujar ----
+        // (la 67) con mezcla de alfa (2 aditiva, 3 normal) la textura va con el programa que no escribe los puntos vacios; las demas, con el de siempre
+        private void EligeTextura() { if (stTss == 2) sombreadores.Usa(stBlend > 1 ? sombreadores.TexturaSinVacio : sombreadores.TexturaPorColor); }
         // DrawPrimitiveUP (TRIANGLELIST) de los vertices de XP. Fuera de la escena, como Direct3D: no (D3DERR_INVALIDCALL).
         private bool Triangulos(IntPtr datos, int tris)
         {
             if (!inScene) return false;
+            EligeTextura();
             sombreadores.Triangulos(datos, tris * 3, destAncho, destAlto, destinoFbo == fondoFbo);
             return true;
         }
@@ -171,6 +174,7 @@ namespace Rocola
         {
             if (!inScene) return false;
             GL.BindBuffer(GL.ARRAY_BUFFER, b);
+            EligeTextura();
             sombreadores.TriangulosDeBufer(primero, tris * 3, destAncho, destAlto);
             GL.BindBuffer(GL.ARRAY_BUFFER, 0);
             return true;
