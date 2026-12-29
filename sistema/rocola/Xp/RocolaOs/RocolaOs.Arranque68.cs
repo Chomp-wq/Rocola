@@ -7,7 +7,8 @@
 //      por dentro, se guarda la firma nueva sin releer; si cambiaron los nombres o el numero, se lee otra vez cuando la rocola este libre.
 //   3. El dia que la musica cambio, la vuelta final del recorrido mira solo las fechas de las carpetas (la memoria del recorrido alcanza para todas, EscaneoMemo.cs).
 // La pared, los creditos y poder pedir no esperan a Spotify. Solo tras prender el equipo, si lo que se reanuda es de Spotify y aun no hay sesion, ESA cancion
-// conserva su turno hasta los 18 s de abrir (lo que tardaba antes en salir todo): tu musica de la fila no se le adelanta.
+// conserva su turno hasta los 18 s de abrir (lo que tardaba antes en salir todo): tu musica de la fila no se le adelanta. «Sin internet» no lo suelta: recien
+// prendido la red todavia no sube y el vigia lo dice antes de tiempo.
 // ROCOLA_ARR68=0 quita lo de publicar antes (pruebas).
 using System;
 using System.Collections.Generic;
@@ -27,7 +28,8 @@ namespace Rocola
         private string rocolaOsArr68PorVer;                // con que firma se publico, aun sin comprobar
         private List<KeyValuePair<string, long>> rocolaOsArr68Vistas;    // las fechas con que se publico
         private List<KeyValuePair<string, long>> rocolaOsCarpetasDeAntes;   // (hilo de la biblioteca) las de la firma de antes de recorrer
-        private bool rocolaOsArr68Pronto;                  // la biblioteca se publico antes de comprobarla (la primera letra)
+        private bool rocolaOsArr68Prestada;                // (hilo de la biblioteca) la firma que se compara es la guardada, no la del disco
+        private volatile bool rocolaOsArr68Pronto;         // la biblioteca se publico antes de comprobarla (la primera letra; la apaga la pantalla)
         private ulong rocolaOsNombresDeAntes, rocolaOsArr68Nombres;   // el resumen de los nombres de esas dos listas
         private bool rocolaOsArr68Turno;                   // (hilo de la pantalla) la de Spotify que se reanuda conserva su turno
 
@@ -37,7 +39,7 @@ namespace Rocola
         private void RocolaOsArr68Empieza(List<string> roots)
         {
             rocolaOsArr68Primera = Interlocked.Increment(ref rocolaOsArr68Lecturas) == 1;
-            rocolaOsArr68PorVer = null; rocolaOsArr68Vistas = null; rocolaOsCarpetasDeAntes = null; rocolaOsArr68Pronto = false;
+            rocolaOsArr68PorVer = null; rocolaOsArr68Vistas = null; rocolaOsCarpetasDeAntes = null; rocolaOsArr68Prestada = false; rocolaOsArr68Pronto = false;
             if (!RocolaOs.Activo || !rocolaOsArr68Primera) return;
             RocolaOsMft.Adelanta(roots);
         }
@@ -67,8 +69,8 @@ namespace Rocola
         // g (ScanLibraryCore) la lista guardada no sirvio (cortada): si la firma era la prestada, no es la del disco; se toma la del disco antes de recorrerlo
         private string RocolaOsFirmaPrestada(string observada)
         {
-            if (!rocolaOsArr68Pronto) return observada;
-            rocolaOsArr68Pronto = false; rocolaOsArr68PorVer = null; rocolaOsArr68Vistas = null;
+            if (!rocolaOsArr68Prestada) return observada;
+            rocolaOsArr68Prestada = false; rocolaOsArr68Pronto = false; rocolaOsArr68PorVer = null; rocolaOsArr68Vistas = null;
             RocolaOs.Apunta("arr68", "la biblioteca guardada no se pudo leer: se lee el disco");
             return null;
         }
@@ -119,7 +121,7 @@ namespace Rocola
                 foreach (KeyValuePair<string, long> x in l)
                     if (Directory.GetLastWriteTimeUtc(x.Key).Ticks != x.Value) { RocolaOs.Apunta("arr68", "se comprueba antes de ensenar la pared: cambio una carpeta"); return null; }
                 RocolaOs.Apunta("arr68", l.Count + " carpetas con la fecha de siempre (" + (int)RocolaOs.Ms(t0) + " ms): la biblioteca se publica ya y se comprueba despues");
-                rocolaOsArr68Vistas = l; rocolaOsArr68Nombres = nombres; rocolaOsArr68Pronto = true;
+                rocolaOsArr68Vistas = l; rocolaOsArr68Nombres = nombres; rocolaOsArr68Prestada = true; rocolaOsArr68Pronto = true;
                 rocolaOsArr68Turno = RocolaOsArr68RecienPrendido();
                 return rocolaOsArr68PorVer = sig;
             }
@@ -200,7 +202,7 @@ namespace Rocola
         {
             if (!rocolaOsArr68Turno || queue.Count == 0 || !SpEsDeSpotify(queue[0])) return false;
             string no;
-            if (!RocolaOs.Encendida("spotify") || RocolaOsRedVigila.SinInternet || Environment.TickCount64 - rocolaOsArr68Desde >= RocolaOsArr68TurnoSpotifyMs || RocolaOsSpotify.PuedePedir(out no))
+            if (!RocolaOs.Encendida("spotify") || Environment.TickCount64 - rocolaOsArr68Desde >= RocolaOsArr68TurnoSpotifyMs || RocolaOsSpotify.PuedePedir(out no))
             { rocolaOsArr68Turno = false; return false; }
             return true;
         }
@@ -219,7 +221,7 @@ namespace Rocola
         private string RocolaOsFirmaFinal(List<string> roots, string sigAntes)
         {
             if (!RocolaOs.Activo) return RootsSig(roots);
-            rocolaOsArr68PorVer = null; rocolaOsArr68Vistas = null; rocolaOsArr68Pronto = false;   // (se recorrio el disco: nada queda por comprobar)
+            rocolaOsArr68PorVer = null; rocolaOsArr68Vistas = null; rocolaOsArr68Prestada = false; rocolaOsArr68Pronto = false;   // (se recorrio el disco: nada queda por comprobar)
             List<KeyValuePair<string, long>> l = rocolaOsCarpetasDeAntes; rocolaOsCarpetasDeAntes = null;
             string sig = null; string por;
             if (sigAntes != null && l != null && RocolaOsDiscosConFechas(roots, out por))
@@ -238,9 +240,9 @@ namespace Rocola
         // primera de las dos cosas. Si nadie ha tocado un boton, se vuelve a escoger como al publicar
         private void RocolaOsArr68PrimeraLetra()
         {
-            if (!rocolaOsArr68Pronto) return;
+            if (!rocolaOsArr68Pronto || libBuilding) return;   // (leyendo todavia: al publicar ya se escoge con el catalogo)
             rocolaOsArr68Pronto = false;
-            if (libBuilding || lastInputTick != 0 || currentAlbum != null || searchOpen || ajustesAbiertos || startupClosing || letterBar == null) return;
+            if (lastInputTick != 0 || currentAlbum != null || searchOpen || ajustesAbiertos || startupClosing || letterBar == null) return;
             foreach (char c in LetrasOrden)
             {
                 if (c == TopMark || c == VideoMark || !letterAvailable.Contains(c)) continue;

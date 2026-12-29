@@ -313,6 +313,7 @@ namespace Rocola
         {
             bool primero = rocolaOsPgCat == null;
             rocolaOsPgCat = c;
+            if (primero) rocolaOsInfIxVer = int.MinValue;   // (la 68) publicada antes, el infinito pudo armar su indice sin catalogo: se rehace en el siguiente pedido
             RocolaOsPgSueltaLetras();   // (30-11-2026, rendimiento) lo leido de las letras del catalogo de antes ya no sirve
             RocolaOsPgOlvidaPedidas();   // (las de un catalogo de antes se siguen viendo hasta que llegue la nueva de cada una: de una pieza)
             if (rocolaOsPgApiAlEmpezar < 0) rocolaOsPgApiAlEmpezar = RocolaOsSpotifyCatalogoApi.Peticiones;
