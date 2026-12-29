@@ -70,7 +70,7 @@ fn memoria_mb() -> u64 {
     std::fs::read_to_string("/proc/self/status").unwrap_or_default().lines().find(|l| l.starts_with("VmHWM")).and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok()).unwrap_or(0) / 1024
 }
 
-struct Sale { usa: bool, porque: &'static str, idioma: texto::Idioma, desfase: f64, t: Vec<Vec<f64>>, fin: Vec<f64>, u: Vec<bool>, seg: Vec<f64> }
+struct Sale { mult: &'static str, usa: bool, porque: &'static str, idioma: texto::Idioma, desfase: f64, t: Vec<Vec<f64>>, fin: Vec<f64>, u: Vec<bool>, seg: Vec<f64> }
 
 #[cfg(feature = "pruebas")]
 fn de_prueba(n: &str) -> Option<String> { std::env::var(n).ok() }
@@ -119,7 +119,7 @@ fn trabaja(p: entrada::Pedido) -> String {
     let mut v: Vec<Verso> = p.versos.iter().zip(palabras).zip(cada).map(|((v, w), i)| Verso::nuevo(v.ini, v.fin, w, i)).collect();
     let llego: Vec<f64> = p.versos.iter().map(|q| q.ini).collect();
     cancion::arregla(&mut v);
-    let mut s = Sale { usa: false, porque: "bien", idioma, desfase: 0.0, t: Vec::new(), fin: Vec::new(), u: vec![false; n], seg: vec![0.0; n] };
+    let mut s = Sale { mult: "-", usa: false, porque: "bien", idioma, desfase: 0.0, t: Vec::new(), fin: Vec::new(), u: vec![false; n], seg: vec![0.0; n] };
     for q in &v {
         let (t, f) = cancion::estimado(q);
         s.t.push(t);
@@ -148,7 +148,7 @@ fn oye_todo(audio: Vec<f32>, v: &[Verso], llego: &[f64], s: &mut Sale) {
     if lp.is_empty() {
         #[allow(unused_mut)]
         let mut ancho4 = angosto();
-        ent16::escoge();
+        s.mult = ent16::escoge();
         #[cfg(feature = "pruebas")]
         if let Some(a) = de_prueba("ROCOLA_LETRA_ANCHO") { ancho4 = a == "4"; }
         // (lo mismo que la vez de antes: el mismo sonido y los mismos pedazos que oirian las dos redes; no se vuelven a correr)
@@ -247,8 +247,8 @@ fn escribe(s: &Sale, v: &[Verso], cantados: usize) -> String {
     let mut seg: Vec<f64> = s.seg.iter().cloned().filter(|&x| x > 0.0).collect();
     seg.sort_by(|a, b| a.total_cmp(b));
     let seguridad = if seg.is_empty() { 0.0 } else { seg[seg.len() / 2] };
-    let mut r = format!("OK idioma={} usa={} seguridad={:.3} desfase={:.2} renglones={}/{} cpu={:.2} memoria={} porque={}\n",
-        s.idioma.nombre(), s.usa as u8, seguridad, s.desfase, usados, cantados.max(v.len()), uso::cpu(), memoria_mb(), s.porque);
+    let mut r = format!("OK idioma={} usa={} seguridad={:.3} desfase={:.2} renglones={}/{} cpu={:.2} memoria={} mult={} porque={}\n",
+        s.idioma.nombre(), s.usa as u8, seguridad, s.desfase, usados, cantados.max(v.len()), uso::cpu(), memoria_mb(), s.mult, s.porque);
     for i in 0..v.len() {
         // las que no se cantan toman la hora de la que sigue (o de la anterior); y que siempre vayan creciendo
         let mut t = s.t[i].clone();

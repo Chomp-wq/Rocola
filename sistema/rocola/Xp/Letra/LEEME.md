@@ -11,7 +11,7 @@ si se compila desde aqui (si no, `build.rs` para la compilacion). Sin paquetes d
 - `rocola-letra --version` -> `rocola-letra N` (N sube cuando cambian los resultados). Sin argumentos: codigo 2.
 - `rocola-letra --mide`, por la entrada: `LETRA1 TASA MUESTRAS RENGLONES USO\n`; RENGLONES de `INI FIN\tVERSO\n`; y el sonido
   float32 little-endian mono hasta que se cierra la entrada.
-- Salida: `OK idioma=es|en|otro usa=0|1 seguridad=X desfase=S renglones=USADOS/TODOS cpu=S memoria=MB porque=TEXTO` y por renglon
+- Salida: `OK idioma=es|en|otro usa=0|1 seguridad=X desfase=S renglones=USADOS/TODOS cpu=S memoria=MB mult=COMO porque=TEXTO` y por renglon
   `I U SEG T0 .. Tn-1 FIN`. `porque`: bien, sin-letra, sin-sonido, demasiado-larga (mas de 20 min), otro-idioma, no-se-oye,
   letra-no-coincide. `seguridad` y `SEG`: de 0 a 1.
 - Falla: codigo distinto de 0 y un renglon en el error estandar. Si la entrada calla 2 minutos, sale.
@@ -32,11 +32,17 @@ si se compila desde aqui (si no, `build.rs` para la compilacion). Sin paquetes d
 
 ## Las cuentas
 Las redes corren con los pesos en 8 bits, como vienen, y la entrada en 16 (`src/ent16.rs`): sumas exactas en enteros de 32. En un AMD con XOP (el A4)
-multiplica y suma en una instruccion (`vpmadcswd`); si no la hay, en dos, y sale bit a bit lo mismo. Con `--features pruebas`, `ROCOLA_LETRA_MULT=0|1|2`:
-dos instrucciones, XOP o AVX-VNNI (la misma cuenta que XOP, para probarla en un Intel nuevo).
+multiplica y suma en una instruccion (`vpmadcswd`); si no la hay, en dos, y sale bit a bit lo mismo. Antes de usarla se comprueba con una cuenta chica
+contra las dos; `ROCOLA_LETRA_SIN_XOP=1` la prohibe (la rocola la pone si el programa murio por instruccion desconocida, codigo 132). `mult=` dice como
+quedo: `xop`, `dos`, `xop-mal` (la comprobacion no salio igual) o `-` (no se hicieron cuentas: ya estaban guardadas o no se oyo).
+Con `--features pruebas`, `ROCOLA_LETRA_MULT=0|1|2`: dos instrucciones, XOP o AVX-VNNI (la misma cuenta que XOP, para probarla en un Intel nuevo), y
+`ROCOLA_LETRA_CPU_XOP=1` hace como que el procesador la tiene.
 
 ## Pruebas
 - `python3 -I pruebas/corta.py` (sin datos de fuera): protocolo y aguante. Dice BIEN o MAL.
+- `cargo test --release`: las filas sueltas y los ceros contra la cuenta hecha a mano, y la comprobacion de XOP.
+- `python3 -I pruebas/filas.py ANTES AHORA` y `pruebas/raro.py ANTES AHORA`: sin datos de fuera, contra el programa de antes de tocar las redes (los dos con
+  `--features pruebas`): el ultimo pedazo de 0 a 7 cuadros y sonido raro.
 - `python3 -I pruebas/instrucciones.py`: que no haya AVX2 ni nada que el A4 no tenga.
 - `pruebas/canciones.py`: con JamendoLyrics (no esta aqui; `ROCOLA_JAM`), el acierto. Ver su cabecera.
   `raras CARPETA N`: letras maltratadas al azar; ninguna salida debe ser de las que `LetraIa.cs` tira.

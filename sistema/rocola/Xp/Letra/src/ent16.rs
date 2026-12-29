@@ -11,13 +11,39 @@ pub const XOP: u8 = 1;
 pub const VNNI: u8 = 2;
 static CUAL: AtomicU8 = AtomicU8::new(COMUN);
 fn cual() -> u8 { CUAL.load(Relaxed) }
-/// que instruccion se usa para multiplicar
-pub fn escoge() {
+/// que instruccion se usa para multiplicar. Devuelve como quedo («xop», «dos» o «xop-mal»): va en la respuesta, para la bitacora de la rocola.
+/// XOP solo si el procesador la dice, si la rocola no la prohibe (ROCOLA_LETRA_SIN_XOP=1: la pone cuando este programa murio por instruccion desconocida)
+/// y si una cuenta chica sale igual que con las dos de siempre
+pub fn escoge() -> &'static str {
     #[allow(unused_unsafe)]
     let xop = unsafe { __cpuid(0x8000_0000).eax >= 0x8000_0001 && __cpuid(0x8000_0001).ecx & (1 << 11) != 0 };
-    CUAL.store(if xop { XOP } else { COMUN }, Relaxed);
+    // (solo en las pruebas: hacer como que el procesador tiene XOP, para probar la comprobacion y la caida por instruccion desconocida)
     #[cfg(feature = "pruebas")]
-    if let Ok(x) = std::env::var("ROCOLA_LETRA_MULT") { CUAL.store(x.parse().unwrap(), Relaxed); }
+    let xop = xop || std::env::var_os("ROCOLA_LETRA_CPU_XOP").is_some();
+    let prohibida = std::env::var_os("ROCOLA_LETRA_SIN_XOP").is_some_and(|x| x == "1");
+    let (mut cual, mut como) = (COMUN, "dos");
+    if xop && !prohibida {
+        if unsafe { igual_que_dos::<XOP>() } { (cual, como) = (XOP, "xop"); } else { como = "xop-mal"; }
+    }
+    #[cfg(feature = "pruebas")]
+    if let Ok(x) = std::env::var("ROCOLA_LETRA_MULT") {
+        cual = x.parse().unwrap();
+        como = match cual { XOP => "xop", VNNI => "vnni", _ => "dos" };
+    }
+    CUAL.store(cual, Relaxed);
+    como
+}
+/// una cuenta chica (con los numeros mas grandes y de los dos signos) con `X` y con las dos de siempre: ¿sale lo mismo?
+unsafe fn igual_que_dos<const X: u8>() -> bool {
+    use std::hint::black_box;
+    let x = black_box([32767i16, -32767, 12345, -1, 1, -20000, 0, 32767]);
+    let w = black_box([127i16, -128, -77, 127, -128, 3, 99, 127]);
+    let s = black_box([1_000_000_000i32, -1_000_000_000, 7, -7]);
+    let (x, w, s) = (_mm_loadu_si128(x.as_ptr() as *const __m128i), _mm_loadu_si128(w.as_ptr() as *const __m128i), _mm_loadu_si128(s.as_ptr() as *const __m128i));
+    let (mut a, mut b) = ([0i32; 4], [0i32; 4]);
+    _mm_storeu_si128(a.as_mut_ptr() as *mut __m128i, mas::<X>(s, x, w));
+    _mm_storeu_si128(b.as_mut_ptr() as *mut __m128i, mas::<COMUN>(s, x, w));
+    black_box(a) == black_box(b)
 }
 const NR: usize = 8;
 const MR: usize = 6;
@@ -240,4 +266,51 @@ unsafe fn uno<const X: u8, const P: usize>(pares: usize, a: *const i16, w: *cons
         _mm_storeu_ps(q, _mm_add_ps(_mm_loadu_ps(q), _mm_mul_ps(_mm_cvtepi32_ps(s0[p]), _mm_mul_ps(_mm_loadu_ps(e), s))));
         _mm_storeu_ps(q.add(4), _mm_add_ps(_mm_loadu_ps(q.add(4)), _mm_mul_ps(_mm_cvtepi32_ps(s1[p]), _mm_mul_ps(_mm_loadu_ps(e.add(4)), s))));
     }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    /// LAS FILAS SUELTAS (el error que hubo: con la entrada llena de ceros y UNA sola fila se usaban los pares equivocados): contra la misma cuenta
+    /// hecha a mano, con y sin «rala», de 1 a 13 filas y con casi todo en cero
+    #[test]
+    fn filas_y_ceros() {
+        let mut r = 12345u64;
+        let mut azar = move || { r = r.wrapping_mul(6364136223846793005).wrapping_add(1); (r >> 33) as u32 };
+        for &(n, k) in &[(8usize, 6usize), (24, 37), (40, 300), (72, 515)] {
+            let w: Vec<i8> = (0..n * k).map(|_| (azar() % 255) as i32 as i8).collect();
+            let e: Vec<f32> = (0..n).map(|_| 0.001 + (azar() % 1000) as f32 * 1e-5).collect();
+            for m in 1..=13usize {
+                for rala in [false, true] {
+                    let a: Vec<f32> = (0..m * k).map(|i| if (i % k) % 3 != 0 || azar() % 4 == 0 { 0.0 } else { (azar() % 2001) as f32 / 1000.0 - 1.0 }).collect();
+                    let mut mat = Mat16::nueva((&w, e.clone()), n, k, &[], None, None);
+                    if rala { mat = mat.rala(); }
+                    let mut y = vec![0f32; m * mat.np];
+                    unsafe { mat.run(&a, k, m, &mut y, mat.np) };
+                    for f in 0..m {
+                        for o in 0..n {
+                            let mut suma = 0f64;
+                            let mut margen = 1e-4f64;
+                            let mut k0 = 0;
+                            while k0 < k {
+                                let fin = (k0 + KC).min(k);
+                                let s = a[f * k + k0..f * k + fin].iter().fold(0f32, |x, v| x.max(v.abs())) / 32767.0;
+                                for i in k0..fin {
+                                    let q = if s > 0.0 { (a[f * k + i] as f64 / s as f64).round_ties_even() } else { 0.0 };
+                                    suma += q * w[o * k + i] as f64 * e[o] as f64 * s as f64;
+                                    margen += 1e-6 * (w[o * k + i] as f64 * e[o] as f64).abs();
+                                }
+                                k0 = fin;
+                            }
+                            let dio = y[f * mat.np + o] as f64;
+                            assert!((dio - suma).abs() <= margen + suma.abs() * 1e-5, "n {n} k {k} filas {m} rala {rala} fila {f} salida {o}: {dio} y es {suma}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    /// la comprobacion de XOP al abrir: con las dos de siempre contra si mismas sale igual
+    #[test]
+    fn comprobacion() { assert!(unsafe { igual_que_dos::<COMUN>() }); }
 }
