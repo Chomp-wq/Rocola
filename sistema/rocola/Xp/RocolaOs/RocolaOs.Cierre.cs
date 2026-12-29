@@ -46,7 +46,7 @@ namespace Rocola
             if (!Activo && Encendidas.Length == 0) return;   // (sin ROCOLA_OS, si arrancaron las del sonido)
             if (Interlocked.Exchange(ref cerrandose, 1) != 0) return;
             Volatile.Write(ref razonDelCierre, (int)razon);
-            RocolaOsMonedasCierre.SeCierra(razon);   // (la 65) las monedas que ya nadie va a atender, a su archivo
+            RocolaOsMonedasCierre.SeCierra(razon, r == null ? 0 : r.RocolaOsMonedasEnEspera());   // (la 65) las monedas que ya nadie va a atender, a su archivo
             try { SeCierraYa(r, razon); }
             catch (Exception ex) { Falla("andamio", "cierre", ex); }
         }
