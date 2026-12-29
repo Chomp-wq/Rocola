@@ -2452,7 +2452,7 @@ namespace Rocola
             // Lee el ID3 bajo demanda (una sola vez), sobre todo para el GENERO (color de fondo).
             private bool tagsLoaded = false;
             public bool TagsLoaded { get { return tagsLoaded; } }
-            public void EnsureTags()
+            public void EnsureTags() { if (tagsLoaded) return; string antes = Title; EnsureTagsYa(); if (!ReferenceEquals(antes, Title)) RocolaOsB2TituloNuevo(Path); } private void EnsureTagsYa()   // ROCOLA OS g4002: (XP) public void EnsureTags() — (la 68) el titulo que cambia se apunta para el orden del buscador (RocolaOs.Buscador2Puestos.cs)
             {
                 if (tagsLoaded) return;
                 tagsLoaded = true;

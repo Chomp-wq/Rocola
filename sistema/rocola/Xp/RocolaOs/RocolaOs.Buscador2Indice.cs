@@ -70,6 +70,7 @@ namespace Rocola
         private int[] pegIt;   // las cosas de nombre de varias palabras, por orden de su nombre pegado (sin espacios): no se guarda la cadena
         // quien le pone nombre a una cosa (para desempatar, sugerir y corregir): lo da quien arma el indice
         internal Func<int, string> NombreDe, DeDe;
+        internal Func<int[]> LugaresYa; private int[] lugares;   // (la 68) el orden por nombre que vale ahora, o null (RocolaOs.Buscador2Puestos.cs); lugares: solo mientras se busca, con el Cerrojo
 
         // ---------- lo que se recuerda de una busqueda a la otra ----------
         private byte[][] slot; private string[] slotQ; private bool[] slotUlt; private int[][] slotTocadas; private int[] slotN;
@@ -406,7 +407,7 @@ namespace Rocola
         //   topK: cuantas de las mejores se piden en orden; todos: si se pide la lista de todas las que casaron
         internal B2Analisis Busca(B2Consulta c, int topK, bool todos, int soloTipo = -1, int aparte = -1, int topAparte = 0)   // (la 65) soloTipo: las mejores solo de ese tipo (el filtro)
         {
-            lock (Cerrojo) { return BuscaYa(c, topK, todos, soloTipo, aparte, topAparte); }
+            lock (Cerrojo) { Func<int[]> ly = LugaresYa; lugares = ly != null ? ly() : null; try { return BuscaYa(c, topK, todos, soloTipo, aparte, topAparte); } finally { lugares = null; } }
         }
         private B2Analisis BuscaYa(B2Consulta c, int topK, bool todos, int soloTipo, int aparte, int topAparte)
         {
@@ -543,6 +544,8 @@ namespace Rocola
             if (Tipo[itA] != Tipo[itB]) return Tipo[itA] < Tipo[itB];
             if (NombreDe != null)
             {
+                int[] pn = lugares;   // (la 68) el lugar de cada una por su nombre, ya ordenado de fondo; -1: se compara su nombre, como antes
+                if (pn != null) { int la = pn[itA], lb = pn[itB]; if (la >= 0 && lb >= 0) return la != lb ? la < lb : itA < itB; }
                 int d = string.Compare(NombreDe(itA), NombreDe(itB), StringComparison.OrdinalIgnoreCase);
                 if (d != 0) return d < 0;
             }

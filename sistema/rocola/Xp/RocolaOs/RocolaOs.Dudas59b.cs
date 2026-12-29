@@ -105,6 +105,7 @@ namespace Rocola
         private static volatile Dictionary<string, string> limpios;
         private static int miradoEn; private static bool mirado;
 
+        internal static object Limpios { get { return Va ? limpios : null; } }   // (la 68) la tabla con la que se limpian ahora los titulos
         internal static bool Limpio(ref string titulo)
         {
             if (titulo.Length < 3 || !char.IsDigit(titulo[0]) || !Va) return false;

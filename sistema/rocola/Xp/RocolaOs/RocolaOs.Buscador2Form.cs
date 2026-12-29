@@ -49,6 +49,7 @@ namespace Rocola
                 if (RocolaOs.Activo) RocolaOsBuscador2.PonLocal(null);
                 // LA 53 (B3): lo viejo se suelta YA, para que no convivan el viejo y el nuevo mientras se arma (quien lo lea lo tiene en una variable local)
                 rocolaOsB2Ix = null; rocolaOsB2Items = null; rocolaOsB2PorRuta = null; rocolaOsB2PorArtista = null; rocolaOsB2FamaOtro = null; rocolaOsB2FamaDe = null; rocolaOsB2FamaHechaIx = null;
+                Volatile.Write(ref rocolaOsB2LugaresYa, null);   // (la 68) el orden por nombre de la biblioteca vieja, tambien
             }
         }
 
@@ -88,6 +89,8 @@ namespace Rocola
                 RocolaOs.Encarga("buscador2-fama", delegate { if (rocolaOsB2Listo && ReferenceEquals(rocolaOsB2Ix, ix)) RocolaOsB2Fama(ix, false); });
                 // (d60) y se guarda para la proxima vez (al final: ya se puede buscar), si la biblioteca es la misma con la que se armo (otro hilo pudo cambiar un texto entre medias)
                 if (!leido && clave != null && ver == Volatile.Read(ref rocolaOsB2Ver) && RocolaOsB2Clave(foto).AsSpan().SequenceEqual(clave)) RocolaOsBuscador2Musica.Guarda(guardado, clave, ix);
+                // (la 68) y al final de todo, el desempate por nombre ya ordenado (mientras tanto se comparan los nombres, como antes)
+                try { RocolaOsB2Ordena(ix, foto, porRuta, ver); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "ordenar los nombres (se comparan al buscar)", ex); }
             });
         }
 
