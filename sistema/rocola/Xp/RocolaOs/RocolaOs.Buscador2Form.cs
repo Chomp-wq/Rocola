@@ -58,13 +58,17 @@ namespace Rocola
             if (!RocolaOs.Activo || !RocolaOsBuscador2.Activa) return;
             SearchItem[] foto = searchIndex.ToArray();
             int ver = Volatile.Read(ref rocolaOsB2Ver);
+            // (la 68) la clave se hace AQUI, en el hilo que lee la biblioteca y antes de publicarla: en el otro hilo corria a la vez que la cancion reanudada leia su
+            // etiqueta, salia otra clave, se armaba el indice otra vez (y el del arranque siguiente tambien)
+            string guardado = RocolaOsBuscador2.Sincrono ? null : RocolaOsBuscador2Musica.Archivo(); byte[] clave = null;
+            bool claveHecha = false;
+            if (!RocolaOs.EnLaPantalla) { claveHecha = true; try { if (guardado != null) clave = RocolaOsB2Clave(foto); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "la clave del indice guardado (se arma)", ex); } }
             RocolaOs.Hilo("buscador2-indice", delegate
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 Dictionary<string, int> porRuta, porArtista;
                 // (d60) el ya armado de ESTA biblioteca se lee del disco de la rocola (RocolaOs.Buscador2Musica.cs); si no hay o no es de lo mismo, se arma como siempre
-                string guardado = RocolaOsBuscador2.Sincrono ? null : RocolaOsBuscador2Musica.Archivo(); byte[] clave = null;
-                try { if (guardado != null) clave = RocolaOsB2Clave(foto); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "la clave del indice guardado (se arma)", ex); }
+                if (!claveHecha) try { if (guardado != null) clave = RocolaOsB2Clave(foto); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "la clave del indice guardado (se arma)", ex); }
                 B2Indice ix = RocolaOsBuscador2Musica.Lee(guardado, clave, foto.Length); bool leido = ix != null;
                 if (leido) RocolaOsB2Nombres(ix, foto, out porRuta, out porArtista);
                 else ix = RocolaOsB2Construye(foto, out porRuta, out porArtista);

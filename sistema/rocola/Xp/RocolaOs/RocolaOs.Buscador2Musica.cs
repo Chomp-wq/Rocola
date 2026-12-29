@@ -95,7 +95,8 @@ namespace Rocola
                     using (IncrementalHash h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
                     {
                         ConSuma s = new ConSuma(fs, h); BinaryReader r = new BinaryReader(s, Encoding.UTF8, true);
-                        if (r.ReadUInt32() != Marca || !r.ReadBytes(clave.Length).AsSpan().SequenceEqual(clave)) return null;   // (de otra cosa: no es un dano)
+                        if (r.ReadUInt32() != Marca || !r.ReadBytes(clave.Length).AsSpan().SequenceEqual(clave))
+                        { RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el indice guardado de tu musica es de otra biblioteca, otra version u otras reglas: se arma de nuevo"); return null; }   // (de otra cosa: no es un dano)
                         B2Indice ix = B2Indice.LeeMusica(r, s);
                         byte[] suma = h.GetHashAndReset(), dice = new byte[Suma];
                         fs.ReadExactly(dice);
