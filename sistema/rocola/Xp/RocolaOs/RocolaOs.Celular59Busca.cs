@@ -248,7 +248,7 @@ namespace Rocola
             // (la 65) con «busca_mejor», el mismo buscador ordena tambien los discos y los artistas
             bool mejor = RocolaOsBusca65.VaMejor;
             rocolaOsO65Tel = null;
-            List<SearchItem> halla = hay && tipo != "spotify" && (mejor || tipo == "todo" || tipo == "musica") ? TfBuscaLocal(texto, norm) : new List<SearchItem>();
+            List<SearchItem> halla = hay && tipo != "spotify" && (mejor || tipo == "todo" || tipo == "musica") ? TfBuscaLocal(texto, norm, tipo == "musica") : new List<SearchItem>();
             RocolaOsPlan65 plan = mejor ? rocolaOsO65Tel : null;
             string q = plan != null ? plan.Q : norm;
             bool dos = plan != null && plan.Dos;

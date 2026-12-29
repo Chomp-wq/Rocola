@@ -478,7 +478,7 @@ namespace Rocola
         private RocolaOsPlan65 rocolaOsO65Tel;
 
         // el celular (TfBuscaLocal): el mismo orden
-        private void RocolaOsO65Telefono(string texto, B2Indice ix, SearchItem[] items, B2Consulta c, B2Analisis an, List<SearchItem> r)
+        private void RocolaOsO65Telefono(string texto, B2Indice ix, SearchItem[] items, ref B2Consulta c, ref B2Analisis an, List<SearchItem> r)
         {
             if (!RocolaOsBusca65.VaMejor) return;
             RocolaOsPlan65 p = RocolaOsO65Planea(texto, ix, ref c, ref an, true);
