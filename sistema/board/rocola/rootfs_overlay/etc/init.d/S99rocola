@@ -136,6 +136,16 @@ case "$1" in
 		printf '\033[2J\033[H\033[?25l' > /dev/tty1 2>/dev/null
 		echo 0 > /sys/class/graphics/fbcon/cursor_blink 2>/dev/null
 		printf "Rocola OS: buscando la musica en los otros discos (solo lectura)\n" >> /run/rocola-arranque.txt
+		# (la 68) UNA MEMORIA O UN DISCO USB PUESTO AL PRENDER: el nucleo lo reconoce enseguida pero tarda ~1 s en dar su disco (delay_use). Ahora el arranque llega
+		# aqui antes: si hay uno reconocido y su disco aun no sale, se espera (tope 3 s). Sin ninguno puesto, no espera nada ni abre programas
+		i=0; while [ $i -lt 30 ]; do
+			falta=; for u in /sys/bus/usb/drivers/usb-storage/*:*; do [ -e "$u" ] || continue; for b in "$u"/host*/target*/*:*/block/*; do :; done; [ -e "$b" ] || falta=1; done
+			[ -n "$falta" ] || break; sleep 0.1; i=$((i + 1)); done
+		# (y sus particiones: un disco USB con medio dentro y aun sin ellas, 0,3 s mas; un lector de tarjetas vacio mide 0 y no se espera)
+		[ $i = 0 ] || sleep 0.3
+		for b in /sys/bus/usb/drivers/usb-storage/*:*/host*/target*/*:*/block/*; do
+			[ -e "$b" ] && read -r t < "$b/size" && [ "${t:-0}" != 0 ] || continue
+			for p in "$b"/*/partition; do :; done; [ -e "$p" ] || { sleep 0.3; break; }; done
 		/usr/bin/rocola-discos > /run/rocola-discos.txt 2>&1
 		# SIN NINGUNA CARPETA DE MUSICA (2-12-2026): un disco que aun no aparece (una memoria USB lenta, un NTFS que no monto) dejaba la rocola
 		# abierta con la biblioteca vacia hasta el siguiente encendido. Hasta 2 intentos mas, a 10 s uno del otro, ANTES de abrirla; si sigue sin
