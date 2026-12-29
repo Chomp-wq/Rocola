@@ -66,6 +66,18 @@ namespace Rocola
             try { File.Delete(Path.Combine(mentiraDir, "veces")); } catch { }
             RocolaOs.PonAjuste("letra_ia", "1"); RocolaOs.PonAjuste("letra_alinea", "1");
         }
+        // todos los tiempos de una letra, de renglon y de palabra
+        private static string Todo(RocolaOsLetra l)
+        {
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            for (int i = 0; i < l.Tiempos.Length; i++)
+            {
+                sb.Append(l.Tiempos[i].ToString("R", CultureInfo.InvariantCulture)).Append(':');
+                if (l.Palabras != null && l.Palabras[i] != null) sb.Append(string.Join(",", l.Palabras[i].Ini)).Append('/').Append(string.Join(",", l.Palabras[i].Fin));
+                sb.Append(';');
+            }
+            return sb.ToString();
+        }
         private static bool Iguales(RocolaOsLetra a, RocolaOsLetra b)
         {
             if (a == null || b == null || a.Tiempos.Length != b.Tiempos.Length) return false;
@@ -284,7 +296,7 @@ namespace Rocola
             Espera(() => Veces().Length == 1, 40);
             Llega(m, ConPalabras(Letra(m), 0));
             bool puesta = Espera(() => Actual != null && Actual.DeIa, 60); Quieto();
-            Si("la letra con palabras a media IA: una sola medida, puesta sobre ella, y la de siempre de las dos", puesta && Veces().Length == 1 && EnTabla(m, "31") == 1 && EnTabla(m, "2") == 2);
+            Si("la letra con palabras a media IA: una sola medida, puesta sobre ella, y la de siempre de las dos", puesta && Veces().Length == 1 && EnTabla(m, "31") == 2 && EnTabla(m, "2") == 2);
             // y despues de medida, cualquiera de las dos sale sin medir (la memoria y la tabla)
             RocolaOsLetraAlinea.Olvida(); RocolaOsLetraIa.Olvida(); RocolaOsLetraAlineaTabla.Olvida();
             Llega(m, ConPalabras(Letra(m), 0));
@@ -300,6 +312,18 @@ namespace Rocola
             RocolaOsLetraAlineaTabla.Pon(RocolaOsLetraAlinea.ClaveDe(m, RocolaOsAlineaCalcula.Huella(conP), "31"), "N|lo de la 66");
             Llega(m, conP); RocolaOsLetraAlinea.Suena(m);
             Si("lo que midio la 66 con palabras: no se vuelve a medir", Espera(() => EnTabla(m, "2") == 1, 40) && Quieto() && Veces().Length == 0);
+
+            // 12h. sin desfase, el verso que la IA no da se queda como lo deja la de siempre de ESA letra: medida sin palabras y despues con ellas (sin abrir la IA),
+            // igual que si hubiera llegado con palabras
+            Limpia(true); Modo("bien0"); m = Copia(); Suena(m);
+            bool sinP = Espera(() => Actual != null && Actual.DeIa, 60) && Quieto();
+            Llega(m, ConPalabras(Letra(m), 0));
+            bool con = Espera(() => Actual != null && Actual.DeIa && Actual.Original.Palabras != null, 60) && Quieto();
+            RocolaOsLetra vale = Actual.Entera ?? Actual; int abiertas = Veces().Length;
+            Limpia(true); s = Copia(); RocolaOsLetraAlinea.Suena(s); Llega(s, ConPalabras(Letra(s), 0));
+            bool directa = Espera(() => Actual != null && Actual.DeIa, 60) && Quieto();
+            Si("la que se aprovecha queda igual que midiendola con palabras, tambien el verso que la IA no da", sinP && con && abiertas == 1 && directa && Veces().Length == 1
+                && Todo(vale) == Todo(Actual.Entera ?? Actual) && Math.Abs(vale.Tiempos[tercero] - o.Tiempos[tercero]) > 0.05);
 
             // 13. cerrar la rocola a la mitad (la ultima: el hilo ya no vuelve)
             Limpia(true); Modo("nunca"); m = Copia(); Suena(m);
