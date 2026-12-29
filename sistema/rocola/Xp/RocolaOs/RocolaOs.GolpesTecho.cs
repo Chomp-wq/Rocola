@@ -11,7 +11,7 @@ using NAudio.Wave;
 
 namespace Rocola
 {
-    internal sealed class RocolaOsGolpesTecho : ISampleProvider
+    internal sealed class RocolaOsGolpesTecho : ILeeArreglo
     {
         internal const int Medio = 24, Ancho = 40, Adelanto = 2 * Ancho;   // cuadros: medio sinc, media campana, lo que se lee por delante
         private const int Pasos = 64, Gruesos = 8;

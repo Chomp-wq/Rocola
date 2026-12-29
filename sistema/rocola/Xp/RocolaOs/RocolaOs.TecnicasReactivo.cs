@@ -16,7 +16,7 @@ using System;
 
 namespace Rocola
 {
-    internal sealed class RocolaOsReactivoEq : RocolaOsPiezaMonoB
+    internal sealed partial class RocolaOsReactivoEq : RocolaOsPiezaMonoB
     {
         internal const int Trozo = 64;
         internal const double F3 = 3200.0, Q3 = 1.0, FS = 7000.0, QS = 1.5, FRef = 800.0, QRef = 0.5;
@@ -68,6 +68,9 @@ namespace Rocola
             for (int o = 0; o < n;)
             {
                 int k = Math.Min(Trozo - fase, n - o);
+                if (RocolaOsSonVectores.Puede) DeDosEnDos(x, o, k, a3 > 0.0, aS > 0.0);   // (la 67) por parejas (RocolaOs.Son67.cs)
+                else
+                {
                 // (tecopt, 15-12-2026) los detectores y las campanas en una sola vuelta, con el estado en variables: los detectores leen
                 // la entrada antes de que las campanas la cambien y cada filtro hace sus mismas cuentas en el mismo orden (los mismos bits)
                 RocolaOsBq dRef = bRef, d3b = b3, dSb = bS, k3 = c3, kS = cS;
@@ -86,6 +89,7 @@ namespace Rocola
                     xs[i] = v;
                 }
                 bRef = dRef; b3 = d3b; bS = dSb; c3 = k3; cS = kS; pRef = qRef; p3 = q3; pS = qS;
+                }
                 o += k; fase += k; vistos += k;
                 if (fase >= Trozo) { fase = 0; Limpia(); FinDeTrozo(); }
             }

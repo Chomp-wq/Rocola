@@ -541,8 +541,11 @@ namespace Rocola
             // (la 59, pico_real) Spotify solo se puede medir sonando: un medidor mas, detras del ecualizador (no va en r.Piezas: el disco continuo empareja por tipo)
             if (r.Cadena == 'B' && saltadoSeg <= 0 && RocolaOsPicoReal.Puesto && t.Path.StartsWith("spotify:", StringComparison.Ordinal) && !RocolaOsEqAutoDeNoche())
             {
-                arm.Pico = new RocolaOsMedidorVivo(x); x = arm.Pico;
-                RocolaOsPicoVivoPrepara(arm, arm.Pico, t.Path, source);
+                if (!RocolaOsPicoReal.Hay(t.Path, RocolaOsPicoReal.Huella(r, RocolaOsEqBarras(r))))   // (la 67) la que ya lo tiene no se vuelve a medir
+                {
+                    arm.Pico = new RocolaOsMedidorVivo(x); arm.Pico.Medidor.SoloPico = true; x = arm.Pico;   // (la 67) solo el pico
+                    RocolaOsPicoVivoPrepara(arm, arm.Pico, t.Path, source);
+                }
             }
             // (55, TEB) las tecnicas 4, 5 y 1 del billar (RocolaOs.TecnicasB.cs): despues del ecualizador del dueno y antes de la ganancia; la 1 conoce la ganancia fija (y su tope) para recortar en el techo de verdad
             {

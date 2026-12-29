@@ -26,7 +26,7 @@ namespace Rocola
 {
     // LA SONORIDAD INTEGRADA (BS.1770-4) SIN MAS: la ponderacion K, la energia de cada 100 ms y las puertas al final (como RocolaOsMedidor, sin
     // el pico real ni el espectro: lo que cuesta en el hilo del sonido es una ponderacion por muestra). Dos canales con peso 1.
-    internal sealed class SalidaNuevaSonoridad
+    internal sealed partial class SalidaNuevaSonoridad
     {
         private readonly int tasa;
         private readonly double b0, b1, b2, a1, a2, r1, r2;
@@ -46,6 +46,7 @@ namespace Rocola
         internal void Procesa(float[] x, int o, int n)
         {
             int fin = o + (n & ~1);
+            if (RocolaOsSonVectores.Puede) { DosEnUno(x, o, fin); return; }   // (la 67) los dos canales a la vez (RocolaOs.Son67.cs)
             for (int i = o; i < fin; i += 2)
             {
                 double l = x[i], r = x[i + 1];
@@ -85,7 +86,7 @@ namespace Rocola
 
     // LA SONORIDAD DE SALIDA DE UNA CANCION (una pieza de paso de la cadena nueva, despues del ecualizador del dueno y antes de la ganancia: lo
     // que sale es lo de aqui mas su ganancia fija; el modo noche, el fundido y el volumen del dueno no cuentan). Solo mide.
-    internal sealed class SalidaNuevaSaludTap : ISampleProvider
+    internal sealed class SalidaNuevaSaludTap : ILeeArreglo
     {
         internal const double MinimoSeg = 30.0, EnteraFraccion = 0.9;
         private readonly ISampleProvider src;

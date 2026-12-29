@@ -19,7 +19,7 @@ namespace Rocola
 {
     public partial class Form1
     {
-        internal sealed class RocolaOsBillar2Bandas : ISampleProvider
+        internal sealed class RocolaOsBillar2Bandas : ILeeArreglo
         {
             internal const int Tasa = PruebaBanda.Tasa;
             private readonly WaveFormat formato = WaveFormat.CreateIeeeFloatWaveFormat(Tasa, 2);

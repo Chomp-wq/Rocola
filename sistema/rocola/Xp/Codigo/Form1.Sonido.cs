@@ -2072,7 +2072,7 @@ namespace Rocola
         // arrancar desde silencio se oia "bajo" al principio en la rocola. NO solapa dos canciones (un crossfade
         // con solape pediria rehacer el motor y arriesgar la fiabilidad del negocio). Va al FINAL de la cadena
         // (tras el limitador); la medicion de volumen no se ve afectada (va antes, en LevelTap). Lineal = sin clics.
-        private sealed class FadeProvider : NAudio.Wave.ISampleProvider
+        private sealed class FadeProvider : ILeeArreglo   // ROCOLA OS g3071: (XP) private sealed class FadeProvider : NAudio.Wave.ISampleProvider — la lectura de la rocola sobre el mismo arreglo, sin la copia del puente (Plataforma/NAudioXp.cs, ILeeArreglo)
         {
             private readonly NAudio.Wave.ISampleProvider src;
             private readonly int ch;
