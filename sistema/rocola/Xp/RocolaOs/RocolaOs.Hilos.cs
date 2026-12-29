@@ -58,6 +58,18 @@ namespace Rocola
 
         // LO DE FONDO: por debajo del repaso de XP (NiceDeFondo)
         internal static Thread Hilo(string nombre, Action trabajo) { return NuevoHilo(nombre, ThreadPriority.Lowest, true, trabajo); }
+        // (la 68) PARA LO QUE SE HACE CON UN CANDADO QUE LA PANTALLA PUEDE ESTAR ESPERANDO: el hilo que llama sube a la prioridad normal del programa si iba por debajo; devuelve
+        // la que tenia (int.MinValue: no se toco) para VuelveA. Sin permiso para subir (una prueba sin root), sigue como estaba
+        internal static int SubeANormal()
+        {
+            try
+            {
+                uint yo = PrioridadHilo.Este(); int n = PrioridadHilo.NiceDelHilo(yo), normal = PrioridadHilo.Nice(ThreadPriority.Normal);
+                return n != int.MinValue && n > normal && setpriority(0, yo, normal) == 0 ? n : int.MinValue;
+            }
+            catch { return int.MinValue; }
+        }
+        internal static void VuelveA(int nice) { if (nice != int.MinValue) try { setpriority(0, PrioridadHilo.Este(), nice); } catch { } }
         // UN NIVEL DE XP (Nativo/PrioridadHilo.cs)
         internal static Thread Hilo(string nombre, ThreadPriority prioridad, Action trabajo) { return NuevoHilo(nombre, prioridad, false, trabajo); }
         private static Thread NuevoHilo(string nombre, ThreadPriority p, bool deFondo, Action trabajo)

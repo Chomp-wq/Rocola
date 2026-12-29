@@ -2,6 +2,8 @@
 //   - El lector nuevo (sin partir renglones) acepta los mismos renglones y con los mismos numeros que el de antes, con renglones raros (\r\n, cortados, campos de mas,
 //     repetidos, NaN, uno mas largo que el bloque, caracteres con acentos); y se apunta cuanta memoria pide cada uno.
 //   - La suma llevada al dia da el mismo objetivo, bit a bit, que recorrer toda la tabla, al leerla y despues de guardar canciones nuevas y cambiadas.
+//   - Adelanta, con la tecnica encendida, deja la tabla leida; mientras la lee un hilo de fondo va a la prioridad del programa y despues vuelve a la suya.
+//   - Con la maquina ocupada (2 hilos sin parar por procesador), quien la pide a media lectura espera poco: se compara con «como antes» (sin subir la prioridad).
 // Pide ROCOLA_DATOS (una carpeta vacia).
 #if ROCOLA_GPU
 using System;
@@ -9,6 +11,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace Rocola
 {
@@ -42,6 +45,43 @@ namespace Rocola
             return true;
         }
 
+        // un hilo de fondo (nice 10) la lee y, ya leyendo, este (el que hace de pantalla) pide una cancion: cuanto espera y con que prioridad se leyo
+        private static double PideALaMitad(bool comoAntes, out int leyendo, out int despues, out int suya)
+        {
+            RocolaOsTonoTabla.Reinicia();
+            ManualResetEventSlim empezo = new ManualResetEventSlim(false);
+            int n1 = int.MinValue, n2 = int.MinValue, n0 = int.MinValue;
+            RocolaOsTonoTabla.SinSubir = comoAntes;
+            RocolaOsTonoTabla.AlLeer = delegate { n1 = PrioridadHilo.NiceDelHilo(PrioridadHilo.Este()); empezo.Set(); };
+            Thread fondo = RocolaOs.Hilo("prueba-tono", delegate { n0 = PrioridadHilo.NiceDelHilo(PrioridadHilo.Este()); RocolaOsTonoTabla.Adelanta(); n2 = PrioridadHilo.NiceDelHilo(PrioridadHilo.Este()); });
+            empezo.Wait(20000);
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            RocolaOsTonoTabla.De("/x/sin-fin.mp3");
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            fondo.Join(60000);
+            RocolaOsTonoTabla.AlLeer = null; RocolaOsTonoTabla.SinSubir = false;
+            leyendo = n1; despues = n2; suya = n0; return ms;
+        }
+        private static void Prioridad(int cuantas)
+        {
+            int normal = PrioridadHilo.Nice(ThreadPriority.Normal), leyendo, despues, suya;
+            PideALaMitad(false, out leyendo, out despues, out suya);
+            Si("el hilo de fondo (nice " + suya + ") la lee a nice " + leyendo + " (el del programa: " + normal + ") y vuelve a " + despues, suya > normal && leyendo == normal && despues == suya);
+            Si("queda leida por el adelanto (" + RocolaOsTonoTabla.Cargados + ")", RocolaOsTonoTabla.Cargados == cuantas);
+            bool sigue = true;
+            Thread[] carga = new Thread[2 * Environment.ProcessorCount];
+            for (int i = 0; i < carga.Length; i++) { carga[i] = new Thread(delegate () { while (Volatile.Read(ref sigue)) { } }) { IsBackground = true }; carga[i].Start(); }
+            double antes, ahora;
+            try
+            {
+                antes = PideALaMitad(true, out leyendo, out despues, out suya);
+                ahora = PideALaMitad(false, out leyendo, out despues, out suya);
+            }
+            finally { Volatile.Write(ref sigue, false); foreach (Thread t in carga) t.Join(); }
+            Console.WriteLine("con la maquina ocupada, pedirla a media lectura espera: como antes " + antes.ToString("0", CultureInfo.InvariantCulture) + " ms, ahora " + ahora.ToString("0", CultureInfo.InvariantCulture) + " ms");
+            Si("ahora espera menos de la mitad y menos de 2 s", ahora < antes / 2 && ahora < 2000);
+        }
+
         private static int Corre(string[] a)
         {
             int n = a.Length > 1 ? int.Parse(a[1], CultureInfo.InvariantCulture) : 38000;
@@ -65,10 +105,11 @@ namespace Rocola
             File.WriteAllText(RocolaOsTonoTabla.RutaArchivo, sb.ToString(), new UTF8Encoding(true));
 
             long pideAntes; List<string> antes = RocolaOsTonoTabla.VolcadoDeAntes(out pideAntes);
+            RocolaOsTecnicas.ForzarTono = true;
             RocolaOsTonoTabla.Reinicia();
             long m0 = GC.GetAllocatedBytesForCurrentThread(); int g0 = GC.CollectionCount(0); long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             RocolaOsTonoTabla.Adelanta();
-            Console.WriteLine("(Adelanta con la tecnica " + (RocolaOsTonoTabla.Cargados < 0 ? "apagada: no lee)" : "encendida: leyo)"));
+            Si("con la tecnica encendida, Adelanta deja la tabla leida", RocolaOsTonoTabla.Cargados > 0);
             int cuantas = RocolaOsTonoTabla.Cuantas;
             long pide = GC.GetAllocatedBytesForCurrentThread() - m0;
             double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -78,6 +119,7 @@ namespace Rocola
             Si("los mismos " + cuantas + " renglones, con los mismos numeros, que partiendolos (antes " + antes.Count + ")", mismas);
             Console.WriteLine("memoria pedida al leer: antes " + (pideAntes >> 10) + " KB, ahora " + (pide >> 10) + " KB; " + ms.ToString("0", CultureInfo.InvariantCulture) + " ms, " + (GC.CollectionCount(0) - g0) + " limpiezas");
             Si("pide menos de la mitad", pide * 2 < pideAntes);
+            Prioridad(cuantas);
 
             Si("al leerla: el objetivo de la suma, bit a bit el de recorrer la tabla", Iguales(RocolaOsTonoTabla.Objetivo(), RocolaOsTonoTabla.ObjetivoEntero()) && RocolaOsTonoTabla.Objetivo() != null);
             // canciones nuevas y cambiadas (con archivos de verdad: Guarda mira su sello)
@@ -98,6 +140,7 @@ namespace Rocola
             float[] con = RocolaOsTonoTabla.Objetivo();
             RocolaOsTonoTabla.Reinicia(); RocolaOsTonoTabla.OlvidaObjetivo();
             Si("releida del archivo (con lo guardado al final): el mismo objetivo", Iguales(RocolaOsTonoTabla.Objetivo(), con));
+            RocolaOsTecnicas.ForzarTono = null;
             Console.WriteLine("\nresumen: " + bien + " bien y " + mal + " mal");
             return mal == 0 ? 0 : 1;
         }

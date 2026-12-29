@@ -13,8 +13,12 @@ namespace Rocola
         internal void SaveConfigPrefsDetras()
         {
             if (!RocolaOs.Activo || configDetrasNo) { SaveConfigPrefs(); return; }
-            string t = TextoConfig(); long turno = Interlocked.Increment(ref configTurno);
-            GuardaDetras(delegate { try { EscribeConfigEnTurno(t, turno); } catch (Exception ex) { RocolaOs.Falla("ajustes", "guardar la configuracion", ex); } });
+            try   // (como SaveConfigPrefs: guardar nunca tira la orden del celular)
+            {
+                string t = TextoConfig(); long turno = Interlocked.Increment(ref configTurno);
+                GuardaDetras(delegate { try { EscribeConfigEnTurno(t, turno); } catch (Exception ex) { RocolaOs.Falla("ajustes", "guardar la configuracion", ex); } });
+            }
+            catch (Exception ex) { RocolaOs.Falla("ajustes", "guardar la configuracion", ex); }
         }
     }
 }

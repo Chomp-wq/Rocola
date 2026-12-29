@@ -134,17 +134,26 @@ namespace Rocola
         private static void Carga()
         {
             if (cargada) return;
-            lock (cerrojo)
+            // (la 68) QUIEN LA LEE TIENE «cerrojo», y la pantalla lo pide al armar una cancion (al reabrirse con una puesta): leida por un hilo de fondo (nice 10) con la maquina
+            // ocupada, la pantalla esperaba hasta 1,7 s. Mientras la lee va a la prioridad del programa (antes de pedir el candado) y al acabar vuelve a la suya
+            int suya = SinSubir ? int.MinValue : RocolaOs.SubeANormal();
+            try
             {
-                if (cargada) return;
-                try
+                lock (cerrojo)
                 {
-                    if (File.Exists(RutaArchivo)) LeeRenglones();
+                    if (cargada) return;
+                    AlLeer?.Invoke();
+                    try
+                    {
+                        if (File.Exists(RutaArchivo)) LeeRenglones();
+                    }
+                    catch (Exception ex) { RocolaOs.Falla("tecnicas", "leer " + Archivo, ex); }
+                    cargada = true;
                 }
-                catch (Exception ex) { RocolaOs.Falla("tecnicas", "leer " + Archivo, ex); }
-                cargada = true;
             }
+            finally { RocolaOs.VuelveA(suya); }
         }
+        internal static Action AlLeer; internal static bool SinSubir;   // (--prueba-tono68: que se esta leyendo; y «como antes», para ver la diferencia)
         // (la 68) LOS RENGLONES SIN PARTIRLOS: antes cada uno daba su cadena, el arreglo de sus trozos, los ocho del tono y sus ocho numeros (58 a 63 MB con 38 000: limpiezas
         // de memoria que tambien paraban la pantalla, aunque se lea de fondo). Aqui se lee a un bloque prestado y cada campo es un pedazo de el; la ruta es la misma cadena que la de la
         // biblioteca (RocolaOsRutas.De del trozo). Los mismos renglones se aceptan: fin de renglon \n, \r o los dos, 5 campos o mas y 8 datos

@@ -359,6 +359,7 @@ namespace Rocola
             codigo = 503; mal = "La rocola no contesta."; despues = null;
             Form1 f = RocolaOs.LaRocola;
             if (f == null) return null;
+            RocolaOsTelPreLee.Antes(orden, q);   // (la 68) en este hilo (el del servidor), lo que la pantalla va a mirar del disco
             return Corre(ClaveDe(nombre, orden, q), que => RocolaOs.Encarga("telefono:" + orden, que), delegate (Corrida c)
             {
                 try { Form1.TelCuerpoEncargado = RocolaOsDueno.EsEncargado(nombre); c.R = f.RocolaOsTelefonoOrden(nombre, orden, q, out c.Cod, out c.M, out c.D); Form1.TelCuerpoEncargado = false; if (c.R != null && cuenta) RocolaOsTelefonoServidor.Refresca(f); }
