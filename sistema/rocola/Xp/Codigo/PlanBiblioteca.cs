@@ -119,7 +119,7 @@ namespace Rocola
                 p.DurDatos = new List<KeyValuePair<string, float>>(durCache);
                 p.RapidasDatos = new List<KeyValuePair<string, float>>(durFast);
             }
-            if (completa)
+            if (completa && !RocolaOs.Activo)   // ROCOLA OS g3501: (XP) if (completa) — (la 67) sin las copias de volumen, tono, sonoridad, pedidas y cola del plan comun: nadie las lee (Prepara corre sobre los otros planes); 13,8 MB menos en el hilo de la pantalla
             {
                 p.LoudDatos = new List<KeyValuePair<string, float>>(loudCache);
                 p.EqDatos = new List<KeyValuePair<string, float[]>>(eqCache);

@@ -31,10 +31,16 @@ namespace Rocola
         // en el hilo de la pantalla, al atenderla
         internal static void Atendida() { lock (cerrojo) esperan--; }
         // en el hilo de la pantalla, cuando empieza el cierre (RocolaOs.SeCierra): desde aqui la entrada ya no se atiende
-        internal static void SeCierra(RazonCierre razon)
+        internal static void SeCierra(RazonCierre razon, int enEspera)
         {
             if (razon == RazonCierre.WindowsShutDown || razon == RazonCierre.UserClosing) { if (!sumadas) try { File.Delete(Archivo); } catch { } return; }   // (ni las de la vez pasada, si aun no se sumaban)
-            lock (cerrojo) { cerrando = true; if (esperan > 0) Apunta(); }
+            lock (cerrojo) { cerrando = true; esperan += enEspera; if (!sumadas) esperan += Apuntadas(); if (esperan > 0) Apunta(); }   // (la 67) «enEspera»: las ya atendidas que aguardan las tablas del arranque (teclasEnEspera), que tampoco se van a sumar; y las de la vez pasada, si aun no se sumaban: el archivo se escribe entero
+        }
+        private static int Apuntadas()   // (la 67) las del archivo; 0: no hay o no se lee
+        {
+            int n;
+            try { string[] l = File.Exists(Archivo) ? File.ReadAllLines(Archivo) : null; return l != null && l.Length >= 2 && l[1] == "fin=1" && int.TryParse(l[0], NumberStyles.None, CultureInfo.InvariantCulture, out n) && n >= 1 && n <= 200 ? n : 0; }
+            catch { return 0; }
         }
         private static void Apunta()
         {
@@ -60,6 +66,12 @@ namespace Rocola
     public partial class Form1
     {
         internal bool RocolaOsMonedasCierreListo { get { return !arranqueEnEspera && !startupReadPending && !startupClosing; } }
+        internal int RocolaOsMonedasEnEspera()
+        {
+            int n = 0;
+            if (teclasEnEspera != null) foreach (System.Collections.Generic.KeyValuePair<PulsoTecla, Tecla> t in teclasEnEspera) if (IsCoin(t.Value & Tecla.KeyCode) && !t.Key.Repetida) n++;   // (el mismo filtro que ProcessCmdKey)
+            return n;
+        }
         internal void RocolaOsMonedasCierreSuma(int n) { for (int i = 0; i < n; i++) AddCoin(); }
     }
 }

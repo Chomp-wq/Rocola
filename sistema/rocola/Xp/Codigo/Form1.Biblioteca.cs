@@ -134,7 +134,7 @@ namespace Rocola
         private void Scanner_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
             VigiaPantalla.Hace("publicar la biblioteca");
-            libBuilding = false;   // las listas vuelven a ser de la interfaz (tambien si hubo error)
+            if (RocolaOsEsperaElResto(sender, e)) return; libBuilding = false;   // ROCOLA OS g3507: (XP) libBuilding = false; — (la 67) la publicacion espera a las tablas (las listas siguen siendo del trabajador) | las listas vuelven a ser de la interfaz (tambien si hubo error)
             if (e.Error != null) { lblStatus.Text = "Error al escanear: " + e.Error.Message; return; }
 
             bool fromCache = (e.Result is bool) ? (bool)e.Result : false;

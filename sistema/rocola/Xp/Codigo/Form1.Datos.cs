@@ -77,7 +77,7 @@ namespace Rocola
             StartupData data = new StartupData();
             for (int table = 0; table < Math.Min(9, load.Paths.Length); table++)
             {
-                if (load.Cancelled) return null; if (RocolaOsTablaXp(load, table, data)) continue;   // ROCOLA OS g2760: (XP) if (load.Cancelled) return null; — (la 60) las cuatro tablas grandes, sin basura (RocolaOs.TablasXp.cs); lo que no se pueda asi, como siempre
+                if (load.Cancelled) return null; if (RocolaOsYaChica(load, table, data) || RocolaOsTablaXp(load, table, data)) continue;   // ROCOLA OS g2760: (XP) if (load.Cancelled) return null; — (la 60) las cuatro tablas grandes, sin basura (RocolaOs.TablasXp.cs); lo que no se pueda asi, como siempre; (la 67) las dos chicas ya se leyeron aparte (RocolaOs.Arranque67.cs)
                 try
                 {
                     if (table == 7)
@@ -167,7 +167,7 @@ namespace Rocola
             System.Threading.Thread worker = new System.Threading.Thread(delegate()
             { PrioridadHilo.AlArrancar();   // EN LINUX: la prioridad que XP le pone a este hilo antes de Start (Thread.Priority) se toma aqui: en Linux .NET no la aplica (Nativo/PrioridadHilo.cs)
                 StartupData data = null;
-                try { data = ReadStartupData(load); } catch { }   // fallback de lectura en el hilo original
+                RocolaOsPrimerPaso(load); try { data = ReadStartupData(load); } catch { }   // ROCOLA OS g3502: (XP) try { data = ReadStartupData(load); } catch { } — (la 67) primero incompatibles y estadisticas, y el arranque sigue mientras se lee lo grande (RocolaOs.Arranque67.cs) | fallback de lectura en el hilo original
                 finally
                 {
                     Action aviso;
@@ -220,13 +220,13 @@ namespace Rocola
             if (data == null || startupClosing) return false;
             // Solo el hilo UI publica referencias. No hay Merge ni copia de cientos de miles de filas.
             loudCache = data.Loud; durCache = data.Dur; durFast = data.Fast; eqCache = data.Eq;
-            incompatibleLogged = data.Incompatible;   // ROCOLA OS g597: (XP) iaDone = data.Ia; deepDone = data.Deep; incompatibleLogged = data.Incompatible; — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva)
+            if (!rocolaOsResto) incompatibleLogged = data.Incompatible;   // ROCOLA OS g597: (XP) iaDone = data.Ia; deepDone = data.Deep; incompatibleLogged = data.Incompatible; — las tablas de la cadena vieja (lo hecho por la IA, el repaso a fondo, los sellos de rocola_fuentes.txt) se borraron el 28-11-2026; las de volumen, tono y sonoridad de XP solo se leen (estimacion inicial de la cadena nueva); (la 67) lo chico ya publicado no se vuelve a poner
             if (data.IntegEstado == 0) LoadIntegCache();   // el trabajador no la leyo: se lee aqui
             else { lock (integCerrojo) integCache = data.Integ; integAjenas = data.IntegAjenas; integEstado = data.IntegEstado; }
             eqCacheVer = data.EqVersion; eqAvg = data.Average;
             eqAvgSanas = data.Healthy; eqAvgSoloSanas = data.OnlyHealthy;
             RememberEqAverage();
-            PublishStartupStats(data.Stats);
+            if (!rocolaOsResto) PublishStartupStats(data.Stats);   // ROCOLA OS g3503: (XP) PublishStartupStats(data.Stats); — (la 67) ya publicadas: no pisar las monedas contadas desde entonces
             startupReadPending = false;
             ApuntaArranque(data.MsLeer, Desde(espera));
             return true;
@@ -2541,7 +2541,7 @@ namespace Rocola
         {
             CancelaPlanesBiblioteca();
             try { if (preparaRepasoTh != null && preparaRepasoTh.IsAlive) preparaRepasoTh.Join(1200); } catch { }
-            if (startupReadPending) return;   // no sobrescribir datos anteriores con tablas aun vacias
+            if (startupReadPending) { RocolaOsGuardaChicas(); return; }   // ROCOLA OS g3504: (XP) if (startupReadPending) return; — (la 67) las estadisticas ya publicadas si se guardan al cerrar | no sobrescribir datos anteriores con tablas aun vacias
             try { if (durScanTh != null && durScanTh.IsAlive) durScanTh.Join(1200); } catch { }
 
             try { SaveDurFast(); } catch { }

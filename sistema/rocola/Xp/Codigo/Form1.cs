@@ -793,7 +793,7 @@ namespace Rocola
             bool esperar = false;
             if (load != null && !startupClosing)
                 lock (load)
-                    if (!load.Done && !load.Cancelled)
+                    if (!load.Done && !load.Cancelled && !RocolaOsHayChicas(load))   // ROCOLA OS g3505: (XP) if (!load.Done && !load.Cancelled) — (la 67) con lo chico ya leido no se espera
                     {
                         esperar = true; arranqueEnEspera = true;
                         load.AlTerminar = delegate
@@ -812,14 +812,14 @@ namespace Rocola
             arranqueSeguido = true;
             arranqueEnEspera = false;
             if (startupClosing || IsDisposed) { teclasEnEspera = null; return; }
-            bool prepared = CompleteStartupDataLoad(); RocolaOsArranquePaso("tablas");   // ROCOLA OS g1063: (XP) bool prepared = CompleteStartupDataLoad(); — lo que tardo publicar las tablas; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
+            bool prepared = RocolaOsSiguePrimerPaso() || CompleteStartupDataLoad(); RocolaOsArranquePaso("tablas");   // ROCOLA OS g1063: (XP) bool prepared = CompleteStartupDataLoad(); — lo que tardo publicar las tablas; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque; (la 67) publica solo lo chico si lo grande aun no esta
             if (!prepared) LoadStats();   // antes de armar TOP y restaurar creditos/cola
             if (!prepared) LoadLoudCache();   // fallback si fallo el trabajador
             if (!prepared) LoadIntegCache();
             if (!prepared) LoadEqCache();
             if (!prepared) LoadDurFast();
             if (!prepared) LoadIncompatible();
-            startupReadPending = false;
+            startupReadPending = rocolaOsResto;   // ROCOLA OS g3506: (XP) startupReadPending = false; — (la 67) sigue puesto hasta publicar las tablas grandes
             BackupLearnedData(); RocolaOsArranquePaso("respaldo");   // ROCOLA OS g1064: (XP) BackupLearnedData(); // respalda lo aprendido de la sesion ANTERIOR antes de que esta lo modifique — lo que tardo el respaldo de lo aprendido; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
             LayoutControls(); RocolaOsArranquePaso("distribucion");   // ROCOLA OS g1065: (XP) LayoutControls(); — lo que tardo acomodar los controles; (la 53, Q3: RocolaOs/RocolaOs.ArranqueMedida.cs) solo mide cuanto tarda cada paso del arranque
 #if ROCOLA_GPU

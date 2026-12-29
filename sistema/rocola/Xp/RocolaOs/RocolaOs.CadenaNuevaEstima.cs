@@ -155,7 +155,7 @@ namespace Rocola
             int v = Volatile.Read(ref RocolaOsMedidaTabla.Version);
             double t = RocolaOsCadenasNuevas.T, c = RocolaOsCadenasNuevas.C;
             long ahora = Environment.TickCount64;
-            if (RocolaOsMedidaTabla.Cargada && RocolaOsAprendidaToca(k, v, RocolaOsMedidaTabla.Cuantas, t, c, ahora - Interlocked.Read(ref rocolaOsAprendidaCuando[i]))
+            if (!startupReadPending && RocolaOsMedidaTabla.Cargada && RocolaOsAprendidaToca(k, v, RocolaOsMedidaTabla.Cuantas, t, c, ahora - Interlocked.Read(ref rocolaOsAprendidaCuando[i]))
                 && Interlocked.CompareExchange(ref rocolaOsAprendidaCalculando, 1, 0) == 0)
             {
                 Interlocked.Exchange(ref rocolaOsAprendidaCuando[i], ahora);
