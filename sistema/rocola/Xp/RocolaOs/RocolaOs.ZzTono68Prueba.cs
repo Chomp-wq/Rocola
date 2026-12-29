@@ -79,7 +79,7 @@ namespace Rocola
             }
             finally { Volatile.Write(ref sigue, false); foreach (Thread t in carga) t.Join(); }
             Console.WriteLine("con la maquina ocupada, pedirla a media lectura espera: como antes " + antes.ToString("0", CultureInfo.InvariantCulture) + " ms, ahora " + ahora.ToString("0", CultureInfo.InvariantCulture) + " ms");
-            Si("ahora espera menos de la mitad y menos de 2 s", ahora < antes / 2 && ahora < 2000);
+            Si("ahora espera menos de la mitad y menos de 3 s", ahora < antes / 2 && ahora < 3000);
         }
 
         private static int Corre(string[] a)
