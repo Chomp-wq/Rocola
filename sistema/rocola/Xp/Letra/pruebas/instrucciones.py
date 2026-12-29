@@ -18,5 +18,8 @@ for l in p.stdout:
     if solo.match(op) or bmi.match(op) or (op.startswith('vp') and '%ymm' in a and not op.startswith(('vperm2f128', 'vpermil', 'vptest'))) \
        or (op in ('vbroadcastss', 'vbroadcastsd') and re.match(r'\s*%xmm', a)) or '%zmm' in a:
         mal[op] += 1
+if not total:   # (sin ejecutable, objdump no da nada: que no diga «NINGUNA»)
+    print('MAL: no hubo instrucciones que mirar en', f)
+    sys.exit(1)
 print('instrucciones', total, 'con ymm', ymm, 'fma', fma, 'de mas:', dict(mal) or 'NINGUNA')
-sys.exit(1 if mal or not total else 0)
+sys.exit(1 if mal else 0)

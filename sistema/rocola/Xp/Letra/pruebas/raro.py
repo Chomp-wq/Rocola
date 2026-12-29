@@ -39,21 +39,29 @@ def dif(a, b, prob):
         return 9.0
     if not len(a):
         return 0.0
+    if (np.isnan(a) != np.isnan(b)).any():   # (un NaN de un solo lado: nanmax se lo saltaba y decia BIEN)
+        return 9.0
     d = np.abs(np.exp(a) - np.exp(b)) if prob else np.abs(a - b)
     return float(np.nanmax(d)) if np.isfinite(d).any() else 0.0
 
 
 def compara(nombre, casos, antes, ahora):
     mal, mp, mv = 0, 0.0, 0.0
+    hubo_p = hubo_v = 0   # casos en que los DOS programas guardaron algo que comparar (los de menos de 3 cuadros no traen probabilidades)
     with tempfile.TemporaryDirectory() as tmp:
         for que, x, versos, ancho in casos:
             a, b = corre(antes, x, versos, ancho, tmp), corre(ahora, x, versos, ancho, tmp)
             dp, dv = dif(a[2], b[2], True), dif(a[3], b[3], False)
             mp, mv = max(mp, dp), max(mv, dv)
+            hubo_p += bool(len(a[2]) and len(b[2]))
+            hubo_v += bool(len(a[3]) and len(b[3]))
             if a[0] != b[0] or a[1] != b[1] or dp > PROB or dv > VOZ:
                 mal += 1
                 print('MAL ', que, 'codigo', a[0], b[0], 'horas iguales', a[1] == b[1], 'prob %.4f voz %.2g' % (dp, dv), flush=True)
     print('%s: %d casos, prob max %.5f, voz max %.2g' % (nombre, len(casos), mp, mv))
+    if not (hubo_p and hubo_v):   # (sin la marca no guardan nada: comparar dos listas vacias daba 0 y BIEN)
+        print('MAL: no hubo %s que comparar (compila los dos con --features pruebas)' % ('probabilidades' if not hubo_p else 'voz'))
+        return 1
     print('BIEN' if not mal else 'MAL %d' % mal)
     return 1 if mal else 0
 

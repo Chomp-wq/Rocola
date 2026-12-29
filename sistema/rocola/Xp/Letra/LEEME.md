@@ -42,7 +42,8 @@ Con `--features pruebas`, `ROCOLA_LETRA_MULT=0|1|2`: dos instrucciones, XOP o AV
 - `python3 -I pruebas/corta.py` (sin datos de fuera): protocolo y aguante. Dice BIEN o MAL.
 - `cargo test --release`: las filas sueltas y los ceros contra la cuenta hecha a mano, y la comprobacion de XOP.
 - `python3 -I pruebas/filas.py ANTES AHORA` y `pruebas/raro.py ANTES AHORA`: sin datos de fuera, contra el programa de antes de tocar las redes (los dos con
-  `--features pruebas`): el ultimo pedazo de 0 a 7 cuadros y sonido raro.
+  `--features pruebas`; sin la marca no guardan nada y dicen MAL): el ultimo pedazo de 0 a 7 cuadros y sonido raro.
+- `python3 -I pruebas/marca.py` (sin datos ni programas): que esas dos no digan BIEN sin haber comparado.
 - `python3 -I pruebas/instrucciones.py`: que no haya AVX2 ni nada que el A4 no tenga.
 - `pruebas/canciones.py`: con JamendoLyrics (no esta aqui; `ROCOLA_JAM`), el acierto. Ver su cabecera.
   `raras CARPETA N`: letras maltratadas al azar; ninguna salida debe ser de las que `LetraIa.cs` tira.
