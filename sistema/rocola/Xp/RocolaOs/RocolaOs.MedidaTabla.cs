@@ -475,7 +475,7 @@ namespace Rocola
                 Interlocked.Increment(ref Trabajando);
                 bool hecho;
                 try { hecho = Uno(p, false); } finally { Interlocked.Decrement(ref Trabajando); }
-                if (!hecho) continue;
+                if (!hecho) continue; RocolaOsSueltaCache.De(p.Ruta);
                 RocolaOsRepasoRitmo.Mide(Environment.TickCount64);   // (U2) el ritmo del repaso, para decir cuanto falta (RocolaOs.MedidaRepaso.cs)
                 // callada o sonando: sin pausa (nice 19 cede solo al sonido y a la pantalla); frenado (se atrasaron): el doble de lo que tardo esta
                 if (Environment.TickCount64 < Interlocked.Read(ref FrenoHastaMs)) Thread.Sleep((int)Math.Max(PausaFondoMs, Math.Min(20000.0, 2.0 * RocolaOs.Ms(t0))));
@@ -900,6 +900,7 @@ namespace Rocola
             RocolaOsMedidaMiraHuella(cadena, ahoraL);   // (la 59, sonido-1)
             // LA COLA (y lo que suena): las tuyas sin medida valida, ya
             PlayItem np = nowPlaying;
+            RocolaOsSueltaCache.Guarda(np != null && np.Song != null ? np.Song.Path : null, queue.Count > 0 && queue[0].Song != null ? queue[0].Song.Path : null);   // (la 67) las que el repaso no suelta de la cache
             if (np != null) RocolaOsMedidaMira(np, cadena);
             for (int i = 0; i < queue.Count && i < 16; i++) RocolaOsMedidaMira(queue[i], cadena);
             if (cadena == 'B' && RocolaOsPicoReal.Puesto) RocolaOsPicoRealMira(ahoraL);   // (la 59) el pico de verdad de las de la cola
