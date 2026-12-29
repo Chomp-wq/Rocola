@@ -1335,7 +1335,7 @@ namespace Rocola
                     if (reader.ReadLine() != "ROCOLA-LIB v2") return false;
                     string line = reader.ReadLine();
                     if (line == null || !line.StartsWith("roots=") || !string.Equals(line.Substring(6), JoinRoots(roots), StringComparison.OrdinalIgnoreCase)) return false;
-                    string sig = RootsSigForScan(roots);
+                    string sig = RocolaOsFirmaDeArranque(f, roots);   // ROCOLA OS g3983: (XP) string sig = RootsSigForScan(roots); — (la 68) con las carpetas como la ultima vez, la guardada se publica ya y se comprueba despues (RocolaOs/RocolaOs.Arranque68.cs)
                     observedSig = sig;
                     line = reader.ReadLine();
                     if (line == null || !line.StartsWith("sig=") || line.Substring(4) != sig) return false;

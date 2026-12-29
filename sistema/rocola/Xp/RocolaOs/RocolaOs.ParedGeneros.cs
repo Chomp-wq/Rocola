@@ -318,6 +318,7 @@ namespace Rocola
             if (rocolaOsPgApiAlEmpezar < 0) rocolaOsPgApiAlEmpezar = RocolaOsSpotifyCatalogoApi.Peticiones;
             if (!RocolaOsPgVa) return;
             if (letterBar != null && !libBuilding) RecalculaLetras();   // las letras que solo trae el catalogo
+            if (primero) RocolaOsArr68PrimeraLetra();   // (la 68) la biblioteca pudo llegar antes que el catalogo
             if (RocolaOsPgLetraSuya(currentLetter)) RocolaOsPgPideConVecinas(currentLetter);
             if (!primero) RocolaOs.Apunta("pared_generos", "catalogo nuevo: las letras se arman otra vez");
         }

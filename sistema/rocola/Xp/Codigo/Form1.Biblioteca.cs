@@ -116,7 +116,7 @@ namespace Rocola
             BuildAlbums(roots); BuildVideoSection(roots); BuildSearchIndex();   // tambien en segundo plano
             try
             {
-                string sigDespues = RootsSig(roots);
+                string sigDespues = RocolaOsFirmaFinal(roots, sigAntes);   // ROCOLA OS g3981: (XP) string sigDespues = RootsSig(roots); — (la 68) si las carpetas siguen con las mismas fechas es la misma firma, sin mirar otra vez cada archivo (RocolaOs/RocolaOs.Arranque68.cs)
                 if (sigAntes != null && sigAntes == sigDespues) lastFreshRootSig = sigDespues;
             }
             catch { lastFreshRootSig = null; }
@@ -192,7 +192,7 @@ namespace Rocola
             // REANUDACION tras corte de luz: con la biblioteca ya armada, restaura creditos/cola/cancion
             // guardados (solo el PRIMER armado; un F5 a media jornada no toca lo que este sonando).
             pasos.Paso("reanudar");
-            if (!stateRestored && nowPlaying == null && queue.Count == 0) RestoreState();
+            RocolaOsCompruebaLuego(); if (!stateRestored && nowPlaying == null && queue.Count == 0) RestoreState();   // ROCOLA OS g3982: (XP) if (!stateRestored && nowPlaying == null && queue.Count == 0) RestoreState(); — (la 68) si la biblioteca se publico sin comprobar, la comprobacion empieza, de fondo (RocolaOs/RocolaOs.Arranque68.cs)
             string desglose = pasos.Fin(ParadaErrorMs);
             if (desglose != null) LogError("[Publicar la biblioteca] " + desglose + " (" + tracks.Count + " canciones" + (fromCache ? ", desde la cache)" : ", escaneo fresco)"), null);
         }

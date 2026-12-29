@@ -50,13 +50,13 @@ namespace Rocola
 
         private string RootsSigForScan(List<string> roots)
         {
-            System.Text.StringBuilder value = new System.Text.StringBuilder();
+            RocolaOsCarpetasEmpieza(); System.Text.StringBuilder value = new System.Text.StringBuilder();   // ROCOLA OS g3986: (XP) System.Text.StringBuilder value = new System.Text.StringBuilder(); — (la 68) las carpetas que la firma va viendo, con su fecha (RocolaOs/RocolaOs.Arranque68.cs)
             for (int i = 0; i < roots.Count; i++)
             {
                 if (i > 0) value.Append('|');
                 value.Append(RootSigCaptured(roots[i], scanDirectoryMemo));
             }
-            return value.ToString();
+            RocolaOsCarpetasAcaba(); return value.ToString();   // ROCOLA OS g3987: (XP) return value.ToString(); — (la 68) idem, al acabar
         }
     }
 }
