@@ -1,4 +1,4 @@
-import os, re, shutil, signal, subprocess, sys, time
+import os, re, shutil, signal, socket, subprocess, sys, threading, time
 G = os.path.dirname(os.path.abspath(__file__)); W = os.environ['W']; RX = os.environ['RX'].split(' ')
 mal = 0; bien = 0
 def si(que, v, visto=''):
@@ -124,7 +124,7 @@ def listas():
 
 def spotify():
     print('== spotify: la pared y los creditos no esperan; al prender, la que se reanuda conserva su turno')
-    uri = 'spotify:track:fHZdSEGAAAAAAAAAAAAAAA'
+    uri = 'spotify:track:f440d060AAAAAAAAAAAAAA'
     # reabre: la rocola que se reabre (como la 67: la local entra cuando la de Spotify no empieza, ~12 s). prende: recien prendido, la de Spotify primero
     for nom, sesion, frio in (('reabre', 15, '0'), ('prende', 9, '1'), ('sin-sesion', 100, '1')):
         r = Rocola('sp-' + nom, ajustes='spotify=1\r\n'); r.primera()
@@ -154,6 +154,65 @@ def spotify():
         si('%s: los creditos siguen en 7' % nom, re.search(r'^creditos=7\r?$', r.estado(), re.M) is not None, r.estado())
         si('%s: la otra sigue en la fila' % nom, (uri if esperado[0] == 'local' else r.cancion(1)) in r.estado(), r.estado())
         r.cierra()
+
+def red():
+    print('== red: al prender la red aun no ha subido (sube a los 6 s, la sesion a los 8): la de Spotify conserva su turno')
+    uri = 'spotify:track:f440d060AAAAAAAAAAAAAA'
+    r = Rocola('red', ajustes='spotify=1\r\n'); r.primera()
+    open(r.d + '/rocola_spotify_api.txt', 'w').write('client_id=id-de-prueba\nclient_secret=secreto-de-prueba\n'); os.chmod(r.d + '/rocola_spotify_api.txt', 0o600)
+    open(r.d + '/rocola_estado_spotify.txt', 'w').write('%s\tDe Spotify\tArtista\tDisco\t60000\t\t\t0\n' % uri)
+    red = r.o + '/net'; rutas = r.o + '/route'; os.makedirs(red + '/eth0'); os.makedirs(r.o + '/soloist')
+    open(red + '/eth0/carrier', 'w').write('0')
+    open(rutas, 'w').write('Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\neth0\t00000000\t0100A8C0\t0003\t0\t0\t0\t00000000\n')
+    r.pedir_estado(uri, cola=[r.cancion(1)])
+    sube = threading.Timer(6, lambda: open(red + '/eth0/carrier', 'w').write('1')); sube.start()
+    internet = socket.socket(); internet.bind(('127.0.0.1', 0)); internet.listen(64)   # (con enlace, la conexion de prueba sale)
+    r.abre(ROCOLA_ARR68_FRIO='1', ROCOLA_SOLOIST_BIN=os.environ['VIGILANTE'], ROCOLA_SOLOIST_DATOS=r.o + '/soloist', SOLOIST_FALSO_BIN=os.environ['FALSO'],
+           SOLOIST_FALSO_LOG=r.o + '/falso.txt', SOLOIST_FALSO_SESION='0', SOLOIST_FALSO_GUION='8:sesion', ROCOLA_RED_SYS=red, ROCOLA_RED_RUTAS=rutas,
+           ROCOLA_RED_PRUEBA='127.0.0.1:%d' % internet.getsockname()[1])
+    primero = ['']
+    def algo():
+        m = re.search(r'^sonando=\w\|(.*?)\r?$', r.estado(), re.M)
+        if m and m.group(1).endswith('.mp3'): primero[0] = 'local'
+        elif 'spotify:track:' in lee(r.o + '/falso.txt') and 'play' in lee(r.o + '/falso.txt'): primero[0] = 'spotify'
+        return primero[0] != ''
+    espera(algo, 35); cuando = time.time() - r.t0; r.cierra(); sube.cancel(); internet.close()
+    si('red que tarda: el vigia llego a decir «sin internet» (si no, la prueba no prueba nada)', 'SIN INTERNET' in lee(r.d + '/rocola_spotify.txt'), lee(r.d + '/rocola_spotify.txt')[-900:])
+    si('red que tarda: empieza la de Spotify (fue %s a los %.1f s)' % (primero[0], cuando), primero[0] == 'spotify' and cuando <= 19, r.bitacora()[-900:])
+
+def con_catalogo(r):
+    open(r.d + '/rocola_spotify_api.txt', 'w').write('client_id=id-de-prueba\nclient_secret=secreto-de-prueba\n'); os.chmod(r.d + '/rocola_spotify_api.txt', 0o600)
+    subprocess.check_call([sys.executable, G + '/../pared-generos/catalogo.py', r.disco + '/catalogo', '40'], stdout=subprocess.DEVNULL)
+
+def retrasa():
+    so = os.path.join(W, 'retrasa.so')
+    if not os.path.exists(so): subprocess.check_call(['gcc', '-shared', '-fPIC', '-O1', '-o', so, G + '/retrasa.c', '-ldl'])
+    return so
+
+def infinito():
+    print('== infinito: el catalogo llega despues de la biblioteca ya publicada: el infinito rehace su indice con el')
+    r = Rocola('infinito', ajustes='spotify=1\r\ninfinito_on=1\r\n'); r.primera(); con_catalogo(r)
+    aviso = r.o + '/ya'
+    r.abre(LD_PRELOAD=retrasa(), RETRASA='@%s:rocola_catalogo.tsv.gz' % aviso)
+    def indices(): return [int(x) for x in re.findall(r'el indice: \d+ artistas de tu musica, (\d+) del catalogo', r.bitacora())]
+    espera(lambda: bool(indices()), 40); open(aviso, 'w').close(); r.hasta('catalogo guardado', 30); espera(lambda: any(indices()), 40); v = indices(); r.cierra()
+    si('el primero se armo sin catalogo (si no, la prueba no prueba nada)', bool(v) and v[0] == 0, v)
+    si('y se rehace con el', any(v), (v, r.bitacora()[-900:]))
+
+def media():
+    print('== media: biblioteca guardada cortada y el catalogo llega mientras se esta leyendo: se vuelve a guardar')
+    r = Rocola('media', ajustes='spotify=1\r\n'); r.primera(); con_catalogo(r)
+    f = r.d + '/rocola_biblioteca.txt'; entero = os.path.getsize(f); os.truncate(f, entero // 2)
+    for x in ('.bak', '.tmp'):
+        if os.path.exists(f + x): os.remove(f + x)
+    with open(r.cancion(2), 'ab') as h: h.write(b'\0' * 100)
+    aviso = r.o + '/ya'   # (el catalogo se abre en cuanto se dice «se publica ya»; cada lectura de la lista tarda 4 s)
+    r.abre(LD_PRELOAD=retrasa(), LEER='4:rocola_biblioteca.txt', RETRASA='@%s:rocola_catalogo.tsv.gz' % aviso)
+    r.hasta('se publica ya', 60); open(aviso, 'w').close()
+    ok = r.hasta('no se pudo leer: se lee el disco', 40) and espera(lambda: os.path.getsize(f) >= entero - 20, 40); r.hasta('el indice del buscador nuevo'); r.cierra()
+    l = r.bitacora()
+    si('el catalogo llego a media lectura (si no, la prueba no prueba nada)', 0 <= l.find('se publica ya') < l.find('catalogo guardado') < (l.find('no se pudo leer: se lee') % (1 << 30)), l[-900:])
+    si('la biblioteca se vuelve a guardar entera', ok, (entero, os.path.getsize(f), l[-900:]))
 
 for e in os.environ['ESCENAS'].split():
     try: globals()[e]()

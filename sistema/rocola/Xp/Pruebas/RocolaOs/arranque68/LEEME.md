@@ -1,6 +1,6 @@
 # El arranque de la 68 (la pared antes de comprobar todo el disco)
 
-`bash prueba.sh PROGRAMA [escenas]` (PROGRAMA: carpeta con `rocola-xp.dll`, o `aot:CARPETA`). Tarda unos 3 minutos entera; `W` (de fábrica `/dev/shm/rocola-arr68`)
+`bash prueba.sh PROGRAMA [escenas]` (PROGRAMA: carpeta con `rocola-xp.dll`, o `aot:CARPETA`). Tarda unos 5 minutos entera (pide gcc para «infinito» y «media»); `W` (de fábrica `/dev/shm/rocola-arr68`)
 tiene que ser tmpfs, por el archivo con fecha 1601. Biblioteca inventada de 3 a 8 canciones, tarjeta nula, Soloist FALSO. No es el A4, ni NTFS de verdad, ni Spotify.
 
 | escena | la falla |
@@ -12,5 +12,8 @@ tiene que ser tmpfs, por el archivo con fecha 1601. Biblioteca inventada de 3 a 
 | mft | tabla NTFS muy partida: se leía un trozo y la bitácora decía que entera (imágenes de `mft.py`) |
 | listas | la lista de carpetas quedaba en memoria toda la sesión |
 | spotify | la pared esperaba hasta 18 s a Spotify. Ahora no espera nada; solo recién prendido, la canción de Spotify que se reanuda conserva su turno |
+| red | recién prendido con la red sin subir, «sin internet» soltaba ese turno y sonaba antes la tuya |
+| infinito | con el catálogo más tarde que la biblioteca ya publicada, el ∞ se quedaba sin catálogo hasta 6 horas |
+| media | biblioteca guardada cortada y el catálogo llega a media lectura: no se volvía a guardar |
 
 `ROCOLA_ARR68=0` quita lo de publicar antes; `ROCOLA_ARR68_FRIO=1|0` fuerza «recién prendido»; `ROCOLA_MFT=0|imagen` quita o sustituye la tabla del disco.
