@@ -157,7 +157,13 @@ namespace Rocola
                 // de dia (la regla 3: el texto blanco a 4,5:1) las lineas suman .15 de la luz y el cuerpo no sube; de noche, entera
                 // (5-12-2026, la 52) `aurora_dia` cambia ese .15 de dia (0 = como hoy, bit a bit); de noche siempre 1
                 float luz = RocolaOsAuroraDia.Luz(RocolaOsCielo.NocheCuadro, false), luzArriba = RocolaOsAuroraDia.Luz(RocolaOsCielo.NocheCuadro, true);
-                if (conIdx) { vibPN = RocolaOsVibraArmaIdx(vibP, vibI, out vibN, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz, au.Alto, au.Dim, luzArriba); vibExp = false; }
+                if (conIdx)
+                {
+                    // (la 68) en 8 bytes si el dibujo lo va a admitir (RocolaOs.AuroraCorta.cs)
+                    vibCortoUsa = null;
+                    if (stars.RocolaOsCortosAcepta(np, RocolaOsVibraTris(segs))) { if (vibCorto == null || vibCorto.Length < vibP.Length) vibCorto = new RocolaOsPuntoCorto[vibP.Length]; vibCortoUsa = vibCorto; }
+                    vibPN = RocolaOsVibraArmaIdx(vibP, vibI, out vibN, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz, au.Alto, au.Dim, luzArriba, vibCortoUsa); vibExp = false;
+                }
                 else { vibN = RocolaOsVibraArma(vibV, aurHs, aurLc, aurNc, aurLi, aurNi, Width, ejeY, vibE, ts, calma, paso, luz, au.Alto, au.Dim, luzArriba); vibPN = 0; }
                 RocolaOsVibraIndices.UltimosPuntos = vibPN; RocolaOsVibraIndices.UltimosIndices = vibN;
                 vibBrN = RocolaOsVibraBruma(vibBr, aurLc, aurLi, Width, ejeY, calma, RocolaOsAuroraDia.LuzBruma(RocolaOsCielo.NocheCuadro), aurHs, au.Alto, au.Dim);
@@ -172,6 +178,8 @@ namespace Rocola
             if (vibN >= 3)
             {
                 // (la 55, PG) con indices si el dispositivo puede (y nada pide el camino de siempre); si no, la lista de siempre (expandida una vez por malla)
+                if (vibPN > 0 && vibCortoUsa != null && stars.RocolaOsDibujaCortos(vibP, vibP, RocolaOsVibraVersionX, vibCortoUsa, vibPN, vibI, vibN / 3, 2)) { RocolaOsVibraIndices.Dibujados++; return; }
+                if (vibPN > 0 && vibCortoUsa != null) { RocolaOsAlargaPuntos(vibP, vibCortoUsa, vibPN); vibCortoUsa = null; }
                 if (vibPN > 0 && stars.RocolaOsDrawMeshAddIdx(vibP, vibPN, vibI, vibN / 3)) RocolaOsVibraIndices.Dibujados++;
                 else
                 {

@@ -28,7 +28,7 @@ using Rocola.Pantalla;
 
 namespace Rocola
 {
-    internal static class RocolaOsVibraIndices
+    internal static partial class RocolaOsVibraIndices
     {
         internal static readonly bool Apagado = Environment.GetEnvironmentVariable("ROCOLA_AURORA_IDX") == "0";
         private static readonly double alternaMs = LeeAlterna();
@@ -133,6 +133,7 @@ namespace Rocola
         // con el dispositivo (SueltaFondo): si no, cada dispositivo nuevo dejaba estos dos buferes en la tarjeta
         private void IdxFijosSuelta()
         {
+            CortosSuelta();   // (la 68: la x y el programa de los puntos cortos)
             for (int k = 0; k < 2; k++) { uint b = idxFijosBufer[k]; if (b != 0) GlMas.DeleteBuffers(1, &b); idxFijosBufer[k] = 0; idxFijosDe[k] = null; }
         }
         internal bool RocolaOsDrawMeshAddIdx(Tarjeta.Vtx[] puntos, int nPuntos, ushort[] idx, int tris, int mezcla = 2, bool fijos = false)
@@ -231,7 +232,7 @@ namespace Rocola
         [ThreadStatic] private static Tarjeta.Vtx[] vHechoV; [ThreadStatic] private static ushort[] vHechoI; [ThreadStatic] private static int vHechoSegs, vHechoPaso, vHechoISegs;
         [ThreadStatic] private static double[] vS; [ThreadStatic] private static float[] vF; [ThreadStatic] private static uint[] vU; [ThreadStatic] private static int vLargo;
         internal static unsafe int RocolaOsVibraArmaIdx(Tarjeta.Vtx[] v, ushort[] idx, out int nIdx, float[] hs, uint[] cPie, uint[] cPunta, float[] bRaya, float[] bFilo, float ancho, float ejeY,
-            float[] e, double t, float calma, int paso, float luz = 1f, float alto = 400f, float dim = 1f, float luzArriba = -1f)
+            float[] e, double t, float calma, int paso, float luz = 1f, float alto = 400f, float dim = 1f, float luzArriba = -1f, RocolaOsPuntoCorto[] corto = null)
         {
             float[] amp = vAmp ?? (vAmp = new float[8]), fase = vFase ?? (vFase = new float[8]), k2 = vK2 ?? (vK2 = new float[8]);
             double dos = 2.0 * Math.PI;
@@ -244,7 +245,7 @@ namespace Rocola
             }
             int segs = (int)Math.Ceiling((ancho + 16f) / paso), puntos = segs + 1, m = RocolaOsCuentas.De4(puntos), np = RocolaOsVibraPuntos(segs);
             nIdx = 3 * RocolaOsVibraTris(segs);
-            if (v.Length < np || idx.Length < nIdx || np > 65536) throw new ArgumentException("la malla de la aurora no cabe");
+            if (v.Length < np || idx.Length < nIdx || np > 65536 || corto != null && corto.Length < np) throw new ArgumentException("la malla de la aurora no cabe");
             if (vSdl == null)
             {
                 vSdl = new double[8 * RocolaOsAuroraVibra.Lineas]; vCdl = new double[8 * RocolaOsAuroraVibra.Lineas];
@@ -253,7 +254,7 @@ namespace Rocola
             }
             if (vS == null || vLargo != m) { vS = new double[16 * m]; vF = new float[11 * m]; vU = new uint[5 * m]; vLargo = m; }
             if (!ReferenceEquals(vHechoI, idx) || vHechoISegs != segs) { RocolaOsVibraIdxFijos(idx, segs); vHechoI = idx; vHechoISegs = segs; }
-            fixed (Tarjeta.Vtx* pv = v) fixed (double* pd = vS, sdl0 = vSdl, cdl0 = vCdl) fixed (float* pf = vF) fixed (uint* pu = vU)
+            fixed (RocolaOsPuntoCorto* cor = corto) fixed (Tarjeta.Vtx* pv = v) fixed (double* pd = vS, sdl0 = vSdl, cdl0 = vCdl) fixed (float* pf = vF) fixed (uint* pu = vU)
             {
                 if (!ReferenceEquals(vHechoV, v) || vHechoSegs != segs || vHechoPaso != paso)
                 {
@@ -263,7 +264,7 @@ namespace Rocola
                         int filas = li == 0 || li == RocolaOsAuroraVibra.Lineas - 1 ? 6 : 5;
                         for (int j = 0; j <= segs; j++) { float xc = -8f + j * paso; for (int f = 0; f < filas; f++) AurV3(ref pv[k++], xc, 0f, 0u); }
                     }
-                    vHechoV = v; vHechoSegs = segs; vHechoPaso = paso;
+                    vHechoV = v; vHechoSegs = segs; vHechoPaso = paso; RocolaOsVibraVersionX++;
                 }
                 // lo que no depende de la linea, una vez por columna
                 double* sinT = pd, cosT = pd + 8 * m;
@@ -291,7 +292,7 @@ namespace Rocola
                 float nucleoBlanco = RocolaOsCieloFiestas.NucleoBlanco(), calmaL = calma >= 1f ? 1f : calma;
                 Vector128<float> uno = Vector128<float>.One, v255 = Vector128.Create(255f);
                 Vector128<double> margen = Vector128.Create(RocolaOsCuentas.Margen);
-                Tarjeta.Vtx* o = pv;
+                Tarjeta.Vtx* o = pv; RocolaOsPuntoCorto* q = cor;
                 for (int li = RocolaOsAuroraVibra.Lineas - 1; li >= 0; li--)
                 {
                     float f = RocolaOsAuroraVibra.Fraccion[li]; bool arriba = li == RocolaOsAuroraVibra.Lineas - 1, abajo = li == 0;
@@ -336,7 +337,24 @@ namespace Rocola
                         RocolaOsCuentas.Argb(nucleo, Vector128.ConditionalSelect(Vector128.GreaterThan(c, uno), uno, c)).Store(c2 + j);
                     }
                     // los puntos: columna a columna, sus filas de arriba abajo (con nucleo parejo, cw > 0: 6; sin el: 5): solo su altura y su color
-                    if (cw > 0f)
+                    if (cor != null)   // (la 68: en 8 bytes; la MISMA cuenta que abajo)
+                    {
+                        if (cw > 0f)
+                            for (int j = 0; j <= segs; j++, q += 6)
+                            {
+                                float yv = y[j]; uint k = c0[j], k1 = c1[j], kn = c2[j];
+                                q[0].Y = yv - hw - 0.5f; q[0].Color = k; q[1].Y = yv - mh - 0.5f; q[1].Color = k1; q[2].Y = yv - cw - 0.5f; q[2].Color = kn;
+                                q[3].Y = yv + cw - 0.5f; q[3].Color = kn; q[4].Y = yv + mh - 0.5f; q[4].Color = k1; q[5].Y = yv + hw - 0.5f; q[5].Color = k;
+                            }
+                        else
+                            for (int j = 0; j <= segs; j++, q += 5)
+                            {
+                                float yv = y[j]; uint k = c0[j], k1 = c1[j];
+                                q[0].Y = yv - hw - 0.5f; q[0].Color = k; q[1].Y = yv - mh - 0.5f; q[1].Color = k1; q[2].Y = yv - 0.5f; q[2].Color = c2[j];
+                                q[3].Y = yv + mh - 0.5f; q[3].Color = k1; q[4].Y = yv + hw - 0.5f; q[4].Color = k;
+                            }
+                    }
+                    else if (cw > 0f)
                         for (int j = 0; j <= segs; j++, o += 6)
                         {
                             float yv = y[j]; uint k = c0[j], k1 = c1[j], kn = c2[j];
@@ -351,7 +369,7 @@ namespace Rocola
                             o[3].Y = yv + mh - 0.5f; o[3].Color = k1; o[4].Y = yv + hw - 0.5f; o[4].Color = k;
                         }
                 }
-                return (int)(o - pv);
+                return cor != null ? (int)(q - cor) : (int)(o - pv);
             }
         }
         // la onda de una linea con Math.Sin y Math.Cos (la cuenta de la 59): solo si alguna de sus sumas cae justo entre dos floats
@@ -484,6 +502,11 @@ namespace Rocola
                                     RocolaOsVibraExpande(exp, p, idx, nIdx);
                                     ok = MemoryMarshal.AsBytes(new ReadOnlySpan<Tarjeta.Vtx>(antes, 0, nA)).SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<Tarjeta.Vtx>(exp, 0, nIdx)));
                                 }
+                                // (la 68) y en 8 bytes por punto: la altura y el color, bit a bit los de los puntos largos
+                                RocolaOsPuntoCorto[] corto = new RocolaOsPuntoCorto[np + 2]; Tarjeta.Vtx[] p2 = new Tarjeta.Vtx[np + 2]; int nIdx2;
+                                if (RocolaOsVibraArmaIdx(p2, idx, out nIdx2, hs, cp, cn, li, ni, ancho, eje, e, t, calma, paso, luz, alto, dim, luzArriba, corto) != nP || nIdx2 != nIdx) ok = false;
+                                for (int k = 0; ok && k < nP; k++) ok = BitConverter.SingleToInt32Bits(corto[k].Y) == BitConverter.SingleToInt32Bits(p[k].Y) && corto[k].Color == p[k].Color
+                                    && BitConverter.SingleToInt32Bits(p2[k].X) == BitConverter.SingleToInt32Bits(p[k].X) && p2[k].Rhw == 1f && p2[k].Z == 0f && p2[k].U == 0f && p2[k].V == 0f;
                                 if (!ok) distintas++;
                             }
                 }
@@ -624,6 +647,46 @@ namespace Rocola
                         }
                     }
             }
+            // (la 68) los puntos en 8 bytes: el mismo fondo, sumando (las lineas) y encima (el relleno); con la vineta por puntos o la imagen intermedia, no se toman
+            int casosC = 0, distintosC = 0, tomados = 0;
+            for (int m = 0; m < 3; m++)
+            {
+                RocolaOsAuroraSuave.Cols = cols[m];
+                int pc = cols[m] + 1, paso = pasos[m];
+                float[] hs = new float[pc], li = new float[pc], ni = new float[pc]; uint[] cp = new uint[pc], cn = new uint[pc];
+                for (int i = 0; i < pc; i++) { hs[i] = 60f + 300f * rnd(); li[i] = rnd(); ni[i] = rnd(); cp[i] = (uint)(rnd() * 16777215f); cn[i] = (uint)(rnd() * 16777215f); }
+                float[] e = new float[8]; for (int b = 0; b < 8; b++) e[b] = 0.3f + 0.7f * rnd();
+                int segs = (int)Math.Ceiling((W + 16f) / paso), np = RocolaOsVibraPuntos(segs);
+                Tarjeta.Vtx[] p = new Tarjeta.Vtx[np + 2], p2 = new Tarjeta.Vtx[np + 2], lista = new Tarjeta.Vtx[RocolaOsAuroraVibra.Lineas * segs * 30]; ushort[] idx = new ushort[lista.Length];
+                RocolaOsPuntoCorto[] corto = new RocolaOsPuntoCorto[np + 2];
+                int nIdx; RocolaOsVibraArmaIdx(p, idx, out nIdx, hs, cp, cn, li, ni, W, H * 0.75f, e, 12.5 + m, m == 1 ? 0.35f : 1f, paso, 1f, 400f, 1f, m == 2 ? 0.5f : -1f);
+                RocolaOsVibraExpande(lista, p, idx, nIdx);
+                int nP = RocolaOsVibraArmaIdx(p2, idx, out nIdx, hs, cp, cn, li, ni, W, H * 0.75f, e, 12.5 + m, m == 1 ? 0.35f : 1f, paso, 1f, 400f, 1f, m == 2 ? 0.5f : -1f, corto);
+                int tris = nIdx / 3;
+                foreach (int modo in new[] { 1, 2 })
+                    foreach (int mezcla in new[] { 2, 3 })
+                    {
+                        d.RocolaOsIdxPruebaModo(modo, 1);
+                        byte[][] fondo = new byte[2][];
+                        for (int camino = 0; camino < 2; camino++)
+                        {
+                            d.EmpiezaCuenta(false); d.BeginFrame(); d.DrawSkyN(cielo, 2);
+                            if (camino == 1 && d.RocolaOsDibujaCortos(p2, p2, GpuPanel.RocolaOsVibraVersionX, corto, nP, idx, tris, mezcla)) tomados++;
+                            else if (mezcla == 2) d.DrawMeshAdd(lista, tris); else d.DrawMesh(lista, tris);
+
+                            d.EndFrame();
+                            int w2, h2; fondo[camino] = d.LeeFondo(out w2, out h2);
+                        }
+                        casosC++;
+                        if (fondo[0] == null || !fondo[0].AsSpan().SequenceEqual(fondo[1])) distintosC++;
+                    }
+                d.BeginFrame(); d.DrawSkyN(cielo, 2);
+                d.VinetaPuntos = true; bool v1 = d.RocolaOsDibujaCortos(p2, p2, GpuPanel.RocolaOsVibraVersionX, corto, nP, idx, tris, 2); d.VinetaPuntos = false;
+                bool med = d.EmpiezaMedia(W, H, 2), v2 = d.RocolaOsDibujaCortos(p2, p2, GpuPanel.RocolaOsVibraVersionX, corto, nP, idx, tris, 2);
+                if (med) d.TerminaMedia(); d.EndFrame();
+                if (v1 || med && v2) distintosC++;
+            }
+            si(distintosC == 0 && tomados == casosC, "los puntos en 8 bytes: " + casosC + " casos (3 mallas x memoria/bufer x sumando/encima), tomados " + tomados + ", distintos " + distintosC + " (byte a byte contra la lista); con la vineta por puntos o la imagen intermedia no se toman");
             si(distintos == 0, "el fondo de la tarjeta con la lista (glDrawArrays) y con los indices (glDrawElements) IGUAL BYTE A BYTE: " + casos + " casos (3 mallas x memoria/bufer x nada/vineta/imagen intermedia), distintos " + distintos + (primero != null ? " (" + primero + ")" : "") + "; pedidos/envios/cambios iguales");
             // los casos en que el camino nuevo se niega (y no toca nada)
             {
