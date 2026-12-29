@@ -12,6 +12,10 @@ case "$1" in
 		# esperan. Se empieza a escribir desde 16 MB sucios y a 64 MB quien escribe espera: volcados chicos y seguidos.
 		echo 16777216 > /proc/sys/vm/dirty_background_bytes 2>/dev/null
 		echo 67108864 > /proc/sys/vm/dirty_bytes 2>/dev/null
+		# (la 67) EL COLCHON DE MEMORIA LIBRE: con 2,4 GB el nucleo empieza a reciclar la cache cuando quedan 8 MB; el repaso de canciones la llena leyendo y, si
+		# algo pide memoria de golpe (la limpieza de .NET, la tarjeta), quien la pide se para a buscarla el mismo (en el bar 229 esperas y hasta 157
+		# compactaciones por hora). Con 100 kswapd empieza a los ~30 MB, de fondo: 0 esperas en QEMU con 2 442 MB. «MemAvailable» marca ~65 MB menos
+		echo 100 > /proc/sys/vm/watermark_scale_factor 2>/dev/null
 		# el boton de encendido: /etc/acpi/PWRF/00000080. (7-12-2026, version 53) acpid y lo que lanza (el guion del boton) con oom_score_adj -1000:
 		# si la memoria se acaba, el nucleo nunca los corta (corta a rocola-xp, con 1000: /usr/bin/rocola), y el boton siempre apaga
 		acpid && for p in $(pidof acpid); do echo -1000 > "/proc/$p/oom_score_adj"; done 2>/dev/null
