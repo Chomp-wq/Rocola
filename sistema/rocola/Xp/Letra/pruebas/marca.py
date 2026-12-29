@@ -47,6 +47,8 @@ with tempfile.TemporaryDirectory() as d:
             ('infinito en todas las probabilidades de un lado', con, mentira(d, 'il', 'lp voz', 'inf, inf'), 1),
             ('infinito en el de antes', mentira(d, 'ia', 'lp voz', voz='inf, inf'), con, 1),
             ('+inf contra -inf', mentira(d, 'mas', 'lp voz', voz='inf, inf'), mentira(d, 'menos', 'lp voz', voz='-inf, -inf'), 1),
+            ('-inf en las probabilidades de un lado', mentira(d, 'pf', 'lp voz', '-5.0, -1.0'), mentira(d, 'pm', 'lp voz', '-inf, -1.0'), 1),
+            ('probabilidades 100 contra 200', mentira(d, 'c1', 'lp voz', '100.0, -1.0'), mentira(d, 'c2', 'lp voz', '200.0, -1.0'), 1),
             ('los dos salen con codigo 3', mentira(d, 'r', 'lp voz', rc=3), mentira(d, 'r2', 'lp voz', rc=3), 1),
             ('a 128 bits no da lo mismo dos veces', con, mentira(d, 'dos', 'lp voz', '-1.0 - n * 1e-3, -2.0'), 1)):
         o = io.StringIO()

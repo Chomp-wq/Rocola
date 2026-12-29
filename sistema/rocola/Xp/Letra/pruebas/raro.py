@@ -39,13 +39,16 @@ def dif(a, b, prob):
         return 9.0
     if not len(a):
         return 0.0
-    if prob:
-        a, b = np.exp(a), np.exp(b)
+    # (se mira en los numeros crudos, antes del exp: exp(-inf) es 0 y el infinito desaparecia)
     # (NaN o infinito de un solo lado, o de distinta clase: restandolos salia NaN o «todo infinito» y decia BIEN)
     fin = np.isfinite(a)
     if (fin != np.isfinite(b)).any() or not np.array_equal(a[~fin], b[~fin], equal_nan=True):
         return 9.0
-    return float(np.abs(a[fin] - b[fin]).max()) if fin.any() else 0.0
+    a, b = a[fin].astype(float), b[fin].astype(float)
+    if prob:
+        a, b = np.exp(a), np.exp(b)   # (en 64 bits: en 32, 100 y 200 se desbordaban los dos y daba 0)
+    d = np.abs(a - b)
+    return float(d.max(initial=0.0)) if np.isfinite(d).all() else 9.0
 
 
 def compara(nombre, casos, antes, ahora):
