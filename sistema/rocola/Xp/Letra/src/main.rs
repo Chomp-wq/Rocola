@@ -47,6 +47,7 @@ const MOVER_MAX: f64 = 4.9;
 
 extern "C" {
     fn setpriority(que: i32, quien: u32, prio: i32) -> i32;
+    fn getpriority(que: i32, quien: u32) -> i32;
     fn prctl(op: i32, a: u64, b: u64, c: u64, d: u64) -> i32;
     fn syscall(n: i64, a: i64, b: i64, c: i64) -> i64;
     fn setrlimit(cual: i32, tope: *const [u64; 2]) -> i32;
@@ -54,7 +55,9 @@ extern "C" {
 const MEMORIA_MAX: u64 = 768 << 20;
 fn modesto() {
     unsafe {
-        setpriority(0, 0, 19);
+        // al fondo: la prioridad del hilo de la rocola que lo abre (nice_fondo, 10 desde la 67). En 19, con dos de esos hilos ocupados se quedaba sin turno
+        // (hasta la 66 todos iban en 19). Si quien lo abre no es de fondo, 19
+        if getpriority(0, 0) < 5 { setpriority(0, 0, 19); }
         syscall(251, 1, 0, 3 << 13); // ioprio_set: disco solo cuando nadie lo quiere
         prctl(1, 9, 0, 0, 0); // PR_SET_PDEATHSIG = SIGKILL
         // RLIMIT_AS: si algo pidiera memoria sin fin se cierra este programa, no la rocola (20 minutos de cancion usan 471 MB)
