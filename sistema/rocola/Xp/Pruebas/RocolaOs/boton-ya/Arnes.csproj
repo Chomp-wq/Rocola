@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup><Compile Include="Arnes.cs;$(Programa)/Consola/Pantalla/Gl.cs;$(Programa)/Consola/Pantalla/Kms.cs;$(Programa)/Xp/RocolaOs/RocolaOs.BotonYa.cs" /></ItemGroup>
+</Project>
