@@ -36,6 +36,8 @@ namespace Rocola
             if (p != null) return p();
             Form1 f = RocolaOs.LaRocola;
             long ahora = Environment.TickCount64;
+            // una prueba de sonido (el recorrido de bocinas del celular, 30 s; la medida del convertidor, las bandas) no pasa por nowPlaying
+            if (SalidaNueva.Exclusiva != null || RocolaOsTelefonoIdeas.RecorridoSuena) { Interlocked.Exchange(ref ocupadaMs, ahora); return false; }
             if (f == null) return ahora - Interlocked.Read(ref tocoMs) >= QuietaMs;   // (sin la rocola -las ordenes de prueba- solo cuenta Toco)
             if (f.RocolaOsOcupadaParaMedir()) { Interlocked.Exchange(ref ocupadaMs, ahora); return false; }
             // un boton, una moneda o el celular: 20 s desde ahi (sin sumarles la espera de despues de la musica)
@@ -50,7 +52,7 @@ namespace Rocola
     public partial class Form1
     {
         // lecturas sueltas (desde el hilo que mide): campos que solo cambia la pantalla; a lo peor se ve un instante despues
-        internal bool RocolaOsOcupadaParaMedir() { return nowPlaying != null || queue.Count != 0 || videoOn || maintMode; }
+        internal bool RocolaOsOcupadaParaMedir() { return nowPlaying != null || queue.Count != 0 || videoOn || maintMode || pruebaSalida != null; }   // (pruebaSalida: el ruido de las bocinas)
         internal bool RocolaOsTocadaHace(int ms) { return unchecked(Environment.TickCount - lastInputTick) < ms; }
     }
 
@@ -117,7 +119,7 @@ namespace Rocola
                 {
                     if (!DebeEsperar(t)) break;
                     if (!t.Urgente && Environment.TickCount64 - desde >= SueltaMs) { t.Soltada = true; break; }
-                    if (t.P.Cadena == 'B' && RocolaOsCadenaB.HuellaAhora != t.Huella0 && !t.Urgente) { t.Soltada = true; t.PorCurva = true; break; }
+                    if (!t.Urgente && (!DeEstaCadena(t.P) || (t.P.Cadena == 'B' && RocolaOsCadenaB.HuellaAhora != t.Huella0))) { t.Soltada = true; t.PorCurva = true; break; }
                     lock (cerrojoPausa) { if (!parar && DebeEsperar(t)) Monitor.Wait(cerrojoPausa, RocolaOsMedidaRapida.Pausada ? 100 : 1000); }
                 }
             }
@@ -170,7 +172,7 @@ namespace Rocola
         private static int EnLaMano()
         {
             int n = 0;
-            foreach (Trozo t in enMano) if (!t.EnLista && (fondo.Count == 0 || fondo[0].Cadena == t.P.Cadena)) n++;
+            foreach (Trozo t in enMano) if (!t.EnLista && DeEstaCadena(t.P)) n++;
             return n;
         }
         private static int DondeSigue(Pedido p)
@@ -210,13 +212,23 @@ namespace Rocola
             lista.AddRange(largas);
         }
 
+        // LA CADENA DE LA LISTA (la pone Repasa): se guarda aparte porque la lista filtrada puede quedar vacia (la B con todo medido) y aun asi las de la
+        // otra cadena ya no hacen falta
+        private static volatile char cadenaLista;
+        private static bool DeEstaCadena(Pedido p) { char c = cadenaLista; return c == '\0' || c == p.Cadena; }
+        // (dentro del cerrojo)
+        private static void CambiaCadena(char c)
+        {
+            cadenaLista = c;
+            for (LinkedListNode<Pedido> d = devueltas.First; d != null; ) { LinkedListNode<Pedido> sigue = d.Next; if (d.Value.Cadena != c) devueltas.Remove(d); d = sigue; }
+        }
         // LAS SOLTADAS vuelven a ser las primeras de la lista (si la lista cambio de cadena, se olvidan: ya no se miden con esa)
         private static readonly LinkedList<Pedido> devueltas = new LinkedList<Pedido>();
         private static void Devuelve(Pedido p, bool porCurva)
         {
             lock (cerrojo)
             {
-                if (fondo.Count > 0 && fondo[0].Cadena != p.Cadena) return;
+                if (!DeEstaCadena(p)) return;
                 if (!porCurva) lock (vecesSuelta) { string k = p.Cadena + "|" + p.Ruta; int v; vecesSuelta.TryGetValue(k, out v); vecesSuelta[k] = v + 1; }
                 if (NoCabe(p) && fondoI < fondo.Count) { fondo.Add(p); return; }
                 foreach (Pedido q in devueltas) if (q.Cadena == p.Cadena && string.Equals(q.Ruta, p.Ruta, StringComparison.OrdinalIgnoreCase)) return;
@@ -229,7 +241,7 @@ namespace Rocola
             while (devueltas.First != null)
             {
                 Pedido d = devueltas.First.Value; devueltas.RemoveFirst();
-                if (fondo.Count > 0 && fondo[0].Cadena != d.Cadena) continue;
+                if (!DeEstaCadena(d)) continue;
                 return d;
             }
             while (fondoI < fondo.Count)

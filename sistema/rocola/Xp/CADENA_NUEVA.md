@@ -559,7 +559,7 @@ que con `junta-8`).
 ### 13. Cuánto le falta al repaso de la biblioteca y «medir solo con la rocola libre» (`RocolaOs/RocolaOs.MedidaRepaso.cs`, `RocolaOs.MedidaTabla.cs`, `RocolaOs.UnicaSonido.cs`)
 - **«La biblioteca» dice cuánto falta** (renglón nuevo en la tarjeta «La medida»): «Faltan 3 120 canciones por medir: unos 2 días con la rocola como va hoy.», «…unas 5 horas», «Todas
   medidas.», «Faltan N canciones por medir. Aún no se sabe cuánto tardará.» y «Aún no se sabe cuánto falta por medir.» mientras la lista del repaso se arma o se filtra.
-- **Cómo se cuenta (sin inventar):** `RocolaOsRepasoRitmo` lleva cubos de 10 minutos (las últimas 6 horas, en memoria: al reabrir empieza de cero) con (a) las canciones que midió el
+- **Cómo se cuenta (sin inventar):** `RocolaOsRepasoRitmo` lleva cubos de 10 minutos (las últimas 6 horas de rocola prendida; con «solo libre» se guardan de un día para otro, ver abajo) con (a) las canciones que midió el
   repaso de fondo (las de la cola van aparte y siempre) y (b) los segundos con trabajo pendiente (cada latido de 1 s con algo por medir suma el suyo; uno atrasado más de 5 s no cuenta).
   El ritmo = medidas / horas de trabajo pendiente; **cuenta todo ese tiempo, con música (mide menos: uno o dos medidores y pausa si se atrasa el sonido) y con la rocola libre
   (todos los núcleos), y también las horas en que «solo con la rocola libre» lo tuvo esperando**: por eso dice «como va hoy» (si el bar queda libre más horas
@@ -570,7 +570,8 @@ que con `junta-8`).
 - **«Medir tu música solo con la rocola libre»** (`medida_solo_callada`, 1 de fábrica desde el 29-12-2026, vale en vivo; interruptor en «La biblioteca»): encendido, el repaso solo mide con la
   rocola libre (nada sonando ni en la fila, sin video ni ajustes, 20 s sin tocar un botón) y **se pausa a media canción** (`RocolaOs.MedidaLibre.cs`); la **cola sigue siempre**
   (su hilo aparte). Con la rocola libre miden dos a la vez (`medida_hilos_libre`, 2 de fábrica; 1 = uno solo). Filtrar la lista del repaso (un `stat` por canción) sigue, para saber cuánto falta. La orden «ajuste» también lo cambia. El latido de `/run/rocola-vivo.txt` añade
-  `repaso_faltan=N repaso_por_hora=X solo_callada=0|1`.
-- **Pruebas:** `--prueba-medida-repaso` (44 comprobaciones: las frases; el ritmo con un reloj de mentira —una hora de trabajo con 30 medidas da 30 por hora, dos horas sin trabajo no lo
+  `repaso_faltan=N repaso_por_hora=X solo_callada=0|1 pausado=0|1 pausas=N sueltas=N urgentes=N` (pausado: el repaso está esperando; pausas: veces que se detuvo a media canción; sueltas: veces
+  que la dejó a medias y la puso otra vez primera; urgentes: veces que la siguió porque la pidieron). Mientras suena una prueba de bocinas la rocola no cuenta como libre.
+- **Pruebas:** `--prueba-medida-repaso` (las frases; el ritmo con un reloj de mentira —una hora de trabajo con 30 medidas da 30 por hora, dos horas sin trabajo no lo
   cambian, una hora de trabajo sin medir lo baja a la mitad, lo de hace más de 6 horas se olvida, un equipo dormido no cuenta—; y la clave) y las escenas `repaso` de
   `cadena-nueva/prueba.sh` (la rocola entera con música sonando y la cola) y `sonidobib` de `unica/prueba.sh`.

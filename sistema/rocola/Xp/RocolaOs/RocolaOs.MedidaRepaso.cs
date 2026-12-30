@@ -7,8 +7,9 @@
 //     trabajo pendiente: cuenta TODO ese tiempo, con musica (mide menos: un solo medidor o dos, con pausa si se atrasa el sonido) y libre (todos los
 //     nucleos), y tambien las horas en que «solo con la rocola libre» lo dejo esperando; por eso es «con la rocola como va hoy»: si
 //     el bar deja la rocola libre mas horas, tardara menos de lo dicho, y si suena sin parar, mas. No se dice nada hasta tener al menos 5 canciones medidas y 3
-//     minutos de trabajo pendiente en la ventana (30 con «solo libre») («Aún no se sabe cuánto tardará.»); la memoria es la de esta apertura del programa (al reabrir empieza de
-//     cero). Una cancion que el repaso salta por estar ya medida no cuenta como medida pero SI baja lo que falta: la cuenta sale algo pesimista.
+//     minutos de trabajo pendiente en la ventana («Aún no se sabe cuánto tardará.»); con «solo libre» ademas hacen falta 5 horas prendida con trabajo pendiente, la
+//     ventana se guarda de un dia para otro (rocola_repaso_ritmo.txt) y se dice en horas de rocola prendida; con la clave en 0 es la de esta apertura del programa.
+//     Una cancion que el repaso salta por estar ya medida no cuenta como medida pero SI baja lo que falta: la cuenta sale algo pesimista.
 //   «MEDIR SOLO CON LA ROCOLA LIBRE» (medida_solo_callada=1, DE FABRICA 1 desde el 29-12-2026): el repaso espera a que la rocola este libre y se pausa a
 //     media cancion (RocolaOs.MedidaLibre.cs). LO DE LA COLA SE MIDE SIEMPRE (la cancion que va a sonar y las pedidas: de eso depende su volumen).
 using System;
@@ -95,7 +96,7 @@ namespace Rocola
                     string[] p = l.Trim().Split('\t');
                     int edad, h; long a;
                     if (p.Length != 3 || !int.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out edad) || edad >= Cubos
-                        || !long.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out a) || a > CuboMs + 5000
+                        || !long.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out a) || a > CuboMs * Cubos   // (el cubo de prender junta el ultimo rato de ayer con el primero de hoy: puede pasar de 10 minutos)
                         || !int.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out h)) continue;
                     long n = k - edad; int i = Cubo(n, false);
                     if (cuboId[i] != n) { if (cuboId[i] > n) continue; Cubo(n, true); }

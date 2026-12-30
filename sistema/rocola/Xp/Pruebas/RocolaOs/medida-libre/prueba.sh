@@ -14,9 +14,13 @@ for i in 1 2 3 4 5 6 7 8; do
     -filter_complex amix=inputs=2 -ac 2 -b:a 192k "$W/musica/n$i.mp3" || exit 1
 done
 cp "$W/musica/s08.mp3" "$W/musica/s08b.mp3"
+for i in 1 2 3 4 5 6; do
+  ffmpeg -nostdin -v error -f lavfi -i "anoisesrc=r=44100:d=100:seed=55$i:a=0.2:c=pink" -f lavfi -i "sine=frequency=$((400 + i * 71)):sample_rate=44100:duration=100" \
+    -filter_complex amix=inputs=2 -ac 2 -b:a 192k "$W/musica/q$i.mp3" || exit 1
+done
 if [ -d "$BIN" ]; then PROG="dotnet $BIN/rocola-xp.dll"; [ -f "$BIN/rocola-xp.dll" ] || PROG="$BIN/rocola-xp"; else PROG="$BIN"; fi
 [ "${SOLO:-}" = entera ] || ROCOLA_OS=1 ROCOLA_DATOS="$W/datos" ROCOLA_RUN="$W/run" TMPDIR="$W/tmp" ROCOLA_PANTALLA=fuera:64x64 ROCOLA_ALSA=null \
-  timeout 110 taskset -c ${CPUS:-0,1} $PROG --prueba-medida-libre "$W/musica"; r=$?
+  timeout 170 taskset -c ${CPUS:-0,1} $PROG --prueba-medida-libre "$W/musica"; r=$?
 [ "${SOLO:-}" = entera ] && r=0
 echo "codigo=$r"
 mal=0
@@ -25,6 +29,8 @@ si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; else echo "MAL   $d";
 echo "== textos y pruebas al dia"
 XP=$(cd "$(dirname "$0")/../../.." && pwd)
 si "ningun texto viejo (0 de fabrica, solo con la rocola callada, 60 s sin tocar)" bash -c "! grep -n 'medida_solo_callada\`, 0 de f\|solo con la rocola callada\|con la rocola callada$\|60 s sin tocar\|sin musica ni botones un minuto' '$XP/CADENA_NUEVA.md' '$XP/RocolaOs/RocolaOs.MedidaTabla.cs' '$XP/RocolaOs/RocolaOs.MedidaRepaso.cs' '$XP/RocolaOs/RocolaOs.UnicaSonido.cs' '$XP/Pruebas/RocolaOs/cadena-nueva/mp3.sh'"
+
+si "textos del ritmo y del renglon de vivo al dia" bash -c "! grep -n '30 con «solo libre»\|al reabrir empieza de\|en memoria: al reabrir\|44 comprobaciones: las frases' '$XP/CADENA_NUEVA.md' '$XP/RocolaOs/RocolaOs.MedidaRepaso.cs' && grep -q 'pausado=0|1 pausas=N sueltas=N urgentes=N' '$XP/CADENA_NUEVA.md'"
 
 echo "== la rocola entera: con el boton de volumen apretado cada 3 s el repaso no mide; al soltarlo, si (y guarda su ritmo)"
 d="$W/entera"; mkdir -p "$d/datos/musica/Grupo/Disco" "$d/run"

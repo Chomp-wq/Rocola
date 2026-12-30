@@ -18,10 +18,38 @@ namespace Rocola
         private static int Corre(string[] a)
         {
             bien = mal = 0;
-            try { Frases(); Ritmo(); Libre(); Clave(); }
+            try { Frases(); Ritmo(); DeUnDiaAOtro(); Libre(); Clave(); }
             catch (Exception ex) { Console.WriteLine("ERROR " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace); return 1; }
             Console.WriteLine((mal == 0 ? "TODO BIEN" : "HAY FALLOS") + ": " + bien + " bien, " + mal + " mal");
             return mal == 0 ? 0 : 1;
+        }
+
+        // lo guardado al prender: el ultimo rato de ayer y el primero de hoy caen en el mismo cubo y pasan de 10 minutos; no se tira
+        private static void DeUnDiaAOtro()
+        {
+            Console.WriteLine("== lo aprendido de un dia para otro");
+            int m, m2; long a1, a2; string g = "";
+            RocolaOsRepasoRitmo.Reinicia();
+            long t = 600000L * 3;
+            for (int i = 0; i < 590; i++) RocolaOsRepasoRitmo.Latido(t + i * 1000L, true);
+            for (int i = 0; i < 100; i++) RocolaOsRepasoRitmo.Mide(t + 1000);
+            g = RocolaOsRepasoRitmo.Guarda(t + 590000);
+            RocolaOsRepasoRitmo.Reinicia(); RocolaOsRepasoRitmo.Carga(g, 20000);
+            for (int i = 0; i < 570; i++) RocolaOsRepasoRitmo.Latido(20000 + i * 1000L, true);
+            for (int i = 0; i < 50; i++) RocolaOsRepasoRitmo.Mide(21000);
+            RocolaOsRepasoRitmo.Suma(590000, out m, out a1); g = RocolaOsRepasoRitmo.Guarda(590000);
+            RocolaOsRepasoRitmo.Reinicia(); RocolaOsRepasoRitmo.Carga(g, 20000); RocolaOsRepasoRitmo.Suma(20000, out m2, out a2);
+            Es(a1 > 605000 && m2 == m && a2 == a1 && m == 150, "un cubo con mas de 10 minutos se vuelve a leer entero", m2 + " medidas y " + a2 + " ms de " + m + " y " + a1);
+            g = "";
+            for (int d = 0; d < 14; d++)
+            {
+                RocolaOsRepasoRitmo.Reinicia(); RocolaOsRepasoRitmo.Carga(g, 20000);
+                for (int i = 0; i < 3300; i++) RocolaOsRepasoRitmo.Latido(20000 + i * 1000L, true);
+                g = RocolaOsRepasoRitmo.Guarda(20000 + 3300000L);
+            }
+            RocolaOsRepasoRitmo.Suma(20000 + 3300000L, out m, out a1);
+            Es(a1 >= 6L * 3600000 - 600000 && RocolaOsRepasoRitmo.Vale(a1, true), "14 prendidas de 55 minutos juntan casi las 6 horas y ya dice cuanto falta", (a1 / 3600000.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " h");
+            RocolaOsRepasoRitmo.Reinicia();
         }
 
         private static void Frases()
