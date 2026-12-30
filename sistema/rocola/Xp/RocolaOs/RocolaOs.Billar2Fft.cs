@@ -64,6 +64,49 @@ namespace Rocola
         internal static RocolaOsBillar2Fft DeLaMesa(int n) { return new RocolaOsBillar2Fft(Tablas.De(n)); }   // (la 65) la de un tramo o un estado: al medir de fondo, con los arreglos de la cancion de antes
         private RocolaOsBillar2Fft(Tablas tt) { t = tt; zr = RocolaOsMesaMedida.D(t.H); zi = RocolaOsMesaMedida.D(t.H); }
 
+        // (la 68, RocolaOs.Cache68.cs) la ida hasta las mariposas (queda en zr, zi); los primeros puntos del espectro (el bajo virtual); el espectro, el bajo
+        // virtual y el filtro de una pasada; la vuelta desde pr, pi; y la salida. La vuelta usa la tabla de la ida con las dos partes cambiadas: es la misma cuenta
+        internal double[] CosN { get { return t.CosN; } }
+        internal double[] SinN { get { return t.SinN; } }
+        internal unsafe void Ida68(double[] x)
+        {
+            fixed (double* px = x, pr = zr, pi = zi) fixed (int* br = t.Bits) { RocolaOsFft67.EntraDos(px, br, pr, pi, t.H, t.CosE, t.SinIda); RocolaOsFft67.Resto(pr, pi, t.CosE, t.SinIda, t.H); }
+        }
+        internal void Separa68(double[] re, double[] im, int hasta)
+        {
+            int h = t.H; double[] cn = t.CosN, sn = t.SinN;
+            re[0] = zr[0] + zi[0]; im[0] = 0.0;
+            for (int k = 1; k < hasta && k < h; k++)
+            {
+                int q = h - k;
+                double akr = zr[k], aki = zi[k], bkr = zr[q], bki = -zi[q];
+                double er = 0.5 * (akr + bkr), ei = 0.5 * (aki + bki), dr = 0.5 * (akr - bkr), di = 0.5 * (aki - bki), or_ = di, oi = -dr, c = cn[k], s = -sn[k];
+                re[k] = er + (or_ * c - oi * s); im[k] = ei + (or_ * s + oi * c);
+            }
+        }
+        internal unsafe void Espectro68(double* fil, double* yr, double* yi, int M, int s, double* cs, double* uf, double* rel, double* pr, double* pi, double nf)
+        {
+            fixed (double* ar = zr, ai = zi, cn = t.CosN, sn = t.SinN) RocolaOsCache68.Espectro(ar, ai, cn, sn, fil, yr, yi, M, s, cs, uf, rel, pr, pi, t.H, nf);
+        }
+        // (la 68) una banda del bajo virtual: llenarla y las dos primeras etapas de una pasada, y las demas (hacia atras)
+        internal unsafe void Banda68(double[] cr, double[] ci, double[] gp, double[] gn, double[] re, double[] im)
+        {
+            fixed (double* a = cr, b = ci, p = gp, m = gn, r = re, i = im) fixed (int* br = t.Bits)
+            {
+                RocolaOsCache68.Banda(a, b, p, m, br, r, i, t.H, t.CosE[2], t.SinVuelta[2], t.SinVuelta[0]);
+                RocolaOsFft67.Resto(r, i, t.CosE, t.SinVuelta, t.H);
+            }
+        }
+        internal unsafe void Vuelta68(double[] re, double[] im)
+        {
+            fixed (double* pc = t.CosN, ps = t.SinN, qr = re, qi = im, pr = zr, pi = zi) fixed (int* br = t.Bits)
+            {
+                RocolaOsFft67.JuntaDos(qr, qi, pc, ps, br, pr, pi, t.H, t.CosE, t.SinVuelta);
+                RocolaOsFft67.Resto(pi, pr, t.CosE, t.SinIda, t.H);
+            }
+        }
+        internal unsafe void Sale68(int K, int salen, float* c) { fixed (double* pr = zr, pi = zi) RocolaOsCache68.Sale(pr, pi, t.H, K, salen, c); }
+
         // LA COMPLEJA DE H, en su sitio (sin escalar; inversa: con el giro conjugado y dividida entre H)
         private void Compleja(bool inversa) { Compleja(zr, zi, inversa, true); }
         internal void ComplejaSinEscala(double[] r, double[] m, bool inversa) { Compleja(r, m, inversa, false); }

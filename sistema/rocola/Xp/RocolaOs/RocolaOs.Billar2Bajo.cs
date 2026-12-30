@@ -149,6 +149,7 @@ namespace Rocola
             internal readonly double[] UTaps;              // sus coeficientes, n = 0..Ku (las pruebas)
             internal readonly double[] CosN, SinN;         // cos y sen de 2 pi q / N, q = 0..N-1
             internal readonly Coefs Post;
+            internal readonly double[] Cs68;               // (la 68) cos y sen de CosN, SinN juntos (RocolaOs.Cache68.cs): una linea de memoria por punto en vez de dos
             internal int Bandas { get { return Gp.Length; } }
             internal bool Impares { get { return Modo != ModoPares; } }
 
@@ -168,6 +169,7 @@ namespace Rocola
                 TasaBaja = (double)tasa / d; MezclaDb = Math.Max(MezclaMinDb, Math.Min(MezclaMaxDb, mezclaDb));
                 CosN = new double[n]; SinN = new double[n];
                 for (int q = 0; q < n; q++) { double a = 2.0 * Math.PI * q / n; CosN[q] = Math.Cos(a); SinN[q] = Math.Sin(a); }
+                Cs68 = new double[2 * n]; for (int q = 0; q < n; q++) { Cs68[2 * q] = CosN[q]; Cs68[2 * q + 1] = SinN[q]; }   // (la 68) se arma con el diseno: nada en el hilo del sonido
                 // las orillas: las nominales hasta el corte
                 int ne = 0; while (ne < Nominales.Length && Nominales[ne] <= fc * (1 + 1e-9)) ne++;
                 Orillas = new double[ne]; Array.Copy(Nominales, Orillas, ne);
@@ -304,6 +306,12 @@ namespace Rocola
             private readonly RocolaOsBillar2Fft fC, fR;
             internal readonly double[] Ar, Ai;              // lo que se suma al espectro del bloque, k = 0..N/2
             internal long Bloques;
+            // (la 68, RocolaOs.Cache68.cs) con SinVuelta68, Bloque deja el espectro de la tasa baja entero (Yr68, Yi68) y no escribe Ar, Ai: la vuelta la hace el tramo
+            internal bool SinVuelta68; internal int S68;
+            internal int Kx { get { return cr.Length; } }
+            internal double[] Yr68 { get { return zr; } }
+            internal double[] Yi68 { get { return zi; } }
+            internal Banco B68 { get { return b; } }
             internal Estado(Banco banco)
             {
                 b = banco;
@@ -367,9 +375,12 @@ namespace Rocola
                 bool impares = b.Impares;
                 for (int banda = 0; banda < b.Bandas; banda++)
                 {
-                    Array.Clear(zr, 0, M); Array.Clear(zi, 0, M);
                     double[] gp = b.Gp[banda], gn = b.Gn[banda];
-                    if (RocolaOsBillar2Vectores.Puede)
+                    // (la 68) lo de casi siempre: los puntos de la banda son todos (menos el M/2, que es 0): sin limpiar antes, y con las dos primeras etapas al llenar
+                    bool junta = b.KP == M / 2 - 1 && b.KN == M / 2 - 1 && RocolaOsBillar2Vectores.Puede && RocolaOsFft67.Puede(M);
+                    if (!junta) { Array.Clear(zr, 0, M); Array.Clear(zi, 0, M); }
+                    if (junta) fC.Banda68(cr, ci, gp, gn, zr, zi);
+                    else if (RocolaOsBillar2Vectores.Puede)
                     {   // (la 60) cada punto directo a su sitio barajado: son unos pocos, lo demas son ceros
                         int[] br = fC.Baraja;
                         for (int k = 0; k <= b.KP; k++) { double g = gp[k]; int j = br[k]; zr[j] = cr[k] * g; zi[j] = ci[k] * g; }
@@ -409,7 +420,8 @@ namespace Rocola
                 fR.Adelante(ym, 0, yre, yim);
                 double[] uf = b.Ufac, ar = Ar, ai = Ai;
                 int h = M / 2;
-                if (RocolaOsBillar2Vectores.Puede) RocolaOsBillar2Vectores.Vuelve(yre, yim, zr, zi, M, s, cn, sn, n, uf, ar, ai);   // (la 60; zr y zi ya no se usan en este bloque)
+                if (SinVuelta68) { S68 = s; for (int k = 0; k <= h; k++) { zr[k] = yre[k]; zi[k] = yim[k]; } for (int k = h + 1; k < M; k++) { zr[k] = yre[M - k]; zi[k] = -yim[M - k]; } }   // (la 68; zr y zi ya no se usan en este bloque)
+                else if (RocolaOsBillar2Vectores.Puede) RocolaOsBillar2Vectores.Vuelve(yre, yim, zr, zi, M, s, cn, sn, n, uf, ar, ai);   // (la 60; zr y zi ya no se usan en este bloque)
                 else
                 for (int k = 0, km = 0, q = 0; k <= n / 2; k++, km++, q += s)
                 {
@@ -420,7 +432,7 @@ namespace Rocola
                     double c = cn[q], si = sn[q], f = uf[k];   // por e^(-j 2 pi k s / N)
                     ar[k] = f * (yr * c + yi * si); ai[k] = f * (yi * c - yr * si);
                 }
-                ai[0] = 0.0; ai[n / 2] = 0.0;
+                if (!SinVuelta68) { ai[0] = 0.0; ai[n / 2] = 0.0; }
                 Bloques++;
             }
         }
