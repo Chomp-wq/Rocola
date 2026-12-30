@@ -261,7 +261,9 @@ Lo hecho, con números, en `HISTORIA.md` (29-12-2026). Entra con la compilación
 
 ## 9a. Lo que queda de la 67 (30-12-2026; todo lo demás, en `HISTORIA.md`)
 - **Mirar en la bitácora del bar tras instalarla:** cuánto tarda en estar lista la biblioteca al prender (aquí, con un disco lento imitado, 2 a 4 s); «medida rapida de…» (que el reparto entre dos núcleos no salga más lento: aquí perdió con la pantalla grande dibujada por el procesador, 2 y 2 corridas); cuántas canciones mide por día solo con la rocola libre; la pausa más larga de memoria; y los cuadros en reposo.
-- **Lo decide el dueño:** la espera del menú de arranque de 2 s a 1 s; medir la canción que un cliente está mirando con la rocola callada (excepción a «solo libre»); la aurora calculada por la tarjeta (primero un prototipo).
+- **De la tercera vuelta, mirar en el bar:** que `rcs0` ya no salga en los hilos y que p95, p99 y el máximo de los cuadros no suban con `RADEON_THREAD=0` (si suben, `radeon_hilo=1`); al escribir en el buscador, que la letra nueva no se quede mucho con la lista de antes (calculado: lo peor, 4 o 5 cuadros).
+- **Prueba vieja:** `buscador2/prueba.sh`, escena «igual» (compara con XP): 12 MAL, también con la 67 sin tocar; ponerla al día o quitarla.
+- **Lo decide el dueño:** la espera del menú de arranque de 2 s a 1 s; medir la canción que un cliente está mirando con la rocola callada (excepción a «solo libre»); la aurora calculada por la tarjeta (prototipo hecho el 30-12-2026, solo de noche y sin lluvia: 13 % menos del hilo de la pantalla y 0,06 ms más de tarjeta; menos del 1 % de los puntos cambia más de 4 de 255; falta día, fechas, lluvia, interruptor y volver sola a la de antes si falla).
 - **Programado y fuera por medida, por si se prueba en el A4:** medir por tandas de ocho bloques (commit 165963fb): aquí en nativo no ganó.
 - **Fuera por poca ganancia:** pedir menos memoria al medir la biblioteca (tocaba el camino que suena).
 - **Primera vez con muchos discos sin año:** mientras se leen los años (unos 40 minutos) el infinito escoge con menos datos.
