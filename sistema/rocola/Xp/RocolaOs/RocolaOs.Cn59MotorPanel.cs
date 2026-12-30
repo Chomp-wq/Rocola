@@ -110,6 +110,8 @@ namespace Rocola
             }
             else cnVistos = 0;
             cnIba = RocolaOsCn.Va;
+            if (stars != null) stars.RocolaOsHuecoNada();
+            if (cnIba && cnCambio == 0) RocolaOsVidrioQuieto();   // (la 68) detras de «ahora suena», donde nadie lo ve (RocolaOs.Hueco68.cs)
         }
 
         // (RocolaOsLuna, con todo el cielo ya pintado y antes de la estrella y de la pared) la foto del estilo que se va

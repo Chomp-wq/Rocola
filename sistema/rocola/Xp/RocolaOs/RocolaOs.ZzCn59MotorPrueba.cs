@@ -11,7 +11,7 @@ using Rocola.Pantalla;
 
 namespace Rocola
 {
-    internal static unsafe class RocolaOsCnMotorPrueba
+    internal static unsafe partial class RocolaOsCnMotorPrueba
     {
 #pragma warning disable CA2255
         [System.Runtime.CompilerServices.ModuleInitializer]
@@ -316,7 +316,7 @@ namespace Rocola
             Ve(pedido == 0, "memoria pedida en 120 cuadros: " + pedido + " bytes");
             int vueltas = RocolaOsCnMotor.Vueltas, franjasN = 0, franjasC = 0, peorC = 0;
             for (int i = 0; i < 120; i++) { Cuadro(1); franjasN += RocolaOsCnMotor.FranjasNube; franjasC += RocolaOsCnMotor.FranjasC; peorC = Math.Max(peorC, RocolaOsCnMotor.FranjasC); }
-            Ve(franjasN >= 100 && franjasN <= 120 && franjasC == 120 && peorC == 1, "repartido: en 120 cuadros, " + franjasN + " franjas de nube y " + franjasC + " del cielo entero (como mucho " + peorC + " por cuadro), " + (RocolaOsCnMotor.Vueltas - vueltas) + " imagenes");
+            Ve(franjasN >= 100 && franjasN <= 120 && franjasC == 120 && peorC == 2, "repartido: en 120 cuadros, " + franjasN + " franjas de nube y " + franjasC + " del cielo entero (como mucho " + peorC + " por cuadro), " + (RocolaOsCnMotor.Vueltas - vueltas) + " imagenes");
             RocolaOsCnMotor.Suelta();
             Ve(GlMas.GetError() == 0, "al soltar, sin errores");
             Console.WriteLine("cn-motor: " + buenas + " bien, " + malas + " mal");

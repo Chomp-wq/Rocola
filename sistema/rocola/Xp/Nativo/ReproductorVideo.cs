@@ -308,6 +308,7 @@ namespace Rocola
         private void PintaCuadro(int w, int h)
         {
             bool otra = tex == 0 || w != texW || h != texH;
+            DispositivoTarjeta.RocolaOsHuecoFuera();   // (la 68: el cuadro del video se pinta entero; RocolaOs/RocolaOs.Hueco68.cs)
             if (otra)
             {
                 if (tex == 0) { uint t, f; GL.GenTextures(1, &t); GL.GenFramebuffers(1, &f); tex = t; fbo = f; }

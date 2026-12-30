@@ -73,6 +73,9 @@ namespace Rocola
         // las nubes: iN la imagen entera que se ve (-1: aun ninguna), hechasN franjas de la que se pinta, vueltaN cuantas van, nuevas desde el ultimo salto,
         // prisa vueltas que faltan de prisa. Los numeros de cada imagen (camara, viento, nubes) se congelan al empezarla y se quedan con ella
         private static int iN = -1, hechasN, vueltaN, nuevas, prisa;
+        private static int debeN;       // (la 68) las franjas de nube que llevaria la imagen que se pinta yendo de una en una (ver «las nubes» en Cuadro)
+        private static int cieloSombra; // (la 68) la sombra (bits de uAc) con que se pinto la pareja de franjas del cielo
+        internal static int Parejas = 2; // (--prueba-cn-franjas) 0: de una en una, como la 67; 1: de dos en dos sin mirar nada; 3: sin repintar la sombra; 4: con las nubes sin la cuenta; 2: lo que va
         private static readonly RocolaOsCnCuadro[] fotoN = { new RocolaOsCnCuadro(), new RocolaOsCnCuadro() };
         private static readonly RocolaOsCnCuadro foto = new RocolaOsCnCuadro();
         private static float* tri;                     // el triangulo que llena la imagen
@@ -436,7 +439,16 @@ namespace Rocola
         private static bool Cerrada(RocolaOsCnCuadro c, RocolaOsCnCuadro f) { return (variante & 3) == 3 && c.SinSol && f.Sol[1] < -.25f && Cero(f.TS) && Cero(f.CS) && Cero(f.Az) && Cero(f.Ah); }
         private static bool Cero(float[] v) { return v[0] == 0f && v[1] == 0f && v[2] == 0f; }
         private static void Copia(float[] de, float[] a) { Array.Copy(de, a, de.Length); }
-        private static void Todo(int franja)   // (una de las `partes` franjas del cielo entero)
+        private static float Sombra() { return modo == 4 ? dia : modo == 1 ? -dia : 0f; }
+        internal static int SombraOtra;   // (--prueba-cn-franjas) franjas repintadas por cambiar la sombra
+        // (la 68) cuantas franjas de nube pintar en este cuadro. `van`: las que pintaria la 67; `debe`: las que llevaria. La primera de una imagen (que
+        // congela sus numeros) y la ultima (que la deja lista para estrenar) van en el mismo cuadro que en la 67; entre medias, sin prisa, de dos en dos
+        internal static int CuantasNubes(int hechas, ref int debe, int van, bool parejas, int paso, int fr)
+        {
+            debe = Math.Min(fr, (hechas == 0 ? 0 : debe) + van);
+            return parejas && van == 1 && (paso & 1) == 0 && hechas > 0 && debe < fr ? 0 : debe - hechas;
+        }
+        private static void Todo(int franja, int cuantas = 1)   // (`cuantas` de las `partes` franjas del cielo entero, seguidas)
         {
             RocolaOsCnCuadro c = foto;
             CompilaUno(3 + variante);
@@ -446,7 +458,7 @@ namespace Rocola
             GL.BindFramebuffer(GL.FRAMEBUFFER, fboC[iSig]); GL.Viewport(0, 0, cw, ch);
             GL.UseProgram(p.P);
             Camara(p, c); Corrida(p, c); V3(p, "uSol", c.Sol); V3(p, "uLun", c.Luna); V3(p, "uTS", c.TS); V3(p, "uTL", c.TL); V3(p, "uCS", c.CS); V3(p, "uCL", c.CL);
-            V3(p, "uAz", c.Az); V3(p, "uAh", c.Ah); GlMas.Uniform3f(p.U("uAc"), modo == 4 ? dia : modo == 1 ? -dia : 0f, c.Lluvia, c.Blanco); V4(p, "uEx", c.Ex); V4(p, "uW", c.W);
+            V3(p, "uAz", c.Az); V3(p, "uAh", c.Ah); GlMas.Uniform3f(p.U("uAc"), Sombra(), c.Lluvia, c.Blanco); V4(p, "uEx", c.Ex); V4(p, "uW", c.W);
             GlMas.Uniform4f(p.U("uRa"), c.Ritmo, c.RayoX, c.RayoY, c.Fase);
             M3(p, "uEq", c.Eq);
             fixed (float* m = c.Musica) GlMas.Uniform4fv(p.U("uMu"), 3, m);
@@ -457,8 +469,8 @@ namespace Rocola
             GL.Uniform1f(p.U("uT"), (float)(c.T % 10000));   // (10000: todos los movimientos repiten sin salto)
             GL.Uniform1f(p.U("uHo"), c.Horizonte); GL.Uniform1f(p.U("uAsp"), anchoHecho / (float)altoHecho);
             int alto = (ch + partes - 1) / partes;
-            GL.Enable(GL.SCISSOR_TEST); GL.Scissor(0, franja * alto, cw, alto);
-            Llena(); FranjasC++;
+            GL.Enable(GL.SCISSOR_TEST);
+            for (int i = 0; i < cuantas; i++) { GL.Scissor(0, (franja + i) * alto, cw, alto); Llena(); FranjasC++; }
             GL.Disable(GL.SCISSOR_TEST);
         }
 
@@ -514,7 +526,15 @@ namespace Rocola
             // a) las nubes
             // (la primera, dos franjas por cuadro; de prisa tras un salto, o si la camara subio y arriba falta nube: cuatro; si no, una. Acabada, espera a que la estrenen)
             bool falta = iN >= 0 && c.Cam[2] > fotoN[iN].Cam[2] + .02f;
-            if (hechasN < Niveles[nivelHecho].Fr) Nubes(c, iN < 0 ? 2 : prisa > 0 || falta ? 4 : 1);
+            // (la 68) Cambiar de imagen y de programa cuesta mas que la franja: con el cielo ya puesto, en vez de una franja de nube en cada cuadro van DOS en
+            // los pasos impares de la vuelta y, con la vuelta de 4, DOS del cielo en los pares. La imagen que se ensena es la misma en todos los cuadros: las
+            // nubes se estrenan en el mismo (el numero de franjas es par) y la del cielo no se ensena hasta estar entera. La primera (iCur < 0), como siempre.
+            // (la 68) Se lleva la cuenta de las que habria pintado una por una: con la camara subiendo o tras un salto se pintan de golpe las que se deban y la
+            // imagen se acaba en el MISMO cuadro que antes; y la primera franja de cada imagen (que congela sus numeros) va en el cuadro de siempre.
+            bool parejas = iCur >= 0 && (Niveles[nivelHecho].Fr & 1) == 0 && Parejas > 0;
+            int van = iN < 0 ? 2 : prisa > 0 || falta ? 4 : 1, fr = Niveles[nivelHecho].Fr;
+            if (Parejas == 1 || Parejas == 4) { if (van == 1 && parejas) van = (paso & 1) == 1 ? 2 : 0; if (van > 0 && hechasN < fr) Nubes(c, van); }
+            else if (hechasN < fr) { int n = CuantasNubes(hechasN, ref debeN, van, parejas, paso, fr); if (n > 0) Nubes(c, n); }
             if (iN < 0) { EstrenaNubes(); if (iN < 0) return Vieja(d, pinta); }
             // b) los rayos entre las nubes (solo al empezar la vuelta del cielo, como las nubes: a media vuelta partian el resplandor en dos)
             // c) todo junto, repartido en la vuelta
@@ -530,7 +550,16 @@ namespace Rocola
             else
             {
                 if (paso == 0) { vuelta = d.Modo == 2 ? 12 : nivelHecho == 0 ? 8 : 4; partes = Math.Min(8, vuelta); franjas = 0; EstrenaNubes(); if (vuelta >= 8 || (Vueltas & 1) == 0) Rayos(c); Foto(c); horC[iSig] = foto.Horizonte; }
-                if (franjas < partes && paso >= franjas * vuelta / partes) { Todo(franjas++); if (noPuede) return false; }
+                // (la 68) con la vuelta de 4 las franjas del cielo van de dos en dos en los pasos pares. Lo unico que no esta congelado en la foto es la sombra de
+                // las letras (la escena y cuanto es de dia): si cambio entre un paso y el siguiente, la segunda de la pareja se pinta otra vez en su paso,
+                // con la de ahora, que es la que la habria usado yendo de una en una
+                if (vuelta == 4 && Parejas > 0)
+                {
+                    if (franjas < partes && (paso & 1) == 0 && (franjas & 1) == 0) { Todo(franjas, 2); franjas += 2; cieloSombra = BitConverter.SingleToInt32Bits(Sombra()); }
+                    else if ((Parejas == 2 || Parejas == 4) && (paso & 1) == 1 && paso < partes && franjas == paso + 1 && BitConverter.SingleToInt32Bits(Sombra()) != cieloSombra) { Todo(paso); SombraOtra++; }
+                    if (noPuede) return false;
+                }
+                else if (franjas < partes && paso >= franjas * vuelta / partes) { Todo(franjas++); if (noPuede) return false; }
                 paso++;
             }
             float k = Math.Min(1f, paso / (float)vuelta);
@@ -608,7 +637,7 @@ namespace Rocola
         private static void Pantalla(in Dado d, uint de, uint a, float k, float horDe, float horA, float entra)
         {
             RocolaOsCnCuadro c = RocolaOsCn.Cuadro;
-            GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); GL.Viewport(0, 0, d.W, d.H);
+            GL.BindFramebuffer(GL.FRAMEBUFFER, d.Fondo); GL.Viewport(0, 0, d.W, d.H); (Dueno as DispositivoTarjeta)?.RocolaOsHuecoPon();   // (la 68)
             GlMas.ColorMask(1, 1, 1, 0);
             float mx = 2f / d.W, my = 2f / d.H;
             // el cielo estirado, opaco, con los huecos de las portadas

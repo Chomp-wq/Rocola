@@ -111,12 +111,22 @@ namespace Rocola
             if (dev == IntPtr.Zero || lost || tris <= 0) return;
             Tex(tex); TssModulate(); Blend(1); Draw(v, tris);
         }
+        // (la 68) antes del cuadro: si esa ranura se va a reusar tal cual, queda fija este cuadro (lo de detras no hace falta pintarlo) y se dice que si
+        private int rocolaOsFija = -1;
+        internal bool RocolaOsVidrioFija(int n, int x, int y, int w, int h, double ahoraMs, double cadaMs)
+        {
+            rocolaOsFija = -1;
+            if (rocolaOsVidrioSinSoporte || rocolaOsRanuras == null || n >= rocolaOsRanuras.Length || lost || fondoFbo == 0 || enMedia || VinetaPuntos || CintaTarjeta.Graba) return false;
+            RocolaOsRanura r = rocolaOsRanuras[n]; int qw = ((w + 1) / 2 + 1) / 2, qh = ((h + 1) / 2 + 1) / 2;
+            if (r == null || !r.Hecha || r.T0 == 0 || r.T1 == 0 || r.W != qw || r.H != qh || r.ZX != x || r.ZY != y || r.ZW != w || r.ZH != h || ahoraMs - r.Ms < 0 || ahoraMs - r.Ms >= cadaMs) return false;
+            rocolaOsFija = n; return true;
+        }
         // DESENFOCA la zona (x, y, w, h) de lo ya pintado en el fondo, en la ranura n. Devuelve la textura desenfocada (cuadrada exacta al 1/4 de la
         // zona; U, V de 0 a 1 son la zona entera), o false si no se puede (sin tarjeta, fuera de la escena, sin memoria: el pintor no pinta el vidrio de
         // detras y la pieza queda como la de XP). Reusa lo hecho si la zona es la misma y hace menos de cadaMs.
         internal bool RocolaOsVidrioDesenfoca(int n, int x, int y, int w, int h, double ahoraMs, double cadaMs, out IntPtr tex)
         {
-            tex = IntPtr.Zero;
+            tex = IntPtr.Zero; bool fija = n == rocolaOsFija; if (fija) rocolaOsFija = -1;
             if (rocolaOsVidrioSinSoporte) return false;
             if (CintaTarjeta.Graba && CintaTarjeta.Fuera) return false;   // (pruebas: ROCOLA_CINTA: la cinta no sabe de esto)
             if (dev == IntPtr.Zero || lost || !inScene || enMedia || fondoFbo == 0 || sombreadores == null || VinetaPuntos) return false;
@@ -127,7 +137,7 @@ namespace Rocola
             int hw = (w + 1) / 2, hh = (h + 1) / 2, qw = (hw + 1) / 2, qh = (hh + 1) / 2;
             RocolaOsRanura r = RocolaOsDaRanura(n, qw, qh);
             if (r == null) { rocolaOsVidrioSinSoporte = true; RocolaOsVidrioMotivo = "no hubo memoria de la tarjeta para las texturas de la ranura " + n + " (" + qw + "x" + qh + ")"; return false; }
-            if (r.Hecha && r.ZX == x && r.ZY == y && r.ZW == w && r.ZH == h && ahoraMs - r.Ms >= 0 && ahoraMs - r.Ms < cadaMs)
+            if (r.Hecha && r.ZX == x && r.ZY == y && r.ZW == w && r.ZH == h && (fija || (ahoraMs - r.Ms >= 0 && ahoraMs - r.Ms < cadaMs)))
             { RocolaOsVidrioReusados++; tex = (IntPtr)r.T0; return true; }
             bool primera = !r.Hecha;
             // la mitad (compartida; se rehace si hace falta mas grande)
@@ -188,6 +198,7 @@ namespace Rocola
             return Ok && gpu.RocolaOsVidrioDesenfoca(n, x, y, w, h, ahoraMs, cadaMs, out tex);
         }
         internal void RocolaOsVidrioOpaco(IntPtr tex, Tarjeta.Vtx[] v, int tris) { if (Ok && tex != IntPtr.Zero) gpu.RocolaOsVidrioOpaco(tex, v, tris); }
+        internal bool RocolaOsVidrioFija(int n, int x, int y, int w, int h, double ahoraMs, double cadaMs) { return Ok && gpu.RocolaOsVidrioFija(n, x, y, w, h, ahoraMs, cadaMs); }
         internal bool RocolaOsVidrioNoPuede { get { return gpu != null && gpu.RocolaOsVidrioNoPuede; } }
         internal string RocolaOsVidrioMotivo { get { return gpu != null ? gpu.RocolaOsVidrioMotivo : ""; } }
     }

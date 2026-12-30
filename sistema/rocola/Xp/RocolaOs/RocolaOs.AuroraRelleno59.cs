@@ -28,7 +28,7 @@ namespace Rocola
         private sealed class RocolaOsRellenoRejilla
         {
             public readonly float[] X; public readonly int[] Col, Izq, Der; public readonly int Ancho;
-            public readonly uint[] Color; public Tarjeta.Vtx[] HechoEn; public int HechoFilas;   // (la 60) los colores de una fila, y en que arreglo estan ya la x y lo fijo
+            public readonly uint[] Color; public Tarjeta.Vtx[] HechoEn; public int HechoFilas, Version;   // (la 60) los colores de una fila, y en que arreglo estan ya la x y lo fijo
             public RocolaOsRellenoRejilla(int cols, int salto, float ancho)
             {
                 int celdas = cols / salto, n = 0;
@@ -61,13 +61,21 @@ namespace Rocola
             if (!rellenoConIdx) return AurMallaVisible(aurV, aurHs, aurCortina, aurSueloC, aurA, aurR, Width, au.BaseY, Height, salto, suelo);
             if (rellenoP == null || rellenoP.Length < puntos + 2) rellenoP = new Tarjeta.Vtx[puntos + 2];   // (+2: la vineta y la escala van de tres en tres)
             rellenoPuntos = puntos;
-            RocolaOsRellenoPuntos(rellenoP, rellenoRejilla, aurHs, aurCortina, aurSueloC, aurA, aurR, au.BaseY, Height, suelo);
+            // (la 68) en 8 bytes si el dibujo lo va a admitir (RocolaOs.AuroraCorta.cs)
+            rellenoCortoUsa = null;
+            if (stars.RocolaOsCortosAcepta(puntos, rellenoIdx.Length / 3)) { if (rellenoCorto == null || rellenoCorto.Length < rellenoP.Length) rellenoCorto = new RocolaOsPuntoCorto[rellenoP.Length]; rellenoCortoUsa = rellenoCorto; }
+            RocolaOsRellenoPuntos(rellenoP, rellenoRejilla, aurHs, aurCortina, aurSueloC, aurA, aurR, au.BaseY, Height, suelo, rellenoCortoUsa);
             return rellenoIdx.Length;
         }
 
         private void RocolaOsRellenoPinta(int n)
         {
             if (!rellenoConIdx) { stars.DrawMesh(aurV, n / 3); return; }
+            if (rellenoCortoUsa != null)
+            {
+                if (stars.RocolaOsDibujaCortos(rellenoP, rellenoRejilla, rellenoRejilla.Version, rellenoCortoUsa, rellenoPuntos, rellenoIdx, n / 3, 3)) return;
+                RocolaOsAlargaPuntos(rellenoP, rellenoCortoUsa, rellenoPuntos); rellenoCortoUsa = null;
+            }
             if (stars.RocolaOsDrawMeshIdx(rellenoP, rellenoPuntos, rellenoIdx, n / 3))
             {
                 if (!rellenoDicho) { rellenoDicho = true; RocolaOs.Apunta("andamio", "aurora: relleno con indices, " + rellenoPuntos + " puntos en lugar de " + n); }
@@ -83,20 +91,21 @@ namespace Rocola
         private static readonly float[] rellenoPeso = RellenoPesos();
         private static float[] RellenoPesos() { float[] p = new float[AurFilas + 1]; for (int j = 0; j <= AurFilas; j++) p[j] = AurBaja((float)j / AurFilas); return p; }
         private static unsafe void RocolaOsRellenoPuntos(Tarjeta.Vtx[] v, RocolaOsRellenoRejilla g, float[] hCol, uint[] cCortina, uint[] cSuelo, float[] aCol, float[] rCol,
-                                                  float baseY, float alturaPanel, bool suelo)
+                                                  float baseY, float alturaPanel, bool suelo, RocolaOsPuntoCorto[] corto = null)
         {
             int puntos = AurCols + 1, filas = AurFilas + 1 + (suelo ? AurSuelo + 1 : 0);
             float borde = (alturaPanel > baseY) ? alturaPanel : baseY;
             float hondo = borde - baseY;
-            if (v.Length < filas * g.Ancho || hCol.Length < puntos || aCol.Length < puntos || rCol.Length < puntos || cCortina.Length < (AurFilas + 1) * puntos || suelo && cSuelo.Length < (AurSuelo + 1) * puntos || g.Color.Length < puntos)
+            if (corto != null && corto.Length < filas * g.Ancho || v.Length < filas * g.Ancho || hCol.Length < puntos || aCol.Length < puntos || rCol.Length < puntos || cCortina.Length < (AurFilas + 1) * puntos || suelo && cSuelo.Length < (AurSuelo + 1) * puntos || g.Color.Length < puntos)
                 throw new ArgumentException("el relleno de la aurora no cabe");
             if (!ReferenceEquals(g.HechoEn, v) || g.HechoFilas < filas)
             {
                 for (int j = 0, k = 0; j < filas; j++) for (int q = 0; q < g.Ancho; q++) AurV3(ref v[k++], g.X[q], 0f, 0u);
-                g.HechoEn = v; g.HechoFilas = filas;
+                g.HechoEn = v; g.HechoFilas = filas; g.Version = ++RocolaOsVibraVersionX;
             }
             fixed (Tarjeta.Vtx* pv = v) fixed (float* h = hCol, a = aCol, r = rCol) fixed (uint* cor = cCortina, sue = cSuelo, c = g.Color) fixed (int* col = g.Col)
             {
+                if (corto != null) { fixed (RocolaOsPuntoCorto* pc = corto) RocolaOsRellenoCorto(pc, g.Ancho, h, a, r, cor, sue, c, col, puntos, baseY, hondo, suelo); return; }
                 Tarjeta.Vtx* o = pv;
                 for (int j = 0; suelo && j <= AurSuelo; j++)
                 {
@@ -110,6 +119,22 @@ namespace Rocola
                     RellenoColores(cor + j * puntos, a, r, rellenoPeso[j], AurRampa(f), puntos, c);
                     for (int q = 0; q < g.Ancho; q++, o++) { int i = col[q]; o->Y = baseY - h[i] * f - 0.5f; o->Color = c[i]; }
                 }
+            }
+        }
+        // (la 68) lo mismo en 8 bytes por punto: la MISMA cuenta que arriba (--prueba-aurora-relleno las compara)
+        private static unsafe void RocolaOsRellenoCorto(RocolaOsPuntoCorto* o, int ancho, float* h, float* a, float* r, uint* cor, uint* sue, uint* c, int* col, int puntos, float baseY, float hondo, bool suelo)
+        {
+            for (int j = 0; suelo && j <= AurSuelo; j++)
+            {
+                float s = (float)j / AurSuelo, m = AurSueloAlfa(s), y = baseY + hondo * s - 0.5f;
+                RellenoColores(sue + j * puntos, a, null, m, 0f, puntos, c);
+                for (int q = 0; q < ancho; q++, o++) { o->Y = y; o->Color = c[col[q]]; }
+            }
+            for (int j = 0; j <= AurFilas; j++)
+            {
+                float f = (float)j / AurFilas;
+                RellenoColores(cor + j * puntos, a, r, rellenoPeso[j], AurRampa(f), puntos, c);
+                for (int q = 0; q < ancho; q++, o++) { int i = col[q]; o->Y = baseY - h[i] * f - 0.5f; o->Color = c[i]; }
             }
         }
         // AurArgb(color, a*m) o, con r, AurArgb(color, a*m*(1 + (r-1)*rampa))
@@ -171,6 +196,13 @@ namespace Rocola
                         RocolaOsRellenoPuntos(p, g, h, cor, su, a, r, baseY, alto, suelo);
                         ushort[] x = RocolaOsRellenoIndices(g, suelo);
                         bool igual = x.Length == n;
+                        // (la 68) en 8 bytes por punto: la altura y el color, bit a bit
+                        RocolaOsPuntoCorto[] corto = new RocolaOsPuntoCorto[p.Length]; Tarjeta.Vtx[] p2 = new Tarjeta.Vtx[p.Length];
+                        RocolaOsRellenoRejilla g2 = new RocolaOsRellenoRejilla(c, salto, ancho);
+                        RocolaOsRellenoPuntos(p2, g2, h, cor, su, a, r, baseY, alto, suelo, corto);
+                        for (int i = 0; igual && i < p.Length; i++)
+                            igual = BitConverter.SingleToInt32Bits(corto[i].Y) == BitConverter.SingleToInt32Bits(p[i].Y) && corto[i].Color == p[i].Color
+                                && BitConverter.SingleToInt32Bits(p2[i].X) == BitConverter.SingleToInt32Bits(p[i].X) && p2[i].Rhw == 1f && p2[i].Z == 0f && p2[i].U == 0f && p2[i].V == 0f;
                         for (int i = 0; igual && i < n; i++)
                         {
                             Tarjeta.Vtx u = l[i], v = p[x[i]];

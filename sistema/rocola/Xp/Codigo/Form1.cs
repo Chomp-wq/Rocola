@@ -2346,13 +2346,13 @@ namespace Rocola
             DiscoVivoTic();   // dentro del disco: los minutos de la cola (DiscoVivoGpu.cs)
             AtraccionTic();   // y lo que se hornea para la atraccion, una cosa por vuelta (AtraccionGpu.cs)
 #endif
-            DrainCoverTrash();   // libera carátulas expulsadas (seguro: no hay repintado en curso)
+            RocolaOsParedPrueba(); DrainCoverTrash();   // libera carátulas expulsadas (seguro: no hay repintado en curso)   // ROCOLA OS g4104: (XP) DrainCoverTrash(); — (la 68) solo para probar la pared callada: releer o pasar de pagina en pleno reposo (RocolaOs/RocolaOs.ParedQuieta.cs)
 #if ROCOLA_GPU
             // Con la rocola quieta, se van horneando las casillas de la pagina de al lado: cuando alguien pase
             // de pagina, ya estan listas. El regulador comparte presupuesto de preparacion
             // y subidas, respetando el perfil elegido y el margen real del equipo.
             if (gpuEnabled && albumView != null && albumView.Visible && !attractOn && !searchOpen && !videoOn
-                && transMode == 0 && winMode == 0 && !albumView.Sliding && coverGovernor.BeginBackground(GpuPanel.AhoraMs()))
+                && transMode == 0 && winMode == 0 && !albumView.Sliding && !(gpuPanel != null && gpuPanel.RocolaOsParedCallada) && coverGovernor.BeginBackground(GpuPanel.AhoraMs()))   // ROCOLA OS g4103: (XP) && transMode == 0 && winMode == 0 && !albumView.Sliding && coverGovernor.BeginBackground(GpuPanel.AhoraMs())) — (la 68) ni se hornean en la imagen mientras la pared no se ve
                 albumView.BakeAheadGpu();
 #endif
             PrecalientaUnPoco();   // y las pantallas que al encender no se ven, horneadas antes de que hagan falta

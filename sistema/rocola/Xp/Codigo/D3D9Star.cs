@@ -2493,10 +2493,10 @@ namespace Rocola
             bool canHeavy = (nowMs - lastHeavyMs) >= heavyGapMs;
             // REJILLA POR CELDAS: pedimos las celdas de la pagina y aseguramos (subimos si falta) su textura ANTES
             // de Begin, repartiendo las subidas NUEVAS por cuadro (presupuesto) para no bajar los fps al barrer.
-            gridN = 0;
+            if (!RocolaOsParedCalla()) gridN = 0;   // ROCOLA OS g4100: (XP) gridN = 0; — (la 68) con «ahora suena» abierto del todo la pared va transparente: se arma 1 de cada 30 cuadros (RocolaOs/RocolaOs.ParedQuieta.cs); sin ROCOLA_OS, siempre
             if (CoverControl != null) CoverControl.Begin(AhoraMs(), TopeFpsReal);
             LM(LibroDeCuadros.FPre);
-            if (ShowAlbum && GetGrid != null)
+            if (!RocolaOsParedCallada && ShowAlbum && GetGrid != null)   // ROCOLA OS g4101: (XP) if (ShowAlbum && GetGrid != null) — (la 68) la rejilla que no se ve queda como estaba
             {
                 gridN = GetGrid(gridBuf);
                 LM(LibroDeCuadros.FRejilla); LB(LibroDeCuadros.BPagina); if (libroOn) libro.Celdas = gridN;
@@ -2692,7 +2692,7 @@ namespace Rocola
             // Application.Idle reintentaria a TODA MAQUINA y clavaria un nucleo entero hasta recuperarlo.
             double aheadNow = AhoraMs();
             double uploadMs = gridUploadCost * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-            if (ShowAlbum && GetGridAhead != null && !UiUrgent &&
+            if (!RocolaOsParedCallada && ShowAlbum && GetGridAhead != null && !UiUrgent &&   // ROCOLA OS g4102: (XP) if (ShowAlbum && GetGridAhead != null && !UiUrgent && — (la 68) ni las casillas de la pagina de al lado
                 aheadNow - lastAheadMs >= (CargaTrabajo.Procesadores <= 2 ? 40 : 20) &&
                 (CoverControl != null
                     ? CoverControl.CanStart(gridUploadCost, false, false) && aheadNow - msTrab0 < 28
