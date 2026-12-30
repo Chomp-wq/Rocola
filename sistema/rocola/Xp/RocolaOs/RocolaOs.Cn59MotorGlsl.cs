@@ -27,13 +27,17 @@ uniform sampler3D uF,uD;uniform sampler2D uM;uniform vec3 uSol,uLa;uniform vec4 
 const float R0=6360.;
 // (la 67) lo que no cambia en toda la nube, una vez: el mapa desde donde hay nube (MN), su cuesta y lo que ondula la panza. El paso sin nube en el mapa (casi todos
 // con el cielo despejado) sale en 11 grupos y no en 27: ni mira a que altura va
+// (la 69) la altura, solo donde el mapa dice que hay nube; y la muestra hacia la luz (dens) sin el detalle de cerca, que nunca le toca
 float MN,KN,ON;
-float densm(vec3 p,float h,float lej,vec4 m){float k=clamp((m.r-MN)/KN,0.,1.);
- float y=(h-(m.b-.42)*ON)/mix(mix(.26,1.,k*k*.6+k*.4),1.,uCl.y);if(y>=1.||y<=0.)return 0.;float cu=smoothstep(0.,.07,y)*pow(1.-y,.55),es=smoothstep(0.,.22,y)*smoothstep(1.,.55,y),pr=mix(cu,es,uCl.y);
- float s=texture(uF,vec3((p.xz+uVi*1.06)/4.6,p.y/2.3).xzy).r;float d=s-mix(1.02,mix(.30,.06,uCl.y),sqrt(k)*pr);if(d<=0.)return 0.;
+float densm(vec3 p,float h,float lej,vec4 m){float k=clamp((m.r-MN)/KN,0.,1.),y=(h-(m.b-.42)*ON)/mix(mix(.26,1.,k*k*.6+k*.4),1.,uCl.y),q=0.;
+ if(y-y*y>0.){float cu=smoothstep(0.,.07,y)*pow(1.-y,.55),es=smoothstep(0.,.22,y)*smoothstep(1.,.55,y),pr=mix(cu,es,uCl.y);
+ float s=texture(uF,vec3((p.xz+uVi*1.06)/4.6,p.y/2.3).xzy).r;float d=s-mix(1.02,mix(.30,.06,uCl.y),sqrt(k)*pr);if(d>0.){
  if(lej<1.){float e=texture(uD,(p+vec3(uVi.x*1.12,-uMo,uVi.y))/vec3(.82)).r;d-=(1.-lej)*mix(e,1.-e,clamp(y*2.6,0.,1.))*.24*(1.-.5*uCl.y);}
- return clamp(d*3.4,0.,1.);}
-float dens(vec3 p,float h,float lej){vec4 m=textureLod(uM,(p.xz+uVi)/21.,lej*2.);if(m.r<=MN)return 0.;return densm(p,h,lej,m);}
+ q=clamp(d*3.4,0.,1.);}}return q;}
+float dens(vec3 p,float h){vec4 m=textureLod(uM,(p.xz+uVi)/21.,2.);float a=m.r-MN,k=clamp(a/KN,0.,1.),y=(a>0.?(h-(m.b-.42)*ON):0.)/mix(mix(.26,1.,k*k*.6+k*.4),1.,uCl.y),q=0.;
+ if(y-y*y>0.){float cu=smoothstep(0.,.07,y)*pow(1.-y,.55),es=smoothstep(0.,.22,y)*smoothstep(1.,.55,y),pr=mix(cu,es,uCl.y);
+ float s=texture(uF,vec3((p.xz+uVi*1.06)/4.6,p.y/2.3).xzy).r;q=clamp((s-mix(1.02,mix(.30,.06,uCl.y),sqrt(k)*pr))*3.4,0.,1.);}
+ return q;}
 float alto(float r2,float s){return r2/(R0*s+sqrt(R0*R0*s*s+r2));}
 void main(){vec3 v=mira(uv);if(v.y<.004){o=vec4(0);return;}
  float b=uCl.w,g=uCl.z,t0=alto(b*(b+2.*R0),v.y),t1=alto((b+g)*(b+g+2.*R0),v.y);float L=min(t1-t0,mix(9.,15.,uCl.y));if(t0>95.){o=vec4(0);return;}
@@ -41,8 +45,8 @@ void main(){vec3 v=mira(uv);if(v.y<.004){o=vec4(0);return;}
  vec3 lu=uLa;MN=1.-uCl.x;KN=mix(.36,.5,uCl.y);ON=mix(.10,.34,uCl.y);
  // (la 67) con pocas nubes ninguna pasa de uTo del espesor (RocolaOsCnMotor.TopeNube): los pasos de mas arriba daban cero, y no se dan
  int nn=PASOS;if(uTo<1.){float ba=b+g*uTo;nn=min(PASOS,int(max(0.,alto(ba*(ba+2.*R0),v.y)-t)/st)+2);}
- for(int i=0;i<nn;i++){vec3 p=v*t;float h=p.y+dot(p.xz,p.xz)/(2.*R0)-b,y=h/g,lj=clamp((t-14.)/26.,0.,1.);vec4 m=textureLod(uM,(p.xz+uVi)/21.,lj*2.);if(m.r>MN){float d=densm(vec3(p.x,h,p.z),y,lj,m);
-  if(d>.002){float ta=0.,a=LA,q=0.;for(int j=0;j<LUCES;j++){float w=a*1.15;q+=w*.5;vec3 r=vec3(p.x,h,p.z)+lu*q;ta+=dens(r,r.y/g,1.)*w;q+=w*.5;a*=LR;}
+ for(int i=nn;;){if(i<=0)break;i--;vec3 p=v*t;float lj=clamp((t-14.)/26.,0.,1.);vec4 m=textureLod(uM,(p.xz+uVi)/21.,lj*2.);if(m.r>MN){float h=p.y+dot(p.xz,p.xz)/(2.*R0)-b,y=h/g,d=densm(vec3(p.x,h,p.z),y,lj,m);
+  if(d>.002){float ta=0.,a=LA,q=0.;for(int j=0;j<LUCES;j++){float w=a*1.15;q+=w*.5;vec3 r=vec3(p.x,h,p.z)+lu*q;ta+=dens(r,r.y/g)*w;q+=w*.5;a*=LR;}
    ta*=26.;float E=f0*exp(-ta)+.55*f1*exp(-ta*.38)+.34*f2*exp(-ta*.13);float ex=d*26.*st,tr=exp(-ex),w=T*(1.-tr);
    S+=w*E*(1.-.55*exp(-d*9.)*(1.-smoothstep(.2,.95,c)));A+=w*mix(.30,1.,smoothstep(-.05,.8,y))*mix(1.12,.55,d);B+=w*(1.-smoothstep(0.,.35,y));Z+=w*t;T*=tr;if(T<.012){T=0.;break;}}}
   t+=st;}
@@ -204,7 +208,7 @@ void main(){vec2 U=uv;float ag=uHo-uv.y;
  // de verde, a media manana y a media tarde (con el fondo casi blanco) solo le subia el rojo y salia ROSA
  c=mix(c,max(min(c*vec3(1.,1.035,1.),vec3(1.,1.,.81)),cd*vec3(1.,.95,.78)),sd*(1.-nf));
 #endif
- c+=(hz(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1.);}
+ c+=(hz(gl_FragCoord.xy)-.5)/255.;o=vec4(c,0.);}
 ";
         }
         internal static readonly string VsEstrellas = Ini + Prec + Corr + @"in vec4 e;uniform mat3 uIn;uniform vec4 uCam;uniform vec2 uCen;uniform sampler2D uN;uniform vec4 uS,uAl,uTx;uniform float uTop,uKx,uTa;out vec4 co;
@@ -239,10 +243,11 @@ void main(){co=vec4(0);fo=0.;float m=e.z;float gr=1.-smoothstep(uMs.z-.2,uMs.z+.
         internal const string FsGrandes = Ini + "precision mediump float;in vec4 co;in float fo;uniform float uCf;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;vec2 a=abs(p);if(r>.42&&min(a.x,a.y)>.12)discard;float nu=exp(-r*mix(44.,150.,fo)),fi=mix(26.,62.,fo),cz=exp(-a.x*4.2-a.y*fi*(1.+a.x*1.6))+exp(-a.y*4.2-a.x*fi*(1.+a.y*1.6)),ha=exp(-r*13.),b=1.-r;vec3 c=(co.rgb*(ha*.30+cz)+mix(co.rgb,vec3(dot(co.rgb,vec3(.34))),.55)*nu*2.1)*b*b;o=vec4(min(c.bgr,vec3(1.))*uCf,0.);}\n";
         // la pantalla: la vuelta de antes y la nueva, segun lo que va
         internal const string FsEstira = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uP,uQ;uniform float uK,uBase;uniform vec2 uDy;\nvec3 co(sampler2D t,float y){float e=max(-y,y-1.);if(e<=0.)return texture(t,vec2(uv.x,y)).rgb;y=clamp(y,.002,.998);float w=min(e*8.,.25);vec3 s=vec3(0);for(int i=-4;i<=4;i++)s+=texture(t,vec2(uv.x+float(i)*.25*w,y)).rgb*(5.-abs(float(i)));return s/25.;}\nvoid main(){vec3 c=mix(co(uP,uv.y-uDy.x),co(uQ,uv.y-uDy.y),uK);float ab=1.-smoothstep(uBase-.02,uBase+.035,uv.y);c*=mix(1.,min(1.,.17/max(dot(c,vec3(.3,.55,.15)),.001)),ab);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;o=vec4(c.bgr,1.);}\n";
-        // lo mismo donde no se asoma una orilla (0 <= y <= 1 en las dos vueltas): sin letras sin vidrio debajo, 10 instrucciones por punto; con ellas
-        // (la 60, FsEstiraLetras), 20 y sin saltos; el completo, 25 y dos saltos. Los mismos puntos, uno por uno
-        internal const string FsEstiraSola = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uP,uQ;uniform float uK;uniform vec2 uDy;\nvoid main(){vec3 c=mix(texture(uP,vec2(uv.x,uv.y-uDy.x)).rgb,texture(uQ,vec2(uv.x,uv.y-uDy.y)).rgb,uK);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;o=vec4(c.bgr,1.);}\n";
-        internal const string FsEstiraLetras = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uP,uQ;uniform float uK,uBase;uniform vec2 uDy;\nvoid main(){vec3 c=mix(texture(uP,vec2(uv.x,uv.y-uDy.x)).rgb,texture(uQ,vec2(uv.x,uv.y-uDy.y)).rgb,uK);float ab=1.-smoothstep(uBase-.02,uBase+.035,uv.y);c*=mix(1.,min(1.,.17/max(dot(c,vec3(.3,.55,.15)),.001)),ab);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;o=vec4(c.bgr,1.);}\n";
+        // lo mismo donde no se asoma una orilla (0 <= y <= 1 en las dos vueltas): sin letras sin vidrio debajo, 8 instrucciones por punto; con ellas
+        // (la 60, FsEstiraLetras), 15 y sin saltos; el completo, 25 y dos saltos. Los mismos puntos, uno por uno. (la 69) El cielo se guarda con alfa CERO (el
+        // final de Fc, Degradado e Imagen) y aqui se suma (a.a): no cambia nada, pero asi el compilador de la Radeon junta las cuentas y ahorra 2 y 5
+        internal const string FsEstiraSola = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uP,uQ;uniform float uK;uniform vec2 uDy;\nvoid main(){vec4 a=texture(uP,vec2(uv.x,uv.y-uDy.x)),b=texture(uQ,vec2(uv.x,uv.y-uDy.y));vec3 c=mix(a.rgb,b.rgb,uK);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+a.a)-.5)/255.;o=vec4(c.bgr,1.);}\n";
+        internal const string FsEstiraLetras = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uP,uQ;uniform float uK,uBase;uniform vec2 uDy;\nvoid main(){vec4 a=texture(uP,vec2(uv.x,uv.y-uDy.x)),b=texture(uQ,vec2(uv.x,uv.y-uDy.y));vec3 c=mix(a.rgb,b.rgb,uK);float ab=1.-smoothstep(uBase-.02+a.a,uBase+.035,uv.y);c*=mix(1.,min(1.,.17/max(dot(c,vec3(.3,.55,.15)),.001)),ab);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+a.a)-.5)/255.;o=vec4(c.bgr,1.);}\n";
         // el relampago, sobre lo ya pintado (suma): alumbra la nube por dentro
         internal const string FsRayo = Ini + "precision highp float;precision highp sampler2D;in vec2 uv;out vec4 o;uniform sampler2D uN;uniform vec4 uR;\nvoid main(){vec4 n=texture(uN,(uv-.5)/1.08+.5);float g=n.g/max(n.a,.004);g*=g;vec2 d=(uv-uR.yz)*vec2(uR.w,1.);float ra=exp(-dot(d,d)*9.)*(.25+1.1*g)+.10;vec3 c=vec3(.66,.74,1.)*ra*uR.x*n.a+vec3(.30,.36,.62)*uR.x*.16;o=vec4(c.bgr,0.);}\n";
         // la luna: la textura que ya hornea el programa (fase, relieve, lunas especiales); de dia se suma, de noche casi tapa; la nube la tapa

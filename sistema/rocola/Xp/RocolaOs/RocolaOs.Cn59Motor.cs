@@ -600,7 +600,7 @@ namespace Rocola
                     float hoy = q == 0 ? 150 + (60 - 150) * k : q == 1 ? 178 + (96 - 178) * k : 212 + (156 - 212) * k;
                     p[i * 4 + q] = (byte)(noche + (hoy - noche) * dia);
                 }
-                p[i * 4 + 3] = 255;
+                p[i * 4 + 3] = 0;   // (la 69) el alfa del cielo es CERO: FsEstiraSola y FsEstiraLetras lo suman
             }
             GL.ActiveTexture(GL.TEXTURE0 + 10);
             texVieja = Textura2D(1, n, (int)GL.RGBA, GL.RGBA, GL.UNSIGNED_BYTE, p, GL.CLAMP_TO_EDGE, GL.CLAMP_TO_EDGE, false);
