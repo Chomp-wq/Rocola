@@ -24,6 +24,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Threading;
 using Rocola.Pantalla;
 
 namespace Rocola
@@ -518,6 +519,7 @@ namespace Rocola
                 if (mide) Mide(rnd);
                 // (3) EN LA TARJETA
                 if (gl) EnLaTarjeta(a, si, rnd);
+                if (Array.IndexOf(a, "medir") >= 0) MideCortos(rnd);
             }
             finally { RocolaOsAuroraSuave.Cols = colsAntes; }
             Console.WriteLine("--prueba-aurora-idx: " + bien + " bien, " + mal + " mal");
@@ -564,6 +566,50 @@ namespace Rocola
                     + " -> " + (100.0 * (sB[tandas / 2] - sA[tandas / 2]) / sA[tandas / 2]).ToString("+0;-0", ci) + " %; expandir (solo el camino de siempre) " + tE[tandas / 2].ToString("0.0000", ci) + " ms");
                 Console.WriteLine("      tandas lista: " + string.Join(" ", Array.ConvertAll(tA, x => x.ToString("0.000", ci))) + " | indices: " + string.Join(" ", Array.ConvertAll(tB, x => x.ToString("0.000", ci))));
             }
+        }
+
+        [StructLayout(LayoutKind.Sequential)] private struct HoraCpu { public long S, N; }
+        [DllImport("libc.so.6", EntryPoint = "clock_gettime")] private static extern int RelojCpu(int cual, out HoraCpu t);
+        private static long CpuHilo() { RelojCpu(3, out HoraCpu t); return t.S * 1000000000L + t.N; }
+        // (la 68) «medir»: procesador del hilo por cuadro armando y mandando las dos mallas (la de las lineas, sumando, y otra encima) con puntos de 28
+        // bytes y de 8, alternados en la misma corrida y con 9 ms dormidos entre cuadros (como en la rocola: repitiendo en caliente no se nota)
+        private static void MideCortos(Func<float> rnd)
+        {
+            const int W = 1280, H = 1024, cols = 216, paso = 9, Tandas = 120;
+            object contexto = eglGetCurrentContext() == IntPtr.Zero ? new FueraDePantalla(W, H) : null;
+            DispositivoTarjeta d = new DispositivoTarjeta(IntPtr.Zero, W, H);
+            RocolaOsAuroraSuave.Cols = cols;
+            float[] hs = new float[cols + 1], li = new float[cols + 1], ni = new float[cols + 1]; uint[] cp = new uint[cols + 1], cn = new uint[cols + 1];
+            for (int i = 0; i <= cols; i++) { hs[i] = 60f + 300f * rnd(); li[i] = rnd(); ni[i] = rnd(); cp[i] = (uint)(rnd() * 16777215f); cn[i] = (uint)(rnd() * 16777215f); }
+            float[] e = new float[8]; for (int b = 0; b < 8; b++) e[b] = 0.3f + 0.7f * rnd();
+            int segs = (int)Math.Ceiling((W + 16f) / paso), np = RocolaOsVibraPuntos(segs);
+            Tarjeta.Vtx[] largo = new Tarjeta.Vtx[np + 2], x = new Tarjeta.Vtx[np + 2]; ushort[] idx = new ushort[RocolaOsAuroraVibra.Lineas * segs * 30];
+            RocolaOsPuntoCorto[] corto = new RocolaOsPuntoCorto[np + 2];
+            d.RocolaOsIdxPruebaModo(2, 1);
+            double[] dif = new double[Tandas], u = new double[Tandas], v = new double[Tandas];
+            double t0 = 0;
+            for (int t = -4; t < Tandas; t++)
+                for (int k = 0; k < 2; k++)
+                {
+                    bool cortos = ((t & 1) ^ k) != 0; long suma = 0;
+                    for (int n = 0; n < 16; n++)
+                    {
+                        Thread.Sleep(9); long a = CpuHilo();
+                        int nIdx, nP = RocolaOsVibraArmaIdx(cortos ? x : largo, idx, out nIdx, hs, cp, cn, li, ni, W, H * 0.75f, e, t0 += .016, 1f, paso, 1f, 400f, 1f, -1f, cortos ? corto : null);
+                        d.BeginFrame();
+                        foreach (int mezcla in new[] { 2, 3 })
+                            if (!cortos) d.RocolaOsDrawMeshAddIdx(largo, nP, idx, nIdx / 3, mezcla, true);
+                            else d.RocolaOsDibujaCortos(x, x, GpuPanel.RocolaOsVibraVersionX, corto, nP, idx, nIdx / 3, mezcla);
+                        d.EndFrame();
+                        suma += CpuHilo() - a;
+                    }
+                    if (t >= 0) { if (cortos) v[t] = suma / 16000.0; else u[t] = suma / 16000.0; }
+                }
+            for (int t = 0; t < Tandas; t++) dif[t] = v[t] - u[t];
+            Array.Sort(dif); Array.Sort(u); Array.Sort(v);
+            Console.WriteLine("puntos, us de procesador del hilo por cuadro (" + GL.Texto(GL.RENDERER) + "; medianas de " + Tandas + " tandas; " + np + " puntos por malla, " + (np * 28 / 1024) + " KB contra " + (np * 8 / 1024) + " KB): de 28 bytes " +
+                u[Tandas / 2].ToString("0.0") + ", de 8 bytes " + v[Tandas / 2].ToString("0.0") + ", diferencia por parejas " + dif[Tandas / 2].ToString("0.0") + " (del 25 al 75 %: " + dif[Tandas / 4].ToString("0.0") + " a " + dif[3 * Tandas / 4].ToString("0.0") + ")");
+            d.Dispose(); GC.KeepAlive(contexto);
         }
 
         [DllImport("libEGL.so.1")] private static extern IntPtr eglGetCurrentContext();
