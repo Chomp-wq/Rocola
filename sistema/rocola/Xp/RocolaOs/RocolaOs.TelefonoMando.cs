@@ -361,6 +361,7 @@ namespace Rocola
             codigo = 503; mal = "La rocola no contesta."; despues = null;
             Form1 f = RocolaOs.LaRocola;
             if (f == null) return null;
+            if (cuenta || orden == "api/pedir/buscar" || orden == "GET api/c59/buscar") RocolaOsMedidaLibre.Toco();   // alguien la usa desde el celular (lo que solo lee la pagina cada rato, no): el repaso de la medida se pausa
             RocolaOsTelTurno turno = cuenta && ConTurno(orden) ? RocolaOsTelTurno.Toma() : null;   // (la 68) lo que cambia la fila entra en el orden en que llego
             try
             {

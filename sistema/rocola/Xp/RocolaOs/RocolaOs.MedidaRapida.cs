@@ -76,7 +76,7 @@ namespace Rocola
         private static int pausa;
         internal static bool Pausada { get { return Volatile.Read(ref pausa) > 0; } }
         internal static void Pausa() { Interlocked.Increment(ref pausa); }
-        internal static void Sigue() { Interlocked.Decrement(ref pausa); }
+        internal static void Sigue() { Interlocked.Decrement(ref pausa); RocolaOsMedidaTrabajo.Avisa(); }
         internal const int PausaMaxMs = 30000;   // (por si algo se queda: nunca mas que esto)
         internal static long Pausas;
         internal static void EsperaSiPausa(Func<bool> parar)

@@ -10,7 +10,7 @@
 #   billar hoy sinros spotify relevo respaldo opciones (las del 28-11-2026, los arreglos de CADENA_NUEVA_A.md: eqdueno eqvivo convierte dsee noche
 #   relevo respaldo opciones) y las mejoras del 28-11-2026 (P3, P6, P9, P10; CADENA_NUEVA_A.md «Las mejoras»): a441 nochepareja copias (cuentas) y
 #   a441e noche2 espera copiase (escenas con la rocola de verdad); estimada (cuentas) y estimadae (escena) de la estimacion que aprende (4-12-2026, encargo N);
-#   repaso (U2, 2-12-2026: «medir solo con la rocola callada», escena con la rocola de verdad)
+#   repaso (U2, 2-12-2026; 29-12-2026 «medir solo con la rocola libre», de fabrica encendido; escena con la rocola de verdad)
 #   W (/root/rocola-trabajo/fase11/cadena-nueva/prueba; se rehace), DATOS0 (/root/rocola-trabajo/port/ventanas/datos0, se copia),
 #   FALSO (el Soloist falso compilado de spotify-xp, /root/rocola-trabajo/fase11/spotify-xp/falso; se compila si falta)
 # Cada comprobacion: BIEN o MAL en una linea; al final «TODO BIEN (N comprobaciones)» o cuantas MAL (y sale con 1).
@@ -195,6 +195,7 @@ datos() {   # un disco con dos pistas seguidas (la media partida en dos, 12 s ca
   cp "$M/corto.mp3" "$d/musica/Grupo Prueba/Disco Prueba/01 media.mp3"; cp "$M/corto1b.mp3" "$d/musica/Grupo Prueba/Disco Prueba/02 media.mp3"
   cp "$M/corto2.mp3" "$d/musica/Grupo Fuerte/Disco Fuerte/01 fuerte.mp3"
   cp "$M/ruido.mp3" "$d/musica/Otro Grupo/Ruido/01 ruido.mp3"
+  printf 'medida_solo_callada=0\n' > "$d/rocola_os.txt"   # (la biblioteca medida ANTES de sonar; «solo libre» lo prueba `repaso`)
   echo "$d"
 }
 # escena NOMBRE DATOS SEGUNDOS [VAR=valor...]: cuatro monedas, a los 16 s las cuatro canciones (el doble calidad-prueba), la foto de vivo.txt a
@@ -237,7 +238,7 @@ if [[ " $partes " == *" escena "* ]]; then
   si "escena nueva: sale con 0" test "$(cat $o/salio)" = 0
   si "escena nueva: el repaso de fondo midio las cuatro (rocola_medida_nueva.txt: cabecera y cuatro renglones de la A)" bash -c "[ \$(grep -c '^A	' '$d/rocola_medida_nueva.txt') = 4 ] && head -1 '$d/rocola_medida_nueva.txt' | grep -qx 'ROCOLA-MEDIDA-NUEVA v1'"
   si "escena nueva: la tabla solo trae la ruta y numeros (24 campos: con el mapa de silencios, el zumbido y lo util desde el 28-11-2026)" bash -c "awk -F'\t' 'NR>1 && NF != 24 {bad=1} END {exit bad}' '$d/rocola_medida_nueva.txt'"
-  si "escena nueva: las cuatro sonaron por la cadena A con su medida (la bitacora), las dos del disco con una sola ganancia, la del disco" bash -c "[ \$(grep -F '[cadena_nueva]' '$b' | grep -c '] A .*: ganancia ') = 4 ] && ! grep -F '[cadena_nueva]' '$b' | grep -q 'sin medir' && [ \$(grep -F '[cadena_nueva]' '$b' | grep -c 'media.mp3: ganancia .* (el disco (2 de 2 pistas medidas)') = 2 ] && [ \$(grep -F '[cadena_nueva]' '$b' | grep -c 'medida ') = 2 ]"
+  si "escena nueva: las cuatro sonaron por la cadena A con su medida (la bitacora), las dos del disco con una sola ganancia, la del disco" bash -c "[ \$(grep -F '[cadena_nueva]' '$b' | grep -c '] A .*: ganancia ') = 4 ] && ! grep -F '[cadena_nueva]' '$b' | grep -q 'sin medir' && [ \$(grep -F '[cadena_nueva]' '$b' | grep -c 'media.mp3: ganancia .* (el disco (2 de 2 pistas medidas)') = 2 ] && [ \$(grep -F '[cadena_nueva]' '$b' | grep -F ': ganancia ' | grep -c '(medida ') = 2 ]"
   si "escena nueva: abiertas en coma flotante y sin huecos con LAME" bash -c "grep -F '[cadena_nueva]' '$b' | grep -q 'libmpg123 (coma flotante), sin huecos: LAME'"
   si "escena nueva: vivo.txt dice que suena la nueva" bash -c "grep -q '^cadena_nueva=suena armadas=[1-9]' '$o/vivo.txt'"
   si "escena nueva: el disco entero y la fuerte sonaron a -18 LUFS a 0,5 LU ($(val nueva disco 2) y $(val nueva fuerte 2), ebur128 de ffmpeg)" py "abs($(val nueva disco 2) + 18) <= 0.5 and abs($(val nueva fuerte 2) + 18) <= 0.5"
@@ -267,7 +268,7 @@ fi
 if [[ " $partes " == *" sinros "* ]]; then
   echo "== sinros (sin ROCOLA_OS: la cadena nueva igual, es la unica desde el 28-11-2026; la de XP se borro)"
   # (sin ROCOLA_OS no hay ordenes de prueba: una moneda y PONER dos veces, el primer disco de la pared y su primera cancion, como un cliente)
-  d=$(datos sinros); escena sinros "$d" 62 env -u ROCOLA_OS ROCOLA_PULSA="7:67,7.5:67,16:13,17.5:13"
+  d=$(datos sinros); rm -f "$d/rocola_os.txt"; escena sinros "$d" 62 env -u ROCOLA_OS ROCOLA_PULSA="7:67,7.5:67,16:13,17.5:13"
   b="$d/rocola_os_bitacora.txt"
   si "escena sin ROCOLA_OS: sale con 0, con la medida nueva (rocola_medida_nueva.txt) y las canciones por la cadena nueva (la bitacora)" bash -c "[ \$(cat $W/sinros/salio) = 0 ] && [ -s '$d/rocola_medida_nueva.txt' ] && grep -F '[cadena_nueva]' '$b' | grep -q ': ganancia '"
   si "escena sin ROCOLA_OS: sin rocola_os.txt (lo de Rocola OS sigue apagado: solo el sonido)" test ! -e "$d/rocola_os.txt"
@@ -431,7 +432,7 @@ if [[ " $partes " == *" opciones "* ]]; then
   enc -i "$M/corto2.wav" -c:a libmp3lame -b:a 128k "$M/corto2_128.mp3"
   d=$(datos opciones); cp "$M/corto2_128.mp3" "$d/musica/Grupo Fuerte/Disco Fuerte/01 fuerte.mp3"
   h=$(date +%-H); printf 'noche=1\r\nnoche_desde=%d\r\nnoche_hasta=%d\r\nnoche_pct=80\r\nnoche_graves=0\r\nnoche_corte=0\r\nnoche_madrugada=0\r\n' "$h" $(( (h + 3) % 24 )) > "$d/rocola_config.txt"
-  printf 'agudos_mp3=1\nnoche_desde_min=0\n' > "$d/rocola_os.txt"
+  printf 'agudos_mp3=1\nnoche_desde_min=0\n' >> "$d/rocola_os.txt"
   escena opciones "$d" 62 ROCOLA_OS=cadena_nueva,medida_nueva,calidad-prueba,prueba-andamio
   o=$W/opciones; b="$d/rocola_os_bitacora.txt"
   grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep ': ganancia ' | sed 's/^/   bitacora: /' | cut -c1-300; grep '^cadena_nueva' "$o/vivo.txt" 2>/dev/null | sed 's/^/   vivo: /'
@@ -513,7 +514,8 @@ escena3() {
   ( sleep 40; kill -KILL $p 2>/dev/null ) & local v=$!
   wait $p; echo $? > "$o/salio"; kill $v 2>/dev/null; wait $v 2>/dev/null
 }
-datos3() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d/musica"; cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"; echo "$d"; }
+# (estas escenas necesitan la biblioteca medida ANTES de sonar, sin esperar 20 s de rocola libre: medida_solo_callada=0; «solo libre» lo prueba `repaso`)
+datos3() { local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d/musica"; cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\n' > "$d/rocola_config.txt"; printf 'medida_solo_callada=0\n' > "$d/rocola_os.txt"; echo "$d"; }
 LOS="ROCOLA_OS=cadena_nueva,medida_nueva,copias,calidad-prueba,prueba-andamio"
 if [[ " $partes " == *" a441e "* ]]; then
   echo "== a441e (P6: la rocola de verdad con una de 22,05 kHz partida en dos pistas de un disco y una de 48 kHz: todo sale a 44,1)"
@@ -535,7 +537,7 @@ if [[ " $partes " == *" noche2 "* ]]; then
   d=$(datos3 noche2); mkdir -p "$d/musica/Grupo Cumbia/Cumbias" "$d/musica/Trio/Boleros" "$d/musica/Grupo Prueba/Disco Prueba"
   cp "$MJ/aplastada.mp3" "$d/musica/Grupo Cumbia/Cumbias/01 aplastada.mp3"; cp "$MJ/bolero.mp3" "$d/musica/Trio/Boleros/01 bolero.mp3"; cp "$M/corto.mp3" "$d/musica/Grupo Prueba/Disco Prueba/01 media.mp3"
   h=$(date +%-H); printf 'noche=1\r\nnoche_desde=%d\r\nnoche_hasta=%d\r\nnoche_pct=80\r\nnoche_graves=8\r\nnoche_corte=80\r\nnoche_madrugada=0\r\n' "$h" $(( (h + 3) % 24 )) > "$d/rocola_config.txt"
-  printf 'noche_desde_min=0\n' > "$d/rocola_os.txt"
+  printf 'noche_desde_min=0\n' >> "$d/rocola_os.txt"
   escena3 noche2 "$d" 64 '18:pon Cumbias/01 aplastada.mp3\npon Boleros/01 bolero.mp3\n' -- $LOS
   o=$W/noche2; b="$d/rocola_os_bitacora.txt"
   grep -F '[cadena_nueva]' "$b" 2>/dev/null | grep ': ganancia ' | sed 's/^/   bitacora: /' | cut -c1-340
@@ -620,7 +622,7 @@ EOP
 fi
 
 if [[ " $partes " == *" repaso "* ]]; then
-  echo "== repaso (U2: «Medir canciones solo con la rocola callada»: con la musica sonando el repaso no avanza y la cola SI se mide; apagado, el repaso corre con musica)"
+  echo "== repaso («Medir tu música solo con la rocola libre»: con la musica sonando el repaso no avanza y la cola SI se mide; apagado, el repaso corre con musica)"
   enc -stream_loop 5 -i "$M/disco.wav" -t 125 -c:a libmp3lame -b:a 128k -metadata title="Larga" "$MJ/larga125.mp3"
   LOSR="ROCOLA_OS=cadena_nueva,medida_nueva,medida-repaso,calidad-prueba,prueba-andamio"
   # una larga que suena, una corta en la cola (las dos se miden SIEMPRE) y cinco que nadie pidio (las del repaso), todas de contenido distinto
@@ -628,35 +630,40 @@ if [[ " $partes " == *" repaso "* ]]; then
     cp "$MJ/larga125.mp3" "$d/musica/Grupo Largo/Disco Largo/01 larga.mp3"; cp "$M/corto.mp3" "$d/musica/Grupo Largo/Disco Largo/02 cola.mp3"
     cp "$M/fuerte.mp3" "$d/musica/Grupo Otras/Disco Otras/01 fuerte.mp3"; cp "$M/medio.mp3" "$d/musica/Grupo Otras/Disco Otras/02 medio.mp3"; cp "$M/ruido.mp3" "$d/musica/Grupo Otras/Disco Otras/03 ruido.mp3"
     cp "$M/rango.mp3" "$d/musica/Grupo Otras/Disco Otras/04 rango.mp3"; cp "$M/mpeg2.mp3" "$d/musica/Grupo Otras/Disco Otras/05 mpeg2.mp3"
-    if [ "$2" = 1 ]; then printf 'medida_solo_callada=1\n' > "$d/rocola_os.txt"; fi; echo "$d"; }
+    printf 'medida_solo_callada=%s\n' "$2" > "$d/rocola_os.txt"; echo "$d"; }
   # la rocola de verdad con la tarjeta de prueba y las 4 monedas de siempre, y una foto del estado vivo en cada segundo de SNAPS
+  # (0:174 = un boton de volumen al prender: recien prendida y sin tocar la rocola cuenta como libre, y el repaso se llevaba la corta antes de la primera moneda)
   corre_repaso() {
-    local n="$1" d="$2" seg="$3" snaps="$4"; local o="$W/$n"; mkdir -p "$o/run/rocola-xp/spotify"
+    local n="$1" d="$2" seg="$3" snaps="$4" tope="$5"; local o="$W/$n"; mkdir -p "$o/run/rocola-xp/spotify"
     printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj  file "%s"  registro "%s" }\n' "$AL/libasound_module_pcm_reloj.so" "$o/sonado.raw" "$o/registro.txt" > "$o/alsa.conf"
     ( cd "$d" && exec env ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf \
-        ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_PULSA="2:67,2.5:67,3:67,3.5:67" ROCOLA_CAPTURA_SALE=0 ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 \
+        ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_PULSA="0:174,2:67,2.5:67,3:67,3.5:67" ROCOLA_CAPTURA_SALE=0 ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 \
         $LOSR "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
     local p=$! t=0 k
     sleep 16; printf 'pon Disco Largo/01 larga.mp3\npon Disco Largo/02 cola.mp3\n' > "$o/pxp.tmp"; mv "$o/pxp.tmp" "$o/run/rocola-xp/spotify/prueba-xp"; t=16
     for k in $snaps; do sleep $((k - t)); t=$k; cp "$o/run/rocola-os-prueba-vivo.txt" "$o/vivo-$k.txt" 2>/dev/null; done
-    sleep $((seg - t)); kill -TERM $p 2>/dev/null
+    sleep $((seg - t)); t=$seg
+    # y vivo-fin: cuando ya midio las siete (con la maquina cargada tarda mas), o a los 'tope' segundos
+    while cp "$o/run/rocola-os-prueba-vivo.txt" "$o/vivo-fin.txt" 2>/dev/null; [ "$(nuevas "$o/vivo-fin.txt")0" -lt 70 ] && [ $t -lt $tope ]; do sleep 3; t=$((t + 3)); done
+    kill -TERM $p 2>/dev/null
     ( sleep 40; kill -KILL $p 2>/dev/null ) & local v=$!
     wait $p; echo $? > "$o/salio"; kill $v 2>/dev/null; wait $v 2>/dev/null
   }
   nuevas() { grep -F ' nuevas=' "$1" 2>/dev/null | sed -n 's/.* nuevas=\([0-9]*\).*/\1/p' | head -1; }
   da=$(armar repasosolo 1); db=$(armar repasolibre 0)
-  corre_repaso repasosolo "$da" 225 "60 110 205"; corre_repaso repasolibre "$db" 62 "40 60"
+  corre_repaso repasosolo "$da" 225 "60 110 205" 330; corre_repaso repasolibre "$db" 62 "40 60" 135   # (a los 135 s la larga sigue sonando)
   a=$W/repasosolo; b=$W/repasolibre
   for k in 60 110 205; do echo "   solo callada, a los $k s: nuevas=$(nuevas "$a/vivo-$k.txt") $(grep -o 'repaso_faltan=[0-9-]* [^ ]* solo_callada=[01]' "$a/vivo-$k.txt" 2>/dev/null)"; done
   for k in 40 60; do echo "   sin el mando, a los $k s: nuevas=$(nuevas "$b/vivo-$k.txt") $(grep -o 'repaso_faltan=[0-9-]* [^ ]* solo_callada=[01]' "$b/vivo-$k.txt" 2>/dev/null)"; done
   grep -F '[medida_nueva]' "$da/rocola_os_bitacora.txt" 2>/dev/null | grep -i 'medida al entrar a la cola' | sed 's/^/   bitacora (solo callada): /' | cut -c1-200
   si "repaso: las dos salen con 0 (con SIGTERM)" bash -c "[ \$(cat $a/salio) = 0 ] && [ \$(cat $b/salio) = 0 ]"
-  si "repaso (sin el mando, como hoy): con la musica sonando el repaso midio las cinco que nadie pidio y la cola las dos pedidas (nuevas=$(nuevas "$b/vivo-60.txt"), 7)" test "$(nuevas "$b/vivo-60.txt")" -ge 7
+  si "repaso (sin el mando, como hoy): con la musica sonando el repaso midio las cinco que nadie pidio y la cola las dos pedidas (nuevas=$(nuevas "$b/vivo-fin.txt"), 7)" test "$(nuevas "$b/vivo-fin.txt")" -ge 7
   si "repaso (con el mando): con la larga sonando (a los 110 s: pasaron mas de 60 s de la ultima tecla, la de los 3,5 s, el repaso SOLO esta frenado por la musica) no midio ninguna de las cinco: nuevas=$(nuevas "$a/vivo-110.txt") (solo las dos de la cola)" test "$(nuevas "$a/vivo-110.txt")" = 2
-  # (la larga se mide al armarse para sonar: «[cadena_nueva] A 01 larga.mp3 ... medida»; la corta, que espera en la cola mientras la larga suena, al entrar a ella)
-  si "repaso (con el mando): la cola SI se midio con la musica sonando: la que suena (al armarse) y la corta que espera, «medida al entrar a la cola» en la bitacora" bash -c "grep -F '[cadena_nueva] A 01 larga.mp3' '$da/rocola_os_bitacora.txt' | grep -q 'medida -' && [ \$(grep -F '[medida_nueva]' '$da/rocola_os_bitacora.txt' | grep 'medida al entrar a la cola' | grep -c '02 cola.mp3') = 1 ]"
+  # (la larga y la corta que espera las pide la cola: cada una deja su renglon. Que la larga empiece ya medida o con la estimacion depende de lo rapida que
+  # vaya la maquina: basta que quede medida mientras suena. Que fue con la musica lo dice nuevas=2)
+  si "repaso (con el mando): la cola SI se midio con la musica sonando: la que suena y la corta que espera, «medida al entrar a la cola» en la bitacora" bash -c "[ \$(grep -F '[medida_nueva]' '$da/rocola_os_bitacora.txt' | grep -c 'medida al entrar a la cola en [0-9]* ms: 01 larga.mp3') = 1 ] && [ \$(grep -F '[medida_nueva]' '$da/rocola_os_bitacora.txt' | grep -c 'medida al entrar a la cola en [0-9]* ms: 02 cola.mp3') = 1 ]"
   si "repaso (con el mando): sigue en 2 a los 60 s" test "$(nuevas "$a/vivo-60.txt")" = 2
-  si "repaso (con el mando): cuando acaba la musica y queda callada el repaso corre y mide las cinco (a los 205 s: nuevas=$(nuevas "$a/vivo-205.txt"))" test "$(nuevas "$a/vivo-205.txt")" -ge 7
+  si "repaso (con el mando): cuando acaba la musica y queda callada el repaso corre y mide las cinco (nuevas=$(nuevas "$a/vivo-fin.txt"))" test "$(nuevas "$a/vivo-fin.txt")" -ge 7
   si "repaso: ningun fallo de la medida ni de la cadena en rocola_error.txt (las dos)" bash -c "! grep -q 'Rocola OS: cadena_nueva\|Rocola OS: medida_nueva\|Rocola OS: medida-repaso' '$da/rocola_error.txt' '$db/rocola_error.txt' 2>/dev/null"
 fi
 

@@ -1049,6 +1049,7 @@ namespace Rocola
         private static long recHastaMs; private static string recLado = "";
         private const long RecorridoMs = 30000;
         internal static string ArchivoRecorrido { get { return RocolaOs.Datos("rocola_bocinas_recorrido.txt"); } }
+        internal static bool RecorridoSuena { get { return Interlocked.Read(ref recHastaMs) > Environment.TickCount64; } }
         internal static void EmpiezaRecorrido(string lado) { recLado = lado; recHastaMs = Environment.TickCount64 + RecorridoMs; }
         internal static void ParaRecorrido(Form1 f) { recHastaMs = 0; recLado = ""; try { f.ParaPruebaBocinas(); } catch { } }
         // (hilo de la pantalla, cada segundo) el ruido sigue hasta los 30 s; si empieza algo de musica, se corta
