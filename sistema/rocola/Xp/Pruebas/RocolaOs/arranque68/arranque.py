@@ -126,8 +126,9 @@ def spotify():
     print('== spotify: la pared y los creditos no esperan; al prender, la que se reanuda conserva su turno')
     uri = 'spotify:track:f440d060AAAAAAAAAAAAAA'
     # reabre: la rocola que se reabre (como la 67: la local entra cuando la de Spotify no empieza, ~12 s). prende: recien prendido, la de Spotify primero
-    for nom, sesion, frio in (('reabre', 15, '0'), ('prende', 9, '1'), ('sin-sesion', 100, '1')):
-        r = Rocola('sp-' + nom, ajustes='spotify=1\r\n'); r.primera()
+    # apagada: con spotify_espera=0 no hay turno (nadie lo soltaria y la rocola quedaba callada): como la 67, y devuelve el credito
+    for nom, sesion, frio in (('reabre', 15, '0'), ('prende', 9, '1'), ('sin-sesion', 100, '1'), ('apagada', 100, '1')):
+        r = Rocola('sp-' + nom, ajustes='spotify=1\r\n' + ('spotify_espera=0\r\n' if nom == 'apagada' else '')); r.primera()
         open(r.d + '/rocola_estado_spotify.txt', 'w').write('%s\tDe Spotify\tArtista\tDisco\t60000\t\t\t0\n' % uri)
         vig = r.o + '/vigilante.sh'
         open(vig, 'w').write('#!/bin/bash\n# (el vigilante falso, mas tarde: la sesion llega a los %d s)\nt=0; while [ $t -lt %d ]; do kill -0 $PPID 2>/dev/null || exit 0; sleep 1; t=$((t+1)); done\nexec "%s" "$@"\n' % (sesion, sesion, os.environ['VIGILANTE']))
@@ -149,10 +150,13 @@ def spotify():
             elif 'spotify:track:' in lee(r.o + '/falso.txt') and 'play' in lee(r.o + '/falso.txt'): primero[0] = 'spotify'
             return primero[0] != ''
         espera(algo, 45); cuando = time.time() - r.t0
-        esperado = {'reabre': ('local', 0, 15), 'prende': ('spotify', 8, 17), 'sin-sesion': ('local', 17, 26)}[nom]
+        esperado = {'reabre': ('local', 0, 15), 'prende': ('spotify', 8, 17), 'sin-sesion': ('local', 17, 26), 'apagada': ('local', 0, 17)}[nom]
         si('%s: empieza %s (fue %s a los %.1f s)' % (nom, esperado[0], primero[0], cuando), primero[0] == esperado[0] and esperado[1] <= cuando <= esperado[2], r.bitacora()[-900:])
-        si('%s: los creditos siguen en 7' % nom, re.search(r'^creditos=7\r?$', r.estado(), re.M) is not None, r.estado())
-        si('%s: la otra sigue en la fila' % nom, (uri if esperado[0] == 'local' else r.cancion(1)) in r.estado(), r.estado())
+        if nom == 'apagada':
+            si('apagada: la de Spotify que no puede sonar devuelve su credito (8)', espera(lambda: re.search(r'^creditos=8\r?$', r.estado(), re.M) is not None, 3), r.estado())
+        else:
+            si('%s: los creditos siguen en 7' % nom, re.search(r'^creditos=7\r?$', r.estado(), re.M) is not None, r.estado())
+            si('%s: la otra sigue en la fila' % nom, (uri if esperado[0] == 'local' else r.cancion(1)) in r.estado(), r.estado())
         r.cierra()
 
 def red():
@@ -198,6 +202,20 @@ def infinito():
     espera(lambda: bool(indices()), 40); open(aviso, 'w').close(); r.hasta('catalogo guardado', 30); espera(lambda: any(indices()), 40); v = indices(); r.cierra()
     si('el primero se armo sin catalogo (si no, la prueba no prueba nada)', bool(v) and v[0] == 0, v)
     si('y se rehace con el', any(v), (v, r.bitacora()[-900:]))
+
+def anios():
+    print('== anios: los años acaban de leerse despues de armado el indice del infinito: se rehace UNA vez y no toca lo que suena ni los creditos')
+    r = Rocola('anios', ajustes='spotify=0\r\ninfinito_on=1\r\n'); r.primera()
+    si('la tabla de años quedo guardada', espera(lambda: os.path.exists(r.d + '/rocola_anios.txt'), 1) or (r.abre() and r.hasta('MP3 mirados', 40)), r.bitacora()[-600:]); r.cierra()
+    r.pedir_estado(r.cancion(1)); aviso = r.o + '/ya'
+    r.abre(LD_PRELOAD=retrasa(), RETRASA='@%s:rocola_anios.txt' % aviso)
+    def indices(): return r.bitacora().count('el indice: ')
+    def quieto(): return (re.findall(r'^(sonando=.*?|creditos=\d+)\r?$', r.estado(), re.M), re.findall(r'^cola=.*?\r?$', r.estado(), re.M))
+    espera(lambda: indices() > 0, 40); time.sleep(3); antes = indices(); q = quieto(); leidos = ' canciones con año' in r.bitacora()
+    open(aviso, 'w').close(); r.hasta(' canciones con año', 30); espera(lambda: indices() > antes, 15); time.sleep(5); v = indices(); d = quieto(); r.cierra()
+    si('el indice se armo sin los años (si no, la prueba no prueba nada)', antes == 1 and not leidos, (antes, leidos, r.bitacora()[-900:]))
+    si('se rehace una sola vez', v == 2, (v, r.bitacora()[-900:]))
+    si('lo que suena, la fila y los creditos quedan igual', q == d and 'creditos=3' in q[0], (q, d))
 
 def media():
     print('== media: biblioteca guardada cortada y el catalogo llega mientras se esta leyendo: se vuelve a guardar')

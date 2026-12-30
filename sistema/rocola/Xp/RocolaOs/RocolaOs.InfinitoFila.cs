@@ -122,6 +122,7 @@ namespace Rocola
         private readonly AutoResetEvent rocolaOsInfDespierta = new AutoResetEvent(false);
         private static volatile bool rocolaOsInfParar;
         private int rocolaOsInfIxVer = int.MinValue; private long rocolaOsInfIxMs;
+        private volatile bool rocolaOsInfIxSinAnios;   // (la 68) el ultimo indice se armo antes de acabar de leer los años
         private static long rocolaOsInfPedidasSpotify, rocolaOsInfBuscadas;
 
         // ================================================================== EL LATIDO (cada segundo, en el hilo de la pantalla)
@@ -140,6 +141,13 @@ namespace Rocola
                 else if (RocolaOsTelefonoPedir.Activa) RocolaOs.Apunta(RocolaOsInfFuncion, "«Pedir musica desde el telefono» otra vez encendido: el ∞ sigue como lo dejo el dueno");
             }
             if (!on) { RocolaOsInfQuitaDeLaFila(false, sinF12 ? "«Pedir musica desde el telefono» esta apagado" : "se apago el infinito"); RocolaOsInfTiraPensadas(true); rocolaOsInfIxVer = int.MinValue; return; }
+            // (la 68) el indice se armo sin los años (aun se leian): al llegar se rehace UNA vez, de fondo, y lo pensado con el viejo se tira (una banda de despues
+            // de 2008 podia pasar por el año de su artista). La fila y los creditos no se tocan
+            if (rocolaOsInfIxSinAnios && RocolaOsAnios.Publicado != null)
+            {
+                rocolaOsInfIxSinAnios = false; rocolaOsInfIxVer = int.MinValue; rocolaOsInfRepuesto = null; RocolaOsInfTiraPensadas(false);
+                RocolaOs.Apunta(RocolaOsInfFuncion, "ya se leyeron los años: el indice se rehace");
+            }
             if (startupReadPending || libBuilding) return;
             if (volver) { RocolaOsInfQuitaDeLaFila(false, "faltan de recuperar los creditos y la fila de antes"); return; }
             // 1. LO PAGADO MANDA: lo del infinito que espera delante de algo puesto a mano sale de la fila
@@ -1065,7 +1073,7 @@ namespace Rocola
             RocolaOsInfLeeParecidos(ix);   // (antes del catalogo: sus artistas toman de el su genero, su ano y su pais)
             RocolaOsPgCatalogo cat = RocolaOsPgDescarga.Actual;
             if (cat != null) RocolaOsInfLeeCatalogo(cat.Datos, ix, deGustos);
-            ix.Anios = RocolaOsAnios.Publicado;
+            ix.Anios = RocolaOsAnios.Publicado; rocolaOsInfIxSinAnios = ix.Anios == null;
             InfIndice viejo = rocolaOsInfIx;
             ix.Veces = ped.Veces ?? (viejo != null ? viejo.Veces : null);
             ix.GenCancion = ped.GenCancion ?? (viejo != null ? viejo.GenCancion : null);
