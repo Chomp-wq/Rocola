@@ -36,6 +36,7 @@ namespace Rocola
         internal static int Mirados, ConAnio, ConFecha, EnLaTabla;   // (vivo.txt y las pruebas)
         internal static volatile bool Listo;
         internal static volatile int Version;                        // sube cada vez que se publica
+        internal static volatile int Cambios;                        // (la 68) sube solo si lo publicado trae otras canciones u otros años que lo anterior
         private static readonly bool SinPausa = Environment.GetEnvironmentVariable("ROCOLA_LETRAS_SIN_PAUSA") == "1" || Environment.GetEnvironmentVariable("ROCOLA_ANIOS_SIN_PAUSA") == "1";
 
         internal static Dictionary<string, int> Publicado { get { return Volatile.Read(ref publicado); } }
@@ -224,8 +225,17 @@ namespace Rocola
                 if (FechaDe(x.Dato) != 0) conFecha++;
             }
             EnLaTabla = d.Count; ConFecha = conFecha;
+            bool otra = !Igual(publicado, d);
             Volatile.Write(ref publicado, d);
+            if (otra) Cambios++;   // (despues de publicar: quien lee Cambios y luego Publicado no se queda con la vieja)
             Version++;
+        }
+
+        private static bool Igual(Dictionary<string, int> a, Dictionary<string, int> b)
+        {
+            if (a == null || a.Count != b.Count) return false;
+            foreach (KeyValuePair<string, int> kv in b) { int v; if (!a.TryGetValue(kv.Key, out v) || v != kv.Value) return false; }
+            return true;
         }
 
         // ------------------------------------------------------------------ los marcos de fecha del ID3v2.3 / 2.4

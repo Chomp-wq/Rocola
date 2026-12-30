@@ -217,6 +217,46 @@ def anios():
     si('se rehace una sola vez', v == 2, (v, r.bitacora()[-900:]))
     si('lo que suena, la fila y los creditos quedan igual', q == d and 'creditos=3' in q[0], (q, d))
 
+def anios_una():
+    print('== anios_una: con una sola pensada y «no hay otra que pensar», al llegar los años el indice se rehace ya (no al minuto)')
+    r = Rocola('anios1', carpetas=0, ajustes='spotify=0\r\ninfinito_on=1\r\n'); s = []   # (dos rancheras que el infinito junta: una suena y la otra es la unica que pensar)
+    for artista, titulo, anio in (('Pedro Infante', 'Cien Anos', 1990), ('Vicente Fernández', 'Volver', 1985)):
+        seg = 55 if anio == 1990 else 100
+        d = '%s/musica/%s - Clasico' % (r.d, artista); os.makedirs(d); s.append('%s/01 %s.mp3' % (d, titulo))
+        subprocess.check_call(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=%d:duration=%d' % (anio - 1500, seg), '-ac', '2', '-b:a', '64k',
+                               '-metadata', 'title=' + titulo, '-metadata', 'artist=' + artista, '-metadata', 'genre=Ranchera', '-metadata', 'date=%d' % anio, s[-1]], stdin=subprocess.DEVNULL)
+    r.primera(); r.abre(); r.hasta('canciones con año', 40); r.cierra()
+    r.pedir_estado(s[0]); aviso = r.o + '/ya'
+    r.abre(LD_PRELOAD=retrasa(), RETRASA='@%s:rocola_anios.txt' % aviso)
+    def indices(): return r.bitacora().count('el indice: ')
+    sin = r.hasta('no hay otra que pensar', 30); antes = indices(); time.sleep(1); t = time.time(); open(aviso, 'w').close()
+    ok = espera(lambda: indices() > antes, 12); t = time.time() - t; r.cierra()
+    si('habia una pensada y nada mas que pensar (si no, la prueba no prueba nada)', sin and antes == 1, (sin, antes, r.bitacora()[-900:]))
+    si('el indice se rehace en pocos segundos (%.1f s)' % t, ok and t < 8, r.bitacora()[-900:])
+
+def anios_copia():
+    print('== anios_copia: F5 con musica nueva y los años nuevos aun por leer: el indice se rehace otra vez cuando llegan')
+    r = Rocola('anios2', ajustes='spotify=0\r\ninfinito_on=1\r\n'); r.primera()
+    r.abre(); r.hasta('canciones con año', 40); r.cierra()
+    fuera = r.o + '/Grupo 9 - Disco 9'; os.makedirs(fuera)
+    for k in range(8):
+        subprocess.check_call(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=%d:duration=60' % (900 + k * 20), '-ac', '2',
+                               '-b:a', '64k', '-metadata', 'title=Nueva %d' % k, '-metadata', 'artist=Artista 9', '-metadata', 'date=2020', '%s/0%d Nueva %d.mp3' % (fuera, k, k)], stdin=subprocess.DEVNULL)
+    r.pedir_estado(r.cancion(1)); aviso = r.o + '/ya'; open(aviso, 'w').close()
+    # mientras no este el aviso, el hilo de los años no puede abrir su tabla: lee los MP3 nuevos pero no publica (la biblioteca si se arma)
+    r.abre(LD_PRELOAD=retrasa(), RETRASA='@%s:rocola_anios.txt' % aviso, ROCOLA_PULSA='35:116')
+    def indices(): return r.bitacora().count('el indice: ')
+    r.hasta('canciones con año', 40); base = -1   # (se cuenta desde que el indice con los años de antes ya no cambia: 9 s quieto)
+    for _ in range(3):
+        if base == indices(): break
+        base = indices(); time.sleep(9)
+    os.remove(aviso)
+    shutil.move(fuera, r.d + '/musica/')
+    espera(lambda: indices() > base, 40); time.sleep(5); antes = indices(); leidos = '[nostalgia] 8 MP3 mirados' in r.bitacora()
+    open(aviso, 'w').close(); r.hasta('[nostalgia] 8 MP3 mirados', 40); ok = espera(lambda: indices() > antes, 30); time.sleep(5); v = indices(); r.cierra()
+    si('el indice se rehizo por la musica copiada con los años aun sin publicar (si no, la prueba no prueba nada)', antes == base + 1 and not leidos, (base, antes, leidos, r.bitacora()[-1500:]))
+    si('y al llegar los años se rehace una vez mas', ok and v == antes + 1, (antes, v, r.bitacora()[-1500:]))
+
 def media():
     print('== media: biblioteca guardada cortada y el catalogo llega mientras se esta leyendo: se vuelve a guardar')
     r = Rocola('media', ajustes='spotify=1\r\n'); r.primera(); con_catalogo(r)
