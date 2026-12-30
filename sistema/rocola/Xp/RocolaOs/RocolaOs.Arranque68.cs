@@ -198,11 +198,12 @@ namespace Rocola
             catch { return false; }
         }
         // (hilo de la pantalla) la cabeza de la fila es de Spotify, aun no puede y el turno sigue: nadie se le adelanta (RocolaOsSpEsperaPrimero)
+        // Con «spotify_espera» apagada no hay turno: quien lo suelta va en su latido y la rocola se quedaba callada con lo pagado en la fila
         private bool RocolaOsArr68SuTurno()
         {
             if (!rocolaOsArr68Turno || queue.Count == 0 || !SpEsDeSpotify(queue[0])) return false;
             string no;
-            if (!RocolaOs.Encendida("spotify") || Environment.TickCount64 - rocolaOsArr68Desde >= RocolaOsArr68TurnoSpotifyMs || RocolaOsSpotify.PuedePedir(out no))
+            if (!RocolaOs.Encendida("spotify") || !RocolaOs.Encendida(RocolaOsSpEsperaFuncion) || Environment.TickCount64 - rocolaOsArr68Desde >= RocolaOsArr68TurnoSpotifyMs || RocolaOsSpotify.PuedePedir(out no))
             { rocolaOsArr68Turno = false; return false; }
             return true;
         }
