@@ -210,6 +210,7 @@ namespace Rocola
                 RocolaOsMedidaTrabajo.Permitidos = 1;
 
                 string N(int i) => Path.Combine(carpeta, "n" + i + ".mp3");
+                string R(int i) => Path.Combine(carpeta, "r" + i + ".mp3");
                 RocolaOsMedidaTrabajo.Permitidos = 1; RocolaOsMedidaTrabajo.SueltaMs = 60000;
 
                 Console.WriteLine("== la ultima, a medias: no dice «Todas medidas.»");
@@ -217,6 +218,15 @@ namespace Rocola
                 Es(RocolaOsMedidaTrabajo.EnPausa == 1 && RocolaOsMedidaTrabajo.FaltanPorMedir == 1, "en pausa a media cancion, falta 1", "faltan " + RocolaOsMedidaTrabajo.FaltanPorMedir);
                 libre = true; RocolaOsMedidaTrabajo.Avisa();
                 Es(Lista(N(1)) && Espera(() => RocolaOsMedidaTrabajo.FaltanPorMedir == 0, 3000), "y medida, ninguna");
+
+                Console.WriteLine("== la que mide la cola con la rocola en uso ya no cuenta como que falta");
+                libre = false; Thread.Sleep(300);
+                RocolaOsMedidaTrabajo.Repasa(new List<RocolaOsMedidaTrabajo.Pedido> { Pide(R(1)), Pide(R(2)), Pide(R(3)) });
+                Es(Espera(() => RocolaOsMedidaTrabajo.FaltanPorMedir == 3, 5000), "tres por medir", "faltan " + RocolaOsMedidaTrabajo.FaltanPorMedir);
+                RocolaOsMedidaTrabajo.PideYa(Pide(R(2)));
+                Es(Lista(R(2)) && Espera(() => RocolaOsMedidaTrabajo.FaltanPorMedir == 2, 3000) && !libre, "pedida la segunda: faltan 2, sin esperar a quedar libre", "faltan " + RocolaOsMedidaTrabajo.FaltanPorMedir);
+                libre = true; RocolaOsMedidaTrabajo.DespiertaFondo();
+                Es(Lista(R(1)) && Lista(R(3)) && Espera(() => RocolaOsMedidaTrabajo.FaltanPorMedir == 0, 3000), "las otras dos, al quedar libre");
 
                 Console.WriteLine("== la piden justo cuando el repaso la toma");
                 ManualResetEventSlim tomada = new ManualResetEventSlim(false);

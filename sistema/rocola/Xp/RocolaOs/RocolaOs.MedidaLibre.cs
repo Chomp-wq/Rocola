@@ -186,6 +186,18 @@ namespace Rocola
             foreach (Pedido d in devueltas) { int i = DondeSigue(d); if (i >= 0) fondo.RemoveAt(i); }
             foreach (Trozo t in enMano) t.EnLista = DondeSigue(t.P) >= 0;
         }
+        // (30-12-2026) LA QUE MIDIO LA COLA sale de lo que le falta al repaso: con musica el repaso no avanza y «Faltan N canciones por medir» la seguia
+        // contando hasta quedar libre. (La que el repaso tiene en la mano no se toca: la descuenta el al dejarla, Deja.)
+        private static void QuitaMedida(Pedido p)
+        {
+            if (!(RocolaOsMedidaTabla.Cruda(p.Ruta, p.Cadena) is RocolaOsMedidaNueva m) || m.Alg != RocolaOsMedidaNueva.Algoritmo || RocolaOsFichas.Valida(p.Ruta) == null) return;
+            lock (cerrojo)
+            {
+                if (enMano.Exists(t => Misma(t.P, p))) return;
+                int i = DondeSigue(p); if (i >= 0) fondo.RemoveAt(i);
+                for (LinkedListNode<Pedido> d = devueltas.First; d != null; d = d.Next) if (Misma(d.Value, p)) { devueltas.Remove(d); break; }
+            }
+        }
         // el hilo deja su cancion: medida o soltada, sale de la lista (si venia otra vez) y la soltada vuelve a la fila
         private static void Deja(Trozo t, bool hecho)
         {

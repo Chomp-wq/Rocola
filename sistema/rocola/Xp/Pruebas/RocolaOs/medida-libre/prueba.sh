@@ -18,6 +18,9 @@ for i in 1 2 3 4 5 6; do
   ffmpeg -nostdin -v error -f lavfi -i "anoisesrc=r=44100:d=100:seed=55$i:a=0.2:c=pink" -f lavfi -i "sine=frequency=$((400 + i * 71)):sample_rate=44100:duration=100" \
     -filter_complex amix=inputs=2 -ac 2 -b:a 192k "$W/musica/q$i.mp3" || exit 1
 done
+for i in 1 2 3; do   # (cortas: solo para la cuenta de las que faltan)
+  ffmpeg -nostdin -v error -f lavfi -i "anoisesrc=r=44100:d=30:seed=33$i:a=0.2:c=pink" -ac 2 -b:a 192k "$W/musica/r$i.mp3" || exit 1
+done
 if [ -d "$BIN" ]; then PROG="dotnet $BIN/rocola-xp.dll"; [ -f "$BIN/rocola-xp.dll" ] || PROG="$BIN/rocola-xp"; else PROG="$BIN"; fi
 [ "${SOLO:-}" = entera ] || ROCOLA_OS=1 ROCOLA_DATOS="$W/datos" ROCOLA_RUN="$W/run" TMPDIR="$W/tmp" ROCOLA_PANTALLA=fuera:64x64 ROCOLA_ALSA=null \
   timeout 170 taskset -c ${CPUS:-0,1} $PROG --prueba-medida-libre "$W/musica"; r=$?

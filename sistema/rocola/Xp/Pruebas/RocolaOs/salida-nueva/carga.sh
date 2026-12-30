@@ -46,7 +46,7 @@ fi
 for v in $vueltas; do
   o=$W/$v; d=$o/datos; rm -rf "$o"; mkdir -p "$o/run" "$d"
   cp "$DATOS0/rocola_teclas.txt" "$d/"; cp -r "$M" "$d/musica"
-  printf 'spotify=0\nsalida_nueva-prueba=1\nsalida_nueva_bufer_ms=%s\n' "$BUFER" > "$d/rocola_os.txt"
+  printf 'spotify=0\nmedida_solo_callada=0\nsalida_nueva-prueba=1\nsalida_nueva_bufer_ms=%s\n' "$BUFER" > "$d/rocola_os.txt"
   printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj  file "/dev/null"  registro "%s" }\n' "$AC/libasound_module_pcm_reloj.so" "$o/registro.txt" > "$o/alsa.conf"
   tr=""; [ "$v" = sin ] && tr=0
   # las flechas (derecha e izquierda) cada 0,4 s desde los 12 s, y 8 monedas a los 4 s

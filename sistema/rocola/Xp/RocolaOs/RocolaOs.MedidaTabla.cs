@@ -445,7 +445,7 @@ namespace Rocola
             {
                 Pedido p;
                 bool algo = false;
-                while (!parar && cola.TryDequeue(out p)) { algo = true; colaMidiendo = 1; RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); Form1.RocolaOsConvertidaPideCola(p.Ruta, delegate { return parar; }); Uno(p, true); }   // (la 55, MR: mientras la medida rapida trabaja, espera; 29-12-2026: y el repaso espera a la cola)
+                while (!parar && cola.TryDequeue(out p)) { algo = true; colaMidiendo = 1; RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); Form1.RocolaOsConvertidaPideCola(p.Ruta, delegate { return parar; }); Uno(p, true); QuitaMedida(p); }   // (la 55, MR: mientras la medida rapida trabaja, espera; 29-12-2026: y el repaso espera a la cola)
                 if (colaMidiendo != 0) { colaMidiendo = 0; Avisa(); }
                 RocolaOsMedidaNueva v;
                 while (Vivas.TryDequeue(out v)) { if (VivaVale(v)) RocolaOsMedidaTabla.Pon(v); algo = true; }
