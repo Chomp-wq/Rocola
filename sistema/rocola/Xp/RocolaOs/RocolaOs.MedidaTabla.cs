@@ -759,16 +759,17 @@ namespace Rocola
                 // (55, TEA) la tecnica 25: el tono de la cancion, de paso, si aun no esta en su tabla
                 long tl = 0, tc = 0, te = 0; RocolaOsTonoAcum tono = null;
                 if (RocolaOsTecnicas.TonoNuevo && RocolaOsMedidaTabla.Sello(ruta, out tl, out tc, out te) && !RocolaOsTonoTabla.Tiene(ruta)) { tono = new RocolaOsTonoAcum(r.Tasa); ent.Tono = tono; }
-                ISampleProvider x = RocolaOsNucleo(r, ent, zumbidoHz);
+                ISampleProvider x = RocolaOsNucleo(r, RocolaOsTanda68.Puesta ? new RocolaOsTanda68(ent) : ent, zumbidoHz);   // (la 68: por tandas, RocolaOs.MedidaTanda.cs)
                 RocolaOsMedidor med = new RocolaOsMedidor(r.Tasa);
-                float[] b = RocolaOsMesaMedida.F(RocolaOsMideBloque);
+                int bloques = RocolaOsTanda68.Puesta ? RocolaOsTanda68.Bloques : 1;
+                float[] b = RocolaOsMesaMedida.F(bloques * RocolaOsMideBloque);
                 int n, vueltas = 0;
                 bool puedeSaltar = cruda != null && cruda.PuedeSaltar, solo = false;
                 while ((n = x.Read(b, 0, b.Length)) > 0)
                 {
-                    if (!solo) med.Procesa(b, 0, n);
+                    if (!solo) for (int o = 0; o < n; o += RocolaOsMideBloque) med.Procesa(b, o, Math.Min(RocolaOsMideBloque, n - o));   // (el medidor, de bloque en bloque como siempre)
                     if (puedeSaltar && !solo && cruda.SegundaSegura()) { x = ent; solo = cruda.Saltada = true; }   // (la 64: RocolaOsMedidaCruda)
-                    if ((++vueltas & 3) == 0 && cancela != null && cancela()) return null;
+                    if ((++vueltas & (bloques > 1 ? 0 : 3)) == 0 && cancela != null && cancela()) return null;
                 }
                 RocolaOsMedidaNueva m = new RocolaOsMedidaNueva();
                 med.Cierra(m);
