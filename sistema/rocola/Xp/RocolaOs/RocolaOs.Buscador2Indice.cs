@@ -49,6 +49,7 @@ namespace Rocola
 
     internal sealed partial class B2Indice
     {
+        internal int FamaVer;   // (la 67, tercera vuelta) sube con cada fama nueva (los dos arreglos de Fama se turnan: cual es no dice si cambio)
         internal const int MaxQ = 8, MaxCampo0 = 30, MaxCampo1 = 12, MaxCampo2 = 10, MaxCampo3 = 8;
         internal static readonly double[] PesoCampo = { 1.0, 0.9, 0.6, 0.55 };   // nombre, artista, disco, genero
 
@@ -416,9 +417,9 @@ namespace Rocola
 
         // LA BUSQUEDA (motor.js busca): las cosas que casan, puntuadas, sin lo dudoso, y lo que hace falta de ellas
         //   topK: cuantas de las mejores se piden en orden; todos: si se pide la lista de todas las que casaron
-        internal B2Analisis Busca(B2Consulta c, int topK, bool todos, int soloTipo = -1, int aparte = -1, int topAparte = 0)   // (la 65) soloTipo: las mejores solo de ese tipo (el filtro)
+        internal B2Analisis Busca(B2Consulta c, int topK, bool todos, int soloTipo = -1, int aparte = -1, int topAparte = 0, bool suya = false)   // (la 65) soloTipo: las mejores solo de ese tipo (el filtro)
         {
-            lock (Cerrojo) { Func<int[]> ly = (origen ?? this).LugaresYa; lugares = ly != null ? ly() : null; try { return BuscaYa(c, topK, todos, soloTipo, aparte, topAparte); } finally { lugares = null; } }
+            lock (Cerrojo) { Func<int[]> ly = (origen ?? this).LugaresYa; lugares = ly != null ? ly() : null; try { B2Analisis r = BuscaYa(c, topK, todos, soloTipo, aparte, topAparte); if (suya && r.NTodos > 0) r.Todos = r.Todos.AsSpan(0, r.NTodos).ToArray(); return r; } finally { lugares = null; } }
         }
         private B2Analisis BuscaYa(B2Consulta c, int topK, bool todos, int soloTipo, int aparte, int topAparte)
         {

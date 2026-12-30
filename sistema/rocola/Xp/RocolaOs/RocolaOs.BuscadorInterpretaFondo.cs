@@ -19,19 +19,19 @@ namespace Rocola
     {
         internal const int QuietoMs = 150;   // cuanto tiene que llevar quieto lo escrito antes de interpretarlo (la posa es a los 220)
         private static readonly object cj = new object();
-        private static string pedido; private static long pedidoMs;
+        private static string pedido; private static long pedidoMs; private static Action<string> pedidoAvisa;
         private static Thread hilo;
         internal static long Pedidos, Hechos;   // (las pruebas y la medida)
 
         // lo escrito acaba de cambiar (o la respuesta de Spotify llego): que se interprete cuando lleve QuietoMs quieto (0: ya)
-        internal static void Pide(string escrito, int esperaMs)
+        internal static void Pide(string escrito, int esperaMs, Action<string> avisa = null)
         {
             if (escrito == null || !RocolaOs.Activo || !RocolaOsBuscador2.Activa || RocolaOsBuscador2.Local == null) return;
             string t = escrito.Trim();
             if (t.Length == 0) return;
             lock (cj)
             {
-                pedido = t; pedidoMs = Environment.TickCount64 + Math.Max(0, esperaMs);
+                pedido = t; pedidoMs = Environment.TickCount64 + Math.Max(0, esperaMs); pedidoAvisa = avisa;
                 Pedidos++;
                 if (hilo == null) hilo = RocolaOs.Hilo("buscador-interpreta", ThreadPriority.Normal, Corre);
                 Monitor.Pulse(cj);
@@ -41,7 +41,7 @@ namespace Rocola
         {
             while (true)
             {
-                string q;
+                string q; Action<string> avisa;
                 lock (cj)
                 {
                     while (true)
@@ -51,10 +51,11 @@ namespace Rocola
                         if (falta > 0) { Monitor.Wait(cj, (int)Math.Min(falta, 1000)); continue; }   // (otra tecla mueve el plazo: se vuelve a mirar)
                         break;
                     }
-                    q = pedido; pedido = null;
+                    q = pedido; pedido = null; avisa = pedidoAvisa; pedidoAvisa = null;
                 }
                 try { RocolaOsBuscador2.Interpreta(q); Interlocked.Increment(ref Hechos); }
                 catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "interpretar de antemano", ex); }
+                if (avisa != null) avisa(q);
             }
         }
     }
@@ -62,11 +63,31 @@ namespace Rocola
     public partial class Form1
     {
         // g981 (Form1.Biblioteca.cs, AlTeclearBusqueda): una tecla que NO se posa en el acto (ya = false): lo escrito se interpreta de antemano, a los 150 ms sin otra
-        private void RocolaOsInterpretaAdelanta(bool ya)
+        // (la 67, tercera vuelta) LA TECLA TRAS UNA PAUSA (ya = true, las flechas de la rocola) TAMPOCO BUSCA EN LA PANTALLA: se le pide al hilo y lo escrito se posa en cuanto acaba
+        // (o a los RocolaOsPosaTope ms, si tarda: entonces lo busca la pantalla, como antes). Mientras, se ve la letra puesta y la lista de antes, igual que al teclear deprisa.
+        // Devuelve lo que vale «ya» en AlTeclearBusqueda.
+        private const int RocolaOsPosaTope = 120;
+        private bool RocolaOsPosaSuelta { get { return posaTimer != null && posaTimer.Interval == RocolaOsPosaTope; } }   // la ultima tecla llego tras una pausa y espera (o espero) al hilo: no es de una tanda (BuscadorEspera.cs: cuanto se tarda en preguntar a Spotify)
+        private bool RocolaOsInterpretaAdelanta(bool ya)
         {
-            if (ya || searchOverlay == null || !searchOverlay.Nuevo || !rocolaOsB2Listo) return;
-            if (!RocolaOsSpotifyCatalogoVa && !RocolaOsSugerencias.Activa) return;   // (sin Spotify ni sugerencias nadie le pregunta a Interpreta)
+            if (posaTimer != null && posaTimer.Interval != PosarMs) posaTimer.Interval = PosarMs;
+            if (searchOverlay == null || !searchOverlay.Nuevo || !rocolaOsB2Listo) return ya;
+            if (!RocolaOsSpotifyCatalogoVa && !RocolaOsSugerencias.Activa) return ya;   // (sin Spotify ni sugerencias nadie le pregunta a Interpreta)
+            RocolaOsB2Fama(rocolaOsB2Ix, false);   // (antes de que el hilo busque, con las cuentas de ahora, como al buscar en la pantalla; si no, sugeria con las de antes y la pantalla buscaba otra vez)
+            if (ya)
+            {
+                string q = searchOverlay.Escrito ?? "";
+                if (posaTimer == null || q.Length == 0 || q == searchOverlay.Query || q.Trim().Length != q.Length || searchOverlay.ModoAtajo != null || searchOverlay.RocolaOsPosaAqui) return ya;   // (un atajo o una sugerencia: en el acto, como siempre)
+                posaTimer.Interval = RocolaOsPosaTope;
+                RocolaOsInterpretaFondo.Pide(q, 0, t => RocolaOs.Encarga("buscador:posa", delegate
+                {
+                    if (!searchOpen || searchOverlay == null || searchOverlay.Escrito != t || !posaTimer.Enabled || posaTimer.Interval != RocolaOsPosaTope) return;   // (ya hay otra letra, ya se poso o se cerro)
+                    posaTimer.Stop(); searchOverlay.PosaConsulta();
+                }));
+                return false;
+            }
             RocolaOsInterpretaFondo.Pide(searchOverlay.Escrito, RocolaOsInterpretaFondo.QuietoMs);
+            return ya;
         }
     }
 }

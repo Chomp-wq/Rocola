@@ -159,6 +159,7 @@ namespace Rocola
                 return false;
             }
             // PONER en el renglon elegido
+            internal bool RocolaOsPosaAqui;
             internal bool RocolaOsSugPone()
             {
                 if (!EnSug) return false;
@@ -176,7 +177,7 @@ namespace Rocola
                 string texto = f.Texto;
                 SaleDeSug();
                 Escrito = texto;
-                if (OnTecleo != null) OnTecleo();
+                RocolaOsPosaAqui = true; try { if (OnTecleo != null) OnTecleo(); } finally { RocolaOsPosaAqui = false; }   // (la 67, tercera vuelta: se posa aqui mismo, sin pasar por el hilo)
                 PosaConsulta();
                 sugConsultaDeEntrada = (Query ?? "").Trim();
                 if (CartasTotales() > 0) { FocusResults = true; SelResult = 0; AjustaScroll(); }

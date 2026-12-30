@@ -96,7 +96,7 @@ namespace Rocola
                 if (!asiSeLlama && !RocolaOsO65Artista(c.Texto, false))
                 {
                     B2Consulta c2 = RocolaOsBuscador2.Prepara(limpio);
-                    if (!c2.Vacio) { c = c2; an = ix.Busca(c2, RocolaOsB2Pide, true); p.Pref = tipo; p.Q = c2.Texto; p.ParaSpotify = c2.Texto; }
+                    if (!c2.Vacio) { c = c2; an = ix.Busca(c2, RocolaOsB2Pide, true, -1, -1, 0, true); p.Pref = tipo; p.Q = c2.Texto; p.ParaSpotify = c2.Texto; }
                 }
             }
             if (p.Pref < 0) RocolaOsO65DosNombres(p, ix, c, an);
@@ -201,7 +201,7 @@ namespace Rocola
                 B2Consulta c2 = RocolaOsBuscador2.Prepara(string.Join(" ", u));
                 if (c2.Vacio) continue;
                 RocolaOsO65DosNombres(p, ix, c2, B2Analisis.Vacio);
-                if (p.Dos) { c = c2; an = ix.Busca(c2, RocolaOsB2Pide, true); return; }
+                if (p.Dos) { c = c2; an = ix.Busca(c2, RocolaOsB2Pide, true, -1, -1, 0, true); return; }
             }
             // si no, y no hay ni a medias: lo tuyo con las demas (Spotify sigue preguntando por lo escrito)
             if (an.Total > 0) return;
@@ -211,7 +211,7 @@ namespace Rocola
                 t.Remove(quitar[i]);
                 B2Consulta c2 = RocolaOsBuscador2.Prepara(string.Join(" ", t));
                 if (c2.Vacio || c2.Texto.Length < 3) return;
-                B2Analisis a2 = ix.Busca(c2, RocolaOsB2Pide, true);
+                B2Analisis a2 = ix.Busca(c2, RocolaOsB2Pide, true, -1, -1, 0, true);
                 if (a2.Total == 0) continue;
                 for (int k = 0; k < a2.Top.Length; k++) a2.Top[k].Faltan = true;
                 c = c2; an = a2;

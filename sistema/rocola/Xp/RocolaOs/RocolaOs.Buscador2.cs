@@ -106,7 +106,7 @@ namespace Rocola
         internal static B2Indice Catalogo { get { return Volatile.Read(ref cat); } }
         internal static B2Indice Aprendido { get { return Volatile.Read(ref apr); } }
         private static int generacion;       // sube cada vez que cambia algun indice: lo recordado de Interpreta ya no vale
-        internal static void PonLocal(B2Indice ix) { Volatile.Write(ref local, ix); Interlocked.Increment(ref generacion); }
+        internal static void PonLocal(B2Indice ix) { Volatile.Write(ref local, ix); Interlocked.Increment(ref generacion); Volatile.Write(ref hecha, null); }
         internal static void PonCatalogo(B2Indice ix) { Volatile.Write(ref cat, ix); Interlocked.Increment(ref generacion); }
         internal static void PonAprendido(B2Indice ix) { Volatile.Write(ref apr, ix); Interlocked.Increment(ref generacion); }
         // (2-12-2026, R5) la generacion lleva ademas «lo de Spotify no va a contestar» (sin red o frenada): al cambiar, lo recordado de Interpreta y los paneles de sugerencias ya no valen
@@ -224,6 +224,27 @@ namespace Rocola
             return r;
         }
 
+        // LO TUYO, YA BUSCADO (la 67, tercera vuelta): la lista del buscador (RocolaOsBuscador2Calcula) e Interpreta buscan lo MISMO escrito en el MISMO indice. El primero de los
+        // dos que lo hace lo deja aqui y el otro lo toma: vale solo con el mismo indice, la misma fama (su NUMERO: el arreglo se reusa y vuelve a ser el mismo con otras cuentas), la
+        // misma generacion y lo mismo escrito ya limpio y con apodo (es todo lo que mira la busqueda: el espacio del final no busca otra vez). La copia de «Todos» es suya (el arreglo
+        // del indice se reusa en la busqueda siguiente).
+        internal sealed class B2Hecha { internal B2Indice Ix; internal int Fama, Gen; internal string Limpio, Texto; internal B2Analisis An; }
+        internal static bool PruebaSinHecha; internal static B2Hecha PruebaHecha { get { return Volatile.Read(ref hecha); } }   // (--prueba-bus69: como la 67, cada quien busca lo suyo)
+        private static B2Hecha hecha; private static readonly object cerrojoHecha = new object();
+        internal static B2Analisis BuscaLoTuyo(B2Indice ix, B2Consulta c, int pide)
+        {
+            if (PruebaSinHecha) return ix.Busca(c, pide, true, -1, -1, 0, true);
+            lock (cerrojoHecha)   // (dos hilos con lo mismo a la vez: el segundo espera al primero y toma lo suyo, en vez de buscarlo detras)
+            {
+                int gen = Generacion, fama = Volatile.Read(ref ix.FamaVer);
+                B2Hecha y = Volatile.Read(ref hecha);
+                if (y != null && ReferenceEquals(y.Ix, ix) && y.Fama == fama && y.Gen == gen && y.Limpio == c.Limpio && y.Texto == c.Texto) return y.An;
+                B2Analisis a = ix.Busca(c, pide, true, -1, -1, 0, true);
+                if (Volatile.Read(ref ix.FamaVer) == fama) Volatile.Write(ref hecha, new B2Hecha { Ix = ix, Fama = fama, Limpio = c.Limpio, Texto = c.Texto, Gen = gen, An = a });
+                if (!ReferenceEquals(Local, ix)) Volatile.Write(ref hecha, null);   // (la biblioteca se rehizo mientras buscaba: que lo guardado no deje vivo el indice viejo)
+                return a;
+            }
+        }
         private static B2Interpretacion InterpretaYa(string escrito)
         {
             B2Consulta c = Prepara(escrito);
@@ -237,7 +258,7 @@ namespace Rocola
                 if (ixs[i] == null) continue;
                 if (i > 0 && soloBiblioteca) continue;   // (R5) sin la API de Spotify, ni el catalogo abierto ni lo aprendido de Spotify: llevarian a algo que no se puede abrir
                 if (i == 1 && c.Texto.Length < MinCatalogo) continue;   // (una o dos letras en el catalogo entero casan con decenas de miles: no sirve para sugerir y tarda)
-                B2Analisis a = ixs[i].Busca(c, 0, false);
+                B2Analisis a = i == 0 && !PruebaSinHecha ? BuscaLoTuyo(ixs[0], c, Form1.RocolaOsB2Pide) : ixs[i].Busca(c, 0, false);
                 if (a.HayMejor) an.Add(a);
             }
             if (an.Count == 0) return r;

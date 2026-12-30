@@ -262,7 +262,7 @@ namespace Rocola
                 else f[i] = d >= 0 ? RocolaOsB2Pop(artistaN[d] / 2 + artistaSem[d]) : 0f;
             }
             float[] retirado = ix.Fama;
-            ix.Fama = f;
+            Interlocked.Increment(ref ix.FamaVer); ix.Fama = f; Interlocked.Increment(ref ix.FamaVer);   // (antes y despues: lo buscado a media fama no se guarda, RocolaOsBuscador2.BuscaLoTuyo)
             rocolaOsB2FamaHuella = huella; rocolaOsB2FamaHechaIx = ix;
             if (retirado != null && !ReferenceEquals(retirado, f)) { rocolaOsB2FamaOtro = retirado; rocolaOsB2FamaDe = ix; rocolaOsB2FamaRetiroMs = ahora; }
         }
@@ -281,7 +281,7 @@ namespace Rocola
                 B2Consulta c = RocolaOsBuscador2.Prepara(query);
                 if (c.Vacio) return false;
                 RocolaOsB2Fama(ix, false);
-                B2Analisis an = ix.Busca(c, RocolaOsB2Pide, true);
+                B2Analisis an = RocolaOsBuscador2.BuscaLoTuyo(ix, c, RocolaOsB2Pide);   // (la 67, tercera vuelta) si el hilo «buscador-interpreta» ya lo busco, eso mismo
                 RocolaOsPlan65 plan = null;
                 if (RocolaOsO65Va) plan = RocolaOsO65Planea(query, ix, ref c, ref an);   // (la 65) palabras de tipo y dos nombres (RocolaOs.Orden65.cs)
                 rocolaOsO65Plan = plan;

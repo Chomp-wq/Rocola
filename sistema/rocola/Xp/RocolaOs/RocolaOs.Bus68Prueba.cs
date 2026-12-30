@@ -22,7 +22,7 @@ namespace Rocola
 #pragma warning disable CA2255
         [ModuleInitializer]
 #pragma warning restore CA2255
-        internal static void Registra() { RocolaOsOrdenes.ConHilos("--prueba-bus68", Form1.RocolaOsBus68Probar); }
+        internal static void Registra() { RocolaOsOrdenes.ConHilos("--prueba-bus68", Form1.RocolaOsBus68Probar); RocolaOsOrdenes.ConHilos("--prueba-bus69", Form1.RocolaOsBus69Probar); }
     }
 
     public partial class Form1
