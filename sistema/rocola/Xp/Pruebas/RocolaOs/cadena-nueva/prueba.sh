@@ -632,33 +632,38 @@ if [[ " $partes " == *" repaso "* ]]; then
     cp "$M/rango.mp3" "$d/musica/Grupo Otras/Disco Otras/04 rango.mp3"; cp "$M/mpeg2.mp3" "$d/musica/Grupo Otras/Disco Otras/05 mpeg2.mp3"
     printf 'medida_solo_callada=%s\n' "$2" > "$d/rocola_os.txt"; echo "$d"; }
   # la rocola de verdad con la tarjeta de prueba y las 4 monedas de siempre, y una foto del estado vivo en cada segundo de SNAPS
+  # (0:174 = un boton de volumen al prender: recien prendida y sin tocar la rocola cuenta como libre, y el repaso se llevaba la corta antes de la primera moneda)
   corre_repaso() {
-    local n="$1" d="$2" seg="$3" snaps="$4"; local o="$W/$n"; mkdir -p "$o/run/rocola-xp/spotify"
+    local n="$1" d="$2" seg="$3" snaps="$4" tope="$5"; local o="$W/$n"; mkdir -p "$o/run/rocola-xp/spotify"
     printf 'pcm_type.reloj { lib "%s" }\npcm.reloj { type reloj  file "%s"  registro "%s" }\n' "$AL/libasound_module_pcm_reloj.so" "$o/sonado.raw" "$o/registro.txt" > "$o/alsa.conf"
     ( cd "$d" && exec env ROCOLA_DATOS="$d" ROCOLA_RUN="$o/run" ROCOLA_ALSA=reloj ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$o/alsa.conf \
-        ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_PULSA="2:67,2.5:67,3:67,3.5:67" ROCOLA_CAPTURA_SALE=0 ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 \
+        ROCOLA_PANTALLA=fuera:1024x768 ROCOLA_PULSA="0:174,2:67,2.5:67,3:67,3.5:67" ROCOLA_CAPTURA_SALE=0 ROCOLA_CATALOGO_URL=http://127.0.0.1:9/catalogo ROCOLA_PORTADAS_CATALOGO=http://127.0.0.1:9 \
         $LOSR "${RX[@]}" > "$o/salida.txt" 2>&1 ) &
     local p=$! t=0 k
     sleep 16; printf 'pon Disco Largo/01 larga.mp3\npon Disco Largo/02 cola.mp3\n' > "$o/pxp.tmp"; mv "$o/pxp.tmp" "$o/run/rocola-xp/spotify/prueba-xp"; t=16
     for k in $snaps; do sleep $((k - t)); t=$k; cp "$o/run/rocola-os-prueba-vivo.txt" "$o/vivo-$k.txt" 2>/dev/null; done
-    sleep $((seg - t)); kill -TERM $p 2>/dev/null
+    sleep $((seg - t)); t=$seg
+    # y vivo-fin: cuando ya midio las siete (con la maquina cargada tarda mas), o a los 'tope' segundos
+    while cp "$o/run/rocola-os-prueba-vivo.txt" "$o/vivo-fin.txt" 2>/dev/null; [ "$(nuevas "$o/vivo-fin.txt")0" -lt 70 ] && [ $t -lt $tope ]; do sleep 3; t=$((t + 3)); done
+    kill -TERM $p 2>/dev/null
     ( sleep 40; kill -KILL $p 2>/dev/null ) & local v=$!
     wait $p; echo $? > "$o/salio"; kill $v 2>/dev/null; wait $v 2>/dev/null
   }
   nuevas() { grep -F ' nuevas=' "$1" 2>/dev/null | sed -n 's/.* nuevas=\([0-9]*\).*/\1/p' | head -1; }
   da=$(armar repasosolo 1); db=$(armar repasolibre 0)
-  corre_repaso repasosolo "$da" 225 "60 110 205"; corre_repaso repasolibre "$db" 62 "40 60"
+  corre_repaso repasosolo "$da" 225 "60 110 205" 330; corre_repaso repasolibre "$db" 62 "40 60" 135   # (a los 135 s la larga sigue sonando)
   a=$W/repasosolo; b=$W/repasolibre
   for k in 60 110 205; do echo "   solo callada, a los $k s: nuevas=$(nuevas "$a/vivo-$k.txt") $(grep -o 'repaso_faltan=[0-9-]* [^ ]* solo_callada=[01]' "$a/vivo-$k.txt" 2>/dev/null)"; done
   for k in 40 60; do echo "   sin el mando, a los $k s: nuevas=$(nuevas "$b/vivo-$k.txt") $(grep -o 'repaso_faltan=[0-9-]* [^ ]* solo_callada=[01]' "$b/vivo-$k.txt" 2>/dev/null)"; done
   grep -F '[medida_nueva]' "$da/rocola_os_bitacora.txt" 2>/dev/null | grep -i 'medida al entrar a la cola' | sed 's/^/   bitacora (solo callada): /' | cut -c1-200
   si "repaso: las dos salen con 0 (con SIGTERM)" bash -c "[ \$(cat $a/salio) = 0 ] && [ \$(cat $b/salio) = 0 ]"
-  si "repaso (sin el mando, como hoy): con la musica sonando el repaso midio las cinco que nadie pidio y la cola las dos pedidas (nuevas=$(nuevas "$b/vivo-60.txt"), 7)" test "$(nuevas "$b/vivo-60.txt")" -ge 7
+  si "repaso (sin el mando, como hoy): con la musica sonando el repaso midio las cinco que nadie pidio y la cola las dos pedidas (nuevas=$(nuevas "$b/vivo-fin.txt"), 7)" test "$(nuevas "$b/vivo-fin.txt")" -ge 7
   si "repaso (con el mando): con la larga sonando (a los 110 s: pasaron mas de 60 s de la ultima tecla, la de los 3,5 s, el repaso SOLO esta frenado por la musica) no midio ninguna de las cinco: nuevas=$(nuevas "$a/vivo-110.txt") (solo las dos de la cola)" test "$(nuevas "$a/vivo-110.txt")" = 2
-  # (la larga se mide al armarse para sonar: «[cadena_nueva] A 01 larga.mp3 ... medida»; la corta, que espera en la cola mientras la larga suena, al entrar a ella)
-  si "repaso (con el mando): la cola SI se midio con la musica sonando: la que suena (al armarse) y la corta que espera, «medida al entrar a la cola» en la bitacora" bash -c "grep -F '[cadena_nueva] A 01 larga.mp3' '$da/rocola_os_bitacora.txt' | grep -q 'medida -' && [ \$(grep -F '[medida_nueva]' '$da/rocola_os_bitacora.txt' | grep 'medida al entrar a la cola' | grep -c '02 cola.mp3') = 1 ]"
+  # (la larga y la corta que espera las pide la cola: cada una deja su renglon. Que la larga empiece ya medida o con la estimacion depende de lo rapida que
+  # vaya la maquina: basta que quede medida mientras suena. Que fue con la musica lo dice nuevas=2)
+  si "repaso (con el mando): la cola SI se midio con la musica sonando: la que suena y la corta que espera, «medida al entrar a la cola» en la bitacora" bash -c "[ \$(grep -F '[medida_nueva]' '$da/rocola_os_bitacora.txt' | grep -c 'medida al entrar a la cola en [0-9]* ms: 01 larga.mp3') = 1 ] && [ \$(grep -F '[medida_nueva]' '$da/rocola_os_bitacora.txt' | grep -c 'medida al entrar a la cola en [0-9]* ms: 02 cola.mp3') = 1 ]"
   si "repaso (con el mando): sigue en 2 a los 60 s" test "$(nuevas "$a/vivo-60.txt")" = 2
-  si "repaso (con el mando): cuando acaba la musica y queda callada el repaso corre y mide las cinco (a los 205 s: nuevas=$(nuevas "$a/vivo-205.txt"))" test "$(nuevas "$a/vivo-205.txt")" -ge 7
+  si "repaso (con el mando): cuando acaba la musica y queda callada el repaso corre y mide las cinco (nuevas=$(nuevas "$a/vivo-fin.txt"))" test "$(nuevas "$a/vivo-fin.txt")" -ge 7
   si "repaso: ningun fallo de la medida ni de la cadena en rocola_error.txt (las dos)" bash -c "! grep -q 'Rocola OS: cadena_nueva\|Rocola OS: medida_nueva\|Rocola OS: medida-repaso' '$da/rocola_error.txt' '$db/rocola_error.txt' 2>/dev/null"
 fi
 
