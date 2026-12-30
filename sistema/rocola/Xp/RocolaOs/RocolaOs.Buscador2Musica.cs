@@ -82,6 +82,21 @@ namespace Rocola
         }
 
         // ---------------------------------------------------- leer y guardar ----------------------------------------------------
+        // (la 68) solo mira el principio del archivo: ¿es de esta clave? (lo de dentro lo comprueba Lee)
+        internal static bool EsDe(string ruta, byte[] clave)
+        {
+            if (ruta == null || clave == null) return false;
+            try
+            {
+                using (FileStream fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.Read, 64))
+                {
+                    byte[] p = new byte[4 + clave.Length];
+                    fs.ReadExactly(p);
+                    return BitConverter.ToUInt32(p, 0) == Marca && p.AsSpan(4).SequenceEqual(clave);
+                }
+            }
+            catch { return false; }
+        }
         // null si no hay, si es de otra biblioteca, de otro programa o de otras reglas, o si esta danado
         internal static B2Indice Lee(string ruta, byte[] clave, int cosas)
         {
@@ -95,7 +110,8 @@ namespace Rocola
                     using (IncrementalHash h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
                     {
                         ConSuma s = new ConSuma(fs, h); BinaryReader r = new BinaryReader(s, Encoding.UTF8, true);
-                        if (r.ReadUInt32() != Marca || !r.ReadBytes(clave.Length).AsSpan().SequenceEqual(clave)) return null;   // (de otra cosa: no es un dano)
+                        if (r.ReadUInt32() != Marca || !r.ReadBytes(clave.Length).AsSpan().SequenceEqual(clave))
+                        { RocolaOs.Apunta(RocolaOsBuscador2.Funcion, "el indice guardado de tu musica es de otra biblioteca, otra version u otras reglas: se arma de nuevo"); return null; }   // (de otra cosa: no es un dano)
                         B2Indice ix = B2Indice.LeeMusica(r, s);
                         byte[] suma = h.GetHashAndReset(), dice = new byte[Suma];
                         fs.ReadExactly(dice);
@@ -170,8 +186,11 @@ namespace Rocola
     {
         // LOS TEXTOS DE UNA COSA DEL INDICE DE XP, tal como salen de la biblioteca: lo unico de lo que depende el indice (con las reglas). Los usa quien lo arma
         // (RocolaOsB2Construye) y quien hace la clave del guardado (RocolaOsB2Clave): lo que entre aqui entra en los dos
+        private struct RocolaOsB2Textos { internal int Clase; internal string F0, F1, F2, F3; }
         private sealed class RocolaOsB2Crudas
         {
+            internal RocolaOsB2Textos Copia() { return new RocolaOsB2Textos { Clase = Clase, F0 = F0, F1 = F1, F2 = F2, F3 = F3 }; }
+            internal void Pon(RocolaOsB2Textos t) { Clase = t.Clase; F0 = t.F0; F1 = t.F1; F2 = t.F2; F3 = t.F3; }
             internal int Clase;                  // 0 artista, 1 disco, 2 cancion (y si falta lo suyo, sin textos)
             internal string F0, F1, F2, F3;      // el nombre, su artista, su disco y el genero; null = no lleva
             private readonly Dictionary<Album, string> generoDisco = new Dictionary<Album, string>();
@@ -201,12 +220,17 @@ namespace Rocola
             }
         }
         // LA CLAVE DEL INDICE GUARDADO: todo lo de RocolaOsB2Crudas, en su orden
-        private static byte[] RocolaOsB2Clave(SearchItem[] foto)
+        private static byte[] RocolaOsB2Clave(SearchItem[] foto) { return RocolaOsB2Clave(foto, null); }
+        private static byte[] RocolaOsB2Clave(SearchItem[] foto, RocolaOsB2Textos[] copia)
         {
             using (RocolaOsBuscador2Musica.Clavador k = new RocolaOsBuscador2Musica.Clavador(foto.Length))
             {
                 RocolaOsB2Crudas c = new RocolaOsB2Crudas();
-                for (int i = 0; i < foto.Length; i++) { c.De(foto[i]); k.Numero(c.Clase); k.Campo(0, c.F0); k.Campo(1, c.F1); k.Campo(2, c.F2); k.Campo(3, c.F3); }
+                for (int i = 0; i < foto.Length; i++)
+                {
+                    c.De(foto[i]); k.Numero(c.Clase); k.Campo(0, c.F0); k.Campo(1, c.F1); k.Campo(2, c.F2); k.Campo(3, c.F3);
+                    if (copia != null) copia[i] = c.Copia();
+                }
                 return k.Acaba();
             }
         }

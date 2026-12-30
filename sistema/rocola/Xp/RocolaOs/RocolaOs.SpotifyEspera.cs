@@ -85,6 +85,7 @@ namespace Rocola
         // g2180 (PlayNext): pone delante la primera que si puede sonar; true si ninguna puede (no se toma: esperan)
         private bool RocolaOsSpEsperaPrimero()
         {
+            if (RocolaOsArr68SuTurno()) { spParada = true; return true; }   // (la 68) la que se reanuda al prender conserva su turno unos segundos
             if (queue.Count == 0 || !RocolaOsSpEsperaBloqueada(queue[0])) return false;
             for (int i = 1; i < queue.Count; i++)
             {
@@ -192,6 +193,7 @@ namespace Rocola
         private void RocolaOsSpEsperaLatido()
         {
             if (RocolaOs.Encendida("spotify")) SpDatosGuarda();
+            RocolaOsArr68TurnoMira();
             rocolaOsSpEsperaVa = RocolaOs.Encendida(RocolaOsSpEsperaFuncion) && RocolaOsSpotify.Encendido;
             if (!rocolaOsSpEsperaVa) { rocolaOsSpCaido = false; RocolaOsSpAvisoFijo(false); return; }
             long ahora = Environment.TickCount64;

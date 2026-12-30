@@ -9,8 +9,8 @@ namespace Rocola
         private ScanDirectoryMemo scanDirectoryMemo;
         private sealed class ScanDirectoryMemo
         {
-            internal const int MaxDirectories = 2048, MaxPaths = 32768;
-            internal const long MaxBytes = 8L * 1024 * 1024;
+            internal static readonly int MaxDirectories = RocolaOs.Activo ? 65536 : 2048, MaxPaths = RocolaOs.Activo ? 600000 : 32768;   // ROCOLA OS g3984: (XP) internal const int MaxDirectories = 2048, MaxPaths = 32768; — (la 68) la memoria del recorrido alcanza para toda la biblioteca: el dia que cambia la musica no se lista el disco otra vez (se suelta al acabar)
+            internal static readonly long MaxBytes = (RocolaOs.Activo ? 96L : 8L) * 1024 * 1024;   // ROCOLA OS g3985: (XP) internal const long MaxBytes = 8L * 1024 * 1024; — (la 68) idem, su tope en bytes
             private sealed class Entry
             {
                 internal long Stamp, Bytes;
@@ -50,13 +50,13 @@ namespace Rocola
 
         private string RootsSigForScan(List<string> roots)
         {
-            System.Text.StringBuilder value = new System.Text.StringBuilder();
+            RocolaOsCarpetasEmpieza(); System.Text.StringBuilder value = new System.Text.StringBuilder();   // ROCOLA OS g3986: (XP) System.Text.StringBuilder value = new System.Text.StringBuilder(); — (la 68) las carpetas que la firma va viendo, con su fecha (RocolaOs/RocolaOs.Arranque68.cs)
             for (int i = 0; i < roots.Count; i++)
             {
                 if (i > 0) value.Append('|');
                 value.Append(RootSigCaptured(roots[i], scanDirectoryMemo));
             }
-            return value.ToString();
+            RocolaOsCarpetasAcaba(); return value.ToString();   // ROCOLA OS g3987: (XP) return value.ToString(); — (la 68) idem, al acabar
         }
     }
 }

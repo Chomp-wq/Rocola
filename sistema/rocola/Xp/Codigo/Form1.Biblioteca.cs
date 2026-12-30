@@ -74,7 +74,7 @@ namespace Rocola
         private void ScanLibraryCore(object sender, DoWorkEventArgs e)
         {
             List<string> roots = (List<string>)e.Argument;
-            lastFreshRootSig = null;
+            lastFreshRootSig = null; RocolaOsArr68Empieza(roots);   // ROCOLA OS g3980: (XP) lastFreshRootSig = null; — (la 68) la primera lectura de la sesion, y la tabla de archivos del disco leida de corrido (RocolaOs/RocolaOs.Arranque68.cs, RocolaOs.Mft68.cs)
             // CACHE DE BIBLIOTECA: si es valido, evita las DOS caminatas del disco (en HDD eran minutos).
             List<Track> ctk; List<string> cvd; Dictionary<string, string> ccv;
             string sigObservada;
@@ -104,7 +104,7 @@ namespace Rocola
             Dictionary<string, string> covs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             // La cache rechazada ya hizo el recorrido previo. Sigue habiendo firma
             // antes y despues del escaneo para detectar cambios concurrentes.
-            string sigAntes = sigObservada;
+            string sigAntes = RocolaOsFirmaPrestada(sigObservada);   // ROCOLA OS g3988: (XP) string sigAntes = sigObservada; — (la 68) si se iba a publicar antes y la guardada no se pudo leer, su firma no es la del disco (RocolaOs/RocolaOs.Arranque68.cs)
             if (sigAntes == null) try { sigAntes = RootsSigForScan(roots); } catch { }
             carpetasSaltadas = null;
             for (int r = 0; r < roots.Count; r++) ScanFolders(roots[r], audio, vids, covs);
@@ -116,7 +116,7 @@ namespace Rocola
             BuildAlbums(roots); BuildVideoSection(roots); BuildSearchIndex();   // tambien en segundo plano
             try
             {
-                string sigDespues = RootsSig(roots);
+                string sigDespues = RocolaOsFirmaFinal(roots, sigAntes);   // ROCOLA OS g3981: (XP) string sigDespues = RootsSig(roots); — (la 68) si las carpetas siguen con las mismas fechas es la misma firma, sin mirar otra vez cada archivo (RocolaOs/RocolaOs.Arranque68.cs)
                 if (sigAntes != null && sigAntes == sigDespues) lastFreshRootSig = sigDespues;
             }
             catch { lastFreshRootSig = null; }
@@ -192,7 +192,7 @@ namespace Rocola
             // REANUDACION tras corte de luz: con la biblioteca ya armada, restaura creditos/cola/cancion
             // guardados (solo el PRIMER armado; un F5 a media jornada no toca lo que este sonando).
             pasos.Paso("reanudar");
-            if (!stateRestored && nowPlaying == null && queue.Count == 0) RestoreState();
+            RocolaOsCompruebaLuego(); if (!stateRestored && nowPlaying == null && queue.Count == 0) RestoreState();   // ROCOLA OS g3982: (XP) if (!stateRestored && nowPlaying == null && queue.Count == 0) RestoreState(); — (la 68) si la biblioteca se publico sin comprobar, la comprobacion empieza, de fondo (RocolaOs/RocolaOs.Arranque68.cs)
             string desglose = pasos.Fin(ParadaErrorMs);
             if (desglose != null) LogError("[Publicar la biblioteca] " + desglose + " (" + tracks.Count + " canciones" + (fromCache ? ", desde la cache)" : ", escaneo fresco)"), null);
         }

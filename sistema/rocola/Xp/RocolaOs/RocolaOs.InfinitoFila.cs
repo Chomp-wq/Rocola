@@ -121,7 +121,9 @@ namespace Rocola
         private Thread rocolaOsInfHilo;
         private readonly AutoResetEvent rocolaOsInfDespierta = new AutoResetEvent(false);
         private static volatile bool rocolaOsInfParar;
+        private bool rocolaOsInfSinBib;   // (la 68) lo ultimo se encargo antes de que tu musica estuviera en el indice del buscador
         private int rocolaOsInfIxVer = int.MinValue; private long rocolaOsInfIxMs;
+        private volatile int rocolaOsInfIxAnios = -1;   // (la 68) con que años se armo el indice (RocolaOsAnios.Cambios); -1 = no hay
         private static long rocolaOsInfPedidasSpotify, rocolaOsInfBuscadas;
 
         // ================================================================== EL LATIDO (cada segundo, en el hilo de la pantalla)
@@ -139,7 +141,16 @@ namespace Rocola
                 if (sinF12) RocolaOs.Apunta(RocolaOsInfFuncion, "el ∞ esta encendido pero «Pedir musica desde el telefono» esta apagado (Ctrl+F3 -> Telefono): no pone nada hasta que se vuelva a prender");
                 else if (RocolaOsTelefonoPedir.Activa) RocolaOs.Apunta(RocolaOsInfFuncion, "«Pedir musica desde el telefono» otra vez encendido: el ∞ sigue como lo dejo el dueno");
             }
-            if (!on) { RocolaOsInfQuitaDeLaFila(false, sinF12 ? "«Pedir musica desde el telefono» esta apagado" : "se apago el infinito"); RocolaOsInfTiraPensadas(true); rocolaOsInfIxVer = int.MinValue; return; }
+            if (!on) { RocolaOsInfQuitaDeLaFila(false, sinF12 ? "«Pedir musica desde el telefono» esta apagado" : "se apago el infinito"); RocolaOsInfTiraPensadas(true); rocolaOsInfIxVer = int.MinValue; rocolaOsInfIxAnios = -1; return; }
+            // (la 68) el indice se armo sin los años (aun se leian) o con los de antes de copiar musica: al llegar los buenos se rehace UNA vez, de fondo, y lo
+            // pensado con el viejo se tira (una banda de despues de 2008 podia pasar por el año de su artista). La fila y los creditos no se tocan
+            int anios = RocolaOsAnios.Cambios;
+            if (rocolaOsInfIxAnios >= 0 && rocolaOsInfIxAnios != anios)
+            {
+                rocolaOsInfIxAnios = anios; rocolaOsInfIxVer = int.MinValue; rocolaOsInfRepuesto = null; RocolaOsInfTiraPensadas(false);
+                rocolaOsInfFalloFirma = ""; rocolaOsInfFalloHasta = 0;   // (si no habia mas que pensar, no se espera el reintento: se encarga ya)
+                RocolaOs.Apunta(RocolaOsInfFuncion, "ya se leyeron los años: el indice se rehace");
+            }
             if (startupReadPending || libBuilding) return;
             if (volver) { RocolaOsInfQuitaDeLaFila(false, "faltan de recuperar los creditos y la fila de antes"); return; }
             // 1. LO PAGADO MANDA: lo del infinito que espera delante de algo puesto a mano sale de la fila
@@ -184,6 +195,8 @@ namespace Rocola
             bool sinBuscar;   // (la primera aun no tiene su cancion de Spotify: se busca ya, sin esperar al reintento)
             lock (rocolaOsInfCerrojo) { cuantas = rocolaOsInfPensadas.Count; falta = cuantas < RocolaOsInfPensadasMax; sinBuscar = cuantas > 0 && rocolaOsInfPensadas[0].Pieza.PorResolver; }
             // (si la ultima vez no hubo que poner, se vuelve a intentar cada 10 s -o al cambiar lo que suena-, no cada segundo)
+            // (la 68) lo ultimo se penso sin tu musica (el indice del buscador aun se armaba): ya esta, no se espera el reintento
+            if (!pensando && rocolaOsInfSinBib && rocolaOsB2Items != null) { rocolaOsInfSinBib = false; rocolaOsInfFalloFirma = ""; rocolaOsInfFalloHasta = 0; }
             string fallo = firma + "|" + (n != null ? n.PathKey() : "-");
             if (!pensando && (sinBuscar || falta && (fallo != rocolaOsInfFalloFirma || Environment.TickCount64 >= rocolaOsInfFalloHasta))) RocolaOsInfPide(firma);
         }
@@ -479,6 +492,7 @@ namespace Rocola
         private void RocolaOsInfPide(string firma)
         {
             InfPedido ped = new InfPedido { Firma = firma, Callada = nowPlaying == null };
+            rocolaOsInfSinBib = rocolaOsB2Items == null;
             List<InfEleccion> pensadas; lock (rocolaOsInfCerrojo) { pensadas = new List<InfEleccion>(rocolaOsInfPensadas); ped.Vez = rocolaOsInfPensadasVez; }
             ped.Extra = pensadas.Count > 0;
             ped.Suena = nowPlaying != null ? nowPlaying.PathKey() : "-";
@@ -1065,7 +1079,8 @@ namespace Rocola
             RocolaOsInfLeeParecidos(ix);   // (antes del catalogo: sus artistas toman de el su genero, su ano y su pais)
             RocolaOsPgCatalogo cat = RocolaOsPgDescarga.Actual;
             if (cat != null) RocolaOsInfLeeCatalogo(cat.Datos, ix, deGustos);
-            ix.Anios = RocolaOsAnios.Publicado;
+            int deAnios = RocolaOsAnios.Cambios;   // (antes de leer la tabla)
+            ix.Anios = RocolaOsAnios.Publicado; rocolaOsInfIxAnios = deAnios;
             InfIndice viejo = rocolaOsInfIx;
             ix.Veces = ped.Veces ?? (viejo != null ? viejo.Veces : null);
             ix.GenCancion = ped.GenCancion ?? (viejo != null ? viejo.GenCancion : null);

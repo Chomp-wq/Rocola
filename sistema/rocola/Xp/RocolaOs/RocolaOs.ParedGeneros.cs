@@ -313,11 +313,13 @@ namespace Rocola
         {
             bool primero = rocolaOsPgCat == null;
             rocolaOsPgCat = c;
+            if (primero) rocolaOsInfIxVer = int.MinValue;   // (la 68) publicada antes, el infinito pudo armar su indice sin catalogo: se rehace en el siguiente pedido
             RocolaOsPgSueltaLetras();   // (30-11-2026, rendimiento) lo leido de las letras del catalogo de antes ya no sirve
             RocolaOsPgOlvidaPedidas();   // (las de un catalogo de antes se siguen viendo hasta que llegue la nueva de cada una: de una pieza)
             if (rocolaOsPgApiAlEmpezar < 0) rocolaOsPgApiAlEmpezar = RocolaOsSpotifyCatalogoApi.Peticiones;
             if (!RocolaOsPgVa) return;
             if (letterBar != null && !libBuilding) RecalculaLetras();   // las letras que solo trae el catalogo
+            if (primero) RocolaOsArr68PrimeraLetra();   // (la 68) la biblioteca pudo llegar antes que el catalogo
             if (RocolaOsPgLetraSuya(currentLetter)) RocolaOsPgPideConVecinas(currentLetter);
             if (!primero) RocolaOs.Apunta("pared_generos", "catalogo nuevo: las letras se arman otra vez");
         }
