@@ -70,6 +70,7 @@ namespace Rocola
         private int[] pegIt;   // las cosas de nombre de varias palabras, por orden de su nombre pegado (sin espacios): no se guarda la cadena
         // quien le pone nombre a una cosa (para desempatar, sugerir y corregir): lo da quien arma el indice
         internal Func<int, string> NombreDe, DeDe;
+        internal Func<int[]> LugaresYa; private int[] lugares; private B2Indice origen;   // (la 68) el orden por nombre que vale ahora, o null (RocolaOs.Buscador2Puestos.cs); lugares: solo mientras se busca, con el Cerrojo
 
         // ---------- lo que se recuerda de una busqueda a la otra ----------
         private byte[][] slot; private string[] slotQ; private bool[] slotUlt; private int[][] slotTocadas; private int[] slotN;
@@ -77,7 +78,7 @@ namespace Rocola
         private int[] cand; private int[] pegSello; private int pegMarca;
         private int[] todosBuf;
         private int[] hIt; private double[] hRel, hPts; private byte[] hFlag; private int nh;   // lo puntuado de esta busqueda
-        internal readonly object Cerrojo = new object();
+        internal object Cerrojo = new object();   // (la 68) no readonly: cada gemelo lleva el suyo
         // para medir
         internal long Escaneos; internal long TicksEscaneo; internal int UltCandidatos, UltAciertos;
 
@@ -204,6 +205,17 @@ namespace Rocola
             visto = new int[cp]; cand = new int[Math.Max(16, cp)]; pegSello = new int[cp];
             hIt = new int[Math.Max(16, Math.Min(cp, 4096))]; hRel = new double[hIt.Length]; hPts = new double[hIt.Length]; hFlag = new byte[hIt.Length];
             slot = new byte[MaxQ][]; slotQ = new string[MaxQ]; slotUlt = new bool[MaxQ]; slotTocadas = new int[MaxQ][]; slotN = new int[MaxQ];
+        }
+
+        // (la 68) OTRO LECTOR DEL MISMO INDICE: comparte todo lo fijo (palabras, listas, cosas) y lleva sus propios apuntes y su cerrojo; asi quien busca de fondo
+        // (el celular) nunca hace esperar a la tecla de la pantalla. La fama es la que se le da (la publicada en ese momento)
+        internal B2Indice Gemelo()
+        {
+            B2Indice g = (B2Indice)MemberwiseClone();
+            g.origen = this; g.lugares = null; g.Cerrojo = new object(); g.sello = 0; g.pegMarca = 0; g.todosBuf = null; g.nh = 0;
+            g.cortoTop = new int[64]; g.cortoAparte = new int[0]; g.cortoArts = new int[12]; g.cortoOtros = new int[12];
+            g.ArmaMemoria();
+            return g;
         }
 
         // la memoria que ocupa lo armado (aproximada, en bytes): las cadenas cuentan 2 bytes por letra y 26 de cabecera
@@ -406,7 +418,7 @@ namespace Rocola
         //   topK: cuantas de las mejores se piden en orden; todos: si se pide la lista de todas las que casaron
         internal B2Analisis Busca(B2Consulta c, int topK, bool todos, int soloTipo = -1, int aparte = -1, int topAparte = 0)   // (la 65) soloTipo: las mejores solo de ese tipo (el filtro)
         {
-            lock (Cerrojo) { return BuscaYa(c, topK, todos, soloTipo, aparte, topAparte); }
+            lock (Cerrojo) { Func<int[]> ly = (origen ?? this).LugaresYa; lugares = ly != null ? ly() : null; try { return BuscaYa(c, topK, todos, soloTipo, aparte, topAparte); } finally { lugares = null; } }
         }
         private B2Analisis BuscaYa(B2Consulta c, int topK, bool todos, int soloTipo, int aparte, int topAparte)
         {
@@ -543,6 +555,8 @@ namespace Rocola
             if (Tipo[itA] != Tipo[itB]) return Tipo[itA] < Tipo[itB];
             if (NombreDe != null)
             {
+                int[] pn = lugares;   // (la 68) el lugar de cada una por su nombre, ya ordenado de fondo; -1: se compara su nombre, como antes
+                if (pn != null) { int la = pn[itA], lb = pn[itB]; if (la >= 0 && lb >= 0) return la != lb ? la < lb : itA < itB; }
                 int d = string.Compare(NombreDe(itA), NombreDe(itB), StringComparison.OrdinalIgnoreCase);
                 if (d != 0) return d < 0;
             }
@@ -559,7 +573,7 @@ namespace Rocola
         // mitades (7 comparaciones y no 64: a puntos iguales se comparan los nombres). Bajo el Cerrojo de Busca, como todo lo de aqui
         internal static bool PruebaVieja;   // (--prueba-busca65 igual: la forma de antes, para compararlas)
         private int[] cortoTop = new int[64], cortoAparte = new int[0];
-        private readonly int[] cortoArts = new int[12], cortoOtros = new int[12];
+        private int[] cortoArts = new int[12], cortoOtros = new int[12];
         private void InsertaN(int[] l, int cap, ref int n, int h)
         {
             int it = hIt[h]; double pts = hPts[h];

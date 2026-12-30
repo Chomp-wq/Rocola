@@ -63,16 +63,16 @@ namespace Rocola
         // mientras la biblioteca y lo escondido sean los mismos, y como mucho 20 s
         // (referencia debil: con otra biblioteca, la de antes no se queda viva hasta la siguiente busqueda del celular)
         private sealed class C59Guardada { internal List<Album> Lista; internal object De, Esc, Fin; internal int N; internal long Ms; }
-        private WeakReference<C59Guardada> c59Guardada;
+        private volatile C59Guardada c59Guardada;   // (la 68) ya no es debil: la primera recogida de memoria se la llevaba y se volvia a recorrer todo; se suelta en RocolaOsBuscador2Invalida
         private IEnumerable<Album> C59Albumes()
         {
             if (libBuilding || albums == null) return Array.Empty<Album>();
             object esc = RocolaOsAliasEsconder.Cual, fin = albums.Count > 0 ? albums[albums.Count - 1] : null;
-            C59Guardada g = null; if (c59Guardada != null) c59Guardada.TryGetTarget(out g);
+            C59Guardada g = c59Guardada;
             if (g == null || !ReferenceEquals(g.De, albums) || g.N != albums.Count || !ReferenceEquals(g.Fin, fin) || !ReferenceEquals(g.Esc, esc) || Environment.TickCount64 - g.Ms > 20000)
             {
                 g = new C59Guardada { Lista = new List<Album>(C59AlbumesUnoAUno()), De = albums, N = albums.Count, Fin = fin, Esc = esc, Ms = Environment.TickCount64 };
-                c59Guardada = new WeakReference<C59Guardada>(g);
+                c59Guardada = g;
             }
             return g.Lista;
         }
@@ -183,15 +183,27 @@ namespace Rocola
             if (lugar >= c59Norm.Length) Array.Resize(ref c59Norm, Math.Max(lugar + 1, Math.Max(256, albums.Count)));
             C59Norm n = c59Norm[lugar];
             if (n != null && ReferenceEquals(n.Nombre, a.Name) && ReferenceEquals(n.Artista, a.Artist)) return n;
-            return c59Norm[lugar] = new C59Norm { Nombre = a.Name, Artista = a.Artist, DeDisco = MotorBusqueda.Normaliza((a.Name ?? "") + " " + (a.Artist ?? "")), DeArtista = MotorBusqueda.Normaliza(a.Artist ?? "") };
+            return c59Norm[lugar] = C59NormHaz(a);
         }
+        private static C59Norm C59NormHaz(Album a) { return new C59Norm { Nombre = a.Name, Artista = a.Artist, DeDisco = MotorBusqueda.Normaliza((a.Name ?? "") + " " + (a.Artist ?? "")), DeArtista = MotorBusqueda.Normaliza(a.Artist ?? "") }; }
         // (toks: solo los artistas que casan, en el mismo orden que filtrando despues; null, todos)
         private List<C59Art> C59Artistas(string[] toks = null)
         {
             Dictionary<string, C59Art> m = new Dictionary<string, C59Art>(StringComparer.Ordinal);
             List<C59Art> l = new List<C59Art>();
             int lugar = 0;
-            foreach (Album a in C59Albumes())
+            IEnumerable<Album> todos = C59Albumes(); TfAdelanto68 ad = TfDiscosYa(toks);
+            if (ad != null)   // (la 68) cuales casan ya lo miro el hilo del servidor
+            {
+                foreach (int i in ad.CasaA)
+                {
+                    Album a = c59Guardada.Lista[i]; string norm = ad.Normas[i].DeArtista;
+                    C59Art r; if (!m.TryGetValue(norm, out r)) { m[norm] = r = new C59Art { Nombre = a.Artist, Norm = norm }; l.Add(r); }
+                    r.Discos.Add(a); r.Canciones += a.Tracks.Count;
+                }
+                return l;
+            }
+            foreach (Album a in todos)
             {
                 string norm = C59NormDe(lugar++, a).DeArtista; if (norm.Length == 0 || (toks != null && !C59Casa(norm, toks))) continue;
                 C59Art r; if (!m.TryGetValue(norm, out r)) { m[norm] = r = new C59Art { Nombre = a.Artist, Norm = norm }; l.Add(r); }
@@ -303,7 +315,9 @@ namespace Rocola
                 };
                 if (mejor) foreach (SearchItem si in halla) if (si.Kind == 1 && C59ValeDisco(si.AlbumRef)) pon(si.AlbumRef);
                 int lugarD = 0;
-                foreach (Album a in C59Albumes())
+                IEnumerable<Album> todosD = C59Albumes(); TfAdelanto68 adD = TfDiscosYa(toks);
+                if (adD != null) { List<Album> lg = c59Guardada.Lista; foreach (int i in adD.CasaD) { if (ds.Count >= topeD) break; pon(lg[i]); } }   // (la 68) cuales casan ya lo miro el hilo del servidor
+                else foreach (Album a in todosD)
                 {
                     if (ds.Count >= topeD) break;
                     C59Norm n = C59NormDe(lugarD++, a);

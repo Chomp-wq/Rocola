@@ -135,20 +135,39 @@ namespace Rocola
             // (revision cuota-hilos-y-fallos) de una pasada, tambien los nombres de los discos de cada artista: antes, cada busqueda con
             // artistas tuyos recorria toda la biblioteca dos veces por artista, en el hilo de la pantalla (10 artistas y 1500 discos: 30 000
             // normalizaciones por cada tecla con la busqueda de Spotify ya sabida)
-            HashSet<string> h = new HashSet<string>(StringComparer.Ordinal);
-            Dictionary<string, HashSet<string>> dd = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-            if (!libBuilding)
-                foreach (Album a in albums)
-                {
-                    if (a == null || a.IsTop || RocolaOsEsSpotify(a)) continue;
-                    string art = MotorBusqueda.Normaliza(a.Artist ?? "");
-                    if (art.Length > 0) h.Add(art);
-                    HashSet<string> sus;
-                    if (!dd.TryGetValue(art, out sus)) { sus = new HashSet<string>(StringComparer.Ordinal); dd[art] = sus; }
-                    sus.Add(MotorBusqueda.Normaliza(string.IsNullOrEmpty(a.Name) ? (a.Artist ?? "") : a.Name));
-                }
+            HashSet<string> h; Dictionary<string, HashSet<string>> dd;
+            RocolaOsSpTuyosCuenta(libBuilding ? null : albums, out h, out dd);
             rocolaOsSpTuyos = h; rocolaOsSpTusDiscos = dd; rocolaOsSpTuyosDe = libBuilding ? -1 : albums.Count; rocolaOsSpTuyosLista = albums;
             return h;
+        }
+        private static void RocolaOsSpTuyosCuenta(IEnumerable<Album> discos, out HashSet<string> h, out Dictionary<string, HashSet<string>> dd)
+        {
+            h = new HashSet<string>(StringComparer.Ordinal);
+            dd = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            if (discos == null) return;
+            foreach (Album a in discos)
+            {
+                if (a == null || a.IsTop || RocolaOsEsSpotify(a)) continue;
+                string art = MotorBusqueda.Normaliza(a.Artist ?? "");
+                if (art.Length > 0) h.Add(art);
+                HashSet<string> sus;
+                if (!dd.TryGetValue(art, out sus)) { sus = new HashSet<string>(StringComparer.Ordinal); dd[art] = sus; }
+                sus.Add(MotorBusqueda.Normaliza(string.IsNullOrEmpty(a.Name) ? (a.Artist ?? "") : a.Name));
+            }
+        }
+        // (la 68) YA HECHOS cuando llega la primera respuesta de Spotify de la noche: contarlos ahi (8 400 discos, 10 ms aqui y ~22 en el bar) paraba la pantalla con la gente escribiendo.
+        // En el hilo que arma el indice del buscador, con la foto de los discos; la pantalla los toma solo si la biblioteca sigue siendo esa (si no, se cuentan al pedirlos, como siempre)
+        private void RocolaOsSpTuyosAdelanta(Album[] foto, List<Album> de)
+        {
+            if (!RocolaOs.Encendida("spotify")) return;
+            HashSet<string> h; Dictionary<string, HashSet<string>> dd; RocolaOsSpTuyosCuenta(foto, out h, out dd);
+            Dictionary<string, string> d = RocolaOsSpClavesDe(h);
+            (RocolaOsB2Encarga ?? RocolaOs.Encarga)("spotify_catalogo:tuyos", delegate
+            {
+                if (libBuilding || !ReferenceEquals(albums, de) || de.Count != foto.Length) return;
+                if (rocolaOsSpTuyos != null && rocolaOsSpTuyosDe == de.Count && ReferenceEquals(rocolaOsSpTuyosLista, de)) return;
+                rocolaOsSpTuyos = h; rocolaOsSpTusDiscos = dd; rocolaOsSpTuyosDe = foto.Length; rocolaOsSpTuyosLista = de; rocolaOsSpTuyosClaves = d; rocolaOsSpTuyosClavesDe = h;
+            });
         }
         // los nombres de tus discos de ese artista, sin acentos ni mayusculas. XP saca artista y disco del nombre de la carpeta («Artista -
         // Disco», SplitArtist); una carpeta sin « - » es solo «artista» y su disco no tiene nombre: entonces cuenta su nombre (un disco con

@@ -42,6 +42,7 @@ namespace Rocola
         // g662: el indice de XP se esta rehaciendo
         private void RocolaOsBuscador2Invalida()
         {
+            RocolaOsBuscadorPerezosoMira();   // (la 68) se llama al empezar BuildSearchIndex: de aqui a su final, con textos al pedirlos o no (RocolaOs.BuscadorPerezoso.cs)
             lock (rocolaOsB2Lista)   // (el mismo cerrojo con el que el hilo de fondo publica el suyo: uno viejo no puede caer despues de esto)
             {
                 Interlocked.Increment(ref rocolaOsB2Ver);
@@ -49,6 +50,9 @@ namespace Rocola
                 if (RocolaOs.Activo) RocolaOsBuscador2.PonLocal(null);
                 // LA 53 (B3): lo viejo se suelta YA, para que no convivan el viejo y el nuevo mientras se arma (quien lo lea lo tiene en una variable local)
                 rocolaOsB2Ix = null; rocolaOsB2Items = null; rocolaOsB2PorRuta = null; rocolaOsB2PorArtista = null; rocolaOsB2FamaOtro = null; rocolaOsB2FamaDe = null; rocolaOsB2FamaHechaIx = null;
+                tfYaBuscado = null; c59Guardada = null; RocolaOsGemeloSuelta();   // (la 68) lo recordado del celular se va con la biblioteca vieja (DESPUES de quitar el indice: quien buscaba de fondo lo mira al acabar)
+                Volatile.Write(ref rocolaOsB2LugaresYa, null);   // (la 68) el orden por nombre de la biblioteca vieja, tambien
+                RocolaOsVsSuelta();   // (la 68) y lo contado para el genero de cada artista (RocolaOs.VotosSolo.cs)
             }
         }
 
@@ -58,6 +62,7 @@ namespace Rocola
             if (!RocolaOs.Activo || !RocolaOsBuscador2.Activa) return;
             SearchItem[] foto = searchIndex.ToArray();
             int ver = Volatile.Read(ref rocolaOsB2Ver);
+            List<Album> tusDiscos = albums; Album[] fotoDiscos = tusDiscos == null ? null : tusDiscos.ToArray();   // (la 68) para contar tus artistas de fondo (aqui la lista es de este hilo: al prender libBuilding sigue puesto)
             RocolaOs.Hilo("buscador2-indice", delegate
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -88,6 +93,10 @@ namespace Rocola
                 RocolaOs.Encarga("buscador2-fama", delegate { if (rocolaOsB2Listo && ReferenceEquals(rocolaOsB2Ix, ix)) RocolaOsB2Fama(ix, false); });
                 // (d60) y se guarda para la proxima vez (al final: ya se puede buscar), si la biblioteca es la misma con la que se armo (otro hilo pudo cambiar un texto entre medias)
                 if (!leido && clave != null && ver == Volatile.Read(ref rocolaOsB2Ver) && RocolaOsB2Clave(foto).AsSpan().SequenceEqual(clave)) RocolaOsBuscador2Musica.Guarda(guardado, clave, ix);
+                // (la 68) tus artistas para lo de Spotify, ya contados (con el indice listo y sin retrasarlo); la pantalla los toma cuando las listas ya estan publicadas
+                try { if (fotoDiscos != null && RocolaOsB2EsperaListas(ver)) RocolaOsSpTuyosAdelanta(fotoDiscos, tusDiscos); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "contar tus artistas de antemano (se cuentan al pedirlos)", ex); }
+                // (la 68) y al final de todo, el desempate por nombre ya ordenado (mientras tanto se comparan los nombres, como antes)
+                try { RocolaOsB2Ordena(ix, foto, porRuta, ver); } catch (Exception ex) { RocolaOs.Falla(RocolaOsBuscador2.Funcion, "ordenar los nombres (se comparan al buscar)", ex); }
             });
         }
 

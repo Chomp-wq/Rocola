@@ -51,7 +51,7 @@ namespace Rocola
                     RocolaOsClave.SiNo(RocolaOsTelSeguro.ClaveRoles, true, true, "T2: telefonos de encargado (solo poner canciones, la fila y «Algo pasó»; la rocola lo comprueba en cada orden) y el dueno puede agregarlos desde su telefono con un QR de un solo uso"),
                 },
                 Arranca = f => RocolaOsTelefono.Arranca(),
-                Latido = f => { RocolaOsTelefonoServidor.Late(f); RocolaOsAlgoPaso.Late(f); },   // (la 55, B29: el anillo de 20 s se reserva o se suelta con la clave algo_paso)
+                Latido = f => { RocolaOsTelefonoServidor.Late(f); RocolaOsAlgoPaso.Late(f); f.RocolaOsGemeloLate(Environment.TickCount64); },   // (la 55, B29: el anillo de 20 s se reserva o se suelta con la clave algo_paso)
                 Vivo = (f, sb) => RocolaOsTelefono.RenglonesVivos(sb),
                 ParaAlCerrar = razon => RocolaOsTelefonoServidor.Para(),
             });

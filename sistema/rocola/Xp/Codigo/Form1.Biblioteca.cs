@@ -808,7 +808,7 @@ namespace Rocola
                 List<float> lotd = new List<float>(128);
                 MedidorVideo medidorVideo = null;   // el reproductor con el que se miden los videos (de este hilo)   // EN LINUX: el medidor de Nativo/MedidorVideo.cs (ffmpeg), no un reproductor de Windows suelto
                 VotosTinte<char> votos = new VotosTinte<char>(EqualityComparer<char>.Default);
-                VotosTinte<string> votosD = new VotosTinte<string>(StringComparer.OrdinalIgnoreCase);
+                VotosTinte<string> votosD = new VotosTinte<string>(StringComparer.OrdinalIgnoreCase); Dictionary<string, string> etiquetas = new Dictionary<string, string>(StringComparer.Ordinal);   // ROCOLA OS g4019: (XP) VotosTinte<string> votosD = new VotosTinte<string>(StringComparer.OrdinalIgnoreCase); — (la 68) el genero de cada archivo se saca una vez por texto distinto en este paso (GenreLabel hace ~30 arreglos por llamada)
                 int durHechas = 0, genHechas = 0;
                 try
                 {
@@ -870,7 +870,7 @@ namespace Rocola
                             try
                             {
                                 string gg = Track.SoloGenero(v.Ruta);   // como mucho 32 KB, no la etiqueta entera
-                                if (gg.Length > 0) et = GenreLabel(gg);
+                                if (gg.Length > 0) { string de; if (!etiquetas.TryGetValue(gg, out de)) etiquetas[gg] = de = GenreLabel(gg); et = de; }   // ROCOLA OS g4020: (XP) if (gg.Length > 0) et = GenreLabel(gg); — (la 68) el genero de cada archivo se saca una vez por texto distinto en este paso (GenreLabel hace ~30 arreglos por llamada)
                             }
                             catch { }
                             for (int k = 0; k < v.Gen.Count; k++)
@@ -1625,20 +1625,20 @@ namespace Rocola
                     searchIndex.Add(ar);
                 }
                 SearchItem alb = new SearchItem();
-                alb.Kind = 1; alb.Display = a.Artist + " - " + a.Name; alb.AlbumRef = a;
+                alb.Kind = 1; if (!alb.RocolaOsPerezoso(a.Artist, a.Name)) alb.Display = a.Artist + " - " + a.Name; alb.AlbumRef = a;   // ROCOLA OS g4015: (XP) alb.Kind = 1; alb.Display = a.Artist + " - " + a.Name; alb.AlbumRef = a; — (la 68) con el buscador nuevo, el texto y la clave se arman solo si alguien los pide (RocolaOs/RocolaOs.BuscadorPerezoso.cs)
                 searchIndex.Add(alb);
                 for (int j = 0; j < a.Tracks.Count; j++)
                 {
                     Track t = a.Tracks[j];
                     SearchItem so = new SearchItem();
-                    so.Kind = 2; so.Display = t.Artist + " - " + t.Title; so.TrackRef = t; so.AlbumRef = a;
+                    so.Kind = 2; if (!so.RocolaOsPerezoso(t.Artist, t.Title)) so.Display = t.Artist + " - " + t.Title; so.TrackRef = t; so.AlbumRef = a;   // ROCOLA OS g4016: (XP) so.Kind = 2; so.Display = t.Artist + " - " + t.Title; so.TrackRef = t; so.AlbumRef = a; — (la 68) con el buscador nuevo, el texto y la clave se arman solo si alguien los pide (RocolaOs/RocolaOs.BuscadorPerezoso.cs)
                     searchIndex.Add(so);
                 }
             }
             // La parte cara -limpiar acentos y sacar la marca de letras- es la misma cuenta repetida una vez
             // por entrada, y cada entrada solo depende de su propio texto: se puede repartir. Va aparte del
             // bucle de arriba a proposito, para que el indice quede armado y en orden ANTES de repartir.
-            ClavesDelIndice();
+            if (!rocolaOsPerezoso) ClavesDelIndice();   // ROCOLA OS g4017: (XP) ClavesDelIndice(); — (la 68) con el buscador nuevo, el texto y la clave se arman solo si alguien los pide (RocolaOs/RocolaOs.BuscadorPerezoso.cs)
             BuildSearchPostings(); RocolaOsBuscador2Arma();   // ROCOLA OS g663: (XP) BuildSearchPostings(); — el buscador nuevo arma el indice de su motor en un hilo de fondo con el de XP ya hecho (RocolaOs/RocolaOs.Buscador2Form.cs; sin ROCOLA_OS o con buscador2 apagada no hace nada)
         }
 
