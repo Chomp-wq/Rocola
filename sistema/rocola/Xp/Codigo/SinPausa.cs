@@ -178,7 +178,7 @@ namespace Rocola
             if (!soloPreparada)
             {
                 lock (tablaCerrojo) filtro = BuscaTabla(tasaIn, tasaOut);
-                if (filtro == null) filtro = CreaFiltro(tasaIn, tasaOut); // constructor directo de fixtures, nunca usado por la UI
+                if (filtro == null) filtro = RocolaOsTablaSinc.Busca(tasaIn, tasaOut) ?? RocolaOsTablaSinc.Guarda(tasaIn, tasaOut, CreaFiltro(tasaIn, tasaOut));   // ROCOLA OS g2900: (XP) if (filtro == null) filtro = CreaFiltro(tasaIn, tasaOut); // constructor directo de fixtures, nunca usado por la UI — (la 68) la tabla se guarda en vez de calcularse en cada cancion que no es de 44,1 kHz (RocolaOs/RocolaOs.TablaSinc.cs); los mismos numeros
             }
             paso = Mcd(tasaIn, tasaOut);
             filas = FilasDe(filtro, tasaIn, tasaOut, taps, paso);
