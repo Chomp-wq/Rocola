@@ -561,7 +561,7 @@ que con `junta-8`).
   medidas.», «Faltan N canciones por medir. Aún no se sabe cuánto tardará.» y «Aún no se sabe cuánto falta por medir.» mientras la lista del repaso se arma o se filtra.
 - **Cómo se cuenta (sin inventar):** `RocolaOsRepasoRitmo` lleva cubos de 10 minutos (las últimas 6 horas, en memoria: al reabrir empieza de cero) con (a) las canciones que midió el
   repaso de fondo (las de la cola van aparte y siempre) y (b) los segundos con trabajo pendiente (cada latido de 1 s con algo por medir suma el suyo; uno atrasado más de 5 s no cuenta).
-  El ritmo = medidas / horas de trabajo pendiente; **cuenta todo ese tiempo, con música (mide menos: uno o dos medidores y pausa si se atrasa el sonido) y con la rocola callada
+  El ritmo = medidas / horas de trabajo pendiente; **cuenta todo ese tiempo, con música (mide menos: uno o dos medidores y pausa si se atrasa el sonido) y con la rocola libre
   (todos los núcleos), y también las horas en que «solo con la rocola libre» lo tuvo esperando**: por eso dice «como va hoy» (si el bar queda libre más horas
   tardará menos, y si suena sin parar, más). No dice nada hasta 5 medidas y 3 minutos de trabajo. **Desde el 29-12-2026, con «solo libre»** (lo de fábrica): no dice tiempo hasta
   5 horas prendida con trabajo pendiente, la ventana de 6 horas se guarda de un día para otro (`rocola_repaso_ritmo.txt`) y lo dice en horas de rocola prendida, no en días. Las canciones que el repaso salta por estar ya medidas bajan lo que falta sin contar

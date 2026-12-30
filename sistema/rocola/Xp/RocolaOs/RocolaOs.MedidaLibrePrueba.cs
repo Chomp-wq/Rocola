@@ -254,7 +254,7 @@ namespace Rocola
                 }
 
                 Console.WriteLine("== con todo medido no despiertan cada segundo");
-                Espera(() => RocolaOsMedidaTrabajo.FaltanPorMedir == 0 && RocolaOsMedidaTrabajo.Trabajando == 0, 5000); libre = false; Thread.Sleep(1500);
+                Espera(() => RocolaOsMedidaTrabajo.FaltanPorMedir == 0 && RocolaOsMedidaTrabajo.Trabajando == 0, 5000); libre = false; RocolaOsMedidaTrabajo.DespiertaFondo(); Thread.Sleep(1500);   // (se despiertan ya en uso: sin esto seguian dormidos de antes y no se miraba nada)
                 long v0 = RocolaOsMedidaTrabajo.Vueltas; Thread.Sleep(2500); libre = true; Thread.Sleep(2500);
                 Es(RocolaOsMedidaTrabajo.Vueltas - v0 <= 1, "en 5 s, con y sin estar libre, ni una vuelta", (RocolaOsMedidaTrabajo.Vueltas - v0) + " vueltas");
                 w = Stopwatch.StartNew(); Repasa(N(8));

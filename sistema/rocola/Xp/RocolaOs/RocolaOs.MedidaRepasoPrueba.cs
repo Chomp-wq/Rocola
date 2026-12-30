@@ -97,9 +97,9 @@ namespace Rocola
             for (long t = t0 + h; t < t0 + 3 * h; t += 1000) RocolaOsRepasoRitmo.Latido(t, false);
             RocolaOsRepasoRitmo.Suma(t0 + 3 * h, out med, out act); RocolaOsRepasoRitmo.Ritmo(med, act, out ph);
             Es(Math.Abs(ph - 30.0) < 0.2, "dos horas SIN nada por medir no cambian el ritmo", ph.ToString("0.00", CultureInfo.InvariantCulture));
-            for (long t = t0 + 3 * h; t < t0 + 4 * h; t += 1000) RocolaOsRepasoRitmo.Latido(t, true);   // una hora con trabajo y ninguna medida (esperando la rocola callada)
+            for (long t = t0 + 3 * h; t < t0 + 4 * h; t += 1000) RocolaOsRepasoRitmo.Latido(t, true);   // una hora con trabajo y ninguna medida (esperando la rocola libre)
             RocolaOsRepasoRitmo.Suma(t0 + 4 * h, out med, out act); RocolaOsRepasoRitmo.Ritmo(med, act, out ph);
-            Es(Math.Abs(ph - 15.0) < 0.2, "una hora CON trabajo y sin medir ninguna baja el ritmo a la mitad (15 por hora): asi cuenta la espera de «solo callada»", ph.ToString("0.00", CultureInfo.InvariantCulture));
+            Es(Math.Abs(ph - 15.0) < 0.2, "una hora CON trabajo y sin medir ninguna baja el ritmo a la mitad (15 por hora): asi cuenta la espera de «solo libre»", ph.ToString("0.00", CultureInfo.InvariantCulture));
             // pasadas 6 horas lo viejo sale de la cuenta
             RocolaOsRepasoRitmo.Suma(t0 + 12 * h, out med, out act);
             Es(med == 0 && act == 0 && !RocolaOsRepasoRitmo.Ritmo(med, act, out ph), "doce horas despues, lo de hace mas de 6 horas ya no cuenta: sin datos");
