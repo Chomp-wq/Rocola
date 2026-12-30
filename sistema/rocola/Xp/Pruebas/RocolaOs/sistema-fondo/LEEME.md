@@ -8,6 +8,7 @@ rocola (Ctrl+F3 -> Equipo -> «Reabrir la rocola ahora»). De fabrica no cambian
 |---|---|---|
 | `cpu_gobernador=performance\|schedutil\|ondemand` | el gobernador de frecuencia de cada nucleo (el nucleo trae los tres desde la 55; `/sys/devices/system/cpu/cpuN/cpufreq/scaling_governor`) | performance (como hoy: siempre a toda velocidad) |
 | `mesa_glthread=1` | el controlador de la tarjeta de Mesa en otro hilo (variable `mesa_glthread=true`) | 0 |
+| `radeon_hilo=1` | (la 69) las ordenes de la tarjeta, otra vez en un hilo aparte (`rcs0`); de fabrica las manda el de la pantalla (`RADEON_THREAD=0`) | 0 |
 | `gc_gen0_mb=N` (1 a 512) | `DOTNET_GCgen0size`: el presupuesto de la generacion 0 de la limpieza de memoria | sin poner |
 | `gc_conserve=N` (1 a 9) | `DOTNET_GCConserveMemory`: compacta mas para ocupar menos | sin poner |
 | `gc_heaps=N` (1 a 16) | `DOTNET_GCHeapCount`: los hilos de la limpieza (el A4 tiene 2 nucleos) | 2 con `gc_tope_mb` puesto (desde la 67) |

@@ -1120,6 +1120,8 @@ while :; do
 		echo "--- cache de sombreadores de Mesa: $MESA_CARPETA ($(ls -A "$MESA_CARPETA" 2>/dev/null | wc -l) entradas)"
 	  fi
 	  [ -n "$GC_ENV$GC_TOPE" ] && export $GC_ENV $GC_TOPE   # (la 55, SF2: sin los ajustes de gc_*, nada)
+	  # (la 69) las ordenes de la tarjeta las manda el hilo de la pantalla, sin despertar a otro (rcs0): las mismas, en el mismo orden. `radeon_hilo=1` = como antes
+	  clave_os radeon_hilo 0; case $CLAVE in 1|true|si) ;; *) export RADEON_THREAD=0 ;; esac
 	  [ -n "$MESA_GLT" ] && export mesa_glthread=true   # (la 55, SF3: la clave mesa_glthread=1 de rocola_os.txt; apagada, Mesa como siempre)
 	  MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=1048576 \
 	  ROCOLA_OS=$OSV ROCOLA_DATOS=$XPDATOS ROCOLA_LETRAS_XP=$XPLETRAS ROCOLA_LANZADOR=1 exec "$XPBIN" ) >> "$REGISTRO" 2>&1

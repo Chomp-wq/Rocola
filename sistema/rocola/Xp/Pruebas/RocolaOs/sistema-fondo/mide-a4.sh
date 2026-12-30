@@ -15,8 +15,8 @@ tick() { for t in /proc/$PID/task/*; do read -r l < $t/stat; c=${l#*) }; set -- 
 {
 echo "== $ET: rocola-xp $PID, $MIN minutos, $(date '+%Y-%m-%d %H:%M')"
 echo "gobernador: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null) a $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null) kHz"
-grep -E '^(cpu_gobernador|mesa_glthread|gc_gen0_mb|gc_conserve|gc_heaps)=' /rocola/datos/xp/rocola_os.txt 2>/dev/null | tr '\n' ' '; echo
-tr '\0' '\n' < /proc/$PID/environ | grep -E '^(mesa_glthread|DOTNET_GC)' | tr '\n' ' '; echo
+grep -E '^(cpu_gobernador|mesa_glthread|radeon_hilo|gc_gen0_mb|gc_conserve|gc_heaps)=' /rocola/datos/xp/rocola_os.txt 2>/dev/null | tr '\n' ' '; echo
+tr '\0' '\n' < /proc/$PID/environ | grep -E '^(mesa_glthread|RADEON_THREAD|DOTNET_GC)' | tr '\n' ' '; echo
 read -r u1 _ < /proc/uptime; tick > /tmp/mide-a4.1; read -r s1 _ < /proc/$PID/stat
 sleep $((MIN * 60))   # (MIN entero)
 read -r u2 _ < /proc/uptime; tick > /tmp/mide-a4.2

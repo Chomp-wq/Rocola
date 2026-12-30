@@ -695,7 +695,7 @@ sana)   # (7-12-2026, version 53) con la rocola sana el vigilante NO hace nada: 
 	a1=$(cut -d' ' -f2 /run/rocola-latido); sleep 14; a2=$(cut -d' ' -f2 /run/rocola-latido)
 	ok "$(si "$a2" -gt "$a1")" si "y el numero avanza"
 	ok "$(n arranca)/$(n SIGUSR1)/$(n SIGTERM)/$(xppid)" "1/0/0/$p" "17 s (el cuelgue se juzga a los 6): la misma rocola, sin tocarla"
-	ok "$(n 'memoria\|colgada' /rocola/datos/rocola_actualizaciones.txt)" 0 "nada en la bitacora"
+	ok "$(grep 'memoria\|colgada' /rocola/datos/rocola_actualizaciones.txt | grep -cv '\[gc\]')" 0 "nada en la bitacora"   # (la 67: el renglon [gc] de fabrica no cuenta)
 	ok "$(sed -n 's/^nivel=//p' /run/rocola-vigilante.txt)/$(sed -n 's/^reaperturas_por_memoria=//p' /run/rocola-vigilante.txt)/$(sed -n 's/^cortes_por_cuelgue=//p' /run/rocola-vigilante.txt)" "normal/0/0" "/run/rocola-vigilante.txt: nivel normal, cero reaperturas y cero cortes"
 	ok "$(sed -n 's/^latido_hace_s=//p' /run/rocola-vigilante.txt | awk '{print ($1 <= 2)}')" 1 "y el ultimo latido, de hace un momento"
 	echo "  -- el importador va con oom_score_adj 0 (no hereda el -1000 del lanzador)"
@@ -822,7 +822,7 @@ gobernador)   # (la 55, SF6 y SF3) cpu_gobernador= y mesa_glthread= de rocola_os
 	: > /tmp/cpu/cpufreq-no-es-un-nucleo
 	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3; sleep 1
 	ok "$(cat /tmp/cpu/cpu0/cpufreq/scaling_governor)/$(cat /tmp/cpu/cpu1/cpufreq/scaling_governor)" "performance/performance" "sin la clave se queda como hoy: performance"
-	ok "$(n '\[cpu\]\|\[mesa\]\|\[gc\]' /rocola/datos/rocola_actualizaciones.txt)" 0 "sin las claves el lanzador no apunta nada de esto (el [equipo] dice el gobernador que hay)"
+	ok "$(n '\[cpu\]\|\[mesa\]' /rocola/datos/rocola_actualizaciones.txt)" 0 "sin las claves el lanzador no apunta nada de esto (el [equipo] dice el gobernador que hay)"
 	ok "$(cat /tmp/falso.glthread)" "-" "sin la clave, mesa_glthread no se pone"
 	killall rocola rocola-xp 2>/dev/null; sleep 1; rm -f /tmp/falso.glthread
 	printf 'cpu_gobernador=schedutil\r\nmesa_glthread=1\r\n' > $XPD/rocola_os.txt
@@ -849,6 +849,22 @@ gobernador)   # (la 55, SF6 y SF3) cpu_gobernador= y mesa_glthread= de rocola_os
 	lanza ROCOLA_SYS_CPU=/tmp/cpu; sleep 3; sleep 1
 	hasta '[ "$(n "sin cpufreq" /rocola/datos/rocola_actualizaciones.txt)" -ge 1 ]' 50
 	ok "$(si "$(n 'sin cpufreq' /rocola/datos/rocola_actualizaciones.txt)" -ge 1)" si "sin cpufreq no pasa nada y, con la clave puesta, la bitacora lo dice" ;;
+radeonhilo)   # (la 69) radeon_hilo= de rocola_os.txt: de fabrica RADEON_THREAD=0 (la pantalla manda ella las ordenes de la tarjeta); con 1, si o true, como antes. Y lo demas no se mueve
+	mkdir -p $XPD
+	rh() { killall rocola rocola-xp 2>/dev/null; sleep 1; rm -f /tmp/falso.radeon /tmp/falso.gc /tmp/falso.glthread /tmp/falso.mesa /tmp/falso.os; lanza; hasta '[ -s /tmp/falso.mesa ]' 100; sleep 1; }
+	rm -f $XPD/rocola_os.txt; rh
+	ok "$(cat /tmp/falso.radeon)" 0 "sin rocola_os.txt: RADEON_THREAD=0"
+	ok "$(cat /tmp/falso.gc)/$(cat /tmp/falso.glthread)/$(cat /tmp/falso.os)" "- - 2 800000 400000/-/1" "y la limpieza de memoria, mesa_glthread y ROCOLA_OS, como siempre"
+	printf 'gc_heaps=1\r\nmesa_glthread=1\r\nradeon_hilo=0\r\n' > $XPD/rocola_os.txt; rh
+	ok "$(cat /tmp/falso.radeon)" 0 "radeon_hilo=0: igual"
+	ok "$(cat /tmp/falso.gc)/$(cat /tmp/falso.glthread)/$(cat /tmp/falso.os)" "- - 1 800000 400000/true/1" "y no pisa las demas claves"
+	for v in 1 si true; do printf "radeon_hilo=$v\r\n" > $XPD/rocola_os.txt; rh; ok "$(cat /tmp/falso.radeon)" - "radeon_hilo=$v: como antes, sin la variable"; done
+	printf 'radeon_hilo=1\nradeon_hilo=0' > $XPD/rocola_os.txt; rh
+	ok "$(cat /tmp/falso.radeon)" 0 "repetida, manda la ultima (y sin salto de linea al final)"
+	printf 'radeon_hilo=\nxradeon_hilo=1\n' > $XPD/rocola_os.txt; rh
+	ok "$(cat /tmp/falso.radeon)" 0 "vacia, o con otro nombre: la de fabrica"
+	: > $XPD/rocola_os_apagado; rm -f $XPD/rocola_os.txt; rh
+	ok "$(cat /tmp/falso.radeon)/$(cat /tmp/falso.os)" "0/" "sin Rocola OS (apagado de emergencia): lo mismo" ;;
 gcclaves)   # (la 55, SF2) gc_gen0_mb=, gc_conserve= y gc_heaps= de rocola_os.txt ponen DOTNET_GCgen0size / GCConserveMemory / GCHeapCount (hexadecimal) a la rocola; sin ellas, nada
 	mkdir -p $XPD
 	lanza; hasta '[ -s /tmp/falso.gc ]' 100; sleep 1
