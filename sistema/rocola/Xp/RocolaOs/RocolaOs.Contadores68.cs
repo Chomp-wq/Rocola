@@ -86,7 +86,7 @@ namespace Rocola
                     string ruta = l[i].Value.Value; long hilo;
                     if (!long.TryParse(ruta.AsSpan(ruta.LastIndexOf('/') + 1), NumberStyles.None, CultureInfo.InvariantCulture, out hilo)) continue;
                     Pon(l[i].Value.Key, hilo);
-                    if (no) return;   // aqui no se puede: callado y sin insistir
+                    if (no) { Quita(); sinContar = false; return; }   // aqui no se puede: callado y sin insistir (y se cierran los que ya habian abierto)
                 }
             }
             catch { no = true; }
