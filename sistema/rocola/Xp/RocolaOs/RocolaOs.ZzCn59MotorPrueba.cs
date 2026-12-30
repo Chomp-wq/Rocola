@@ -11,7 +11,7 @@ using Rocola.Pantalla;
 
 namespace Rocola
 {
-    internal static unsafe class RocolaOsCnMotorPrueba
+    internal static unsafe partial class RocolaOsCnMotorPrueba
     {
 #pragma warning disable CA2255
         [System.Runtime.CompilerServices.ModuleInitializer]
