@@ -1778,7 +1778,7 @@ namespace Rocola
                 for (int i = Math.Max(0, start - PageSize); i < start && i < list.Count; i++) siguiente.Add(list[i]);
             }
 #endif
-            albumView.SetAhead(siguiente);
+            albumView.SetAhead(siguiente); RocolaOsParedCambia();   // ROCOLA OS g4105: (XP) albumView.SetAhead(siguiente); — (la 68) cambio la pagina o la lista: la pared callada se arma en el cuadro siguiente
             albumView.Selected = selAlbumIndex - start;
             albumView.SelAngle = 0;
             albumView.CancelHandoff();   // cambio de pagina/letra: cancela cualquier giro de relevo en curso
@@ -2125,7 +2125,7 @@ namespace Rocola
                 if (!enUso && searchOverlay != null) enUso = searchOverlay.RetienePortada(im);
                 // Las referencias aun usadas siguen siendo de sus controles/GC, como antes.
                 // No reencolarlas: un cubo fijo no debe hacer crecer una segunda cache sin limite.
-                if (!enUso) try { im.Dispose(); } catch { }
+                if (!enUso) try { im.Dispose(); RocolaOsParedSoltada(); } catch { }   // ROCOLA OS g4107: (XP) if (!enUso) try { im.Dispose(); } catch { } — (la 68) al soltarla, la pared callada se arma en el cuadro siguiente
                 // Al menos una retirada para avanzar. El presupuesto se comprueba ENTRE imagenes:
                 // una llamada individual a GDI+ no se puede interrumpir ni se promete un tope absoluto.
                 if (System.Diagnostics.Stopwatch.GetTimestamp() - inicio >= presupuestoTicks) break;

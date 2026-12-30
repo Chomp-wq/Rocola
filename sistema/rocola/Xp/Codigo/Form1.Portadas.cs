@@ -339,7 +339,7 @@ namespace Rocola
         private void FlushCoverArrivals()
         {
             string[] keys = TakeCoverArrivals();
-            for (int i = 0; i < keys.Length; i++) ApplyArrivedCover(keys[i]);
+            for (int i = 0; i < keys.Length; i++) ApplyArrivedCover(keys[i]); if (keys.Length > 0) RocolaOsParedCambia();   // ROCOLA OS g4106: (XP) for (int i = 0; i < keys.Length; i++) ApplyArrivedCover(keys[i]); — (la 68) llego una portada: la pared callada la recoge en el cuadro siguiente
             if (keys.Length == 0) return;
 #if ROCOLA_GPU
             if (PortadasVisiblesEnCola(keys, colaDoce ? 12 : 3)) CambioElPanelDeReposo();
