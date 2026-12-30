@@ -33,4 +33,4 @@ P
   [ -n "$GUARDA" ] && { cp $d/datos/*error* $d/datos/rocola_config.txt $GUARDA/ ; ls $d/datos > $GUARDA/ls.txt; cp $d/log $GUARDA/log; }
   rm -rf $d
 done
-[ -z "$2" ] && rmdir $W 2>/dev/null; exit 0
+rmdir $W 2>/dev/null; exit 0
