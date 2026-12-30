@@ -346,6 +346,7 @@ namespace Rocola
             // «frescoMs»; el hilo de la pantalla solo ve lo ultimo. Lo que se ve es lo mismo (con un refresco de retraso al cambiar el archivo).
             private sealed class Memo<T>
             {
+                private readonly RocolaOsHiloFijo lector = new RocolaOsHiloFijo("actualiza-lee");   // (la 67, tercera vuelta) antes nacia un hilo en cada refresco. Uno por archivo: sistema.txt esta en el NTFS y, si tarda, no atora la bitacora
                 private readonly object c = new object(); private readonly int frescoMs; private T val; private string clave; private long ms; private bool tiene; private int ocupado;
                 internal Memo(int frescoMs) { this.frescoMs = frescoMs; }
                 internal void Olvida() { lock (c) tiene = false; }
@@ -361,7 +362,7 @@ namespace Rocola
                             {
                                 try
                                 {
-                                    RocolaOs.Hilo("actualiza-lee", delegate
+                                    lector.Encarga(delegate
                                     {
                                         try { T v = lee(); lock (c) { if (clave == k) { val = v; ms = Environment.TickCount64; } } }
                                         catch { }
