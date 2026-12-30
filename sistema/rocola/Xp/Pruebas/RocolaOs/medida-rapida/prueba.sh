@@ -49,6 +49,7 @@ gcc -shared -fPIC -DPIC -O2 -o "$AL/libasound_module_pcm_reloj.so" "$XP/Pruebas/
 datos() {   # NOMBRE: la tuba (150 s), la corta (40 s), la de la continua (40 s) y la larga (420 s); con el modo billar (la B, como en el bar)
   local d="$W/datos-$1"; rm -rf "$d"; mkdir -p "$d/musica/Banda Prueba/Disco Banda" "$d/musica/Grupo Metal/Disco Metal" "$d/musica/Banda Prueba/Disco Largo"
   cp "$DATOS0/rocola_teclas.txt" "$d/"; printf 'noche=0\r\nlocal_auto=1\r\n' > "$d/rocola_config.txt"
+  printf 'golpes_sueltos=0\r\neq_auto_billar=0\r\n' > "$d/rocola_os.txt"   # (encendidos de fabrica desde la 59: suben o bajan la ganancia, y aqui se mira la cuenta sola)
   cp "$M/tuba.mp3" "$d/musica/Banda Prueba/Disco Banda/01 tuba.mp3"; cp "$M/corta.mp3" "$d/musica/Banda Prueba/Disco Banda/02 corta.mp3"
   cp "$M/continua.mp3" "$d/musica/Grupo Metal/Disco Metal/01 continua.mp3"; cp "$M/larga.mp3" "$d/musica/Banda Prueba/Disco Largo/01 larga.mp3"
   echo "$d"
@@ -89,6 +90,11 @@ if [[ " $escenas " == *" error "* ]]; then
   si "error: lo que sale con la ganancia de la rapida no pasa del techo (tp_sale_q <= -1,000 en todas)" bash -c "! awk '{for(i=1;i<=NF;i++) if(\$i ~ /^tp_sale_q=/){split(\$i,a,\"=\"); if (a[2]+0 > -0.9995) print}}' '$W/error.txt' | grep -q ."
   si "error: sin la tapa de la ficha (la entera la pone) la rapida da lo MISMO que la entera (|dl| y |dtp| <= 0,005 dB)" bash -c "! grep 'arreglos=-\|arreglos=+' '$W/error.txt' | awk '{for(i=1;i<=NF;i++){split(\$i,a,\"=\"); if((a[1]==\"dl\"||a[1]==\"dtp\") && (a[2]+0 > 0.005 || a[2]+0 < -0.005)) print}}' | grep -q ."
   si "error: el pico suelto al final de la cancion (pico_final, a los 197 s de 200) esta en la rapida (su pico real, -1,0 dBTP o mas)" bash -c "grep ' pico_final.mp3 ' '$W/error.txt' | grep -q 'tpq=-[01]\.'"
+  # (30-12-2026) el reparto entre los dos hilos (RocolaOs.MedidaAdelanto.cs): un hilo contra dos, bit a bit, en las dos cadenas
+  for c in B A; do
+    ROCOLA_OS=1 ROCOLA_DATOS="$d" ROCOLA_PANTALLA=fuera:64x64 "${RX[@]}" --prueba-medida-rapida hilos $c "$M"/*.mp3 ${MP3_EXTRA:+$(ls "$MP3_EXTRA"/*.mp3)} > "$W/hilos-$c.txt" 2>&1; r=$?
+    si "error: con dos hilos, igual bit a bit que con uno (cadena $c: $(grep '^HILOS' "$W/hilos-$c.txt"))" bash -c "[ $r = 0 ] && grep -q '^HILOS TODO IGUAL' '$W/hilos-$c.txt'"
+  done
 fi
 
 # ---------------------------------------------------------------- espera
