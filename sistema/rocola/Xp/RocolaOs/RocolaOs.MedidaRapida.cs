@@ -159,7 +159,10 @@ namespace Rocola
         // el procesador que gasto el medidor en su hilo en la ultima medida (ms; para la bitacora: la rapida mide una a la vez)
         internal static double UltimoCpuMedidorMs;
         // true si se midio todo; false si se cancelo o fallo el medidor (lo que se midio no vale)
-        internal static bool Pasa(ISampleProvider x, RocolaOsMedidor med, Func<bool> cancela)
+        internal static bool Pasa(ISampleProvider x, RocolaOsMedidor med, Func<bool> cancela) { return Pasa(x, med, cancela, null); }
+        // 'adelanto' (la 67, segunda vuelta): lo que entra a la cadena, leido por adelantado. El hilo del medidor, cuando no tiene nada que medir, decodifica el trozo que
+        // sigue (en su orden, bajo su cerrojo): la cadena ya no espera al descompresor y los dos hilos quedan parejos. Los datos son los mismos, en el mismo orden.
+        internal static bool Pasa(ISampleProvider x, RocolaOsMedidor med, Func<bool> cancela, RocolaOsMedidaAdelanto adelanto)
         {
             float[][] b = new float[Huecos][]; int[] n = new int[Huecos];
             for (int i = 0; i < Huecos; i++) b[i] = new float[Form1.RocolaOsMideBloque];
@@ -176,7 +179,8 @@ namespace Rocola
                         int k = 0;
                         while (true)
                         {
-                            llenos.Wait();
+                            if (adelanto == null) llenos.Wait();
+                            else if (!llenos.Wait(0)) { if (adelanto.Uno()) continue; llenos.Wait(); }
                             int r = n[k];
                             if (r <= 0 || Volatile.Read(ref dejar)) break;
                             med.Procesa(b[k], 0, r);
@@ -292,11 +296,13 @@ namespace Rocola
                     CanalMudo = par.CanalMudo, Invertido = par.Invertido, ContinuaL = par.ContinuaL, ContinuaR = par.ContinuaR, Mp3 = par.Mp3,
                 };
                 ISampleProvider a441 = RocolaOsA441Pon(s, r, false);
-                ISampleProvider x = RocolaOsNucleo(r, new RocolaOsPiezaEntrada(a441, null, false), par.ZumbidoHz);
+                ISampleProvider entra = new RocolaOsPiezaEntrada(a441, null, false);
+                RocolaOsMedidaAdelanto ade = dosHilos && RocolaOsMedidaAdelanto.Puesto ? new RocolaOsMedidaAdelanto(entra) : null;
+                ISampleProvider x = RocolaOsNucleo(r, ade ?? entra, par.ZumbidoHz);
                 RocolaOsMedidor med = new RocolaOsMedidor(r.Tasa);
                 if (dosHilos)
                 {
-                    if (!RocolaOsTuboMedida.Pasa(x, med, cancela)) { porque = "cancelada"; return null; }
+                    if (!RocolaOsTuboMedida.Pasa(x, med, cancela, ade)) { porque = "cancelada"; return null; }
                 }
                 else
                 {
