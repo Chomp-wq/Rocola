@@ -103,7 +103,7 @@ Este archivo dice SOLO lo que hoy vale: reglas, decisiones del dueño en vigor y
 ## 11. Lo que el dueño NO quiere (no volver a proponerlo sin que lo pida)
 - IA de cualquier tipo (sonido, elegir música), salvo la que pone la letra a tiempo, que pidió él (ver sección 7). Poner la rocola a 30 cuadros a propósito, o bajar la resolución. Pantalla táctil. Navegador. Rocola en casa y el buzón. TIDAL, librespot. «Modo clásico» de rocola antigua. Cara en la estrella.
 - Corte de caja, aviso de monedero trabado, tope de repeticiones, prender y apagar a su horario, paquete con regalo, batalla de la semana, colecciones de nostalgia (F25), «Dónde voy» al hojear, botón físico de buscar, elegir por pasos género-artista-canción, QR para clientes, «las favoritas del billar», créditos al azar, números inventados, subir el volumen para vender más.
-- Sonido no elegido: volumen según el ruido, ecualizador por zona, y las técnicas 12, 14 a 22 y 24.
+- Sonido no elegido: subir el nivel de la rocola y bajar el amplificador (31-12-2026: «siento que no afecta mucho»; se queda en -26 y -8), volumen según el ruido, ecualizador por zona, y las técnicas 12, 14 a 22 y 24.
 - Descartado por medida: gc_conserve, mesa_glthread, PGO, FFT más grande, FMA, texturas comprimidas, más módulos en GRUB.
 
 ## 12. Cómo se compila y se prueba
