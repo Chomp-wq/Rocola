@@ -110,6 +110,7 @@ namespace Rocola
                 tramos.Nota(t0, t1, letraBase + (Interlocked.Read(ref cuadrosSonido) + recortados) / (double)hz - t1);
             }
             internal double LetraDonde(double t) { return tramos.Donde(t, desdeMs / 1000.0); }
+            internal double RecorteSeg { get { return Interlocked.Read(ref recortados) / (double)hz; } }   // (la 69) el silencio del principio que se quito: es de la grabacion, tu MP3 tambien sigue contandolo
             internal double LetraFin { get { return tramos.Donde(double.MaxValue, desdeMs / 1000.0); } }   // (la 69, para la bitacora) por donde iba la letra al acabar
             internal double CasaSeg { get { RocolaOsSpotifyPeticion q = p; return q != null && q.DeLaCasa ? Volatile.Read(ref q.CasaPosMs) / 1000.0 : 0; } }
             // (para la bitacora, en segundos): lo que se espero en silencio, lo recortado del principio y los huecos a media cancion
@@ -252,7 +253,7 @@ namespace Rocola
                     int durMs = Volatile.Read(ref p.DuracionMs);
                     if (durMs > 0)
                     {
-                        // (5-12-2026, revision 51) los ceros del arranque recortados (tope 1,5 s) son del arranque de Soloist, no de la cancion: el final
+                        // (5-12-2026, revision 51) los ceros del arranque recortados (tope 1,5 s) se creian de Soloist (la 69: son de la grabacion; esto queda de tope, manda la frontera): el final
                         // real llega ese rato mas tarde. Se suman a la duracion; la frontera de Soloist sigue acotando el final (hasta = el menor).
                         long recAnillo = (long)Math.Round(Math.Min(recortados, (long)hz * RocolaOsSpotifyArranque.TopeSilencioMs / 1000) * (double)FrecuenciaAnillo(a) / hz);
                         long porDur = inicioCancion + (long)Math.Round(durMs / 1000.0 * FrecuenciaAnillo(a)) + recAnillo;

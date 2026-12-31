@@ -102,7 +102,7 @@ namespace Rocola
                     if (sp.FinMotivo == RocolaOsSpotifyPeticion.Termino && !poco) { estado = Acabo; Resultado(true); return r; }
                     // (2-12-2026, N9) que Soloist rechace la uri (no se puede tocar) es de la pareja: cuenta para la tabla. Lo demas (se corto, la red, la
                     // bocina) no dice nada de la pareja
-                    Vuelve(s / (double)hz, RocolaOsSpotifyPeticion.Motivos[Math.Max(0, Math.Min(RocolaOsSpotifyPeticion.Motivos.Length - 1, sp.FinMotivo))], sp.FinMotivo == RocolaOsSpotifyPeticion.Rechazada);
+                    Vuelve(s == 0 ? 0 : s / (double)hz + sp.RecorteSeg, RocolaOsSpotifyPeticion.Motivos[Math.Max(0, Math.Min(RocolaOsSpotifyPeticion.Motivos.Length - 1, sp.FinMotivo))], sp.FinMotivo == RocolaOsSpotifyPeticion.Rechazada);
                     if (r < count) Array.Clear(buf, off + r, count - r);
                     return count;
                 }
@@ -115,7 +115,7 @@ namespace Rocola
                         RocolaOsCalidad.Apunta("la de Spotify de " + System.IO.Path.GetFileName(Ruta) + " se atasco a menos de 5 s del final: se da por acabada");
                         return 0;
                     }
-                    Vuelve(sonidoAntes / (double)hz, "Spotify se atasco " + (AtascoMs / 1000).ToString(System.Globalization.CultureInfo.InvariantCulture) + " s a media cancion");
+                    Vuelve(sonidoAntes / (double)hz + sp.RecorteSeg, "Spotify se atasco " + (AtascoMs / 1000).ToString(System.Globalization.CultureInfo.InvariantCulture) + " s a media cancion");
                     Array.Clear(buf, off, count);
                     return count;
                 }

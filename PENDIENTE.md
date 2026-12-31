@@ -230,6 +230,11 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
   - El dueno (22-12-2026): «Sí, hazme la maqueta para la 60», «Si queda para la 59 mejor que entre en la 59», «Haz que sea lo más preciso posible, revisa como está hecho el AKINATOR de verdad, ve si hay alguna base de datos gratuita». Maqueta jugable hecha (172 artistas). APROBADA el 22-12-2026: «No me acuerdo quién canta» y 8 portadas («Sí, prográmalo con las 8 portadas»). Se agrega: mas datos por artista, aprender de cada partida (contando) y la cancion mas conocida junto a cada portada.
   - Fuentes con permiso para un negocio: Wikidata, lo principal de MusicBrainz, las copias de Discogs y ListenBrainz (CC0). No: Last.fm, generos y etiquetas de MusicBrainz (no comerciales), ni el servicio de Akinator.
 
+## 8g. LA 69: detalles vistos y no tocados
+- Con silencio quitado al principio de una de Spotify, la barra y el tiempo del celular acaban hasta 1,5 s antes de su final (`DuraSeg` y `CurrentTime` no lo cuentan). La letra ya va bien. No se toco porque de esa cuenta cuelga el relevo entre canciones.
+- Si se cae el aparato de sonido a media cancion de Spotify, retoma con esa misma diferencia (`Form1.Sonido.cs`, `PosicionActual`).
+- Letra de Spotify con tiempos corridos de LRCLIB: se le propuso al dueño un boton en el celular para adelantarla o atrasarla y recordarlo por cancion (falta que diga).
+
 ## 8f. LA 67 (rama `j67`, 29-12-2026; SIN publicar: el dueño dijo «Cuando termines todo, espera a más instrucciones»): RENDIMIENTO Y EL CIELO QUE ESCOGIÓ
 Lo hecho, con números, en `HISTORIA.md` (29-12-2026). Entra con la compilación RÁPIDA.
 - **Mirar en el bar tras la primera noche:** `/run/rocola-vivo.txt`: «boton_ya=1 … tarde=» cerca de 0 (si dice «vuelto», el motivo está en la bitácora; se apaga con `boton_ya=0`); `mem_gc_pausa_max_ms` y los renglones «el motor tardo» (si empeoran, `gc_tope_mb=0` y `nice_fondo=19` lo dejan como la 66); canciones medidas por hora (la 66 hacía 743); segundos de la IA por canción (27,2 en la 66); el renglón nuevo de cada hora con los procesos que más gastan; y la luz del cielo con música (en el bar `nebulosas=0`).
