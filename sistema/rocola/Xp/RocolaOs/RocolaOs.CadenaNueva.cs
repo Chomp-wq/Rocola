@@ -656,13 +656,13 @@ namespace Rocola
             if (a != null && a.Ganancia != null) sb.Append(" efectiva_db=").Append(a.Ganancia.EfectivaDb.ToString("0.00", CultureInfo.InvariantCulture)).Append(" topes=").Append(a.EqDueno != null ? Interlocked.Read(ref a.EqDueno.Topes).ToString(CultureInfo.InvariantCulture) : "0");
             if (a != null && a.Ganancia != null && (a.Ganancia.Golpes.Db > 0.0 || a.Ganancia.Golpes.SuenaDb != 0.0)) sb.Append(" golpes_db=").Append(a.Ganancia.Golpes.SuenaDb.ToString("0.00", CultureInfo.InvariantCulture));
             sb.Append('\n');
-            sb.Append("medida_nueva medidas=").Append(RocolaOsMedidaTabla.Cuantas.ToString(CultureInfo.InvariantCulture))
+            sb.Append("medida_nueva medidas=").Append(RocolaOsVida.MarcaMedidas)   // (la 70) la cuenta la pone el hilo que escribe el archivo: contar esa tabla toma todos sus candados
               .Append(" nuevas=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.Hechas).ToString(CultureInfo.InvariantCulture))
               .Append(" en_vivo=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.EnVivo).ToString(CultureInfo.InvariantCulture))
               .Append(" cola=").Append(RocolaOsMedidaTrabajo.EnCola.ToString(CultureInfo.InvariantCulture))
               .Append(" fondo=").Append(RocolaOsMedidaTrabajo.Pendientes.ToString(CultureInfo.InvariantCulture))
               .Append(" ultima_ms=").Append(RocolaOsMedidaTrabajo.UltimaMs.ToString("0", CultureInfo.InvariantCulture))
-              .Append(" fichas=").Append(RocolaOsFichas.Cuantas.ToString(CultureInfo.InvariantCulture))
+              .Append(" fichas=").Append(RocolaOsVida.MarcaFichas)
               .Append(" fichas_mono=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.FichasMono)).Append(" fichas_retumbe=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.FichasRetumbe)).Append(" fichas_enfasis=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.FichasEnfasis))
               .Append(" reubicadas=").Append(Interlocked.Read(ref RocolaOsFichas.Reubicadas).ToString(CultureInfo.InvariantCulture))
               .Append(" deprisa=").Append(RocolaOsMedidaTrabajo.Deprisa ? 1 : 0).Append(" hilos=").Append(RocolaOsMedidaTrabajo.Permitidos).Append(" frenos=").Append(Interlocked.Read(ref RocolaOsMedidaTrabajo.Frenos)).Append('\n');

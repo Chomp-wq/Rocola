@@ -295,7 +295,7 @@ namespace Rocola
                     if (t == null || t.Path == null || !vistas.Add(t.Path)) continue;
                     string mal = malas.Contains(t.Path) ? "No se pudo abrir: el archivo está dañado." : incompatibleLogged.Contains(t.Path) ? "La rocola no lo puede tocar (formato incompatible)."
                         : RocolaOsDanadasMedida.Esta(t.Path) ? "No se pudo abrir al medirlo: el archivo está dañado." : null;   // (ARR55 E4: lo que la medida de fondo no pudo abrir)
-                    pistas.Add(new RocolaOsRevisa.Pista { Ruta = t.Path, Titulo = t.Title ?? "", Artista = t.Artist ?? "", Carpeta = al.Folder, Disco = nd, Seg = SegundosDe(t.Path), Danada = mal });
+                    pistas.Add(new RocolaOsRevisa.Pista { Ruta = t.Path, Titulo = TelTitulo(t.Title, t.Path) ?? "", Artista = t.Artist ?? "", Carpeta = al.Folder, Disco = nd, Seg = SegundosDe(t.Path), Danada = mal });
                 }
             }
             return i;

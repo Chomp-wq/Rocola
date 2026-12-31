@@ -69,7 +69,7 @@ namespace Rocola
             if (!t1 && !t2 && !tel.Seguro && !tel.Encargado) return "";
             return "\"t55tel\":{\"rol\":" + (tel.Encargado ? "\"encargado\"" : "\"dueno\"") + ",\"seguro\":" + (porS ? "true" : "false")
                 + ",\"avisoEnlazar\":" + (t1 && !porS ? "true" : "false") + ",\"agrega\":" + (t2 && !tel.Encargado ? "true" : "false")
-                + ",\"agregaSeguro\":" + (!t1 || porS ? "true" : "false") + "},";
+                + ",\"agregaSeguro\":" + (!t1 || porS ? "true" : "false") + (t2 && !tel.Encargado ? ",\"qr\":" + (RocolaOsTelefono.ProvisionalDe(tel.Nombre) != null ? "1" : "0") : "") + "},";   // (la 70) qr: ¿sigue sirviendo el que pidio? (ya usado, la pagina lo quita)
         }
 
         // ================================================================== los numeros de un solo uso
@@ -338,7 +338,7 @@ var rs=history.replaceState;if(rs&&h)history.replaceState=function(s,t,u){if(u!=
             byte[] llave = seguroVia ? Convert.FromHexString(tel.Hash) : null;
             string nom; if (!p.Q.TryGetValue("nombre", out nom)) nom = "";
             string qr = "\"qr\":{\"n\":" + m.GetLength(0).ToString(CultureInfo.InvariantCulture) + ",\"d\":\"" + RocolaOsTelSeguro.QrHex(m, llave, p.Num) + "\",\"cifrado\":" + (llave != null ? "true" : "false")
-                + ",\"num\":" + Q(p.Num) + ",\"seg\":" + RocolaOsTelefono.SegundosProvisional.ToString(CultureInfo.InvariantCulture) + ",\"nombre\":" + Q(RocolaOsTelefono.LimpiaNombre(nom)) + "},";
+                + ",\"num\":" + Q(p.Num) + ",\"seg\":" + RocolaOsTelefono.SegundosProvisional.ToString(CultureInfo.InvariantCulture) + ",\"nombre\":" + Q(RocolaOsTelefono.LimpiaNombre(nom)) + (RocolaOsTelefono.HayEncargado(nom) ? ",\"ya\":true" : "") + "},";
             Envia(ns, 200, J, Json(tel.Nombre, qr + RocolaOsTelSeguro.DelTelefono(tel, porS) + c));   // (la 59, ERRORES-59 punto 13: con lo de este telefono, como api/estado)
         }
     }

@@ -298,6 +298,7 @@ namespace Rocola
             long t0 = Stopwatch.GetTimestamp();
             long memLatido = GC.GetAllocatedBytesForCurrentThread();   // (la 55, B12) lo que pide el latido entero se cuenta aparte de los cuadros (RocolaOs.MemoriaCuadro.cs)
             string lenta = null; double lentaMs = 0;
+            long cpu0 = Form1.RocolaOsProcesadorHiloNs(), pausa0 = GC.GetTotalPauseDuration().Ticks; int gc0 = GC.CollectionCount(0);   // (la 70) para decir en que se fue un latido lento
             try
             {
                 if (Activo) LatidoDelAndamio(r);   // (el respaldo diario de rocola_os.txt: RocolaOs.Ajustes.cs; sin ROCOLA_OS, nada)
@@ -321,6 +322,7 @@ namespace Rocola
                 lentoApuntado = Environment.TickCount64;
                 Apunta("andamio", "latido lento: " + total.ToString("0", CultureInfo.InvariantCulture) + " ms"
                     + (lenta != null ? " (" + lenta + ": " + lentaMs.ToString("0", CultureInfo.InvariantCulture) + " ms)" : "")
+                    + "; procesador " + (Form1.RocolaOsProcesadorHiloNs() - cpu0) / 1000000 + " ms, limpiezas dentro " + (GC.CollectionCount(0) - gc0) + " (" + (GC.GetTotalPauseDuration().Ticks - pausa0) / TimeSpan.TicksPerMillisecond + " ms)"
                     + "; el mas lento de la sesion, " + latidoMaxMs.ToString("0", CultureInfo.InvariantCulture) + " ms; saltados " + saltados);
             }
             RocolaOsMemoriaCuadro.DelLatido(GC.GetAllocatedBytesForCurrentThread() - memLatido);

@@ -239,11 +239,20 @@ namespace Rocola
         }
         private static readonly object cerrojoTexto = new object(), cerrojoArchivo = new object();
         private static string pendiente; private static int generacion;
+        // (la 70) CUANTAS HAY EN LAS TABLAS DE LA MEDIDA Y DE LAS FICHAS: ConcurrentDictionary.Count toma todos los candados de la tabla (hasta 1 024) y espera a quien la este llenando o agrandando;
+        // la pantalla deja la marca y lo cuenta este hilo, que ya iba a escribir el archivo
+        internal const string MarcaMedidas = "\u0001M", MarcaFichas = "\u0001F";
+        internal static string PonCuentas(string t)
+        {
+            if (t.IndexOf('\u0001') < 0) return t;
+            return t.Replace(MarcaMedidas, RocolaOsMedidaTabla.Cuantas.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal).Replace(MarcaFichas, RocolaOsFichas.Cuantas.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        }
         private static void EscribeArchivo()
         {
             string texto; int gen;
             lock (cerrojoTexto) { texto = pendiente; pendiente = null; gen = generacion; }
             if (texto == null) return;
+            texto = PonCuentas(texto);
             lock (cerrojoArchivo)
             {
                 lock (cerrojoTexto) { if (gen != generacion) return; }   // (la rocola se cerro entre medias: el archivo no vuelve)

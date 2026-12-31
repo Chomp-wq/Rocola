@@ -312,7 +312,7 @@ namespace Rocola
                 foreach (Album a in albums)
                 {
                     if (nd >= 6) break;
-                    if (a == null || a.IsTop || string.IsNullOrEmpty(a.Folder) || a.Tracks.Count == 0) continue;
+                    if (a == null || a.IsTop || string.IsNullOrEmpty(a.Folder) || a.Tracks.Count == 0 || RocolaOsAliasEsconder.Disco(a.Folder)) continue;   // (la 70) el que ya esta escondido, no
                     string key = MotorBusqueda.Normaliza((a.Name ?? "") + " " + (a.Artist ?? ""));
                     bool todas = true;
                     foreach (string t in toks) if (t.Length > 0 && key.IndexOf(t, StringComparison.Ordinal) < 0) { todas = false; break; }

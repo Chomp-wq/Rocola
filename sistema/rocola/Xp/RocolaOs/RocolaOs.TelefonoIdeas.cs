@@ -59,7 +59,6 @@ namespace Rocola
         private object ideasUltimo;                 // el PlayItem que sono en el latido anterior
         private long ideasXruns = long.MinValue;    // SalidaNueva.Xruns la ultima vez
         private long ideasMonedas = -1;             // statsCoins (el contador de monedas de XP) en el latido anterior
-        private long ideasDestinoMs = long.MinValue / 2;
         private void RocolaOsIdeasLate()
         {
             try
@@ -79,14 +78,7 @@ namespace Rocola
                 ideasMonedas = mc;
                 RocolaOsDiarioNoche.Salud(DateTime.Now);   // (la 55, B3) la salud del dia: solo lee lo que otros ya midieron
                 RocolaOsDiarioNoche.Guarda(false, RocolaOsGuardaDetras);   // (la 59) el disco, en otro hilo
-                // el destino de la musica (para subir canciones): se mira cada 10 s, en la pantalla (AllMusicRoots)
-                long t = Environment.TickCount64;
-                if (t - ideasDestinoMs >= 10000)
-                {
-                    ideasDestinoMs = t;
-                    string d; string motivo = RocolaOsMusicaDestinoCache(out d);   // (la 55, B12) sin leer /proc/mounts entero cada 10 s: se vuelve a calcular solo si cambio algo
-                    RocolaOsTelefonoIdeas.PonDestino(d, motivo);
-                }
+                RocolaOsRaicesLatido();   // (la 70) el destino de la musica (para subir canciones), cada 10 s, en otro hilo: la pantalla no espera al disco (RocolaOs.RaicesDetras.cs)
                 // la foto de la pantalla y el recorrido de bocinas
                 RocolaOsFotoPantalla.Late(this);
                 RocolaOsTelefonoIdeas.LateRecorrido(this);

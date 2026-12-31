@@ -325,7 +325,7 @@ namespace Rocola
         // LO QUE SE VA A MANDAR A LA PAPELERA (los 5 s para deshacer, y lo que espera a que acabe de sonar). Solo el hilo de la pantalla.
         private sealed class DuenoPendiente { internal long Token; internal string Ruta, Raiz, Telefono, Que; internal long Hasta; internal bool Avisado; }
         private readonly List<DuenoPendiente> duenoPendientes = new List<DuenoPendiente>();
-        private long duenoToken = 1000, duenoRaicesMs = long.MinValue / 2;
+        private long duenoToken = 1000;
         private string duenoVaciadoDia;
 
         // (en cola o sonando: RocolaOsEnColaOSonando de RocolaOs.PedidasVista.cs, por la ruta)
@@ -355,7 +355,7 @@ namespace Rocola
         private void RocolaOsPapeleraLatido()
         {
             long t = Environment.TickCount64;
-            if (t - duenoRaicesMs > 10000) { duenoRaicesMs = t; try { RocolaOsPapeleraMusica.Raices = AllMusicRoots().ToArray(); } catch { } }
+            RocolaOsRaicesLatido();   // (la 70) las carpetas de musica, cada 10 s, en otro hilo (RocolaOs.RaicesDetras.cs)
             for (int i = duenoPendientes.Count - 1; i >= 0; i--)
             {
                 DuenoPendiente p = duenoPendientes[i];
@@ -388,11 +388,12 @@ namespace Rocola
                 {
                     duenoVaciadoDia = hoy;
                     string[] rs = RocolaOsPapeleraMusica.Raices;
-                    bool hay = false;
-                    foreach (string r in rs) { try { if (File.Exists(Path.Combine(r.TrimEnd('/'), RocolaOsPapeleraMusica.Carpeta, RocolaOsPapeleraMusica.ArchivoDiario))) hay = true; } catch { } }
-                    if (hay)
+                    if (rs.Length > 0)
                         RocolaOs.Hilo("dueno:papelera-vacia", delegate
                         {
+                            bool hay = false;   // (la 70) tambien se mira aqui, no en la pantalla
+                            foreach (string r in rs) { try { if (File.Exists(Path.Combine(r.TrimEnd('/'), RocolaOsPapeleraMusica.Carpeta, RocolaOsPapeleraMusica.ArchivoDiario))) hay = true; } catch { } }
+                            if (!hay) return;
                             int n = RocolaOsPapeleraMusica.Vacia(rs, DateTime.Now);
                             if (n > 0) RocolaOs.Apunta(RocolaOsDueno.Bitacora, "papelera de la musica: " + n + " de mas de " + RocolaOsPapeleraMusica.Dias + " dias borrados para siempre");
                         });

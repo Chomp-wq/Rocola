@@ -32,9 +32,9 @@ namespace Rocola
         // si cambio lo que lo decide: el contenido de /proc/mounts (su huella), las carpetas de musica o la marca del disco sin revisar; si no, sale lo mismo de antes.
         private long rocolaOsDestHuella = long.MinValue, rocolaOsDestMs = long.MinValue / 2; private string[] rocolaOsDestRaices; private string rocolaOsDestDestino, rocolaOsDestMotivo; private bool rocolaOsDestRevisar;
         private static string rocolaOsDestRevisarRuta;
-        internal string RocolaOsMusicaDestinoCache(out string destino)
+        // (la 70) en el hilo de las carpetas de musica, uno a la vez (RocolaOs.RaicesDetras.cs)
+        internal string RocolaOsMusicaDestinoCache(IList<string> raices, out string destino)
         {
-            IList<string> raices = AllMusicRoots();
             string f = Environment.GetEnvironmentVariable("ROCOLA_ARCHIVOS_MONTAJES");
             long h = RocolaOsLecturaBarata.Huella(string.IsNullOrEmpty(f) ? "/proc/mounts" : f);
             bool rev;

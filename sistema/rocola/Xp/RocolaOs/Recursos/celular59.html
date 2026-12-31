@@ -234,6 +234,7 @@ function estado(j){
   const ta=E&&tiempo(),oa=E&&oye();
   E=j;co.p=co.o=0;EAt=Date.now()-(+j.hace||0);
   {const q=j.c59&&j.c59.enlazaQr;if(q){if(+q.listo&&q.que=='otro')D.listoQr=Date.now()+4000;if(q.que!='este'||!(+q.seg>0||+q.listo))D.pideEste=0}}
+  {const T=j.t55tel;if(D.qr&&T&&T.qr===0&&Date.now()<D.qr.hasta&&Date.now()-D.qr.de>3000){D.qrMal='Ese código ya no sirve. Si lo acaban de escanear, «'+D.qr.nombre+'» ya quedó enlazado.';D.qr=null}}
   const s=suena(),k=s?s.t+'|'+s.a:'';
   if(k!==cancionAnt){cancionAnt=k;D.letra=null;D.laj=0}
   else{const t=tiempo(),dp=ta&&t&&ta.pos!=null&&t.pos!=null?ta.pos-t.pos:0,o=oye(),d_o=oa!=null&&o!=null?oa-o:0,cp=Math.abs(dp)<2.5,cq=Math.abs(d_o)<1;
@@ -250,7 +251,7 @@ async function lee(ya){
   /* volvio la red: la vista abierta que se quedo sin leer se vuelve a pedir */
   if(r&&D.reintenta){D.reintenta=false;if(vista()=='escondidas'){escCarga();if(D.escQ&&!D.halla)escBusca(D.escQ)}   /* (sin borrar lo buscado; lo escrito sin red se busca ya) */
     else if(vista()=='buscar'){if(S.falla)busca(S.r?1:0)}
-    else if(['disco','artista','diario','cambios','semana','papelera','sec','ajustes','encender'].includes(vista()))alEntrar()}}
+    else if(['disco','artista','diario','cambios','semana','papelera','revisar','sec','ajustes','encender'].includes(vista()))alEntrar()}}
 /* una orden: se pinta ya lo tocado y la rocola corrige */
 /* poner, saltar, mover, quitar y el disco llevan el numero del toque: si la respuesta se pierde se manda otra vez con el MISMO y la rocola no lo repite */
 let nTq=0;const conTq=/^api\/(pedir\/(poner|saltar|regresar|mover|quitar|deshacer)|c59\/(pon-disco|siguiente|quita-varias))$/;
@@ -862,7 +863,8 @@ function grabSube(fs){
 V.papelera=()=>{
   const p=D.pap,h=cab('La papelera',p&&p.dias?'Aquí se puede vaciar; devolver algo se hace en la rocola o en «Revisar la música». Lo que cae aquí se borra solo a los '+p.dias+' días.':'');
   if(!p)return h+cargando;
-  let m=`<div class="t" data-k="t">${p.papelera.map(x=>`<div class="r"><span class="e sube_">${esc(x.n)}${x.carpeta?' <span class="ch">(carpeta)</span>':''}</span><span class="pq">${x.mb<1?'< 1':Math.round(x.mb)} MB</span></div>`).join('')||'<p class="pq">La papelera está vacía.</p>'}</div>`;
+  let m=`<div class="t" data-k="t">${p.papelera.map(x=>`<div class="r"><span class="e sube_">${esc(x.n)}${x.carpeta?' <span class="ch">(carpeta)</span>':''}</span><span class="pq">${x.mb<1?'< 1':Math.round(x.mb)} MB</span></div>`).join('')||`<p class="pq">${p.musica?'Aquí no hay nada más. '+(p.musica==1?'La canción que borraste está':'Las '+p.musica+' canciones que borraste están')+' en «Revisar la música».':'La papelera está vacía.'}</p>`}</div>`;
+  if(p.musica)m+=`<div class="t" data-k="mus">${fila_('ve','revisar','bus','#5a45e0','Ver las canciones borradas')}</div>`;
   if(p.total>p.papelera.length)m+=`<p class="pq" data-k="hay">Hay ${p.total}: se ven ${p.papelera.length}.</p>`;
   if(p.papelera.length)m+=`<button type="button" class="bt rr" data-k="v" data-a="pap-vacia">Vaciar la papelera</button>`;
   return h+m};
@@ -930,7 +932,7 @@ function subeVa(){
   let tot=0;for(const x of f)tot+=x.size;if(tot>s.tope){di_('Pasa del tope de '+Math.round(s.tope/1048576)+' MB por subida: sube menos archivos.');return}
   pon_('idAr',ar);pon_('idDi',di);
   const lote=Date.now().toString(36)+Math.random().toString(36).slice(2,8),fs=Array.from(f),msgs=[];let i=0,ok=0,ya=0,mal=0;u.va=true;
-  const fin=()=>{D.sube={n:(u.n||0)+1,tx:'Listo: '+ok+(ok==1?' subida':' subidas')+(ya?', '+ya+' ya estaba (se saltó)':'')+(mal?', '+mal+' sin subir':'')+'. '+msgs.join(' ')};pinta()};
+  const fin=()=>{D.sube={n:(u.n||0)+1,tx:(ok||ya?'Listo: ':'No se subió: ')+ok+(ok==1?' subida':' subidas')+(ya?', '+ya+' ya estaba (se saltó)':'')+(mal?', '+mal+' sin subir':'')+'. '+msgs.join(' ')};pinta()};
   const sig=()=>{if(i>=fs.length){fin();return}const a=fs[i++],x=new XMLHttpRequest();
     x.open('POST',B+'api/subir?nombre='+enc(a.name)+'&artista='+enc(ar)+'&disco='+enc(di)+'&lote='+lote);
     x.upload.onprogress=e=>{if(e.lengthComputable&&D.sube===u)di_('Subiendo '+i+' de '+fs.length+' · '+a.name+' · '+Math.round(e.loaded*100/e.total)+' %')};
@@ -967,7 +969,7 @@ V.encargados=()=>{const t=E.t55tel||{},no=t.agregaSeguro===false,q=D.qr;
   let h=cab('Encargados','Pone canciones y mueve la fila; no ve el volumen, el modo noche, los ajustes ni «Más». Se quita solo desde la rocola (Ctrl+F3 → Teléfono).');
   if(no)h+=`<p class="mot" data-k="no">Primero vuelve a enlazar este teléfono${EQ()?'':' (Ctrl+F3 → Teléfono)'}; después ya puedes agregar encargados desde aquí.</p>${EQ()?botonQr():''}`;
   h+=`<input type="text" id="t2Nom" class="cam" data-k="n" data-fijo="t2n${no}" maxlength="24" placeholder="Su nombre (ej. Celular de Ana)" aria-label="Nombre del encargado" autocomplete="off"${no?' disabled':''}><button type="button" class="bt" data-k="b" data-a="enc-pide"${no?' disabled':''}>Agregar teléfono de encargado</button><p class="mot" data-k="m" role="status">${esc(D.qrMal||'')}</p>`;
-  if(q){const r=Math.max(0,Math.round((q.hasta-Date.now())/1000));h+=`<canvas class="qr" id="t2Cv" data-k="q" data-fijo="${esc(q.num)}" width="232" height="232" aria-label="Código QR del encargado"></canvas><p class="pq" data-k="tx" style="text-align:center">Que «${esc(q.nombre)}» lo escanee con la cámara de su teléfono. Sirve una vez y caduca en ${mmss(r)}.</p>`}
+  if(q){const r=Math.max(0,Math.round((q.hasta-Date.now())/1000));h+=`<canvas class="qr" id="t2Cv" data-k="q" data-fijo="${esc(q.num)}" width="232" height="232" aria-label="Código QR del encargado"></canvas><p class="pq" data-k="tx" style="text-align:center">Que «${esc(q.nombre)}» lo escanee con la cámara de su teléfono. Sirve una vez y caduca en ${mmss(r)}.</p>${q.ya?`<p class="mot" data-k="ya">Ya hay un encargado con ese nombre: al escanear este, su teléfono de antes deja de servir.</p>`:''}`}
   return h};
 function qrDibuja(){
   const q=D.qr,cv=$('#t2Cv');if(!q||!cv||cv.dataset.d==q.num)return;cv.dataset.d=q.num;
@@ -983,14 +985,14 @@ V.revisar=()=>{const r=D.rev;let h=cab('Revisar la música');
   if(!r)return h+cargando;if(r._mal)return h+vacio('No está en esta rocola.');
   h+=`<p data-k="t">${r.hay?'Revisada '+esc(horas12(r.cuando))+': '+r.discos+' discos y '+r.canciones+' canciones. Solo mira y avisa: <b>nada se borra de verdad</b>.':'Aún no se ha revisado: se revisa sola una vez al día con la rocola libre.'}${r.corriendo?' Revisando ahora…':''}</p>${r.aviso?`<p class="mot" data-k="av">Lo último no salió: ${esc(r.aviso)}</p>`:''}<button type="button" class="bt" data-k="ya" data-a="rev-ya"${r.corriendo?' disabled':''}>Revisar ahora</button><p class="pq" data-k="est">${esc(D.revTx||'')}</p>`;
   const sec=(k,t,n,cuerpo,vac)=>`<div data-k="${k}"><h2>${t} <span class="pq num">${n}</span></h2>${cuerpo?`<div class="t">${cuerpo}</div>`:vacio(vac)}</div>`;
-  h+=sec('par','Artistas que se parecen',r.nPar||0,(r.par||[]).map(p=>`<div class="fr">${p.n.map((n,k)=>`<div class="f"><b class="e sube_">${esc(n)}</b><span class="pq">${dn(p.d[k])}</span></div>`).join('')}<div class="dos"><button type="button" class="bt" data-a="rev-art" data-v="juntar" data-id="${esc(p.k)}">Juntar</button><button type="button" class="bt s" data-a="rev-art" data-v="distintos" data-id="${esc(p.k)}">Son distintos</button></div></div>`).join(''),'No hay artistas que se parezcan.');
-  h+=sec('rep','Canciones repetidas',r.nRep||0,(r.rep||[]).map(q=>`<div class="fr"><b class="sube_">${esc(q.t)}</b> <span class="pq">· ${esc(q.a)}</span>${q.c.map(x=>fil('en «'+esc(x.d)+'»',mmss(x.s)+(x.e?' · a la papelera en un momento':'')+(x.no?' · '+esc(x.no):''),bp('rev-borra','Borrar',`data-r="${esc(x.r)}" data-q="${esc('«'+q.t+'» en «'+x.d+'»')}"`,x.no||x.e))).join('')}</div>`).join(''),'No hay canciones repetidas.');
+  if(r.hay){h+=sec('par','Artistas que se parecen',r.nPar||0,(r.par||[]).map(p=>`<div class="fr">${p.n.map((n,k)=>`<div class="f"><b class="e sube_">${esc(n)}</b><span class="pq">${dn(p.d[k])}</span></div>`).join('')}<div class="dos"><button type="button" class="bt" data-a="rev-art" data-v="juntar" data-id="${esc(p.k)}">Juntar</button><button type="button" class="bt s" data-a="rev-art" data-v="distintos" data-id="${esc(p.k)}">Son distintos</button></div></div>`).join(''),'No hay artistas que se parezcan.');
+  h+=sec('rep','Canciones repetidas',r.nRep||0,(r.rep||[]).map(q=>`<div class="fr"><b class="sube_">${esc(q.t)}</b> <span class="pq">· ${esc(q.a)}</span>${q.c.map(x=>fil('en «'+esc(x.d)+'»',mmss(x.s)+(x.e?' · a la papelera '+(x.e==2?'cuando acabe de sonar':'en un momento'):'')+(x.no?' · '+esc(x.no):''),bp('rev-borra','Borrar',`data-r="${esc(x.r)}" data-q="${esc('«'+q.t+'» en «'+x.d+'»')}"`,x.no||x.e))).join('')}</div>`).join(''),'No hay canciones repetidas.');
   h+=sec('sin','Discos sin portada',r.nSin||0,(r.sin||[]).map(s=>fil(esc(s.n),esc(s.a))).join(''),'Todos los discos tienen portada.');
-  h+=sec('dan','Archivos dañados',r.nDan||0,(r.dan||[]).map(d=>fil(esc(d.t||'(sin título)'),esc(d.a)+(d.m?' · '+esc(d.m):'')+(d.no?' · '+esc(d.no):''),bp('rev-borra','Borrar',`data-r="${esc(d.r)}" data-q="${esc('«'+(d.t||'(sin título)')+'» (dañado)')}"`,d.no||d.e))).join(''),'No hay archivos dañados.');
+  h+=sec('dan','Archivos dañados',r.nDan||0,(r.dan||[]).map(d=>fil(esc(d.t||'(sin título)'),esc(d.a)+(d.m?' · '+esc(d.m):'')+(d.e?' · a la papelera '+(d.e==2?'cuando acabe de sonar':'en un momento'):'')+(d.no?' · '+esc(d.no):''),bp('rev-borra','Borrar',`data-r="${esc(d.r)}" data-q="${esc('«'+(d.t||'(sin título)')+'» (dañado)')}"`,d.no||d.e))).join(''),'No hay archivos dañados.')}   /* (la 70) sin haberla revisado no se dice que todo esta bien */
   h+=sec('jun','Artistas juntados',(r.jun||[]).length,(r.jun||[]).map(j=>fil(esc(j.n),esc(j.v.join(' · ')),bp('rev-art','Separar',`data-v="separar" data-id="${esc(j.k)}"`))).join(''),'No has juntado ningún artista.');
   h+=sec('pap','En la papelera de la música',(r.pap||[]).length,(r.pap||[]).map(p=>fil(esc(p.n),'el '+esc(p.dia)+' · se borra para siempre en '+p.quedan+(p.quedan==1?' día':' días'),bp('rev-devuelve','Devolver',`data-r="${esc(p.p)}"`,r.noBorra))).join(''),'La papelera de la música está vacía.');
   return h};
-async function revCarga(){const j=await trae('api/dueno/revision');if(j)D.rev=j._mal?j:j.revision;if(vista()=='revisar')pinta()}
+async function revCarga(){const j=await trae('api/dueno/revision');if(j){const n=j._mal?j:j.revision;if(D.rev&&n&&D.rev.cuando!==n.cuando)D.revTx='';D.rev=n}if(vista()=='revisar')pinta()}
 function revBorra(r,que){
   hoja('confirma',{t:'¿Borrar '+que+'?',x:'No se borra de verdad: el archivo va a la papelera de la música, en el mismo disco, y de ahí se devuelve idéntico. Se vacía sola a los 30 días.',si:'Borrar',ok:async()=>{
     const j=await manda('api/dueno/borrar',{r:r});if(!j||!j.resultado)return;const t=j.resultado.t;
@@ -1004,11 +1006,11 @@ V.escondidas=()=>{const X=D.esc,hl=D.halla;
   return h};
 async function escCarga(){const j=await trae('api/dueno/escondidas');if(j&&!j._mal)D.esc=j.escondidas;if(vista()=='escondidas')pinta()}
 function escBusca(q){D.escQ=q;clearTimeout(D.escT);if(q.trim().length<2){D.halla=null;pinta();return}
-  D.escT=setTimeout(async()=>{const j=await trae('api/dueno/buscar',{q:q.trim()});if(q!==D.escQ||!j||!j.halla)return;D.halla=j.halla.lista;pinta()},400)}
+  D.escT=setTimeout(async()=>{const j=await trae('api/dueno/buscar',{q:q.trim()});if(q!==D.escQ)return;D.halla=j&&j.halla?j.halla.lista:null;pinta()},400)}
 async function esconde(id,disco,titulo){
   const j=await manda('api/dueno/esconder',Object.assign({id:id},disco?{disco:1}:{}));if(!j||!j.resultado)return;const r=j.resultado;
-  avisa((r.t=='d'?'Escondido':'Escondida')+' · '+esc(r.n||titulo),'Deshacer',async()=>{await manda('api/dueno/devolver',{t:r.t,r:r.r});if(vista()=='escondidas')escCarga()});
-  if(vista()=='escondidas')escCarga()}
+  avisa((r.t=='d'?'Escondido':'Escondida')+' · '+esc(r.n||titulo),'Deshacer',async()=>{await manda('api/dueno/devolver',{t:r.t,r:r.r});if(vista()=='escondidas'){escCarga();if(D.escQ)escBusca(D.escQ)}});
+  if(vista()=='escondidas'){escCarga();if(D.escQ)escBusca(D.escQ)}}
 
 /* un disco o un artista; los de Spotify llegan despues: se le vuelve a preguntar a la rocola */
 /* (n: como se llama el artista: si la rocola se reabrio, con eso lo vuelve a buscar) */
@@ -1033,12 +1035,12 @@ const CARGA={
   semana:async()=>{D.semana=null;const j=await trae('api/dueno/semana');if(!j)return;D.semana=!j._mal?j.semana:{_mal:1};pinta()},
   revisar:()=>{D.revTx='';revCarga()},
   escondidas:()=>{D.halla=null;D.escQ='';escCarga()},
-  anuncios:()=>{D.an=null},
+  anuncios:()=>{},
   disco:x=>{if(!(D.disco&&D.disco._c===x.clave&&!+D.disco.buscando))D.disco=null;cargaDe('disco',x.clave,0)},
   artista:x=>{if(!(D.artista&&D.artista._c===x.clave&&!+D.artista.buscando))D.artista=null;cargaDe('artista',x.clave,0)},
   buscar:()=>{if(!S.q)pide('api/pedir/buscar?q=')},
   pantalla:()=>{clearInterval(pantT);D.pantTx='';pantT=setInterval(pantallaFoto,3000);setTimeout(pantallaFoto,50)},
-  subir:()=>{D.sube={n:(D.sube&&D.sube.n||0)+1}},
+  subir:()=>{if(!(D.sube&&D.sube.va))D.sube={n:(D.sube&&D.sube.n||0)+1}},
   encargados:()=>{D.qr=null;D.qrMal=''}
 };
 
@@ -1160,7 +1162,7 @@ const A={
   'esc-pregunta':el=>{const d=el.dataset;hoja('esconde',{id:d.id,titulo:d.t,disco:d.n,esDisco:d.d=='1'})},
   'esc-si':()=>{const x=actual().x;cierraHoja();esconde(x.id,x.esDisco,x.titulo)},
   'esc-disco':()=>{const x=actual().x;cierraHoja();esconde(x.id,true,x.disco)},
-  'esc-devuelve':async el=>{const d=el.dataset;await manda('api/dueno/devolver',{t:d.t,r:d.r});escCarga()},
+  'esc-devuelve':async el=>{const d=el.dataset;await manda('api/dueno/devolver',{t:d.t,r:d.r});escCarga();if(D.escQ)escBusca(D.escQ)},
   tipo:el=>{S.tipo=el.dataset.v;S.ambos=false;if(S.q.trim().length>=2){S.r=null;busca(0)}else pinta()},
   'ver-tuyas':()=>{S.ambos=true;pinta()},
   'la-abre':()=>{D.laj=1;ajVe();pinta()},
@@ -1204,7 +1206,7 @@ const A={
   'an-on':()=>anCambia(v=>{v.on=!v.on}),
   'an-dia':el=>anCambia(v=>{v.dias^=(1<<+el.dataset.v)}),
   'an-hora':el=>anCambia(v=>{const k=el.dataset.k2;v[k]=(v[k]+ +el.dataset.v+1440)%1440}),
-  'an-guarda':async()=>{const v=D.an||anDe(E.anuncio);const j=await manda('api/t55/anuncio',{on:v.on?1:0,texto:v.texto,dias:v.dias,desde:v.desde,hasta:v.hasta});if(j){D.an=null;pintaYa();avisa('Guardado. '+(E.anuncio&&E.anuncio.sale?'Ya sale en la rocola.':'Sale en su horario.'))}},
+  'an-guarda':async()=>{const v=D.an||anDe(E.anuncio);if(v.on&&!v.dias){avisa('Elige al menos un día.');return}const j=await manda('api/t55/anuncio',{on:v.on?1:0,texto:v.texto,dias:v.dias,desde:v.desde,hasta:v.hasta});if(j){D.an=null;pintaYa();avisa('Guardado. '+(E.anuncio&&E.anuncio.sale?'Ya sale en la rocola.':'Sale en su horario.'))}},
   'perf-pon':el=>ponPerfil(el.dataset.v),
   'perf-abre':el=>{const k=el.dataset.v;D.perf=D.perf&&D.perf.k==k?null:Object.assign({},E.ideas.perfiles.lista.find(p=>p.k==k));pinta()},
   'perf-paso':el=>{const d=el.dataset,c=d.c;D.perf[c]=Math.max(+d.min,Math.min(+d.max,D.perf[c]+ +d.v));pinta()},
@@ -1219,8 +1221,8 @@ const A={
   'rec-guarda':()=>{const n=D.notas||{},q=zonas().filter(z=>n[z]).map(z=>z.replace(/[|~]/g,' ')+'~'+n[z]);if(!q.length){avisa('Marca cómo se oye al menos un lugar.');return}manda('api/recorrido/guarda',{z:q.join('|')}).then(j=>{if(j){D.notas={};pinta();avisa('Recorrido guardado.')}})},
   'qr-pide':async el=>{const v=el.dataset.v;D.listoQr=0;const j=await manda('api/c59/enlaza-qr',{que:v});if(j&&v=='este')D.pideEste=Date.now();pinta()},
   'qr-quita':()=>{D.pideEste=0;return manda('api/c59/enlaza-qr',{que:'quita'})},
-  'enc-pide':async()=>{const n=$('#t2Nom').value.trim();D.qrMal='';if(!n){D.qrMal='Escribe el nombre del encargado.';pinta();return}
-    const j=await manda('api/t55/encargado',{nombre:n});if(!j||!j.qr)return;D.qr=Object.assign({},j.qr,{hasta:Date.now()+j.qr.seg*1000});pinta();qrDibuja()},
+  'enc-pide':async()=>{const n=$('#t2Nom').value.trim();D.qrMal='';D.qr=null;if(!n){D.qrMal='Escribe el nombre del encargado.';pinta();return}
+    const j=await manda('api/t55/encargado',{nombre:n});if(!j||!j.qr)return;D.qr=Object.assign({},j.qr,{hasta:Date.now()+j.qr.seg*1000,de:Date.now()});pinta();qrDibuja()},
   'rev-ya':async()=>{const j=await manda('api/dueno/revisar');D.revTx=j&&j.resultado?'Se revisa en cuanto la rocola esté libre (sin música, fila ni créditos). Puede tardar unos minutos.':'';revCarga()},
   'rev-art':el=>{const v=el.dataset.v,id=el.dataset.id;manda('api/dueno/'+v,{k:id}).then(j=>{if(j&&j.resultado&&v=='juntar')avisa('<b>Juntados</b><br>Se muestran como «'+esc(j.resultado.n)+'»','Deshacer',()=>manda('api/dueno/separar',{k:id}).then(revCarga));revCarga()})},
   'rev-borra':el=>revBorra(el.dataset.r,el.dataset.q),
@@ -1362,7 +1364,7 @@ setInterval(()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)lee(1)});
 addEventListener('online',()=>lee(1));
 if(/[?&]nuevo=1/.test(location.search)){D.ayuda=true;D.iphone=/iPhone|iPad|iPod/.test(navigator.userAgent);try{history.replaceState(null,'',B)}catch(e){}}
-history.replaceState({n:0},'');
+{const n0=history.state&&history.state.n|0;if(n0>0)history.go(-n0);else history.replaceState({n:0},'')}   /* (la 70) recargada con algo abierto, el gesto de regresar no hacia nada una vez por nivel */
 $('#v').addEventListener('scroll',function(){this.classList.toggle('baja',this.scrollTop>6)},{passive:true});
 pintaYa();lee();
 })();

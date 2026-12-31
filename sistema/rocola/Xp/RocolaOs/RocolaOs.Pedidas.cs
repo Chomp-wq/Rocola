@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace Rocola
 {
@@ -215,6 +216,8 @@ namespace Rocola
 
         internal static void Vivo(StringBuilder sb)
         {
+            // (la 70) al abrir, el hilo que lee el archivo tiene el candado todo ese rato, a prioridad baja, y la pantalla lo esperaba en su primer latido («vida»). Sin leer no hay nada que contar
+            if (!Volatile.Read(ref Cargado)) { sb.Append("pedidas guardadas: 0 (0 de Spotify), tandas hasta la 0, sin leer el archivo\n"); return; }
             lock (cerrojo)
             {
                 int sp = 0; foreach (Pedida p in pedidas) if (EsSpotify(claves[p.Id])) sp++;

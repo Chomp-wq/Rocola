@@ -670,6 +670,9 @@ namespace Rocola
                 b.Append("],\"total\":").Append(l.Count).Append(",\"dias\":").Append(RocolaOsPapelera.Dias);
             }
             catch { b.Append("],\"total\":0,\"dias\":").Append(RocolaOsPapelera.Dias); }
+            // (la 70) las canciones borradas desde el celular van en OTRA papelera: decir «vacia» parecia que se habian perdido
+            RocolaOsPapeleraMusica.FotoDisco fd = RocolaOsDueno.RevisaTel ? RocolaOsPapeleraMusica.Foto : null;
+            b.Append(",\"musica\":").Append(fd != null && fd.Piezas != null ? fd.Piezas.Count : 0);
             return b.Append('}').ToString();
         }
     }

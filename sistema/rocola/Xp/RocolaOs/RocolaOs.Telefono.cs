@@ -356,6 +356,8 @@ namespace Rocola
         {
             lock (cerrojo) return provisionalHash != null && provisionalHasta > Environment.TickCount64 && provPide != null && provPide == pide ? provisionalPlana : null;
         }
+        // (la 70) ¿ya hay un encargado con ese nombre? (enlazar otro con el mismo nombre deja sin servicio al de antes: se avisa bajo el QR)
+        internal static bool HayEncargado(string nombre) { Carga(); string nom = LimpiaNombre(nombre); lock (cerrojo) return lista.Exists(t => t.Encargado && string.Equals(t.Nombre, nom, StringComparison.OrdinalIgnoreCase)); }
         internal static bool ProvisionalSegura { get { lock (cerrojo) return provisionalHash != null && provisionalHasta > Environment.TickCount64 && provSegura; } }
         // (la 55, T1) ¿hay algun telefono con esa bandera? (s: seguro, e: encargado)
         internal static bool HayCon(char b) { Carga(); lock (cerrojo) return lista.Exists(t => t.Banderas.IndexOf(b) >= 0); }
