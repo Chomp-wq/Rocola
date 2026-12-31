@@ -95,6 +95,7 @@ namespace Rocola
             if (m < 2) return 0;
             if (justo && m == n) return 3;
             if (justo && siglas && m >= 3) return 2;
+            if (!justo && m == 2 && Txt[Pal[p]].Length == 1) return 0;   // «amanda» no es «A Mandar»
             // a media palabra, con 3 letras o mas de ella: «quero» (quiero, mal escrito) no es «Que Romantico» (revision de la 70)
             return q.Length >= 5 && corta >= 3 && (justo || ultima) ? (justo ? 2 : 1) : 0;
         }

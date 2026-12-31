@@ -96,7 +96,7 @@ namespace Rocola
                 if (!asiSeLlama && !RocolaOsO65Artista(c.Texto, false))
                 {
                     B2Consulta c2 = RocolaOsBuscador2.Prepara(limpio);
-                    if (!c2.Vacio) { c = c2; an = ix.Busca(c2, RocolaOsB2Pide, true, -1, -1, 0, true); p.Pref = tipo; p.Q = c2.Texto; p.ParaSpotify = c2.Texto; }
+                    if (!c2.Vacio) { an = ix.Busca(c2, RocolaOsB2Pide, true, -1, -1, 0, true); p.Pref = tipo; p.Q = c2.Texto; p.ParaSpotify = c.ParaSpotify != null ? RocolaOsO65SinTipo(c.ParaSpotify) : c2.Texto; c = c2; }
                 }
             }
             if (p.Pref < 0) RocolaOsO65DosNombres(p, ix, c, an);
@@ -104,6 +104,13 @@ namespace Rocola
             return p;
         }
 
+        // lo escrito sin sus palabras de tipo («cancion turecu»: a Spotify va «turecu», no «tu recu»; RocolaOs.BuscaPegado.cs)
+        internal static string RocolaOsO65SinTipo(string s)
+        {
+            string[] t = s.Split(' '); List<string> r = new List<string>(t.Length);
+            for (int i = 0; i < t.Length; i++) if (RocolaOsO65Tipo(t[i]) < 0) r.Add(t[i]); else if (i + 1 < t.Length && (t[i + 1] == "de" || t[i + 1] == "del")) i++;
+            return string.Join(" ", r);
+        }
         // ¿es un artista o un autor que se conozca?
         private bool RocolaOsO65Artista(string n, bool prefijo)
         {

@@ -19,7 +19,7 @@ namespace Rocola
                 "José José|El Triste|Lo Dudo", "a-ha|Take On Me", "Eagles|01 Hotel California|New Kid in Town", "El Tri|A.D.O.|Triste Canción", "Michael Jackson|P.Y.T. (Pretty Young Thing)|Billie Jean",
                 "Maná|12 Clavado en un Bar|En el Muelle de San Blas", "Vicente Fernández|El Rey|Volver, Volver", "Hombres G|Devuélveme a Mi Chica", "Juan Gabriel|Tu Recuerdo", "Los Tigres del Norte|Jefe de Jefes",
                 "Queen|We Will Rock You|'39", "La Sonora Dinamita|Mil Horas", "U2|With or Without You",
-                "Alguien|Que Romántico", "Otra Banda|Quiero Dormir Cansado|Te Quiero",
+                "Alguien|Que Romántico|A Mandar", "Otra Banda|Quiero Dormir Cansado|Te Quiero",
             };
             B2Indice.Armador ar = new B2Indice.Armador(); List<string> nombre = new List<string>();
             foreach (string m in musica)
@@ -49,12 +49,13 @@ namespace Rocola
             }
             Si(primeras("pyt").StartsWith("P.Y.T.", StringComparison.Ordinal), "«pyt» encuentra P.Y.T.: " + primeras("pyt"));
             // lo que no se toca: palabras de la musica, principios, faltas, y lo que a medias podria ser otra cosa
-            foreach (string q in new[] { "queen", "quee", "mana", "norte", "bukis", "jakson", "qeen", "tur", "turi", "u2", "39", "rock", "xyzxyz", "devuelveme", "los bukis", "a mi chica", "" })
+            foreach (string q in new[] { "queen", "quee", "mana", "norte", "bukis", "jakson", "qeen", "tur", "turi", "u2", "39", "rock", "xyzxyz", "devuelveme", "los bukis", "a mi chica", "amanda", "" })
                 Si(RocolaOsBuscador2.Prepara(q).Texto == RocolaOsBuscador2Apodos.Aplica(MotorBusqueda.Normaliza(q), out _), "«" + q + "» se queda como se escribió");
             Si(primeras("quero").Contains("Quiero Dormir Cansado"), "«quero» (quiero, mal escrito) no se parte en «que ro»: " + primeras("quero"));
             // a Spotify: el nombre entero, separado; a medias, como se escribio
             Si(RocolaOsBuscador2.Prepara("acdc").ParaSpotify == null, "«acdc» va a Spotify separado");
             Si(!RocolaOsBuscaPegado.Va || RocolaOsBuscador2.Prepara("turecu").ParaSpotify == "turecu", "«turecu» (a medias) va a Spotify como se escribió");
+            Si(Form1.RocolaOsO65SinTipo("cancion turecu") == "turecu" && Form1.RocolaOsO65SinTipo("disco de sodaste") == "sodaste", "«canción turecu» va a Spotify como se escribió, sin la palabra de tipo");
             // de otros hilos a la vez no hace falta candado: solo lee. Y lo recordado no sirve para otra biblioteca
             RocolaOsBuscador2.PonLocal(null); Si(RocolaOsBuscador2.Prepara("losbukis").Texto == "losbukis", "sin biblioteca, tal cual");
             RocolaOsBuscador2.PonLocal(ix); RocolaOsBuscaPegado.PruebaVa = false; Si(RocolaOsBuscador2.Prepara("losbukis").Texto == "losbukis", "con busca_pegado=0, tal cual (como la 68)");
