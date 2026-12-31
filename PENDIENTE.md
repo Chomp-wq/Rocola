@@ -230,10 +230,15 @@ El dueno: «Todo lo relacionado a los videos ya dejalo [...] los videos ya no re
   - El dueno (22-12-2026): «Sí, hazme la maqueta para la 60», «Si queda para la 59 mejor que entre en la 59», «Haz que sea lo más preciso posible, revisa como está hecho el AKINATOR de verdad, ve si hay alguna base de datos gratuita». Maqueta jugable hecha (172 artistas). APROBADA el 22-12-2026: «No me acuerdo quién canta» y 8 portadas («Sí, prográmalo con las 8 portadas»). Se agrega: mas datos por artista, aprender de cada partida (contando) y la cancion mas conocida junto a cada portada.
   - Fuentes con permiso para un negocio: Wikidata, lo principal de MusicBrainz, las copias de Discogs y ListenBrainz (CC0). No: Last.fm, generos y etiquetas de MusicBrainz (no comerciales), ni el servicio de Akinator.
 
+## 8h. LA 70 (rama `e70`, 31-12-2026; sin publicar): lo que queda abierto
+- **Preguntas al dueño:** adornos de Año Nuevo desde el 31 de diciembre (hoy el 31 sigue Navidad; la maqueta decía 31-12 y 1-1); lo que pone desde la app de Spotify con el infinito encendido no suena nunca (¿que espere a que acabe la canción?); Independencia del 13 al 16 de septiembre como en la maqueta (hoy 15 y 16); si dueño y encargado tocan Saltar a la vez, se saltan dos.
+- **`letra_pareja`** (apagada) solo ayuda si la IA trabaja en pedazos de 2 ms (`Letra/src/uso.rs`, `PEDAZO`): hay que oírlo en el bar; con «Procesador despierto» en Máximo casi no se notaría.
+- **Fallas chicas sin tocar:** la sexta vez que se cae el USB en una misma canción, se salta devolviendo el crédito (la pedida con el teléfono no devuelve); una fiesta encendida entre las 7 y las 8 de la mañana dura 24 h.
+- **No alcanzado en el barrido:** apagar Spotify o la pared con un disco abierto; `CieloLuna*` y `VivaCubos` enteros; en Ctrl+F3, los botones que piden red, KMS o USB; en el celular, respaldo, anuncios, esconder y borrar, y encender la rocola.
+
 ## 8g. LA 69: detalles vistos y no tocados
 - Con silencio quitado al principio de una de Spotify, la barra y el tiempo del celular acaban hasta 1,5 s antes de su final (`DuraSeg` y `CurrentTime` no lo cuentan). La letra ya va bien. No se toco porque de esa cuenta cuelga el relevo entre canciones.
 - Si se cae el aparato de sonido a media cancion de Spotify, retoma con esa misma diferencia (`Form1.Sonido.cs`, `PosicionActual`).
-- Letra de Spotify con tiempos corridos de LRCLIB: se le propuso al dueño un boton en el celular para adelantarla o atrasarla y recordarlo por cancion (falta que diga).
 
 ## 8f. LA 67 (rama `j67`, 29-12-2026; SIN publicar: el dueño dijo «Cuando termines todo, espera a más instrucciones»): RENDIMIENTO Y EL CIELO QUE ESCOGIÓ
 Lo hecho, con números, en `HISTORIA.md` (29-12-2026). Entra con la compilación RÁPIDA.

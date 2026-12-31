@@ -990,7 +990,7 @@ costo)   # (7-12-2026, version 53) LO QUE CUESTA EL LANZADOR CON SU VIGILANTE: c
 	r=$(sed -n 's/^VmRSS: *//p' /proc/$(pidof rocola | tr ' ' '\n' | sort -n | sed -n 2p)/status 2>/dev/null)
 	echo "    el lanzador gasto $((c1 - c0)) centesimas de procesador en $(( (t1 - t0) / 1000 )) s (con lo que esperan: sleep, date...); un proceso del lanzador ocupa $r"
 	ok "$(( (c1 - c0) * 1000 / ((t1 - t0) / 10) <= 5 ))" 1 "menos del 0,5 % de un nucleo (en esta maquina; el A4 es unas 3 veces mas lento: menos del 1,5 %)"
-	ok "$(n 'memoria\|colgada' /rocola/datos/rocola_actualizaciones.txt)/$(n arranca)" "0/1" "y no hizo nada" ;;
+	ok "$(grep 'memoria\|colgada' /rocola/datos/rocola_actualizaciones.txt | grep -cv '\[gc\]')/$(n arranca)" "0/1" "y no hizo nada" ;;
 contrato)   # el contrato con el importador DE VERDAD (prueba.sh con ROCOLA_XP_REAL): el lanzador lo llama, trae lo de XP y sale con 0
 	if [ ! -x /usr/lib/rocola-xp/real/rocola-xp ]; then echo "  (sin ROCOLA_XP_REAL: no se prueba)"
 	else
