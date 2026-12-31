@@ -144,6 +144,7 @@ namespace Rocola
 
         private static RocolaOsFiesta F(string clave, string nombre, uint[] c, string adorno, string donde, string msg) { return new RocolaOsFiesta(clave, nombre, c, adorno, donde, msg); }
         internal static readonly RocolaOsFiesta AnioNuevo = F("anio_nuevo", "Año Nuevo", new[] { Oro, Plata }, "fuegos", "", "¡Feliz Año Nuevo! Empieza el año con tu canción");
+        internal static readonly RocolaOsFiesta FinDeAnio = F("anio_nuevo", "Año Nuevo", new[] { Oro, Plata }, "fuegos", "", "¡Feliz Año Nuevo! Despide el año con tu canción");   // (31-12-2026, el dueno: «Si») los mismos adornos desde el 31 de diciembre, como en la maqueta; solo cambia lo que dice
         internal static readonly RocolaOsFiesta Reyes = F("reyes", "Día de Reyes", new[] { Oro, Azul }, "estrella_guia", "horizonte", "Día de Reyes: ¡pon la canción que te traiga suerte!");
         internal static readonly RocolaOsFiesta Candelaria = F("candelaria", "Candelaria", new[] { Rojo, Vela }, "farolitos", "horizonte", "Día de la Candelaria: ¿a quién le tocan los tamales?");
         internal static readonly RocolaOsFiesta Amor = F("amor", "Amor y amistad", new[] { Rosa, Rojo }, "corazones", "escaparate", "Amor y amistad: dedica una canción");
@@ -199,7 +200,8 @@ namespace Rocola
         {
             List<RocolaOsFiesta> l = new List<RocolaOsFiesta>(2);
             int m = dia.Month, d = dia.Day;
-            if (m == 1 && d == 1) l.Add(AnioNuevo);   // (27-11-2026: el 31-12 de dia ya es Navidad; la cuenta y los fuegos desde las 23:59:50 no cambian)
+            if (m == 1 && d == 1) l.Add(AnioNuevo);   // (la cuenta y los fuegos, desde las 23:59:50 del 31)
+            if (m == 12 && d == 31) l.Add(FinDeAnio);   // (31-12-2026, decision del dueno: el 31 ya es Ano Nuevo; antes seguia Navidad)
             if (m == 1 && d == 6) l.Add(Reyes);
             if (m == 2 && d == 2) l.Add(Candelaria);
             if (m == 2 && d == 14) l.Add(Amor);
@@ -221,7 +223,7 @@ namespace Rocola
             // acaban en Nochebuena, y el 24 ya es Navidad sin alternar con las posadas)
             if (m == 12 && d == 12) l.Add(Guadalupana);
             if (m == 12 && d >= 16 && d <= 23) l.Add(Posadas);
-            if (m == 12 && d != 12 && !(d >= 16 && d <= 23)) l.Add(Navidad);
+            if (m == 12 && d != 12 && d != 31 && !(d >= 16 && d <= 23)) l.Add(Navidad);
             return l;
         }
 

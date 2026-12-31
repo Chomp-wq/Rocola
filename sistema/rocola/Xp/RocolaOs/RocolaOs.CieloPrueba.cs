@@ -169,6 +169,11 @@ namespace Rocola
             Si("el 15-09, los fuegos a las 22:30 (el archivo manda)", x.ProximosFuegos.HasValue && x.ProximosFuegos.Value == new DateTime(2026, 9, 15, 22, 30, 0));
             x = RocolaOsCalendario.De(new DateTime(2026, 12, 31, 23, 59, 0), fa);
             Si("el 31-12 sin fuegos de Ano Nuevo (fuegos;no el 01-01)", !x.ProximosFuegos.HasValue);
+            foreach (string dn in new[] { "12-30=navidad", "12-31=anio_nuevo", "01-01=anio_nuevo", "01-02=" })
+            {
+                x = RocolaOsCalendario.De(new DateTime(2026, int.Parse(dn.Substring(0, 2), ci), int.Parse(dn.Substring(3, 2), ci), 21, 0, 0), RocolaOsFechasArchivo.Vacio);
+                Si("(31-12-2026) el " + dn.Substring(3, 2) + "-" + dn.Substring(0, 2) + ": «" + x.Nombres + "»", (x.Fiestas.Length == 1 ? x.Fiestas[0].Clave : "") == dn.Substring(6));
+            }
             x = RocolaOsCalendario.De(new DateTime(2026, 11, 20, 21, 0, 0), fa);
             Si("el 20-11 sin la Revolucion (quitar sin texto: todas las de ese dia): " + x.Nombres, x.Fiestas.Length == 0);
             // ---- el clima ----
