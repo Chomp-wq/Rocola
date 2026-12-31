@@ -362,11 +362,6 @@ namespace Rocola
         // (2-12-2026, U2: RocolaOs.MedidaRepaso.cs) «medir solo con la rocola libre»: Callada = lo que mira el latido (con «solo libre», libre: nada sonando ni en la cola, sin video ni
         // ventanas y 20 s sin tocar nada; con la clave en 0, como en la 67: un minuto; no cuenta el freno); SoloCallada = la clave medida_solo_callada. Con las dos puestas el repaso espera; la COLA no.
         internal const string ClaveSoloCallada = "medida_solo_callada";
-        // (la 68) MEDIR LA BIBLIOTECA DE FONDO (de fabrica 1). Apagada, para el repaso (y para las copias y los huecos de lo que nadie pidio) la rocola nunca esta
-        // libre: no toma canciones y suelta la que lleva. LA COLA NO CAMBIA: lo pedido se mide siempre y primero
-        internal const string ClaveFondo = "medida_fondo";
-        internal static volatile bool FondoApagado;
-        internal static bool LeeSolo() { FondoApagado = !RocolaOs.AjusteSiNo(ClaveFondo); return FondoApagado || RocolaOs.AjusteSiNo(ClaveSoloCallada); }
         internal static volatile bool Callada, SoloCallada = true;   // (de fabrica 1 desde el 29-12-2026; el latido pone la del mando)
         internal static readonly int Hilos = Math.Max(1, Environment.ProcessorCount - 1);   // los que puede haber (A4: 1; A10: 3)
         // (29-12-2026) con la rocola libre y «solo libre»: un hilo por nucleo (A4: 2); el de mas, a nice 19. ROCOLA_CN_HILOS_LIBRE=1|2 (las pruebas)
@@ -952,7 +947,7 @@ namespace Rocola
             if (!RocolaOsMedidaTabla.Cargada) { rocolaOsMedidaLatidoMs = 0; return; }
             // CALLADA (para el repaso de fondo): con «solo libre», la misma LIBRE que mira el hilo que mide (RocolaOs.MedidaLibre.cs); sin el, como en la 67:
             // nada sonando ni en la cola, sin video ni ventanas, y nadie tocando nada desde hace un minuto
-            bool solo = RocolaOsMedidaTrabajo.LeeSolo();
+            bool solo = RocolaOs.AjusteSiNo(RocolaOsMedidaTrabajo.ClaveSoloCallada);
             bool callada = solo ? RocolaOsMedidaLibre.Ahora() : nowPlaying == null && queue.Count == 0 && !videoOn && !maintMode && unchecked(Environment.TickCount - lastInputTick) > 60000;
             // ¿SE ATRASAN? el sonido (un xrun de la salida nueva) o la pantalla (este latido de cada segundo llega 600 ms tarde): 30 s frenado
             long ahoraL = Environment.TickCount64, xr = Interlocked.Read(ref SalidaNueva.Xruns);
