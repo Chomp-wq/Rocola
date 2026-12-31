@@ -47,10 +47,11 @@ int drmModeAddFB(int fd, uint32_t w, uint32_t h, uint8_t p, uint8_t b, uint32_t 
 int drmModeRmFB(int fd, uint32_t fb) { if ((int)fbDe[fb] == enPantalla || (int)fbDe[fb] == pedido) viola("se quita el cuadro que esta en pantalla (se apagaria)"); return 0; }
 int drmDropMaster(int fd) { return 0; } int drmSetMaster(int fd) { return 0; }
 static int efd_; static int64_t sale; static int nflip, fallaFlip=-1, fallaAviso=-1; static void lee(void){ static int l; if(l) return; l=1; char*a=getenv("F_FLIP"),*b=getenv("F_AVISO"); if(a) fallaFlip=atoi(a); if(b) fallaAviso=atoi(b); }
+static intptr_t datoFlip;   // (la 69) lo que se dio al pedir el cambio vuelve en su aviso, como en el nucleo
 static void *barrido(void *x) {
     int64_t s = sale; struct timespec t = { s / 1000000, s % 1000000 * 1000 }; clock_nanosleep(1, 1, &t, 0);
     pthread_mutex_lock(&mx); muestra(pedido, s); pedido = -1;
-    struct { uint32_t tipo, largo; uint64_t dato; uint32_t sec, usec, n, crtc; } ev = { 2, 32, 0, s / 1000000, s % 1000000, 0, 5 };
+    struct { uint32_t tipo, largo; uint64_t dato; uint32_t sec, usec, n, crtc; } ev = { 2, 32, (uint64_t)datoFlip, s / 1000000, s % 1000000, 0, 5 };
     if (nflip == fallaAviso) fprintf(stderr, "(aviso %d perdido)\n", nflip); else if (write(efd_, &ev, 32) != 32) viola("no se pudo escribir el aviso");
     pthread_mutex_unlock(&mx); return 0;
 }
@@ -59,7 +60,7 @@ int drmModePageFlip(int fd, uint32_t crtc, uint32_t fb, uint32_t banderas, void 
     int i = fbDe[fb];
     if (pedido >= 0) { viola("cambio pedido con otro en camino (EBUSY)"); pthread_mutex_unlock(&mx); return -EBUSY; }
     if (bo[i].estado != 2) viola("cambio de un buffer que no esta tomado");
-    pedido = i; efd_ = fd; f_flips++;
+    pedido = i; datoFlip = (intptr_t)dato; efd_ = fd; f_flips++;
     int64_t a = ah(); if (bo[i].lista > a) a = bo[i].lista; a += 300; sale = (a / P + 1) * P;
     pthread_mutex_unlock(&mx);
     pthread_t h; pthread_create(&h, 0, barrido, 0); pthread_detach(h); return 0;

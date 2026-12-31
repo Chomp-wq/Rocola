@@ -751,6 +751,26 @@ def escena_letra():
     si('la bitacora lo apunta', 'esta apagada: ni se pide' in b and 'encendida otra vez' in b)
     r.cierra(); srv.shutdown()
 
+def escena_parpadeo():   # (la 69) «Arreglar el parpadeo» tambien desde el celular; con el monitor simulado la rocola contesta que ahi no hay KMS: basta para ver que la orden llega
+    print('== parpadeo')
+    r = Rocola('parpadeo', extra={'ROCOLA_PANTALLA': '', 'ROCOLA_KMS_SIMULADO': '1280x1024@60*,1280x1024@75,1152x864@75,1024x768@60;gamma=256;ctm=0;controlador=radeon'})
+    if not r.arranca(): return
+    d = None
+    for sec in [x['id'] for x in get('api/ajustes').get('aj', {}).get('secciones', [])]:
+        for p in range(6):
+            s, j = pide('GET', 'api/ajustes/ver', s=sec, p=p)
+            if s != 200: continue
+            for t, tar in enumerate(j.get('aj', {}).get('t', [])):
+                for f, fi in enumerate(tar.get('f', [])):
+                    for b, bo in enumerate(fi.get('b', []) if fi.get('k') == 'b' else []):
+                        if bo.get('t') == 'Arreglar el parpadeo': d = (sec, p, t, f, b, bo)
+    si('el boton sale en el celular', d is not None)
+    if d:
+        si('y se puede tocar (ni gris ni «solo en la rocola»)', not d[5]['g'] and not d[5]['fuera'], d[5])
+        s, j = pide('POST', 'api/ajustes/boton', s=d[0], p=d[1], t=d[2], f=d[3], b=d[4], l='Arreglar el parpadeo')
+        si('la orden llega a la pantalla de la rocola', s == 200 and 'sin pantalla de KMS' in json.dumps(j, ensure_ascii=False), (s, json.dumps(j, ensure_ascii=False)[:300]))
+    r.cierra()
+
 def escena_apagada():
     print('== apagada (celular_nuevo=0: sin «c59», sin rutas y «poner» como antes)')
     r = Rocola('apagada', ajustes='celular_nuevo=0\n')

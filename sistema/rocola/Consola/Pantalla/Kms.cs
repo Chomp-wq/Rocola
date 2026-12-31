@@ -205,11 +205,25 @@ namespace Rocola.Pantalla
             }
             return visto;
         }
+        // (la 69) el dato con que se pidio el ultimo cambio avisado en lo leido (user_data); -1 si no viene
+        internal static long DatoDelCambio(byte* ev, long n)
+        {
+            long dato = -1;
+            for (long i = 0; i + 8 <= n; )
+            {
+                uint tipo = *(uint*)(ev + i), largo = *(uint*)(ev + i + 4);
+                if (largo < 8 || i + largo > n) break;
+                if (tipo == 2 && largo >= 24) dato = *(long*)(ev + i + 8);
+                i += largo;
+            }
+            return dato;
+        }
         private static void Visto(long us) { Action<long> a = AlVerse; if (a != null) try { a(us); } catch { } }
         // IMAGENES NUEVAS SIN PARPADEO (la 69; el boton «La imagen parpadea», RocolaOs/RocolaOs.PantallaFresca.cs): otra superficie de la misma medida, con sus
         // buffers recien pedidos. En pantalla sigue lo de antes hasta que se ve el primer cuadro de la nueva (un cambio de pagina normal: ni negro ni cambio
         // de modo) y solo entonces se suelta la vieja, siempre en el hilo de la pantalla. false: no se pudo y todo queda como estaba.
         private Superficies vieja; private bool hayVieja, viejaFuera;
+        private int generacion = 1;   // la de la superficie: va en cada cambio y vuelve en su aviso (user_data), para no tomar un aviso atrasado de la vieja por el de la nueva
         public bool Renueva(out string error)
         {
             error = null;
@@ -222,7 +236,7 @@ namespace Rocola.Pantalla
                 IntPtr e = EGL.CreateWindowSurface(egl, cfg, s, null);
                 if (e == IntPtr.Zero) { gbm_surface_destroy(s); error = "EGL: sin superficie"; return false; }
                 if (EGL.MakeCurrent(egl, e, e, ctx) == 0) { EGL.MakeCurrent(egl, eglSup, eglSup, ctx); EGL.DestroySurface(egl, e); gbm_surface_destroy(s); error = "EGL: no acepto la superficie"; return false; }
-                vieja = Guarda(); hayVieja = true; viejaFuera = false;
+                vieja = Guarda(); hayVieja = true; viejaFuera = false; generacion++;
                 superficie = s; eglSup = e; boActual = IntPtr.Zero; fbs = new System.Collections.Generic.Dictionary<IntPtr, uint>();
                 return true;
             }
@@ -237,8 +251,8 @@ namespace Rocola.Pantalla
             // (la 67) una señal (acaba un programa que lanzo la rocola) corta poll con -1: se sigue esperando lo que falte; antes contaba como «la tarjeta no aviso»
             long hasta = AhoraUs() + CambioMaxMs * 1000L; int r, veces = 0;
             do r = poll(&pf, 1, (int)Math.Max(0, (hasta - AhoraUs() + 999) / 1000)); while (r < 0 && ++veces < 50 && AhoraUs() < hasta);
-            long visto = -1;
-            if (r > 0) visto = HoraDelCambio(ev, (long)read(fd, ev, (IntPtr)1024));
+            long visto = -1, leido = 0;
+            if (r > 0) visto = HoraDelCambio(ev, leido = (long)read(fd, ev, (IntPtr)1024));
             else if (System.Threading.Interlocked.Increment(ref CambiosSinAviso) == 1)
                 try { Console.Error.WriteLine("Pantalla: la tarjeta no aviso del cambio de cuadro en " + CambioMaxMs + " ms; se sigue sin esperar"); } catch { }
             long barrido = visto > 0 ? visto : AhoraUs();
@@ -246,7 +260,7 @@ namespace Rocola.Pantalla
             pendienteRehecho = false; UltimoBarridoUs = barrido;
             if (AlVerse != null) Visto(barrido);
             pendiente = false;
-            if (hayVieja && visto > 0) viejaFuera = true;   // (la 69) ya se ve un cuadro de la superficie nueva
+            if (hayVieja && visto > 0 && DatoDelCambio(ev, leido) == generacion) viejaFuera = true;   // (la 69) ya se ve un cuadro de la superficie nueva
             if (boActual != IntPtr.Zero) gbm_surface_release_buffer(superficie, boActual);
             boActual = boPendiente; boPendiente = IntPtr.Zero;
         }
@@ -341,7 +355,7 @@ namespace Rocola.Pantalla
                 PonEnPantalla(bo);
                 if (AlVerse != null) Visto(AhoraUs());
             }
-            else if (drmModePageFlip(fd, crtc, fb, PAGE_FLIP_EVENT, IntPtr.Zero) == 0)
+            else if (drmModePageFlip(fd, crtc, fb, PAGE_FLIP_EVENT, (IntPtr)generacion) == 0)
             {
                 pendiente = true; boPendiente = bo; pendienteRehecho = listoRehecho;
                 if (esperaAlMomento) EsperaCambio();

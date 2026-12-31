@@ -74,7 +74,7 @@ namespace Rocola
             new[] { "ok", "Probar ahora" }, new[] { "ok", "Quitar prueba" }, new[] { "ok", "Probar la madrugada" }, new[] { "ok", "Todo en 0" }, new[] { "ok", "Oír sin ecualizador" }, new[] { "ok", "Ponerlo (" },
             new[] { "ok", "Poner el nivel en" }, new[] { "ok", "Más parejas" }, new[] { "ok", "Probar un pitido" }, new[] { "ok", "Solo izquierda" }, new[] { "ok", "Solo derecha" }, new[] { "ok", "Las dos" },
             new[] { "ok", "Polaridad" }, new[] { "ok", "Tocar las 8 bandas" }, new[] { "ok", "Borrar lo anotado" }, new[] { "ok", "Buscar ahora" }, new[] { "ok", "Descargar" }, new[] { "ok", "Detener" },
-            new[] { "ok", "Más tarde" }, new[] { "ok", "Buscar portadas nuevas" }, new[] { "ok", "Hora de internet" }, new[] { "ok", "Colores de fábrica" }, new[] { "ok", "Volver a lo automático" },
+            new[] { "ok", "Más tarde" }, new[] { "ok", "Buscar portadas nuevas" }, new[] { "ok", "Hora de internet" }, new[] { "ok", "Colores de fábrica" }, new[] { "ok", "Volver a lo automático" }, new[] { "ok", "Arreglar el parpadeo" },
             new[] { "ok", "Usar el tope propuesto" }, new[] { "ok", "Vaciar" }, new[] { "ok", "Parar la señal" }, new[] { "ok", "▲ Antes" }, new[] { "ok", "Más ▼" }, new[] { "ok", "‹ Anteriores" },
             new[] { "ok", "Siguientes ›" }, new[] { "ok", "« Fiesta anterior" }, new[] { "ok", "Fiesta siguiente »" }, new[] { "ok", "Quitar la elegida" }, new[] { "ok", "Verlo " },
             new[] { "ok", "Quitar lo que se ve" },
