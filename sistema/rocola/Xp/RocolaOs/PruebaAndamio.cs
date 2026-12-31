@@ -87,7 +87,7 @@ namespace Rocola
             StringBuilder sb = new StringBuilder();
             RocolaOs.RenglonesVivos(sb);
             string ruta = RocolaOs.Run("rocola-os-prueba-vivo.txt");
-            File.WriteAllText(ruta + ".n", sb.ToString());
+            File.WriteAllText(ruta + ".n", RocolaOsVida.PonCuentas(sb.ToString()));
             File.Move(ruta + ".n", ruta, true);
         }
 
