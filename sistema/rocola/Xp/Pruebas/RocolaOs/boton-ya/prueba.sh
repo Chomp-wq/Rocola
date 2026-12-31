@@ -16,9 +16,10 @@ corre() { FIFO="$W/fifo" LD_LIBRARY_PATH="$W/falso" ${TASKSET:-taskset -c 0,1} $
 val() { sed -n "s/.* $2=\([0-9.]*\).*/\1/p" <<< "$1" | head -1; }
 bien=0; mal=0; si() { local d="$1"; shift; if "$@"; then echo "BIEN  $d"; bien=$((bien + 1)); else echo "MAL   $d"; mal=$((mal + 1)); fi; }
 menor() { python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) <= float(sys.argv[2]) else 1)" "$1" "$2"; }
-for m in "normal - 300" "clases - 300" "clases - 60" "bar - 300" "bar raro 60"; do
+for m in "normal - 300" "clases - 300" "clases - 60" "bar - 300" "bar raro 60" "bar renueva 100"; do
   r0=$(corre 0 "$seg" $m); r1=$(corre 1 "$seg" $m); echo "$r0"; echo "$r1"
   for r in "$r0" "$r1"; do si "$m: ningun buffer mal usado, ningun cuadro fuera de orden y ningun cambio rechazado" [ "$(val "$r" violaciones)$(val "$r" fallos)$(val "$r" sin_aviso)" = 000 ]; done
+  si "$m: con boton_ya=0 nunca mas de 3 imagenes por superficie (con 1 se estrena la cuarta, la que en el bar se quedo congelada)" menor "$(val "$r0" buffers)" 3
   si "$m: la mediana baja ($(val "$r0" p50) a $(val "$r1" p50) ms)" menor "$(val "$r1" p50)" "$(val "$r0" p50)"
   si "$m: no se repiten mas barridos que con boton_ya=0 ($(val "$r0" repetidos) y $(val "$r1" repetidos); se dejan pasar 3)" menor "$(val "$r1" repetidos)" "$(($(val "$r0" repetidos) + 3))"
 done

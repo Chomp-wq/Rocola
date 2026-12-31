@@ -7,6 +7,10 @@
 // Y solo se rehace si queda tiempo de sobra (DibujoMinMs y MargenMs). Las medidas salen de una cuenta con reloj virtual (20 000 teclas; la 66 contra esto).
 // «boton_ya=0» en rocola_os.txt lo apaga. Vuelve solo al modo de antes: si el nucleo no acepta un cambio de cuadro o pasan 100 ms sin su aviso
 // (hasta reabrir), o si un cuadro rehecho llega tarde a su barrido (2 s; y si en media hora son 20 o mas y pasan de 1 de cada 10 rehechos, hasta reabrir).
+// APAGADO DE FABRICA DESDE LA 69 (30-12-2026). Con esto encendido hay a veces un cuadro en pantalla, otro pedido, otro listo y otro dibujandose: la rocola
+// estrena la CUARTA imagen de Mesa a media funcion; sin esto nunca pasa de tres. En el bar, con la 67, una imagen de cada cuatro se quedo congelada con el
+// buscador ya cerrado (parpadeo hasta cambiar la resolucion; el video del dueno). La causa dentro de la Radeon no se ha demostrado, pero sin la cuarta
+// imagen ese parpadeo de una de cada cuatro no puede darse. No volver a encenderlo de fabrica sin probarlo semanas en el A4.
 using System;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -28,7 +32,7 @@ namespace Rocola
             {
                 Nombre = RocolaOsBotonYa.Nombre,
                 Que = "el boton se ve un cuadro antes: el cuadro que esperaba el barrido se rehace con la tecla",
-                DeFabrica = true,
+                DeFabrica = false,   // (la 69: apagado; vea arriba)
                 Arranca = f => RocolaOsBotonYa.Arranca(),
                 Vivo = (f, sb) => RocolaOsBotonYa.Renglon(sb),
             });

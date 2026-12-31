@@ -206,6 +206,29 @@ namespace Rocola.Pantalla
             return visto;
         }
         private static void Visto(long us) { Action<long> a = AlVerse; if (a != null) try { a(us); } catch { } }
+        // IMAGENES NUEVAS SIN PARPADEO (la 69; el boton «La imagen parpadea», RocolaOs/RocolaOs.PantallaFresca.cs): otra superficie de la misma medida, con sus
+        // buffers recien pedidos. En pantalla sigue lo de antes hasta que se ve el primer cuadro de la nueva (un cambio de pagina normal: ni negro ni cambio
+        // de modo) y solo entonces se suelta la vieja, siempre en el hilo de la pantalla. false: no se pudo y todo queda como estaba.
+        private Superficies vieja; private bool hayVieja, viejaFuera;
+        public bool Renueva(out string error)
+        {
+            error = null;
+            lock (turno)
+            {
+                PideListo(); EsperaCambio(); SueltaVieja();
+                if (hayVieja || !puesto) { error = "la pantalla esta cambiando: prueba otra vez"; return false; }
+                IntPtr s = gbm_surface_create(gbm, (uint)Ancho, (uint)Alto, XRGB8888, USO_PANTALLA | USO_DIBUJO);
+                if (s == IntPtr.Zero) { error = "GBM: sin superficie"; return false; }
+                IntPtr e = EGL.CreateWindowSurface(egl, cfg, s, null);
+                if (e == IntPtr.Zero) { gbm_surface_destroy(s); error = "EGL: sin superficie"; return false; }
+                if (EGL.MakeCurrent(egl, e, e, ctx) == 0) { EGL.MakeCurrent(egl, eglSup, eglSup, ctx); EGL.DestroySurface(egl, e); gbm_surface_destroy(s); error = "EGL: no acepto la superficie"; return false; }
+                vieja = Guarda(); hayVieja = true; viejaFuera = false;
+                superficie = s; eglSup = e; boActual = IntPtr.Zero; fbs = new System.Collections.Generic.Dictionary<IntPtr, uint>();
+                return true;
+            }
+        }
+        // (hilo de la pantalla) la vieja, cuando ya no esta en pantalla
+        private void SueltaVieja() { if (!hayVieja || !viejaFuera) return; hayVieja = viejaFuera = false; Suelta(vieja); vieja = default(Superficies); }
         private void EsperaCambio()
         {
             if (!pendiente) return;
@@ -223,6 +246,7 @@ namespace Rocola.Pantalla
             pendienteRehecho = false; UltimoBarridoUs = barrido;
             if (AlVerse != null) Visto(barrido);
             pendiente = false;
+            if (hayVieja && visto > 0) viejaFuera = true;   // (la 69) ya se ve un cuadro de la superficie nueva
             if (boActual != IntPtr.Zero) gbm_surface_release_buffer(superficie, boActual);
             boActual = boPendiente; boPendiente = IntPtr.Zero;
         }
@@ -284,6 +308,7 @@ namespace Rocola.Pantalla
         }
         public void Presenta()
         {
+            if (viejaFuera) lock (turno) SueltaVieja();
             EGL.SwapBuffers(egl, eglSup);
             lock (turno) PresentaCuadro();
         }
@@ -311,6 +336,7 @@ namespace Rocola.Pantalla
                 uint con = conector; Modo m = modo;
                 int r = drmModeSetCrtc(fd, crtc, fb, 0, 0, &con, 1, &m);
                 if (r != 0) UltimoFallo = "drmModeSetCrtc " + r;   // (Rocola OS: lo mira la hoja Pantalla; antes no se miraba)
+                else if (hayVieja) viejaFuera = true;
                 puesto = true;
                 PonEnPantalla(bo);
                 if (AlVerse != null) Visto(AhoraUs());
@@ -320,7 +346,7 @@ namespace Rocola.Pantalla
                 pendiente = true; boPendiente = bo; pendienteRehecho = listoRehecho;
                 if (esperaAlMomento) EsperaCambio();
             }
-            else { FallosDeCambio++; PonEnPantalla(bo); if (AlVerse != null) Visto(AhoraUs()); }   // no se pudo pedir el cambio (como antes: se da por puesto y se suelta el anterior)
+            else { FallosDeCambio++; if (hayVieja && !viejaFuera) puesto = false; /* (la 69) sigue en pantalla la vieja: el cuadro que viene se pone con drmModeSetCrtc */ PonEnPantalla(bo); if (AlVerse != null) Visto(AhoraUs()); }   // no se pudo pedir el cambio (como antes: se da por puesto y se suelta el anterior)
         }
 
         // ======== ROCOLA OS (fase 11, la hoja Pantalla de Ctrl+F4, RocolaOs/RocolaOs.Pantalla.cs): los modos del monitor, cambiar de modo y
@@ -403,7 +429,7 @@ namespace Rocola.Pantalla
             uint con = conector; Modo m = modo;
             int r = drmModeSetCrtc(fd, crtc, fb, 0, 0, &con, 1, &m);
             if (r != 0) { error = "el controlador no lo acepta (drmModeSetCrtc " + r + ")"; gbm_surface_release_buffer(superficie, bo); return false; }
-            puesto = true;
+            puesto = true; if (hayVieja) viejaFuera = true;
             PonEnPantalla(bo);
             return true;
         }
@@ -583,6 +609,7 @@ namespace Rocola.Pantalla
                 drmModeSetCrtc(fd, antes->crtc_id, antes->buffer_id, antes->x, antes->y, &con, 1, &m);   // la consola como estaba
                 drmModeFreeCrtc(antes);
             }
+            if (hayVieja) { viejaFuera = true; SueltaVieja(); }
             if (boActual != IntPtr.Zero) gbm_surface_release_buffer(superficie, boActual);
             foreach (uint f in fbs.Values) drmModeRmFB(fd, f);
             EGL.MakeCurrent(egl, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);

@@ -180,7 +180,8 @@ namespace Rocola
                     IModosPantalla m = UnicaMonM(); if (m == null || !UnicaMonVa()) return true;
                     RocolaOsAjustesPantalla p = RocolaOs.AjustesDePantalla;
                     return m.Actual.Clave == RocolaOs.ClaveAutomatica && (p == null || p.Modo == null);
-                })));
+                }),
+                UnicaFilas.Boton("Arreglar el parpadeo", () => f.UnicaMonRenueva(), () => !UnicaMonVa())));   // (la 69: RocolaOs.PantallaFresca.cs)
             res.Add(UnicaAviso(() =>
             {
                 string no = UnicaMonNoVa(); if (no != null) return no;

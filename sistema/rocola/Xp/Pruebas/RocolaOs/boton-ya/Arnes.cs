@@ -29,6 +29,7 @@ namespace Rocola
     internal static class Arnes
     {
         [DllImport("libgbm.so.1")] private static extern void f_dibuja(int v);
+        [DllImport("libgbm.so.1")] private static extern void f_empieza();
         [DllImport("libgbm.so.1")] private static extern int f_cuenta(int q);
         [DllImport("libgbm.so.1")] private static extern unsafe void f_pon_al_ver(delegate* unmanaged<int, long, void> f);
         [DllImport("libc")] private static extern int mkfifo(string p, int m);
@@ -75,7 +76,7 @@ namespace Rocola
 
         private static unsafe int Main(string[] a)
         {
-            bool boton = a[0] == "1", raro = a.Length > 3 && a[3] == "raro"; int seg = int.Parse(a[1]), entre = a.Length > 4 ? int.Parse(a[4]) : 300; string modo = a[2];
+            bool boton = a[0] == "1", raro = a.Length > 3 && a[3] == "raro", renueva = a.Length > 3 && a[3] == "renueva"; int renovadas = 0; int seg = int.Parse(a[1]), entre = a.Length > 4 ? int.Parse(a[4]) : 300; string modo = a[2];
             string fifo = Environment.GetEnvironmentVariable("FIFO"); System.IO.File.Delete(fifo); mkfifo(fifo, 384);
             f_pon_al_ver(&AlVer);
             Kms k = new Kms(fifo); Form1.RocolaOsRegistraBotonYa(); if (boton) RocolaOs.F.Arranca(null);
@@ -105,15 +106,16 @@ namespace Rocola
                 if (!RocolaOsBotonYa.Rehace && ahora + 0.6 < prox) { PantallaRocola.senal.WaitOne(1); continue; }           // (g3903)
                 double hora = GpuPanel.MueveMs();
                 if (!RocolaOsBotonYa.Rehace) { prox += 15; if (prox < ahora) prox = ahora + 15; }                           // (AgendaCuadro, g3907)
-                Gira(nueva > 0 ? Dibujar(nueva, modo) : 2); nueva = 0; cuadros++;
+                f_empieza(); Gira(nueva > 0 ? Dibujar(nueva, modo) : 2); nueva = 0; cuadros++;
                 n2 = (n2 + 1) & 0x7FFF; horaCuadro[n2] = hora; f_dibuja(n2 << 16 | atendidas);
                 k.Presenta();
+                if (renueva && az.Next(90) == 0) { string er; if (k.Renueva(out er)) { renovadas++; if (az.Next(4) == 0) k.Renueva(out er); if (az.Next(4) == 0) { k.Suelta(); k.Recupera(); } } }   // (la 69) imagenes nuevas; a veces dos seguidas, a veces cediendo la pantalla
                 if (raro && az.Next(200) == 0) { k.Suelta(); Thread.Sleep(30); k.Recupera(); }                              // ceder la pantalla a un video
                 if (raro && az.Next(100) == 0) { Action l = PantallaRocola.AntesDeDormir; if (l != null) l(); Thread.Sleep(20); }   // el bucle se duerme
             }
-            fin = true; h.Join(); k.PideListo(); Thread.Sleep(100); k.Dispose();
+            fin = true; h.Join(); k.PideListo(); Thread.Sleep(100); int violaciones = f_cuenta(0); k.Dispose();
             lat.Sort(); StringBuilder sb = new StringBuilder(); if (boton) RocolaOs.F.Vivo(null, sb); Func<double, double> pc = p => lat[Math.Min(lat.Count - 1, (int)(lat.Count * p))];
-            Console.WriteLine($"RES boton={a[0]} modo={modo}{(raro ? "-raro" : "")} teclas={mandadas} p50={pc(.5):F1} p95={pc(.95):F1} p99={pc(.99):F1} max={lat[^1]:F1} repetidos={repetidos} huecos={huecos} mayor={mayor} desiguales={desiguales} cuadros={cuadros} vistos={f_cuenta(2)} buffers={f_cuenta(3)} violaciones={f_cuenta(0)} sin_aviso={Kms.CambiosSinAviso} fallos={k.FallosDeCambio} {sb.ToString().Trim()}");
+            Console.WriteLine($"RES boton={a[0]} modo={modo}{(raro ? "-raro" : "")} teclas={mandadas} p50={pc(.5):F1} p95={pc(.95):F1} p99={pc(.99):F1} max={lat[^1]:F1} repetidos={repetidos} huecos={huecos} mayor={mayor} desiguales={desiguales} cuadros={cuadros} vistos={f_cuenta(2)} buffers={f_cuenta(3)} usados={f_cuenta(4)} renovadas={renovadas} violaciones={violaciones} sin_aviso={Kms.CambiosSinAviso} fallos={k.FallosDeCambio} {sb.ToString().Trim()}");
             return 0;
         }
     }
