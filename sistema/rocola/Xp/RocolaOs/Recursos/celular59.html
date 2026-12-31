@@ -245,7 +245,7 @@ async function lee(ya){
   if(r&&s==seq&&!vuelo)estado(r.j)
   /* volvio la red: la vista abierta que se quedo sin leer se vuelve a pedir */
   if(r&&D.reintenta){D.reintenta=false;if(vista()=='escondidas'){escCarga();if(D.escQ&&!D.halla)escBusca(D.escQ)}   /* (sin borrar lo buscado; lo escrito sin red se busca ya) */
-    else if(vista()=='buscar'){if(S.falla)busca(0)}
+    else if(vista()=='buscar'){if(S.falla)busca(S.r?1:0)}
     else if(['disco','artista','diario','cambios','semana','papelera','sec','ajustes','encender'].includes(vista()))alEntrar()}}
 /* una orden: se pinta ya lo tocado y la rocola corrige */
 /* poner, saltar, mover, quitar y el disco llevan el numero del toque: si la respuesta se pierde se manda otra vez con el MISMO y la rocola no lo repite */
@@ -625,12 +625,15 @@ async function busca(intento,desde){
   clearTimeout(S.t);
   const q=S.q.trim();if(q.length<2){S.r=null;S.buscando=false;pinta();return}
   const turno=++S.turno;S.buscando=true;pinta();
-  let j=E.c59?await trae('api/c59/buscar',{q:q,tipo:S.tipo,desde:desde||0}):{_mal:404};
+  /* al volver a preguntar mientras Spotify contesta, lo tuyo ya esta en pantalla (quiza con «Ver mas»): se queda como se ve y solo se pide lo demas */
+  const sigue=intento&&S.r&&(S.r.local||[]).length;
+  let j=E.c59?await trae('api/c59/buscar',{q:q,tipo:S.tipo,desde:sigue?9999:desde||0}):{_mal:404};
   if(turno!=S.turno)return;
   if(j&&j._mal==404){j=await trae('api/pedir/buscar',{q:q});if(turno!=S.turno)return;if(j&&!j._mal)j=viejaForma(j)}
   if(!j||j._mal){S.buscando=false;S.falla=!j&&!desde;pinta();return}   /* (sin red: al volver se busca sola, ver «lee») */
   S.falla=false;
-  if(desde&&S.r)j.local=(S.r.local||[]).concat(j.local||[]);
+  if(sigue&&S.r&&E.c59&&!(j.local||[]).length)j.local=S.r.local;
+  else if(desde&&S.r)j.local=(S.r.local||[]).concat(j.local||[]);
   S.r=j;
   const i=intento||0,sp=P()&&P().spotify;
   /* Spotify contesta despues: se le vuelve a preguntar a la rocola un par de veces */
@@ -1137,7 +1140,7 @@ const A={
   'esc-devuelve':async el=>{const d=el.dataset;await manda('api/dueno/devolver',{t:d.t,r:d.r});escCarga()},
   tipo:el=>{S.tipo=el.dataset.v;S.ambos=false;if(S.q.trim().length>=2){S.r=null;busca(0)}else pinta()},
   'ver-tuyas':()=>{S.ambos=true;pinta()},
-  'mas-res':()=>busca(0,(S.r.local||[]).length),
+  'mas-res':()=>{S.ambos=true;busca(0,(S.r.local||[]).length)},
   borra:()=>{const q=$('#q');q.value='';escrito('');q.focus()},
   rec:el=>{const v=el.dataset.v,q=$('#q');q.value=v;S.q=v;S.r=null;busca(0)},
   disco:el=>ve('disco',{clave:el.dataset.c}),
