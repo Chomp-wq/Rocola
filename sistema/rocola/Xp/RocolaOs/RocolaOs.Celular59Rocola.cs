@@ -112,7 +112,7 @@ namespace Rocola
         internal void C59CausaSilencio(string causa) { c59SilencioCausa = causa; c59SilencioCausaMs = Environment.TickCount64; }
         private void C59RocolaLate()
         {
-            if (!c59Arrancado) { c59Arrancado = true; C59AlEmpezar(); }
+            if (!c59Arrancado) { c59Arrancado = true; C59AlEmpezar(); C59VistosLee(); }
             bool mudo = SalidaNueva.Mudo;
             if (mudo && !c59MudoAntes)
             {
@@ -120,6 +120,8 @@ namespace Rocola
                 c59SilencioTexto = (sabe ? c59SilencioCausa : "Se puso en la rocola") + " a las " + C59Hora(DateTime.Now);
             }
             c59MudoAntes = mudo;
+            // el «Enterado» del aviso «La rocola está en silencio» es de ESE silencio: al quitarlo se olvida. Antes, otro silencio en las 12 horas siguientes no avisaba
+            if (!mudo && c59Enterados != null && c59Enterados.Remove("silencio")) C59VistosGuarda();
             if (c59PitidoHasta != 0 && Environment.TickCount64 >= c59PitidoHasta) { c59PitidoHasta = 0; ParaPruebaBocinas(); }
             C59ParejasLate();
         }

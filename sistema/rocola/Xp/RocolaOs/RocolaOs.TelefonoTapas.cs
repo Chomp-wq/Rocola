@@ -38,6 +38,7 @@ namespace Rocola
         private static Thread hilo;
         private static readonly AutoResetEvent hay = new AutoResetEvent(false);
         internal static long Leidas, Servidas, AunNo;   // (para las pruebas y la medida)
+        internal static void PruebaEnvejece(long ms) { lock (cj) foreach (string k in new List<string>(fallos.Keys)) fallos[k] -= ms; }
 
         private static long usos;   // (con cj)
         // el id de una portada (la misma ruta da siempre el mismo id en esta sesion); "" sin portada
@@ -79,7 +80,7 @@ namespace Rocola
             lock (cj)
             {
                 if (!ids.ContainsKey(id)) return RocolaOsIdeasRespuesta.Json(404, "{\"error\":\"no\"}");
-                long f; if (fallos.TryGetValue(clave, out f) && Environment.TickCount64 - f < FalloMs) return RocolaOsIdeasRespuesta.Json(404, "{\"error\":\"no\"}");
+                long f; if (fallos.TryGetValue(clave, out f)) { if (Environment.TickCount64 - f < FalloMs) return RocolaOsIdeasRespuesta.Json(404, "{\"error\":\"no\"}"); fallos.Remove(clave); }   // (ya vencido: se intenta de verdad; si se quedaba apuntado, la espera de abajo contestaba «no» sin esperar)
                 if (!hechas.TryGetValue(clave, out j))
                 {
                     esperan.Remove(clave); esperan.Add(clave);

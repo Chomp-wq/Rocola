@@ -42,6 +42,8 @@ function estado(R) {
   });
   return E;
 }
+// la letra de lo que suena, con lo que el dueno la movio (R.letraAj, ms; sin tiempos: R.letraPlana)
+const letra = R => Object.assign({ ref: 'x', titulo: R.suena?.t, sincronizada: R.letraPlana ? 0 : 1, renglones: Array.from({ length: 40 }, (_, i) => [Math.max(0, i * 8 - (R.letraAj || 0) / 1000), i == 12 ? LARGO : 'Renglón número ' + i + ' de la letra']), estado: 'si', lv: R.c59.lv || 0 }, R.rol == 'encargado' || R.letraPlana || R.sinAjuste ? {} : { aj: R.letraAj || 0 });
 const FILAS = [
   { k: 'i', n: 'Modo noche', d: 'Baja el volumen de noche.', v: 1, nuevo: true },
   { k: 'd', n: 'Volumen de noche', d: '', v: 80, min: 40, max: 100, paso: 5, tv: '80 %', fab: '80 %', tx: Array.from({ length: 13 }, (_, i) => 40 + i * 5 + ' %') },
@@ -85,7 +87,7 @@ export function servidor(R) {
       }
       if (r == 'api/c59/disco') return manda(res, 200, { disco: 'Canción animal', artista: 'Soda Stereo', anio: 1990, genero: 'Rock en español', seg: 2400, tapa: 'pd1', canciones: Array.from({ length: 12 }, (_, i) => C('t' + i, i ? 'Pista ' + i : LARGO, 'Soda Stereo')) });
       if (r == 'api/c59/artista') return manda(res, 200, { artista: 'Soda Stereo', mejores: [C('m1', 'En la ciudad de la furia', 'Soda Stereo'), C('m2', 'Persiana americana', 'Soda Stereo')], discos: [{ clave: 'd1', disco: 'Canción animal', artista: 'Soda Stereo', anio: 1990, canciones: 12, seg: 2400, spotify: 0, tapa: 'pd1' }] });
-      if (r == 'api/c59/letra') return manda(res, 200, { ref: 'x', titulo: R.suena?.t, sincronizada: 1, renglones: Array.from({ length: 40 }, (_, i) => [i * 8, i == 12 ? LARGO : 'Renglón número ' + i + ' de la letra']), estado: 'si' });
+      if (r == 'api/c59/letra') return manda(res, 200, letra(R));
       if (r == 'api/c59/apagar-que') return manda(res, 200, { suena: R.suena?.t, fila: R.cola.length, creditos: 2 });
       if (r == 'api/c59/cambios') return manda(res, 200, { cambios: [{ id: 'c1', cuando: 'hoy 9:10 PM', que: 'Volumen de noche', de: '80 %', a: '70 %', puede: 1 }, { id: 'c2', cuando: 'ayer', que: MALO, de: 'sí', a: 'no', puede: 0 }] });
       if (r == 'api/c59/revisa') return manda(res, 200, { pasos: [{ ok: 1, texto: 'La tarjeta de sonido está puesta' }, { ok: 0, texto: 'El volumen está en silencio' }], final: 'Quita el silencio y vuelve a probar.', boton: 'Sonar un pitido', ruta: 'api/c59/pitido' });
@@ -111,6 +113,10 @@ export function servidor(R) {
     if (r == 'api/noche') { if (q.on != null) R.noche.on = q.on == '1'; if (q.desde) { R.noche.desde = +q.desde; R.noche.textoDesde = 'a las ' + q.desde; } if (q.pct) R.noche.pct = +q.pct; return E(); }
     if (r == 'api/pedir/poner') { const l = R.cola.length + 1; R.cola.push({ k: 900 + l, t: 'Recién puesta', a: q.id, de: 'telefono', pv: '', cv: '', por: R.rol == 'encargado' ? 'encargado' : 'celular' }); return ok({ id: 1000 + 900 + l, lugar: l, min: 3 * l }); }
     if (r == 'api/pedir/mover') { const i = R.cola.findIndex(x => x.k == +q.k); if (i < 0) return manda(res, 409, { error: 'Esa ya no está.' }); R.cola.splice(+q.a, 0, R.cola.splice(i, 1)[0]); return E(); }
+    if (r == 'api/c59/letra-ajuste') {
+      if (R.letraFalla) return manda(res, 409, { error: 'Ya está sonando otra canción.' });
+      R.letraAj = q.normal ? 0 : Math.max(-10000, Math.min(10000, (R.letraAj || 0) + +q.d)); R.c59.lv = (R.c59.lv || 0) + 1; return ok({ letra: letra(R) });
+    }
     if (r == 'api/c59/siguiente') { const i = R.cola.findIndex(x => 1000 + x.k == +q.id); if (i >= 0) R.cola.unshift(R.cola.splice(i, 1)[0]); return ok({}); }
     if (r == 'api/pedir/quitar') { const i = R.cola.findIndex(x => x.k == +q.k); R.quitada = { i, q: R.cola.splice(i, 1)[0] }; return E(); }
     if (r == 'api/pedir/deshacer') { R.cola.splice(R.quitada.i, 0, R.quitada.q); R.quitada = null; return E(); }

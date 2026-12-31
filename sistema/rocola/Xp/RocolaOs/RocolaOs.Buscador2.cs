@@ -106,7 +106,7 @@ namespace Rocola
         internal static B2Indice Catalogo { get { return Volatile.Read(ref cat); } }
         internal static B2Indice Aprendido { get { return Volatile.Read(ref apr); } }
         private static int generacion;       // sube cada vez que cambia algun indice: lo recordado de Interpreta ya no vale
-        internal static void PonLocal(B2Indice ix) { Volatile.Write(ref local, ix); Interlocked.Increment(ref generacion); Volatile.Write(ref hecha, null); }
+        internal static void PonLocal(B2Indice ix) { Volatile.Write(ref local, ix); Interlocked.Increment(ref generacion); Volatile.Write(ref hecha, null); RocolaOsBuscaPegado.Olvida(ix); }
         internal static void PonCatalogo(B2Indice ix) { Volatile.Write(ref cat, ix); Interlocked.Increment(ref generacion); }
         internal static void PonAprendido(B2Indice ix) { Volatile.Write(ref apr, ix); Interlocked.Increment(ref generacion); }
         // (2-12-2026, R5) la generacion lleva ademas «lo de Spotify no va a contestar» (sin red o frenada): al cambiar, lo recordado de Interpreta y los paneles de sugerencias ya no valen
@@ -129,7 +129,11 @@ namespace Rocola
         {
             string limpio = MotorBusqueda.Normaliza(escrito ?? "");
             string apodo; string texto = RocolaOsBuscador2Apodos.Aplica(limpio, out apodo);
-            return B2Indice.Prepara(limpio, texto, apodo);
+            // lo escrito todo junto («losbukis»), separado como el nombre de verdad (RocolaOs.BuscaPegado.cs)
+            bool entero = true; string escritoAsi = texto; if (apodo == null) texto = RocolaOsBuscaPegado.Separa(texto, out entero);
+            B2Consulta c = B2Indice.Prepara(limpio, texto, apodo);
+            if (!entero) c.ParaSpotify = escritoAsi;
+            return c;
         }
 
         // ---------- lo que se ve en /run/rocola-vivo.txt ----------
@@ -248,7 +252,7 @@ namespace Rocola
         private static B2Interpretacion InterpretaYa(string escrito)
         {
             B2Consulta c = Prepara(escrito);
-            B2Interpretacion r = new B2Interpretacion { Limpio = c.Limpio, Buscado = c.Texto, Apodo = c.Apodo, ParaSpotify = c.Texto };
+            B2Interpretacion r = new B2Interpretacion { Limpio = c.Limpio, Buscado = c.Texto, Apodo = c.Apodo, ParaSpotify = c.ParaSpotify ?? c.Texto };
             if (c.Vacio) return r;
             List<B2Analisis> an = new List<B2Analisis>(3);
             B2Indice[] ixs = { Local, Catalogo, Volatile.Read(ref apr) };

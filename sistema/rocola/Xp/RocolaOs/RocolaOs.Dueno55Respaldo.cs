@@ -39,7 +39,7 @@ namespace Rocola
         internal static readonly string[] Aprendido =
         {
             "rocola_medida_nueva.txt", "rocola_medida_salida.txt", "rocola_medida_verde.txt", "rocola_ficha.txt", "rocola_copias.txt", "rocola_huecos.txt",
-            "rocola_calidad.txt", "rocola_fechas.txt", "rocola_apodos.txt", "rocola_letras.txt", "rocola_letra_alineada.txt", "rocola_letras_mp3.txt",
+            "rocola_calidad.txt", "rocola_fechas.txt", "rocola_apodos.txt", "rocola_letras.txt", "rocola_letra_alineada.txt", "rocola_letra_ajuste.txt", "rocola_letras_mp3.txt",
             "rocola_duracion.txt", "rocola_incompatibles.txt", "rocola_volumen.txt", "rocola_volumenes.txt", "rocola_sonoridad.txt", "rocola_eq.txt",
             "rocola_tono_nuevo.txt", "rocola_stats.txt", "rocola_pedidas.txt", "rocola_semana.txt", "rocola_semana_spotify.txt", "rocola_noche.txt",
             "rocola_perfiles_noche.txt", "rocola_diario_noche.txt", "rocola_discos_nuevos.txt", "rocola_bocinas_recorrido.txt", "rocola_billar_nivel.txt",

@@ -252,7 +252,7 @@ namespace Rocola
             if (tipo != "todo" && tipo != "musica" && tipo != "spotify" && tipo != "discos" && tipo != "artistas") return p.No(400, "No sé buscar eso.");
             int desde; if (!int.TryParse(p.Dato("desde"), NumberStyles.None, CultureInfo.InvariantCulture, out desde)) desde = 0;
             string tel = p.Nombre ?? "", norm = MotorBusqueda.Normaliza(texto);
-            string[] toks = norm.Split(' ');
+            string[] toks = RocolaOsBuscaPegado.Separa(norm).Split(' ');   // (y lo escrito todo junto, separado)
             if (texto.Length == 0 && RocolaOs.Encendida("spotify")) { try { if (RocolaOsSpotifyCatalogoVa && RocolaOsSpotifyCatalogoApi.HayLlave) RocolaOsSpotifyCatalogoApi.Calienta(); } catch { } }
             if (desde == 0 && texto.Length > 0) TfPodaRes(tel, Environment.TickCount64);   // (una busqueda nueva de este telefono)
             StringBuilder s = new StringBuilder(4096);
@@ -526,6 +526,8 @@ namespace Rocola
                     s.Append(i > 0 ? "," : "").Append('[').Append((l.Sincronizada && l.Tiempos != null && i < l.Tiempos.Length ? l.Tiempos[i] : 0).ToString("0.##", CultureInfo.InvariantCulture))
                         .Append(',').Append(C59Q(l.Versos[i])).Append(']');
             s.Append("],\"estado\":\"").Append(estado).Append("\",\"lv\":").Append(lv.ToString(CultureInfo.InvariantCulture));
+            // lo que esta movida (ms), para los dos botones del telefono del dueno (RocolaOs.LetraAjuste.cs); sin tiempos no hay que mover
+            if (l != null && l.Sincronizada && !p.Encargado && RocolaOsLetraAjuste.Va) s.Append(",\"aj\":").Append(RocolaOsLetraAjuste.De(RocolaOsLetraSuena.Cruda).ToString(CultureInfo.InvariantCulture));
             return s.ToString();
         }
     }
