@@ -8,6 +8,7 @@ mod gemm;
 mod oido;
 mod pesos;
 mod red;
+mod relleno;
 mod sonidos;
 mod texto;
 mod uso;
@@ -272,6 +273,7 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     match a.get(1).map(|s| s.as_str()) {
         Some("--version") => println!("rocola-letra {ALGORITMO}"),
+        Some("--relleno") => std::process::exit(relleno::corre(a.get(2).and_then(|n| n.parse().ok()).unwrap_or(1))),
         Some("--mide") => {
             std::panic::set_hook(Box::new(|p| {
                 eprintln!("rocola-letra: fallo interno: {}", p.to_string().replace('\n', " "));

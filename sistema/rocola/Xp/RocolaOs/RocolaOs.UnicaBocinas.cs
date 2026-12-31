@@ -26,7 +26,7 @@ namespace Rocola
             {
                 Id = "bocinas", Nombre = "Bocinas", Orden = 20, Color = Color.FromArgb(255, 196, 120),
                 Subtitulo = "Por dónde sale el sonido y cómo comprobarlo. Se toca al instalar.",
-                Hojas = new[] { "medir", "ampli", "retardo", "tope", "graves", "camino" },   // (la 55, TEC) las hojas de las tecnicas del equipo
+                Hojas = new[] { "medir", "ampli", "retardo", "tope", "graves", "camino", "ruido" },   // (la 55, TEC) las hojas de las tecnicas del equipo
                 Tarjetas = (f, u, p) => f.UnicaBocinasTarjetas(u),
                 Hoja = (f, u, n) => f.UnicaBocinasHoja(u, n),
                 AlCerrar = f => { f.ParaPruebaBocinas(); f.RocolaOsAjustePara(); f.RocolaOsTecPara(); },   // (ni la prueba de bocinas ni la senal del amplificador siguen sonando con la ventana cerrada)
@@ -128,9 +128,10 @@ namespace Rocola
                     UnicaFilas.Botones(UnicaFilas.Boton("Tope…", () => u.Abre("tope")), UnicaFilas.Boton("Graves…", () => u.Abre("graves")))),
                 // (la 68: RocolaOs.ProcesadorParejo.cs) el ruido que salia al dejar de trabajar parejo el procesador
                 UnicaTarjeta.Nueva("RUIDO ELÉCTRICO", cNaranja, 0,
-                    UnicaFilas.Eleccion("Procesador despierto", "Quita el ruido que sale al usarla.", new[] { "No", "A medias", "Del todo" },
-                        () => RocolaOs.AjusteEntero(RocolaOsProcesadorParejo.Clave), v => RocolaOs.PonAjuste(RocolaOsProcesadorParejo.Clave, v.ToString(CultureInfo.InvariantCulture)),
-                        fabrica: 0, clave: RocolaOsProcesadorParejo.Clave)),
+                    UnicaFilas.Eleccion("Procesador despierto", "Quita el ruido que sale al usarla.", new[] { "No", "A medias", "Del todo", "Máximo" },
+                        () => Math.Min(3, RocolaOs.AjusteEntero(RocolaOsProcesadorParejo.Clave)), v => RocolaOs.PonAjuste(RocolaOsProcesadorParejo.Clave, v == 3 ? "4" : v.ToString(CultureInfo.InvariantCulture)),
+                        fabrica: 0, clave: RocolaOsProcesadorParejo.Clave),
+                    UnicaFilas.Botones(UnicaFilas.Boton("Comparar de oído y quitar el ruido…", () => u.Abre("ruido")))),
                 UnicaTarjeta.Nueva("PRUEBA DE BOCINAS", cNaranja, 1,
                     UnicaFilas.Botones(UnicaFilas.Boton("Solo izquierda", () => prueba(PruebaModo.Izquierda)), UnicaFilas.Boton("Solo derecha", () => prueba(PruebaModo.Derecha))),
                     UnicaFilas.Botones(UnicaFilas.Boton("Las dos", () => prueba(PruebaModo.Ambas)), UnicaFilas.Boton("Polaridad", () => prueba(PruebaModo.Polaridad))),
@@ -190,6 +191,7 @@ namespace Rocola
                 case "tope": return UnicaTecHojaTope(u);
                 case "graves": return UnicaTecHojaGraves(u);
                 case "camino": return UnicaTecHojaCamino(u);
+                case "ruido": return UnicaHojaRuido(u);         // (la 69: RocolaOs.RuidoHoja.cs)
             }
             return null;
         }

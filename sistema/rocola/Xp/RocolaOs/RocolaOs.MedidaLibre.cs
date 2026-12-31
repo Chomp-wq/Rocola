@@ -97,6 +97,7 @@ namespace Rocola
         {
             if (RocolaOsMedidaRapida.Pausada) return true;
             if (t.Urgente) return false;
+            if (RocolaOsRuido.Comparando) return true;   // (la 69) midiendo no se oye el ruido que se quiere comparar
             if (colaMidiendo != 0 || !cola.IsEmpty) return true;
             if (SoloCallada && UnoSolo && t.Cual > 0) return true;   // (medida_hilos_libre=1: el segundo se detiene tambien a media cancion)
             if (SoloCallada && !RocolaOsMedidaLibre.Ahora()) return true;

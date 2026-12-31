@@ -4,6 +4,9 @@
 //   procesador_despierto = 0 (de fabrica): como siempre
 //                          1: no se duerme hondo (solo el reposo ligero, el estado 1)
 //                          2: no se duerme nunca (espera girando: el consumo es parejo; calienta y gasta algo mas)
+//                          3 y 4 (la 69): ademas, uno o los dos nucleos trabajando en los ratos libres (RocolaOs.Relleno.cs). Con 4 la carga no sube ni baja
+//   (la 69) y lo demas que cambia solo de velocidad y de corriente: `tarjeta_fija` (el reloj de la Radeon: 0 = sube y baja sola, 1 = fijo y lento, 2 = fijo y
+//   rapido), `procesador_fijo` (0 = con turbo, 1 = sin turbo, 2 = sin turbo y a unas tres cuartas partes). Con cualquiera puesto, el disco tampoco se duerme.
 // COMO: /dev/cpu_dma_latency del nucleo de Linux. Mientras el archivo este abierto con un numero escrito, el nucleo no usa reposos que tarden mas que eso en
 // despertar; con 0, solo el estado «POLL». Al cerrarlo (o si la rocola se cae) el nucleo vuelve solo a lo de siempre. No toca la velocidad ni el turbo.
 // Con el equipo muy caliente (RocolaOsTemperatura.Caliente) se suelta, y se vuelve a sujetar cuando se enfria. Al minuto de cambiarlo la bitacora dice en que
@@ -29,8 +32,10 @@ namespace Rocola
         internal static int Puesto { get { return abierto != null ? puesto : 0; } }
 
         // (el latido, 1 s, en el hilo de la pantalla) lo que diga la clave; caliente, suelto
-        internal static void Mira(int quiere, bool caliente, long ahoraMs)
+        internal static void Mira(int nivel, bool caliente, long ahoraMs)
         {
+            int quiere = Math.Min(2, nivel);
+            RocolaOsRelleno.Quiere(caliente ? 0 : nivel == 3 ? 1 : nivel >= 4 ? Environment.ProcessorCount : 0);
             if (antes != null && ahoraMs - antesMs >= 60000) { Dictionary<string, long> a = antes; antes = null; Dice("en el ultimo minuto: " + Reposos(a, Lee())); }
             int va = caliente ? 0 : quiere;
             if (va == Puesto) { if (va == 0 && quiere == 0) fallo = -1; return; }
@@ -93,12 +98,15 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = "procesador-parejo", Que = "que el procesador no se duerma y despierte en cada cuadro (el ruido electrico de las bocinas)", DeFabrica = true, Siempre = true,
-                Claves = new[] { RocolaOsClave.Entero(Clave, 0, 0, 2, true, "0 = descansa como siempre; 1 = sin el reposo hondo; 2 = no se duerme nunca (consumo parejo, calienta algo mas)") },
-                Latido = f => Mira(RocolaOs.AjusteEntero(Clave), RocolaOsTemperatura.Caliente, Environment.TickCount64),
-                Vivo = (f, sb) => sb.Append("procesador_despierto=").Append(Puesto).Append('\n'),
-                ParaAlCerrar = r => Suelta(),
+                Claves = new[] { RocolaOsClave.Entero(Clave, 0, 0, 4, true, "0 = descansa como siempre; 1 = sin el reposo hondo; 2 = no se duerme nunca (consumo parejo, calienta algo mas); 3 = y un nucleo siempre ocupado; 4 = y todos"),
+                    RocolaOsClave.Entero(RocolaOsRuido.ClaveTarjeta, 0, 0, 2, true, "el reloj de la tarjeta de video: 0 = sube y baja sola; 1 = fijo y lento; 2 = fijo y rapido"),
+                    RocolaOsClave.Entero(RocolaOsRuido.ClaveFijo, 0, 0, 2, true, "la velocidad del procesador: 0 = con turbo; 1 = sin turbo; 2 = sin turbo y a unas tres cuartas partes") },
+                Latido = f => RocolaOsRuido.Late(),
+                Vivo = (f, sb) => sb.Append("procesador_despierto=").Append(Puesto).Append(" relleno=").Append(RocolaOsRelleno.Andando).Append(" tarjeta_fija=").Append(RocolaOsRuido.TarjetaPuesta).Append(" procesador_fijo=").Append(RocolaOsRuido.FijoPuesto).Append('\n'),
+                ParaAlCerrar = r => { Suelta(); RocolaOsRelleno.Cierra(); RocolaOsRuido.Cierra(); },
             });
             RocolaOsOrdenes.Si("--prueba-procesador-parejo", Prueba);
+            RocolaOsOrdenes.ConHilos("--prueba-ruido", RocolaOsRuido.Prueba);
         }
 
         // --prueba-procesador-parejo CARPETA : con un /sys y un archivo de mentira; si /dev/cpu_dma_latency se puede abrir, tambien con el de verdad

@@ -143,7 +143,9 @@ namespace Rocola
 
         // EL PROGRAMA DE DENTRO A RUN (0700, por un temporal; si ya esta y es igual, no se copia). Por pedazos de la vista mapeada del recurso: sus
         // megas no pasan por el monton de .NET. null: compilado sin el
-        internal static string Saca(string carpeta)
+        private static readonly object cerrojoSaca = new object();   // (la 69: tambien lo saca el relleno, RocolaOs.Relleno.cs)
+        internal static string Saca(string carpeta) { lock (cerrojoSaca) return SacaYa(carpeta); }
+        private static string SacaYa(string carpeta)
         {
             using (Stream r = typeof(RocolaOsLetraIa).Assembly.GetManifestResourceStream(Recurso))
             {
