@@ -100,13 +100,17 @@ namespace Rocola
             // (la 59, letra a su tiempo) POR DONDE VA LA CANCION: el silencio de espera del principio y los huecos de la red no son cancion
             // (RocolaOsLetraTramos, RocolaOs.LetraPalabras.cs). Lo escribe el hilo del sonido (solo sumas); lo lee la pantalla
             private readonly RocolaOsLetraTramos tramos = new RocolaOsLetraTramos();
+            private long recorteAlAnclar;   // (la 69) lo recortado antes del ancla: ya va en la posicion del ancla
             private double letraBase;   // los segundos de la cancion que no salen de cuadrosSonido (retomada, ancla)
             private void LetraNota(int n)
             {
                 double t0 = Interlocked.Read(ref cuadrosEntregados) / (double)hz + desdeMs / 1000.0, t1 = t0 + n / (double)hz;
-                tramos.Nota(t0, t1, letraBase + Interlocked.Read(ref cuadrosSonido) / (double)hz - t1);
+                // (la 69) el silencio del principio que se quito ES de la grabacion (las 32 que sonaron mas de una vez en el bar: el mismo cada vez): la letra
+                // cuenta desde el principio de la grabacion. Sin sumarlo salia tarde ese rato (0,15 s de mediana, hasta 1,5)
+                tramos.Nota(t0, t1, letraBase + (Interlocked.Read(ref cuadrosSonido) + recortados) / (double)hz - t1);
             }
             internal double LetraDonde(double t) { return tramos.Donde(t, desdeMs / 1000.0); }
+            internal double LetraFin { get { return tramos.Donde(double.MaxValue, desdeMs / 1000.0); } }   // (la 69, para la bitacora) por donde iba la letra al acabar
             internal double CasaSeg { get { RocolaOsSpotifyPeticion q = p; return q != null && q.DeLaCasa ? Volatile.Read(ref q.CasaPosMs) / 1000.0 : 0; } }
             // (para la bitacora, en segundos): lo que se espero en silencio, lo recortado del principio y los huecos a media cancion
             internal void LetraCuentas(out double espera, out double recorte, out double huecos)
@@ -231,8 +235,8 @@ namespace Rocola
                         anclaVista = Volatile.Read(ref p.AnclaCorregida); anclaUsada = an;   // (la 59, punto 7: antes de leer la posicion del ancla)
                         inicioCancion = an - (long)Math.Round(Volatile.Read(ref p.AnclaPosMs) / 1000.0 * FrecuenciaAnillo(a));
                         saltado = true; tmpN = 0; fase = 0; conv = null; fifoN = 0; if (Interlocked.Read(ref cuadrosSonido) > 0) hueco.Pega();
-                        sonidoAlAnclar = Interlocked.Read(ref cuadrosSonido);
-                        letraBase = Volatile.Read(ref p.AnclaPosMs) / 1000.0 - sonidoAlAnclar / (double)hz;
+                        sonidoAlAnclar = Interlocked.Read(ref cuadrosSonido); recorteAlAnclar = recortados;
+                        letraBase = Volatile.Read(ref p.AnclaPosMs) / 1000.0 - (sonidoAlAnclar + recorteAlAnclar) / (double)hz;
                     }
                     else if (!saltado) { a.SaltaA(ep); inicioCancion = ep - (long)Math.Round(desdeMs / 1000.0 * FrecuenciaAnillo(a)); saltado = true; }
                     else if (anclaUsada >= 0 && Volatile.Read(ref p.AnclaCorregida) != anclaVista)
@@ -241,7 +245,7 @@ namespace Rocola
                         anclaVista = Volatile.Read(ref p.AnclaCorregida);
                         inicioCancion = anclaUsada - (long)Math.Round(Volatile.Read(ref p.AnclaPosMs) / 1000.0 * FrecuenciaAnillo(a));
                         if (Volatile.Read(ref p.AnclaPosMs) == 0) desdeMs = 0;
-                        letraBase = Volatile.Read(ref p.AnclaPosMs) / 1000.0 - sonidoAlAnclar / (double)hz;
+                        letraBase = Volatile.Read(ref p.AnclaPosMs) / 1000.0 - (sonidoAlAnclar + recorteAlAnclar) / (double)hz;
                     }
                     // donde acaba: su frontera (Soloist paso a otra) o su duracion desde que empezo, lo primero
                     long hasta = frontera;

@@ -1250,8 +1250,8 @@ if [[ " $partes " == *" arranque "* ]]; then
   }
   paso arranque0 spotify,spotify-prueba,spotify_arranque
   paso arranque1 spotify,spotify-prueba SOLOIST_FALSO_SILENCIO=1400
-  paso arranque2 spotify,spotify-prueba,spotify_arranque SOLOIST_FALSO_SILENCIO=1400
-  paso arranque3 spotify,spotify-prueba,spotify_arranque SOLOIST_FALSO_SILENCIO=3000
+  paso arranque2 spotify,spotify-prueba,spotify_arranque,letra_cielo SOLOIST_FALSO_SILENCIO=1400
+  paso arranque3 spotify,spotify-prueba,spotify_arranque,letra_cielo SOLOIST_FALSO_SILENCIO=3000
   paso arranque4 spotify,spotify-prueba,spotify_arranque SOLOIST_FALSO_INTRO_SUAVE=600
   paso arranque5 spotify,spotify-prueba SOLOIST_FALSO_INTRO_SUAVE=600
   t0=$(primero "$W/arranque0/frec.txt" 440); t1=$(primero "$W/arranque1/frec.txt" 440); t2=$(primero "$W/arranque2/frec.txt" 440); t3=$(primero "$W/arranque3/frec.txt" 440)
@@ -1264,6 +1264,11 @@ if [[ " $partes " == *" arranque "* ]]; then
   grep -h 'arranque de' "$b2" "$b3" | sed 's/^/   /'
   si "arranque: la bitacora dice cuantos ms quito (1400 -> entre 1350 y 1450)" bash -c "grep -qE 'arranque de spotify:track:f440d008aa: (13[5-9][0-9]|14[0-4][0-9]) ms de silencio digital al principio quitados' '$b2'"
   si "arranque: con 3000 la bitacora dice 1500 y el tope" contiene "$b3" "arranque de spotify:track:f440d008aa: 1500 ms de silencio digital al principio quitados (el tope: 1500 ms; lo que sigue es de la grabacion)"
+  # (la 69) la letra cuenta desde el principio de la grabacion: el silencio quitado tambien es cancion (antes acababa en 6,6 y 6,5 de 8 y la letra salia tarde)
+  for n in arranque2 arranque3; do
+    lf=$(grep -ho 'la letra iba en el s [0-9.]* de 8.00' "$W/datos-$n/rocola_os_bitacora.txt" | tail -1 | sed 's/.* s \([0-9.]*\) de.*/\1/')
+    si "$n: al acabar, la letra iba en el s ${lf:-?} de los 8 de la grabacion" entre "${lf:-0}" 7.8 8.2
+  done
   si "arranque: sin la funcion no apunta nada (como antes)" nocontiene "$W/datos-arranque1/rocola_spotify.txt" "silencio digital al principio quitados"
   # el principio suave (el tono a -40 dBFS, 600 ms) no se come: no se apunta nada y se oye la cancion entera (8 s) con y sin la funcion
   e4=$(oye "$W/arranque4/frec.txt" 440); e5=$(oye "$W/arranque5/frec.txt" 440)

@@ -408,7 +408,8 @@ namespace Rocola
             if (antes == null || antes.CuadrosSonido == 0 || !RocolaOsLetraSuena.ATiempo) return;
             double espera, recorte, huecos; antes.LetraCuentas(out espera, out recorte, out huecos);
             RocolaOs.Apunta("letra", "espera " + espera.ToString("0.0", CultureInfo.InvariantCulture) + " s, recortado " + recorte.ToString("0.00", CultureInfo.InvariantCulture)
-                + " s, huecos " + huecos.ToString("0.0", CultureInfo.InvariantCulture) + " s");
+                + " s, huecos " + huecos.ToString("0.0", CultureInfo.InvariantCulture) + " s; la letra iba en el s "
+                + antes.LetraFin.ToString("0.00", CultureInfo.InvariantCulture) + " de " + (antes.CancionMs / 1000.0).ToString("0.00", CultureInfo.InvariantCulture));
         }
         internal double RocolaOsLetraTotal()
         {
