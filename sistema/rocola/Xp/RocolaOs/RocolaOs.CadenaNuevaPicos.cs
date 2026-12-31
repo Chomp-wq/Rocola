@@ -183,6 +183,7 @@ namespace Rocola
                         try
                         {
                             float[] ct, cp;
+                            RocolaOsCuentasParejas.Empieza();   // (duo-picos: poco a poco)
                             Calcula(todas, t, out ct, out cp);
                             Volatile.Write(ref t.R, new Res { Tercios = ct, Picos = cp, Parcial = !cargada });
                         }
@@ -204,9 +205,10 @@ namespace Rocola
         internal static void Calcula(IEnumerable<RocolaOsMedidaNueva> todas, object estado, out float[] tercios, out float[] picos)
         {
             Tip t = estado as Tip ?? new Tip();
-            int nT = 0, nP = 0;
+            int nT = 0, nP = 0, vistas = 0;
             foreach (RocolaOsMedidaNueva m in todas)
             {
+                RocolaOsCuentasParejas.Respira(++vistas);
                 if (m.Tercios != null && m.Tercios.Length == RocolaOsMedidaNueva.Bandas) { if (nT == t.RefT.Length) Array.Resize(ref t.RefT, Math.Max(1024, nT * 2)); t.RefT[nT++] = m; }
                 if (m.PicosEq != null && m.PicosEq.Length == EcualizadorDueno.Bandas && m.TpDb > -150) { if (nP == t.RefP.Length) Array.Resize(ref t.RefP, Math.Max(1024, nP * 2)); t.RefP[nP++] = m; }
             }
@@ -217,13 +219,13 @@ namespace Rocola
             if (nT >= TipicoMinimo)
             {
                 float[] r = new float[RocolaOsMedidaNueva.Bandas];
-                for (int b = 0; b < r.Length; b++) { for (int i = 0; i < nT; i++) t.Col[i] = t.RefT[i].Tercios[b]; r[b] = Mediana(t.Col, nT); }
+                for (int b = 0; b < r.Length; b++) { for (int i = 0; i < nT; i++) t.Col[i] = t.RefT[i].Tercios[b]; RocolaOsCuentasParejas.Respira(); r[b] = Mediana(t.Col, nT); RocolaOsCuentasParejas.Respira(); }
                 tercios = r;
             }
             if (nP >= TipicoMinimo)
             {
                 float[] r = new float[EcualizadorDueno.Bandas];
-                for (int b = 0; b < r.Length; b++) { for (int i = 0; i < nP; i++) { RocolaOsMedidaNueva m = t.RefP[i]; t.Col[i] = (float)(m.PicosEq[b] - m.TpDb); } r[b] = Mediana(t.Col, nP); }
+                for (int b = 0; b < r.Length; b++) { for (int i = 0; i < nP; i++) { RocolaOsMedidaNueva m = t.RefP[i]; t.Col[i] = (float)(m.PicosEq[b] - m.TpDb); } RocolaOsCuentasParejas.Respira(); r[b] = Mediana(t.Col, nP); RocolaOsCuentasParejas.Respira(); }
                 picos = r;
             }
             Array.Clear(t.RefT, 0, nT); Array.Clear(t.RefP, 0, nP);   // (que no retengan medidas que la tabla ya solto)

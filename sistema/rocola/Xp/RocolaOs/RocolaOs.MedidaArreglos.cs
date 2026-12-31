@@ -276,8 +276,10 @@ namespace Rocola
         private static RocolaOsPares RocolaOsCuentaPares()
         {
             List<double> ls = new List<double>(), ts = new List<double>();
+            int vistas = 0;
             foreach (RocolaOsMedidaNueva b in RocolaOsMedidaTabla.Todas('B'))
             {
+                RocolaOsCuentasParejas.Respira(++vistas);
                 if (b.Ruta == null || b.Ruta.StartsWith("spotify:", StringComparison.Ordinal)) continue;
                 RocolaOsMedidaNueva a = RocolaOsMedidaTabla.Busca(b.Ruta, 'A');
                 if (a == null || a.Alg != RocolaOsMedidaNueva.Algoritmo || a.Muda || a.Largo != b.Largo || a.Escrita != b.Escrita) continue;
@@ -322,7 +324,7 @@ namespace Rocola
                     rocolaOsParesVersion = v;
                     RocolaOs.Hilo("cadena-nueva-pares", delegate
                     {
-                        try { Volatile.Write(ref rocolaOsPares, RocolaOsCuentaPares()); }
+                        try { RocolaOsCuentasParejas.Empieza(); Volatile.Write(ref rocolaOsPares, RocolaOsCuentaPares()); }
                         catch (Exception ex)
                         {
                             Interlocked.Exchange(ref rocolaOsParesNoAntes, Environment.TickCount64 + 60000); rocolaOsParesVersion = -2;

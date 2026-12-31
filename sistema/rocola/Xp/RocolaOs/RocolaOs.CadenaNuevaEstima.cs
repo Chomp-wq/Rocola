@@ -92,6 +92,7 @@ namespace Rocola
         internal static double Pct(double[] v, int n, double p, double[] apoyo)
         {
             if (n <= 0) return double.NaN;
+            RocolaOsCuentasParejas.Respira();
             int k = Math.Max(0, Math.Min(n - 1, (int)Math.Ceiling(p * n) - 1));
             Array.Copy(v, apoyo, n);
             double r = Selecciona(apoyo, n, k);
@@ -161,7 +162,7 @@ namespace Rocola
                 Interlocked.Exchange(ref rocolaOsAprendidaCuando[i], ahora);
                 RocolaOs.Hilo("cadena-nueva-estima", delegate
                 {
-                    try { rocolaOsAprendidas[i] = RocolaOsAprendidaCalcula(cadena, t, c, v); }
+                    try { RocolaOsCuentasParejas.Empieza(); rocolaOsAprendidas[i] = RocolaOsAprendidaCalcula(cadena, t, c, v); }
                     catch (Exception ex)
                     {
                         // (revision 51, A6) si el calculo truena siempre no se relanza cada 300 ms ni apunta la falla cada vez: un minuto de espera
@@ -193,8 +194,10 @@ namespace Rocola
                 RocolaOsMedidaTabla.Tuyas(cadena, tuyas);
                 try
                 {
+                    int vistas = 0;
                     foreach (RocolaOsMedidaNueva m in tuyas)
                     {
+                        RocolaOsCuentasParejas.Respira(++vistas);
                         if (m.Muda || double.IsInfinity(m.Lufs) || m.Lufs < -70) continue;
                         RocolaOsAprendida.Par p = new RocolaOsAprendida.Par { L = m.Lufs, Tp = m.TpCurvaDb, Lkfs = double.NaN, PicoXp = double.NaN, LRms = double.NaN };
                         SonoridadIntegrada s = new SonoridadIntegrada(); bool hay;
