@@ -123,7 +123,9 @@ namespace Rocola
             int artista; int[] orden = RocolaOsBuscador2.ListaFinal(ix, c, an, RocolaOsB2Mostrar, out artista);
             for (int i = 0; i < orden.Length; i++) r.Add(items[orden[i]]);
             if (RocolaOsO65Va) RocolaOsO65Telefono(texto, ix, items, ref c, ref an, r, ref tel, deLaRocola);   // (la 65) el mismo orden que en la rocola
-            if (soloCanciones) TfSoloCanciones(ix, items, c, an, r, tel);
+            // (duo) ... y en «Todo», si entre las 40 mejores cosas quedo menos de una pagina de canciones y hay mas («amor» en una biblioteca grande: puros discos y artistas), las demas
+            // canciones detras. Salian una o ninguna habiendo cientos
+            if (soloCanciones || (an.NTodos > r.Count && r.FindAll(x => x.Kind == 2).Count < C59Pagina)) TfSoloCanciones(ix, items, c, an, r, tel);
         }
     }
 }

@@ -643,7 +643,8 @@ namespace Rocola
                 P65Cierra(h);
                 List<SearchItem> h0 = h.F.TfBuscaLocal("cielo", "cielo"), h1 = h.F.TfBuscaLocal("cielo", "cielo", true);
                 int c0 = h0.FindAll(x => x.Kind == 2).Count, c1 = h1.FindAll(x => x.Kind == 2).Count;
-                si("celular, «Canciones» con 60 discos que se llaman justo asi: " + c0 + " canciones entre las mejores de todo y " + c1 + " en su pestana", h0.Count == RocolaOsB2Mostrar && c0 == 0 && c1 == 120);   // (120: tambien las que casan solo por su disco)
+                si("celular con 60 discos que se llaman justo asi: las 40 mejores cosas son discos, y detras salen sus canciones, en «Todo» (" + c0 + ") y en su pestana (" + c1 + ")",
+                    h0.FindIndex(x => x.Kind == 2) == RocolaOsB2Mostrar && c0 == 120 && c1 == 120);   // (duo: en «Todo» salian 0)   // (120: tambien las que casan solo por su disco)
                 // esconder y devolver un disco entre dos preguntas iguales
                 List<Album> l0 = new List<Album>(f.C59Albumes()), l1 = new List<Album>(f.C59Albumes()); Album uno = f.albums[7];
                 bool puede = RocolaOsDueno.Esconder && RocolaOsAliasEsconder.Esconde('d', uno.Folder, uno.Name, uno.Artist, DateTime.Now);
