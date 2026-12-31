@@ -95,6 +95,10 @@ namespace Rocola
         private static long peticiones, fallidas, frenoHasta = long.MinValue / 2;
         private static HttpClient http;
 
+        // (la 68, el dueno: «un switch para quitar las liricas de las canciones y por ende desactivar la IA y todo lo relacionado») ¿VA LA LETRA? Su clave vale AL
+        // MOMENTO, encendida o apagada, sin reabrir la rocola. Apagada: no se pide a LRCLIB, no se alinea, la IA se corta, no se dibuja y no va al celular
+        internal const string Clave = "letra_cielo";
+        internal static bool Va { get { return RocolaOs.Activo && RocolaOs.Encendida(Clave) && RocolaOs.AjusteSiNo(Clave); } }
         internal static RocolaOsLetra Actual { get { return Volatile.Read(ref actual); } }
         // (d60) ¿aun se busca? (30 s como mucho). Antes bastaba que sonara: el celular decia «Buscando la letra…» toda la cancion si no habia letra
         internal static bool EnBusca { get { long d = Volatile.Read(ref buscaDesde); return d != 0 && Environment.TickCount64 - d < 30000; } }
@@ -168,7 +172,7 @@ namespace Rocola
                     bool mejorable;
                     RocolaOsLetra l = Busca(p, out mejorable);
                     Pon(p, l);
-                    if (mejorable) PideMejor(p, l);
+                    if (mejorable && Va) PideMejor(p, l);
                     lock (cerrojo) { if (pendiente == null) Volatile.Write(ref buscaDesde, 0); }   // (d60: ya se sabe; si entre tanto empezo otra, sigue contando la suya)
                     RocolaOsLetraAlinea.Despierta();
                 }
@@ -826,7 +830,7 @@ namespace Rocola
             {
                 Nombre = "letra_cielo",
                 Que = "la letra de lo que suena en el cielo del reposo (LRCLIB, o la del MP3): se pide y se dibuja (RocolaOs.LetraCielo.cs)",
-                DeFabrica = true,
+                DeFabrica = true, EnVivo = true,
                 // (4-12-2026) la letra palabra por palabra: encendida de fabrica; apagada, el verso que se canta se enciende entero como antes. Vale al momento
                 Claves = new RocolaOsClave[]
                 {
@@ -842,7 +846,7 @@ namespace Rocola
                 Vivo = (f, sb) =>
                 {
                     RocolaOsLetra l = RocolaOsLetraSuena.Actual; RocolaOsLetraVerso v = RocolaOsLetraSuena.Verso;
-                    sb.Append("letra_cielo=").Append(l == null ? "ninguna" : (l.Sincronizada ? "sincronizada " : "sin_tiempos ") + (l.Proveedor == "LRCLIB" ? "LRCLIB" : "MP3"))
+                    sb.Append("letra_cielo=").Append(!RocolaOsLetraSuena.Va ? "apagada" : l == null ? "ninguna" : (l.Sincronizada ? "sincronizada " : "sin_tiempos ") + (l.Proveedor == "LRCLIB" ? "LRCLIB" : "MP3"))
                       .Append(" verso=").Append(v != null ? v.Indice.ToString(CultureInfo.InvariantCulture) : "-1")
                       .Append(" peticiones=").Append(RocolaOsLetraSuena.Peticiones.ToString(CultureInfo.InvariantCulture)).Append('\n');
                     if (RocolaOsLetraIa.Pedida)
@@ -858,8 +862,18 @@ namespace Rocola
         }
 
         // EL LATIDO (1 s, en la pantalla): si empezo a sonar otra cancion, se pide su letra (con su duracion, en cuanto se sepa); y el verso de ahora
+        private bool rocolaOsLetraFuera;
         private void RocolaOsLetraLatido()
         {
+            if (!RocolaOsLetraSuena.Va)
+            {   // (la 68) APAGADA: se suelta todo una vez (lo que se pide, lo que se alinea y la IA) y no se vuelve a mirar nada
+                if (rocolaOsLetraFuera) return;
+                rocolaOsLetraFuera = true; rocolaOsLetraRuta = null; rocolaOsLetraPedida = rocolaOsLetraSinDur = false;
+                RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(null); RocolaOsLetraAlinea.Siguiente(null);
+                RocolaOs.Apunta("letra_cielo", "la letra de las canciones esta apagada: ni se pide, ni se alinea, ni va la IA");
+                return;
+            }
+            if (rocolaOsLetraFuera) { rocolaOsLetraFuera = false; RocolaOs.Apunta("letra_cielo", "la letra de las canciones, encendida otra vez"); }
             PlayItem np = nowPlaying;
             RocolaOsLetraApunta(np == null || np.IsVideo ? null : reader);
             if (np == null || np.IsVideo || np.Song == null || string.IsNullOrEmpty(np.Song.Path))
@@ -911,7 +925,7 @@ namespace Rocola
         // (d60, el celular) ¿la letra de esa cancion aun se busca, o ni se ha pedido (el latido la pide en cuanto sabe cuanto dura)?
         private bool RocolaOsLetraBuscando(string ruta)
         {
-            if (!RocolaOs.Encendida("letra_cielo")) return false;
+            if (!RocolaOsLetraSuena.Va) return false;
             return ruta != rocolaOsLetraRuta || !rocolaOsLetraPedida || RocolaOsLetraSuena.Buscando(ruta);
         }
         // (la 55, encargo L) LA SIGUIENTE DE LA COLA, para alinear su letra antes de que suene (solo un MP3 tuyo; su duracion la pone el hilo)

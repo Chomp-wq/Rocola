@@ -32,6 +32,7 @@ namespace Rocola
 
         internal static bool Ahora()
         {
+            if (RocolaOsMedidaTrabajo.FondoApagado) return false;   // (la 68)
             Func<bool> p = Prueba;
             if (p != null) return p();
             Form1 f = RocolaOs.LaRocola;

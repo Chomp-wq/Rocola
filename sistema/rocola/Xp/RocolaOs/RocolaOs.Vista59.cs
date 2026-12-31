@@ -80,7 +80,7 @@ namespace Rocola
                     UnicaB.Os("Reposo más claro", "Título completo, la fila más grande y la moneda si está vacía.", RocolaOsVista59.KReposo, nuevo: true),
                     UnicaB.Os("Buscador más claro", "Invita a escribir y dice de quién es cada disco.", RocolaOsVista59.KBuscador, nuevo: true),
                     UnicaB.Os("De día, la letra cantada en dorado", "En el cielo, con luz de día. De noche, en blanco.", RocolaOsLetraDia.F,
-                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «La letra de la canción en el cielo».", nuevo: true)),
+                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «Letra de las canciones».", nuevo: true)),
             };
         }
     }

@@ -517,7 +517,7 @@ namespace Rocola
             int lv = RocolaOsLetraSuena.Cambios;   // (antes de leerla: si cambia en medio, el telefono la pide otra vez)
             RocolaOsLetra l = ruta == null ? null : RocolaOsLetraSuena.Actual;
             if (l != null && l.Ruta != ruta) l = null;
-            string estado = l != null ? "si" : ruta != null && RocolaOsLetraBuscando(ruta) ? "buscando" : "no";
+            string estado = !RocolaOsLetraSuena.Va ? "apagada" : l != null ? "si" : ruta != null && RocolaOsLetraBuscando(ruta) ? "buscando" : "no";
             StringBuilder s = new StringBuilder(4096);
             s.Append("\"ref\":\"").Append(ruta == null ? "" : C59Hash(ruta)).Append("\",\"titulo\":").Append(C59Q(n != null ? TfTitulo(n) : ""))
                 .Append(",\"sincronizada\":").Append(l != null && l.Sincronizada ? 1 : 0).Append(",\"renglones\":[");

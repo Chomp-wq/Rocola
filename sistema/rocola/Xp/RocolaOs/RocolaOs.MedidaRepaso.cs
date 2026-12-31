@@ -138,6 +138,10 @@ namespace Rocola
 
         private static string Miles(int n) { return n.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' '); }
 
+        // (la 68) con la medida de fondo apagada
+        internal static string TextoApagada(int falta)
+        { return (falta < 0 ? "" : falta == 1 ? "Falta 1 canción por medir. " : "Faltan " + Miles(falta) + " canciones por medir. ") + "Apagado: solo se mide lo que piden."; }
+
         // EL RENGLON de «La biblioteca»: falta < 0 = no se sabe cuanto falta (la biblioteca se esta repasando o armando, o el repaso no corre); porHora <= 0 = sin
         // datos del ritmo; sinAvance = hubo trabajo mucho rato y no se midio ni una
         internal static string Texto(int falta, double porHora, bool soloCallada, bool sinAvance)
@@ -162,7 +166,8 @@ namespace Rocola
             RocolaOs.Registra(new RocolaOsFuncion
             {
                 Nombre = "medida-repaso", Que = "cuanto le falta al repaso de la medida de la biblioteca y «medir solo con la rocola libre»", DeFabrica = true, Siempre = true,
-                Claves = new[] { RocolaOsClave.SiNo(RocolaOsMedidaTrabajo.ClaveSoloCallada, true, true, "el repaso de fondo de la biblioteca solo mide con la rocola libre (nada sonando ni en la fila, 20 s sin tocar nada) y se pausa a media cancion (1); lo de la cola se mide siempre"),
+                Claves = new[] { RocolaOsClave.SiNo(RocolaOsMedidaTrabajo.ClaveFondo, true, true, "medir de fondo la biblioteca (1) o solo lo que se pide (0); lo de la cola se mide siempre"),
+                    RocolaOsClave.SiNo(RocolaOsMedidaTrabajo.ClaveSoloCallada, true, true, "el repaso de fondo de la biblioteca solo mide con la rocola libre (nada sonando ni en la fila, 20 s sin tocar nada) y se pausa a media cancion (1); lo de la cola se mide siempre"),
                     RocolaOsClave.Entero(RocolaOsMedidaTrabajo.ClaveHilosLibre, 2, 1, 2, true, "cuantos miden con la rocola libre: 2 = uno por nucleo; 1 = uno solo (si el reposo se ve a tirones)") },
                 Vivo = (f, sb) =>
                 {
@@ -171,6 +176,7 @@ namespace Rocola
                     bool hay = RocolaOsRepasoRitmo.Ritmo(med, act, out ph) && RocolaOsRepasoRitmo.Vale(act, RocolaOsMedidaTrabajo.SoloCallada);
                     sb.Append("repaso_faltan=").Append(falta).Append(" repaso_por_hora=").Append(hay ? ph.ToString("0.#", CultureInfo.InvariantCulture) : "-")
                       .Append(" solo_callada=").Append(RocolaOsMedidaTrabajo.SoloCallada ? 1 : 0)
+                      .Append(" fondo=").Append(RocolaOsMedidaTrabajo.FondoApagado ? 0 : 1)
                       .Append(" pausado=").Append(RocolaOsMedidaTrabajo.Pausado ? 1 : 0).Append(" pausas=").Append(System.Threading.Interlocked.Read(ref RocolaOsMedidaTrabajo.Pausas))
                       .Append(" sueltas=").Append(System.Threading.Interlocked.Read(ref RocolaOsMedidaTrabajo.Sueltas)).Append(" urgentes=").Append(System.Threading.Interlocked.Read(ref RocolaOsMedidaTrabajo.Urgentes)).Append('\n');
                 },
@@ -181,8 +187,8 @@ namespace Rocola
         private void RocolaOsRepasoLatido(long ahoraMs, bool callada)
         {
             RocolaOsMedidaTrabajo.Callada = callada;
-            RocolaOsMedidaTrabajo.SoloCallada = RocolaOs.AjusteSiNo(RocolaOsMedidaTrabajo.ClaveSoloCallada);
-            RocolaOsRepasoRitmo.Latido(ahoraMs, RocolaOsMedidaTrabajo.FaltanPorMedir > 0);
+            RocolaOsMedidaTrabajo.SoloCallada = RocolaOsMedidaTrabajo.LeeSolo();
+            RocolaOsRepasoRitmo.Latido(ahoraMs, RocolaOsMedidaTrabajo.FaltanPorMedir > 0 && !RocolaOsMedidaTrabajo.FondoApagado);   // (apagada no cuenta en el ritmo)
             // la ventana del ritmo, de un dia para otro (solo con «solo libre»): se lee una vez y se guarda cada 5 minutos, detras
             if (!RocolaOsMedidaTrabajo.SoloCallada) return;
             if (rocolaOsRitmoGuardadoMs == 0)
@@ -208,6 +214,7 @@ namespace Rocola
             RocolaOsRepasoRitmo.Suma(Environment.TickCount64, out med, out act);
             bool hay = RocolaOsRepasoRitmo.Ritmo(med, act, out ph) && RocolaOsRepasoRitmo.Vale(act, RocolaOsMedidaTrabajo.SoloCallada);
             bool sinAvance = !hay && med == 0 && act >= 10 * 60000;
+            if (RocolaOsMedidaTrabajo.FondoApagado) return falta == 0 ? "Todas medidas." : RocolaOsRepasoRitmo.TextoApagada(falta);
             return RocolaOsRepasoRitmo.Texto(falta, hay ? ph : 0, RocolaOsMedidaTrabajo.SoloCallada, sinAvance);
         }
     }

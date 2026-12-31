@@ -415,7 +415,7 @@ namespace Rocola
             try { IAudioSource r = reader; return r != null ? r.TotalTime.TotalSeconds : 0; } catch { return 0; }
         }
         // g380 y g381 (la tarjeta): sin ROCOLA_OS o con la letra apagada, nada
-        internal static bool RocolaOsLetraCielo { get { return RocolaOs.Activo && RocolaOs.Encendida("letra_cielo"); } }
+        internal static bool RocolaOsLetraCielo { get { return RocolaOsLetraSuena.Va; } }   // (la 68: al momento)
     }
 
     internal sealed partial class GpuPanel
@@ -555,9 +555,10 @@ namespace Rocola
         {
             bool seVeia = letraVa;   // (la 65, letra_dia) si en el cuadro anterior ya se veia
             letraVa = false;
-            if (!Form1.RocolaOsLetraCielo || stars == null) { LetraLibera(); letraEstF = 1f; RocolaOsLetraEstrella.Factor = 1f; return; }
+            bool va = Form1.RocolaOsLetraCielo;
+            if (stars == null || (!va && letraEstF >= 1f)) { LetraLibera(); letraEstF = 1f; RocolaOsLetraEstrella.Factor = 1f; return; }
             Form1 r = RocolaOs.LaRocola;
-            RocolaOsLetra l = RocolaOsLetraSuena.Actual;
+            RocolaOsLetra l = va ? RocolaOsLetraSuena.Actual : null;   // (la 68: recien apagada, la estrella recobra su luz con suavidad)
             double ms = AhoraMs();
             if (RocolaOsLetraAlinea.Reloj) RocolaOsLetraAlinea.Cuadro(ms);   // (la 55, pruebas: ROCOLA_LETRA_ALINEA_RELOJ)
             double dt = letraClock < 0 ? 0 : Math.Max(0, Math.Min(0.25, (ms - letraClock) / 1000.0)); letraClock = ms;

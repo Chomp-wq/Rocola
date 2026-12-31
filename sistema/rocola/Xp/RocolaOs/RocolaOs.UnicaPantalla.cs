@@ -120,22 +120,23 @@ namespace Rocola
                         v => { f.muroReposo = v; f.estadoExpandido = v; f.UnicaAplica(); }, fabrica: true, claveConfig: "estado_expandido", motivo: f.UnicaSinTarjeta),
                     UnicaB.Xp(f, "Cola de 12 canciones", "Apagado, las tres siguientes.", () => f.colaDoce, v => f.colaDoce = v, true, "cola_doce", motivo: sinEstado),
                     UnicaB.Xp(f, "Esconder los controles", "En reposo no se ven los controles.", () => f.controlesReposo, v => f.controlesReposo = v, true, "controles_reposo", motivo: sinEstado),
-                    UnicaB.Funcion("La letra de la canción en el cielo", "La que se canta se va llenando de color.", "letra_cielo"),
+                    // (la 68) EL INTERRUPTOR DE TODO LO DE LA LETRA: vale al momento
+                    UnicaB.Os("Letra de las canciones", "Apagada, tampoco trabaja la IA. Vale al momento.", RocolaOsLetraSuena.Clave, nuevo: true),
                     UnicaB.Os("Letra palabra por palabra", "Se enciende al decirse.", "letra_palabras",
-                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «La letra de la canción en el cielo», arriba.", nuevo: true),
+                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «Letra de las canciones», arriba.", nuevo: true),
                     // (la 55, encargo L: RocolaOs.LetraAlinea.cs) la letra de LRCLIB alineada con la voz y cada verso un poco antes
                     UnicaB.Os("Alinear la letra con la voz", "Entra un poco antes de la voz.", RocolaOsLetraAlinea.Clave,
-                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «La letra de la canción en el cielo», arriba.", nuevo: true),
+                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «Letra de las canciones», arriba.", nuevo: true),
                     // (la 64: RocolaOs.LetraIa.cs)
                     UnicaB.Os("Letra a tiempo con IA", "Solo tus MP3. La 1.ª vez tarda.", RocolaOsLetraIa.Clave,
-                        motivo: () => !RocolaOs.AjusteSiNo("letra_cielo") ? "Necesita «La letra de la canción en el cielo», arriba."
+                        motivo: () => !RocolaOs.AjusteSiNo("letra_cielo") ? "Necesita «Letra de las canciones», arriba."
                             : RocolaOs.AjusteSiNo(RocolaOsLetraAlinea.Clave) ? null : "Necesita «Alinear la letra con la voz», arriba.", nuevo: true)),
                 UnicaTarjeta.Nueva("ABAJO, LO QUE SUENA", unicaCAmbar, 1,
                     UnicaB.Xp(f, "Lo que suena, en grande", "El título se desliza si no cabe y dice cuánto falta.", () => f.suenaGrande, v => f.suenaGrande = v, true, "suena_grande"),
                     UnicaB.Xp(f, "Letra para leer de lejos", "Se lee de pie, a dos metros.", () => f.letraLejos, v => f.letraLejos = v, true, "letra_lejos"),
                     // (la 55, encargo FV2, F7) el verso que se canta, mas grande (RocolaOs.Fv2.cs)
                     UnicaB.Os("Letra en grande, como karaoke", "El verso que se canta, más grande en el reposo.", RocolaOsFv2.Letra,
-                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «La letra de la canción en el cielo», arriba.", nuevo: true),
+                        motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «Letra de las canciones», arriba.", nuevo: true),
                     UnicaB.Xp(f, "El color del género en todo", "La portada brilla con el color del género.", () => f.colorGenero, v => f.colorGenero = v, true, "color_genero")),
                 UnicaTarjeta.Nueva("CUANDO NADIE LA USA", unicaCRosa, 0,
                     UnicaB.Xp(f, "El escaparate", "El disco en grande con mensajes que se turnan.", () => f.escaparate, v => f.escaparate = v, true, "escaparate"),

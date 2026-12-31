@@ -41,7 +41,7 @@ namespace Rocola
         internal const int AdelantoMaxMs = 400;
 
         // ¿ENCENDIDO? (con Rocola OS y la letra del cielo)
-        internal static bool Va { get { return RocolaOs.Activo && RocolaOs.Encendida("letra_cielo") && RocolaOs.AjusteSiNo(Clave); } }
+        internal static bool Va { get { return RocolaOsLetraSuena.Va && RocolaOs.AjusteSiNo(Clave); } }
         // EL ADELANTO (s): 0 con el interruptor apagado
         internal static double AdelantoS
         {

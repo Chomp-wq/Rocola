@@ -44,6 +44,7 @@ namespace Rocola
         internal bool DeFabrica;          // con ROCOLA_OS=1, encendida si rocola_os.txt no dice otra cosa
         internal bool SoloEnLaLista;      // solo con ROCOLA_OS=lista que la nombre (las de prueba): con «1» nunca, diga lo que diga el archivo
         internal bool Siempre;            // (28-11-2026, la cadena de sonido nueva) con ROCOLA_OS=1 SIEMPRE encendida: su clave se ignora; con una lista, si la nombra
+        internal bool EnVivo;             // (la 68) su clave vale AL MOMENTO: con ROCOLA_OS=1 la funcion arranca siempre y ella misma mira su clave (la letra: RocolaOsLetraSuena.Va)
         internal bool Sonido;             // (28-11-2026, la cadena vieja borrada) DEL SONIDO: va tambien SIN ROCOLA_OS (su arranque, su latido y sus hilos, con
                                           // sus claves de fabrica): la rocola ya no tiene otro sonido que el de Rocola OS. Con una lista, si la nombra; las
                                           // que ademas son Siempre (la cadena y la salida nuevas, las unicas), con cualquier lista
@@ -197,7 +198,7 @@ namespace Rocola
                 {
                     bool e;
                     if (m == Lista) e = lista.Contains(f.Nombre) || (f.Siempre && f.Sonido);   // (la cadena y la salida nuevas son las unicas: van con cualquier lista)
-                    else if (m == Todo) e = !f.SoloEnLaLista && (f.Siempre || AjusteSiNo(f.Nombre));   // (su clave, con su valor de fabrica: Registra la declaro; Siempre: se ignora)
+                    else if (m == Todo) e = !f.SoloEnLaLista && (f.Siempre || f.EnVivo || AjusteSiNo(f.Nombre));   // (su clave, con su valor de fabrica: Registra la declaro; Siempre: se ignora)
                     else e = f.Sonido;   // sin ROCOLA_OS: solo las del sonido
                     d[f.Nombre] = e;
                 }
@@ -235,7 +236,7 @@ namespace Rocola
             foreach (RocolaOsFuncion f in Registradas)
             {
                 bool e;
-                if (d.TryGetValue(f.Nombre, out e) && e) { si.Add(f); cuales.Append(cuales.Length > 0 ? ", " : "").Append(f.Nombre); }
+                if (d.TryGetValue(f.Nombre, out e) && e) { si.Add(f); if (f.EnVivo && Modo == Todo && !AjusteSiNo(f.Nombre)) continue; cuales.Append(cuales.Length > 0 ? ", " : "").Append(f.Nombre); }
             }
             Volatile.Write(ref encendidas, si.ToArray());
             if (!Activo && si.Count == 0) return;   // sin ROCOLA_OS y sin ninguna del sonido: nada
