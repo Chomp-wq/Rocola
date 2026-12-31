@@ -653,8 +653,8 @@ if [[ " $partes " == *" noche "* ]]; then
       [ $c = sp ] && pide="9:pide spotify:track:f440d0$((largo / 1000))aa|$P|$largo${pide:+;$pide}"
       printf 'noche_desde_min=0\n' >> "$d/rocola_os.txt"   # (22-11-2026: Rocola OS empieza a las 22:30 -g235-; estas escenas miden la noche de XP, desde las 22 h)
       T0=$(date +%s.%N)
-      if [ $c = sp ]; then abre noche-$m-$c "$d" "7:67" "$pide" $fin TERM ROCOLA_OS=spotify,spotify-prueba TZ="$z"
-      else abre noche-$m-$c "$d" "7:67,9:13,10.5:13" "$pide" $fin TERM ROCOLA_OS=spotify,spotify-prueba TZ="$z"; fi
+      if [ $c = sp ]; then abre noche-$m-$c "$d" "7:67" "$pide" $fin TERM ROCOLA_OS=spotify,spotify-prueba,medida_nueva TZ="$z"
+      else abre noche-$m-$c "$d" "7:67,9:13,10.5:13" "$pide" $fin TERM ROCOLA_OS=spotify,spotify-prueba,medida_nueva TZ="$z"; fi
       hz=440; [ $c = xp ] && hz=1000
       python3 "$G/niveles.py" "$W/noche-$m-$c/sonado.raw" "$W/noche-$m-$c/registro.txt" $hz --serie ${cruce:+--cruce $cruce} > "$W/noche-$m-$c/niveles.txt"
       echo "   $m $c: $(head -1 "$W/noche-$m-$c/niveles.txt")"
