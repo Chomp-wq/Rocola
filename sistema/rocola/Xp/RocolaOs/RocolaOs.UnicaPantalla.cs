@@ -121,7 +121,8 @@ namespace Rocola
                     UnicaB.Xp(f, "Cola de 12 canciones", "Apagado, las tres siguientes.", () => f.colaDoce, v => f.colaDoce = v, true, "cola_doce", motivo: sinEstado),
                     UnicaB.Xp(f, "Esconder los controles", "En reposo no se ven los controles.", () => f.controlesReposo, v => f.controlesReposo = v, true, "controles_reposo", motivo: sinEstado),
                     // (la 68) EL INTERRUPTOR DE TODO LO DE LA LETRA: vale al momento
-                    UnicaB.Os("Letra de las canciones", "Apagada, tampoco trabaja la IA. Vale al momento.", RocolaOsLetraSuena.Clave, nuevo: true),
+                    UnicaFilas.Interruptor("Letra de las canciones", "Apagada, la IA no trabaja.", () => RocolaOs.AjusteSiNo(RocolaOsLetraSuena.Clave), RocolaOsLetraSuena.Pon,
+                        fabrica: true, clave: RocolaOsLetraSuena.Clave, nuevo: true, ayuda: "Las líricas en el cielo y en el celular. Al apagarla se quitan al momento."),
                     UnicaB.Os("Letra palabra por palabra", "Se enciende al decirse.", "letra_palabras",
                         motivo: () => RocolaOs.AjusteSiNo("letra_cielo") ? null : "Necesita «Letra de las canciones», arriba.", nuevo: true),
                     // (la 55, encargo L: RocolaOs.LetraAlinea.cs) la letra de LRCLIB alineada con la voz y cada verso un poco antes

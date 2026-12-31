@@ -34,6 +34,16 @@ namespace Rocola
 
         private static volatile bool imposible, rendida, cerrado;
         private static string programa;          // el que se abre
+        // (la 68) apagada la letra: lo oido (unos MB de RUN, que es memoria) se quita en cuanto el proceso ya salio
+        internal static void SueltaOido()
+        {
+            if (programa == null) return;
+            RocolaOs.Hilo("letra_ia:oido", delegate
+            {
+                Thread.Sleep(2000);
+                if (!Pedida) foreach (string f in new[] { ".oido", ".oido.t" }) try { File.Delete(programa + f); } catch { }
+            });
+        }
         private static bool propio;              // lo sacamos nosotros (en RUN): se borra en cuanto corre (el de las pruebas, no)
         private static bool sinXop;              // se murio por una instruccion que no existe (132): hasta reabrir va sin XOP
         private static int version = -1;         // lo que dice --version
@@ -307,6 +317,7 @@ namespace Rocola
                 // (la guarda: deja de hacer falta, se pasa del tope o se cierra: se mata; asi ninguna escritura ni lectura se queda colgada)
                 using (Timer guarda = new Timer(_ =>
                     {
+                        if (dejado) return;
                         try
                         {
                             if (cerrado || !Pedida || !sigue()) { dejado = true; Mata(suyo); }

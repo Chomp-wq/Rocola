@@ -656,7 +656,8 @@ def escena_letra():
     ment = os.path.join(W, 'mentira'); os.makedirs(ment, exist_ok=True)
     with open(os.path.join(ment, 'modo'), 'w') as f: f.write('nunca')   # (una IA que no acaba: solo se va si la rocola la corta)
     prog = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'letra-ia', 'rocola-letra-mentira.py')
-    r = Rocola('letra', extra={'ROCOLA_LETRA_API': 'http://127.0.0.1:%d' % (PUERTO + 9), 'ROCOLA_RED_PRUEBA': '1', 'ROCOLA_LETRA_IA_PROGRAMA': prog, 'ROCOLA_MENTIRA_DIR': ment})
+    r = Rocola('letra', extra={'ROCOLA_LETRA_API': 'http://127.0.0.1:%d' % (PUERTO + 9), 'ROCOLA_RED_PRUEBA': '1', 'ROCOLA_LETRA_IA_PROGRAMA': prog, 'ROCOLA_MENTIRA_DIR': ment, 'ROCOLA_CPU_LATENCIA': os.path.join(W, 'latencia')})
+    open(os.path.join(W, 'latencia'), 'wb').close()
     if not r.arranca(): return
     def veces():
         try: return [int(l.split()[0]) for l in open(os.path.join(ment, 'veces'))]
@@ -698,6 +699,8 @@ def escena_letra():
     si('apagada: las demas filas de la letra dicen que la necesitan', any('Letra de las canciones' in json.dumps(f, ensure_ascii=False) for f in get('api/ajustes/ver', s=d[0], p=d[1])['aj']['t'][d[2]]['f'][d[3] + 1:]), '')
     si('se enciende', mueve(1) == 200)
     si('encendida con la cancion ya sonando: vuelve sin reabrir', espera(lambda: letra() == 'si', 25), get('api/c59/letra'))
+    espera(lambda: veces() and vivo(veces()[-1]), 25); ult = len(veces()); mueve(0); mueve(1)
+    si('apagar y encender en menos de un segundo con la IA a medias: la IA vuelve a trabajar', espera(lambda: len(veces()) > ult and vivo(veces()[-1]), 25), veces())
     for i in range(6): mueve(i % 2)
     si('apagar y encender seis veces seguidas: queda encendida y con letra', espera(lambda: letra() == 'si', 25), get('api/c59/letra'))
     mueve(0); time.sleep(2)
@@ -711,6 +714,17 @@ def escena_letra():
     mueve(1)
     si('y se enciende sin volver a reabrir', espera(lambda: letra() == 'si', 25), get('api/c59/letra'))
     b = r.bitacora()
+    # (la 68) «Procesador despierto», desde el celular y al momento, con el archivo del nucleo de mentira
+    q = [(p, t, f) for p in range(3) for t, tar in enumerate(get('api/ajustes/ver', s='bocinas', p=p).get('aj', {}).get('t', [])) for f, fi in enumerate(tar.get('f', [])) if fi.get('n') == 'Procesador despierto']
+    si('«Procesador despierto» esta en Bocinas', len(q) >= 1, q)
+    if q:
+        cp = lambda v: pide('POST', 'api/ajustes/pon', s='bocinas', p=q[0][0], t=q[0][1], f=q[0][2], n='Procesador despierto', v=v)[0]
+        lat = lambda: open(r.extra['ROCOLA_CPU_LATENCIA'], 'rb').read()
+        si('de fabrica no toca nada', lat() == b'', lat())
+        si('«Del todo»: escribe 0', cp(2) == 200 and espera(lambda: lat() == bytes(4), 5), lat())
+        si('«No»: lo suelta', cp(0) == 200 and espera(lambda: not [x for x in os.listdir('/proc/%d/fd' % r.p.pid) if os.path.realpath('/proc/%d/fd/%s' % (r.p.pid, x)) == os.path.realpath(r.extra['ROCOLA_CPU_LATENCIA'])], 5))
+        b = r.bitacora()
+        si('la bitacora lo dice', 'no se duerme nunca' in b and 'descansa como siempre' in b)
     si('la bitacora lo apunta', 'esta apagada: ni se pide' in b and 'encendida otra vez' in b)
     r.cierra(); srv.shutdown()
 

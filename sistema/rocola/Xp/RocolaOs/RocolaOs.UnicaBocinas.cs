@@ -126,6 +126,11 @@ namespace Rocola
                     UnicaFilas.Texto(() => RocolaOsTecnicasCamino.Ahora().Linea, () => RocolaOsTecnicasCamino.Ahora().Ok ? UnicaLuz.Bien : UnicaLuz.Aviso),
                     UnicaFilas.Botones(UnicaFilas.Boton("Camino…", () => u.Abre("camino")), UnicaFilas.Boton("Retraso…", () => u.Abre("retardo"))),
                     UnicaFilas.Botones(UnicaFilas.Boton("Tope…", () => u.Abre("tope")), UnicaFilas.Boton("Graves…", () => u.Abre("graves")))),
+                // (la 68: RocolaOs.ProcesadorParejo.cs) el ruido que salia al dejar de trabajar parejo el procesador
+                UnicaTarjeta.Nueva("RUIDO ELÉCTRICO", cNaranja, 0,
+                    UnicaFilas.Eleccion("Procesador despierto", "Quita el ruido que sale al usarla.", new[] { "No", "A medias", "Del todo" },
+                        () => RocolaOs.AjusteEntero(RocolaOsProcesadorParejo.Clave), v => RocolaOs.PonAjuste(RocolaOsProcesadorParejo.Clave, v.ToString(CultureInfo.InvariantCulture)),
+                        fabrica: 0, clave: RocolaOsProcesadorParejo.Clave)),
                 UnicaTarjeta.Nueva("PRUEBA DE BOCINAS", cNaranja, 1,
                     UnicaFilas.Botones(UnicaFilas.Boton("Solo izquierda", () => prueba(PruebaModo.Izquierda)), UnicaFilas.Boton("Solo derecha", () => prueba(PruebaModo.Derecha))),
                     UnicaFilas.Botones(UnicaFilas.Boton("Las dos", () => prueba(PruebaModo.Ambas)), UnicaFilas.Boton("Polaridad", () => prueba(PruebaModo.Polaridad))),

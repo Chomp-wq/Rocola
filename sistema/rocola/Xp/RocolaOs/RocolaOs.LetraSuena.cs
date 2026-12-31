@@ -99,6 +99,8 @@ namespace Rocola
         // MOMENTO, encendida o apagada, sin reabrir la rocola. Apagada: no se pide a LRCLIB, no se alinea, la IA se corta, no se dibuja y no va al celular
         internal const string Clave = "letra_cielo";
         internal static bool Va { get { return RocolaOs.Activo && RocolaOs.Encendida(Clave) && RocolaOs.AjusteSiNo(Clave); } }
+        internal static volatile bool SeApago;   // (la fila la apago: aunque se encienda antes del siguiente latido, hay que soltar y pedir todo otra vez)
+        internal static void Pon(bool v) { RocolaOs.PonAjuste(Clave, v ? "1" : "0"); if (!v) SeApago = true; }
         internal static RocolaOsLetra Actual { get { return Volatile.Read(ref actual); } }
         // (d60) ¿aun se busca? (30 s como mucho). Antes bastaba que sonara: el celular decia «Buscando la letra…» toda la cancion si no habia letra
         internal static bool EnBusca { get { long d = Volatile.Read(ref buscaDesde); return d != 0 && Environment.TickCount64 - d < 30000; } }
@@ -178,7 +180,7 @@ namespace Rocola
                 }
                 string e = Estado();
                 if (e != escrito) { escrito = e; EscribeEstado(e); }
-                despierta.WaitOne(5000);   // (la 53, Q7: todo lo que cambia el estado llama a despierta.Set(); antes despertaba cada segundo para armarlo y compararlo)
+                despierta.WaitOne(Va ? 5000 : -1);   // (la 53, Q7: todo lo que cambia el estado llama a despierta.Set(); antes despertaba cada segundo para armarlo y compararlo)
             }
         }
         // la letra de lo que suena, a la vista (la 55: la alineada con la voz si ya se tiene, o se encarga medirla; apagado, la misma)
@@ -533,6 +535,7 @@ namespace Rocola
         private static string Pide(string api, string url, out int cod)
         {
             cod = 0;
+            if (RocolaOs.Activo && !Va) return null;   // (la 68: apagada a media busqueda, no sale otra peticion)
             try
             {
                 Interlocked.Increment(ref peticiones);
@@ -865,13 +868,17 @@ namespace Rocola
         private bool rocolaOsLetraFuera;
         private void RocolaOsLetraLatido()
         {
-            if (!RocolaOsLetraSuena.Va)
+            bool apagada = !RocolaOsLetraSuena.Va, seApago = RocolaOsLetraSuena.SeApago;
+            if (apagada || seApago)
             {   // (la 68) APAGADA: se suelta todo una vez (lo que se pide, lo que se alinea y la IA) y no se vuelve a mirar nada
-                if (rocolaOsLetraFuera) return;
-                rocolaOsLetraFuera = true; rocolaOsLetraRuta = null; rocolaOsLetraPedida = rocolaOsLetraSinDur = false;
-                RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(null); RocolaOsLetraAlinea.Siguiente(null);
-                RocolaOs.Apunta("letra_cielo", "la letra de las canciones esta apagada: ni se pide, ni se alinea, ni va la IA");
-                return;
+                RocolaOsLetraSuena.SeApago = false;
+                if (!rocolaOsLetraFuera)
+                {
+                    rocolaOsLetraFuera = true; rocolaOsLetraRuta = null; rocolaOsLetraPedida = rocolaOsLetraSinDur = false; rocolaOsLetraSp = null;
+                    RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(null); RocolaOsLetraAlinea.Siguiente(null); RocolaOsLetraIa.SueltaOido();
+                    RocolaOs.Apunta("letra_cielo", "la letra de las canciones esta apagada: ni se pide, ni se alinea, ni va la IA");
+                }
+                if (apagada) return;
             }
             if (rocolaOsLetraFuera) { rocolaOsLetraFuera = false; RocolaOs.Apunta("letra_cielo", "la letra de las canciones, encendida otra vez"); }
             PlayItem np = nowPlaying;
