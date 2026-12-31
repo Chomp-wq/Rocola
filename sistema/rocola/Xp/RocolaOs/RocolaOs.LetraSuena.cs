@@ -913,7 +913,11 @@ namespace Rocola
                 if (dur >= 1 || !rocolaOsLetraPedida) RocolaOsLetraPideLa(np, ruta, dur, deSp, sust);
             }
             RocolaOsLetraSuena.Mira(ruta, RocolaOsLetraPos());
-            if (RocolaOsLetraAlinea.Va) RocolaOsLetraAlineaSiguiente();
+            if (RocolaOsLetraAlinea.Va)
+            {
+                if (RocolaOsLetraPareja.Va) RocolaOsLetraPareja.Falta(RestanDeLaQueSuena());   // (duo-picos) cuanto tiempo hay para preparar la siguiente sin prisa
+                RocolaOsLetraAlineaSiguiente();
+            }
         }
         private void RocolaOsLetraPideLa(PlayItem np, string ruta, int dur, bool deSp, bool sust)
         {
