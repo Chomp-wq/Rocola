@@ -218,6 +218,9 @@ pegada)   # (la 59, sistema-3) cortada y SIGUE VIVA (un «kill» de mentira que 
 	echo "  -- las de hace mas de una hora no cuentan"
 	limpia; mkdir -p /rocola/datos; printf '%s\n%s\n' 100 200 > $R; pegada; hasta '[ "$(n "reboot: -f -n\$")" = 1 ]' 150; sleep 2
 	ok "$(n 'reboot: -n$')/$(wc -l < $R)" "1/1" "se reinicia, y las viejas se quitan"
+	echo "  -- (barrido 70) las de mucho despues (el reloj se atraso) tampoco: si no, se quedaba pegada para siempre"
+	limpia; mkdir -p /rocola/datos; printf '%s\n%s\n' $(( $(date +%s) + 34560000 )) $(( $(date +%s) + 34560100 )) > $R; pegada; hasta '[ "$(n "reboot: -f -n\$")" = 1 ]' 150; sleep 2
+	ok "$(n 'reboot: -n$')/$(wc -l < $R)" "1/1" "se reinicia, y las del futuro se quitan"
 	echo "  -- si no se puede apuntar la hora, no se reinicia (podria dar vueltas)"
 	limpia; mkdir -p /rocola/datos $R.n; pegada; sleep 25; bit
 	ok "$(n 'reboot:')/$(n 'no se pudo apuntar la hora' /rocola/datos/rocola_actualizaciones.txt)" "0/1" "sin poder guardar: nada"
@@ -585,7 +588,7 @@ hora)   # (2-12-2026, L2) S99rocola reintenta el NTP cada 2 minutos mientras fal
 	ok "$(n 'ntpd: llamada')/$(si -f /run/rocola-hora)" "3/si" "3 intentos, la marca de la hora y se acabo el bucle (ninguno despues de salir bien). (El hwclock -w -l que sigue lo toma el applet de BusyBox, no un programa falso: no se ve aqui)"
 	ok "$(si -e /run/rocola-hora-mano)" no "(la 59, punto 34) y quita la marca de la hora puesta a mano (Ctrl+F3 ya no dice «se puso a mano»)"
 	ok "$(n 'pool.ntp.org')" 3 "con el mismo servidor que rocola-actualiza"
-	ok "$(si -e /rocola/datos/rocola_actualizaciones.txt)" no "y no escribe en ninguna bitacora"
+	ok "$(grep -v "\[gc\]" /rocola/datos/rocola_actualizaciones.txt 2>/dev/null | wc -l)" 0 "y no escribe en ninguna bitacora (el renglon de [gc] es del lanzador, de cada encendido)"
 	echo "  -- con hora ya puesta no se hace nada"
 	limpia; echo siempre > /tmp/falso.discos; echo 99 > /tmp/falso.ntp.ok; touch /run/rocola-hora
 	s99_arranca ROCOLA_HORA_INICIO=0 ROCOLA_HORA_CADA=1; sleep 3

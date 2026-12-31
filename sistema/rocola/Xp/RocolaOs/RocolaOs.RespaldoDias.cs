@@ -58,12 +58,15 @@ namespace Rocola
         // (la 65, I) LA FECHA CON LA QUE SE ORDENA UNA COPIA. Si la rocola prendio alguna vez con la hora ADELANTADA (el BIOS en 2038), sus copias quedaban como
         // «las mas nuevas» para siempre: con el tope de 3 (o de 1) cada copia buena se borraba recien hecha, y una tabla en ceros volvia de la del futuro. Con la
         // hora creible, la que dice ser de dentro de mas de 2 dias va detras de todas. Sin Rocola OS, o con la hora atrasada, como XP.
+        internal static Func<DateTime> Ahora = () => DateTime.Now;   // (las pruebas)
         internal static DateTime Orden(DirectoryInfo d) { DateTime e = d.LastWriteTime, h = DateTime.Now; return RocolaOs.Activo && e > h.AddDays(2) && Form1.RocolaOsRelojCreible(h) ? DateTime.MinValue.AddTicks(e.Ticks / 10000) : e; }
 
         // Se quedan las 'Recientes' mas nuevas y la mas nueva de cada uno de los ultimos 'Dias' dias con respaldo; las demas se borran.
         // Devuelve cuantas se borraron.
         internal static int Poda(string raiz)
         {
+            // (barrido 70) con el reloj sin hora (la pila muerta: el ano 2000) la copia recien hecha es «la mas vieja» y se borraba: no se borra nada hasta que haya hora
+            if (RocolaOs.Activo && !Form1.RocolaOsRelojCreible(Ahora())) return 0;
             List<Copia> l = Validas(raiz);
             HashSet<DateTime> dias = new HashSet<DateTime>();
             int quitadas = 0;

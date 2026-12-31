@@ -69,6 +69,10 @@ namespace Rocola
             string rara = Path.Combine(raiz, "2026-12-13x"); Directory.CreateDirectory(rara); File.WriteAllText(Path.Combine(rara, "x.txt"), "x");
 
             Si("XP cuenta " + (deben.Count + sobran.Count) + " copias (no la vacia, ni rocola-os, ni la de a medias, ni un nombre raro)", RocolaOsRespaldoDias.Validas(raiz).Count == deben.Count + sobran.Count);
+            // (barrido 70) sin hora (la pila muerta) no se borra ninguna; con hora, las que tocan
+            RocolaOsRespaldoDias.Ahora = () => new DateTime(2000, 1, 1, 0, 5, 0);
+            Si("con el reloj en el ano 2000 no se borra ningun respaldo", !RocolaOs.Activo || RocolaOsRespaldoDias.Poda(raiz) == 0);
+            RocolaOsRespaldoDias.Ahora = () => DateTime.Now;
             int q = RocolaOsRespaldoDias.Poda(raiz);
             Si("se borran " + sobran.Count + ": la segunda de un dia, y las de antes de los 7 dias con respaldo (" + q + ")", q == sobran.Count && sobran.TrueForAll(d => !Directory.Exists(d)));
             Si("se quedan las 3 de hoy y la mas nueva de cada uno de los 6 dias de antes con respaldo (" + deben.Count + ")", deben.TrueForAll(Directory.Exists));

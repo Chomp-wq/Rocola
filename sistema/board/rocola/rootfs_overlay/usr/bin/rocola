@@ -826,7 +826,8 @@ vg_pegado() {   # $CG_PID sigue vivo VG_PEGADO s despues de cortarlo
 	CG_YA=1   # (un solo intento por programa pegado)
 	{ [ -f "$RUN/rocola-xp-reinicio" ] || [ -d "$RUN/rocola-boton" ] || [ -f "$EN_CONSOLA" ]; } && return 0
 	_t=$(date +%s); _van=0; _hs=
-	{ while read -r _h; do case "$_h" in ''|*[!0-9]*) continue ;; esac; [ "$_h" -gt $((_t - 3600)) ] && { _van=$((_van + 1)); _hs="$_hs$_h "; }; done < "$VG_REINICIOS"; } 2>/dev/null
+	# (barrido 70) una marca de mucho despues (se apunto con la hora buena y ahora el reloj esta atras) no cuenta: dejaba la rocola pegada para siempre
+	{ while read -r _h; do case "$_h" in ''|*[!0-9]*) continue ;; esac; [ "$_h" -gt $((_t - 3600)) ] && [ "$_h" -le $((_t + 3600)) ] && { _van=$((_van + 1)); _hs="$_hs$_h "; }; done < "$VG_REINICIOS"; } 2>/dev/null
 	if [ "$_van" -ge 2 ]; then
 		apunta "rocola-xp sigue vivo $((AHORA - CG_T)) s despues de cortarlo (atorado), pero ya van $_van reinicios del equipo por eso en la ultima hora: no se reinicia mas" &
 		vg_hecho "atorada y sin reiniciar (tope)"; return 0
