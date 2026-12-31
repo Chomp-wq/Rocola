@@ -80,7 +80,7 @@ namespace Rocola
             new[] { "ok", "Quitar lo que se ve" },
             // (la 55, telefono-tecnicas) las tecnicas de procesamiento avanzadas y las herramientas de las tecnicas 9, 10, 11 y 13 (Ctrl+F3 -> Billar y Bocinas): lo que suena
             // pide confirmar aqui y recuerda las perillas; parar y guardar el valor van directo. «Leer la grabacion de la USB» sigue solo en la rocola (decision del dueno, 7-12-2026).
-            new[] { "abre", "Técnicas de procesamiento avanzadas" }, new[] { "abre", "Camino…" }, new[] { "abre", "Retraso…" }, new[] { "abre", "Tope…" }, new[] { "abre", "Graves…" },
+            new[] { "abre", "Técnicas de procesamiento avanzadas" }, new[] { "abre", "Camino…" }, new[] { "abre", "Comparar de oído y quitar el ruido…" }, new[] { "ok", "Dejar este" }, new[] { "ok", "Terminar sin cambiar" }, new[] { "ok", "Empezar" }, new[] { "ok", "Anterior" }, new[] { "ok", "Siguiente" }, new[] { "abre", "Retraso…" }, new[] { "abre", "Tope…" }, new[] { "abre", "Graves…" },
             new[] { "abre", "Medir el retraso" }, new[] { "abre", "Medir el tope" }, new[] { "abre", "Medir los graves" },   // (la 57) el «Medir…» de cada tecnica
             // (la 57) «Corregir las bocinas con el celular…» desde el telefono
             new[] { "abre", "Corregir las bocinas con el celular" },

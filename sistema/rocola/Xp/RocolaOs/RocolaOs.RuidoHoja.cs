@@ -40,7 +40,8 @@ namespace Rocola
                             UnicaFilas.Boton("Dejar este", () => { int k = RocolaOsRuido.PasoAhora; RocolaOsRuido.Guarda(); quedo = "Listo, quedó el paso " + (k + 1) + ": " + RocolaOsRuido.Pasos[k].Nombre + "."; }, () => !RocolaOsRuido.Comparando),
                             UnicaFilas.Boton("Terminar sin cambiar", () => RocolaOsRuido.Compara(-1), () => !RocolaOsRuido.Comparando)),
                         UnicaFilas.Texto(() => RocolaOsRuido.TarjetaNoPuede ? "La tarjeta lenta no alcanzó: volvió sola a su velocidad." : RocolaOsRelleno.NoSePudo ? "No se pudo ocupar el procesador en este equipo."
-                            : RocolaOsRuido.Problema.Length > 0 ? RocolaOsRuido.Problema : RocolaOsTemperatura.Caliente ? "El equipo está caliente: se suelta hasta que se enfríe." : "", () => UnicaLuz.Aviso)),
+                            : RocolaOsRuido.Problema.Length > 0 ? RocolaOsRuido.Problema : RocolaOsTemperatura.Caliente ? "El equipo está caliente: se suelta hasta que se enfríe." : "Comparar no guarda nada hasta «Dejar este».",
+                            () => RocolaOsRuido.TarjetaNoPuede || RocolaOsRelleno.NoSePudo || RocolaOsRuido.Problema.Length > 0 || RocolaOsTemperatura.Caliente ? UnicaLuz.Aviso : UnicaLuz.Ninguna)),
                     UnicaTarjeta.Nueva("LO DEMÁS QUE SUBE Y BAJA", cAzul, 1,
                         fila("Tarjeta de video", "Su velocidad cambia sola; fija hace menos ruido.", new[] { "Sola", "Lenta", "Rápida" }),
                         fila("Velocidad del procesador", "Más lento gasta menos corriente.", new[] { "Con turbo", "Sin turbo", "Más lento" })),

@@ -725,6 +725,29 @@ def escena_letra():
         si('«No»: lo suelta', cp(0) == 200 and espera(lambda: not [x for x in os.listdir('/proc/%d/fd' % r.p.pid) if os.path.realpath('/proc/%d/fd/%s' % (r.p.pid, x)) == os.path.realpath(r.extra['ROCOLA_CPU_LATENCIA'])], 5))
         b = r.bitacora()
         si('la bitacora lo dice', 'no se duerme nunca' in b and 'descansa como siempre' in b)
+    # (la 69) la hoja «Quitar el ruido eléctrico», entera desde el celular
+    def ver(): return pide('GET', 'api/ajustes/ver', s='bocinas', h='ruido')
+    def toca(tx):
+        for t, tar in enumerate(ver()[1].get('aj', {}).get('t', [])):
+            for f, fi in enumerate(tar.get('f', [])):
+                for k, bo in enumerate(fi.get('b') or []):
+                    if isinstance(bo, dict) and tx in bo.values(): return pide('POST', 'api/ajustes/boton', s='bocinas', h='ruido', t=t, f=f, b=k, l=tx)[0]
+        return 'no esta'
+    rell = lambda: [x for x in os.listdir('/proc') if x.isdigit() and hijo(x)]
+    def hijo(x):
+        try: c = open('/proc/%s/stat' % x).read(); return '(rocola-relleno)' in c and c.rsplit(')', 1)[1].split()[1] == str(r.p.pid)
+        except OSError: return False
+    texto = lambda: json.dumps(ver()[1], ensure_ascii=False)
+    si('la hoja del ruido abre en el celular', ver()[0] == 200 and 'Como siempre' in texto(), texto()[:300])
+    si('«Empezar»: paso 1', toca('Empezar') == 200 and 'Paso 1 de 9' in texto(), texto()[:300])
+    si('hasta el paso 5: el relleno trabaja', all(toca('Siguiente') == 200 for _ in range(4)) and 'Paso 5 de 9' in texto() and espera(lambda: len(rell()) == 1, 6), (rell(), texto()[:300]))
+    si('«Anterior»: paso 4', toca('Anterior') == 200 and 'Paso 4 de 9' in texto())
+    si('«Terminar sin cambiar»: no guarda y se acaba el relleno', toca('Terminar sin cambiar') == 200 and espera(lambda: not rell(), 5) and 'procesador_despierto=3' not in open(os.path.join(r.d, 'rocola_os.txt')).read(), rell())
+    for _ in range(5): toca('Empezar'); toca('Siguiente')
+    toca('Terminar sin cambiar'); toca('Empezar')
+    for _ in range(4): toca('Siguiente')
+    si('«Dejar este»: queda guardado y puesto', toca('Dejar este') == 200 and espera(lambda: 'procesador_despierto=4' in open(os.path.join(r.d, 'rocola_os.txt')).read() and len(rell()) == 1, 8), rell())
+    si('y lo dice', 'Listo, quedó el paso 5' in texto(), texto()[:400])
     si('la bitacora lo apunta', 'esta apagada: ni se pide' in b and 'encendida otra vez' in b)
     r.cierra(); srv.shutdown()
 

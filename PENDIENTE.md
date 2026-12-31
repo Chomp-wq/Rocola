@@ -260,6 +260,9 @@ Lo hecho, con números, en `HISTORIA.md` (29-12-2026). Entra con la compilación
 - HECHO: `[Latencia de audio]` ya no llena el registro de errores con el aviso falso de unos 300 ms.
 
 ## 9a0. De la 68 (31-12-2026)
+- **La 69 está hecha y SIN SUBIR (rama local `e69`):** espera sus instrucciones. Cuando la tenga: Ajustes → Bocinas → «Comparar de oído y quitar el ruido…», y según el paso que deje, eso de fábrica. Sin probar en el A4: que la Radeon acepte `low` y `high`, los cuadros en `low`, la temperatura con los dos núcleos ocupados, y si se oye menos.
+- **Para el siguiente sistema COMPLETO (cambia el núcleo; preguntar):** NO_HZ_IDLE y HIGH_RES_TIMERS: hoy el reloj despierta a cada núcleo 1000 veces por segundo aunque no haya nada (un tono de 1 kHz posible). Con el relleno puesto ya no importa.
+- **Preguntarle** si puso el aislador de tierra de 3,5 mm que se le recomendó (el 4-12 el ruido se iba al desconectar IN A e IN B: entra por el cable de audio).
 - **Que el dueño oiga «Procesador despierto»** (Bocinas) con «Medir tu música solo con la rocola libre» encendido otra vez: ¿quita el ruido «A medias» o hace falta «Del todo»? Según diga, de fábrica así. Mirar en la bitácora `[procesador_despierto] en el ultimo minuto: POLL… C1… C2…`, la temperatura y los cuadros (los dos núcleos del A4 comparten piezas: esperar girando puede quitarle algo al otro).
 
 - **CARGA PAREJA (el propósito del dueño, 30-12-2026):** tras oír «Procesador despierto», buscar lo que sube y baja: el dibujo de cada cuadro junto al sonido, la IA de la letra (20 a 27 s de procesador en 37 a 50 s, a ratos), la medida al empezar una canción, limpiezas de memoria. Medir con ventanas de 1 a 20 ms, no con promedios de una hora.

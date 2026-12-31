@@ -39,7 +39,7 @@ namespace Rocola
         {
             k = Math.Max(-1, Math.Min(Pasos.Length - 1, k));
             if (k == paso) return;
-            Volatile.Write(ref paso, k); tarjetaNoPuede = false; lentos = 0;
+            Volatile.Write(ref paso, k); tarjetaNoPuede = false; lentos = 0; pasoMs = Environment.TickCount64;
             RocolaOs.Apunta(RocolaOsProcesadorParejo.Clave, k < 0 ? "comparar de oido: se acabo, queda lo guardado" : "comparar de oido: paso " + (k + 1) + ", " + Pasos[k].Nombre);
             RocolaOsMedidaTrabajo.Avisa();
             Late();
@@ -65,8 +65,10 @@ namespace Rocola
         private static volatile bool tarjetaNoPuede;
         internal static bool TarjetaNoPuede { get { return tarjetaNoPuede; } }
         internal static void Late() { Late(RocolaOsTemperatura.Caliente, Environment.TickCount64); }
+        internal static long OlvidoMs = 10 * 60000; private static long pasoMs;   // (la hoja olvidada abierta: a los 10 minutos sin tocar nada vuelve lo guardado)
         internal static void Late(bool caliente, long ahoraMs)
         {
+            if (Comparando && Environment.TickCount64 - pasoMs > OlvidoMs) { Compara(-1); return; }
             int k = PasoAhora;
             int d = k >= 0 ? Pasos[k].Despierto : RocolaOs.AjusteEntero(RocolaOsProcesadorParejo.Clave);
             int t = k >= 0 ? Pasos[k].Tarjeta : RocolaOs.AjusteEntero(ClaveTarjeta), f = k >= 0 ? Pasos[k].Fijo : RocolaOs.AjusteEntero(ClaveFijo);
@@ -208,6 +210,7 @@ namespace Rocola
             Late(false, 3000); es(espera(() => RocolaOsRelleno.Andando > 0), "ya frio: vuelve");
             Compara(-1); es(esta("auto", "1", "3700000", S) && espera(() => RocolaOsRelleno.Andando == 0 && !File.Exists(Guardado)), "al salir sin guardar: todo como estaba");
             Compara(7); Guarda(); es(!Comparando && PasoGuardado() == 7 && esta("low", "0", "3700000", M), "«Dejar este»: queda guardado y puesto");
+            Compara(3); OlvidoMs = -1; Late(false, 3500); es(!Comparando, "la hoja olvidada: vuelve sola lo guardado"); OlvidoMs = 600000;
             // los cuadros con la tarjeta lenta
             long t = 100000; antesMs = 0; lentos = 0; CuentaCuadros(0, t); for (int i = 1; i <= 14; i++) CuentaCuadros(i * 40, t + i * 1000);
             es(!TarjetaNoPuede, "14 s a 40 cuadros: todavia no"); CuentaCuadros(14 * 40 + 60, t + 15000);
