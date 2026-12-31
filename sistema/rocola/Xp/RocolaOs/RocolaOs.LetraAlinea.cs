@@ -451,11 +451,13 @@ namespace Rocola
             midiendo = t.Ruta;
             Trabajo otra = null;   // (la 67) la misma letra con sus palabras, si llego con la IA a medias
             RocolaOsLetraIa.Respuesta r;
+            RocolaOsLetraPareja.Paso paso = PasoDe(t);   // (duo-picos: la siguiente, sin prisa: RocolaOs.LetraPareja.cs)
             t.EnIa = true;
             try
             {
                 r = RocolaOsLetraIa.Mide(t.Mp3, l, t.Siguiente && t.Ruta != rutaAhora ? 60 : 100, () => Sigue(t), delegate
                 {   // (la 67: llego: la de siempre con ella, sin cortar la IA)
+                    if (paso != null) paso.Respira();
                     Trabajo o = null;
                     lock (cerrojo) if (ahora != null && ahora.Ruta == t.Ruta && ahora.Huella != t.Huella && ahora.DeIa == t.DeIa) { o = ahora; ahora = null; }
                     if (o != null && Sirve(o.Letra, o.Ruta, o.Sust)) { otra = o; siempre = true; DeSiempre(o, o.Letra, Stopwatch.GetTimestamp()); midiendo = t.Ruta; }
@@ -487,6 +489,9 @@ namespace Rocola
             return hi.Segura;
         }
 
+        // (duo-picos) solo la siguiente va poco a poco, y solo mientras no suene
+        private static RocolaOsLetraPareja.Paso PasoDe(Trabajo t) { return t.Siguiente && t.Ruta != rutaAhora ? new RocolaOsLetraPareja.Paso(() => t.Ruta == rutaAhora) : null; }
+
         private static void DeSiempre(Trabajo t, RocolaOsLetra l, long t0)
         {
             ulong huella = t.Huella;
@@ -506,7 +511,7 @@ namespace Rocola
             // MEDIR
             long antesMem = GC.GetAllocatedBytesForCurrentThread();
             double total;
-            RocolaOsVozCurva c = Form1.RocolaOsLetraAlineaMide(t.Mp3, () => Sigue(t), out total);
+            RocolaOsVozCurva c = Form1.RocolaOsLetraAlineaMide(t.Mp3, () => Sigue(t), out total, PasoDe(t));
             if (c == null) return;
             RocolaOsAlineado r;
             try { r = RocolaOsAlineaCalcula.Alinea(c, l, total); }
@@ -742,7 +747,7 @@ namespace Rocola
         }
         // LA CURVA DE LA VOZ DE UN MP3: decodificado por trozos como suena (coma flotante, sin los huecos del codificador). null si no se puede o
         // si 'sigue' dice que ya no hace falta (se mira cada ~2 s de audio)
-        internal static RocolaOsVozCurva RocolaOsLetraAlineaMide(string mp3, Func<bool> sigue, out double total)
+        internal static RocolaOsVozCurva RocolaOsLetraAlineaMide(string mp3, Func<bool> sigue, out double total, RocolaOsLetraPareja.Paso paso = null)
         {
             total = 0;
             IAudioSource s = null; RocolaOsVozCurva c = null; float[] buf = null; bool bien = false;
@@ -759,6 +764,7 @@ namespace Rocola
                 {
                     c.Procesa(buf, 0, k);
                     leidas += k;
+                    if (paso != null) paso.Respira();   // (duo-picos)
                     if (leidas - mira >= 2L * tasa * ch) { mira = leidas; if (sigue != null && !sigue()) return null; }
                     if (leidas > (long)RocolaOsVozCurva.MaxSegundos * tasa * ch) break;
                 }
