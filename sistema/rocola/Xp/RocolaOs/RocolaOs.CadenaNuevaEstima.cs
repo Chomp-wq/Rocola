@@ -143,6 +143,8 @@ namespace Rocola
             long cambios = unchecked((long)version - k.Version);
             return desdeMs > RocolaOsAprendidaMinimoMs && (cambios < 0 || cambios >= Math.Max(1, cuantas / 100));
         }
+        // (revision de la 70) con calma solo si la de antes sirve mientras: la PRIMERA (o la de otro nivel o techo) la espera la primera cancion al abrir (RocolaOs.Arranque67.cs) y va a toda velocidad
+        internal static bool RocolaOsAprendidaConCalma(RocolaOsAprendida k, double t, double c) { return k != null && k.T == t && k.C == c; }
         private static int rocolaOsAprendidaCalculando;
         private static int RocolaOsIdxCadena(char c) { return c == 'B' ? 1 : 0; }
 
@@ -162,7 +164,7 @@ namespace Rocola
                 Interlocked.Exchange(ref rocolaOsAprendidaCuando[i], ahora);
                 RocolaOs.Hilo("cadena-nueva-estima", delegate
                 {
-                    try { RocolaOsCuentasParejas.Empieza(); rocolaOsAprendidas[i] = RocolaOsAprendidaCalcula(cadena, t, c, v); }
+                    try { if (RocolaOsAprendidaConCalma(k, t, c)) RocolaOsCuentasParejas.Empieza(); rocolaOsAprendidas[i] = RocolaOsAprendidaCalcula(cadena, t, c, v); }
                     catch (Exception ex)
                     {
                         // (revision 51, A6) si el calculo truena siempre no se relanza cada 300 ms ni apunta la falla cada vez: un minuto de espera
@@ -187,7 +189,7 @@ namespace Rocola
         private RocolaOsAprendida RocolaOsAprendidaCalcula(char cadena, double t, double c, int version)
         {
             Dictionary<string, float> lc = loudCache;
-            lock (RocolaOsAprendida.Junta.Cerrojo)
+            lock (RocolaOsAprendida.Junta.Cerrojo)   // (ojo: con cuentas_parejas dura segundos; solo lo toma este hilo, y las pruebas en Calcula)
             {
                 RocolaOsAprendida.Junta j = RocolaOsAprendida.Junta.LaDe(t, c);
                 List<RocolaOsMedidaNueva> tuyas = rocolaOsAprendidaTuyas;

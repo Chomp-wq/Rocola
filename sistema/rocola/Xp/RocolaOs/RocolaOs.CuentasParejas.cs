@@ -21,9 +21,8 @@ namespace Rocola
 
         [ThreadStatic] private static long marca;   // el procesador de ESTE hilo al acabar el ultimo descanso (ns); 0: este hilo no descansa
         internal static long Descansos;             // (las pruebas)
-        // al principio del hilo de fondo
+        // al principio del hilo de fondo (un hilo nuevo por cuenta, que muere al acabar: no hay que quitar la marca)
         internal static void Empieza() { marca = Va ? Math.Max(1, Form1.RocolaOsProcesadorHiloNs()) : 0; }
-        internal static void Acaba() { marca = 0; }
         // entre pedacito y pedacito
         internal static void Respira()
         {

@@ -82,20 +82,21 @@ namespace Rocola
         // 0: no es ese nombre; 1: a media palabra; 2: justo hasta el final de una palabra; 3: el nombre entero
         private int Junta(string q, int p, int n, bool ultima)
         {
-            int i = 0, m = 0; bool siglas = true, justo = true;
+            int i = 0, m = 0, corta = 9; bool siglas = true, justo = true;
             while (i < q.Length)
             {
                 if (m >= n) return 0;
                 string t = Txt[Pal[p + m]]; int c = Math.Min(t.Length, q.Length - i);
                 if (string.CompareOrdinal(t, 0, q, i, c) != 0) return 0;
-                if (c < t.Length) justo = false;
+                if (c < t.Length) { justo = false; corta = c; }
                 if (t.Length > 1) siglas = false;
                 i += c; m++;
             }
             if (m < 2) return 0;
             if (justo && m == n) return 3;
             if (justo && siglas && m >= 3) return 2;
-            return q.Length >= 5 && (justo || ultima) ? (justo ? 2 : 1) : 0;
+            // a media palabra, con 3 letras o mas de ella: «quero» (quiero, mal escrito) no es «Que Romantico» (revision de la 70)
+            return q.Length >= 5 && corta >= 3 && (justo || ultima) ? (justo ? 2 : 1) : 0;
         }
         private static bool EsPista(string t) { if (t.Length > 3) return false; foreach (char c in t) if (!char.IsAsciiDigit(c)) return false; return true; }
         // el numero de la palabra que es justo las k primeras letras de q, o -1

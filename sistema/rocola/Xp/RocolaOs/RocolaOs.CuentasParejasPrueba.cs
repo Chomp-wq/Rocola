@@ -69,6 +69,7 @@ namespace Rocola
             RocolaOsAprendida k1 = null, k2 = null; var kj = CuentaEnHilo(false, () => k1 = RocolaOsAprendida.Calcula(l, -18, -1, 'A', 1)); var kp = CuentaEnHilo(true, () => k2 = RocolaOsAprendida.Calcula(l, -18, -1, 'A', 1));
             Console.WriteLine("      lo aprendido de " + n + ": de un jalon " + kj.Item1.ToString("0", I) + " ms; poco a poco " + kp.Item1.ToString("0", I) + " ms con " + kp.Item2.ToString("0", I) + " de procesador");
             si("lo aprendido: los mismos numeros", k1.DlInteg.Equals(k2.DlInteg) && k1.DtpPico.Equals(k2.DtpPico) && k1.DlRms.Equals(k2.DlRms) && k1.TpAbs.Equals(k2.TpAbs) && k1.GNada.Equals(k2.GNada) && k1.NGan == k2.NGan, "");
+            si("lo aprendido: la primera, que la espera la primera cancion, sin calma; la de otro nivel tampoco; las demas, con calma", !RocolaOsAprendidaConCalma(null, -18, -1) && !RocolaOsAprendidaConCalma(k1, -26, -1) && !RocolaOsAprendidaConCalma(k1, -18, -8) && RocolaOsAprendidaConCalma(k1, -18, -1), "");
             RocolaOsCuentasParejas.PruebaVa = null;
             Console.WriteLine("--prueba-cuentas-parejas: " + bien + " bien, " + mal + " mal");
             return mal > 0 ? 1 : 0;

@@ -202,7 +202,7 @@ namespace Rocola
                 if (pide)
                 {
                     RocolaOsLetra o = l.Original ?? l, n = Intenta(o, true);
-                    return n.DeIa ? RocolaOsLetraIa.Cambia(l, n, RocolaOsLetraSuena.PosVista + AdelantoS) : l;   // (la de memoria, ya; si no, la pone el hilo)
+                    return n.DeIa ? SiNoMovida(l, RocolaOsLetraIa.Cambia(l, n, RocolaOsLetraSuena.PosVista + AdelantoS)) ?? l : l;   // (la de memoria, ya; si no, la pone el hilo)
                 }
             }
             if (l.Original != null) return l;
@@ -543,6 +543,9 @@ namespace Rocola
                 }
             });
         }
+        // (revision de la 70) si el dueno ya movio a mano la que se ve, la IA no entra A MEDIA cancion (la mezcla de las dos quedaba movida dos veces, o regresaba): se queda como
+        // el la puso, y la de la IA entra la proxima vez, desde el principio. Sin mezcla (aun no se canta nada), entra igual. null: se queda la que esta
+        internal static RocolaOsLetra SiNoMovida(RocolaOsLetra vista, RocolaOsLetra nueva) { return nueva != null && nueva.Entera != null && RocolaOsLetraAjuste.Movida(vista) ? null : nueva; }
         // LO DE LA IA a la letra de lo que suena (sin alinear o con la de siempre): desde el verso siguiente al que se canta
         private static void PublicaIa(string ruta, ulong huella, HechaIa h)
         {
@@ -557,7 +560,7 @@ namespace Rocola
                     if (pedidaRuta == ruta && pedidaSust) return null;
                     if (!ReferenceEquals(h.Orig, o) && RocolaOsAlineaCalcula.Huella(o) != huella) return null;
                     RocolaOsLetra ia = h.De(o, Busca(ruta, huella));
-                    return ia == null ? null : RocolaOsLetraIa.Cambia(actual, ia, pos);
+                    return ia == null ? null : SiNoMovida(actual, RocolaOsLetraIa.Cambia(actual, ia, pos));
                 }
             });
         }

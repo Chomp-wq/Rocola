@@ -116,7 +116,7 @@ namespace Rocola
             lock (cerrojo)
             {
                 pendiente = p; Volatile.Write(ref pidiendo, p.Ruta); Volatile.Write(ref posAhora, 0); Volatile.Write(ref posCuando, 0); Volatile.Write(ref buscaDesde, Math.Max(1, Environment.TickCount64));
-                RocolaOsLetra l;
+                RocolaOsLetra l; RocolaOsLetraAjuste.Suena(p.Ruta, p.Sustituida);
                 Volatile.Write(ref actual, cache.TryGetValue(p.Ruta, out l) ? (p.Sustituida ? l : RocolaOsLetraAlinea.EnMemoria(l)) : null);   // (la 55: la alineada si ya se tiene; apagado, la misma)
                 if (hilo == null) hilo = RocolaOs.Hilo("letra_cielo", Bucle);
             }

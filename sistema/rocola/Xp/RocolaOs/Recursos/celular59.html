@@ -519,10 +519,11 @@ function ajLetra(s){
   const b=(d,t,u)=>`<button type="button" class="bt" data-k="d${d}" data-a="la-mueve" data-v="${d}"><span>${t}<small>${u}</small></span></button>`;
   return `<div class="laj ab" data-k="laj"><div class="f" data-k="es"><b class="e" role="status">${ajDice(L.aj)}</b><button type="button" class="red" data-a="la-cierra" aria-label="Cerrar">${ic('x')}</button></div><div class="dos" data-k="do">${b(500,'La letra va tarde','Adelantarla un poco')}${b(-500,'La letra va adelantada','Atrasarla un poco')}</div><button type="button" class="bt s" data-k="no" data-a="la-normal"${+L.aj?'':' disabled'}>Regresar a normal</button><p class="ch" data-k="gu">Se guarda sola para esta canción.</p></div>`}
 let ajVan=0;
+const ajVe=()=>{D.dedo=0;enLetra=-1};   /* el dedo aqui no esta recorriendo la letra: el renglon que se canta vuelve a la vista */
 async function ajManda(d){
   const L=D.letra;if(!L||L.aj==null)return;
   const q=d?Math.max(-10000,Math.min(10000,L.aj+d)):0,m=L.aj-q;if(d&&!m){avisa('Ya no se puede mover más.');return}
-  vibra();ajVan++;const k=L.k0||L.lv;L.k0=k;L.aj=q;L.renglones.forEach(r=>{r[0]+=m/1000});pinta();
+  vibra();ajVan++;const k=L.k0||L.lv;L.k0=k;L.aj=q;L.renglones.forEach(r=>{r[0]+=m/1000});ajVe();pinta();
   const j=await manda('api/c59/letra-ajuste',d?{ref:L.ref,d:d}:{ref:L.ref,normal:1});ajVan--;
   if(D.letra!==L||ajVan)return;   /* (otra cancion, o vienen mas toques: vale la ultima respuesta) */
   if(j&&j.letra&&j.letra.ref==L.ref){D.letra=Object.assign(j.letra,j.letra.renglones.length==L.renglones.length?{k0:k}:{});D.letraEn=Date.now();pinta()}
@@ -1161,8 +1162,8 @@ const A={
   'esc-devuelve':async el=>{const d=el.dataset;await manda('api/dueno/devolver',{t:d.t,r:d.r});escCarga()},
   tipo:el=>{S.tipo=el.dataset.v;S.ambos=false;if(S.q.trim().length>=2){S.r=null;busca(0)}else pinta()},
   'ver-tuyas':()=>{S.ambos=true;pinta()},
-  'la-abre':()=>{D.laj=1;enLetra=-1;pinta()},
-  'la-cierra':()=>{D.laj=0;pinta()},
+  'la-abre':()=>{D.laj=1;ajVe();pinta()},
+  'la-cierra':()=>{D.laj=0;ajVe();pinta()},
   'la-mueve':el=>ajManda(+el.dataset.v),
   'la-normal':()=>ajManda(0),
   'mas-res':()=>{S.ambos=true;busca(0,(S.r.local||[]).length)},

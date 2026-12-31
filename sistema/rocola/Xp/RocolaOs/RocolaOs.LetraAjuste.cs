@@ -5,7 +5,8 @@
 //     verdad (RocolaOsLetraSuena.Cruda). El cielo cambia de una a otra sin soltar lo horneado, igual que cuando llega la letra alineada (son los mismos versos).
 //   - LO QUE SE GUARDA NO ES SOLO «CUANTO», es A QUE HORA QUEDO CADA VERSO: con el ajuste van las horas de 8 versos de la letra que se estaba viendo. Si despues la rocola la
 //     pone a tiempo sola (alineada con la voz o con la IA), esos versos ya estan donde el dueno los dejo y no se vuelve a mover (sumarle otra vez lo mismo la dejaria mal).
-//     Si llega otra letra que no tiene ninguno de esos versos, va tal cual.
+//     Si llega otra letra que no tiene ninguno de esos versos, va tal cual. En una mezcla de la IA a media cancion, las horas son las de la letra de la IA sola (Entera).
+//   - UNA TUYA QUE SUENA DESDE SPOTIFY (sustituida) lleva su ajuste aparte: es otra grabacion, con otro principio (revision de la 70).
 #if ROCOLA_GPU
 using System;
 using System.Collections.Generic;
@@ -30,6 +31,11 @@ namespace Rocola
         private static readonly Dictionary<string, Nota> tabla = new Dictionary<string, Nota>(StringComparer.Ordinal);
         private static long usos;
         private static volatile int cuantas, version;
+        private static string sust;   // la que suena sustituida, o null
+        internal static void Suena(string ruta, bool sustituida) { string s = sustituida ? ruta : null; lock (cj) if (s != sust) { sust = s; if (cuantas > 0) version++; } }
+        private static string ClaveDe(RocolaOsLetra l) { return l.Ruta == sust ? l.Ruta + "|sp" : l.Ruta; }
+        // ¿el dueno la tiene movida? (barato: lo que ya se pregunta cada cuadro)
+        internal static bool Movida(RocolaOsLetra l) { return !ReferenceEquals(Aplica(l), l); }
         // sube con cada cambio: el celular vuelve a pedir la letra (RocolaOsLetraSuena.Cambios)
         internal static int Version { get { return version; } }
 
@@ -67,8 +73,8 @@ namespace Rocola
             if (l == null || !l.Sincronizada || l.Tiempos == null || l.Ruta == null) return 0;
             lock (cj)
             {
-                Nota n; if (!tabla.TryGetValue(l.Ruta, out n)) return 0;
-                Dictionary<uint, int> suyos = Versos(l);
+                Nota n; if (!tabla.TryGetValue(ClaveDe(l), out n)) return 0;
+                Dictionary<uint, int> suyos = Versos(l.Entera ?? l);
                 List<int> dif = new List<int>(n.H.Length);
                 for (int i = 0; i < n.H.Length; i++) { int t; if (suyos.TryGetValue(n.H[i], out t)) dif.Add(t - n.T[i]); }
                 if (dif.Count == 0) return 0;                                  // (otra letra)
@@ -113,20 +119,22 @@ namespace Rocola
         }
 
         // ---------------------------------------------------------------- cambiarlo
-        // ms: como debe quedar ESTA letra; 0 lo olvida. false: no tiene tiempos que mover
-        internal static bool Pon(RocolaOsLetra l, int ms)
+        // ms: como debe quedar ESTA letra; 0 lo olvida, salvo que se llegara a 0 a toques (normal: false) en una ya puesta a tiempo cuya letra de internet si estaba movida:
+        // ahi se guarda que asi quedo bien (olvidarlo todo la devolvia, la proxima vez, a como llego). false: no tiene tiempos que mover
+        internal static bool Pon(RocolaOsLetra l, int ms, bool normal = true)
         {
             if (l == null || !l.Sincronizada || l.Tiempos == null || l.Ruta == null) return false;
             lock (cj)
             {
-                if (Math.Abs(ms) < MinimoMs) tabla.Remove(l.Ruta);
+                string k0 = ClaveDe(l);
+                if (ms == 0 && (normal || l.Original == null || De(l.Original) == 0)) tabla.Remove(k0);
                 else
                 {
-                    List<KeyValuePair<uint, int>> v = new List<KeyValuePair<uint, int>>(Versos(l)); if (v.Count == 0) return false;
+                    List<KeyValuePair<uint, int>> v = new List<KeyValuePair<uint, int>>(Versos(l.Entera ?? l)); if (v.Count == 0) return false;
                     v.Sort((a, b) => a.Value != b.Value ? a.Value.CompareTo(b.Value) : a.Key.CompareTo(b.Key));
                     int n = Math.Min(Muestras, v.Count); Nota x = new Nota { Ms = Math.Max(-TopeMs, Math.Min(TopeMs, ms)), H = new uint[n], T = new int[n], Uso = ++usos };
                     for (int i = 0; i < n; i++) { KeyValuePair<uint, int> k = v[n == 1 ? 0 : (int)((long)i * (v.Count - 1) / (n - 1))]; x.H[i] = k.Key; x.T[i] = k.Value; }
-                    tabla[l.Ruta] = x;
+                    tabla[k0] = x;
                     if (tabla.Count > MaxCanciones) { string viejo = null; long u = long.MaxValue; foreach (KeyValuePair<string, Nota> k in tabla) if (k.Value.Uso < u) { u = k.Value.Uso; viejo = k.Key; } tabla.Remove(viejo); }
                 }
                 cuantas = tabla.Count + 1;   // (+1: tras olvidar el ultimo, «Aplica» aun tiene que soltar la copia movida)
@@ -152,15 +160,16 @@ namespace Rocola
                 return s.ToString();
             }
         }
-        internal static void Lee(IEnumerable<string> renglones)
+        // junta: lo que no se pudo leer al abrir, sin quitar lo que se movio mientras
+        internal static void Lee(IEnumerable<string> renglones, bool junta = false)
         {
             lock (cj)
             {
-                tabla.Clear();
+                if (!junta) tabla.Clear();
                 if (renglones != null)
                     foreach (string l in renglones)
                     {
-                        string[] c = l.Split('\t', 3); int ms; if (c.Length != 3 || c[2].Length == 0 || !int.TryParse(c[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out ms) || Math.Abs((long)ms) > TopeMs || ms == 0) continue;
+                        string[] c = l.Split('\t', 3); int ms; if (c.Length != 3 || c[2].Length == 0 || !int.TryParse(c[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out ms) || Math.Abs((long)ms) > TopeMs || (junta && tabla.ContainsKey(c[2]))) continue;
                         List<uint> h = new List<uint>(); List<int> t = new List<int>(); bool sano = true;
                         foreach (string par1 in c[1].Split(','))
                         {
@@ -170,7 +179,7 @@ namespace Rocola
                         }
                         if (sano && h.Count > 0 && h.Count <= Muestras && tabla.Count < MaxCanciones) tabla[c[2]] = new Nota { Ms = ms, H = h.ToArray(), T = t.ToArray(), Uso = ++usos };
                     }
-                cuantas = tabla.Count; version++;
+                cuantas = tabla.Count + (junta ? 1 : 0); version++;
             }
         }
         internal static int Cuantas { get { lock (cj) return tabla.Count; } }
@@ -178,7 +187,13 @@ namespace Rocola
 
     public partial class Form1
     {
-        internal static string[] C59LeeAjustes() { try { return C59Lee(RocolaOsLetraAjuste.Archivo); } catch { return new string[0]; } }
+        private static readonly RocolaOsNoPisa c59AjustesLectura = new RocolaOsNoPisa(RocolaOsLetraAjuste.Clave);   // (K-1: lo que no se pudo leer no se pisa)
+        internal static string[] C59LeeAjustes() { try { return c59AjustesLectura.Lee(C59Ruta(RocolaOsLetraAjuste.Archivo)); } catch { return new string[0]; } }
+        internal static bool C59GuardaAjustes()
+        {
+            if (c59AjustesLectura.Mala) { string[] l = C59LeeAjustes(); if (!c59AjustesLectura.Mala) RocolaOsLetraAjuste.Lee(l, true); else if (!C59Pisa(c59AjustesLectura, RocolaOsLetraAjuste.Archivo)) return false; }
+            C59Escribe(RocolaOsLetraAjuste.Archivo, RocolaOsLetraAjuste.Texto()); return true;
+        }
 
         // POST api/c59/letra-ajuste?ref=...&d=500 | d=-500 | normal=1 (solo el telefono del dueno)
         internal string C59LetraAjusta(RocolaOsC59Pide p)
@@ -194,8 +209,8 @@ namespace Rocola
             else return p.No(400, "Falta para dónde.");
             if (queda != antes || queda == 0)
             {
-                if (!RocolaOsLetraAjuste.Pon(l, queda)) return p.No(409, "Esta letra no se puede mover.");
-                C59Escribe(RocolaOsLetraAjuste.Archivo, RocolaOsLetraAjuste.Texto());
+                if (!RocolaOsLetraAjuste.Pon(l, queda, p.Dato("normal") == "1")) return p.No(409, "Esta letra no se puede mover.");
+                C59GuardaAjustes();
                 RocolaOs.Apunta("letra", "«" + p.Nombre + "» ajusto la letra de lo que suena: " + queda.ToString(CultureInfo.InvariantCulture) + " ms (antes " + antes.ToString(CultureInfo.InvariantCulture) + ")");
             }
             return "\"ok\":1,\"letra\":{" + C59Letra(p) + "}," + RocolaOsTelefonoCuerpo();

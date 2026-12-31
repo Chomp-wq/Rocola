@@ -47,4 +47,8 @@ const solo = p => p.route('**/api/estado*', r => r.abort());   // (que nada mas 
 { const [p] = await abre(null, { w: 320, h: 568 }); await p.click('[data-a="la-abre"]'); await p.waitForTimeout(300);
   const r = await p.evaluate(() => ({ an: document.documentElement.scrollWidth, letra: document.querySelector('#rl').clientHeight, corta: [...document.querySelectorAll('.laj button')].some(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) }));
   si('en un celular chico (320 x 568) cabe todo y aún se ve la letra', r.an <= 320 && !r.corta && r.letra >= 60, r); await p.close(); }
+for (const h of [560, 640]) { const [p, R] = await abre(R => { R.pos = R.oye = 90; }, { w: 360, h }); await solo(p);
+  const sale = () => p.evaluate(() => { const a = document.querySelector('#letra .ver.s'), c = document.querySelector('#rl').getBoundingClientRect(); if (!a) return 'ninguno'; const r = a.getBoundingClientRect(); return r.top >= c.top - 1 && r.top + 24 <= c.bottom ? '' : [r.top, r.bottom, c.top, c.bottom].map(Math.round).join(' '); });
+  await p.click('[data-a="la-abre"]'); await p.waitForTimeout(250); const a = await sale(); for (let i = 0; i < 20; i++) await p.click(tarde); await p.waitForTimeout(250); const b = await sale();
+  si('360 x ' + h + ': al abrir y tras 20 toques, el renglón que se canta está a la vista', a === '' && b === '', [a, b]); await p.close(); }
 await nav.close(); console.log('letra-ajuste: ' + bien + ' bien, ' + mal + ' mal'); process.exit(mal ? 1 : 0);
