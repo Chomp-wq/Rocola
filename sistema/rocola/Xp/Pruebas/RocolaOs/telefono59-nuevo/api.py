@@ -640,6 +640,80 @@ def escena_spotify():
         si('una clave de Spotify que no es un id no vale', pide('GET', 'api/c59/disco', clave='sd.../../x')[0] == 404)
     r.cierra(); ap.kill()
 
+def escena_letra():
+    print('== letra (la 68: «Letra de las canciones» vale al momento y apaga tambien la IA)')
+    pet = []
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(h):
+            pet.append(h.path)
+            j = {'id': 1, 'trackName': 'x', 'artistName': 'y', 'duration': 40.0, 'instrumental': False, 'plainLyrics': 'Renglon uno',
+                 'syncedLyrics': ''.join('[00:%02d.00] Renglon numero %d de la cancion\n' % (i * 3 + 1, i) for i in range(12))}
+            c = json.dumps([j] if 'search' in h.path else j).encode()
+            h.send_response(200); h.send_header('Content-Type', 'application/json'); h.send_header('Content-Length', str(len(c))); h.end_headers(); h.wfile.write(c)
+        def log_message(h, *a): pass
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', PUERTO + 9), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    ment = os.path.join(W, 'mentira'); os.makedirs(ment, exist_ok=True)
+    with open(os.path.join(ment, 'modo'), 'w') as f: f.write('nunca')   # (una IA que no acaba: solo se va si la rocola la corta)
+    prog = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'letra-ia', 'rocola-letra-mentira.py')
+    r = Rocola('letra', extra={'ROCOLA_LETRA_API': 'http://127.0.0.1:%d' % (PUERTO + 9), 'ROCOLA_RED_PRUEBA': '1', 'ROCOLA_LETRA_IA_PROGRAMA': prog, 'ROCOLA_MENTIRA_DIR': ment})
+    if not r.arranca(): return
+    def veces():
+        try: return [int(l.split()[0]) for l in open(os.path.join(ment, 'veces'))]
+        except OSError: return []
+    def vivo(p):
+        try: return open('/proc/%d/stat' % p).read().rsplit(')', 1)[1].split()[0] != 'Z'
+        except OSError: return False
+    def busca():
+        for sec in [x['id'] for x in get('api/ajustes').get('aj', {}).get('secciones', [])]:
+            for p in range(6):
+                s, j = pide('GET', 'api/ajustes/ver', s=sec, p=p)
+                if s != 200: continue
+                for t, tar in enumerate(j.get('aj', {}).get('t', [])):
+                    for f, fi in enumerate(tar.get('f', [])):
+                        if fi.get('n') == 'Letra de las canciones': return sec, p, t, f, tar
+    d = busca()
+    si('el interruptor esta en los ajustes del celular', d is not None, d)
+    if not d: srv.shutdown(); r.cierra(); return
+    def mueve(v): return pide('POST', 'api/ajustes/pon', s=d[0], p=d[1], t=d[2], f=d[3], n='Letra de las canciones', v=v)[0]
+    letra = lambda: get('api/c59/letra').get('estado')
+    def suena(q):
+        l = locales(q); return pide('POST', 'api/pedir/poner', id=l[0]['ref'])[0] if l else 0
+    espera(lambda: locales('Cuarenta'), 40)
+    si('suena una de 40 s', suena('Cuarenta') == 200)
+    si('encendida: llega la letra', espera(lambda: letra() == 'si', 25), get('api/c59/letra'))
+    si('encendida: la IA trabaja', espera(lambda: veces() and vivo(veces()[-1]), 30), veces())
+    ia = veces()[-1] if veces() else 0
+    t0 = time.time()
+    si('se apaga desde el celular', mueve(0) == 200)
+    si('apagada: la IA se corta en menos de 3 s', espera(lambda: not vivo(ia), 3), time.time() - t0)
+    si('apagada: el celular ya no tiene letra y dice que esta apagada', espera(lambda: letra() == 'apagada' and get('api/c59/letra').get('renglones') == [], 3), get('api/c59/letra'))
+    si('apagada: queda guardado', espera(lambda: 'letra_cielo=0' in open(os.path.join(r.d, 'rocola_os.txt')).read(), 5))
+    time.sleep(1.5); n, v = len(pet), len(veces())
+    post('api/pedir/saltar'); time.sleep(1)
+    otras = [x for x in locales('noche')][:2]
+    for x in otras: pide('POST', 'api/pedir/poner', id=x['ref'])
+    time.sleep(10)
+    si('apagada, con otras dos canciones y 10 s: ni una peticion a LRCLIB ni una vez la IA', len(pet) == n and len(veces()) == v, (len(pet) - n, len(veces()) - v))
+    si('apagada: las demas filas de la letra dicen que la necesitan', any('Letra de las canciones' in json.dumps(f, ensure_ascii=False) for f in get('api/ajustes/ver', s=d[0], p=d[1])['aj']['t'][d[2]]['f'][d[3] + 1:]), '')
+    si('se enciende', mueve(1) == 200)
+    si('encendida con la cancion ya sonando: vuelve sin reabrir', espera(lambda: letra() == 'si', 25), get('api/c59/letra'))
+    for i in range(6): mueve(i % 2)
+    si('apagar y encender seis veces seguidas: queda encendida y con letra', espera(lambda: letra() == 'si', 25), get('api/c59/letra'))
+    mueve(0); time.sleep(2)
+    si('apagada: ninguna IA viva', not [p for p in veces() if vivo(p)], veces())
+    r.cierra(); n, v = len(pet), len(veces())
+    if not r.arranca(): return
+    espera(lambda: locales('Cuarenta'), 40); post('api/pedir/saltar'); suena('Cuarenta'); time.sleep(8)
+    hilos = [open('/proc/%d/task/%s/comm' % (r.p.pid, t)).read().strip() for t in os.listdir('/proc/%d/task' % r.p.pid)]
+    si('reabierta apagada: ni peticiones, ni IA, ni hilos de la letra', len(pet) == n and len(veces()) == v and not [h for h in hilos if 'letra_' in h or h.endswith(':letra')], (len(pet) - n, [h for h in hilos if 'letra' in h]))
+    si('reabierta apagada: el celular lo dice', letra() == 'apagada', letra())
+    mueve(1)
+    si('y se enciende sin volver a reabrir', espera(lambda: letra() == 'si', 25), get('api/c59/letra'))
+    b = r.bitacora()
+    si('la bitacora lo apunta', 'esta apagada: ni se pide' in b and 'encendida otra vez' in b)
+    r.cierra(); srv.shutdown()
+
 def escena_apagada():
     print('== apagada (celular_nuevo=0: sin «c59», sin rutas y «poner» como antes)')
     r = Rocola('apagada', ajustes='celular_nuevo=0\n')
