@@ -259,6 +259,11 @@ Lo hecho, con números, en `HISTORIA.md` (29-12-2026). Entra con la compilación
 - HECHO: la bitácora dice cada hora cuánto procesador se usó (el equipo, la rocola y sus hilos que más gastan).
 - HECHO: `[Latencia de audio]` ya no llena el registro de errores con el aviso falso de unos 300 ms.
 
+## 9a0. De la 68 (31-12-2026)
+- **Que el dueño oiga «Procesador despierto»** (Bocinas) con «Medir tu música solo con la rocola libre» encendido otra vez: ¿quita el ruido «A medias» o hace falta «Del todo»? Según diga, de fábrica así. Mirar en la bitácora `[procesador_despierto] en el ultimo minuto: POLL… C1… C2…`, la temperatura y los cuadros (los dos núcleos del A4 comparten piezas: esperar girando puede quitarle algo al otro).
+
+- **Prueba que a veces no se cierra:** con la máquina llena, `--prueba-forma-medida` acaba bien (31) pero el proceso se queda parado al salir; igual en la 67 (7 de 16) que en la 68 (9 de 16). A solas, nunca. Ver si es el cierre del programa de dibujo (llvmpipe) o algo nuestro.
+
 ## 9a. Lo que queda de la 67 (30-12-2026; todo lo demás, en `HISTORIA.md`)
 - **Mirar en la bitácora del bar tras instalarla:** cuánto tarda en estar lista la biblioteca al prender (aquí, con un disco lento imitado, 2 a 4 s); «medida rapida de…» (que el reparto entre dos núcleos no salga más lento: aquí perdió con la pantalla grande dibujada por el procesador, 2 y 2 corridas); cuántas canciones mide por día solo con la rocola libre; la pausa más larga de memoria; y los cuadros en reposo.
 - **De la tercera vuelta, mirar en el bar:** que `rcs0` ya no salga en los hilos y que p95, p99 y el máximo de los cuadros no suban con `RADEON_THREAD=0` (si suben, `radeon_hilo=1`); al escribir en el buscador, que la letra nueva no se quede mucho con la lista de antes (calculado: lo peor, 4 o 5 cuadros).
