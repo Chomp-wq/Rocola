@@ -7,6 +7,7 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Threading;
 
 namespace Rocola
@@ -40,14 +41,14 @@ namespace Rocola
             {
                 int n;
                 lock (cerrojo) { n = quiere; if (n == 0 || fallas >= FallasMax) { cuida = null; return; } }
-                long t0 = Environment.TickCount64; string mal = null;
+                long t0 = Environment.TickCount64; string mal = null, mio = null;
                 try
                 {
                     string p = Environment.GetEnvironmentVariable("ROCOLA_RELLENO_PROGRAMA");
                     if (p == null)
                     {
                         if (!RocolaOsLetraIa.Procesador("/proc/cpuinfo")) mal = "este procesador no tiene AVX y FMA";
-                        else if ((p = RocolaOsLetraIa.Saca(RocolaOs.Run("rocola-xp"))) == null) mal = "este programa se compilo sin rocola-letra";
+                        else if ((p = RocolaOsLetraIa.Saca(RocolaOs.Run("rocola-relleno"))) == null) mal = "este programa se compilo sin rocola-letra"; else mio = p;   // (su copia: la IA saca y borra la suya)
                     }
                     if (mal == null)
                         using (Process x = new Process())
@@ -57,6 +58,7 @@ namespace Rocola
                             for (int i = 0; ; i++)
                                 try { x.Start(); break; }
                                 catch (Win32Exception ex) when (ex.NativeErrorCode == 26 && i < 5) { Thread.Sleep(50); }   // («Text file busy»: otro hilo lo esta abriendo recien escrito)
+                            if (mio != null) try { File.Delete(mio); } catch { }   // (lo que corre sigue corriendo)
                             try
                             {
                                 lock (cerrojo) { vivo = x; if (quiere != n) Mata(x); }

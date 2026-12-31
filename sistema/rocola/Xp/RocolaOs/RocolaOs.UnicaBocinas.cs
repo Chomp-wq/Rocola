@@ -43,6 +43,7 @@ namespace Rocola
             List<RocolaOsSalida> salidas = RocolaOs.SalidasDeSonido();
             int sel = 0;
             { string uso = RocolaOs.SalidaEnUso(salidas); for (int i = 0; i < salidas.Count; i++) if (salidas[i].Clave == uso) sel = i + 1; }
+            bool uno = RocolaOs.AjusteEntero(RocolaOsProcesadorParejo.Clave) == 3;   // (la 69: el paso de un solo nucleo, que solo se elige en la hoja «ruido»)
             string estado = null; bool estadoBien = false;
             int filas = Math.Min(salidas.Count, 8) + 1;
             Func<RocolaOsSalida> elegida = delegate
@@ -128,8 +129,8 @@ namespace Rocola
                     UnicaFilas.Botones(UnicaFilas.Boton("Tope…", () => u.Abre("tope")), UnicaFilas.Boton("Graves…", () => u.Abre("graves")))),
                 // (la 68: RocolaOs.ProcesadorParejo.cs) el ruido que salia al dejar de trabajar parejo el procesador
                 UnicaTarjeta.Nueva("RUIDO ELÉCTRICO", cNaranja, 0,
-                    UnicaFilas.Eleccion("Procesador despierto", "Quita el ruido que sale al usarla.", new[] { "No", "A medias", "Del todo", "Máximo" },
-                        () => Math.Min(3, RocolaOs.AjusteEntero(RocolaOsProcesadorParejo.Clave)), v => RocolaOs.PonAjuste(RocolaOsProcesadorParejo.Clave, v == 3 ? "4" : v.ToString(CultureInfo.InvariantCulture)),
+                    UnicaFilas.Eleccion("Procesador despierto", "Quita el ruido que sale al usarla.", new[] { "No", "A medias", "Del todo", uno ? "1 núcleo" : "Máximo" },
+                        () => Math.Min(3, RocolaOs.AjusteEntero(RocolaOsProcesadorParejo.Clave)), v => RocolaOs.PonAjuste(RocolaOsProcesadorParejo.Clave, v == 3 && !uno ? "4" : v.ToString(CultureInfo.InvariantCulture)),
                         fabrica: 0, clave: RocolaOsProcesadorParejo.Clave),
                     UnicaFilas.Botones(UnicaFilas.Boton("Comparar de oído y quitar el ruido…", () => u.Abre("ruido")))),
                 UnicaTarjeta.Nueva("PRUEBA DE BOCINAS", cNaranja, 1,

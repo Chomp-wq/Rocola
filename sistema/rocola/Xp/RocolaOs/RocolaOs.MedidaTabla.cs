@@ -477,6 +477,7 @@ namespace Rocola
                 Interlocked.Increment(ref Vueltas);
                 if (cual >= Permitidos) { RocolaOsMesaMedida.Suelta(); hayFondo[cual].WaitOne(30000); continue; }   // (los demas, solo con la rocola libre o, el segundo, con 4 nucleos o mas)
                 if (!cola.IsEmpty || colaMidiendo != 0) { lock (cerrojoPausa) { if (!cola.IsEmpty || colaMidiendo != 0) Monitor.Wait(cerrojoPausa, 1000); } continue; }   // (la cola va primero)
+                if (RocolaOsRuido.Comparando) { Thread.Sleep(500); continue; }   // (la 69: comparando el ruido de oido, el equipo quieto; la cola tiene su hilo)
                 if (RocolaOsLetraIa.Trabajando) { Thread.Sleep(500); continue; }   // (la 64: y la IA de la letra, unos segundos por cancion)
                 if (RocolaOsMedidaRapida.Pausada) { RocolaOsMedidaRapida.EsperaSiPausa(delegate { return parar; }); continue; }   // (la 55, MR: y la medida rapida antes)
                 Pedido p = null; Trozo t = null;

@@ -7,6 +7,8 @@ namespace Rocola
 {
     public partial class Form1
     {
+        // la pantalla pinta lo que puede (sin video, que la limita a proposito, y sin la ventana de ajustes)
+        internal bool RocolaOsPintaAlTope() { return gpuPanel != null && gpuMode != 0 && gpuPanel.ThrottleMs == 0 && !videoOn && !(lblConfig != null && lblConfig.Visible); }
         private UnicaHoja UnicaHojaRuido(UnicaCtx u)
         {
             Color cNaranja = Color.FromArgb(255, 196, 120), cAzul = Color.FromArgb(120, 190, 255);
@@ -39,9 +41,9 @@ namespace Rocola
                         UnicaFilas.Botones(
                             UnicaFilas.Boton("Dejar este", () => { int k = RocolaOsRuido.PasoAhora; RocolaOsRuido.Guarda(); quedo = "Listo, quedó el paso " + (k + 1) + ": " + RocolaOsRuido.Pasos[k].Nombre + "."; }, () => !RocolaOsRuido.Comparando),
                             UnicaFilas.Boton("Terminar sin cambiar", () => RocolaOsRuido.Compara(-1), () => !RocolaOsRuido.Comparando)),
-                        UnicaFilas.Texto(() => RocolaOsRuido.TarjetaNoPuede ? "La tarjeta lenta no alcanzó: volvió sola a su velocidad." : RocolaOsRelleno.NoSePudo ? "No se pudo ocupar el procesador en este equipo."
-                            : RocolaOsRuido.Problema.Length > 0 ? RocolaOsRuido.Problema : RocolaOsTemperatura.Caliente ? "El equipo está caliente: se suelta hasta que se enfríe." : "Comparar no guarda nada hasta «Dejar este».",
-                            () => RocolaOsRuido.TarjetaNoPuede || RocolaOsRelleno.NoSePudo || RocolaOsRuido.Problema.Length > 0 || RocolaOsTemperatura.Caliente ? UnicaLuz.Aviso : UnicaLuz.Ninguna)),
+                        UnicaFilas.Texto(() => RocolaOsRuido.TarjetaNoPuede ? "Así la pantalla iba lenta: se soltó sola lo que la frenaba." : RocolaOsRelleno.NoSePudo ? "No se pudo ocupar el procesador en este equipo."
+                            : RocolaOsRuido.Problema.Length > 0 ? RocolaOsRuido.Problema : RocolaOsRuido.Reposando ? "El equipo se calentó: descansa 20 minutos y vuelve solo." : "Comparar no guarda nada hasta «Dejar este».",
+                            () => RocolaOsRuido.TarjetaNoPuede || RocolaOsRelleno.NoSePudo || RocolaOsRuido.Problema.Length > 0 || RocolaOsRuido.Reposando ? UnicaLuz.Aviso : UnicaLuz.Ninguna)),
                     UnicaTarjeta.Nueva("LO DEMÁS QUE SUBE Y BAJA", cAzul, 1,
                         fila("Tarjeta de video", "Su velocidad cambia sola; fija hace menos ruido.", new[] { "Sola", "Lenta", "Rápida" }),
                         fila("Velocidad del procesador", "Más lento gasta menos corriente.", new[] { "Con turbo", "Sin turbo", "Más lento" })),

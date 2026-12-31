@@ -101,7 +101,7 @@ namespace Rocola
                 Claves = new[] { RocolaOsClave.Entero(Clave, 0, 0, 4, true, "0 = descansa como siempre; 1 = sin el reposo hondo; 2 = no se duerme nunca (consumo parejo, calienta algo mas); 3 = y un nucleo siempre ocupado; 4 = y todos"),
                     RocolaOsClave.Entero(RocolaOsRuido.ClaveTarjeta, 0, 0, 2, true, "el reloj de la tarjeta de video: 0 = sube y baja sola; 1 = fijo y lento; 2 = fijo y rapido"),
                     RocolaOsClave.Entero(RocolaOsRuido.ClaveFijo, 0, 0, 2, true, "la velocidad del procesador: 0 = con turbo; 1 = sin turbo; 2 = sin turbo y a unas tres cuartas partes") },
-                Latido = f => RocolaOsRuido.Late(),
+                Latido = f => { RocolaOsRuido.PintaAlTope = f.RocolaOsPintaAlTope(); RocolaOsRuido.Late(); },
                 Vivo = (f, sb) => sb.Append("procesador_despierto=").Append(Puesto).Append(" relleno=").Append(RocolaOsRelleno.Andando).Append(" tarjeta_fija=").Append(RocolaOsRuido.TarjetaPuesta).Append(" procesador_fijo=").Append(RocolaOsRuido.FijoPuesto).Append('\n'),
                 ParaAlCerrar = r => { Suelta(); RocolaOsRelleno.Cierra(); RocolaOsRuido.Cierra(); },
             });

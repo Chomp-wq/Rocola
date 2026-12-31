@@ -3,7 +3,9 @@
 // Radeon, el turbo del procesador y el enlace del disco. Todo por archivos de /sys, en un hilo de fondo. Lo que habia antes se guarda en RUN
 // (rocola-energia.txt): aunque la rocola se caiga, la siguiente lo devuelve. De fabrica no toca nada.
 // COMPARAR DE OIDO (la hoja «ruido» de Bocinas, RocolaOs.RuidoHoja.cs): cada paso pone una mezcla SIN guardarla; mientras, el repaso de la biblioteca espera.
-// Con la tarjeta lenta, si los cuadros se quedan abajo de 50 por segundo durante 15 s, vuelve sola a la de siempre hasta que se cambie el ajuste.
+// Con la tarjeta lenta, el procesador mas lento o los nucleos ocupados, si los cuadros se quedan abajo de 50 por segundo durante 15 s (sin video, sin la
+// ventana abierta y pasados 2 minutos de abrir), eso se suelta solo hasta que se cambie el ajuste. Tras calentarse el equipo, 20 minutos sin forzar nada: soltarlo y
+// volver cada poco seria justo lo que sube y baja.
 // Para las pruebas: ROCOLA_SYS_CPU, ROCOLA_SYS_DRM y ROCOLA_SYS_SCSI (las carpetas de /sys).
 using System;
 using System.Collections.Generic;
@@ -61,7 +63,9 @@ namespace Rocola
         }
 
         // ---------- el latido (1 s, hilo de la pantalla) ----------
-        private static long cuadros, cuadrosAntes, antesMs; private static int lentos, tarjetaAntes = -1; private static bool enganchado;
+        private static long cuadros, cuadrosAntes, antesMs; private static int lentos, mezclaAntes = -1; private static bool enganchado;
+        internal const long ReposoMs = 20 * 60000; private static long reposoHasta; private static readonly long naciMs = Environment.TickCount64;
+        internal static bool PintaAlTope; internal static bool Reposando { get { return reposoHasta != 0; } }
         private static volatile bool tarjetaNoPuede;
         internal static bool TarjetaNoPuede { get { return tarjetaNoPuede; } }
         internal static void Late() { Late(RocolaOsTemperatura.Caliente, Environment.TickCount64); }
@@ -72,10 +76,12 @@ namespace Rocola
             int k = PasoAhora;
             int d = k >= 0 ? Pasos[k].Despierto : RocolaOs.AjusteEntero(RocolaOsProcesadorParejo.Clave);
             int t = k >= 0 ? Pasos[k].Tarjeta : RocolaOs.AjusteEntero(ClaveTarjeta), f = k >= 0 ? Pasos[k].Fijo : RocolaOs.AjusteEntero(ClaveFijo);
+            if (caliente) reposoHasta = ahoraMs + ReposoMs; else if (reposoHasta != 0 && ahoraMs < reposoHasta) caliente = true; else reposoHasta = 0;
+            int q = d * 100 + t * 10 + f;
+            if (q != mezclaAntes) { mezclaAntes = q; tarjetaNoPuede = false; lentos = 0; }
+            if ((t == 1 || f == 2 || d >= 3) && !tarjetaNoPuede && PintaAlTope && (Comparando || Environment.TickCount64 - naciMs > 120000)) Vigila(ahoraMs); else { antesMs = 0; lentos = 0; }
+            if (tarjetaNoPuede) { if (t == 1) t = 0; if (f == 2) f = 1; d = Math.Min(d, 2); }
             RocolaOsProcesadorParejo.Mira(d, caliente, ahoraMs);
-            if (t != tarjetaAntes) { tarjetaAntes = t; tarjetaNoPuede = false; lentos = 0; }
-            if (t == 1 && !tarjetaNoPuede) Vigila(ahoraMs); else antesMs = 0;
-            if (tarjetaNoPuede) t = 0;
             if (caliente) { if (t == 2) t = 0; }   // (lo lento enfria: se queda)
             Pide(d > 0 || t > 0 || f > 0, t, f);
         }
@@ -94,7 +100,7 @@ namespace Rocola
                 if (lentos >= 15)
                 {
                     tarjetaNoPuede = true; lentos = 0;
-                    RocolaOs.Apunta(RocolaOsProcesadorParejo.Clave, "la tarjeta lenta no alcanza (" + porSeg.ToString("0", CultureInfo.InvariantCulture) + " cuadros por segundo): vuelve a la velocidad de siempre");
+                    RocolaOs.Apunta(RocolaOsProcesadorParejo.Clave, "la pantalla no alcanza (" + porSeg.ToString("0", CultureInfo.InvariantCulture) + " cuadros por segundo): se suelta lo que la frena");
                 }
             }
             else if (antesMs != 0) return;
@@ -127,7 +133,8 @@ namespace Rocola
             });
         }
         // al cerrar la rocola se queda como estaba el equipo (si solo se reabre, la siguiente lo vuelve a poner)
-        internal static void Cierra() { Volatile.Write(ref paso, -1); try { Pon(false, 0, 0); } catch { } }
+        internal static void Cierra() { Volatile.Write(ref paso, -1); lock (cerrojoSys) { try { Pon(false, 0, 0); } catch { } cerrado = true; } }
+        private static bool cerrado;   // (con cerrojoSys: lo que venia en camino ya no se pone)
 
         private static string Dir(string variable, string de) { return Environment.GetEnvironmentVariable(variable) ?? de; }
         private static string Lee(string a) { try { return File.ReadAllText(a).Trim(); } catch { return null; } }
@@ -142,6 +149,7 @@ namespace Rocola
         {
             lock (cerrojoSys)
             {
+                if (cerrado) return;
                 // lo que se quiere ahora: archivo -> valor
                 List<KeyValuePair<string, string>> l = new List<KeyValuePair<string, string>>();
                 string cpu = Dir("ROCOLA_SYS_CPU", "/sys/devices/system/cpu"), drm = Dir("ROCOLA_SYS_DRM", "/sys/class/drm"), scsi = Dir("ROCOLA_SYS_SCSI", "/sys/class/scsi_host");
@@ -207,7 +215,8 @@ namespace Rocola
             Compara(8); es(esta("low", "0", "2800000", M), "paso 9: y mas lento (2,8 GHz de 3,7)");
             es(RocolaOs.AjusteEntero(RocolaOsProcesadorParejo.Clave) == 0 && RocolaOs.AjusteEntero(ClaveTarjeta) == 0, "comparar no guarda nada");
             Late(true, 2000); es(espera(() => RocolaOsRelleno.Andando == 0) && esta("low", "0", "2800000", M), "caliente: se suelta el relleno; lo lento, que enfria, se queda");
-            Late(false, 3000); es(espera(() => RocolaOsRelleno.Andando > 0), "ya frio: vuelve");
+            Late(false, 3000); Thread.Sleep(300); es(RocolaOsRelleno.Andando == 0, "ya frio, pero hace un segundo: todavia no (iria y vendria)");
+            Late(false, 2001 + ReposoMs); es(espera(() => RocolaOsRelleno.Andando > 0), "20 minutos despues: vuelve");
             Compara(-1); es(esta("auto", "1", "3700000", S) && espera(() => RocolaOsRelleno.Andando == 0 && !File.Exists(Guardado)), "al salir sin guardar: todo como estaba");
             Compara(7); Guarda(); es(!Comparando && PasoGuardado() == 7 && esta("low", "0", "3700000", M), "«Dejar este»: queda guardado y puesto");
             Compara(3); OlvidoMs = -1; Late(false, 3500); es(!Comparando, "la hoja olvidada: vuelve sola lo guardado"); OlvidoMs = 600000;
@@ -215,7 +224,7 @@ namespace Rocola
             long t = 100000; antesMs = 0; lentos = 0; CuentaCuadros(0, t); for (int i = 1; i <= 14; i++) CuentaCuadros(i * 40, t + i * 1000);
             es(!TarjetaNoPuede, "14 s a 40 cuadros: todavia no"); CuentaCuadros(14 * 40 + 60, t + 15000);
             for (int i = 1; i <= 14; i++) CuentaCuadros(620 + i * 40, t + 15000 + i * 1000); es(!TarjetaNoPuede, "un segundo bueno en medio: cuenta de nuevo");
-            CuentaCuadros(620 + 15 * 40, t + 30000); es(TarjetaNoPuede, "15 s seguidos a 40: no alcanza"); Late(false, 4000); es(esta("auto", "0", "3700000", M), "y vuelve a su velocidad");
+            CuentaCuadros(620 + 15 * 40, t + 30000); es(TarjetaNoPuede, "15 s seguidos a 40: no alcanza"); Late(false, 4000); es(esta("auto", "0", "3700000", M) && RocolaOsProcesadorParejo.Puesto == 2 && espera(() => RocolaOsRelleno.Andando == 0), "y se suelta lo que frena, no lo demas");
             // una caida: otra rocola devuelve lo de antes
             RocolaOs.PonAjuste(RocolaOsProcesadorParejo.Clave, ""); RocolaOs.PonAjuste(ClaveTarjeta, ""); RocolaOs.PonAjuste(ClaveFijo, "");
             es(File.Exists(Guardado), "lo de antes esta apuntado en RUN"); lock (cerrojo) { pedido = hecho = -1; }
