@@ -262,6 +262,7 @@ Lo hecho, con números, en `HISTORIA.md` (29-12-2026). Entra con la compilación
 ## 9a0. De la 68 (31-12-2026)
 - **Que el dueño oiga «Procesador despierto»** (Bocinas) con «Medir tu música solo con la rocola libre» encendido otra vez: ¿quita el ruido «A medias» o hace falta «Del todo»? Según diga, de fábrica así. Mirar en la bitácora `[procesador_despierto] en el ultimo minuto: POLL… C1… C2…`, la temperatura y los cuadros (los dos núcleos del A4 comparten piezas: esperar girando puede quitarle algo al otro).
 
+- **CARGA PAREJA (el propósito del dueño, 30-12-2026):** tras oír «Procesador despierto», buscar lo que sube y baja: el dibujo de cada cuadro junto al sonido, la IA de la letra (20 a 27 s de procesador en 37 a 50 s, a ratos), la medida al empezar una canción, limpiezas de memoria. Medir con ventanas de 1 a 20 ms, no con promedios de una hora.
 - **Menos ruido con la ganancia:** en el bar «Volumen fijo de cada canción» está en -26 y «Tope de los picos» en -8 (de fábrica -18 y -1): la rocola sale 8 dB más baja y el amplificador lo compensa, y con él sube cualquier ruido que entre antes. Proponerle subir los dos 6 dB y bajar el amplificador lo mismo; antes ver `tecnica_curva_ref` (-26), que va con el nivel.
 - **Prueba que a veces no se cierra:** con la máquina llena, `--prueba-forma-medida` acaba bien (31) pero el proceso se queda parado al salir; igual en la 67 (7 de 16) que en la 68 (9 de 16). A solas, nunca. Ver si es el cierre del programa de dibujo (llvmpipe) o algo nuestro.
 
