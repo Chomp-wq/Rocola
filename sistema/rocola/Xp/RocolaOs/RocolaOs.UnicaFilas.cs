@@ -337,6 +337,7 @@ namespace Rocola
                     b.Relleno = d.Relleno ?? Color.FromArgb(40, 48, 90); b.Borde = d.Borde ?? Color.FromArgb(70, 82, 138); b.ForeColor = Color.White;
                     b.Click += delegate
                     {
+                        try { if (d.Gris != null && d.Gris()) return; } catch { }
                         try { if (d.Accion != null) d.Accion(); }
                         catch (Exception ex) { RocolaOs.Falla("ventana-unica", "el boton «" + d.Ahora + "»", ex); }
                         if (U != null) U.Refresca();
@@ -352,7 +353,12 @@ namespace Rocola
                     string t = Botones[i].Ahora ?? "";
                     bool gris = false; try { gris = Botones[i].Gris != null && Botones[i].Gris(); } catch { }
                     if (bs[i].Text != t) { bs[i].Text = t; bs[i].Name = "Unica:" + t; bs[i].Invalidate(); }   // (el nombre sigue al texto: «toca:Unica:<lo que dice el boton>»)
-                    if (bs[i].Enabled == gris) bs[i].Enabled = !gris;
+                    // (barrido 70) el que se apaga con el foco puesto (se acaba de pulsar) no se deshabilita todavia: el foco saltaba al mando de al lado y otro Enter
+                    // lo cambiaba («Leer la grabacion» encendia «Usar el retraso»). Se ve apagado y no hace nada; al irse el foco se deshabilita
+                    bool conFoco = gris && bs[i].Focused && bs[i].Enabled;
+                    Color letra = conFoco ? Color.FromArgb(96, 104, 128) : Color.White;
+                    if (bs[i].ForeColor != letra) { bs[i].ForeColor = letra; bs[i].Invalidate(); }
+                    if (bs[i].Enabled == gris && !conFoco) bs[i].Enabled = !gris;
                 }
             }
             internal override int AltoPara(int w) { ancho = w; return OcultaVista ? 0 : 32; }

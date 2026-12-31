@@ -379,7 +379,7 @@ namespace Rocola
         // Suena la prueba (y para la que sonara). Devuelve lo que hay que decir en la ventana.
         internal string ProbarBocinas(PruebaModo m)
         {
-            if (nowPlaying != null || videoOn) return "Hay musica sonando: la prueba es con la rocola callada.";
+            if (nowPlaying != null || videoOn) return "Hay música sonando: la prueba es con la rocola callada.";   // ROCOLA OS g4108: (XP) if (nowPlaying != null || videoOn) return "Hay musica sonando: la prueba es con la rocola callada."; — (barrido 70) con su acento
             ParaPruebaBocinas();
             PruebaBocinas p = new PruebaBocinas(m);
             IWavePlayer w = null;

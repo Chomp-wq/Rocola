@@ -796,7 +796,7 @@ namespace Rocola
             if (nuevo < 0 && elegido != null) nuevo = Math.Max(0, Math.Min(selAlbumIndex, r.Lista.Count - 1));
             if (nuevo < 0) nuevo = 0;
             selAlbumIndex = nuevo; page = nuevo / PageSize;
-            if (panelSongs != null && panelSongs.Visible) return;   // (dentro de un disco: al volver, XP pone la pared en su sitio)
+            // (barrido 70) tambien con un disco abierto: XP no rehace la pagina al volver, y el VERDE abria un disco distinto del que se veia
             mq = RocolaOsPgMide.ParteEmpieza();
             RefreshAlbums();
             RocolaOsPgMide.ParteAcaba("llego_refreshalbums", mq);
@@ -1233,7 +1233,7 @@ namespace Rocola
             int k = eleg != null && !m.Catalogo.ContainsKey(eleg) ? xp.IndexOf(eleg) : -1;
             if (k < 0) k = Math.Min(antes, Math.Max(0, xp.Count - 1));
             selAlbumIndex = k; page = k / PageSize;
-            if (panelSongs != null && !panelSongs.Visible) RefreshAlbums();
+            if (panelSongs != null) RefreshAlbums();   // (barrido 70: tambien con un disco abierto)
         }
 
         // ESCONDER UN DISCO (Spotify no lo tiene): se quita de las listas en memoria y no vuelve en la sesion; la eleccion no salta
@@ -1257,7 +1257,7 @@ namespace Rocola
                 if (e.Letra == currentLetter && selAlbumIndex > i && (selAlbumIndex - 1) / PageSize == page) selAlbumIndex--;
             }
             RocolaOsPgPublica();
-            if (panelSongs != null && !panelSongs.Visible && RocolaOsPgLetraSuya(currentLetter)) RefreshAlbums();
+            if (panelSongs != null && RocolaOsPgLetraSuya(currentLetter)) RefreshAlbums();   // (barrido 70: tambien con un disco abierto; el escondido suele ser ese)
         }
 
         // ================================================================= g45: las letras ============================================

@@ -124,6 +124,7 @@ namespace Rocola
             UnicaMando m = null;
             foreach (UnicaFila f in UnicaTodasLasFilas(this, new UnicaCtx { F = this })) if (f is UnicaMando x && C59Mando(x) == c.Mando) { m = x; break; }
             if (m == null) return p.No(409, "Ese ajuste ya no está aquí.");
+            string motivo = TelAjMotivoDe(m); if (motivo != null) return p.No(409, motivo);   // (barrido 70: en gris, como al ponerlo)
             int preguntas = C59Preguntas; bool quiso = false;
             telAjConfirma = (a, b2, c2) => { quiso = true; return false; };   // (nada se abre en la pantalla de la rocola)
             c59Regresando = true;

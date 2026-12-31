@@ -269,6 +269,8 @@ namespace Rocola
                 {
                     bVolver.Text = "‹ " + padreTitulo;
                     int w = TextoGdi.Mide(bVolver.Text, fBot).Width + 28;
+                    // (barrido 70) si el nombre de donde se viene no deja caber el titulo, «Atras» (el nombre sigue en el renglon de abajo)
+                    if (TextoGdi.Mide(titulo, lTit.Font).Width > AnchoTitulo(XPag + w + 12)) { bVolver.Text = "‹ Atrás"; w = TextoGdi.Mide(bVolver.Text, fBot).Width + 28; }
                     bVolver.SetBounds(XPag, YTitulo, w, 28); ((IPieza)bVolver).Caja.Visible = true; xt = XPag + w + 12;
                     lSub.Text = hojaActual != null && hojaActual.Subtitulo != null ? hojaActual.Subtitulo : "Esc o «‹ " + padreTitulo + "» para volver.";
                 }

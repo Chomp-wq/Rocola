@@ -525,6 +525,7 @@ async function ajManda(d){
   const q=d?Math.max(-10000,Math.min(10000,L.aj+d)):0,m=L.aj-q;if(d&&!m){avisa('Ya no se puede mover más.');return}
   vibra();ajVan++;const k=L.k0||L.lv;L.k0=k;L.aj=q;L.renglones.forEach(r=>{r[0]+=m/1000});ajVe();pinta();
   const j=await manda('api/c59/letra-ajuste',d?{ref:L.ref,d:d}:{ref:L.ref,normal:1});ajVan--;
+  if(!j)L.lv=-1;   /* sin red no se sabe si llegó: la letra se vuelve a pedir hasta que conteste (si no, se quedaba diciendo «La adelantaste») */
   if(D.letra!==L||ajVan)return;   /* (otra cancion, o vienen mas toques: vale la ultima respuesta) */
   if(j&&j.letra&&j.letra.ref==L.ref){D.letra=Object.assign(j.letra,j.letra.renglones.length==L.renglones.length?{k0:k}:{});D.letraEn=Date.now();pinta()}
   else cargaLetra()}

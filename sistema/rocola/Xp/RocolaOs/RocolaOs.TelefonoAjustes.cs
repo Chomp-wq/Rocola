@@ -195,6 +195,10 @@ namespace Rocola
             return b.Append('}').ToString();
         }
 
+        private static string TelAjMotivoDe(UnicaMando mando)
+        {
+            return TelAjMotivo(mando, mando is UnicaFilaInterruptor ? ((UnicaFilaInterruptor)mando).Motivo : mando is UnicaFilaInterruptorAviso ? ((UnicaFilaInterruptorAviso)mando).Motivo : mando is UnicaFilaDeslizador ? ((UnicaFilaDeslizador)mando).Motivo : mando is UnicaFilaEleccion ? ((UnicaFilaEleccion)mando).Motivo : null);
+        }
         private static string TelAjMotivo(UnicaFila f, Func<string> motivo)
         {
             string m = null;
@@ -486,7 +490,7 @@ namespace Rocola
                 UnicaMando mando = fila as UnicaMando;
                 if (mando == null || fila.Oculta || mando.Nombre != TelAjTx(q, "n")) { codigo = 409; mal = "Ese mando cambió. Vuelve a mirar."; return null; }
                 bool interruptor = mando is UnicaFilaInterruptor || mando is UnicaFilaInterruptorAviso;
-                string motivo = TelAjMotivo(mando, mando is UnicaFilaInterruptor ? ((UnicaFilaInterruptor)mando).Motivo : mando is UnicaFilaInterruptorAviso ? ((UnicaFilaInterruptorAviso)mando).Motivo : mando is UnicaFilaDeslizador ? ((UnicaFilaDeslizador)mando).Motivo : ((UnicaFilaEleccion)mando).Motivo);
+                string motivo = TelAjMotivoDe(mando);
                 if (motivo != null) { codigo = 409; mal = motivo; return null; }
                 int val = TelAjInt(q, "v", int.MinValue);
                 if (val == int.MinValue) { codigo = 400; mal = "Falta el valor."; return null; }

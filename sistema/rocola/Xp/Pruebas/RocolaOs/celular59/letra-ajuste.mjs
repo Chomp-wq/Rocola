@@ -51,4 +51,8 @@ for (const h of [560, 640]) { const [p, R] = await abre(R => { R.pos = R.oye = 9
   const sale = () => p.evaluate(() => { const a = document.querySelector('#letra .ver.s'), c = document.querySelector('#rl').getBoundingClientRect(); if (!a) return 'ninguno'; const r = a.getBoundingClientRect(); return r.top >= c.top - 1 && r.top + 24 <= c.bottom ? '' : [r.top, r.bottom, c.top, c.bottom].map(Math.round).join(' '); });
   await p.click('[data-a="la-abre"]'); await p.waitForTimeout(250); const a = await sale(); for (let i = 0; i < 20; i++) await p.click(tarde); await p.waitForTimeout(250); const b = await sale();
   si('360 x ' + h + ': al abrir y tras 20 toques, el renglón que se canta está a la vista', a === '' && b === '', [a, b]); await p.close(); }
+// (barrido 70) sin WiFi un momento: el toque no llego; al volver la red dice lo que hay en la rocola
+{ const [p, R] = await abre(); await p.click('[data-a="la-abre"]'); await p.route('**/api/**', r => r.abort()); await p.click(tarde); await p.waitForTimeout(1500);
+  await p.unroute('**/api/**'); await p.waitForFunction(() => /Como llegó de internet/.test(document.querySelector('.laj [role=status]')?.textContent || ''), null, { timeout: 12000 }).catch(() => {});
+  si('sin WiFi, el toque que no llegó no se queda como hecho', !R.letraAj && await dice(p) == 'Como llegó de internet', [R.letraAj, await dice(p)]); await p.close(); }
 await nav.close(); console.log('letra-ajuste: ' + bien + ' bien, ' + mal + ' mal'); process.exit(mal ? 1 : 0);

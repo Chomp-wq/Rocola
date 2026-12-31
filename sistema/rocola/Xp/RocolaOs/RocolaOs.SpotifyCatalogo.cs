@@ -1237,8 +1237,8 @@ namespace Rocola
                         if (!RocolaOsPortadaBytes.EsImagen(b, b.Length) || (p.Pista != null && (b[0] != 0xFF || b[1] != 0xD8))) throw new RocolaOsNoEsImagen();   // (la de una cancion, JPEG: asi la sirve el celular)
                         // (cada hilo con su archivo de paso: dos pedidos de la misma ruta -un reintento y uno nuevo- no se pisan)
                         string t = p.Ruta + ".t" + Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture);
-                        File.WriteAllBytes(t, b);
-                        File.Move(t, p.Ruta, true);
+                        try { File.WriteAllBytes(t, b); File.Move(t, p.Ruta, true); }
+                        catch { try { File.Delete(t); } catch { } throw; }   // (barrido 70) con /run lleno, la media portada no se queda ocupando
                         bien = true;
                         Interlocked.Increment(ref Bajadas);
                     }

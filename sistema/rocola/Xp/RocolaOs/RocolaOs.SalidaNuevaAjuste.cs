@@ -160,6 +160,7 @@ namespace Rocola
         internal void RocolaOsAjustePara()
         {
             Interlocked.Increment(ref rocolaOsAjusteGen);
+            if (rocolaOsAjusteArmando) RocolaOsAjusteDice = "Se paró.";   // (barrido 70: se quedaba en «Preparando la señal...»)
             SalidaNuevaPruebaSonido p = rocolaOsAjuste; rocolaOsAjuste = null;
             if (p != null && p.Sonando) { p.Para(); RocolaOsAjusteDice = "Se paró."; }
         }
