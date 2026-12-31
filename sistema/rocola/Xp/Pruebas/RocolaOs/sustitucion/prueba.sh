@@ -141,6 +141,7 @@ par() { awk -F'\t' -v r="$2" 'index($1, r) > 0 {print}' "$1/rocola_spotify_pares
 # los renglones de la tabla, sin la ruta: solo ids de Spotify, ISRC, numeros y «isrc»/«titulo»
 solo_numeros() { awk -F'\t' 'NR > 1 && $0 !~ /^#/ { for (i = 2; i <= NF; i++) if ($i !~ /^(-|-?[0-9.]+|[0-9A-Za-z]+|isrc|titulo)$/) { print "raro: " $i; bad=1 } } END { exit bad }' "$1/rocola_spotify_pares.txt"; }
 ROS=${ROS:-"ROCOLA_OS=spotify,calidad_spotify,calidad-prueba"}   # (2-12-2026: se puede dar desde fuera, p. ej. con medida_nueva para probar la medida de la sustituida)
+ROSM="$ROS"; case "$ROSM" in *medida_nueva*|ROCOLA_OS=1) ;; *) ROSM="$ROSM,medida_nueva" ;; esac   # (31-12-2026) corte y atasca van con horas fijas: sin medida_nueva las medidas nunca se leen y cada cancion espera 10 s
 sec() { echo "== $1"; }
 cuota() { local b k; b=$(grep -c ' /v1/search ' "$W/$1/api/peticiones.txt" 2>/dev/null); k=$(grep -c '/api/token' "$W/$1/api/peticiones.txt" 2>/dev/null)
   echo "   cuota de la escena $1: $(v1 $1) peticiones a /v1 (${b:-0} busquedas) y ${k:-0} de la llave"; }
@@ -271,7 +272,7 @@ fi
 if [[ " $partes " == *" corte "* ]]; then
   sec "corte (Spotify se corta a media cancion, con mas de 10 s sonados: tu MP3 sigue desde donde iba)"
   d=$(datos corte); apifalsa corte
-  abre corte "$d" "7:67" "9:pon relleno.mp3;9.5:pon 06 cortada.mp3;74:copia" 75 TERM $ROS SOLOIST_FALSO_GUION="42:corta"
+  abre corte "$d" "7:67" "9:pon relleno.mp3;9.5:pon 06 cortada.mp3;74:copia" 75 TERM $ROSM SOLOIST_FALSO_GUION="42:corta"
   fin; o="$W/corte"; f="$o/frec.txt"; b=$(bit "$d")
   grep -F '[calidad_spotify]' "$b" | sed 's/^[0-9-]* [0-9:]*  /   /'; cuota corte
   t770=$(oye "$f" 770); t240=$(oye "$f" 240); desde=$(sed -n 's/.*vuelve a tu MP3: 06 cortada.mp3 .*desde \([0-9.]*\) s.*/\1/p' "$b" | head -1)
@@ -380,7 +381,7 @@ fi
 if [[ " $partes " == *" atasca "* ]]; then
   sec "atasca (Soloist se queda en «buffering» sin mandar nada: a los 5 s tu MP3 desde donde iba, no a los 30; y la siguiente vez otra vez desde Spotify)"
   d=$(datos atasca); apifalsa atasca
-  abre atasca "$d" "7:67" "9:pon relleno.mp3;9.5:pon 06 cortada.mp3;70:pon 06 cortada.mp3;105:copia" 106 TERM $ROS SOLOIST_FALSO_GUION="42:atasca;56:sigue"
+  abre atasca "$d" "7:67" "9:pon relleno.mp3;9.5:pon 06 cortada.mp3;70:pon 06 cortada.mp3;105:copia" 106 TERM $ROSM SOLOIST_FALSO_GUION="42:atasca;56:sigue"
   fin; o="$W/atasca"; f="$o/frec.txt"; b=$(bit "$d")
   grep -F '[calidad_spotify]' "$b" | sed 's/^[0-9-]* [0-9:]*  /   /'; cuota atasca
   p240=$(primero "$f" 240)
