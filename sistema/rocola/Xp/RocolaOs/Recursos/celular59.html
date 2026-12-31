@@ -87,6 +87,10 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .cu{background:var(--t1);border-radius:18px;padding:13px 14px;min-height:84px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:9px;font-weight:650;text-align:left}.cu strong{font-size:34px;line-height:1;letter-spacing:-.03em}
 .ban{display:flex;gap:12px;align-items:center;border-radius:16px;padding:11px 13px;margin-top:8px;background:rgba(124,92,255,.2);width:100%;text-align:left}.ban.mal{background:rgba(255,90,82,.15)}.ban.ojo{background:rgba(124,92,255,.28);box-shadow:inset 0 0 0 1px var(--am)}
 .ver{font-size:27px;line-height:1.24;font-weight:800;letter-spacing:-.02em;margin:0 0 15px;opacity:.36;overflow-wrap:anywhere;transition:opacity .2s}.ver.s{opacity:1}.plana .ver{opacity:.95;font-size:22px}
+/* los dos botones para mover la letra */
+.laj{flex:none;position:relative;z-index:2}.laj .bt{margin-top:8px}.laj.ab .f b{font-size:17px;line-height:1.2}.laj .dos .bt{min-height:78px;font-weight:800;font-size:17px;line-height:1.15}.laj small{display:block;font-size:13.5px;font-weight:600;margin-top:4px;color:#fff;opacity:.9}.laj .ch{text-align:center;margin:6px 0 0}.laj button[disabled]{pointer-events:none}
+#v>.laj{position:sticky;bottom:-96px;margin:0 -16px;padding:6px 16px calc(14px + env(safe-area-inset-bottom));background:var(--fo);border-top:1px solid var(--bd)}
+@media (max-height:720px){.laj .ch{display:none}.laj .dos .bt{min-height:62px}}
 @media (orientation:landscape){.ver{font-size:34px}.plana .ver{font-size:24px}}
 .aur{position:absolute;left:0;right:0;bottom:0;height:170px;opacity:.45;pointer-events:none;width:100%}.aur path{stroke-width:1.6;fill:none}
 .hor{display:flex;align-items:flex-end;gap:5px;height:138px;margin-top:24px}.hor>div{flex:1;min-height:3px;border-radius:6px 6px 2px 2px;background:rgba(140,125,255,.36);position:relative}.hor .p{background:var(--ga)}.hor .p:before{content:attr(data-n);position:absolute;top:-21px;left:-12px;right:-12px;text-align:center;font-weight:750;font-size:14px}
@@ -231,7 +235,7 @@ function estado(j){
   E=j;co.p=co.o=0;EAt=Date.now()-(+j.hace||0);
   {const q=j.c59&&j.c59.enlazaQr;if(q){if(+q.listo&&q.que=='otro')D.listoQr=Date.now()+4000;if(q.que!='este'||!(+q.seg>0||+q.listo))D.pideEste=0}}
   const s=suena(),k=s?s.t+'|'+s.a:'';
-  if(k!==cancionAnt){cancionAnt=k;D.letra=null}
+  if(k!==cancionAnt){cancionAnt=k;D.letra=null;D.laj=0}
   else{const t=tiempo(),dp=ta&&t&&ta.pos!=null&&t.pos!=null?ta.pos-t.pos:0,o=oye(),d_o=oa!=null&&o!=null?oa-o:0,cp=Math.abs(dp)<2.5,cq=Math.abs(d_o)<1;
     if(clavada()){if(dp&&cp)fijaTiempo(ta,cq?oa:o)}else{co.en=Date.now();if(cp)co.p=dp;if(cq)co.o=d_o}}
   pinta()}
@@ -502,10 +506,27 @@ function letraHtml(s){
   else if(L.estado=='apagada')cuerpo=vacio('La letra de las canciones está apagada en los ajustes.');
   else if(L.estado!='si'||!L.renglones||!L.renglones.length)cuerpo=vacio('Esta canción no tiene letra.');
   else cuerpo=L.renglones.map((r,i)=>`<p class="ver" data-i="${i}">${esc(r[1])||'♪'}</p>`).join('')+'<div style="height:40vh"></div>';
-  return `<div id="letra" data-k="l" data-fijo="${esc(s?s.t:'')}|${L?L.estado:''}|${L&&L.renglones?L.renglones.length:0}|${L?L.lv:''}" class="${L&&(!+L.sincronizada||!(tiempo()&&tiempo().pos!=null))?'plana':''}" style="padding-top:22px">${cuerpo}</div>`}
+  return `<div id="letra" data-k="l" data-fijo="${esc(s?s.t:'')}|${L?L.estado:''}|${L&&L.renglones?L.renglones.length:0}|${L?L.k0||L.lv:''}" class="${L&&(!+L.sincronizada||!(tiempo()&&tiempo().pos!=null))?'plana':''}" style="padding-top:22px">${cuerpo}</div>`}
 V.letra=()=>{
   const s=suena();
-  return `<div class="f" data-k="c" style="gap:12px;min-height:62px">${volver}${poS(s,50)}<div class="e"><b class="ell" style="display:block;font-size:17px">${s?esc(s.t):'No suena nada'}</b><span class="pq ell" style="display:block">${quieta()?'En pausa':s?esc(s.a):''}</span></div></div>`+letraHtml(s)};
+  return `<div class="f" data-k="c" style="gap:12px;min-height:62px">${volver}${poS(s,50)}<div class="e"><b class="ell" style="display:block;font-size:17px">${s?esc(s.t):'No suena nada'}</b><span class="pq ell" style="display:block">${quieta()?'En pausa':s?esc(s.a):''}</span></div></div>`+letraHtml(s)+ajLetra(s)};
+/* LA LETRA A TIEMPO, A MANO (maqueta A, dos botones; solo el telefono del dueno). «aj»: los milisegundos que la rocola la tiene movida (mas: adelantada); sin «aj», esta letra no se puede mover.
+   Cada toque se ve al momento: los renglones de aqui se mueven ya y la rocola contesta con la letra como quedo */
+const ajDice=n=>{const a=Math.round(Math.abs(n)/500)/2;return !a?'Como llegó de internet':(n>0?'La adelantaste ':'La atrasaste ')+(a==.5?'medio segundo':a==1?'1 segundo':a+' segundos')};
+function ajLetra(s){
+  const L=D.letra;if(!s||esEnc()||!L||L.estado!='si'||!+L.sincronizada||L.aj==null)return'';
+  if(!D.laj)return `<div class="laj" data-k="laj"><button type="button" class="bt s" data-k="ab" data-a="la-abre">¿La letra no va a tiempo?</button></div>`;
+  const b=(d,t,u)=>`<button type="button" class="bt" data-k="d${d}" data-a="la-mueve" data-v="${d}"><span>${t}<small>${u}</small></span></button>`;
+  return `<div class="laj ab" data-k="laj"><div class="f" data-k="es"><b class="e" role="status">${ajDice(L.aj)}</b><button type="button" class="red" data-a="la-cierra" aria-label="Cerrar">${ic('x')}</button></div><div class="dos" data-k="do">${b(500,'La letra va tarde','Adelantarla un poco')}${b(-500,'La letra va adelantada','Atrasarla un poco')}</div><button type="button" class="bt s" data-k="no" data-a="la-normal"${+L.aj?'':' disabled'}>Regresar a normal</button><p class="ch" data-k="gu">Se guarda sola para esta canción.</p></div>`}
+let ajVan=0;
+async function ajManda(d){
+  const L=D.letra;if(!L||L.aj==null)return;
+  const q=d?Math.max(-10000,Math.min(10000,L.aj+d)):0,m=L.aj-q;if(d&&!m){avisa('Ya no se puede mover más.');return}
+  vibra();ajVan++;const k=L.k0||L.lv;L.k0=k;L.aj=q;L.renglones.forEach(r=>{r[0]+=m/1000});pinta();
+  const j=await manda('api/c59/letra-ajuste',d?{ref:L.ref,d:d}:{ref:L.ref,normal:1});ajVan--;
+  if(D.letra!==L||ajVan)return;   /* (otra cancion, o vienen mas toques: vale la ultima respuesta) */
+  if(j&&j.letra&&j.letra.ref==L.ref){D.letra=Object.assign(j.letra,j.letra.renglones.length==L.renglones.length?{k0:k}:{});D.letraEn=Date.now();pinta()}
+  else cargaLetra()}
 function letraSigue(){
   const L=D.letra;if(!L||!+L.sincronizada||!L.renglones)return;
   const o=oye();if(o==null)return;
@@ -555,7 +576,7 @@ V.rep=x=>{
   const tit=g=>`<div class="e"><div class="${g?'tit':'n2'}"${g?'':' style="font-size:18px"'}>${s?esc(s.t):'No suena nada'}</div><div class="pq${g?'':pa?' pz':' ell'}"${g?' style="font-size:17px"':''}>${sub}</div></div>`;
   let h=`<div class="rh" data-k="rh">${m=='tapa'?'<div class="e"></div>':poS(s,60)+tit(0)}<button type="button" class="red" data-a="rep-baja" aria-label="Cerrar">${ic('cae')}</button></div>`;
   if(m=='tapa')h+=`<div class="rm" data-k="rm-tapa"><div class="rg${pa?' qu':''}">${poS(s,0,'',1)}</div><div class="f" style="flex:none;margin-top:14px">${tit(1)}</div></div>`;
-  else if(m=='letra')h+=`<div class="rm" data-k="rm-letra"><div class="rl" id="rl">${letraHtml(s)}</div></div>`;
+  else if(m=='letra')h+=`<div class="rm" data-k="rm-letra"><div class="rl" id="rl">${letraHtml(s)}</div>${ajLetra(s)}</div>`;
   else h+=`<div class="rm" data-k="rm-fila">${tresHtml()}<div class="f rt"><h2 class="e">A continuación</h2><span class="pq num">${n} ${n==1?'canción':'canciones'}${min?' · '+min+' min':''}</span></div><div class="rl" id="rl">${silencioHtml()}${filaHtml(p,q)}${infHtml(c.inf,p)}</div></div>`;
   h+=`<div class="rb" data-k="rb">${barraCancion(s)}</div>`;
   if(p)h+=`<div class="con rc" data-k="con"><button type="button" data-k="reg" data-a="regresar" aria-label="Regresar"${p.regresa?'':' class="off" aria-disabled="true"'}><b>${ic('reg')}</b></button><button type="button" data-k="pau" data-a="pausa" class="gd${pa==null?' off':''}" aria-label="${pa?'Seguir':'Pausar'}"${pa==null?' aria-disabled="true"':''}><b>${ic(pa?'seg':'pau')}</b></button><button type="button" data-k="sal" data-a="saltar" aria-label="Saltar"${p.salta?'':' class="off" aria-disabled="true"'}><b>${ic('sal')}</b></button></div>`;
@@ -1140,6 +1161,10 @@ const A={
   'esc-devuelve':async el=>{const d=el.dataset;await manda('api/dueno/devolver',{t:d.t,r:d.r});escCarga()},
   tipo:el=>{S.tipo=el.dataset.v;S.ambos=false;if(S.q.trim().length>=2){S.r=null;busca(0)}else pinta()},
   'ver-tuyas':()=>{S.ambos=true;pinta()},
+  'la-abre':()=>{D.laj=1;enLetra=-1;pinta()},
+  'la-cierra':()=>{D.laj=0;pinta()},
+  'la-mueve':el=>ajManda(+el.dataset.v),
+  'la-normal':()=>ajManda(0),
   'mas-res':()=>{S.ambos=true;busca(0,(S.r.local||[]).length)},
   borra:()=>{const q=$('#q');q.value='';escrito('');q.focus()},
   rec:el=>{const v=el.dataset.v,q=$('#q');q.value=v;S.q=v;S.r=null;busca(0)},

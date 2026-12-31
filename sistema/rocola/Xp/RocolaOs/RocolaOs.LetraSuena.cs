@@ -101,7 +101,8 @@ namespace Rocola
         internal static bool Va { get { return RocolaOs.Activo && RocolaOs.Encendida(Clave) && RocolaOs.AjusteSiNo(Clave); } }
         internal static volatile bool SeApago;   // (la fila la apago: aunque se encienda antes del siguiente latido, hay que soltar y pedir todo otra vez)
         internal static void Pon(bool v) { RocolaOs.PonAjuste(Clave, v ? "1" : "0"); if (!v) SeApago = true; }
-        internal static RocolaOsLetra Actual { get { return Volatile.Read(ref actual); } }
+        internal static RocolaOsLetra Cruda { get { return Volatile.Read(ref actual); } }   // (la que llego o la alineada: con ella trabaja quien la cambia)
+        internal static RocolaOsLetra Actual { get { return RocolaOsLetraAjuste.Aplica(Volatile.Read(ref actual)); } }   // la que se ve: con lo que el dueno la movio desde su celular
         // (d60) ¿aun se busca? (30 s como mucho). Antes bastaba que sonara: el celular decia «Buscando la letra…» toda la cancion si no habia letra
         internal static bool EnBusca { get { long d = Volatile.Read(ref buscaDesde); return d != 0 && Environment.TickCount64 - d < 30000; } }
         internal static bool Buscando(string ruta) { return Volatile.Read(ref pidiendo) == ruta && EnBusca; }   // (la 59) la letra en el celular: ¿aun se esta buscando?
@@ -140,20 +141,21 @@ namespace Rocola
             }
         }
         // (la 64, el celular) sube cada vez que la letra de lo que suena cambia: el telefono la vuelve a pedir
-        private static RocolaOsLetra contada; private static int cambios;
-        internal static int Cambios { get { lock (cerrojo) { if (!ReferenceEquals(actual, contada)) { contada = actual; cambios++; } return cambios; } } }
+        private static RocolaOsLetra contada; private static int cambios, contadoAjuste;
+        internal static int Cambios { get { lock (cerrojo) { int aj = RocolaOsLetraAjuste.Version; if (!ReferenceEquals(actual, contada) || aj != contadoAjuste) { contada = actual; contadoAjuste = aj; cambios++; } return cambios; } } }
         internal static void PonEnMemoria(string ruta, RocolaOsLetra l) { lock (cerrojo) { if (!cache.ContainsKey(ruta)) orden.Enqueue(ruta); cache[ruta] = l; } }   // (las pruebas)
         internal static void Mira(string ruta, double pos)
         {
             bool empezoOtraVez = false;
             if (Volatile.Read(ref pidiendo) == ruta) { empezoOtraVez = pos < Volatile.Read(ref posAhora) - 3; Volatile.Write(ref posAhora, pos); Volatile.Write(ref posCuando, Environment.TickCount64); }
-            RocolaOsLetra l = Actual;
+            RocolaOsLetra l = Cruda;
             if (l == null || l.Ruta != ruta) { if (Verso != null) Volatile.Write(ref verso, null); return; }
             // (la 64) la misma otra vez (repetir, regresar): la mezcla traia los versos de antes del cambio con los tiempos viejos
             if (empezoOtraVez && l.Entera != null) lock (cerrojo) { if (ReferenceEquals(actual, l)) { Volatile.Write(ref actual, l.Entera); l = actual; } }
             // (la 55) la letra alineada con la voz: apagado el interruptor, vuelve la de LRCLIB al momento; encendido con la cancion ya sonando, se pide
             RocolaOsLetra la = RocolaOsLetraAlinea.Revisa(l);
-            if (!ReferenceEquals(la, l)) { lock (cerrojo) { if (ReferenceEquals(Volatile.Read(ref actual), l)) Volatile.Write(ref actual, la); } l = Actual; if (l == null || l.Ruta != ruta) return; }
+            if (!ReferenceEquals(la, l)) { lock (cerrojo) { if (ReferenceEquals(Volatile.Read(ref actual), l)) Volatile.Write(ref actual, la); } l = Cruda; if (l == null || l.Ruta != ruta) return; }
+            l = RocolaOsLetraAjuste.Aplica(l);
             RocolaOsLetraVerso v = Verso;
             if (v != null && v.Letra == l && v.Indice == l.En(pos, out _)) return;   // (el mismo verso: la misma foto)
             Volatile.Write(ref verso, new RocolaOsLetraVerso(l, pos));
@@ -265,7 +267,7 @@ namespace Rocola
                 if (p.Duracion > 0) cache[p.Ruta] = m;   // (d60: sin saber cuanto dura no se guarda; mira Busca)
             }
             if (p.Duracion > 0) ARun(m, p.Ruta);
-            if (Volatile.Read(ref pidiendo) != p.Ruta || !SePuedeCambiar(Actual, m, Volatile.Read(ref posAhora))) return;
+            if (Volatile.Read(ref pidiendo) != p.Ruta || !SePuedeCambiar(Cruda, m, Volatile.Read(ref posAhora))) return;
             Pon(p, m);
         }
         // ¿se puede cambiar la que se ve? si no hay ninguna, si; una sin tiempos, solo al principio; con tiempos, antes del primer verso de las dos (la
