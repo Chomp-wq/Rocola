@@ -34,7 +34,8 @@ namespace Rocola
         {
             PlayItem n = nowPlaying;
             // (barrido 70) y ya no se guarda como «sonando»: por un segundo quedaba escrita con su credito devuelto, y un apagon ahi la tocaba otra vez, gratis
-            if (n != null && n.Song != null && uri != null && string.Equals(n.Song.Path, uri, StringComparison.Ordinal)) rocolaOsSpDevueltaYa = n;
+            if (n != null && n.Song != null && uri != null && string.Equals(n.Song.Path, uri, StringComparison.Ordinal)
+                && !(reader is RocolaOsFuenteSpotify f && f.FinMotivo == 0 && !f.Terminada)) rocolaOsSpDevueltaYa = n;   // (la misma, pagada dos veces seguidas: si la segunda suena bien, la que volvio fue la primera)
             if (reader == null && n != null && n.Song != null && uri != null && string.Equals(n.Song.Path, uri, StringComparison.Ordinal)) rocolaOsDevueltaDe = n;
         }
 

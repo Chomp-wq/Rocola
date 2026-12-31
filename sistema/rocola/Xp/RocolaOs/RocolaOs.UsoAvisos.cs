@@ -20,11 +20,12 @@ namespace Rocola
             bool va = RocolaOsUso.Avisos;
             AvisoMs = va ? RocolaOsAvisoLargoMs : RocolaOsAvisoCortoMs;
             SKBitmap portada = rocolaOsAvisoPortada; rocolaOsAvisoPortada = null;
+            RocolaOsAvisoRecuerda(tipo, tit, det, portada);
             if (!va || attractOn || videoFull) return;
             try
             {
                 // (con el letrero «Resultados de ...» a la vista, sobre el renglon de la busqueda: mas abajo lo tapaba)
-                if (searchOpen) { aviso.Y = (float)Math.Round(ClientSize.Height * (searchOverlay != null && searchOverlay.RocolaOsSugLineaVisible() ? 26f : 104f) / 1024f); return; }
+                if (searchOpen) { aviso.Y = (float)Math.Round(ClientSize.Height * (RocolaOsAvisoSitio() == 2 ? 26f : 104f) / 1024f); return; }
                 if (panelSongs == null || panelSongs.Visible || letterBar == null || !letterBar.Visible || letterBar.Top < 40) return;
                 int der = borde - 9;
                 int izq = ayudaView != null && ayudaView.Visible ? ayudaView.Left + ayudaView.Width + 8 : ClientSize.Width / 2;
@@ -38,6 +39,49 @@ namespace Rocola
                 aviso.X = der - bmp.Width; aviso.Y = Math.Max(1, (letterBar.Top - bmp.Height) / 2);
             }
             catch (Exception ex) { RocolaOs.Falla(RocolaOsUso.F, "colocar el aviso", ex); }
+        }
+
+        // (la 70) EL AVISO SIGUE A LA PANTALLA. Se colocaba una sola vez: al pedir en un disco y regresar a la pared antes de 5 s (lo mas comun) se quedaba
+        // en el sitio del disco, encima de las letras. Al cambiar de sitio se hornea otra vez donde va ahora, sin volver a entrar ni durar mas.
+        private TipoAviso avTipo; private string avTit, avDet; private int avSitio = -1; private bool avAncho, avRehace; private SKBitmap avPortada;
+        // 0 la pared, 1 un disco, 2 el buscador con renglones o filtros donde iria el aviso, 3 el buscador sin ellos, 4 la pared de un artista (sin letras)
+        private int RocolaOsAvisoSitio()
+        {
+            if (searchOpen) return searchOverlay != null && (searchOverlay.RocolaOsSugLineaVisible() || searchOverlay.RocolaOsF65Puestos) ? 2 : 3;
+            return panelSongs == null || panelSongs.Visible ? 1 : RocolaOsParedSinLetras(currentLetter) ? 4 : 0;
+        }
+        private void RocolaOsAvisoRecuerda(TipoAviso tipo, string tit, string det, SKBitmap portada)
+        {
+            avSitio = RocolaOsAvisoSitio();
+            if (avRehace) return;
+            avTipo = tipo; avTit = tit; avDet = det; avAncho = avisoAnchoLibre;
+            if (avPortada != null) { avPortada.Dispose(); avPortada = null; }
+            if (portada == null) return;
+            try
+            {   // una copia chica y propia: la de la memoria de portadas se puede soltar antes de que el aviso se vaya
+                float lado = Math.Min(portada.Width, portada.Height);
+                avPortada = Mapas.Nuevo(64, 64);
+                using (SKCanvas g = new SKCanvas(avPortada)) Imagenes.Pinta(g, portada, SKRect.Create((portada.Width - lado) * .5f, (portada.Height - lado) * .5f, lado, lado), SKRect.Create(0, 0, 64, 64), Filtro.Bilineal);
+            }
+            catch { avPortada = null; }
+        }
+        // g4109 (BuildAvisoState, cada cuadro: sin aviso, una sola pregunta)
+        private void RocolaOsAvisoSigue()
+        {
+            if (!aviso.Has || avTit == null || !RocolaOsUso.Avisos || attractOn || videoFull || RocolaOsAvisoSitio() == avSitio) return;
+            double desde = aviso.Desde;
+            if (AvisoMs - (GpuPanel.AhoraMs() - desde) < 400) { avSitio = RocolaOsAvisoSitio(); return; }   // (ya se va)
+            bool ancho = avisoAnchoLibre; avRehace = true;
+            try
+            {
+                avisoAnchoLibre = avAncho;
+                if (avPortada != null) { rocolaOsFvPortada = avPortada; rocolaOsFvPortadaTit = avTit; }
+                PreparaAvisoPropio(avTipo, avTit, avDet);
+                HorneaAviso("", Color.Empty);
+                aviso.Desde = desde;
+            }
+            catch (Exception ex) { avSitio = RocolaOsAvisoSitio(); RocolaOs.Falla(RocolaOsUso.F, "mover el aviso", ex); }
+            finally { avRehace = false; avisoAnchoLibre = ancho; }
         }
 
         // el aviso, con a lo mucho 'anchoMax' x 'altoMax': el renglon de abajo se parte por « · » si cabe en dos, y la letra baja si hace falta

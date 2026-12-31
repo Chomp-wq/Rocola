@@ -198,7 +198,7 @@ namespace Rocola
         }
         private GpuAviso BuildAvisoState()
         {
-            if (aviso.Has && GpuPanel.AhoraMs() - aviso.Desde > AvisoMs + 40) aviso.Has = false;
+            if (aviso.Has && GpuPanel.AhoraMs() - aviso.Desde > AvisoMs + 40) aviso.Has = false; RocolaOsAvisoSigue();   // ROCOLA OS g4109: (XP) if (aviso.Has && GpuPanel.AhoraMs() - aviso.Desde > AvisoMs + 40) aviso.Has = false; — (la 70) al cambiar de pantalla, el aviso va a su sitio en la nueva (RocolaOs/RocolaOs.UsoAvisos.cs)
             return aviso;
         }
         // Ancho: un 40 % de la pantalla, entre 360 y 560 px, o menos si el texto es corto. Alto: lo que pidan los renglones.

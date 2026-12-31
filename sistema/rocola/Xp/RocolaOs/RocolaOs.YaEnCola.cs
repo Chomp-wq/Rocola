@@ -92,12 +92,12 @@ namespace Rocola
             string t, d; YaEnColaTexto(yaEnColaLugar, yaEnColaSeg, out t, out d);
             Color ambar = Color.FromArgb(200, 130, 35);
             PlayItem it = yaEnColaPend;
-            if (!buscador && AvisoClaro())
+            if (AvisoClaro())   // (la 70) tambien en el buscador: en un solo renglon se partia por «otra vez: » y se perdia que boton apretar
             {   // el aviso de dos renglones con la portada del disco en el sitio del icono (f32-a.png; la portada, como el aviso de FV1)
                 PreparaAvisoPropio(TipoAviso.Cuidado, t, d);
                 try { rocolaOsFvPortada = (it != null && it.Disc != null) ? LoadCoverAsync(it.Disc) : null; rocolaOsFvPortadaTit = rocolaOsFvPortada != null ? t : null; } catch { rocolaOsFvPortada = null; rocolaOsFvPortadaTit = null; }
                 avisoAnchoLibre = true;
-                try { ShowToast(t, ambar); } finally { avisoAnchoLibre = false; }
+                try { if (buscador) ShowSearchToast(t, false); else ShowToast(t, ambar); } finally { avisoAnchoLibre = false; }
             }
             else if (buscador) ShowSearchToast(t + " · " + d, false);   // el letrero del buscador, de un renglon
             else ShowToast(t + " · " + d, ambar);                       // sin avisos claros, el letrero de un renglon de XP

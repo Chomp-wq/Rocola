@@ -40,7 +40,7 @@ namespace Rocola
             for (int i = 0; i < t.Length; i++)
             {
                 bool e; string s = ix.Despega(t[i], i == t.Length - 1, out e);
-                if (s != null) { t[i] = s; cambio = true; if (!e) entero = false; }
+                if (s != null) { t[i] = s; cambio = true; if (!e || t.Length > 1) entero = false; }   // (la 70) con varias palabras, a Spotify como se escribio: «ramon ayala» se iba como «ram on ayala» si «Ram On» esta en la musica
             }
             string sale = cambio ? string.Join(" ", t) : limpio;
             Volatile.Write(ref visto, new Visto { Ix = ix, Texto = limpio, Sale = sale, Entero = entero });

@@ -184,6 +184,13 @@ namespace Rocola
                 si("(la 70) ... ni se guarda como «sonando» (un apagon ahi la tocaba otra vez, gratis)", !f.RocolaOsCasaSeGuarda(sp) && f.RocolaOsCasaSeGuarda(abre));
                 f.nowPlaying = abre; bool otra70 = f.RocolaOsCasaSeGuarda(abre); f.nowPlaying = sp;
                 si("(la 70) ... y en cuanto suena otra, la marca se quita", otra70 && f.RocolaOsCasaSeGuarda(sp));
+                {   // (la 70) la misma pagada dos veces seguidas: la devolucion de la primera llega cuando la segunda ya suena bien (su lector vive)
+                    IAudioSource lectorAntes = f.reader; f.rocolaOsSpDevueltaYa = null;
+                    f.reader = (IAudioSource)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(RocolaOsFuenteSpotify));
+                    f.RocolaOsSpotifyYaDevuelta(sp.Song.Path); bool sigue = f.RocolaOsCasaSeGuarda(sp); f.reader = lectorAntes;
+                    f.RocolaOsSpotifyYaDevuelta(sp.Song.Path); bool sinLector = f.RocolaOsCasaSeGuarda(sp); f.rocolaOsSpDevueltaYa = null; f.rocolaOsDevueltaDe = null;
+                    si("(la 70) ... la misma otra vez, sonando bien: esa si se guarda", sigue && !sinLector);
+                }
                 RocolaOsSpotifyPista quita; RocolaOsSpotify.Pistas.TryRemove(sp.Song.Path, out quita);
                 f.nowPlaying = deTel; bool t1 = f.TfSaltaDevuelve(deTel, null);
                 f.nowPlaying = noDev; bool t2 = f.TfSaltaDevuelve(noDev, null);

@@ -776,7 +776,7 @@ namespace Rocola
             for (int i = rocolaOsPgListas.Count - 1; i >= 0; i--) if (rocolaOsPgListas[i].Letra == l) { vieja = rocolaOsPgListas[i]; rocolaOsPgListas.RemoveAt(i); }
             List<Album> antes = vieja != null ? vieja.Lista : null;
             if (mirando && antes == null && !byLetter.TryGetValue(l, out antes)) antes = null;
-            Album elegido = mirando && antes != null && selAlbumIndex > 0 && selAlbumIndex < antes.Count ? antes[selAlbumIndex] : null;
+            Album elegido = mirando && antes != null && (selAlbumIndex > 0 || (selAlbumIndex == 0 && panelSongs != null && panelSongs.Visible)) && selAlbumIndex < antes.Count ? antes[selAlbumIndex] : null;
             rocolaOsPgListas.Add(r);
             while (rocolaOsPgListas.Count > RocolaOsPgListasEnMemoria)
             {
@@ -1230,6 +1230,7 @@ namespace Rocola
             if (m == null) return;
             List<Album> xp;
             if (!byLetter.TryGetValue(currentLetter, out xp) || xp == null) xp = new List<Album>();
+            if (xp.Count == 0 && GotoLetter(1, true)) { page = 0; selAlbumIndex = 0; if (panelSongs != null) RefreshAlbums(); return; }   // (la 70) la letra solo tenia discos del catalogo: a la siguiente que hay
             int k = eleg != null && !m.Catalogo.ContainsKey(eleg) ? xp.IndexOf(eleg) : -1;
             if (k < 0) k = Math.Min(antes, Math.Max(0, xp.Count - 1));
             selAlbumIndex = k; page = k / PageSize;

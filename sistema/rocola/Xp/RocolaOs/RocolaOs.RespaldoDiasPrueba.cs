@@ -72,6 +72,13 @@ namespace Rocola
             // (barrido 70) sin hora (la pila muerta) no se borra ninguna; con hora, las que tocan
             RocolaOsRespaldoDias.Ahora = () => new DateTime(2000, 1, 1, 0, 5, 0);
             Si("con el reloj en el ano 2000 no se borra ningun respaldo", !RocolaOs.Activo || RocolaOsRespaldoDias.Poda(raiz) == 0);
+            if (RocolaOs.Activo)
+            {   // (la 70) meses sin hora: una copia por arranque; se queda en 20 y las que tienen fecha buena no se tocan
+                List<string> malas = new List<string>(); for (int i = 0; i < 25; i++) malas.Add(Copia(raiz, new DateTime(2000, 1, 1, 0, 0, 0).AddMinutes(i), "rocola_config.txt", Txt("a")));
+                int antes = RocolaOsRespaldoDias.Validas(raiz).Count, van = RocolaOsRespaldoDias.Poda(raiz);
+                Si("sin hora y con " + antes + " copias: se queda en 20, con la de ahora y todas las de fecha buena (" + van + ")", RocolaOsRespaldoDias.Validas(raiz).Count == 20 && Directory.Exists(malas[24]) && deben.TrueForAll(Directory.Exists) && sobran.TrueForAll(Directory.Exists));
+                foreach (string m in malas) if (Directory.Exists(m)) Directory.Delete(m, true);
+            }
             RocolaOsRespaldoDias.Ahora = () => DateTime.Now;
             int q = RocolaOsRespaldoDias.Poda(raiz);
             Si("se borran " + sobran.Count + ": la segunda de un dia, y las de antes de los 7 dias con respaldo (" + q + ")", q == sobran.Count && sobran.TrueForAll(d => !Directory.Exists(d)));

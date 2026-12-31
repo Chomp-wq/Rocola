@@ -27,7 +27,7 @@ namespace Rocola
     internal static class RocolaOsRespaldoDias
     {
         internal const int Recientes = 3;   // como XP
-        internal const int Dias = 7;
+        internal const int Dias = 7, SinHoraMax = 20;
 
         internal sealed class Copia { internal string Ruta; internal DateTime Dia, Escrita; }
 
@@ -66,8 +66,14 @@ namespace Rocola
         internal static int Poda(string raiz)
         {
             // (barrido 70) con el reloj sin hora (la pila muerta: el ano 2000) la copia recien hecha es «la mas vieja» y se borraba: no se borra nada hasta que haya hora
-            if (RocolaOs.Activo && !Form1.RocolaOsRelojCreible(Ahora())) return 0;
+            DateTime hoy = Ahora(); bool sinHora = RocolaOs.Activo && !Form1.RocolaOsRelojCreible(hoy);
             List<Copia> l = Validas(raiz);
+            if (sinHora)
+            {   // ... salvo si ya son muchas (una por arranque, meses sin hora): sobran las mas viejas de las hechas SIN hora; las 3 ultimas de esas y todas las que tienen fecha buena se quedan
+                List<Copia> sin = l.FindAll(c => !Form1.RocolaOsRelojCreible(c.Escrita)); int fuera = 0;
+                for (int i = sin.Count - 1; i >= Recientes && l.Count - fuera > SinHoraMax; i--) try { Directory.Delete(sin[i].Ruta, true); fuera++; } catch { }
+                return fuera;
+            }
             HashSet<DateTime> dias = new HashSet<DateTime>();
             int quitadas = 0;
             for (int i = 0; i < l.Count; i++)

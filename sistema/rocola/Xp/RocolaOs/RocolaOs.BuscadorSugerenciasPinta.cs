@@ -63,7 +63,7 @@ namespace Rocola
                 long h = 0;
                 if (s != null) h = Mix(h, s.Id);
                 h = Mix(h, EnSug); h = Mix(h, SelSug);
-                h = Mix(h, CartasTotales() > 0);                       // («Ya esta escrito completo» o «Nada parecido»)
+                h = Mix(h, RocolaOsSugVacio());                       // («Ya esta escrito completo» o «Nada parecido»)
                 h = Mix(h, f.RocolaOsBuscador2Mando);                  // (la linea «Resultados de» solo sale con los resultados del motor nuevo)
                 return h;
             }
@@ -237,8 +237,8 @@ namespace Rocola
                 if (m.Filas.Length == 0)
                 {
                     pincelS.Color = Color.FromArgb(127, 141, 189).Sk();
-                    string t = CartasTotales() > 0 ? "Ya está escrito completo." : "Nada parecido. Prueba con menos letras.";
-                    Renglon(g, ajuste, copia, medio, t, sgVacio, Color.FromArgb(204, 216, 247), pn.X, pn.Y + (22f + 10f + 8f) * k, pn.Width);
+                    int va = RocolaOsSugVacio(); string t = va == 1 ? "Ya está escrito completo." : va == 2 ? "" : "Nada parecido. Prueba con menos letras.";
+                    if (t.Length > 0) Renglon(g, ajuste, copia, medio, t, sgVacio, Color.FromArgb(204, 216, 247), pn.X, pn.Y + (22f + 10f + 8f) * k, pn.Width);
                     RocolaOsSugerencias.MideDibujo(t0);
                     return;
                 }
@@ -246,6 +246,17 @@ namespace Rocola
                 for (int i = 0; i < m.Filas.Length; i++) if (!(EnSug && i == SelSug)) DibujaSugFila(g, suave, ajuste, copia, filtro, medio, m, i, false, qn, k);
                 if (EnSug && SelSug >= 0 && SelSug < m.Filas.Length) DibujaSugFila(g, suave, ajuste, copia, filtro, medio, m, SelSug, true, qn, k);
                 RocolaOsSugerencias.MideDibujo(t0);
+            }
+            // (la 70) sin renglones que ofrecer: 0 no hay nada, 1 lo escrito ES el nombre de la primera tarjeta, 2 hay tarjetas pero no es eso (antes decia «Ya está escrito
+            // completo» con «interm», y quien no acaba de escribir creia que ya). Se recuerda por lo escrito y la primera tarjeta: esto se pregunta cada cuadro
+            private string sugVacioQ; private SearchItem sugVacioR; private int sugVacioDa;
+            private int RocolaOsSugVacio()
+            {
+                if (CartasTotales() <= 0) return 0;
+                SearchItem r = Results != null && Results.Count > 0 ? Results[0] : null; string q = Query ?? "";
+                if (r == null || r.Kind == RocolaOsSpKindEspera) return 2;
+                if (!ReferenceEquals(r, sugVacioR) || !string.Equals(q, sugVacioQ, StringComparison.Ordinal)) { sugVacioR = r; sugVacioQ = q; sugVacioDa = Normalize(q).Trim() == Normalize(RocolaOsF65TituloDe(r) ?? "").Trim() ? 1 : 2; }
+                return sugVacioDa;
             }
             // una palabra con la letra espaciada (la cabecera): se pone letra por letra
             private float SugRastreo(SKCanvas g, AjusteLetra ajuste, bool copia, bool medio, string t, Rocola.Nativo.Letra f, Color c, float x, float cy, float espacio)

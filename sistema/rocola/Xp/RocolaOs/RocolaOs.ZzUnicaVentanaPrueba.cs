@@ -136,6 +136,7 @@ namespace Rocola
                 RocolaOs.PonAjuste(RocolaOsTecnicasC.KPasoAlto, "1");
                 Form1.UnicaMando rec = todos.Find(m => m.Nombre == "Recorte suave de agudos");
                 if (rec != null) { rec.Establece(rec.Fabrica.Value); rec.Establece(rec.Valor() + 1); Si("«Recorte suave de agudos» sube con la flecha desde «sin» (6 kHz)", RocolaOs.Ajuste(RocolaOsTecnicasC.KRecorteHz) == "6000"); rec.Establece(rec.Fabrica.Value); }
+                if (rec != null) { rec.Establece(0); bool q = true; for (int kh = 1; kh <= 5; kh++) { rec.Establece(kh); q &= rec.Valor() == 6; } for (int kh = 4; kh >= 1; kh--) { rec.Establece(kh); q &= rec.Valor() == 0; } Si("arrastrando «Recorte suave» de 1 a 5 y de regreso no se alterna", q); rec.Establece(rec.Fabrica.Value); }
                 else Si("«Recorte suave de agudos» esta en la lista", false);
                 RocolaOs.PonAjuste(RocolaOsTecnicasC.KPasoAlto, "0");
                 SalidaNueva.UnicaPon(vol0, mudo0);

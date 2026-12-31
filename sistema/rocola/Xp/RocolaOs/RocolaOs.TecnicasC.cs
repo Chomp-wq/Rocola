@@ -78,6 +78,15 @@ namespace Rocola
         // el paso alto que entra a la B: el de la tecnica 11 si esta encendida (sino, el de billar_paso_alto, como siempre)
         internal static int PasoAltoEfectivo(int deAjuste) { return PasoAltoOn ? PasoAltoHz : deAjuste; }
         // el recorte suave de agudos (Hz; 0 = sin)
+        // (la 70) el deslizador entre 1 y 5 kHz, donde no hay recorte: subiendo salta al 6 y bajando queda en «sin». Arrastrando despacio se compara con el paso de antes, no
+        // con lo guardado (se alternaban 6 kHz y «sin», y cada cambio obligaba a medir otra vez)
+        private static int recorteAntes; private static long recorteMs;
+        internal static bool RecorteSube(int v)
+        {
+            int n, hay = int.TryParse(RocolaOs.Ajuste(KRecorteHz), NumberStyles.None, CultureInfo.InvariantCulture, out n) ? n / 1000 : 0; long t = Environment.TickCount64;
+            int antes = t - recorteMs < 1500 ? recorteAntes : hay; recorteAntes = v; recorteMs = t;
+            return v > antes || (hay == 0 && v == antes);
+        }
         internal static double RecorteAgudosHz
         {
             get { if (!PasoAltoOn) return 0.0; int n; return int.TryParse(RocolaOs.Ajuste(KRecorteHz), NumberStyles.None, CultureInfo.InvariantCulture, out n) && n >= 6000 && n <= 16000 ? n : 0.0; }
