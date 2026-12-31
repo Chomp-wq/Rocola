@@ -51,4 +51,26 @@ r.cierra(signal.SIGKILL); si('se va la luz y vuelve', r.arranca()); A.espera(lam
 if A.estado().get('suena', {}).get('hay') is not True: pon()
 si('... la misma canción sale ya ajustada', A.espera(lambda: letra().get('estado') == 'si', 25) and letra()['aj'] == 5000 and letra()['renglones'][3][0] == 2, letra())
 s, j = ajusta(ref=letra()['ref'], normal=1); si('«Regresar a normal»: como llegó', s == 200 and j['letra']['aj'] == 0 and j['letra']['renglones'][3][0] == 7 and A.espera(lambda: open(f).read() == '', 5), (s, str(j)[:200]))
-r.cierra(); print('duo, letra: %d bien, %d mal' % tuple(bien)); sys.exit(1 if bien[1] else 0)
+r.cierra()
+# UNA DE SPOTIFY (la API y el Soloist FALSOS, compilados: API= y FALSO=, como en ../telefono59-nuevo): se ajusta igual y se recuerda para esa cancion
+if os.environ.get('API') and os.environ.get('FALSO'):
+    import atexit, subprocess
+    sx = os.path.join(G, '..', 'spotify-xp'); B2 = 'http://127.0.0.1:%d' % (A.PUERTO + 8)
+    r = A.Rocola('letra-spotify', ajustes='spotify=1\nletra_ia=0\n'); os.makedirs(os.path.join(r.dir, 'soloist')); od = os.path.join(r.dir, 'api'); os.makedirs(od)
+    f = os.path.join(r.d, 'rocola_spotify_api.txt'); open(f, 'w').write('client_id=id-de-prueba\nclient_secret=secreto-de-prueba\n'); os.chmod(f, 0o600)
+    ap = subprocess.Popen(['dotnet', os.environ['API'] + '/api-falsa.dll', str(A.PUERTO + 8), od, 'id-de-prueba', 'secreto-de-prueba', 'refresco-1'], stdout=open(od + '/salida.txt', 'w'), stderr=subprocess.STDOUT); atexit.register(ap.kill)
+    A.espera(lambda: os.path.exists(od + '/listo'), 20)
+    r.extra = {'ROCOLA_LETRA_API': 'http://127.0.0.1:%d' % (A.PUERTO + 9), 'ROCOLA_RED_PRUEBA': '1', 'ROCOLA_SPOTIFY_API': B2 + '/v1', 'ROCOLA_SPOTIFY_CUENTAS': B2, 'ROCOLA_CATALOGO_URL': B2 + '/catalogo', 'ROCOLA_PORTADAS_CATALOGO': B2,
+               'ROCOLA_SOLOIST_DATOS': os.path.join(r.dir, 'soloist'), 'ROCOLA_SOLOIST_BIN': sx + '/vigilante-falso.sh', 'SOLOIST_FALSO_BIN': os.environ['FALSO'], 'SOLOIST_FALSO_LOG': r.dir + '/falso.txt', 'VIGILANTE_FALSO_LOG': r.dir + '/vigilante.txt'}
+    if not r.arranca(): sys.exit(1)
+    j = {}
+    def busca(): j.clear(); j.update(A.get('api/c59/buscar', q='inventad')); return bool(j.get('spotify'))
+    A.espera(busca, 60); c = max(j['spotify'], key=lambda x: x['seg']); print('      %s, %d s' % (c['titulo'], c['seg']))
+    def pon():
+        busca(); return A.pide('POST', 'api/pedir/poner', id=[x for x in j['spotify'] if x['titulo'] == c['titulo']][0]['ref'])[0]
+    si('Spotify: suena y llega su letra, sin mover', pon() == 200 and A.espera(lambda: letra().get('estado') == 'si' and letra()['titulo'] == c['titulo'], 40) and letra()['aj'] == 0, letra())
+    s, k = ajusta(ref=letra()['ref'], d=-500); si('Spotify: «va adelantada» la atrasa medio segundo', s == 200 and k['letra']['aj'] == -500 and k['letra']['renglones'][3][0] == 7.5, (s, str(k)[:200]))
+    si('Spotify: la canción acaba', A.espera(lambda: not (A.estado().get('suena') or {}).get('hay'), c['seg'] + 20))
+    si('Spotify: al pedirla otra vez sale ya ajustada', pon() == 200 and A.espera(lambda: letra().get('estado') == 'si', 40) and letra()['aj'] == -500 and letra()['renglones'][3][0] == 7.5, letra())
+    r.cierra()
+print('duo, letra: %d bien, %d mal' % tuple(bien)); sys.exit(1 if bien[1] else 0)

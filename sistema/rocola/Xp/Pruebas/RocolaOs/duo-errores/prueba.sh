@@ -1,6 +1,6 @@
 #!/bin/bash
 # LOS ARREGLOS DE claude/duo-errores, cada uno con su prueba (con la 68 fallan). Musica INVENTADA y rocola fuera de pantalla: no es el A4 ni un telefono.
-#   bash prueba.sh PROGRAMA      PROGRAMA: carpeta con rocola-xp.dll o aot:CARPETA      W, D0 (datos con musica/; ver telefono-fila/datos.sh), PUERTO (usa tambien +8 y +9)
+#   bash prueba.sh PROGRAMA      PROGRAMA: carpeta con rocola-xp.dll o aot:CARPETA      W, D0 (datos con musica/; ver telefono-fila/datos.sh), PUERTO (usa tambien +8 y +9); con API= y FALSO= (ver ../telefono59-nuevo) tambien una de Spotify FALSO
 #   La pagina del celular aparte: NODE_PATH=... CHROME=... node ../celular59/ver-mas.mjs   y   letra-ajuste.mjs
 set -u
 G=$(cd "$(dirname "$0")" && pwd); XP=$(cd "$G/../../.." && pwd); prog="${1:?uso: prueba.sh PROGRAMA}"
