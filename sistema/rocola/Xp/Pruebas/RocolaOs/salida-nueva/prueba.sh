@@ -275,7 +275,7 @@ if [[ " $partes " == *" flujo "* ]]; then
   echo "== flujo (la tarjeta siempre abierta: tres canciones de 44,1, 48 y 32 kHz, un salto, un video y la medida)"
   d=$(datos flujo 'salida_nueva=1\n'); printf 'frecuencia_salida=44100\r\nnoche=0\r\n' > "$d/rocola_config.txt"   # (sin el modo noche: el nivel del video no depende de la hora)
   escena flujo "$d" 48 "8:pon 01 tono 440.mp3;8.3:pon 01 tono 1000.mp3;8.6:pon 01 tono 2000.mp3;8.9:pon video 3000.mp4;22:salta;24:mira;35:mira;46:mira" \
-    ROCOLA_OS=salida_nueva,salida_nueva-prueba,noche_video ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_TARJETA=2
+    ROCOLA_OS=salida_nueva,salida_nueva-prueba,noche_video,medida_nueva ROCOLA_SALIDA_NUEVA_PCM=reloj ROCOLA_SALIDA_NUEVA_TARJETA=2
   o=$W/flujo
   bit "$d" | sed 's/^/   bit: /' | cut -c1-230
   sed 's/^/   ordenes: /' "$o/ordenes.log" | cut -c1-300
@@ -517,7 +517,7 @@ fi
 if [[ " $partes " == *" volumen "* ]]; then
   echo "== volumen (los botones: 1 dB por toque, guardado, y lo que suena baja lo mismo)"
   d=$(datos volumen 'salida_nueva=1\nvolumen_db=-3\n')
-  escena volumen "$d" 30 "7:pon 01 tono 440.mp3;27:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba ROCOLA_SALIDA_NUEVA_PCM=reloj \
+  escena volumen "$d" 30 "7:pon 01 tono 440.mp3;27:mira" ROCOLA_OS=salida_nueva,salida_nueva-prueba,medida_nueva ROCOLA_SALIDA_NUEVA_PCM=reloj \
     ROCOLA_PULSA="4:67,4.3:67,9:174,9.3:174,9.6:174,9.9:174,10.2:174,10.5:174,12:175,12.3:175,13.6:173,14.8:173"
   o=$W/volumen
   python3 "$G/analiza.py" "$o/sonado.raw" s32 44100 > "$o/analisis.txt"

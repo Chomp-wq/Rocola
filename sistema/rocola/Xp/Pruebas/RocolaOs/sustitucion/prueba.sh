@@ -381,7 +381,7 @@ fi
 if [[ " $partes " == *" atasca "* ]]; then
   sec "atasca (Soloist se queda en «buffering» sin mandar nada: a los 5 s tu MP3 desde donde iba, no a los 30; y la siguiente vez otra vez desde Spotify)"
   d=$(datos atasca); apifalsa atasca
-  abre atasca "$d" "7:67" "9:pon relleno.mp3;9.5:pon 06 cortada.mp3;70:pon 06 cortada.mp3;105:copia" 106 TERM $ROSM SOLOIST_FALSO_GUION="42:atasca;56:sigue"
+  abre atasca "$d" "7:67" "9:pon relleno.mp3;9.5:pon 06 cortada.mp3;70:pon 06 cortada.mp3;105:copia" 106 TERM $ROSM,letra_cielo SOLOIST_FALSO_GUION="42:atasca;56:sigue"
   fin; o="$W/atasca"; f="$o/frec.txt"; b=$(bit "$d")
   grep -F '[calidad_spotify]' "$b" | sed 's/^[0-9-]* [0-9:]*  /   /'; cuota atasca
   p240=$(primero "$f" 240)
