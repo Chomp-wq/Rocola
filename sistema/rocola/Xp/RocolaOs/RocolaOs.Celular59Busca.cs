@@ -252,7 +252,7 @@ namespace Rocola
             if (tipo != "todo" && tipo != "musica" && tipo != "spotify" && tipo != "discos" && tipo != "artistas") return p.No(400, "No sé buscar eso.");
             int desde; if (!int.TryParse(p.Dato("desde"), NumberStyles.None, CultureInfo.InvariantCulture, out desde)) desde = 0;
             string tel = p.Nombre ?? "", norm = MotorBusqueda.Normaliza(texto);
-            string[] toks = norm.Split(' ');
+            string[] toks = RocolaOsBuscaPegado.Separa(norm).Split(' ');   // (y lo escrito todo junto, separado)
             if (texto.Length == 0 && RocolaOs.Encendida("spotify")) { try { if (RocolaOsSpotifyCatalogoVa && RocolaOsSpotifyCatalogoApi.HayLlave) RocolaOsSpotifyCatalogoApi.Calienta(); } catch { } }
             if (desde == 0 && texto.Length > 0) TfPodaRes(tel, Environment.TickCount64);   // (una busqueda nueva de este telefono)
             StringBuilder s = new StringBuilder(4096);

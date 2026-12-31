@@ -100,7 +100,7 @@ namespace Rocola
                 }
                 tfNormas = n; tfNormasDe = g.Lista;
             }
-            string[] toks = norm.Split(' '); List<int> d = new List<int>(), r = new List<int>();
+            string[] toks = RocolaOsBuscaPegado.Separa(norm).Split(' '); List<int> d = new List<int>(), r = new List<int>();
             for (int i = 0; i < n.Length; i++) { if (C59Casa(n[i].DeDisco, toks)) d.Add(i); if (n[i].DeArtista.Length > 0 && C59Casa(n[i].DeArtista, toks)) r.Add(i); }
             a.CasaD = d.ToArray(); a.CasaA = r.ToArray(); a.Toks = toks; a.Normas = n; a.G = g;
         }

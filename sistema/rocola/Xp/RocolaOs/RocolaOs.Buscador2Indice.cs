@@ -44,6 +44,7 @@ namespace Rocola
         internal bool[] Vacia;                   // la palabra sobra (si hay mas)
         internal int Importantes, Minimo;
         internal string Junto;                   // sin espacios (las pegadas)
+        internal string ParaSpotify;             // se separo a medias (RocolaOs.BuscaPegado.cs): a Spotify, como se escribio
         internal bool Vacio { get { return Qs.Length == 0; } }
     }
 
