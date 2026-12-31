@@ -94,6 +94,11 @@ namespace Rocola
                         try { f.SkipSong(); } catch { }
                         si("SALTAR a los " + ms + " ms de quedarse sin nada: los 48 creditos siguen", f.credits == 48);
                     }
+                    // (barrido 70) mientras carga (lo guardado aun no vuelve) no esta vacia: las monedas recien echadas no se borran
+                    f.stateRestored = false; f.rocolaOsSalVaciaMs = 0; f.credits = 8;
+                    try { f.SkipSong(); } catch { }
+                    si("SALTAR mientras carga: las 2 monedas recien echadas siguen (8 creditos)", f.credits == 8);
+                    f.stateRestored = true;
                     f.rocolaOsSalVaciaMs = Environment.TickCount64 - 2200; f.credits = 48;
                     try { f.SkipSong(); } catch { }
                     si("a los 2,2 s SALTAR borra como siempre (cerrar el negocio)", f.credits == 0);

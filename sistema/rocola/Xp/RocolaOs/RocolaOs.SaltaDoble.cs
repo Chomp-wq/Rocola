@@ -17,7 +17,10 @@ namespace Rocola
         // (g2545) ¿se acaba de quedar sin nada? Entonces SALTAR no borra los creditos
         private bool RocolaOsSalRecienVacia()
         {
-            if (!RocolaOs.Activo || rocolaOsSalVaciaMs == 0) return false;
+            if (!RocolaOs.Activo) return false;
+            // (barrido 70) mientras carga aun no vuelven los creditos y la fila guardados: no esta vacia, y se borraban las monedas recien echadas
+            if (!stateRestored) { RocolaOs.Apunta(RocolaOsVida.Nombre, "SALTAR antes de recuperar lo guardado: no se borran los creditos (" + credits + ")"); return true; }
+            if (rocolaOsSalVaciaMs == 0) return false;
             long va = Environment.TickCount64 - rocolaOsSalVaciaMs;
             if (va >= RocolaOsSalEsperaMs) return false;
             RocolaOs.Apunta(RocolaOsVida.Nombre, "SALTAR a los " + va + " ms de quedarse sin nada: no se borran los creditos (" + credits + ")");
