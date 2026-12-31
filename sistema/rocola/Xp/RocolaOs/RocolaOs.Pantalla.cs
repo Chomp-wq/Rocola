@@ -308,6 +308,7 @@ namespace Rocola
             ModoPantalla a = m.Actual;
             ISuperficie s = laPantalla;
             PantallaRocola.RocolaOsCambioDeMedida(s.Ancho, s.Alto, a.Hz);
+            Form1 f = LaRocola; if (f != null) f.RocolaOsTopeAlDia();   // (barrido 70) el tope de cuadros se quedaba con los Hz de antes: a 75 Hz seguia dibujando a 66 y se veia a tirones
             RocolaOsAjustesPantalla p = pantalla;
             if (p != null && !p.ColoresDeFabrica) { string e; if (!AplicaColores(m, p, out e)) Apunta(NombrePantalla, "los colores, al cambiar de modo: " + e); }
             Apunta(NombrePantalla, "modo puesto: " + a.Clave);

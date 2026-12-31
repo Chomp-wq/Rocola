@@ -333,8 +333,9 @@ namespace Rocola
                         UnicaFilas.Deslizador("Paso alto medido", "Donde dejan de sonar bien.", (int)RocolaOsBillar2Curva.PasoAltoMin, (int)RocolaOsBillar2Curva.PasoAltoMax, () => RocolaOsTecnicasC.PasoAltoHz,
                             v => TecPonB(RocolaOsTecnicasC.KPasoAltoHz, v.ToString(CultureInfo.InvariantCulture)), v => v + " Hz", fabrica: 80, clave: RocolaOsTecnicasC.KPasoAltoHz, paso: 5,
                             motivo: () => RocolaOsTecnicasC.PasoAltoOn ? null : "Primero enciende «Usar este paso alto»."),
-                        UnicaFilas.Deslizador("Recorte suave de agudos", "Nunca sube nada. 0 = sin recorte.", 0, 16, () => { int n; return int.TryParse(RocolaOs.Ajuste(RocolaOsTecnicasC.KRecorteHz), NumberStyles.None, CultureInfo.InvariantCulture, out n) ? n / 1000 : 0; },
-                            v => TecPonB(RocolaOsTecnicasC.KRecorteHz, v < 6 ? "0" : (v * 1000).ToString(CultureInfo.InvariantCulture)), v => v < 6 ? "sin" : v + " kHz", fabrica: 0, clave: RocolaOsTecnicasC.KRecorteHz,
+                        // (barrido 70) del 1 al 5 no hay recorte: subiendo desde «sin» salta al 6 (con las flechas no se podia pasar) y bajando del 6 queda en «sin»
+                        UnicaFilas.Deslizador("Recorte suave de agudos", "Nunca sube nada. Hasta la izquierda, sin recorte.", 0, 16, () => { int n; return int.TryParse(RocolaOs.Ajuste(RocolaOsTecnicasC.KRecorteHz), NumberStyles.None, CultureInfo.InvariantCulture, out n) ? n / 1000 : 0; },
+                            v => TecPonB(RocolaOsTecnicasC.KRecorteHz, v >= 6 ? (v * 1000).ToString(CultureInfo.InvariantCulture) : v > 0 && RocolaOs.Ajuste(RocolaOsTecnicasC.KRecorteHz) == "0" ? "6000" : "0"), v => v < 6 ? "sin" : v + " kHz", fabrica: 0, clave: RocolaOsTecnicasC.KRecorteHz,
                             motivo: () => RocolaOsTecnicasC.PasoAltoOn ? null : "Primero enciende «Usar este paso alto»."),
                         UnicaFilas.Texto(() => "Cambiar esto vuelve a medir la biblioteca una vez con la B; mientras, suena con lo estimado.")),
                 },

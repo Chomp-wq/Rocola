@@ -31,6 +31,10 @@ class H(BaseHTTPRequestHandler):
             return self.manda(200, {"meta": {"status": 200}, "response": {"hits": hits}})
         if u.path in ("/api/get", "/api/search") and q.get("track_name", [""])[0] == "Cae Con 503":
             return self.manda(503, {"code": 503, "message": "inventado"})
+        if u.path in ("/api/get", "/api/search") and q.get("track_name", [""])[0] in ("Contesta Una Pagina", "Lista Que Es Pagina"):   # 200 con una pagina, como el WiFi que pide entrar
+            if u.path == "/api/get" and q["track_name"][0] == "Lista Que Es Pagina": return self.manda(404, {"code": 404})
+            b = b"<html><body>Bienvenido, acepta las condiciones</body></html>"
+            self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
         if u.path == "/api/search":
             k = q.get("track_name", [""])[0] + "|" + q.get("artist_name", [""])[0]
             x = datos.get("lrclib", {}).get(k)

@@ -427,7 +427,7 @@ namespace Rocola
         private long rocolaOsHuecosFotoMs;
         private List<string> rocolaOsHuecosUltima;
         private int rocolaOsHuecosEnFondo;
-        private string rocolaOsHuecosSuena, rocolaOsHuecosSigue;
+        private string rocolaOsHuecosSuena, rocolaOsHuecosSigue; private int rocolaOsHuecosFila;
         // los MP3 de lo que suena y de la fila
         private List<string> RocolaOsHuecosDeAhora()
         {
@@ -449,8 +449,8 @@ namespace Rocola
             if (!sirve) { rocolaOsHuecosActivo = false; return; }
             // con el repaso esperando a la rocola libre, lo que entra a sonar o a la fila se mira ya
             string suena = nowPlaying?.Song?.Path, sigue = queue.Count > 0 ? queue[queue.Count - 1].Song?.Path : null;
-            if (rocolaOsHuecosActivo && RocolaOsMedidaLibre.Aplaza() && (suena != rocolaOsHuecosSuena || sigue != rocolaOsHuecosSigue)) RocolaOsHuecos.Primero(RocolaOsHuecosDeAhora());
-            rocolaOsHuecosSuena = suena; rocolaOsHuecosSigue = sigue;
+            if (rocolaOsHuecosActivo && RocolaOsMedidaLibre.Aplaza() && (suena != rocolaOsHuecosSuena || sigue != rocolaOsHuecosSigue || queue.Count > rocolaOsHuecosFila)) RocolaOsHuecos.Primero(RocolaOsHuecosDeAhora());
+            rocolaOsHuecosSuena = suena; rocolaOsHuecosSigue = sigue; rocolaOsHuecosFila = queue.Count;   // (barrido 70: la fila crecio: la que metio el celular en medio tambien)
             if (libBuilding) { rocolaOsHuecosArmando = true; return; }
             if (Volatile.Read(ref rocolaOsHuecosEnFondo) != 0) return;   // (la 53, Q2) la lista se esta armando de fondo
             long ahora = Environment.TickCount64;

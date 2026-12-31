@@ -147,6 +147,15 @@ for e in $escenas; do
     cp "$o/mp3/nada.mp3" "$o/mp3/nada2.mp3"
     orden "$o" env $L "${RX[@]}" --prueba-letra-cielo "No La Tiene Nadie" "Los Probados" "Disco Letras" 2 "$o/mp3/nada2.mp3" otra otra > "$o/ninguna.txt" 2>&1
     si "orden: ninguna en ningun lado, tres veces: una sola ronda (el /api/get y su busqueda: 2 peticiones, no 6)" bash -c "grep -q 'vuelta=3 letra=ninguna proveedor= versos=0 peticiones=2 fallidas=1' '$o/ninguna.txt' && [ \$(grep -c 'track_name=No La Tiene Nadie' '$f') = 2 ]"
+    # (barrido 70) LRCLIB contesta 200 con una pagina: no es «no hay letra»; la proxima vez se pregunta otra vez
+    orden "$o" env $L "${RX[@]}" --prueba-letra-cielo "Contesta Una Pagina" "Los Probados" "Disco Letras" 2 - otra > "$o/raro.txt" 2>&1
+    si "orden: 200 con una pagina: ninguna, y la proxima vez se pregunta otra vez" contiene "$o/raro.txt" "vuelta=2 letra=ninguna proveedor= versos=0 peticiones=2"
+    orden "$o" env $L "${RX[@]}" --prueba-letra-cielo "Lista Que Es Pagina" "Los Probados" "Disco Letras" 2 - otra > "$o/raro2.txt" 2>&1
+    si "orden: lo mismo si la que viene mal es la lista" contiene "$o/raro2.txt" "vuelta=2 letra=ninguna proveedor= versos=0 peticiones=4"
+    # (barrido 70) sin red, la del MP3 vale para ahora y no se guarda: al volver la red se pregunta por la que trae tiempos
+    cp "$o/mp3/solo.mp3" "$o/mp3/solo3.mp3"
+    orden "$o" env ROCOLA_LETRA_API=http://127.0.0.1:7 ROCOLA_LETRA_FRENO_MS=300 "${RX[@]}" --prueba-letra-cielo "Solo del MP3" "Los Probados" "Disco Letras" 2 "$o/mp3/solo3.mp3" pausa=500 otra > "$o/sinred3.txt" 2>&1
+    si "orden: sin red, la del MP3; y la proxima vez se pregunta otra vez" bash -c "grep -q 'vuelta=1 letra=sin_tiempos proveedor=el MP3' '$o/sinred3.txt' && grep -q 'vuelta=2 letra=sin_tiempos proveedor=el MP3 versos=3 peticiones=2' '$o/sinred3.txt'"
     # EL FRENO (acortado a 1,5 s con ROCOLA_LETRA_FRENO_MS) en UNA sola corrida: «Cae Con 503» (el falso contesta 503) frena; otra cancion
     # en el freno no pregunta; pasado el freno, la otra SI pregunta (y sale), y la del 503 se vuelve a intentar (no queda sin letra la sesion)
     orden "$o" env $L ROCOLA_LETRA_FRENO_MS=1500 "${RX[@]}" --prueba-letra-cielo "Cae Con 503" "Los Probados" "Disco Letras" 2 - "cancion=Solo Texto" "cancion=Cae Con 503" pausa=1800 "cancion=Solo Texto" "cancion=Cae Con 503" > "$o/freno.txt" 2>&1

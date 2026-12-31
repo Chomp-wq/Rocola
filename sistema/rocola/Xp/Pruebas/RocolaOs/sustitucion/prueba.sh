@@ -395,6 +395,7 @@ if [[ " $partes " == *" atasca "* ]]; then
   si "atasca: el hueco entre lo ultimo de Spotify y tu MP3, de 2,5 a 8 s y no los 30 del nucleo (${u770:-?} -> ${p240:-?}; 5 s de lo entregado, menos el colchon de la salida)" entre "$(echo "${p240:-0} - ${u770:-0}" | bc)" 2.5 8
   si "atasca: y suena el resto del MP3 (240 Hz: $t240 s; 32 - ${desde:-?})" bash -c "python3 -c 'import sys; sys.exit(0 if abs($t240 - (32 - ${desde:-0})) <= 1.5 else 1)'"
   # (la segunda vez se pide cuando tu MP3 ya acabo: XP no deja pedir la que suena)
+  si "atasca: al volver a tu MP3, su letra se pide como la del MP3 (con su ajuste y su alineacion; barrido 70)" contiene "$b" "la misma cancion suena ahora de tu MP3"
   si "atasca: la siguiente vez, otra vez desde Spotify (dos «suena desde Spotify»; 770 Hz despues: $d770 s)" bash -c "[ \$(grep -c 'suena desde Spotify: 06 cortada.mp3' '$b') = 2 ] && python3 -c 'import sys; sys.exit(0 if $d770 >= 25 else 1)'"
   si "atasca: sin devolver ni cobrar como de Spotify, y al_mp3=1" bash -c "! grep -qE 'DEVUELTA|COBRADA' '$d/rocola_spotify.txt' && [ '$(cal atasca al_mp3)' = 1 ]"
 fi

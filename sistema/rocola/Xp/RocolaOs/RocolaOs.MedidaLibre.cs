@@ -23,7 +23,7 @@ namespace Rocola
     internal static class RocolaOsMedidaLibre
     {
         internal const int QuietaMs = 20000;
-        private static long ocupadaMs = long.MinValue / 2;   // la ultima vez que se vio ocupada (Environment.TickCount64)
+        private static long ocupadaMs = Environment.TickCount64;   // la ultima vez que se vio ocupada (barrido 70: recien abierta tampoco esta libre; la fila y lo que sonaba aun no vuelven)
         private static long tocoMs = long.MinValue / 2;      // la ultima orden o busqueda del celular
         internal static Func<bool> Prueba;                   // (las pruebas, sin la rocola entera)
 

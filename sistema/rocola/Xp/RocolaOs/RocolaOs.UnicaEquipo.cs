@@ -581,6 +581,32 @@ namespace Rocola
             AbreUnica("equipo#1");   // (vuelve aqui: Equipo > La rocola, donde estan los numeros que se acaban de medir)
         }
 
+        // (barrido 70) la pregunta dice «y el ecualizador en 0», y se quedaban las barras (no son mandos con valor de fabrica): las del sonido normal, las del billar y sus
+        // retoques sobre el automatico. true si habia algo
+        internal bool RocolaOsEqDeFabrica()
+        {
+            bool habia = false, ret = Array.Exists(RocolaOsEqAuto.Retoques, x => x != 0);
+            foreach (int[] a in new[] { eqDuenoNormal, eqDuenoBillar }) { habia |= Array.Exists(a, x => x != 0); Array.Clear(a, 0, a.Length); }
+            if (ret)
+            {
+                int[] r = RocolaOsEqAuto.Retoques; Array.Clear(r, 0, r.Length);
+                RocolaOs.PonAjuste(RocolaOsEqAuto.KRetoques, RocolaOsEqAuto.TextoMedios(r));
+            }
+            eqDuenoSinHasta = 0;
+            return habia || ret;
+        }
+        // (para --prueba-unica: pone barras en las tres memorias, las deja de fabrica, mira que queden en 0 y devuelve las que habia)
+        internal bool RocolaOsPruebaEqDeFabrica()
+        {
+            int[] n0 = (int[])eqDuenoNormal.Clone(), b0 = (int[])eqDuenoBillar.Clone(); string r0 = RocolaOs.Ajuste(RocolaOsEqAuto.KRetoques);
+            eqDuenoNormal[0] = 6; eqDuenoBillar[1] = 4;
+            int[] m = new int[EcualizadorDueno.Bandas]; m[2] = 3; RocolaOs.PonAjuste(RocolaOsEqAuto.KRetoques, RocolaOsEqAuto.TextoMedios(m));
+            bool puestas = RocolaOsEqAuto.Retoques[2] == 3, cambio = RocolaOsEqDeFabrica();
+            bool ceros = !Array.Exists(eqDuenoNormal, x => x != 0) && !Array.Exists(eqDuenoBillar, x => x != 0) && !Array.Exists(RocolaOsEqAuto.Retoques, x => x != 0);
+            bool otra = RocolaOsEqDeFabrica();
+            Array.Copy(n0, eqDuenoNormal, n0.Length); Array.Copy(b0, eqDuenoBillar, b0.Length); RocolaOs.PonAjuste(RocolaOsEqAuto.KRetoques, r0 ?? "");
+            return puestas && cambio && ceros && !otra;
+        }
         // ---------------------------------------------------------------- «Dejar todo como de fabrica…»
         private void UnicaDejaDeFabrica(UnicaCtx u)
         {
@@ -588,7 +614,7 @@ namespace Rocola
                 "Todos los ajustes vuelven a como vienen de fábrica: el modo billar queda apagado y el ecualizador en 0.\nNo se tocan la música, los créditos, lo aprendido, el volumen, la calibración del sonido, el monitor, la ciudad ni tus fechas.",
                 "Sí, dejar de fábrica")) return;
             int n = 0;
-            try { n = RocolaOsUnicaDejaDeFabrica(this); }
+            try { n = RocolaOsUnicaDejaDeFabrica(this); if (RocolaOsEqDeFabrica()) n++; }
             catch (Exception ex) { RocolaOs.Falla("ventana-unica", "dejar todo de fabrica", ex); }
             try { SaveConfigPrefs(); } catch (Exception ex) { RocolaOs.Falla("ventana-unica", "guardar tras dejar de fabrica", ex); }
             RocolaOs.Apunta("ventana-unica", "dejar todo de fabrica: " + n + " ajustes cambiados");

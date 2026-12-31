@@ -130,6 +130,14 @@ namespace Rocola
                 Si("dejar todo de fabrica NO toca el volumen ni el silencio (siguen en -17 dB y en silencio)", SalidaNueva.VolumenDb == -17 && SalidaNueva.Mudo);
                 int otra = Form1.RocolaOsUnicaDejaDeFabrica(f);
                 Si("dejar todo de fabrica otra vez no cambia nada (devolvio " + otra + ")", otra == 0);
+                // (barrido 70)
+                Si("de fabrica, la noche empieza a las 23:00", Form1.UnicaNocheInicio() == 46);
+                Si("de fabrica, el ecualizador tambien queda en 0: el normal, el del billar y los retoques", f.RocolaOsPruebaEqDeFabrica());
+                RocolaOs.PonAjuste(RocolaOsTecnicasC.KPasoAlto, "1");
+                Form1.UnicaMando rec = todos.Find(m => m.Nombre == "Recorte suave de agudos");
+                if (rec != null) { rec.Establece(rec.Fabrica.Value); rec.Establece(rec.Valor() + 1); Si("«Recorte suave de agudos» sube con la flecha desde «sin» (6 kHz)", RocolaOs.Ajuste(RocolaOsTecnicasC.KRecorteHz) == "6000"); rec.Establece(rec.Fabrica.Value); }
+                else Si("«Recorte suave de agudos» esta en la lista", false);
+                RocolaOs.PonAjuste(RocolaOsTecnicasC.KPasoAlto, "0");
                 SalidaNueva.UnicaPon(vol0, mudo0);
                 foreach (KeyValuePair<Form1.UnicaMando, int> kv in antes) { try { kv.Key.Establece(kv.Value); } catch { } }
                 bool vuelto = true;

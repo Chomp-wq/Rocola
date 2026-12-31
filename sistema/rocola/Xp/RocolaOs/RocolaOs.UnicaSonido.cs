@@ -60,7 +60,7 @@ namespace Rocola
 
         // ---------------------------------------------------------------- las horas de la noche
         // «Empieza a las»: de las 20:00 a la 1:00 de media en media hora (el valor son medias horas desde las 0:00 de la tarde: 40 = 20:00, 45 = 22:30, 50 = 1:00)
-        private static int UnicaNocheInicio()
+        internal static int UnicaNocheInicio()
         {
             int mm = RocolaOsNocheMinFabrica;
             try { int x; string v = RocolaOs.Ajuste(RocolaOsNocheMinClave); if (v != null && int.TryParse(v.Trim(), out x)) mm = x; } catch { }
@@ -132,7 +132,7 @@ namespace Rocola
                     UnicaFilas.Interruptor("Modo noche", "Baja el volumen poco a poco para no molestar a los vecinos.", () => nocheOn, v => { nocheOn = v; f.UnicaAhora(); },
                         fabrica: true, claveConfig: "noche"),
                     UnicaFilas.Deslizador("Empieza a las", "Tarda una hora en bajar. A las 7 vuelve a subir.", 40, 50, () => UnicaNocheInicio(), v => { f.UnicaNochePonInicio(v); f.UnicaAhora(); },
-                        UnicaHora, fabrica: 45, clave: RocolaOsNocheMinClave, claveConfig: "noche_desde", nuevo: true),
+                        UnicaHora, fabrica: 46, clave: RocolaOsNocheMinClave, claveConfig: "noche_desde", nuevo: true),
                     // (U2, 2-12-2026) otro horario las noches de viernes y sabado: la hora y los minutos en sus claves, la fila habla de medias horas como «Empieza a las»
                     UnicaFilas.Interruptor("Otro horario viernes y sábado", "Las noches de viernes y sábado baja más tarde (las horas, en «Graves y madrugada…»).", () => RocolaOsNocheFindeLee(),
                         v => { RocolaOs.PonAjuste(RocolaOsNocheHorario.ClaveFinde, v ? "1" : "0"); RocolaOsNocheCfgOlvida(); f.nocheMirada = 0; f.UnicaAhora(); },
@@ -182,7 +182,7 @@ namespace Rocola
         private string UnicaMedidasTexto()
         {
             int n = RocolaOsMedidaTabla.Cuantas, falta = RocolaOsMedidaTrabajo.FaltanPorMedir;   // (U2) -1 mientras se arma la lista del repaso: no se inventa un total
-            return n == 0 ? "Aún no hay canciones medidas." : falta < 0 ? "Medidas " + UnicaMiles(n) + " canciones." : "Medidas " + UnicaMiles(n) + " de " + UnicaMiles(n + falta) + " canciones.";
+            return n == 0 ? "Aún no hay canciones medidas." : falta < 0 ? (n == 1 ? "Medida 1 canción." : "Medidas " + UnicaMiles(n) + " canciones.") : "Medidas " + UnicaMiles(n) + " de " + UnicaMiles(n + falta) + " canciones.";
         }
 
         // ---------------------------------------------------------------- las hojas interiores
@@ -351,7 +351,7 @@ namespace Rocola
                 {
                     UnicaTarjeta.Nueva("LA MEDIDA", unicaVerde, 0,
                         UnicaFilas.Texto(() => { int n = RocolaOsMedidaTabla.Cuantas;
-                            return n == 0 ? "Aún no hay canciones medidas." : UnicaMiles(n) + " canciones medidas."; },
+                            return n == 0 ? "Aún no hay canciones medidas." : n == 1 ? "1 canción medida." : UnicaMiles(n) + " canciones medidas."; },
                             () => RocolaOsMedidaTabla.Cuantas > 0 ? UnicaLuz.Bien : UnicaLuz.Aviso),
                         // (U2, 2-12-2026) cuanto falta y cuanto tardara, del ritmo de las ultimas horas (RocolaOs.MedidaRepaso.cs), y el mando «solo con la rocola libre»
                         UnicaFilas.Texto(() => RocolaOsRepasoTexto()),

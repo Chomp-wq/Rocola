@@ -393,6 +393,7 @@ namespace Rocola
                 // (d60) SIN SABER CUANTO DURA la cancion, la que contesto LRCLIB puede ser la de otra grabacion (con otros tiempos): vale para ahora, no se guarda (ni en
                 // memoria ni en /run); en cuanto se sepa la duracion (RocolaOsLetraLatido) se pide con ella
                 if (l != null && p.Duracion <= 0 && l.Proveedor == "LRCLIB") return l;
+                if (l != null && !contesto) return l;   // (barrido 70) sin red solo se tiene la del MP3, sin tiempos: vale para ahora, y la proxima vez se pregunta otra vez
                 if (l != null) ARun(l, p.Ruta);
                 else if (contesto && p.Duracion > 0) lock (cerrojo) sinLetra.Add(p.Ruta);   // (sin contestar -freno, sin red, 5xx, 429-: la siguiente vez que suene)
             }
@@ -449,6 +450,7 @@ namespace Rocola
                         .Append("&artist_name=").Append(Uri.EscapeDataString(ar));
                     string lista = Pide(api, b.ToString(), out cod);
                     if (lista == null) { contesto = cod != 0; return null; }
+                    if (!lista.AsSpan().TrimStart().StartsWith("[")) { contesto = false; Interlocked.Increment(ref fallidas); return null; }   // (barrido 70: 200 con una pagina en vez de la lista)
                     cuerpo = DeLaLista(lista, p);
                     if (cuerpo != null) break;
                 }
@@ -465,7 +467,8 @@ namespace Rocola
                     return l;
                 }
             }
-            catch (Exception ex) { Interlocked.Increment(ref fallidas); RocolaOs.Apunta("letra_cielo", "LRCLIB contesto algo raro (" + ex.GetType().Name + ")"); return null; }
+            // (barrido 70) 200 con una pagina, vacio o a medias (el WiFi que pide entrar, un servidor de paso): eso NO es «no hay letra»; se pide la proxima vez que suene
+            catch (Exception ex) { contesto = false; Interlocked.Increment(ref fallidas); RocolaOs.Apunta("letra_cielo", "LRCLIB contesto algo raro (" + ex.GetType().Name + ")"); return null; }
         }
         // (2-12-2026) EL ARTISTA Y EL TITULO DE UNA DE SPOTIFY COMO LOS TIENE LRCLIB: el primer artista (la API los junta con «, ») y el titulo sin
         // la cola « - Remastered 2011», « - Single Version», « - Mono»... ni los parentesis de invitados o remasterizacion («(feat. X)», «(Remastered)»).
@@ -824,6 +827,7 @@ namespace Rocola
     {
         private string rocolaOsLetraRuta;            // lo que suena (su ruta), visto por el latido
         private long rocolaOsLetraDesdeMs;
+        private bool rocolaOsLetraSust;   // (barrido 70) se pidio para la que suena desde Spotify en lugar de tu MP3
         private bool rocolaOsLetraPedida, rocolaOsLetraSinDur;   // (SinDur, d60: se pidio sin saber cuanto dura)
 
 #pragma warning disable CA2255
@@ -893,6 +897,12 @@ namespace Rocola
             string ruta = np.Song.Path;
             long ahora = Environment.TickCount64;
             if (ruta != rocolaOsLetraRuta) { rocolaOsLetraRuta = ruta; rocolaOsLetraDesdeMs = ahora; rocolaOsLetraPedida = rocolaOsLetraSinDur = false; RocolaOsLetraSuena.Quita(); RocolaOsLetraAlinea.Suena(ruta); }
+            // (barrido 70) LA MISMA CANCION, OTRA GRABACION: Spotify fallo y sigue tu MP3, o al repetirla suena de la otra. Su letra se pide otra vez (esta en memoria: no parpadea), con su
+            // ajuste y su alineacion. Antes seguia tratada como la de Spotify toda la cancion
+            if (rocolaOsLetraPedida && reader != null && (reader is RocolaOsFuenteCalidad) != rocolaOsLetraSust && !ruta.StartsWith("spotify:", StringComparison.Ordinal)) {
+                rocolaOsLetraPedida = rocolaOsLetraSinDur = false; rocolaOsLetraDesdeMs = ahora;
+                RocolaOs.Apunta("letra_cielo", "la letra se pide otra vez: la misma cancion suena ahora " + (rocolaOsLetraSust ? "de tu MP3" : "desde Spotify"));
+            }
             if (!rocolaOsLetraPedida || rocolaOsLetraSinDur)
             {
                 // (2-12-2026) la duracion de la GRABACION (RocolaOsLetraSuena.DuracionDe): la del catalogo si es de Spotify, la de su pareja si es una
@@ -903,7 +913,8 @@ namespace Rocola
                 {
                     IAudioSource r = reader;
                     RocolaOsFuenteCalidad fc = r as RocolaOsFuenteCalidad;
-                    if (fc != null && fc.Par != null) { durPar = fc.Par.DurSpMs > 0 ? fc.Par.DurSpMs : fc.Par.DurMp3Ms; sust = true; }
+                    if (fc != null) sust = true;
+                    if (fc != null && fc.Par != null) { durPar = fc.Par.DurSpMs > 0 ? fc.Par.DurSpMs : fc.Par.DurMp3Ms; }
                     else if (!deSp && r != null) total = r.TotalTime.TotalSeconds;
                     RocolaOsFuenteSpotify sp = r as RocolaOsFuenteSpotify;
                     if (sp != null) { durPar = sp.CancionMs; mudo = sp.CuadrosSonido == 0; }   // (d60: la que dice Soloist al sonar)
@@ -923,7 +934,7 @@ namespace Rocola
         }
         private void RocolaOsLetraPideLa(PlayItem np, string ruta, int dur, bool deSp, bool sust)
         {
-            rocolaOsLetraPedida = true; rocolaOsLetraSinDur = dur < 1;   // (d60: pedida sin saber cuanto dura, se pide otra vez en cuanto se sepa)
+            rocolaOsLetraSust = sust; rocolaOsLetraPedida = true; rocolaOsLetraSinDur = dur < 1;   // (d60: pedida sin saber cuanto dura, se pide otra vez en cuanto se sepa)
             Track t = np.Song;
             string artista = !string.IsNullOrEmpty(t.Artist) ? t.Artist : np.Disc != null ? np.Disc.Artist ?? "" : "";
             string disco = !string.IsNullOrEmpty(t.Album) ? t.Album : np.Disc != null && !RocolaOsEsSpotify(np.Disc) ? np.Disc.Name ?? "" : "";

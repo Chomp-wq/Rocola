@@ -438,10 +438,10 @@ namespace Rocola
             {
                 try
                 {
-                    string f = Path.Combine(CarpetaDatos, "rocola_os.txt");
+                    // (barrido 70) lo de rocola_os.txt, de la memoria: el archivo se escribe medio segundo despues, y leerlo del disco ensenaba 5 s lo de antes
+                    if (RocolaOs.AjusteGuardado(ClaveSolo)) return RocolaOs.AjusteSiNo(ClaveSolo);
                     string v = null;
-                    if (File.Exists(f)) foreach (string l in File.ReadAllLines(f)) if (l.StartsWith(ClaveSolo + "=", StringComparison.Ordinal)) v = l.Substring(ClaveSolo.Length + 1).Trim();
-                    if (v == null) { string s = Path.Combine(DatosRaiz, "rocola_config.txt"); if (File.Exists(s)) foreach (string l in File.ReadAllLines(s)) if (l.StartsWith(ClaveSolo + "=", StringComparison.Ordinal)) v = l.Substring(ClaveSolo.Length + 1).Trim(); }
+                    { string s = Path.Combine(DatosRaiz, "rocola_config.txt"); if (File.Exists(s)) foreach (string l in File.ReadAllLines(s)) if (l.StartsWith(ClaveSolo + "=", StringComparison.Ordinal)) v = l.Substring(ClaveSolo.Length + 1).Trim(); }
                     if (v != null) return v != "0";
                 }
                 catch { }

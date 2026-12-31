@@ -22,6 +22,8 @@ namespace Rocola
 
     public partial class Form1
     {
+        // (barrido 70) el tope de cuadros se resuelve una vez con los Hz de ese momento: al cambiar de modo el monitor se resuelve otra vez
+        internal void RocolaOsTopeAlDia() { if (gpuPanel != null) gpuPanel.OlvidaTope(); }
         private void UnicaMonRenueva()
         {
             string e;
