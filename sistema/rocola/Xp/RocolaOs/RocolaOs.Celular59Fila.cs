@@ -286,7 +286,7 @@ namespace Rocola
         private PlayItem c59CopiaInf;   // la ultima repeticion de una del infinito (no es otra eleccion suya: RocolaOsInfMiraLoQueSuena)
         private bool RocolaOsC59NoArma() { return C59Repite() || RocolaOsEsperaSuMedida(); }
         // (barrido 70) LA SIGUIENTE AUN SIN MEDIR NO SE ARMA TODAVIA. El relevo la arma cuando a la que suena le quedan 12 s; si su medida llegaba despues (se
-        // pidio al final, o la rocola iba ocupada) sonaba con lo supuesto, de 4 a 9 dB mas baja. Se espera hasta que falten 4 s. Sin mirar el disco (es la pantalla)
+        // pidio al final, o la rocola iba ocupada) sonaba con lo supuesto, de 4 a 9 dB mas baja. Se espera hasta que falten 7 s. Sin mirar el disco (es la pantalla)
         private bool RocolaOsEsperaSuMedida()
         {
             int q = quedanMs - 1;
@@ -294,7 +294,7 @@ namespace Rocola
             string r = queue[0]?.Song?.Path;
             return r != null && !r.StartsWith("spotify:", StringComparison.Ordinal) && RocolaOsMedidaTabla.Busca(r, localAuto ? 'B' : 'A') == null;
         }
-        internal const int RocolaOsEsperaMedidaMs = 4000;
+        internal const int RocolaOsEsperaMedidaMs = 7000;
         // con repetir encendido y algo que repetir, el infinito espera
         private bool RocolaOsC59Repitiendo()
         {
