@@ -1605,6 +1605,7 @@ namespace Rocola
         // (2-12-2026, N5) LOS CREDITOS QUE AUN NO SE PUDIERON DEVOLVER (el encargo a la pantalla fallo). Los toma una sola vez, con Exchange, quien
         // los devuelva (el latido, que muestra el aviso; o el cierre antes de guardar el estado, sin aviso).
         private static int devolucionesPendientes;
+        internal static readonly System.Collections.Concurrent.ConcurrentQueue<string> DevueltasPendientes = new System.Collections.Concurrent.ConcurrentQueue<string>();   // (barrido 70) cuales son: su uri
         internal static int DevolucionesPendientes { get { return Volatile.Read(ref devolucionesPendientes); } }
         internal static int TomaDevolucionesPendientes() { return Interlocked.Exchange(ref devolucionesPendientes, 0); }
         // (2-12-2026, N6) LOS ESTATICOS QUE VIVEN TODA LA SESION: Pistas (cada cancion de Spotify que se pidio, tambien las que no entraron a la cola:
@@ -1672,6 +1673,7 @@ namespace Rocola
                 // (la 59, ERRORES-59 punto 24) lo que puso un telefono ya no llega aqui con Devolver: su fuente va con SinDevolver (RocolaOsTfMarcaLector)
                 if (!RocolaOs.Encarga("spotify-devuelve", delegate { Form1 r = RocolaOs.LaRocola; if (r != null) { r.RocolaOsSpotifyYaDevuelta(p.Uri); r.RocolaOsSpotifyDevuelve(); } }))
                 {
+                    DevueltasPendientes.Enqueue(p.Uri);
                     int pend = Interlocked.Increment(ref devolucionesPendientes);
                     Apunta("el credito de " + p.Uri + " no se pudo devolver al momento (la rocola no esta lista): queda pendiente (" + pend.ToString(CultureInfo.InvariantCulture) + "); lo devuelve el latido o el cierre");
                 }

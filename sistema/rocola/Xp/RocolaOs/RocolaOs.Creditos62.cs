@@ -33,7 +33,17 @@ namespace Rocola
         internal void RocolaOsSpotifyYaDevuelta(string uri)
         {
             PlayItem n = nowPlaying;
+            // (barrido 70) y ya no se guarda como «sonando»: por un segundo quedaba escrita con su credito devuelto, y un apagon ahi la tocaba otra vez, gratis
+            if (n != null && n.Song != null && uri != null && string.Equals(n.Song.Path, uri, StringComparison.Ordinal)) rocolaOsSpDevueltaYa = n;
             if (reader == null && n != null && n.Song != null && uri != null && string.Equals(n.Song.Path, uri, StringComparison.Ordinal)) rocolaOsDevueltaDe = n;
+        }
+
+        private PlayItem rocolaOsSpDevueltaYa;   // la de Spotify que suena y cuyo credito ya volvio (null en cuanto suena otra)
+        private bool RocolaOsYaDevueltaNoSeGuarda(PlayItem it)
+        {
+            if (rocolaOsSpDevueltaYa == null) return false;
+            if (!ReferenceEquals(rocolaOsSpDevueltaYa, nowPlaying)) { rocolaOsSpDevueltaYa = null; return false; }
+            return ReferenceEquals(it, rocolaOsSpDevueltaYa);
         }
 
         private bool RocolaOsCasiSinSonar()

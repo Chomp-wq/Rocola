@@ -272,6 +272,7 @@ namespace Rocola
         {
             if (RocolaOsSpotify.DevolucionesPendientes <= 0) return;
             int n = RocolaOsSpotify.TomaDevolucionesPendientes();
+            string cual; while (RocolaOsSpotify.DevueltasPendientes.TryDequeue(out cual)) RocolaOsSpotifyYaDevuelta(cual);   // (barrido 70) antes de guardar: no quedan como «sonando»
             for (int i = 0; i < n; i++) { if (conAviso) RocolaOsSpotifyDevuelve(); else RocolaOsDevuelvePagada(); }
             if (n > 0) RocolaOsSpotify.Apunta("se devolvieron " + n.ToString(CultureInfo.InvariantCulture) + " creditos que estaban pendientes" + (conAviso ? "" : " (al cerrarse)"));
         }

@@ -113,7 +113,7 @@ namespace Rocola
                 bool pagada = !RocolaOsTfNoDevuelve(it);
                 spEsperas.Remove(it);
                 RocolaOs.Apunta(RocolaOsSpEsperaFuncion, "«" + (it.Song.Title ?? "") + "» no empieza y otras de Spotify si: se quita" + (pagada ? " y devuelve su credito" : ""));
-                if (pagada) RocolaOsSpotifyDevuelve();
+                if (pagada) { rocolaOsSpDevueltaYa = it; RocolaOsSpotifyDevuelve(); }   // (barrido 70) devuelta: no se guarda como «sonando»
                 return true;
             }
             m.Fallos++; m.Sonadas = sonadas; if (m.Desde == 0) m.Desde = ahora;
